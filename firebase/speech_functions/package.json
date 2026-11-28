@@ -2,7 +2,7 @@
   "name": "speech-functions",
   "description": "Scores spoken Japanese with Azure Pronunciation Assessment (scorePronunciation)",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "scripts": {
