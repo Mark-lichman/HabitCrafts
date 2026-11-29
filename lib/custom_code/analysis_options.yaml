@@ -1,10 +1,18 @@
 # Analysis options for hand-written Dart ONLY.
 #
 # The Dart analyzer resolves the NEAREST enclosing analysis_options.yaml per
-# directory, so this file governs lib/custom_code/** and nothing else. The root
-# file stays permissive because it governs ~63,000 lines of FlutterFlow output
-# carrying an inherited backlog. Gating that globally would fail on day one and
-# train the maintainer to ignore CI.
+# directory. This file governs lib/custom_code/** directly. Each hand-written
+# folder outside it carries a one-line analysis_options.yaml that includes this
+# file, so the same fence covers:
+#   lib/custom_code/
+#   lib/components/pages/quiet_room_*/   (one file per folder)
+#   lib/quiet_room/
+# lib/flutter_flow/quiet_room.dart stays unfenced: a folder file there would
+# also lint generated code. docs/architecture/adopted-files.md names it.
+#
+# The root file stays permissive because it governs ~63,000 lines of FlutterFlow
+# output carrying an inherited backlog. Gating that globally would fail on day
+# one and train the maintainer to ignore CI.
 #
 # This is the enforcement half of docs/standards.md S1. New rules are added
 # HERE, at the seam, never to the root file.
@@ -13,12 +21,16 @@
 #   Whole tree, before this file existed: 0 errors, 1854 warnings, 2249 infos.
 #   Whole tree, with this file:           0 errors, 1876 warnings, 2234 infos.
 #   lib/custom_code/ with this file:      0 errors,  229 warnings,   94 infos.
-# Zero errors in every column is the point: this file goes in green, and the
-# 11 ratcheted violations below are counted rather than gated.
+# Re-measured 2026-11-28 at base dd0468e, with every fence file in place.
+#   Whole tree:                           0 errors, 1860 warnings, 2221 infos.
+#   Every fenced folder (command below):  0 errors,  215 warnings,   92 infos.
+# Zero errors in every column is the point: the fence stays green, and the
+# warnings left below are counted rather than gated.
 #
 #   Check before citing any of those numbers:
 #     flutter analyze | awk '{print $1}' | sort | uniq -c
-#     flutter analyze lib/custom_code/ | awk '{print $1}' | sort | uniq -c
+#     flutter analyze lib/custom_code lib/components/pages/quiet_room_* \
+#       lib/quiet_room | awk '{print $1}' | sort | uniq -c
 #
 # ---------------------------------------------------------------------------
 # Why two severity groups
@@ -28,7 +40,7 @@
 #
 # A rule is therefore promoted to `error` ONLY if it currently has ZERO
 # violations here. Those fences hold a clean line: they cannot fire except on
-# code written after this file existed.
+# code written after the rule was promoted.
 #
 # A rule with existing violations stays at `warning` and carries its live count
 # plus a ratchet: clear the count, then promote it. Promoting it now would make
@@ -64,46 +76,48 @@ linter:
 
 analyzer:
   errors:
-    # ===== Fatal. Verified at zero violations on 2026-09-14. ================
+    # ===== Fatal. Each verified at zero violations before promotion. ========
     # These cannot fire except on new code, so they cost nothing today and
-    # block the worst classes from the moment this file lands.
+    # block the worst classes from the moment they land.
+    # Zero on 2026-09-14:
     empty_catches: error
     cancel_subscriptions: error
     close_sinks: error
     use_build_context_synchronously: error
     avoid_empty_else: error
+    # Zero in every fenced folder on 2026-11-28, at base dd0468e. The two
+    # deletion actions now await their commit, which was the reason these
+    # two led the ratchet list.
+    unawaited_futures: error
+    avoid_dynamic_calls: error
 
     # ===== Ratchet. Live violations, so fatal would mean red on day one. ====
     # Promote each to `error` the moment its count reaches zero. The count is
     # the whole point of recording it: a ratchet with no number is a wish.
     #
-    #   flutter analyze lib/custom_code/ | grep -c '<rule name>'
+    # Each `# count: <n>` is the live warning count for that rule over every
+    # fenced folder, measured 2026-11-28 at base dd0468e. A CI check
+    # (tool/check_lint_counts.sh) compares each count with the analyzer and
+    # fails on any difference, so change the count in the same commit as the
+    # code. Measure one rule with:
     #
-    # unawaited_futures                4  (delete_group_member_list_action:26,
-    #                                      delete_search_member_list_action:26,
-    #                                      lock_portrait_model:18,
-    #                                      open_notification_settings:29)
-    # avoid_dynamic_calls              3  (filter_groups_that_have_today_checkin:30 x2,
-    #                                      progress_calendar_widget:96)
-    # invalid_null_aware_operator      2  (progress_calendar_widget:310, :358)
-    # unnecessary_null_comparison      1  (progress_calendar_widget:162)
-    # body_might_complete_normally_nullable
-    #                                  1  (progress_calendar_widget:258)
+    #   flutter analyze lib/custom_code lib/components/pages/quiet_room_* \
+    #     lib/quiet_room | grep -cE ' (-|•) <rule name>$'
     #
-    # The two delete actions are the highest-value entries on that list: an
-    # unawaited delete in a deletion path is the same failure mode as the
-    # catch-and-continue above, and this project has already shipped a deletion
-    # path that deleted nothing.
-    unawaited_futures: warning
-    avoid_dynamic_calls: warning
-    invalid_null_aware_operator: warning
-    unnecessary_null_comparison: warning
-    body_might_complete_normally_nullable: warning
+    # Windows prints ' - ' between fields. Linux prints a bullet ' • '.
+    #
+    # Sites on 2026-11-28: invalid_null_aware_operator at
+    # progress_calendar_widget:310 and :358, unnecessary_null_comparison at
+    # progress_calendar_widget:162, body_might_complete_normally_nullable at
+    # progress_calendar_widget:258.
+    invalid_null_aware_operator: warning # count: 2
+    unnecessary_null_comparison: warning # count: 1
+    body_might_complete_normally_nullable: warning # count: 1
 
     # ===== Style. Kept visible, never fatal. ================================
     # A style rule that can block a push is a style rule that gets disabled the
     # first time it is inconvenient. `dart format` already owns layout.
-    avoid_print: warning
-    always_declare_return_types: warning
-    unused_import: warning
+    avoid_print: warning # count: 10
+    always_declare_return_types: warning # count: 0
+    unused_import: warning # count: 196
     prefer_const_constructors: info
