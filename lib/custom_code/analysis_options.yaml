@@ -102,7 +102,9 @@ analyzer:
     # code. Measure one rule with:
     #
     #   flutter analyze lib/custom_code lib/components/pages/quiet_room_* \
-    #     lib/quiet_room | grep -c ' - <rule name>$'
+    #     lib/quiet_room | grep -cE ' (-|•) <rule name>$'
+    #
+    # Windows prints ' - ' between fields. Linux prints a bullet ' • '.
     #
     # Sites on 2026-11-28: invalid_null_aware_operator at
     # progress_calendar_widget:310 and :358, unnecessary_null_comparison at

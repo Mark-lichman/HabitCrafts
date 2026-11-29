@@ -51,7 +51,7 @@ Future<void> fencePositiveControlProbe() async {
 DART
   out="$("$FLUTTER" analyze --no-fatal-infos --no-fatal-warnings "$d" 2>&1)"
   rm -f "$probe"
-  if printf '%s\n' "$out" | grep -E "^[[:space:]]*error - .*${PROBE_NAME}:[0-9]+:[0-9]+ - unawaited_futures[[:space:]]*$" > /dev/null; then
+  if printf '%s\n' "$out" | grep -E "^[[:space:]]*error (-|•) .*${PROBE_NAME}:[0-9]+:[0-9]+ (-|•) unawaited_futures[[:space:]]*$" > /dev/null; then
     echo "FENCED_ERROR $d"
   else
     echo "FENCE_CONTROL_FAILED $d"
