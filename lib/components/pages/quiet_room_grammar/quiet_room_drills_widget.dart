@@ -41,6 +41,8 @@ import '/components/pages/quiet_room_mastery/attempt.dart';
 import '/components/pages/quiet_room_mastery/drill_recorder.dart';
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_practice/speech_service.dart';
+import '/quiet_room/lesson_catalog.dart';
+import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 
 enum JpDrill { reference, pairs, conjugation }
@@ -127,14 +129,20 @@ class _QuietRoomDrillsWidgetState extends State<QuietRoomDrillsWidget> {
         orElse: () => JpDrill.reference);
     return QrStudyScaffold(
       fromCard: widget.fromCard,
-      child: QrLoad(
-        builder: (context, doc) => switch (drill) {
+      child: QrLoad.typed(
+        builder: (context, grammar) => switch (drill) {
           JpDrill.reference => _Reference(
-              doc: doc, table: widget.table, row: widget.row, record: _record),
+              grammar: grammar,
+              table: widget.table,
+              row: widget.row,
+              record: _record),
           JpDrill.pairs => _Pairs(
-              doc: doc, pair: widget.pair, record: _record, lost: _notSaved),
+              grammar: grammar,
+              pair: widget.pair,
+              record: _record,
+              lost: _notSaved),
           JpDrill.conjugation =>
-            _Conjugation(doc: doc, form: widget.form, record: _record),
+            _Conjugation(grammar: grammar, form: widget.form, record: _record),
         },
       ),
     );
@@ -205,9 +213,12 @@ Future<void> _speak(BuildContext context, String text) async {
 
 class _Reference extends StatefulWidget {
   const _Reference(
-      {required this.doc, this.table, this.row, required this.record});
+      {required this.grammar, this.table, this.row, required this.record});
 
-  final Map<String, dynamic> doc;
+  final JpGrammarDoc grammar;
+
+  /// The grammar file as a map, for the table columns the typed classes do not cover.
+  Map<String, dynamic> get doc => grammar.raw;
   final String? table;
 
   /// The row opened at, outlined in every column of [table] until the table changes.
@@ -224,8 +235,9 @@ class _ReferenceState extends State<_Reference> {
   @override
   void initState() {
     super.initState();
-    final ids = (widget.doc['reference'] as List).map((t) => t['id']).toList();
-    _table = ids.indexOf(widget.table).clamp(0, ids.length - 1);
+    final ids = widget.grammar.reference.map((t) => t.id).toList();
+    final table = widget.table;
+    _table = (table == null ? -1 : ids.indexOf(table)).clamp(0, ids.length - 1);
     if (widget.row != null && ids[_table] == widget.table) {
       _row = widget.row;
       _scrollIntoViewAfterFrame(_rowKey);
@@ -469,9 +481,15 @@ class _ReferenceState extends State<_Reference> {
 
 class _Pairs extends StatefulWidget {
   const _Pairs(
-      {required this.doc, this.pair, required this.record, required this.lost});
+      {required this.grammar,
+      this.pair,
+      required this.record,
+      required this.lost});
 
-  final Map<String, dynamic> doc;
+  final JpGrammarDoc grammar;
+
+  /// The grammar file as a map, for the pair fields the typed classes do not cover.
+  Map<String, dynamic> get doc => grammar.raw;
 
   /// The pair opened at (its item id), outlined.
   final String? pair;
@@ -497,16 +515,13 @@ class _PairsState extends State<_Pairs> {
   /// The pair ids, in the order of the pairs (item_catalog.dart `pairItemIds`). Null when the
   /// asset's pairs and catalog rows do not line up; the catalog refuses that asset too, so
   /// the drill then writes nothing rather than a mark under a wrong id. The mismatch goes
-  /// to [FlutterError.reportError] once, and every mark after it tells the learner (S4).
+  /// to [reportCaught] once, and every mark after it tells the learner (S4).
   late final List<String>? _ids = () {
     try {
       return pairItemIds(widget.doc);
     } on StateError catch (e, s) {
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room drills',
-          context: ErrorDescription('while mapping the verb pairs to items')));
+      reportCaught(e, s,
+          reason: 'quiet room drills: while mapping the verb pairs to items');
       return null;
     }
   }();
@@ -704,9 +719,9 @@ const _formLabels = {
 };
 
 class _Conjugation extends StatefulWidget {
-  const _Conjugation({required this.doc, this.form, required this.record});
+  const _Conjugation({required this.grammar, this.form, required this.record});
 
-  final Map<String, dynamic> doc;
+  final JpGrammarDoc grammar;
   final String? form;
   final _Record record;
 
@@ -717,7 +732,7 @@ class _Conjugation extends StatefulWidget {
 class _ConjugationState extends State<_Conjugation> {
   final _rng = Random();
   String _form = 'te';
-  late List<Map<String, dynamic>> _deck;
+  late List<ConjugatedVerb> _deck;
   int _i = 0;
   bool _shown = false;
   int _right = 0, _seen = 0;
@@ -730,10 +745,7 @@ class _ConjugationState extends State<_Conjugation> {
   }
 
   void _shuffle() {
-    _deck = (widget.doc['conjugation']['verbs'] as List)
-        .cast<Map<String, dynamic>>()
-        .toList()
-      ..shuffle(_rng);
+    _deck = widget.grammar.conjugation.verbs.toList()..shuffle(_rng);
     _i = 0;
     _shown = false;
   }
@@ -741,9 +753,9 @@ class _ConjugationState extends State<_Conjugation> {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
-    final forms = (widget.doc['conjugation']['forms'] as List).cast<String>();
+    final forms = widget.grammar.conjugation.forms;
     final v = _deck[_i % _deck.length];
-    final answer = v[_form] as String;
+    final answer = v.form(_form);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
@@ -775,7 +787,7 @@ class _ConjugationState extends State<_Conjugation> {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 18),
             child: Column(children: [
-              Text(v['dictionary'] as String,
+              Text(v.dictionary,
                   style: qrText(t,
                       size: 30, weight: FontWeight.w600, color: t.inkStrong)),
               const SizedBox(height: 4),
@@ -785,7 +797,7 @@ class _ConjugationState extends State<_Conjugation> {
                     'I',
                     'II',
                     'III'
-                  ][v['group'] as int]}  →  ${_formLabels[_form]}',
+                  ][v.group ?? 0]}  →  ${_formLabels[_form]}',
                   style: qrText(t, size: 13, color: t.inkMuted)),
               const SizedBox(height: 18),
               AnimatedSwitcher(
@@ -816,13 +828,15 @@ class _ConjugationState extends State<_Conjugation> {
   }
 
   /// One mark per reveal: the buttons go with the card, so a second tap cannot land.
-  void _mark(Map<String, dynamic> v, bool gotIt) {
+  void _mark(ConjugatedVerb v, bool gotIt) {
     if (!_shown) return;
-    // The catalog has no probe for a verb with no form here; such a card writes nothing.
-    if ((v[_form] as String? ?? '').isNotEmpty) {
+    // The catalog has no probe for a verb with no form here, or with no group; such a
+    // card writes nothing.
+    final group = v.group;
+    if (v.form(_form).isNotEmpty && group != null) {
       widget.record(
-        itemId: conjugationItemId(_form, v['group'] as int),
-        probeId: v['dictionary'] as String,
+        itemId: conjugationItemId(_form, group),
+        probeId: v.dictionary,
         template: kConjugateTemplate,
         production: true,
         gotIt: gotIt,

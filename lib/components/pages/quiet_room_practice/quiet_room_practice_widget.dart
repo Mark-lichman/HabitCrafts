@@ -56,14 +56,14 @@
 // Quiet Room: the illustration is the one loud object on the screen. Everything else -- the
 // controls, the hints, the chrome -- stays inside the quiet band until the learner asks for it.
 
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_fonts/google_fonts.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lesson_catalog.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_mastery/attempt.dart';
 import '../quiet_room_mastery/fsrs.dart';
 import '../quiet_room_mastery/item_catalog.dart';
@@ -322,15 +322,13 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
 
   Future<void> _load() async {
     try {
-      final raw = await rootBundle.loadString('assets/lessons/jp_lessons.json');
-      final d = json.decode(raw) as Map<String, dynamic>;
-      final lessons = (d['lessons'] as List).cast<Map<String, dynamic>>();
+      final d = await LessonCatalog.lessons();
       final pool = <Map<String, dynamic>>[];
-      for (final l in lessons) {
-        if (widget.lesson != null && l['lesson'] != widget.lesson) continue;
-        for (final i in (l['items'] as List).cast<Map<String, dynamic>>()) {
+      for (final l in d.lessons) {
+        if (widget.lesson != null && l.lesson != widget.lesson) continue;
+        for (final i in l.items) {
           // Only illustrated words can be a picture prompt.
-          if (i['image'] != null) pool.add({...i, 'lesson': l['lesson']});
+          if (i.image != null) pool.add({...i.toJson(), 'lesson': l.lesson});
         }
       }
       if (!mounted) return;
@@ -342,7 +340,8 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
         _deck = pool..shuffle(_rng);
         _shownAt = _clock.now();
       });
-    } catch (_) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'practice: could not load the vocabulary');
       if (mounted) setState(() => _error = 'Could not load the vocabulary.');
     }
   }
@@ -433,9 +432,9 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
 
   /// Logs one attempt on [word]'s spoken probe; a [transcript] verdict goes on the Say-it
   /// track, so it never counts (PIN-2). The time is read now; the write runs after the
-  /// screen's earlier writes. A write that fails goes to [FlutterError.reportError], so
-  /// the app's error handler records it (S4); the verdict still shows, and the lost attempt
-  /// earns no credit.
+  /// screen's earlier writes. A write that fails goes to [reportCaught], so the crash
+  /// reporter records it (S4); the verdict still shows, and the lost attempt earns no
+  /// credit.
   void _write(Map<String, dynamic> word,
       {required Grade grade,
       required int hintLevel,
@@ -480,11 +479,8 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
           scheduler: _scheduler,
         );
       } catch (e, s) {
-        FlutterError.reportError(FlutterErrorDetails(
-            exception: e,
-            stack: s,
-            library: 'quiet room practice',
-            context: ErrorDescription('while logging the attempt on $id')));
+        reportCaught(e, s,
+            reason: 'practice: could not log the attempt on $id');
       }
     });
   }
