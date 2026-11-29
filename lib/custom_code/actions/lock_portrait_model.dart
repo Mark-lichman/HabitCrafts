@@ -15,6 +15,6 @@ import 'package:flutter/services.dart';
 
 Future lockPortraitModel() async {
   // Add your function code here!
-  SystemChrome.setPreferredOrientations(
+  await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
 }

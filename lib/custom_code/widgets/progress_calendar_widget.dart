@@ -93,8 +93,8 @@ class _ProgressCalendarWidgetState extends State<ProgressCalendarWidget> {
 
   Map<DateTime, List<Event>> eventSource() {
     return Map.fromIterable(widget.activites,
-        key: (item) => item
-            .created, //DateTime.utc(kFirstDay.year, kFirstDay.month, item * 5),
+        key: (item) => (item as UserActivityRecord)
+            .created!, //DateTime.utc(kFirstDay.year, kFirstDay.month, item * 5),
         value: (item) => List.generate(1, (index) => Event(item)));
   }
 

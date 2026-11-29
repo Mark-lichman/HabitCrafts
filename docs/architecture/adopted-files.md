@@ -10,10 +10,46 @@ Why a register rather than a commit message: the author and the reviewer are the
 apart, and the bucket question gets asked at review time, when a commit message is invisible. This is
 the only bookkeeping in the standards, and S3 explains why it is worth the cost.
 
+This file is the one authorship register. It has two parts, and together they answer the bucket
+question for any file under `lib/`:
+
+- **Hand-written folders**, below: code people wrote. It has no generated original, so it needs no
+  adoption row.
+- **Register**, further below: generated files a human has edited.
+
+A file in neither part is generated output, and gets the generated-code discount in review.
+
+## Hand-written folders
+
+Code in these folders was written by people, never emitted by the builder. There is nothing to
+adopt, so none of it gets a row in the Register. Review it exhaustively, with no generated-code
+discount, against `docs/standards.md`. Authorship, not folder, decides this: a new folder of
+hand-written code is added to this list in the change that creates it.
+
+| Folder or file | What it holds | Lint fence |
+| --- | --- | --- |
+| `lib/custom_code/` | Custom actions and widgets, the seam between the app and FlutterFlow. | It holds the seam file, `analysis_options.yaml`, which sets the rules for every folder below. |
+| `lib/components/pages/quiet_room_auth/` | The Quiet Room login screen. | A one-line `analysis_options.yaml` that includes the seam file. |
+| `lib/components/pages/quiet_room_grammar/` | Quiet Room Japanese, grammar, drills and speaking screens. | Same. |
+| `lib/components/pages/quiet_room_lesson/` | Quiet Room lesson screen. | Same. |
+| `lib/components/pages/quiet_room_library/` | Quiet Room library screen. | Same. |
+| `lib/components/pages/quiet_room_mastery/` | Quiet Room study record, scheduling, sync and review screens. | Same. |
+| `lib/components/pages/quiet_room_practice/` | Quiet Room practice screen and its speech services. | Same. |
+| `lib/components/pages/quiet_room_today/` | Quiet Room Today screen. | Same. |
+| `lib/quiet_room/` | Shared Quiet Room code: `reportCaught` and `LessonCatalog`. | A one-line `analysis_options.yaml` that includes the seam file. |
+| `lib/flutter_flow/quiet_room.dart` | The closed Quiet Room token layer and the single home for every colour value in the app. | **None.** It is the one hand-written file the fence does not cover: a folder file in `lib/flutter_flow/` would also lint the generated code beside it. Review it by hand. |
+
+Quiet Room stays in `lib/components/pages/`, beside the generated screens it replaces route by
+route, so the folder name alone does not say which bucket a file is in. This list does.
+
+> Check before citing this list: `ls -d lib/components/pages/quiet_room_* lib/quiet_room lib/custom_code`
+> shows the folders, and every one but `lib/custom_code` should hold an `analysis_options.yaml`.
+
 ## What does not belong here
 
-- `lib/custom_code/**` and `firebase/**/*.js`. Always hand-written, never generated, nothing to
-  adopt. The 2026-07-27 check-in slider repair lives entirely in
+- Hand-written code. `lib/custom_code/**` and `firebase/**/*.js` are always hand-written, never
+  generated, and have nothing to adopt, so they get no row in the Register. The Dart ones are listed
+  under "Hand-written folders" above. The 2026-07-27 check-in slider repair lives entirely in
   `lib/custom_code/widgets/checkin_slider_widget.dart` and is therefore not an adoption.
 - Mechanical, tool-applied changes. `dart format`, `dart fix --apply`, and dependency codemods leave
   a file in the generated bucket (S3 corollary). Without that carve-out one `dart fix` run would
@@ -72,12 +108,6 @@ will not open (End state 7).
 manual merge instead. `flutter_flow_theme.dart` and `nav/nav.dart` are the sharpest cases, because
 FlutterFlow regenerates both on ordinary builder edits — a theme change or a route change — and
 either round-trip would silently revert Quiet Room across the whole app.
-
-## Not an adoption: `lib/flutter_flow/quiet_room.dart`
-
-New hand-written code has no generated original to leave, so it gets no row. It is noted here only
-because it sits in `lib/flutter_flow/`, where a reader is entitled to assume builder output. It is
-the closed Quiet Room token layer and the single home for every colour value in the app.
 
 > Check before citing this table: `git log --oneline -- <path>` for any row, and this, to find
 > generated files carrying human commits that are missing a row:
