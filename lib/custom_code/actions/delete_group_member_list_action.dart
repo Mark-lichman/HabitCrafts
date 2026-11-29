@@ -11,18 +11,25 @@ import 'package:flutter/material.dart';
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
+/// Deletes every listed group member state document. A null list writes nothing.
+///
+/// Firestore caps a batch at 500 writes, so the deletes go in batches of at most 500, and
+/// each commit is awaited before the next batch starts. A failed commit throws to the caller
+/// (S4). Batches that committed before the failure stay deleted. [db] defaults to
+/// [FirebaseFirestore.instance], and a test passes an in-memory one.
 Future deleteGroupMemberListAction(
-    List<GroupMemberStateRecord>? groupMemberList) async {
-  // Add your function code here!
-  if (groupMemberList != null) {
-    FirebaseFirestore db = await FirebaseFirestore.instance;
-
-    WriteBatch writeBatch = db.batch();
-
-    for (final doc in groupMemberList!) {
+    List<GroupMemberStateRecord>? groupMemberList,
+    {FirebaseFirestore? db}) async {
+  if (groupMemberList == null) return;
+  final firestore = db ?? FirebaseFirestore.instance;
+  const maxWritesPerBatch = 500;
+  for (var start = 0;
+      start < groupMemberList.length;
+      start += maxWritesPerBatch) {
+    final writeBatch = firestore.batch();
+    for (final doc in groupMemberList.skip(start).take(maxWritesPerBatch)) {
       writeBatch.delete(doc.reference);
     }
-
-    writeBatch.commit();
+    await writeBatch.commit();
   }
 }

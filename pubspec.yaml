@@ -200,6 +200,10 @@ dependency_overrides:
 
 dev_dependencies:
   fake_async: 1.3.3
+  # The two delete actions run against an in-memory Firestore in `flutter test`, and a failing
+  # write is planted through mock_exceptions (Task 3, A2).
+  fake_cloud_firestore: 3.0.2
+  mock_exceptions: 0.8.2
   flutter_launcher_icons: 0.13.1
   flutter_lints: 4.0.0
   image: 4.2.0
