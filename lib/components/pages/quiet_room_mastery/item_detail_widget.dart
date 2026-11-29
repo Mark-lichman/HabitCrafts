@@ -380,7 +380,8 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
         setState(() => _detail = itemDetailOf(item, attempts, dueDay: due));
       }
     } catch (e, s) {
-      reportCaught(e, s, reason: 'while loading the item page of ${widget.itemId}');
+      reportCaught(e, s,
+          reason: 'while loading the item page of ${widget.itemId}');
       if (mounted && load == _loads) setState(() => _error = e);
     }
   }

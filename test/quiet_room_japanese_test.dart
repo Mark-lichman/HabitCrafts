@@ -185,7 +185,8 @@ void main() {
       await pumpHub(tester, store);
       final reports = capture.stop();
 
-      expect(find.textContaining("Could not load today's plan"), findsOneWidget);
+      expect(
+          find.textContaining("Could not load today's plan"), findsOneWidget);
       expect(reports, isNotEmpty);
       expect(capture.reasons.toSet(), {kLaunchFailureReason});
       expect(reports.first.error, isA<StateError>());

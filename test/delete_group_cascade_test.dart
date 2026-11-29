@@ -78,8 +78,8 @@ void main() {
     setUp(() {
       reasons.clear();
       debugIsWebOverride = false;
-      debugCrashRecorderOverride = (error, stack,
-          {required String reason, required bool fatal}) async {
+      debugCrashRecorderOverride =
+          (error, stack, {required String reason, required bool fatal}) async {
         reasons.add(reason);
       };
     });
