@@ -4,6 +4,8 @@
 // group's records alone. It also checks that a failing member-state commit throws to the
 // caller before the group document is touched. The failure is planted with
 // mock_exceptions on one member state's `delete`, which the batch commit calls.
+// A member state or search record with a wrong-typed field is reported through
+// reportCaught and skipped, so the rest of the delete still runs.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -11,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mock_exceptions/mock_exceptions.dart';
 
 import 'package:habit_craft/custom_code/actions/delete_group_cascade.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 class _Seeded {
   _Seeded(this.group, this.otherGroup, this.memberStates, this.searchRecords,
@@ -68,6 +71,54 @@ void main() {
     expect(await _exists(s.otherGroup), isTrue);
     expect(await _exists(s.otherMemberState), isTrue);
     expect(await _exists(s.otherSearchRecord), isTrue);
+  });
+
+  group('a doc that fails to parse', () {
+    final reasons = <String>[];
+    setUp(() {
+      reasons.clear();
+      debugIsWebOverride = false;
+      debugCrashRecorderOverride = (error, stack,
+          {required String reason, required bool fatal}) async {
+        reasons.add(reason);
+      };
+    });
+    tearDown(() {
+      debugIsWebOverride = null;
+      debugCrashRecorderOverride = null;
+    });
+
+    test('a malformed member state is reported and the delete goes on',
+        () async {
+      final db = FakeFirebaseFirestore();
+      final s = await _seed(db);
+      final bad = db.collection('group_member_state').doc('mbad');
+      await bad.set({'group': s.group, 'checkin_day': 5});
+
+      await deleteGroupCascade(s.group, db: db);
+
+      expect(await _exists(s.group), isFalse);
+      for (final ref in [...s.memberStates, ...s.searchRecords]) {
+        expect(await _exists(ref), isFalse, reason: ref.path);
+      }
+      expect(reasons, ['parsing ${bad.path} in a group delete']);
+    });
+
+    test('a malformed search record is reported and the delete goes on',
+        () async {
+      final db = FakeFirebaseFirestore();
+      final s = await _seed(db);
+      final bad = db.collection('user_group_search').doc('sbad');
+      await bad.set({'group': s.group, 'search_term': 5});
+
+      await deleteGroupCascade(s.group, db: db);
+
+      expect(await _exists(s.group), isFalse);
+      for (final ref in [...s.memberStates, ...s.searchRecords]) {
+        expect(await _exists(ref), isFalse, reason: ref.path);
+      }
+      expect(reasons, ['parsing ${bad.path} in a group delete']);
+    });
   });
 
   test('a failing member-state commit throws and leaves the group in place',
