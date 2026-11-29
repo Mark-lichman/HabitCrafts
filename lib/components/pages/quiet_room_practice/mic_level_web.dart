@@ -29,6 +29,8 @@ import 'dart:js_interop';
 import 'dart:math' as math;
 import 'dart:typed_data' show Uint8List;
 
+import 'package:habit_craft/quiet_room/report_caught.dart';
+
 @JS('navigator.mediaDevices')
 external _MediaDevices? get _mediaDevices;
 
@@ -106,9 +108,10 @@ class MicLevelTap {
 
       _poll = Timer.periodic(_interval, (_) => _read(onLevel));
       return true;
-    } catch (_) {
+    } catch (e, st) {
       // Permission refused, no input device, or a browser without Web Audio. Leave the
-      // indicator still rather than inventing a level.
+      // indicator still rather than inventing a level, and log the cause to the console.
+      reportCaught(e, st, reason: 'opening the web microphone level tap');
       await stop();
       return false;
     }
@@ -143,7 +146,8 @@ class MicLevelTap {
       }
       await _ctx?.close().toDart;
     } catch (_) {
-      // Tearing down a graph that never fully came up is not worth reporting.
+      // quiet: tearing down a graph that never fully came up throws, and that is expected.
+      // The fields below are cleared anyway, so the next start begins clean.
     }
     _analyser = null;
     _stream = null;
