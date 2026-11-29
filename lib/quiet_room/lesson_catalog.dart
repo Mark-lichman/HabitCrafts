@@ -473,7 +473,7 @@ class ReferenceTable {
       title: _optString(json, 'title'),
       rows: _strings(json, 'rows'),
       cells: _optObjects(json, 'cells')
-          .map(TableCell.fromJson)
+          .map(GrammarTableCell.fromJson)
           .toList(growable: false),
     );
   }
@@ -481,19 +481,20 @@ class ReferenceTable {
   final String id;
   final String title;
   final List<String> rows;
-  final List<TableCell> cells;
+  final List<GrammarTableCell> cells;
 }
 
 /// One cell of a reference table.
-class TableCell {
-  const TableCell({
+class GrammarTableCell {
+  const GrammarTableCell({
     required this.row,
     required this.col,
     required this.reading,
     required this.mark,
   });
 
-  factory TableCell.fromJson(Map<String, Object?> json) => TableCell(
+  factory GrammarTableCell.fromJson(Map<String, Object?> json) =>
+      GrammarTableCell(
         row: _optString(json, 'row'),
         col: _optString(json, 'col'),
         reading: _optString(json, 'reading'),
