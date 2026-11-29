@@ -97,6 +97,8 @@ class _IdbStorage implements JpWebStorage {
       try {
         result = await body();
       } catch (e, s) {
+        // quiet: not dropped. It is held here and rethrown below with its stack, once the
+        // lock is released.
         error = e;
         trace = s;
       }

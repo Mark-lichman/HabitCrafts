@@ -1758,14 +1758,14 @@ void main() {
       expect(written.single.probeId, startsWith('p'));
     });
 
-    // S4: a Say-it write that fails is never silent. The failure reaches the app's error
-    // handler with the sentence's item, the learner is told, and the drill still moves on.
+    // S4: a Say-it write that fails is never silent. The failure reaches reportCaught with
+    // the sentence's item, the learner is told, and the drill still moves on.
     group('a lost write (S4)', () {
       void expectReported(List<FlutterErrorDetails> reports, String itemId) {
         expect(reports, hasLength(1));
         expect(reports.single.exception, isA<StateError>());
         expect(reports.single.context.toString(), contains(itemId));
-        expect(reports.single.library, 'quiet room drills');
+        expect(reports.single.library, kReportCaughtLibrary);
       }
 
       testWidgets(

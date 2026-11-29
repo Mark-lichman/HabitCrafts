@@ -24,7 +24,8 @@
 //     already holds a last lesson (one synced from another device) keeps it and skips the old
 //     value.
 //   * A score log that is present but unreadable (not a string, not JSON or not a list) is
-//     reported to FlutterError, never read as empty in silence (S4), and the flag is still set.
+//     reported through reportCaught, never read as empty in silence (S4), and the flag is still
+//     set.
 // Every imported event takes a legacy id of its content (`legacyEventId`), so a run cut short
 // before the flag skips what it already wrote, and two devices that import one value share one
 // event. It carries no device id (null), as every legacy event does (jp_event.dart), so those
@@ -33,9 +34,9 @@
 
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/quiet_room_speak_widget.dart'
     show SpeakAttempt, SpeakScoreLog;
 import 'jp_event.dart';
@@ -85,11 +86,11 @@ Future<int> _importOnce(JpStore store, SharedPreferences? prefs) async {
   final rawLog = p.get(SpeakScoreLog.prefsKey);
   final entries = rawLog == null ? const <Object?>[] : _decodeList(rawLog);
   if (entries == null) {
-    FlutterError.reportError(FlutterErrorDetails(
-        exception: FormatException(
+    reportCaught(
+        FormatException(
             'unreadable ${SpeakScoreLog.prefsKey}', '${rawLog.runtimeType}'),
-        library: 'speak lesson events',
-        context: ErrorDescription('while importing the old say-it score log')));
+        StackTrace.current,
+        reason: 'while importing the old say-it score log');
   }
   for (final raw in entries ?? const <Object?>[]) {
     final a = SpeakAttempt.fromJson(raw);
@@ -122,8 +123,8 @@ Future<int> _importOnce(JpStore store, SharedPreferences? prefs) async {
   return written;
 }
 
-/// Runs the one-time import for the last-lesson helpers and reports a failure to FlutterError
-/// (S4) in place of throwing it. The import is best effort: the old lesson lands at the Unix
+/// Runs the one-time import for the last-lesson helpers and reports a failure through
+/// [reportCaught] (S4) in place of throwing it. The import is best effort: the old lesson lands at the Unix
 /// epoch, so it loses to any real last_lesson event in either order, and a later run that finds
 /// one held skips it.
 Future<void> _importForLastLesson(
@@ -131,11 +132,7 @@ Future<void> _importForLastLesson(
   try {
     await importSpeakAndLessonPrefs(store, prefs: prefs);
   } catch (e, st) {
-    FlutterError.reportError(FlutterErrorDetails(
-        exception: e,
-        stack: st,
-        library: 'speak lesson events',
-        context: ErrorDescription('while importing the old last lesson')));
+    reportCaught(e, st, reason: 'while importing the old last lesson');
   }
 }
 
@@ -166,6 +163,7 @@ List<Object?>? _decodeList(Object raw) {
     final v = jsonDecode(raw);
     return v is List ? v : null;
   } catch (_) {
+    // quiet: null means unreadable, and the import reports that once (S4).
     return null;
   }
 }

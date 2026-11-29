@@ -478,6 +478,7 @@ List<Object?>? _decodeList(Object raw) {
     final v = jsonDecode(raw);
     return v is List ? v : null;
   } catch (_) {
+    // quiet: null means unreadable, and the caller counts it as skipped (S4).
     return null;
   }
 }

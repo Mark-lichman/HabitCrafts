@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
 import 'fsrs.dart';
@@ -347,7 +348,8 @@ class _MasteryDebugWidgetState extends State<MasteryDebugWidget> {
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
       final summary = await summarizeRecord(store, catalog, today: _today);
       if (mounted) setState(() => _summary = summary);
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the study record summary');
       if (mounted) setState(() => _loadError = e);
     }
   }
@@ -359,7 +361,8 @@ class _MasteryDebugWidgetState extends State<MasteryDebugWidget> {
       final message = await action();
       _messageIsError = false;
       _message = message;
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while running a study record action');
       _messageIsError = true;
       _message = e is FormatException
           ? 'Could not import that file: ${e.message}'

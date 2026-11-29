@@ -42,6 +42,7 @@
 import 'dart:convert';
 import 'dart:math' show Random;
 
+import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -422,14 +423,15 @@ int weekStartDay(int day) => day - (dateOfDay(day).weekday - DateTime.monday);
 /// Whether a plan built on a day from this week's Monday up to the day before [day] ran
 /// keep-sharp (D27). A plan counts only when its record shows an answer (operator ruling
 /// ASK-7, the ASK-5 test): an unanswered plan leaves keep-sharp to the next plan that week.
-/// A record that does not decode as a plan is ignored.
+/// A record that does not decode as a plan is reported and then skipped.
 Future<bool> keepSharpRanThisWeek(JpStore store, int day) async {
   for (var d = weekStartDay(day); d < day; d++) {
     final record = await store.day(d);
     if (record == null || !record.answered) continue;
     try {
       if (DayPlan.decode(record.plan).keepSharpRan) return true;
-    } on Object {
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: 'while reading the plan of day $d');
       continue;
     }
   }

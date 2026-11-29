@@ -20,6 +20,7 @@
 // `DayRecord`: no attempt, no `SrsState`, no `MasteryState`, however long the break. A return
 // changes what the plan shows first, never an item's schedule or mastery (PIN-9).
 
+import '/quiet_room/report_caught.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
 import 'jp_store.dart';
@@ -131,10 +132,13 @@ Future<Launch> onLaunch(
   );
 }
 
+/// Today's stored plan, or null when this build cannot read it. The failure is reported, so
+/// a rebuilt plan never hides a record that would not decode (S4).
 DayPlan? _decode(String plan) {
   try {
     return DayPlan.decode(plan);
-  } on Object {
+  } on Object catch (e, s) {
+    reportCaught(e, s, reason: 'while reading the stored plan of today');
     return null;
   }
 }

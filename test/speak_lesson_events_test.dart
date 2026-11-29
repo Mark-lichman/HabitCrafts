@@ -27,7 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'caught_capture.dart';
-import 'jp_screen_harness.dart' show ReportCapture;
+import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 
 DateTime at(int minute) => DateTime.utc(2026, 11, 19, 9, minute);
 
@@ -378,6 +378,7 @@ void main() {
             final reports = capture.stop();
             expect(written, 1, reason: 'the last lesson still imports');
             expect(reports, hasLength(1));
+            expect(reports.single.library, kReportCaughtLibrary);
             expect(reports.single.context.toString(),
                 contains('while importing the old say-it score log'));
             expect(await a.meta(kSpeakLessonImportFlag), isNotNull);
@@ -572,7 +573,7 @@ void main() {
         'while importing the old last lesson',
         'while importing the old last lesson',
       ]);
-      expect(reports.first.library, 'speak lesson events');
+      expect(reports.map((r) => r.library), everyElement(kReportCaughtLibrary));
     });
 
     test('read still returns a synced lesson', () async {

@@ -18,6 +18,7 @@
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'item_catalog.dart';
 import 'jp_store.dart';
@@ -117,7 +118,8 @@ class _QuietRoomTopicsWidgetState extends State<QuietRoomTopicsWidget> {
           _error = null;
         });
       }
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the topics');
       if (mounted && load == _loads) setState(() => _error = e);
     }
   }

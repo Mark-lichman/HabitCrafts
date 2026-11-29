@@ -1,5 +1,5 @@
 // Unit tests for AttemptRecorder's failure path (S4, Task 11). A write that fails is
-// reported through FlutterError with the item it was for, record resolves null, and the
+// reported through reportCaught with the item it was for, record resolves null, and the
 // queue after it still runs: one bad write never stalls the drill's later answers.
 
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +32,7 @@ void main() {
     expect(reports, hasLength(1));
     expect(reports.single.exception, isA<StateError>());
     expect(reports.single.stack, isNotNull);
-    expect(reports.single.library, 'quiet room drills');
+    expect(reports.single.library, kReportCaughtLibrary);
     expect(reports.single.context.toString(),
         'while logging the attempt on ref.x.a');
     expect(await store.attempts(), isEmpty);
@@ -114,6 +114,6 @@ void main() {
       'while logging the attempt on ref.x.a',
       'while logging the attempt on ref.x.b',
     ]);
-    expect(reports.map((r) => r.library), everyElement('quiet room drills'));
+    expect(reports.map((r) => r.library), everyElement(kReportCaughtLibrary));
   });
 }

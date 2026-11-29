@@ -15,6 +15,7 @@
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'item_catalog.dart';
 import 'item_detail_widget.dart' show openItemDetail;
@@ -118,11 +119,7 @@ class _DiscussToggleState extends State<DiscussToggle> {
   }
 
   void _report(Object e, StackTrace s, String what) =>
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room discuss',
-          context: ErrorDescription(what)));
+      reportCaught(e, s, reason: what);
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +210,8 @@ class _DiscussListWidgetState extends State<DiscussListWidget> {
       _catalog ??= widget.catalog ?? await ItemCatalog.load();
       final marks = discussOrder((await store.discussMarks()).values);
       if (mounted && load == _loads) setState(() => _marks = marks);
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the Discuss list');
       if (mounted && load == _loads) setState(() => _error = e);
     }
   }
@@ -225,18 +223,13 @@ class _DiscussListWidgetState extends State<DiscussListWidget> {
     if (mounted) await _load();
   }
 
-  /// Clears the mark; a refused write goes to [FlutterError.reportError], as the toggle's
-  /// does, and the row stays, since the store still holds the mark.
+  /// Clears the mark; a refused write goes to [reportCaught], as the toggle's does, and the
+  /// row stays, since the store still holds the mark.
   Future<void> _discussed(String itemId) async {
     try {
       await _store!.clearDiscuss(itemId);
     } catch (e, s) {
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room discuss',
-          context:
-              ErrorDescription('while clearing the Discuss mark of $itemId')));
+      reportCaught(e, s, reason: 'while clearing the Discuss mark of $itemId');
     }
     if (mounted) await _load();
   }

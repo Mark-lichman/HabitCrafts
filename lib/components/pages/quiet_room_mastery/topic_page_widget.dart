@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'item_catalog.dart';
 import 'item_detail_widget.dart';
@@ -413,7 +414,8 @@ class _TopicPageWidgetState extends State<TopicPageWidget> {
           _error = null;
         });
       }
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the topic page');
       if (mounted && load == _loads) setState(() => _error = e);
     }
   }

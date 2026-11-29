@@ -436,7 +436,7 @@ void main() {
       final reports = capture.stop();
 
       expect(reports, hasLength(1));
-      expect(reports.single.library, 'quiet room discuss');
+      expect(reports.single.library, kReportCaughtLibrary);
       expect(reports.single.exception, isA<StateError>());
       expect(find.byKey(ValueKey('discuss-row-${item.id}')), findsOneWidget,
           reason: 'the store still holds the mark');

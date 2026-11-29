@@ -47,6 +47,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_sync_host_ser
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show decodeStudyExport, encodeStudyExport;
 
+import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
+
 /// An auth user with a fixed uid and sign-in state. An anonymous user has a uid but is not
 /// logged in (`HabitCraftFirebaseUser.loggedIn`).
 class _User extends BaseAuthUser {
@@ -1062,6 +1064,23 @@ void main() {
       expect(await rig.host.signOut(), isTrue);
       expect(rig.host.uid, isNull);
       expect(rig.errors.single, isA<StateError>());
+    });
+
+    test('a host with no onError of its own reports through reportCaught (S4)',
+        () async {
+      final host = JpSyncHost(
+          openStore: () async => throw StateError('jp store: no file'),
+          isWeb: false,
+          deviceName: 'phone');
+      final capture = ReportCapture();
+      final signedOut = await host.signOut();
+      final reports = capture.stop();
+
+      expect(signedOut, isTrue);
+      expect(reports, hasLength(1));
+      expect(reports.single.exception, isA<StateError>());
+      expect(reports.single.library, kReportCaughtLibrary);
+      expect(reports.single.context.toString(), 'jp sync');
     });
 
     test('the phone signs out with nobody signed in too', () async {
