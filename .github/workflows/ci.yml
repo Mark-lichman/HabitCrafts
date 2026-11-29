@@ -56,6 +56,13 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      # The seam lint file records each remaining warning count as a
+      # `# count: <n>` comment. This step re-counts them over every fenced
+      # folder and fails on any difference, so a count changes in the same
+      # commit as the code it measures. It prints LINT_COUNTS_OK when all match.
+      - name: Lint count drift
+        run: bash tool/check_lint_counts.sh
+
       # test/ holds the unit and widget tests, and `flutter test` runs them.
       # The warning branch stays for the day test/ is empty: it states that
       # loudly rather than passing silently -- a green check that asserted
