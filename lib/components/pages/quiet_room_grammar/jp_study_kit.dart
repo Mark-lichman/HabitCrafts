@@ -1,30 +1,33 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// Shared pieces for the Japanese study screens: one loader for
-// assets/lessons/jp_grammar.json (written by pipeline/jp/publish.py, never by hand),
-// the few Quiet Room building blocks every study screen repeats, the kanji twin
+// Shared pieces for the Japanese study screens: the map view of
+// assets/lessons/jp_grammar.json, which LessonCatalog loads (lib/quiet_room/), the few Quiet Room building blocks every study screen repeats, the kanji twin
 // helpers, the tap-a-word reading hint, the typed-answer matcher for fill-in
 // practice, and the "Back to practice" bar a lesson screen shows when a practice card
 // opened it (plan 2026-11-06, Task 1).
 
-import 'dart:convert';
-
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lesson_catalog.dart';
 
-/// Loaded once per app run. Every study screen reads the same file, so a second load
-/// would only parse the same 200 KB again.
+/// The decoded grammar file as a map, for the screens that still read it by key.
+/// [LessonCatalog] loads and parses the file once per app run; this hands out its map.
 class JpGrammarData {
   static Future<Map<String, dynamic>>? _doc;
 
-  static Future<Map<String, dynamic>> load() => _doc ??= rootBundle
-      .loadString('assets/lessons/jp_grammar.json')
-      .then((raw) => json.decode(raw) as Map<String, dynamic>);
+  /// The same map on every call. A failed load is dropped, so the next call retries.
+  static Future<Map<String, dynamic>> load() =>
+      _doc ??= LessonCatalog.grammar().then<Map<String, dynamic>>(
+        (doc) => doc.raw,
+        onError: (Object e, StackTrace s) {
+          _doc = null;
+          Error.throwWithStackTrace(e, s);
+        },
+      );
 }
 
 /// Mari's tracking columns that the screen offers (can use it, review needed), kept on
@@ -160,16 +163,29 @@ class QrStudyScaffold extends StatelessWidget {
 }
 
 /// A load that fails says so. An empty screen with no reason is a silent failure (S4).
+///
+/// [builder] gets the grammar file as a map. [QrLoad.typed] gets the parsed
+/// [JpGrammarDoc] instead.
 class QrLoad extends StatelessWidget {
-  const QrLoad({super.key, required this.builder});
+  const QrLoad(
+      {super.key,
+      required Widget Function(BuildContext, Map<String, dynamic>) builder})
+      : _builder = builder,
+        _typed = null;
 
-  final Widget Function(BuildContext, Map<String, dynamic>) builder;
+  const QrLoad.typed(
+      {super.key, required Widget Function(BuildContext, JpGrammarDoc) builder})
+      : _typed = builder,
+        _builder = null;
+
+  final Widget Function(BuildContext, Map<String, dynamic>)? _builder;
+  final Widget Function(BuildContext, JpGrammarDoc)? _typed;
 
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
-    return FutureBuilder<Map<String, dynamic>>(
-      future: JpGrammarData.load(),
+    return FutureBuilder<JpGrammarDoc>(
+      future: LessonCatalog.grammar(),
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(
@@ -187,7 +203,11 @@ class QrLoad extends StatelessWidget {
             ),
           );
         }
-        return builder(context, snap.data!);
+        final doc = snap.data!;
+        final typed = _typed;
+        return typed != null
+            ? typed(context, doc)
+            : _builder!(context, doc.raw);
       },
     );
   }
