@@ -175,15 +175,15 @@ Grade? gradeGrammarAnswer(GrammarAnswer answer, GrammarPracticeResult r,
   }
 }
 
-/// Writes the grammar screen's answers to the study record, one at a time in answer order,
-/// so each answer reads whether its item is due after the one before it has landed.
-///
 /// The reason a failed grammar attempt write is reported with.
 const kGrammarAttemptFailureReason = 'logging a grammar attempt';
 
 /// The reason a failed last-lesson write is reported with.
 const kRememberLessonFailureReason = 'remembering the last lesson';
 
+/// Writes the grammar screen's answers to the study record, one at a time in answer order,
+/// so each answer reads whether its item is due after the one before it has landed.
+///
 /// A write that fails is reported through `reportCaught` (S4) and then reaches [onError],
 /// so the screen can say so. It is never lost quietly, even once the screen is gone.
 class GrammarAttemptWriter {
