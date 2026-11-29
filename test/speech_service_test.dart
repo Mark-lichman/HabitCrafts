@@ -24,6 +24,7 @@ import 'dart:io';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 const _servicePath =
     'lib/components/pages/quiet_room_practice/speech_service.dart';
@@ -83,10 +84,15 @@ class FakeStt implements SttEngine {
     _listening = false;
   }
 
+  /// When set, [cancel] fails with it after it counts itself.
+  Object? cancelError;
+
   @override
   Future<void> cancel() async {
     cancels++;
     _listening = false;
+    final e = cancelError;
+    if (e != null) throw e;
   }
 
   /// The recogniser's final result for the newest listen, as it arrives from the platform.
@@ -145,11 +151,16 @@ class FakeTts implements TtsEngine {
     spoken.add(text);
   }
 
+  /// When set, [stop] fails with it after it counts itself.
+  Object? stopError;
+
   @override
   Future<void> stop() async {
     stops++;
     final gate = stopGate;
     if (gate != null) await gate.future;
+    final e = stopError;
+    if (e != null) throw e;
   }
 
   /// The platform's completion handler.
@@ -559,6 +570,62 @@ void main() {
           contains('Microphone'));
       expect(
           SpeechService.describeError('not-allowed'), contains('Microphone'));
+    });
+  });
+
+  // Every catch in the service reports through reportCaught (standards S4), and the
+  // answer the caller sees does not change.
+  group('caught errors reach reportCaught (S4)', () {
+    late List<String> reasons;
+
+    setUp(() {
+      reasons = [];
+      debugIsWebOverride = false;
+      debugCrashRecorderOverride =
+          (error, stack, {required reason, required fatal}) async {
+        expect(fatal, isFalse);
+        reasons.add(reason);
+      };
+    });
+
+    tearDown(() {
+      debugIsWebOverride = null;
+      debugCrashRecorderOverride = null;
+    });
+
+    test('a failed speak() still says why, and is reported', () async {
+      final tts = FakeTts()..speakError = StateError('no voice');
+      final s = SpeechService.withEngines(stt: FakeStt(), tts: tts);
+      expect(await s.speak('ほん'), startsWith('Speech failed'));
+      expect(reasons, ['speaking Japanese text']);
+    });
+
+    test('a spoken word reports nothing', () async {
+      final s = SpeechService.withEngines(stt: FakeStt(), tts: FakeTts());
+      expect(await s.speak('ほん'), isNull);
+      expect(reasons, isEmpty);
+    });
+
+    test('a voice stop that throws still releases the waiter, and is reported',
+        () async {
+      final tts = FakeTts()..stopError = StateError('stop failed');
+      final s = SpeechService.withEngines(stt: FakeStt(), tts: tts);
+      var done = false;
+      s.speakAndWait('ほん').then((_) => done = true);
+      await settle();
+      await s.stopSpeaking();
+      await settle();
+      expect(done, isTrue);
+      expect(reasons, ['stopping the Japanese voice']);
+    });
+
+    test(
+        'a recogniser cancel that throws still ends the listen, and is reported',
+        () async {
+      final stt = FakeStt()..cancelError = StateError('cancel failed');
+      final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+      await expectLater(s.cancel(), completes);
+      expect(reasons, ['cancelling the speech recogniser']);
     });
   });
 }

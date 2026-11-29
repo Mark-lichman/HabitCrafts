@@ -10,10 +10,46 @@ Why a register rather than a commit message: the author and the reviewer are the
 apart, and the bucket question gets asked at review time, when a commit message is invisible. This is
 the only bookkeeping in the standards, and S3 explains why it is worth the cost.
 
+This file is the one authorship register. It has two parts, and together they answer the bucket
+question for any file under `lib/`:
+
+- **Hand-written folders**, below: code people wrote. It has no generated original, so it needs no
+  adoption row.
+- **Register**, further below: generated files a human has edited.
+
+A file in neither part is generated output, and gets the generated-code discount in review.
+
+## Hand-written folders
+
+Code in these folders was written by people, never emitted by the builder. There is nothing to
+adopt, so none of it gets a row in the Register. Review it exhaustively, with no generated-code
+discount, against `docs/standards.md`. Authorship, not folder, decides this: a new folder of
+hand-written code is added to this list in the change that creates it.
+
+| Folder or file | What it holds | Lint fence |
+| --- | --- | --- |
+| `lib/custom_code/` | Custom actions and widgets, the seam between the app and FlutterFlow. | It holds the seam file, `analysis_options.yaml`, which sets the rules for every folder below. |
+| `lib/components/pages/quiet_room_auth/` | The Quiet Room login screen. | A one-line `analysis_options.yaml` that includes the seam file. |
+| `lib/components/pages/quiet_room_grammar/` | Quiet Room Japanese, grammar, drills and speaking screens. | Same. |
+| `lib/components/pages/quiet_room_lesson/` | Quiet Room lesson screen. | Same. |
+| `lib/components/pages/quiet_room_library/` | Quiet Room library screen. | Same. |
+| `lib/components/pages/quiet_room_mastery/` | Quiet Room study record, scheduling, sync and review screens. | Same. |
+| `lib/components/pages/quiet_room_practice/` | Quiet Room practice screen and its speech services. | Same. |
+| `lib/components/pages/quiet_room_today/` | Quiet Room Today screen. | Same. |
+| `lib/quiet_room/` | Shared Quiet Room code: `reportCaught` and `LessonCatalog`. | A one-line `analysis_options.yaml` that includes the seam file. |
+| `lib/flutter_flow/quiet_room.dart` | The closed Quiet Room token layer and the single home for every colour value in the app. | **None.** It is the one hand-written file the fence does not cover: a folder file in `lib/flutter_flow/` would also lint the generated code beside it. Review it by hand. |
+
+Quiet Room stays in `lib/components/pages/`, beside the generated screens it replaces route by
+route, so the folder name alone does not say which bucket a file is in. This list does.
+
+> Check before citing this list: `ls -d lib/components/pages/quiet_room_* lib/quiet_room lib/custom_code`
+> shows the folders, and every one but `lib/custom_code` should hold an `analysis_options.yaml`.
+
 ## What does not belong here
 
-- `lib/custom_code/**` and `firebase/**/*.js`. Always hand-written, never generated, nothing to
-  adopt. The 2026-07-27 check-in slider repair lives entirely in
+- Hand-written code. `lib/custom_code/**` and `firebase/**/*.js` are always hand-written, never
+  generated, and have nothing to adopt, so they get no row in the Register. The Dart ones are listed
+  under "Hand-written folders" above. The 2026-07-27 check-in slider repair lives entirely in
   `lib/custom_code/widgets/checkin_slider_widget.dart` and is therefore not an adoption.
 - Mechanical, tool-applied changes. `dart format`, `dart fix --apply`, and dependency codemods leave
   a file in the generated bucket (S3 corollary). Without that carve-out one `dart fix` run would
@@ -50,6 +86,11 @@ carry the FlutterFlow custom-action header, so a builder sync would write its co
 drop the web guard. Task 16 adds a sign-out fallback to the profile row, for a web study store that
 will not open (End state 7).
 
+The rows dated 2026-11-28 come from the standards hardening plan
+(`docs/plans/2026-11-28-habitcrafts-standards-hardening.md`, Tasks 14 and 15). The delete actions
+now throw on a failed commit, so the group delete button and the Delete Account button must catch
+the error and tell the user (S4).
+
 | File | Adopted | Edit | Why it was worth owning |
 | --- | --- | --- | --- |
 | `lib/flutter_flow/flutter_flow_choice_chips.dart` | 2026-07-28 | `FaIcon` to `Icon` at the chip avatar | Generic helper taking arbitrary `IconData` from callers, so `FaIcon` was always wrong here. `IconData` carries its own font family; a forced `FaIconData` cast would crash at runtime on any Material icon. |
@@ -61,23 +102,18 @@ will not open (End state 7).
 | `lib/auth/firebase_auth/firebase_user_provider.dart` | 2026-10-27 | `loggedIn` is false for an anonymous Firebase user (`user != null && !user!.isAnonymous`) | The speaking drill signs in anonymously to call the scoring function (PIN-9). A FlutterFlow regenerate would restore `user != null`, and the router and every screen would treat that hidden user as signed in. |
 | `lib/auth/firebase_auth/firebase_auth_manager.dart` | 2026-11-20 | Constructor seams for the auth instance, profile create and analytics; email sign-in calls the seam; a closed popup returns quietly and a blocked popup says to allow pop-ups; a web sign-in pins IndexedDB persistence; password reset trims the email and never reads a null `message` | The web sign-in (End state 7) needs a Chrome test with Firebase faked, and the generated manager reached `FirebaseAuth.instance` directly. A regenerate would drop the seams, so `test/web_auth_test.dart` stops compiling, and would restore `e.message!`, which throws on an error with no message. |
 | `lib/auth/firebase_auth/google_auth.dart` | 2026-11-20 | `googleSignInFunc` takes the auth instance and the platform as seams | The same Chrome test drives the web popup path through these seams. The popup call stays ahead of any `await`, or the browser blocks it. |
-| `lib/components/pages/profile_page/profile_page_widget.dart` | 2026-11-20, 2026-11-21 | A "Signed-in devices" entry that opens `DevicesPageWidget.routeName`; sign-out clears this browser's study data (Task 6); if the web study store will not open, sign-out asks to sign out anyway (Task 16) | The devices list and the sign-out wipe are account features of the web sync (PIN-8). A regenerate would drop the entry and the wipe, so sign-out on a shared browser would leave the study record behind. |
+| `lib/components/pages/profile_page/profile_page_widget.dart` | 2026-11-20, 2026-11-21, 2026-11-28 | A "Signed-in devices" entry that opens `DevicesPageWidget.routeName`; sign-out clears this browser's study data (Task 6); if the web study store will not open, sign-out asks to sign out anyway (Task 16). The Delete Account button calls `deleteAccountData` inside `try`. On any error it calls `reportCaught`, shows "Could not delete your account. Please try again." and stops before the auth delete (standards hardening Task 15) | The devices list and the sign-out wipe are account features of the web sync (PIN-8). A regenerate would drop the entry and the wipe, so sign-out on a shared browser would leave the study record behind. The generated Delete Account handler awaited the delete steps with no `try`, so a failed delete stopped with no message. A regenerate would restore that silent stop. |
 | `lib/backend/push_notifications/push_notifications_util.dart` | 2026-11-21 | Registers the browser's FCM token with the existing `addFcmToken` function, so the scheduled push function can send reminders to the web (Task 11) | The generated stream asked for a token only on iOS and Android, so a browser never got push or reminders (PIN-6). A regenerate would restore that check, and web reminders would stop arriving with no error. |
 | `lib/custom_code/actions/fetch_contacts_action.dart` | 2026-11-21 | Returns no contacts on the web (Task 14) | `flutter_contacts` has no web side, so its permission call never answers and the home page init that awaits it never finishes. A builder sync would restore the call. |
 | `lib/custom_code/actions/open_notification_settings.dart` | 2026-11-21 | On the web, asks the browser for notification permission in place of opening the phone's settings (Task 14) | A browser has no app settings page for the native call to open, so the profile page's Notifications row did nothing on the web. A builder sync would restore the native call. |
 | `lib/components/lifestyle_list_component_model.dart`, `lib/components/habit_components/habit_explore_list_item/habit_explore_list_item_model.dart`, `lib/components/habit_components/new_habit_component/new_habit_component_model.dart` | 2026-11-21 | The Expandable controller is nullable behind the same getter and setter, and `dispose` skips it when the widget never set it. The new habit model no longer disposes the Autocomplete's focus node (Task 14) | A page creates and disposes each of these models even when it never builds the widget (a tab not shown, an empty list, a step not reached). The generated `late` field then threw `LateInitializationError` on leaving the progress, explore and create habit pages, and the second focus node dispose asserted. A regenerate would restore both, and the route smoke test would fail on those three pages. |
+| `lib/components/group_components/group_manage_list_item/group_manage_list_item_widget.dart` | 2026-11-28 | The REMOVE GROUP button calls `deleteGroupCascade` inside `try`. It shows "Group Deleted" only on success. On any error it calls `reportCaught` and shows "Could not delete the group. Please try again." (Task 14) | The generated handler awaited the delete steps with no `try`, so a failed delete stopped with no message. A regenerate would restore the inline steps, and a failed delete would again leave the user with no message and no report. |
 
 **Consequence to remember:** these are now maintained by hand. The next Flutter or
 `font_awesome_flutter` upgrade that would have arrived as a clean regenerated file arrives here as a
 manual merge instead. `flutter_flow_theme.dart` and `nav/nav.dart` are the sharpest cases, because
 FlutterFlow regenerates both on ordinary builder edits — a theme change or a route change — and
 either round-trip would silently revert Quiet Room across the whole app.
-
-## Not an adoption: `lib/flutter_flow/quiet_room.dart`
-
-New hand-written code has no generated original to leave, so it gets no row. It is noted here only
-because it sits in `lib/flutter_flow/`, where a reader is entitled to assume builder output. It is
-the closed Quiet Room token layer and the single home for every colour value in the app.
 
 > Check before citing this table: `git log --oneline -- <path>` for any row, and this, to find
 > generated files carrying human commits that are missing a row:

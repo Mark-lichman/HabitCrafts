@@ -13,21 +13,23 @@ import 'package:flutter/material.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-Future batchDeleteGroupMemberStates(
-    List<DocumentReference> docsToDelete) async {
-  // Add your function code here!
+import '/quiet_room/report_caught.dart';
+
+/// Deletes every listed group member state document in one batch.
+///
+/// A failed commit is reported through [reportCaught] and then rethrown, so the
+/// Delete Account button stops before it deletes the user (S4). [db] defaults to
+/// [FirebaseFirestore.instance], and a test passes an in-memory one.
+Future batchDeleteGroupMemberStates(List<DocumentReference> docsToDelete,
+    {FirebaseFirestore? db}) async {
   try {
-    // Create a batch instance
-    WriteBatch batch = FirebaseFirestore.instance.batch();
-    // Iterate over the list of document references
-    for (DocumentReference docRef in docsToDelete) {
-      // Add each delete operation to the batch
+    final batch = (db ?? FirebaseFirestore.instance).batch();
+    for (final docRef in docsToDelete) {
       batch.delete(docRef);
     }
-    // Commit the batch
     await batch.commit();
-    print('Batch delete operation completed successfully.');
-  } catch (e) {
-    print('Error occurred during batch delete operation: $e');
+  } catch (e, stack) {
+    reportCaught(e, stack, reason: 'batchDeleteGroupMemberStates commit');
+    rethrow;
   }
 }

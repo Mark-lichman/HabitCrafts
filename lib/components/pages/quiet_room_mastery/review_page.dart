@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'item_catalog.dart';
 import 'jp_store.dart';
@@ -140,7 +141,8 @@ class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
       final launch = await onLaunch(widget.clock.now(), store, catalog);
       if (mounted) setState(() => _launch = launch);
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: "while deciding today's launch");
       if (mounted) setState(() => _error = e);
     }
   }

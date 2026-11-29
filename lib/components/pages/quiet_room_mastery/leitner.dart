@@ -1,7 +1,11 @@
-// The time-aware Leitner fallback behind the same `Scheduler` interface as FSRS-6 (D13).
+// The time-aware Leitner fallback behind the same `Scheduler` interface as FSRS-6.
 //
-// It is the switch if the vendored FSRS ever drifts from py-fsrs (A3). The rules are simple
-// enough to explain on an item page:
+// Source plan: `docs/plans/2026-11-02-jp-mastery-queue.md`, decision D13 (keep Leitner as the
+// FSRS fallback). No app code calls this file today. Only `test/fsrs_test.dart` creates a
+// `LeitnerScheduler`. It stays on purpose, as the S9 exemption in `docs/standards.md`.
+//
+// Switch condition: use it if the vendored FSRS ever drifts from py-fsrs (A3). The rules are
+// simple enough to explain on an item page:
 // - the boxes are 1, 3, 7, 14, 30, 60 and 90 days, and every first answer lands in the first;
 // - a clear (Good or Easy) moves up one box, or two when the answer came more than 50% late;
 // - a hinted answer (Hard) stays in its box and restarts its interval;

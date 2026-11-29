@@ -83,7 +83,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.d
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart'
     show Judgement;
 
-import 'jp_screen_harness.dart' show holdHttpRequests;
+import 'jp_screen_harness.dart'
+    show ReportCapture, holdHttpRequests, kReportCaughtLibrary;
 import 'support/fake_pronunciation.dart';
 
 Map<String, dynamic> _read(String path) =>
@@ -1589,9 +1590,13 @@ void main() {
           tester, planOf([entryOf(words[0], PlanSection.due)]),
           openLesson: (context, item) async => throw StateError('no route'));
       expect(h.onScreen, words[0].id);
+      final capture = ReportCapture();
       await h.tap(kReviewTheLesson);
-      expect(tester.takeException(), isA<StateError>(),
+      final reports = capture.stop();
+      expect(reports, hasLength(1),
           reason: 'the failure is reported, not swallowed');
+      expect(reports.single.exception, isA<StateError>());
+      expect(reports.single.library, kReportCaughtLibrary);
       expect(find.text(kLessonReviewed), findsNothing,
           reason: 'no lesson opened, so no mark');
       expect(find.text(kReviewTheLesson), findsOneWidget,
@@ -1615,8 +1620,11 @@ void main() {
       });
       await h.tap(kReviewTheLesson);
       expect(find.text(kLessonReviewed), findsOneWidget);
+      final capture = ReportCapture();
       await h.tap(kReviewTheLesson);
-      expect(tester.takeException(), isA<StateError>());
+      final reports = capture.stop();
+      expect(reports.single.exception, isA<StateError>());
+      expect(reports.single.library, kReportCaughtLibrary);
       expect(find.text(kLessonReviewed), findsOneWidget,
           reason: 'the lesson was seen once, so the mark stays');
 

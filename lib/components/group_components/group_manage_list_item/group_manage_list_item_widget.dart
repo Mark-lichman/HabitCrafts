@@ -13,6 +13,7 @@ import '/flutter_flow/form_field_controller.dart';
 import 'dart:ui';
 import '/actions/actions.dart' as action_blocks;
 import '/custom_code/actions/index.dart' as actions;
+import '/quiet_room/report_caught.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:collection/collection.dart';
 import 'package:expandable/expandable.dart';
@@ -2371,55 +2372,47 @@ class _GroupManageListItemWidgetState extends State<GroupManageListItemWidget> {
                                             ) ??
                                             false;
                                     if (confirmDialogResponse) {
-                                      logFirebaseEvent(
-                                          'Button_firestore_query');
-                                      _model.groupMemberStates1 =
-                                          await queryGroupMemberStateRecordOnce(
-                                        queryBuilder:
-                                            (groupMemberStateRecord) =>
-                                                groupMemberStateRecord.where(
-                                          'group',
-                                          isEqualTo: widget!.groupRef,
-                                        ),
-                                      );
+                                      // The messenger and theme are read before the delete,
+                                      // because a deleted group can remove this list item.
+                                      final messenger =
+                                          ScaffoldMessenger.of(context);
+                                      final theme =
+                                          FlutterFlowTheme.of(context);
                                       logFirebaseEvent('Button_custom_action');
-                                      await actions.deleteGroupMemberListAction(
-                                        _model.groupMemberStates1?.toList(),
-                                      );
-                                      logFirebaseEvent('Button_backend_call');
-                                      await widget!.groupRef!.delete();
-                                      logFirebaseEvent(
-                                          'Button_firestore_query');
-                                      _model.userGroupSearch1 =
-                                          await queryUserGroupSearchRecordOnce(
-                                        queryBuilder: (userGroupSearchRecord) =>
-                                            userGroupSearchRecord.where(
-                                          'group',
-                                          isEqualTo: widget!.groupRef,
-                                        ),
-                                      );
-                                      logFirebaseEvent('Button_custom_action');
-                                      await actions
-                                          .deleteSearchMemberListAction(
-                                        _model.userGroupSearch1?.toList(),
-                                      );
+                                      try {
+                                        await actions.deleteGroupCascade(
+                                            widget!.groupRef!);
+                                      } catch (error, stack) {
+                                        reportCaught(error, stack,
+                                            reason: 'deleting a group');
+                                        messenger.showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Could not delete the group. Please try again.',
+                                              style: TextStyle(
+                                                color: theme.primaryText,
+                                              ),
+                                            ),
+                                            duration:
+                                                Duration(milliseconds: 4000),
+                                            backgroundColor: theme.error,
+                                          ),
+                                        );
+                                        safeSetState(() {});
+                                        return;
+                                      }
                                       logFirebaseEvent('Button_show_snack_bar');
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
+                                      messenger.showSnackBar(
                                         SnackBar(
                                           content: Text(
                                             'Group Deleted',
                                             style: TextStyle(
-                                              color:
-                                                  FlutterFlowTheme.of(context)
-                                                      .primaryText,
+                                              color: theme.primaryText,
                                             ),
                                           ),
                                           duration:
                                               Duration(milliseconds: 4000),
-                                          backgroundColor:
-                                              FlutterFlowTheme.of(context)
-                                                  .secondary,
+                                          backgroundColor: theme.secondary,
                                         ),
                                       );
                                     }

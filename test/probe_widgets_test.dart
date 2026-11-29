@@ -43,6 +43,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.da
 import 'package:habit_craft/components/pages/quiet_room_practice/listening_bars.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart';
 
+import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 import 'support/fake_pronunciation.dart';
 
 // --- items -------------------------------------------------------------------
@@ -819,11 +820,14 @@ void main() {
       await open(tester);
       await _tap(tester, 'Say it');
       expect(find.text('Listening'), findsOneWidget);
+      final capture = ReportCapture();
       pron.fail(StateError('recorder gone'));
       await tester.pump();
       await tester.pump();
-      expect(tester.takeException(), isA<StateError>(),
-          reason: 'the failure reaches the app handler');
+      final reports = capture.stop();
+      expect(reports, hasLength(1), reason: 'the failure is reported');
+      expect(reports.single.exception, isA<StateError>());
+      expect(reports.single.library, kReportCaughtLibrary);
       expect(answers.list, isEmpty, reason: 'a failed check is no attempt');
       expect(find.text('Listening'), findsNothing);
       expect(find.text('Say it'), findsOneWidget);
@@ -848,10 +852,15 @@ void main() {
       await _tap(tester, 'Say it');
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
       expect(pron.cancels, 1);
+      final capture = ReportCapture();
       pron.fail(StateError('recorder gone'));
       await tester.pump();
-      // One exception, the check's own: a setState after dispose would be a second.
-      expect(tester.takeException(), isA<StateError>());
+      final reports = capture.stop();
+      // One report, the check's own. A setState after dispose would throw, and the test
+      // binding would fail the test on it.
+      expect(reports.single.exception, isA<StateError>());
+      expect(reports.single.library, kReportCaughtLibrary);
+      expect(tester.takeException(), isNull);
       expect(answers.list, isEmpty);
     });
 

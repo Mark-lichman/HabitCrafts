@@ -1,6 +1,6 @@
 # HabitCrafts Coding Standards
 
-Eleven rules. Each is stated here **once**, carries a stable ID (`S1`..`S11`), and names the surface
+Thirteen rules. Each is stated here **once**, carries a stable ID (`S1`..`S13`), and names the surface
 that enforces it.
 
 Companions: `docs/architecture/` says what the system is, `docs/testing/` says what must be proven,
@@ -9,18 +9,23 @@ looks like *before* it reaches review.
 
 ## Why this file is shaped the way it is
 
-The hand-written surface of this project is roughly **1,800 lines of Dart** in `lib/custom_code/`
-(19 actions, 7 widgets) plus **13 JavaScript files** under `firebase/`. That is about 3% of the
-64,700 lines in `lib/`. Everything else is FlutterFlow output: a build artefact this repository
-inherited on 2026-07-26 and now owns.
+About **31% of the Dart in `lib/` is hand-written**: 28,603 of 92,334 lines, with blank and comment
+lines included. Almost all of it is Quiet Room, the 26,178 lines in `lib/components/pages/quiet_room_*`.
+The rest is `lib/custom_code/` (1,820 lines) and `lib/flutter_flow/quiet_room.dart` (605 lines).
+Authorship, not folder, decides which rules apply, and `docs/architecture/adopted-files.md` is the one
+register of it. Everything else in `lib/` is FlutterFlow output: a build artefact this repository
+inherited on 2026-07-26 and now owns. The `firebase/` JavaScript is hand-written too and sits outside
+this count.
 
-> Check before citing: `find lib/custom_code -name '*.dart' -exec wc -l {} + | tail -1` and
-> `find lib -name '*.dart' -exec cat {} + | wc -l`
+> Measured 2026-11-28 at `1592934`, in lines of Dart under `lib/`. This split moves with every
+> commit, so treat it as a dated snapshot and re-run before citing it. Hand-written lines:
+> `find lib/components/pages/quiet_room_* lib/custom_code lib/quiet_room lib/flutter_flow/quiet_room.dart -name '*.dart' 2>/dev/null | xargs cat | wc -l`.
+> All lines: `find lib -name '*.dart' | xargs cat | wc -l`.
 
 So these standards do two jobs, and only two:
 
-1. Govern how the 3% is written.
-2. Govern how you decide to take ownership of any of the other 97%.
+1. Govern how the hand-written code is written.
+2. Govern how you decide to take ownership of any of the generated remainder.
 
 That second job is why the usual advice inverts here. "Match the surrounding style" is good counsel
 in a codebase written by people with taste. It is bad counsel in one where the surrounding style was
@@ -35,9 +40,18 @@ emitted by a tool that is no longer the source of truth.
 `package:flutter_lints` stays as shipped. `dart format` is the only style authority in the project,
 so layout is not a matter of opinion here and there is no hand-tuned rule list to argue about.
 
-The tailoring is one extra file, `lib/custom_code/analysis_options.yaml`, which governs hand-written
-Dart only. The analyzer resolves the *nearest enclosing* options file per directory, so the root file
-stays permissive for the inherited backlog while the seam runs strict. CI invokes
+The tailoring is one extra file, `lib/custom_code/analysis_options.yaml` (the seam file), which
+governs hand-written Dart only. The analyzer resolves the *nearest enclosing* options file per
+directory, so the root file stays permissive for the inherited backlog while the seam runs strict.
+
+**The fence is per folder.** Each hand-written folder carries its own `analysis_options.yaml` whose
+only content is an `include:` of the seam file: every `lib/components/pages/quiet_room_*` folder
+(`include: ../../../custom_code/analysis_options.yaml`) and `lib/quiet_room/`
+(`include: ../custom_code/analysis_options.yaml`). A new `quiet_room_*` folder gets its file in the
+change that creates it. The one hand-written file the fence does not cover is
+`lib/flutter_flow/quiet_room.dart`: a folder file in `lib/flutter_flow/` would also lint the
+generated code beside it. The list of hand-written folders lives in
+`docs/architecture/adopted-files.md`, under "Hand-written folders". CI invokes
 `flutter analyze --no-fatal-infos --no-fatal-warnings`, which means **`error` is the only severity
 that stops a push. A `warn` fence blocks nothing.**
 
@@ -114,6 +128,18 @@ Banned in hand-written code:
 - A default parameter value standing in for an argument the caller was required to pass. If omitting
   it is a bug, make the parameter `required`.
 
+**A `catch` has one of three endings, and no fourth.** In hand-written code every `catch` clause, and
+every bare `on Type` clause, does exactly one of these:
+
+- It calls `reportCaught(error, stack, reason: ...)` from `lib/quiet_room/report_caught.dart`. That is
+  the one helper for recording a handled error. On a phone it records a non-fatal in Crashlytics, and
+  on the web it prints the reason to the console. `FlutterError.reportError` is not the way: `main.dart`
+  routes it to the fatal path, so a handled error would count as a crash on a phone.
+- It rethrows or throws, so the caller finds out. Deletion paths take this ending after they report.
+- It carries a `// quiet:` comment that gives the reason the error is safe to drop, for example
+  `// quiet: best-effort cleanup, the next launch retries it`. A bare empty or logging-only catch is
+  not an ending. `empty_catches` stops the empty one, and review stops the rest.
+
 Fallbacks are correct for genuinely optional display fields, for deliberate platform degradation
 **where the user is told**, for loading states, and for non-critical enhancements that degrade
 gracefully. The distinguishing question is always the same: **if this fallback fires, does anyone
@@ -182,6 +208,17 @@ entitlement field on any record, no billing collection, and nothing that navigat
 Deleting inherited code is **not** an adoption under S3. Adoption is taking on maintenance; deletion
 is the opposite of that.
 
+**Exemptions.** A file stays only if it is listed here with a reason and the condition that retires
+it. The list is short on purpose, and an unlisted unreachable file is a finding.
+
+1. `lib/components/pages/quiet_room_mastery/leitner.dart` has no caller in app code, and only
+   `test/fsrs_test.dart` builds a `LeitnerScheduler`. Plan decision D13 of
+   `docs/plans/2026-11-02-jp-mastery-queue.md` kept it as the fallback behind the same `Scheduler`
+   interface as FSRS-6. The switch condition: use it if the vendored FSRS ever drifts from py-fsrs.
+   Delete it when that fallback is no longer wanted.
+
+> Verify the file is still unreachable: `grep -rn 'leitner.dart\|LeitnerScheduler' lib test`
+
 ## S10. A green check must have asserted something
 
 - Every suite carries a positive control. If the emulator is not running, the suite fails loudly
@@ -192,11 +229,16 @@ is the opposite of that.
 - Never point a test at the production Firebase project. The guard is a hardcoded refusal on
   `tiny-habits-jf61nl` in the test entry point, not a warning in a README.
 
-The project currently violates this rule against itself: `test/` does not exist on disk, so CI's test
-step emits a warning and exits 0 on every run. That is deliberate and it is honest, and it is the
-first thing the test tiers should retire.
+`test/` exists and CI runs `flutter test` over it, so the unit and widget tiers assert something on
+every push. `firebase/rules-tests/` proves the Firestore rules on the emulator, and CI runs it in the
+`firestore-rules-tests` job. There is still no `integration_test/` tier, so no end-to-end journey
+runs against an emulator. Only one Cloud Function is proven on one:
+`firebase/rules-tests/delete_cascade.test.js` runs the real `deleteAllUserData` trigger on the
+Functions emulator. No other function has an emulator test. CI's test step still carries
+its "no tests" warning branch for the day `test/` is empty. Retiring the remaining gaps is the job
+of the tiers in `docs/testing/README.md`.
 
-> Verify: `ls test/ integration_test/ firebase/test/ 2>&1`
+> Verify: `ls test/ firebase/rules-tests/ integration_test/ firebase/test/ 2>&1`
 
 ## S11. A dependency is a promise you are making
 
@@ -212,6 +254,45 @@ taking the check-in slider's artwork with it.
 that fixes your problem. Prefer the minimal bump, verify the whole line, and treat any bump to a
 plugin with platform-specific implementations as unverified on iOS until TestFlight.
 
+## S12. A comment gives the reason; a plan ID only sits beside it
+
+A comment in hand-written code says **why**, in plain words that a reader with no other document open
+can follow. A plan ID (`PIN-8`, `D13`, `Task 7`) is a pointer to where the reasoning was argued. It
+never replaces the reasoning.
+
+- Write the reason first, and put the ID after it, as a pointer. For example, the comment
+  `// Await the commit so a failed delete reaches the caller (PIN-4).` is right, and a comment that
+  is only an ID, such as `// PIN-4`, is a finding.
+- Name the source plan once per file, in the file header, by its path. A bare ID is ambiguous
+  because PIN numbers restart in every plan, and a plan path is what makes one resolvable.
+- Fix a bare ID when you touch the line. There is no bulk rewrite: churning several hundred comment
+  lines would hide real changes in the diff and gain nothing.
+- A comment that asserts a fact still carries its command (S8). A reason that has stopped being
+  true is deleted, not left to mislead.
+
+> Count the comment lines that cite a plan ID, to see the backlog:
+> `grep -rnE '//.*(PIN-[0-9]+|\bD[0-9]+\b|Task [0-9]+)' lib/components/pages/quiet_room_* lib/custom_code lib/quiet_room | wc -l`
+
+## S13. One obvious way, in the domain's words
+
+Each concern in hand-written code has one obvious way to do it, and it has a name from the domain,
+not from its implementation (S7 covers the names a user sees).
+
+- **Before adding a second way, use or extend the first.** Two loaders for one asset file, or two
+  ways to report a handled error, are how a fix lands in one place and not the other. Handled errors
+  go through `reportCaught` (S4). Lesson and grammar JSON goes through `LessonCatalog` in
+  `lib/quiet_room/lesson_catalog.dart`, which parses each file once into typed classes.
+- **Shared hand-written code lives in `lib/quiet_room/`.** It does not grow inside a screen folder
+  that a second screen then imports from.
+- **Type the data you own.** Prefer a small class with named fields to `Map<String, dynamic>` for
+  data this repository defines. Data that arrives as a map from Firestore or SQLite stays a map at
+  that edge and becomes typed once, at the parse.
+- **Name the thing a person would name.** `LessonCatalog` and `reportCaught` say what they do in the
+  words someone would use to ask for it.
+
+> Verify a lesson file has one loader:
+> `grep -rlE "loadString\(.assets/lessons/jp_lessons\.json" lib | wc -l` prints `1`.
+
 ---
 
 ## Where a rule lives
@@ -222,7 +303,7 @@ different words, drifting apart, and none of them being trusted afterwards.
 | Surface | Owns |
 | --- | --- |
 | `docs/standards.md` (this file) | The rule. The only place a standard is *stated*. |
-| `.claude/skills/cto-review/` | Detection: how to find a violation in a diff and how to tier it. Cites `S1`..`S11`; never restates them. |
+| `.claude/skills/cto-review/` | Detection: how to find a violation in a diff and how to tier it. Cites `S1`..`S13`; never restates them. |
 | `analysis_options.yaml` (root and seam), `.github/workflows/ci.yml` | Anything mechanically checkable. |
 
 The governing rule: **if a standard can be a lint, it must be a lint and not prose.** Prose is what
@@ -234,10 +315,11 @@ you fall back on when no tool can decide the question.
   fatal globally rather than only at the seam. Deferred, not rejected: the cost is a very large diff
   across generated files at a moment when there are no tests to catch a regression. Gate it behind
   the first working test tier. Per S3 it adopts nothing.
-- **Clearing the seam ratchet.** 11 violations of the ratcheted rules exist in `lib/custom_code/`,
-  listed with line numbers in `lib/custom_code/analysis_options.yaml`. Four of them are unawaited
-  Futures, two inside deletion actions, which is the same failure shape as S4 in a path this project
-  has already shipped broken once. Worth an issue, and worth tests before the fix.
+- **Clearing the seam ratchet.** The ratcheted rules still carry live warnings. Each rule's count is
+  recorded in `lib/custom_code/analysis_options.yaml`, and the count is a snapshot, so re-measure it
+  before citing: `flutter analyze lib/custom_code/ | awk '{print $1}' | sort | uniq -c`. An unawaited
+  Future in a deletion path has the same failure shape as S4 in a path this project has already
+  shipped broken once, so it gets a test before the fix.
 - **Feature-first organisation.** `lib/chat_groupwbubbles/` is the one part of the tree organised by
   feature rather than by kind. If the codebase ever moves that way, it is the precedent. Until then,
   new code follows the placement map in `docs/architecture/02-module-map.md`.

@@ -29,11 +29,10 @@
 // word leaves the remembered lesson alone: the learner did not choose it. The plain entry,
 // with neither set, is unchanged.
 
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,6 +49,8 @@ import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/scheduler.dart';
 import '/components/pages/quiet_room_practice/quiet_room_practice_widget.dart';
 import '/components/pages/quiet_room_practice/speech_service.dart';
+import '/quiet_room/lesson_catalog.dart';
+import '/quiet_room/report_caught.dart';
 
 class QuietRoomLessonWidget extends StatefulWidget {
   const QuietRoomLessonWidget({
@@ -100,7 +101,7 @@ class QuietRoomLessonWidget extends StatefulWidget {
 }
 
 class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
-  Map<String, dynamic>? _doc;
+  JpLessonsDoc? _doc;
   String? _error;
   int? _lesson;
   int _filter = 0; // 0 all, 1 verbs, 2 pairs
@@ -131,34 +132,38 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
 
   Future<void> _load() async {
     try {
-      final raw = await rootBundle.loadString('assets/lessons/jp_lessons.json');
-      final d = json.decode(raw) as Map<String, dynamic>;
-      final ls = (d['lessons'] as List).cast<Map<String, dynamic>>();
+      final d = await LessonCatalog.lessons();
+      final ls = d.lessons;
       final word = widget.initialWord;
       final wordLesson = word == null ? null : _lessonOfWord(ls, word);
       if (wordLesson != null) _lesson = wordLesson;
       if (_lesson == null) {
         final last = await _remembered();
-        if (last != null && ls.any((l) => l['lesson'] == last)) _lesson = last;
+        if (last != null && ls.any((l) => l.lesson == last)) _lesson = last;
       }
       if (!mounted) return;
       setState(() {
         _doc = d;
-        _lesson ??= ls.isEmpty ? null : ls.last['lesson'] as int;
+        _lesson ??= ls.isEmpty ? null : ls.last.lesson;
       });
-      if (_lesson != null && wordLesson == null) _remember(_lesson!);
-    } catch (_) {
+      if (_lesson != null && wordLesson == null) {
+        // Fire and forget: the write is a convenience, and _remember reports its own
+        // failure, so the screen does not wait on it.
+        unawaited(_remember(_lesson!));
+      }
+    } catch (e, s) {
       // Surfaced, not swallowed: an empty screen with no explanation is a silent
       // failure, which S4 forbids.
+      reportCaught(e, s, reason: 'lesson: could not load the vocabulary');
       if (mounted) setState(() => _error = 'Could not load the vocabulary.');
     }
   }
 
   /// The lesson that lists the word [id], or null when none does.
-  static int? _lessonOfWord(List<Map<String, dynamic>> lessons, String id) {
+  static int? _lessonOfWord(List<JpLesson> lessons, String id) {
     for (final l in lessons) {
-      for (final w in (l['items'] as List).cast<Map<String, dynamic>>()) {
-        if (_wordId(w) == id) return l['lesson'] as int?;
+      for (final w in l.items) {
+        if (w.itemId == id) return l.lesson;
       }
     }
     return null;
@@ -181,7 +186,8 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
     try {
       return (await SharedPreferences.getInstance())
           .getInt(QuietRoomLessonWidget.lastLessonKey);
-    } catch (_) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'lesson: could not read the last lesson');
       return null;
     }
   }
@@ -190,16 +196,17 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
     try {
       await (await SharedPreferences.getInstance())
           .setInt(QuietRoomLessonWidget.lastLessonKey, lesson);
-    } catch (_) {
+    } catch (e, s) {
       // Remembering the lesson is a convenience; the screen works without it.
+      reportCaught(e, s, reason: 'lesson: could not remember lesson $lesson');
     }
   }
 
   /// Writes the learner's grade for a revealed card (PIN-13): Knew it is clear, Not yet is
   /// wrong. A word whose due day has not come, or that has none yet, is early practice
   /// (PIN-14), so the lesson page never introduces a New word through a clear.
-  Future<void> _grade(Map<String, dynamic> word, bool knew) async {
-    final id = _wordId(word);
+  Future<void> _grade(JpWord word, bool knew) async {
+    final id = word.itemId;
     if (_graded.containsKey(id)) return;
     final grade = gradeAnswer(
         outcome: knew ? Outcome.right : Outcome.wrong, selfGraded: true);
@@ -231,11 +238,11 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
         item: lookup(id),
         scheduler: widget.scheduler,
       );
-    } catch (e) {
-      // S4: a grade that was not kept must not look kept. The reason is logged first, so
-      // a disk-full failure and a catalog failure can be told apart on a retry, and so it
-      // survives the learner leaving the screen before the message shows.
-      debugPrint('lesson: could not log the attempt on $id: $e');
+    } catch (e, s) {
+      // S4: a grade that was not kept must not look kept. The reason is reported first,
+      // so a disk-full failure and a catalog failure can be told apart on a retry, and so
+      // it survives the learner leaving the screen before the message shows.
+      reportCaught(e, s, reason: 'lesson: could not log the attempt on $id');
       if (!mounted) return;
       setState(() => _graded.remove(id));
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -246,23 +253,11 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
     }
   }
 
-  /// The word's item id: its image stem (D19), read in the catalog's order so an attempt
-  /// always logs under the id the catalog knows. `id` is the fallback for a word with no
-  /// image.
-  static String _wordId(Map<String, dynamic> w) {
-    final image = w['image'] as String?;
-    if (image == null || image.isEmpty) return w['id'] as String? ?? '';
-    final file = image.split('/').last;
-    final dot = file.lastIndexOf('.');
-    return dot > 0 ? file.substring(0, dot) : file;
-  }
+  List<JpLesson> get _lessons => _doc?.lessons ?? const [];
 
-  List<Map<String, dynamic>> get _lessons =>
-      ((_doc?['lessons'] as List?) ?? const []).cast<Map<String, dynamic>>();
-
-  Map<String, dynamic>? get _current {
+  JpLesson? get _current {
     for (final l in _lessons) {
-      if (l['lesson'] == _lesson) return l;
+      if (l.lesson == _lesson) return l;
     }
     return _lessons.isEmpty ? null : _lessons.last;
   }
@@ -335,19 +330,17 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
               style: GoogleFonts.schibstedGrotesk(
                   fontSize: 14, color: t.inkMuted)));
     }
-    final all = (lesson['items'] as List).cast<Map<String, dynamic>>();
-    final verbs = all.where((i) => i.containsKey('verbGroup')).length;
-    final pairs = all.where((i) => i.containsKey('intransitive')).length;
+    final all = lesson.items;
+    final verbs = all.where((i) => i.verbGroup != null).length;
+    final pairs = all.where((i) => i.intransitive != null).length;
     final items = switch (_filter) {
-      1 => all.where((i) => i.containsKey('verbGroup')).toList(),
-      2 => all.where((i) => i.containsKey('intransitive')).toList(),
+      1 => all.where((i) => i.verbGroup != null).toList(),
+      2 => all.where((i) => i.intransitive != null).toList(),
       _ => all,
     };
-    final missing =
-        ((_doc?['missingLessons'] as List?) ?? const []).cast<int>();
+    final missing = _doc?.missingLessons ?? const <int>[];
     final target = widget.initialWord;
-    final targetShown =
-        target != null && items.any((i) => _wordId(i) == target);
+    final targetShown = target != null && items.any((i) => i.itemId == target);
     if (targetShown) _scrollToWordOnce();
 
     return ListView(
@@ -358,7 +351,7 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
         Text(
-          '第${lesson['lesson']}課',
+          '第${lesson.lesson}課',
           style: GoogleFonts.fraunces(
             fontSize: 26,
             fontWeight: FontWeight.w600,
@@ -369,13 +362,13 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
         ),
         const SizedBox(height: 5),
         Text(
-          '${_doc!['course']} · ${all.length} words',
+          '${_doc!.course} · ${all.length} words',
           style: GoogleFonts.schibstedGrotesk(fontSize: 14, color: t.inkMuted),
         ),
         const SizedBox(height: 16),
         _lessonStrip(t, missing),
         const SizedBox(height: 14),
-        _practiceButton(t, lesson['lesson'] as int),
+        _practiceButton(t, lesson.lesson),
         const SizedBox(height: 14),
         Row(
           children: [
@@ -422,7 +415,7 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
         separatorBuilder: (_, __) => const SizedBox(width: 7),
         itemBuilder: (context, idx) {
           final l = _lessons[idx];
-          final no = l['lesson'] as int;
+          final no = l.lesson;
           final on = no == _lesson;
           return Material(
             color: Colors.transparent,
@@ -546,19 +539,20 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
   /// The verb-group badge stays visible while hidden ON PURPOSE: the group is a property
   /// of the Japanese, derivable from the ます form, so showing it gives nothing away and
   /// it is often the thing being practised.
-  Widget _item(QuietRoomTokens t, Map<String, dynamic> i, int index) {
-    final group = i['verbGroup'] as int?;
-    final uncertain = i['groupUncertain'] == true;
-    final pair = i['intransitive'] as String?;
+  Widget _item(QuietRoomTokens t, JpWord i, int index) {
+    final group = i.verbGroup;
+    final uncertain = i.isGroupUncertain;
+    final pair = i.intransitive;
     final shown = _revealed.contains(index);
-    final kana = i['kana'] as String? ?? '';
-    final wordContext = i['context'] as String?;
+    final kana = i.kana;
+    final wordContext = i.context;
+    final image = i.image;
     final head = wordContext == null ? kana : '$kana, $wordContext';
 
     final card = Semantics(
       button: true,
       toggled: shown,
-      label: shown ? '$head, ${i['gloss']}' : '$head, tap to show the meaning',
+      label: shown ? '$head, ${i.gloss}' : '$head, tap to show the meaning',
       excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
@@ -577,13 +571,13 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (i['image'] != null) ...[
+                    if (image != null) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         // Decorative: the kana and the gloss are already on the row, and
                         // naming the picture would just say them a third time.
                         child: ExcludeSemantics(
-                          child: Image.asset(i['image'] as String,
+                          child: Image.asset(image,
                               width: 54, height: 41, fit: BoxFit.contain),
                         ),
                       ),
@@ -654,7 +648,7 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                i['gloss'] as String? ?? '',
+                                i.gloss,
                                 style: GoogleFonts.schibstedGrotesk(
                                     fontSize: 13.5, height: 1.35, color: t.ink),
                               ),
@@ -695,7 +689,7 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
     );
 
     // The pills sit outside the card's tap target, so a grade never turns the card back.
-    final id = _wordId(i);
+    final id = i.itemId;
     final graded = _graded[id];
     final target = id == widget.initialWord;
     return Container(

@@ -1,6 +1,8 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// Checks a spoken sentence BY SOUND, not by spelling (plan 2026-10-27). The service records
+// Source plan: docs/plans/2026-10-27-azure-pronunciation-check.md.
+//
+// Checks a spoken sentence BY SOUND, not by spelling. The service records
 // the learner, sends the audio and the sentence's hiragana to the `scorePronunciation` Cloud
 // Function, and maps Azure's PronScore to a verdict. Spelling never enters the check, so a
 // recognizer's choice of kanji cannot turn a correct sentence into a Close (PIN-1).
@@ -34,6 +36,7 @@ import 'dart:typed_data';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+import 'package:habit_craft/quiet_room/report_caught.dart';
 import 'package:record/record.dart';
 
 import 'anon_caller.dart';
@@ -90,7 +93,10 @@ class RecordPackageRecorder implements PronRecorder {
         sampleRate: sampleRate,
         numChannels: 1,
       ));
-    } catch (_) {
+    } catch (e, st) {
+      // No microphone reads as unverified, so the learner self-checks. The cause still
+      // reaches Crashlytics, because a recorder that throws is a device fault.
+      reportCaught(e, st, reason: 'opening the pronunciation recorder');
       return null;
     }
   }
@@ -99,14 +105,18 @@ class RecordPackageRecorder implements PronRecorder {
   Future<void> stop() async {
     try {
       await _rec?.stop();
-    } catch (_) {}
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'stopping the pronunciation recorder');
+    }
   }
 
   @override
   Future<void> dispose() async {
     try {
       await _rec?.dispose();
-    } catch (_) {}
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'releasing the pronunciation recorder');
+    }
     _rec = null;
   }
 }
@@ -441,9 +451,11 @@ class PronunciationService {
       }()
           .timeout(callTimeout);
       return PronunciationResult.fromReply(reply);
-    } catch (_) {
-      // Recorder, network, function, sign-in, timeout and format errors all land here
-      // (PIN-3).
+    } catch (e, st) {
+      // Recorder, network, function, sign-in, timeout and format errors all land here.
+      // They are reported, and the answer is unverified because a sentence nobody could
+      // score is never wrong (PIN-3).
+      reportCaught(e, st, reason: 'scoring a spoken sentence');
       abandoned = true;
       return const PronunciationResult.unverified();
     }
@@ -490,8 +502,9 @@ class PronunciationService {
     await cancel();
     try {
       await _recorder.dispose();
-    } catch (_) {
+    } catch (e, st) {
       // The recorder seam owns its native handle; the service has nothing more to free.
+      reportCaught(e, st, reason: 'releasing the pronunciation recorder');
     }
     await _levels.close();
   }
@@ -667,15 +680,17 @@ class _Listen {
     var failed = false;
     try {
       await _sub?.cancel();
-    } catch (_) {
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'cancelling the pronunciation audio stream');
       failed = true;
     }
     var stopped = false;
     try {
       await svc._recorder.stop();
       stopped = !failed;
-    } catch (_) {
+    } catch (e, st) {
       // stopped stays false.
+      reportCaught(e, st, reason: 'stopping the pronunciation recorder');
     } finally {
       svc._setLevel(0);
       svc._listening.value = false;

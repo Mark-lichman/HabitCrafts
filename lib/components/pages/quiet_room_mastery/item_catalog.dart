@@ -1,8 +1,10 @@
-// The item catalog: every mastery item the record tracks, with a stable id and its probes
-// (D1, D19). Built once per app run from the two lesson assets, `jp_grammar.json` (through
-// `JpGrammarData`) and the word file `jp_lessons.json`. Nothing here is stored: the ids are
-// the join key between the catalog, the attempt log and the scheduler, so they must never
-// change for the same data.
+// The item catalog: every mastery item the record tracks, with a stable id and its probes.
+// Source plan: docs/plans/2026-11-02-jp-mastery-queue.md. The app tracks the idea, not the
+// lesson (D1), and a word's id is its image stem (D19). Built once per app run from the two
+// lesson assets, `jp_grammar.json` and the word file `jp_lessons.json`, both read through
+// `LessonCatalog` (lib/quiet_room/). Nothing here is stored: the ids are the join key
+// between the catalog, the attempt log and the scheduler, so they must never change for the
+// same data.
 //
 // | kind        | id                         | probes                                       |
 // |-------------|----------------------------|----------------------------------------------|
@@ -38,11 +40,7 @@
 // lookup and practice but not scored; `templateCount`, `probeCount`, `hasProductionProbe` and
 // `modes` (type it, see it, say it: PIN-7) cover scored probes only.
 
-import 'dart:convert';
-
-import 'package:flutter/services.dart' show rootBundle;
-
-import '../quiet_room_grammar/jp_study_kit.dart';
+import '/quiet_room/lesson_catalog.dart';
 import 'attempt.dart';
 import 'mastery_rule.dart';
 
@@ -323,11 +321,12 @@ class ItemCatalog {
 
   /// Loaded once per app run.
   static Future<ItemCatalog> load() => _loaded ??= () async {
-        final grammar = await JpGrammarData.load();
-        final raw =
-            await rootBundle.loadString('assets/lessons/jp_lessons.json');
-        return ItemCatalog.fromDocs(
-            grammar, json.decode(raw) as Map<String, dynamic>);
+        final grammar = await LessonCatalog.grammar();
+        final lessons = await LessonCatalog.lessons();
+        return ItemCatalog._build(grammar.raw, [
+          for (final l in lessons.lessons)
+            for (final w in l.items) (lesson: l.lesson, word: w),
+        ]);
       }();
 
   ItemDef? byId(String id) => _byId[id];
@@ -337,7 +336,16 @@ class ItemCatalog {
 
   /// Builds the catalog from the decoded `jp_grammar.json` and `jp_lessons.json`.
   factory ItemCatalog.fromDocs(
-      Map<String, dynamic> grammar, Map<String, dynamic> lessons) {
+          Map<String, dynamic> grammar, Map<String, dynamic> lessons) =>
+      ItemCatalog._build(grammar, [
+        for (final lesson in _maps(lessons['lessons']))
+          for (final w in _maps(lesson['items']))
+            (lesson: lesson['lesson'] as int?, word: JpWord.fromJson(w)),
+      ]);
+
+  /// Builds the catalog from the decoded grammar file and every word with its lesson.
+  factory ItemCatalog._build(
+      Map<String, dynamic> grammar, List<_LessonWord> words) {
     final conj = grammar['conjugation'] as Map<String, dynamic>;
     final forms = (conj['forms'] as List).cast<String>();
     final verbs = (conj['verbs'] as List).cast<Map<String, dynamic>>();
@@ -346,7 +354,7 @@ class ItemCatalog {
     return ItemCatalog._([
       ..._grammarPoints(grammar, ideaIds),
       ..._particles(grammar),
-      ..._words(lessons),
+      ..._words(words),
       ...ideas,
       ..._pairs(grammar),
       ..._tableRows(grammar),
@@ -476,54 +484,47 @@ int? _firstLesson(Object? taughtIn) {
   return ns.isEmpty ? null : ns.reduce((a, b) => a < b ? a : b);
 }
 
-List<ItemDef> _words(Map<String, dynamic> lessons) => [
-      for (final lesson in _maps(lessons['lessons']))
-        for (final w in _maps(lesson['items']))
-          ItemDef(
-            id: _imageStem(w),
-            kind: ItemKind.word,
-            title: _str(w['kana']),
-            lesson: lesson['lesson'] as int?,
-            prereqLevel: 1,
-            probes: [
-              // The picture and meaning, then the learner reveals and grades (PIN-13).
-              ProbeDef(
-                  id: 'card',
-                  template: 'card',
-                  text: _str(w['gloss']),
-                  answer: _str(w['kana']),
-                  selfGraded: true),
-              ProbeDef(
-                  id: 'spoken',
-                  template: 'spoken',
-                  text: _str(w['gloss']),
-                  answer: _str(w['kana']),
-                  production: true),
-              ProbeDef(
-                  id: 'typed',
-                  template: 'typed',
-                  text: _str(w['gloss']),
-                  answer: _str(w['kana']),
-                  production: true),
-              // Say the word from its picture and meaning.
-              ProbeDef(
-                  id: kWordSayCardId,
-                  template: kSayCardTemplate,
-                  text: _str(w['gloss']),
-                  answer: _str(w['kana']),
-                  production: true),
-            ],
-          ),
-    ];
+/// One word of the word file with the number of the lesson that lists it.
+typedef _LessonWord = ({int? lesson, JpWord word});
 
-/// The word id is its image stem (D19): `assets/lessons/img/L30_02.webp` is `L30_02`.
-String _imageStem(Map<String, dynamic> w) {
-  final image = w['image'] as String?;
-  if (image == null || image.isEmpty) return w['id'] as String;
-  final file = image.split('/').last;
-  final dot = file.lastIndexOf('.');
-  return dot > 0 ? file.substring(0, dot) : file;
-}
+List<ItemDef> _words(List<_LessonWord> words) => [
+      for (final (:lesson, word: w) in words)
+        ItemDef(
+          id: w.itemId,
+          kind: ItemKind.word,
+          title: w.kana,
+          lesson: lesson,
+          prereqLevel: 1,
+          probes: [
+            // The picture and meaning, then the learner reveals and grades (PIN-13).
+            ProbeDef(
+                id: 'card',
+                template: 'card',
+                text: w.gloss,
+                answer: w.kana,
+                selfGraded: true),
+            ProbeDef(
+                id: 'spoken',
+                template: 'spoken',
+                text: w.gloss,
+                answer: w.kana,
+                production: true),
+            ProbeDef(
+                id: 'typed',
+                template: 'typed',
+                text: w.gloss,
+                answer: w.kana,
+                production: true),
+            // Say the word from its picture and meaning.
+            ProbeDef(
+                id: kWordSayCardId,
+                template: kSayCardTemplate,
+                text: w.gloss,
+                answer: w.kana,
+                production: true),
+          ],
+        ),
+    ];
 
 List<ItemDef> _conjugationIdeas(
     List<String> forms, List<Map<String, dynamic>> verbs) {

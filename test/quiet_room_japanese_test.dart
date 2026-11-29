@@ -40,6 +40,7 @@ import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/backend/push_notifications/push_notifications_handler.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
 
+import 'caught_capture.dart';
 import 'jp_screen_harness.dart';
 
 /// Nobody signed in, with the app's splash off: `createRouter` then builds the signed-out
@@ -89,6 +90,17 @@ class DayReadsStore extends JpStoreMemory {
     dayReads++;
     return super.day(day);
   }
+}
+
+/// A memory store whose day-record read fails once [failing] is set, so no launch can
+/// resolve.
+class _DayReadFailsStore extends JpStoreMemory {
+  bool failing = false;
+
+  @override
+  Future<DayRecord?> day(int day) => failing
+      ? Future.error(StateError('jp store: database is locked'))
+      : super.day(day);
 }
 
 /// Pumps the hub on [store] at [day], and lets the launch resolve. A test that moves the day
@@ -164,6 +176,23 @@ void main() {
   setUpAll(holdHttpRequests);
 
   group('launch', () {
+    testWidgets('a launch that fails is reported and the card says so',
+        (tester) async {
+      final store = _DayReadFailsStore();
+      await seededStore(into: store);
+      store.failing = true;
+      final capture = CaughtCapture();
+      await pumpHub(tester, store);
+      final reports = capture.stop();
+
+      expect(
+          find.textContaining("Could not load today's plan"), findsOneWidget);
+      expect(reports, isNotEmpty);
+      expect(capture.reasons.toSet(), {kLaunchFailureReason});
+      expect(reports.first.error, isA<StateError>());
+      expect(reports.first.fatal, isFalse);
+    });
+
     testWidgets(
         'first launch opens the seed confirmation with the default ticks, '
         'and nothing is written before Confirm', (tester) async {

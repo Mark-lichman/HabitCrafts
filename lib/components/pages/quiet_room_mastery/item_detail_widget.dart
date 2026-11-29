@@ -53,6 +53,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_practice/pronunciation_service.dart';
 import 'attempt.dart';
@@ -378,7 +379,9 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       if (mounted && load == _loads) {
         setState(() => _detail = itemDetailOf(item, attempts, dueDay: due));
       }
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s,
+          reason: 'while loading the item page of ${widget.itemId}');
       if (mounted && load == _loads) setState(() => _error = e);
     }
   }
@@ -662,11 +665,7 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
       await open(context, item);
     } catch (e, s) {
       if (mounted) setState(() => _reviewedPresentation = before);
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room practice',
-          context: ErrorDescription('while opening the lesson of ${item.id}')));
+      reportCaught(e, s, reason: 'while opening the lesson of ${item.id}');
     }
   }
 

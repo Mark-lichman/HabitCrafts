@@ -40,17 +40,24 @@ tested; iOS does not, until TestFlight. This is the most important calibration i
 
 **Three buckets of code.**
 
-- `lib/flutter_flow/` — vendored framework. Flag only genuine defects affecting this app, never
-  style or structure.
-- `lib/components/`, `lib/chat_groupwbubbles/`, `lib/backend/schema/` — machine-generated. Verbosity
-  and repetition are expected and are not findings.
-- `lib/custom_code/` and `firebase/**/*.js` — **hand-written. Defects concentrate here.** Review
-  exhaustively.
+- `lib/flutter_flow/` — vendored framework, except `lib/flutter_flow/quiet_room.dart`, which is
+  hand-written. Flag only genuine defects affecting this app, never style or structure.
+- `lib/chat_groupwbubbles/`, `lib/backend/schema/`, and every file under `lib/components/` that is
+  not in a hand-written folder — machine-generated. Verbosity and repetition are expected and are
+  not findings.
+- The hand-written folders and `firebase/**/*.js` — **hand-written. Defects concentrate here.**
+  Review exhaustively. The Dart folders include `lib/custom_code/`, `lib/quiet_room/` and every
+  `quiet_room_*` folder under `lib/components/pages/`.
+
+**Read `docs/architecture/adopted-files.md` to decide the bucket.** That one file is the authorship
+register: its "Hand-written folders" section lists the hand-written Dart, and its Register table
+lists the generated files a human has since edited. The folder name alone is not evidence: Quiet
+Room lives beside generated screens in `lib/components/pages/`. Do not keep a second list here.
 
 **Buckets migrate one way.** The moment a human edits a generated file it is hand-written forever
 after. Record the migration when it happens, in `docs/architecture/adopted-files.md`.
 
-**The rules live in `docs/standards.md`, not here.** That file states eleven standards, `S1`..`S11`,
+**The rules live in `docs/standards.md`, not here.** That file states thirteen standards, `S1`..`S13`,
 each exactly once. This skill is the detection half: how to find a violation in a diff and how to
 tier it. When a finding breaks a standard, **cite the ID** (`violates S4`) rather than re-arguing the
 rule, and when this skill and that file disagree, that file wins and the disagreement is a 📋.
@@ -241,12 +248,16 @@ Slugs are the stable identity. Cross-reference by slug, never by position.
   stores' privacy labels, in this change. All three or none.
 - **`error-surface`** · ceiling 🔴 · `always` · → `references/dart-client.md`
   Swallow-and-continue, plus the fallback family that fabricates success. If this fallback fires,
-  does anyone find out?
+  does anyone find out? Check S4 on every `catch` and bare `on Type` clause in a hand-written
+  folder: it must call `reportCaught`, rethrow or throw, or carry a `// quiet:` comment that gives
+  the reason. A call to `FlutterError.reportError` for a handled error is a finding.
 - **`hardcoded-ids`** · ceiling 🔴 · `always` · → `references/dart-client.md`
   Hardcoded user IDs, document IDs, bucket URLs, API keys, and unowned external URLs.
 - **`generated-vs-written`** · ceiling 🟡 · `always` · → `references/dart-client.md`
   Which bucket? Resolve it against `docs/architecture/adopted-files.md`, and treat an unrecorded
-  adoption as the finding (S3). Enforces S2 and S3.
+  adoption as the finding (S3). Enforces S2 and S3. In a hand-written folder, also check S12 (a
+  comment gives its reason, and a plan ID only sits beside it, never alone) and S13 (a second way to
+  do what `reportCaught` or `LessonCatalog` already does is a finding).
 - **`journey-impact`** · ceiling 🟡 · `always` · → `references/release-and-docs.md`
   Which of J1–J12 does this touch, and does the journey doc need updating in this change?
 - **`test-adequacy`** · ceiling 🟡 · `always` · → `references/release-and-docs.md`
@@ -428,7 +439,7 @@ filler on exactly the changes where credibility matters most.
     finding actively harms a solo reader, because no colleague will push back and recalibrate: the
     hedge is the only signal received. Reserve "consider" for genuinely uncertain judgments, and
     when uncertain, say why — or file it as a ❓.
-11. **Cite the standard, do not relitigate it.** A finding that breaks `S1`..`S11` names the ID and
+11. **Cite the standard, do not relitigate it.** A finding that breaks `S1`..`S13` names the ID and
     moves on. Re-deriving the rule inside a review is how the rule ends up stated in three places
     and trusted in none. If a standard is wrong, say so as a 📋 and change the standard; do not
     quietly review against a different one.

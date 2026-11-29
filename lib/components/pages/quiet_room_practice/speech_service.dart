@@ -52,6 +52,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show ValueNotifier, kIsWeb, visibleForTesting;
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -311,7 +312,9 @@ class SpeechService {
       SpeechSupport s;
       try {
         s = await _browserRecording();
-      } catch (_) {
+      } catch (e, st) {
+        reportCaught(e, st,
+            reason: 'probing the browser for recording support');
         s = SpeechSupport.works;
       }
       return _recording ??= s;
@@ -333,7 +336,9 @@ class SpeechService {
       SpeechSupport s;
       try {
         s = await _browserSpeech();
-      } catch (_) {
+      } catch (e, st) {
+        reportCaught(e, st,
+            reason: 'probing the browser for Japanese speech support');
         s = SpeechSupport.works;
       }
       // A recognizer error may have downgraded it while the probe ran: that one stands.
@@ -420,7 +425,10 @@ class SpeechService {
           }
           return null; // loaded, and genuinely no Japanese voice
         }
-      } catch (_) {}
+      } catch (_) {
+        // quiet: the web fills its voice list late, so a failed read is retried after a
+        // short wait. If no voice ever loads, the caller shows the learner a message.
+      }
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
     return null;
@@ -457,7 +465,8 @@ class SpeechService {
       // already stopped -- so a stop immediately before a speak silently eats it.
       await _tts.speak(text).timeout(speakWait, onTimeout: () {});
       return null;
-    } catch (e) {
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'speaking Japanese text');
       return _speechFailed(e);
     }
   }
@@ -466,7 +475,8 @@ class SpeechService {
   Future<List<String>> voices() async {
     try {
       return await _tts.languages();
-    } catch (_) {
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'listing the speech languages');
       return const [];
     }
   }
@@ -499,7 +509,8 @@ class SpeechService {
         if (identical(_speaking, done)) _speaking = null;
       });
       return null;
-    } catch (e) {
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'speaking Japanese text and waiting');
       return _speechFailed(e);
     }
   }
@@ -517,7 +528,9 @@ class SpeechService {
     final s = _speaking;
     try {
       await _tts.stop();
-    } catch (_) {}
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'stopping the Japanese voice');
+    }
     if (s != null && !s.isCompleted) s.complete();
     if (identical(_speaking, s)) _speaking = null;
   }
@@ -649,7 +662,9 @@ class SpeechService {
     _finishListen(const []);
     try {
       await _stt.cancel();
-    } catch (_) {}
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'cancelling the speech recogniser');
+    }
     // 🚨 Must also release our own stream. The Web Audio tap holds a getUserMedia track,
     // and leaving it open keeps the browser's recording indicator lit after Stop.
     await _levelTap.stop();

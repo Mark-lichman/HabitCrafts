@@ -69,6 +69,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '/auth/base_auth_user_provider.dart';
+import '/quiet_room/report_caught.dart';
 import 'drill_recorder.dart' show catalogLookup;
 import 'fsrs.dart';
 import 'jp_remote.dart';
@@ -217,8 +218,10 @@ Future<void> clearJpPrefs() async {
 JpRemote _firestoreRemote(String uid) =>
     JpRemoteFirestore(firestore: FirebaseFirestore.instance, uid: uid);
 
-void _debugReport(Object error, StackTrace stack) =>
-    debugPrint('jp sync: $error');
+/// The host's default [JpSyncHost.onError]: a handled failure, recorded through
+/// [reportCaught] (S4).
+void _reportSyncError(Object error, StackTrace stack) =>
+    reportCaught(error, stack, reason: 'jp sync');
 
 class JpSyncHost with WidgetsBindingObserver {
   JpSyncHost({
@@ -238,7 +241,7 @@ class JpSyncHost with WidgetsBindingObserver {
         isWeb = isWeb ?? kIsWeb,
         deviceName = deviceName ?? jpDeviceName(isWeb: isWeb ?? kIsWeb),
         _clock = clock,
-        onError = onError ?? _debugReport,
+        onError = onError ?? _reportSyncError,
         _clearPrefs = clearPrefs ?? clearJpPrefs;
 
   /// The app's host. main.dart feeds it the auth stream and app resumes and sets its
@@ -255,7 +258,8 @@ class JpSyncHost with WidgetsBindingObserver {
   final String deviceName;
   final DateTime Function()? _clock;
 
-  /// Where a failed step goes. The host never throws one.
+  /// Where a failed step goes: [reportCaught] unless the caller passes its own. The host
+  /// never throws one.
   final void Function(Object error, StackTrace stack) onError;
   final Future<void> Function() _clearPrefs;
 

@@ -1758,14 +1758,14 @@ void main() {
       expect(written.single.probeId, startsWith('p'));
     });
 
-    // S4: a Say-it write that fails is never silent. The failure reaches the app's error
-    // handler with the sentence's item, the learner is told, and the drill still moves on.
+    // S4: a Say-it write that fails is never silent. The failure reaches reportCaught with
+    // the sentence's item, the learner is told, and the drill still moves on.
     group('a lost write (S4)', () {
       void expectReported(List<FlutterErrorDetails> reports, String itemId) {
         expect(reports, hasLength(1));
         expect(reports.single.exception, isA<StateError>());
         expect(reports.single.context.toString(), contains(itemId));
-        expect(reports.single.library, 'quiet room drills');
+        expect(reports.single.library, kReportCaughtLibrary);
       }
 
       testWidgets(
@@ -1808,7 +1808,11 @@ void main() {
 
         expect(written, isEmpty);
         expect(store.refused, [s.itemId]);
-        expectReported(reports, s.itemId!);
+        // The scoring call that failed first is reported too (Task 9). It names no item.
+        bool isScoring(FlutterErrorDetails r) =>
+            r.context.toString().contains('scoring a spoken sentence');
+        expect(reports.where(isScoring), hasLength(1));
+        expectReported(reports.where((r) => !isScoring(r)).toList(), s.itemId!);
         await tester.pump();
         expect(find.text(kAnswerNotSaved), findsOneWidget);
         expect(find.text('Marked as said.'), findsOneWidget);

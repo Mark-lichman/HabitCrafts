@@ -49,6 +49,8 @@ Future<SpeechSupport> browserSpeechSupport(List<String> recognizerNames) async {
         ? SpeechSupport.noJapanese
         : SpeechSupport.works;
   } catch (_) {
+    // quiet: a browser whose answer fails or never comes cannot rule Japanese out (step 3
+    // above). A recognizer that then refuses `ja_JP` downgrades the answer itself.
     return SpeechSupport.works;
   }
 }
@@ -69,7 +71,8 @@ Future<SpeechSupport> browserRecordingSupport(
         recorderNames.any((name) => !globalContext[name].isUndefinedOrNull);
     return hasRecorder ? SpeechSupport.works : SpeechSupport.noRecorder;
   } catch (_) {
-    // A page that cannot be read cannot rule recording out; a failed recording is unscored.
+    // quiet: a page that cannot be read cannot rule recording out, and a recording that
+    // then fails is unscored and reported by the recorder.
     return SpeechSupport.works;
   }
 }

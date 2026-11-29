@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +22,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart';
 import 'package:habit_craft/flutter_flow/quiet_room.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 import 'jp_screen_harness.dart';
 
@@ -68,9 +69,16 @@ final DateTime kNow = DateTime(2026, 11, 3, 10);
 Future<void> pumpLesson(WidgetTester tester, QuietRoomLessonWidget screen,
     {Size size = const Size(1200, 12000),
     Map<String, Object> prefs = const {}}) async {
-  await tester
-      .runAsync(() => rootBundle.loadString('assets/lessons/jp_lessons.json'));
+  await warmWordFile(tester);
   await pumpStudyScreen(tester, screen, size: size, prefs: prefs);
+}
+
+/// Loads the word file through LessonCatalog under `runAsync`, so the cached future belongs
+/// to the real zone. A future cached under an earlier test's fake clock never completes in
+/// a later test, so the cache is cleared first.
+Future<void> warmWordFile(WidgetTester tester) async {
+  LessonCatalog.resetForTest();
+  await tester.runAsync(LessonCatalog.lessons);
 }
 
 QuietRoomLessonWidget screen({int? lesson, JpStore? store}) =>
@@ -254,8 +262,19 @@ void main() {
     expect((await store.mastery(id))!.clears, clearsBefore);
   });
 
-  testWidgets('a write that fails says so and leaves the pills to try again',
+  testWidgets(
+      'a write that fails is reported, says so and leaves the pills to try again',
       (tester) async {
+    final reports = <(Object, String)>[];
+    debugIsWebOverride = false;
+    debugCrashRecorderOverride =
+        (error, stack, {required String reason, required bool fatal}) async {
+      reports.add((error, reason));
+    };
+    addTearDown(() {
+      debugIsWebOverride = null;
+      debugCrashRecorderOverride = null;
+    });
     final word = wordsOf(30).first;
     await pumpLesson(tester, screen(lesson: 30, store: FailingStore()));
 
@@ -264,6 +283,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(QuietRoomLessonWidget.saveFailedMessage), findsOneWidget);
+    expect(reports, hasLength(1));
+    expect(reports.single.$1, isA<StateError>());
+    expect(reports.single.$2, contains(word['id'] as String));
     // Not marked as graded: the pill still takes a tap.
     final pill = tester.widget<InkWell>(
         find.ancestor(of: knewIt, matching: find.byType(InkWell)).first);
@@ -294,8 +316,7 @@ void main() {
     // harness resets the prefs, so the screen is pumped directly, as the test above does.
     SharedPreferences.setMockInitialValues(
         {QuietRoomLessonWidget.lastLessonKey: 12});
-    await tester.runAsync(
-        () => rootBundle.loadString('assets/lessons/jp_lessons.json'));
+    await warmWordFile(tester);
     await tester.pumpWidget(MaterialApp(home: screen(lesson: 6)));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
@@ -406,8 +427,7 @@ void main() {
       // whether or not an earlier test read it. The screen still shows the spinner after
       // one pump: the cached future belongs to the real zone, so the screen hears it
       // complete only after a real event-loop turn (see pumpStudyScreen).
-      await tester.runAsync(
-          () => rootBundle.loadString('assets/lessons/jp_lessons.json'));
+      await warmWordFile(tester);
       await tester
           .pumpWidget(MaterialApp(home: atWord(deep.word.id, fromCard: true)));
       await tester.pump();

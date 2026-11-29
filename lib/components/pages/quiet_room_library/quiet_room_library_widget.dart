@@ -16,10 +16,7 @@
 // only. The card ([JapaneseLibraryCard]) opens the Japanese Review session
 // (`openReviewSession`, plan 2026-11-02, Task 27, D20), not a fixed vocabulary lesson.
 
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_fonts/google_fonts.dart';
 
 import '/backend/backend.dart';
@@ -28,6 +25,8 @@ import '/flutter_flow/quiet_room.dart';
 import '/components/pages/library_detail_page/library_detail_page_widget.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart'
     show openReviewSession;
+import '/quiet_room/lesson_catalog.dart';
+import '/quiet_room/report_caught.dart';
 
 class QuietRoomLibraryWidget extends StatefulWidget {
   const QuietRoomLibraryWidget({super.key});
@@ -42,7 +41,7 @@ class QuietRoomLibraryWidget extends StatefulWidget {
 class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   int _tab = 0; // 0 lessons, 1 resources
   String _query = '';
-  Map<String, dynamic>? _jp;
+  JpLessonsDoc? _jp;
 
   @override
   void initState() {
@@ -52,11 +51,13 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
 
   Future<void> _loadJp() async {
     try {
-      final raw = await rootBundle.loadString('assets/lessons/jp_lessons.json');
-      if (mounted)
-        setState(() => _jp = json.decode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      // One absent card, not a broken screen. Bounded and deliberate.
+      final doc = await LessonCatalog.lessons();
+      if (mounted) {
+        setState(() => _jp = doc);
+      }
+    } catch (e, s) {
+      // One absent card, not a broken screen. The failure is still reported (S4).
+      reportCaught(e, s, reason: 'library: could not load the vocabulary card');
     }
   }
 
@@ -261,9 +262,9 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
 
   /// The vocabulary that actually ships with the app.
   Widget _jpCard(QuietRoomTokens t) => JapaneseLibraryCard(
-        course: '${_jp!['course']}',
-        lessons: ((_jp!['lessons'] as List?) ?? const []).length,
-        words: (_jp!['itemCount'] as int?) ?? 0,
+        course: _jp!.course,
+        lessons: _jp!.lessons.length,
+        words: _jp!.itemCount,
       );
 
   Widget _row(

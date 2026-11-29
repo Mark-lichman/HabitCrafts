@@ -22,6 +22,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/anon_caller.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 const _goodFixture =
     'firebase/speech_functions/fixtures/azure-reply-L26-1-mark.json';
@@ -912,6 +913,81 @@ void main() {
       await speak();
       expect((await f).verdict, Judgement.unverified);
       expect(calls, [_sentence]);
+    });
+  });
+
+  // Every catch in the service reports through reportCaught (standards S4), and the
+  // answer the caller sees does not change: still unverified, still no throw.
+  group('caught errors reach reportCaught (S4)', () {
+    late List<String> reasons;
+    late List<bool> fatals;
+
+    setUp(() {
+      reasons = [];
+      fatals = [];
+      debugIsWebOverride = false;
+      debugCrashRecorderOverride =
+          (error, stack, {required reason, required fatal}) async {
+        reasons.add(reason);
+        fatals.add(fatal);
+      };
+    });
+
+    tearDown(() {
+      debugIsWebOverride = null;
+      debugCrashRecorderOverride = null;
+    });
+
+    test('a function error is reported once, as non-fatal', () async {
+      final rig = _Rig(
+          error: FirebaseFunctionsException(
+              code: 'internal', message: 'azure 500'));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_loud, 800);
+      await rig.feed(_quiet, _endsListenMs);
+      expect((await f).verdict, Judgement.unverified);
+      expect(reasons, ['scoring a spoken sentence']);
+      expect(fatals, [false]);
+    });
+
+    test('a scored sentence reports nothing', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_loud, 800);
+      await rig.feed(_quiet, _endsListenMs);
+      expect((await f).verdict, Judgement.correct);
+      expect(reasons, isEmpty);
+    });
+
+    test('a recorder stop that throws is reported', () async {
+      final rig =
+          _Rig(reply: _fixture(_goodFixture), recorderThrows: _Throws.stop);
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_loud, 800);
+      await rig.feed(_quiet, _endsListenMs);
+      expect((await f).verdict, Judgement.unverified);
+      expect(reasons, ['stopping the pronunciation recorder']);
+    });
+
+    test('a stream cancel that throws is reported', () async {
+      final rig =
+          _Rig(reply: _fixture(_goodFixture), recorderThrows: _Throws.cancel);
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_loud, 800);
+      await rig.feed(_quiet, _endsListenMs);
+      expect((await f).verdict, Judgement.unverified);
+      expect(reasons, ['cancelling the pronunciation audio stream']);
+    });
+
+    test('a recorder dispose that throws is reported', () async {
+      final rig =
+          _Rig(reply: _fixture(_goodFixture), recorderThrows: _Throws.dispose);
+      await expectLater(rig.service.dispose(), completes);
+      expect(reasons, ['releasing the pronunciation recorder']);
     });
   });
 }

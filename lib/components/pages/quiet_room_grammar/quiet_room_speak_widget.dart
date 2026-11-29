@@ -80,6 +80,7 @@ import '/components/pages/quiet_room_practice/pronunciation_service.dart';
 import '/components/pages/quiet_room_practice/speech_service.dart'
     show SpeechService, SpeechSupport, typeItLine;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 
 // The drill's tests and callers read the twin helpers from here too.
@@ -387,29 +388,32 @@ class SpeakScoreLog {
   }
 
   /// The log in [store], after the one-time import of the old SharedPreferences log. Never
-  /// throws: an unreadable store reads as empty. A failed import still reads the store, so
-  /// synced scores and a score that just landed still show (the writers report the failure).
+  /// throws: an unreadable store is reported and reads as empty. A failed import still reads
+  /// the store, so synced scores and a score that just landed still show (the writers report
+  /// the failure).
   static Future<List<SpeakAttempt>> load(JpStore store) async {
     try {
       await importSpeakAndLessonPrefs(store);
     } catch (_) {
-      // The import runs again on the next call, because its flag stays unset.
+      // quiet: every writer runs the same import first and reports its failure
+      // (_importReported), and the import runs again on the next call, because its flag
+      // stays unset.
     }
     try {
       return fromEvents(await store.speakScores());
-    } catch (_) {
+    } catch (e, st) {
+      reportCaught(e, st, reason: readFailureReason);
       return [];
     }
   }
 
-  /// Reports a failed score log write. The log syncs with the account (PIN-16), so a lost
-  /// write is lost synced data and is never silent (S4). The drill still keeps running.
-  static void reportFailure(Object e, StackTrace st) =>
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: st,
-          library: 'say-it score log',
-          context: ErrorDescription('while saving a say-it score')));
+  /// The reason a failed score log write is reported with. The log syncs with the account
+  /// (plan 2026-11-19, Task 13, PIN-16), so a lost write is lost synced data and is never
+  /// silent (S4). The drill still keeps running.
+  static const saveFailureReason = 'saving a say-it score';
+
+  /// The reason a failed score log read is reported with.
+  static const readFailureReason = 'reading the say-it score log';
 
   /// Runs the one-time import and reports a failure. A failed import never skips the write
   /// after it: the import runs again on the next call, because its flag stays unset.
@@ -417,7 +421,7 @@ class SpeakScoreLog {
     try {
       await importSpeakAndLessonPrefs(store);
     } catch (e, st) {
-      reportFailure(e, st);
+      reportCaught(e, st, reason: saveFailureReason);
     }
   }
 
@@ -429,7 +433,7 @@ class SpeakScoreLog {
     try {
       await store.recordSpeakScore(a.toJson(), atUtc: a.at.toUtc());
     } catch (e, st) {
-      reportFailure(e, st);
+      reportCaught(e, st, reason: saveFailureReason);
     }
     return load(store);
   }
@@ -452,7 +456,7 @@ class SpeakScoreLog {
       await store.recordSpeakScore(a.marked(gotIt).toJson(), atUtc: markAt);
     } catch (e, st) {
       // As in add: a lost mark is reported and never blocks the drill.
-      reportFailure(e, st);
+      reportCaught(e, st, reason: saveFailureReason);
     }
     return load(store);
   }
@@ -601,7 +605,7 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
         if (mounted && log.isNotEmpty) setState(() => _log = log);
       } catch (e, st) {
         // As in SpeakScoreLog.add: the drill keeps running.
-        SpeakScoreLog.reportFailure(e, st);
+        reportCaught(e, st, reason: SpeakScoreLog.saveFailureReason);
       }
     });
   }
