@@ -86,6 +86,10 @@ carry the FlutterFlow custom-action header, so a builder sync would write its co
 drop the web guard. Task 16 adds a sign-out fallback to the profile row, for a web study store that
 will not open (End state 7).
 
+The row dated 2026-11-28 comes from the standards hardening plan
+(`docs/plans/2026-11-28-habitcrafts-standards-hardening.md`, Task 14). The two delete actions now
+throw on a failed commit, so the group delete button must catch the error and tell the user (S4).
+
 | File | Adopted | Edit | Why it was worth owning |
 | --- | --- | --- | --- |
 | `lib/flutter_flow/flutter_flow_choice_chips.dart` | 2026-07-28 | `FaIcon` to `Icon` at the chip avatar | Generic helper taking arbitrary `IconData` from callers, so `FaIcon` was always wrong here. `IconData` carries its own font family; a forced `FaIconData` cast would crash at runtime on any Material icon. |
@@ -102,6 +106,7 @@ will not open (End state 7).
 | `lib/custom_code/actions/fetch_contacts_action.dart` | 2026-11-21 | Returns no contacts on the web (Task 14) | `flutter_contacts` has no web side, so its permission call never answers and the home page init that awaits it never finishes. A builder sync would restore the call. |
 | `lib/custom_code/actions/open_notification_settings.dart` | 2026-11-21 | On the web, asks the browser for notification permission in place of opening the phone's settings (Task 14) | A browser has no app settings page for the native call to open, so the profile page's Notifications row did nothing on the web. A builder sync would restore the native call. |
 | `lib/components/lifestyle_list_component_model.dart`, `lib/components/habit_components/habit_explore_list_item/habit_explore_list_item_model.dart`, `lib/components/habit_components/new_habit_component/new_habit_component_model.dart` | 2026-11-21 | The Expandable controller is nullable behind the same getter and setter, and `dispose` skips it when the widget never set it. The new habit model no longer disposes the Autocomplete's focus node (Task 14) | A page creates and disposes each of these models even when it never builds the widget (a tab not shown, an empty list, a step not reached). The generated `late` field then threw `LateInitializationError` on leaving the progress, explore and create habit pages, and the second focus node dispose asserted. A regenerate would restore both, and the route smoke test would fail on those three pages. |
+| `lib/components/group_components/group_manage_list_item/group_manage_list_item_widget.dart` | 2026-11-28 | The REMOVE GROUP button calls `deleteGroupCascade` inside `try`. It shows "Group Deleted" only on success. On any error it calls `reportCaught` and shows "Could not delete the group. Please try again." (Task 14) | The generated handler awaited the delete steps with no `try`, so a failed delete stopped with no message. A regenerate would restore the inline steps, and a failed delete would again leave the user with no message and no report. |
 
 **Consequence to remember:** these are now maintained by hand. The next Flutter or
 `font_awesome_flutter` upgrade that would have arrived as a clean regenerated file arrives here as a
