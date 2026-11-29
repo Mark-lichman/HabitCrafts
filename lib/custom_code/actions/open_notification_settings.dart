@@ -26,7 +26,7 @@ Future openNotificationSettings() async {
     await FirebaseMessaging.instance.requestPermission();
     return;
   }
-  FlutterOpenAppSettings.openAppsSettings(
+  await FlutterOpenAppSettings.openAppsSettings(
     settingsCode: SettingsCode.NOTIFICATION,
   );
 }
