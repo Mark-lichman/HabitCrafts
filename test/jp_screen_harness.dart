@@ -20,6 +20,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.
     show debugSetSharedJpStore;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 /// The app lesson file, read straight from disk to derive what each test expects.
 Map<String, dynamic> readLessonFile() =>
@@ -103,28 +104,52 @@ class ThrowingJpStore extends JpStoreMemory {
   }
 }
 
-/// Routes [FlutterError.onError] to [reports] until [stop], so a reported failure is read
-/// by the test instead of failing it.
+/// The [FlutterErrorDetails.library] of a report that came through `reportCaught`, so a test
+/// can tell it from one that came through [FlutterError.onError].
+const String kReportCaughtLibrary = 'reportCaught';
+
+/// Routes [FlutterError.onError] and every `reportCaught` call to [reports] until [stop], so
+/// a reported failure is read by the test instead of failing it.
+///
+/// A `reportCaught` call lands as a [FlutterErrorDetails] with [kReportCaughtLibrary] as its
+/// library and its reason as its context. The capture takes the phone branch, so the call
+/// reaches the injected recorder and never Crashlytics.
 ///
 /// Call [stop] right after the action under test and before the first `expect`: an expect
 /// that fails while the handler is overridden trips the test binding's own check
 /// (`_pendingExceptionDetails != null`) and the runner stalls instead of reporting.
 /// Tear-down restores the handler for a test that never reaches [stop].
 class ReportCapture {
-  ReportCapture() : _prior = FlutterError.onError {
+  ReportCapture()
+      : _prior = FlutterError.onError,
+        _priorRecorder = debugCrashRecorderOverride,
+        _priorIsWeb = debugIsWebOverride {
     FlutterError.onError = reports.add;
+    debugIsWebOverride = false;
+    debugCrashRecorderOverride =
+        (error, stack, {required reason, required fatal}) async {
+      reports.add(FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: kReportCaughtLibrary,
+          context: ErrorDescription(reason)));
+    };
     addTearDown(stop);
   }
 
   final List<FlutterErrorDetails> reports = [];
   final FlutterExceptionHandler? _prior;
+  final CrashRecorder? _priorRecorder;
+  final bool? _priorIsWeb;
   bool _stopped = false;
 
-  /// Puts the handler back and returns what was reported while it was overridden.
+  /// Puts the handlers back and returns what was reported while they were overridden.
   List<FlutterErrorDetails> stop() {
     if (!_stopped) {
       _stopped = true;
       FlutterError.onError = _prior;
+      debugCrashRecorderOverride = _priorRecorder;
+      debugIsWebOverride = _priorIsWeb;
     }
     return reports;
   }

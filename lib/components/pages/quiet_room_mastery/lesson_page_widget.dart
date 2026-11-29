@@ -34,6 +34,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_drills_widget.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart';
@@ -369,7 +370,8 @@ class _LessonPageWidgetState extends State<LessonPageWidget> {
           _error = null;
         });
       }
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the lesson page');
       if (mounted && load == _loads) setState(() => _error = e);
     }
   }

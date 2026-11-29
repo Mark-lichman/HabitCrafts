@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart' show ItemKind;
 import 'item_catalog.dart';
@@ -241,7 +242,8 @@ class _LessonsPathWidgetState extends State<LessonsPathWidget> {
           _error = null;
         });
       }
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the lessons path');
       if (mounted && load == _loads) setState(() => _error = e);
     }
   }
@@ -255,11 +257,7 @@ class _LessonsPathWidgetState extends State<LessonsPathWidget> {
       try {
         await rememberLastGrammarLesson(store, lesson);
       } catch (e, st) {
-        FlutterError.reportError(FlutterErrorDetails(
-            exception: e,
-            stack: st,
-            library: 'lessons path',
-            context: ErrorDescription('while remembering the last lesson')));
+        reportCaught(e, st, reason: 'while remembering the last lesson');
       }
     }
     if (!mounted) return;

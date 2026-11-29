@@ -24,6 +24,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart' show ItemKind;
 import 'item_catalog.dart';
@@ -130,7 +131,8 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
         _grammar = {...ticks.grammarLessons};
         _loaded = true;
       });
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the seed lessons');
       if (mounted) setState(() => _loadError = e);
     }
   }
@@ -152,7 +154,8 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
         grammar: await JpGrammarData.load(),
         nowUtc: now.toUtc(),
       );
-    } catch (e) {
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while saving the seed lessons');
       if (mounted) {
         setState(() {
           _busy = false;
@@ -168,7 +171,7 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
     } else if (GoRouter.maybeOf(context) != null) {
       context.go('/');
     } else {
-      Navigator.of(context).maybePop();
+      await Navigator.of(context).maybePop();
     }
   }
 

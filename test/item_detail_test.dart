@@ -39,7 +39,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.da
     show kLessonReviewed, kReviewTheLesson, reviewLessonDetail;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 
-import 'jp_screen_harness.dart' show holdHttpRequests;
+import 'jp_screen_harness.dart'
+    show ReportCapture, holdHttpRequests, kReportCaughtLibrary;
 
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
@@ -868,10 +869,14 @@ void main() {
       final store = await pumpWithOpener(
           tester, word, (context, item) async => throw StateError('no route'));
 
+      final capture = ReportCapture();
       await tester.tap(find.text(kReviewTheLesson));
       await settle(tester);
-      expect(tester.takeException(), isA<StateError>(),
+      final reports = capture.stop();
+      expect(reports, hasLength(1),
           reason: 'the failure is reported, not swallowed');
+      expect(reports.single.exception, isA<StateError>());
+      expect(reports.single.library, kReportCaughtLibrary);
       expect(shows(kLessonReviewed), isFalse,
           reason: 'no lesson opened, so no mark');
       expect(shows(kReviewTheLesson), isTrue,
@@ -895,9 +900,12 @@ void main() {
 
       await tapText(tester, kReviewTheLesson);
       expect(shows(kLessonReviewed), isTrue);
+      final capture = ReportCapture();
       await tester.tap(find.text(kReviewTheLesson));
       await settle(tester);
-      expect(tester.takeException(), isA<StateError>());
+      final reports = capture.stop();
+      expect(reports.single.exception, isA<StateError>());
+      expect(reports.single.library, kReportCaughtLibrary);
       expect(shows(kLessonReviewed), isTrue,
           reason: 'the lesson was seen once, so the mark stays');
 

@@ -2,7 +2,8 @@
 //
 // The screen runs a real SpeechService on fake engines (SpeechService.withEngines), so the
 // listen, Stop, pause and error paths are the ones the screen ships with. The deck is the real
-// lesson 25 of assets/lessons/jp_lessons.json, read through the screen's own asset load.
+// lesson 25 of assets/lessons/jp_lessons.json, read through LessonCatalog as the screen
+// reads it.
 //
 // What is pinned (End state 11, PIN-3):
 //   * an unverified listen never counts by itself; it asks Got it or Missed it, as the speak
@@ -46,6 +47,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/quiet_room_practice_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 import 'jp_screen_harness.dart';
 import 'speech_service_test.dart' show FakeStt, FakeTts;
@@ -123,9 +126,10 @@ class Rig {
 
   Future<void> open(WidgetTester tester) async {
     // A future cached by an earlier test's fake clock never reaches this one: load afresh,
-    // in the real zone, before the screen asks for it.
+    // in the real zone, before the screen asks LessonCatalog for it.
     rootBundle.evict(_lessonFile);
-    await tester.runAsync(() => rootBundle.loadString(_lessonFile));
+    LessonCatalog.resetForTest();
+    await tester.runAsync(LessonCatalog.lessons);
     await pumpStudyScreen(
       tester,
       QuietRoomPracticeWidget(
@@ -738,16 +742,29 @@ void main() {
     });
 
     testWidgets(
-        'a failed write reaches the error handler, the verdict still shows (S4)',
+        'a failed write goes to reportCaught, the verdict still shows (S4)',
         (tester) async {
+      final reported = <(Object, String)>[];
+      debugIsWebOverride = false;
+      debugCrashRecorderOverride =
+          (error, stack, {required String reason, required bool fatal}) async {
+        reported.add((error, reason));
+      };
+      addTearDown(() {
+        debugIsWebOverride = null;
+        debugCrashRecorderOverride = null;
+      });
       final rig = Rig(store: _FailingStore());
       await rig.open(tester);
+      final id = rig.shownId(tester);
       await rig.say(tester, rig.shownKana(tester));
       expect(find.byKey(const ValueKey('practice-verdict')), findsOneWidget);
       expect(await rig.attempts(tester), isEmpty);
-      final error = tester.takeException();
-      expect(error, isNotNull);
-      expect(error, isA<StateError>());
+      expect(reported, hasLength(1));
+      expect(reported.single.$1, isA<StateError>());
+      expect(reported.single.$2, contains(id));
+      expect(tester.takeException(), isNull,
+          reason: 'the error is reported, not thrown');
     });
 
     testWidgets('close writes hinted (PIN-3)', (tester) async {

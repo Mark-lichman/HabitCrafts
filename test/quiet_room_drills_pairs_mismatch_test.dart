@@ -2,10 +2,10 @@
 //
 // pipeline/jp refuses such an asset before it ships, and the item catalog refuses it at
 // load. The drill is the last guard: with no ids to write under, a mark must never read as
-// credited. It reports the StateError once, through FlutterError.reportError, tells the
-// learner on each mark, and writes nothing.
+// credited. It reports the StateError once, through reportCaught, tells the learner on each
+// mark, and writes nothing.
 //
-// Its own file: JpGrammarData caches the first load in a static, so the altered asset has
+// Its own file: LessonCatalog caches the first load in a static, so the altered asset has
 // to be served before any other screen test loads the shipped one in this isolate. The
 // asset channel mock stays installed for the file, which holds this one test.
 
@@ -20,6 +20,7 @@ import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drill
 import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 import 'jp_screen_harness.dart';
 
@@ -68,7 +69,16 @@ void main() {
     expect(() => pairItemIds(grammar), throwsStateError);
     _serveGrammar(grammar);
 
-    final capture = ReportCapture();
+    final reports = <(Object, String)>[];
+    debugIsWebOverride = false;
+    debugCrashRecorderOverride =
+        (error, stack, {required String reason, required bool fatal}) async {
+      reports.add((error, reason));
+    };
+    addTearDown(() {
+      debugIsWebOverride = null;
+      debugCrashRecorderOverride = null;
+    });
     final store = JpStoreMemory();
     final recorder = AttemptRecorder.on(store);
     await pumpStudyScreen(
@@ -81,13 +91,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Got it'));
     await tester.pump();
-    final reports = capture.stop();
 
     expect(reports, hasLength(1));
-    expect(reports.single.exception, isA<StateError>());
-    expect(reports.single.library, 'quiet room drills');
-    expect(reports.single.context.toString(),
-        'while mapping the verb pairs to items');
+    expect(reports.single.$1, isA<StateError>());
+    expect(reports.single.$2,
+        'quiet room drills: while mapping the verb pairs to items');
     await tester.pump();
     expect(find.text(kAnswerNotSaved), findsOneWidget);
     expect(find.text('Marked as got it.'), findsOneWidget);
@@ -95,12 +103,12 @@ void main() {
     expect(await store.attempts(), isEmpty);
 
     // A second mark: the learner is told again, and the mismatch is not reported twice.
-    final again = ReportCapture();
+    reports.clear();
     await tester.tap(find.text('を ?').first);
     await tester.pump();
     await tester.tap(find.text('Missed it'));
     await tester.pump();
-    expect(again.stop(), isEmpty);
+    expect(reports, isEmpty);
     expect(find.text('Marked as missed.'), findsOneWidget);
     await recorder.idle;
     expect(await store.attempts(), isEmpty);

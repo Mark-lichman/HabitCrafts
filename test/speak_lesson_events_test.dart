@@ -26,7 +26,8 @@ import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'jp_screen_harness.dart' show ReportCapture;
+import 'caught_capture.dart';
+import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 
 DateTime at(int minute) => DateTime.utc(2026, 11, 19, 9, minute);
 
@@ -377,6 +378,7 @@ void main() {
             final reports = capture.stop();
             expect(written, 1, reason: 'the last lesson still imports');
             expect(reports, hasLength(1));
+            expect(reports.single.library, kReportCaughtLibrary);
             expect(reports.single.context.toString(),
                 contains('while importing the old say-it score log'));
             expect(await a.meta(kSpeakLessonImportFlag), isNotNull);
@@ -481,34 +483,32 @@ void main() {
   }
 
   group('a failed score log write', () {
-    List<String> contexts(List<FlutterErrorDetails> reports) =>
-        [for (final r in reports) r.context.toString()];
-
     test('a failed score write is reported and add still returns', () async {
       final store = _ScoreWriteFailsStore();
-      final capture = ReportCapture();
+      final capture = CaughtCapture();
       final log = await SpeakScoreLog.add(store, attempt('あたま', at(1)));
       final reports = capture.stop();
       expect(log, isEmpty);
-      expect(contexts(reports), ['while saving a say-it score']);
-      expect(reports.single.library, 'say-it score log');
+      expect(capture.reasons, [SpeakScoreLog.saveFailureReason]);
+      expect(reports.single.error, isA<StateError>());
+      expect(reports.single.fatal, isFalse);
     });
 
     test('a failed mark write is reported and mark still returns', () async {
       final store = _ScoreWriteFailsStore();
-      final capture = ReportCapture();
+      final capture = CaughtCapture();
       final log = await SpeakScoreLog.mark(store, attempt('ねこ', at(1)), true);
-      final reports = capture.stop();
+      capture.stop();
       expect(log, isEmpty);
-      expect(contexts(reports), ['while saving a say-it score']);
+      expect(capture.reasons, [SpeakScoreLog.saveFailureReason]);
     });
 
     test('a failed import is reported and the score still lands', () async {
       final store = _ImportFailsStore(clock: clock);
-      final capture = ReportCapture();
+      final capture = CaughtCapture();
       final log = await SpeakScoreLog.add(store, attempt('あたま', at(1)));
-      final reports = capture.stop();
-      expect(contexts(reports), ['while saving a say-it score']);
+      capture.stop();
+      expect(capture.reasons, [SpeakScoreLog.saveFailureReason]);
       expect(
           (await store.speakScores()).map((e) => e.body['sentence']), ['あたま']);
       // The list add returns still reads the store when only the import fails.
@@ -525,16 +525,30 @@ void main() {
 
     test('a failed mark import still returns the marked score', () async {
       final store = _ImportFailsStore(clock: clock);
-      final capture = ReportCapture();
+      final capture = CaughtCapture();
       final log = await SpeakScoreLog.mark(store, attempt('いぬ', at(1)), true);
       capture.stop();
       expect(log.map((x) => x.sentence), ['いぬ']);
     });
 
+    test('an unreadable log is reported and load reads it as empty', () async {
+      final store = _ScoresReadFailsStore();
+      await store.recordSpeakScore(attempt('ねこ', at(1)).toJson(),
+          atUtc: at(1).toUtc());
+      final capture = CaughtCapture();
+      final log = await SpeakScoreLog.load(store);
+      final reports = capture.stop();
+      expect(log, isEmpty);
+      expect(capture.reasons, [SpeakScoreLog.readFailureReason]);
+      expect(reports.single.error, isA<StateError>());
+    });
+
     test('a write that lands reports nothing', () async {
-      final capture = ReportCapture();
+      final flutterErrors = ReportCapture();
+      final caught = CaughtCapture();
       await SpeakScoreLog.add(JpStoreMemory(clock: clock), attempt('x', at(1)));
-      expect(capture.stop(), isEmpty);
+      expect(caught.stop(), isEmpty);
+      expect(flutterErrors.stop(), isEmpty);
     });
   });
 
@@ -559,7 +573,7 @@ void main() {
         'while importing the old last lesson',
         'while importing the old last lesson',
       ]);
-      expect(reports.first.library, 'speak lesson events');
+      expect(reports.map((r) => r.library), everyElement(kReportCaughtLibrary));
     });
 
     test('read still returns a synced lesson', () async {
@@ -645,6 +659,15 @@ class _ScoreWriteFailsStore extends JpStoreMemory {
   Future<JpEvent> recordSpeakScore(Map<String, dynamic> score,
           {required DateTime atUtc}) =>
       Future.error(StateError('jp store: database is locked'));
+}
+
+/// A memory store whose say-it score read fails, as a corrupt database would.
+class _ScoresReadFailsStore extends JpStoreMemory {
+  _ScoresReadFailsStore() : super(clock: clock);
+
+  @override
+  Future<List<JpEvent>> speakScores() =>
+      Future.error(StateError('jp store: database disk image is malformed'));
 }
 
 /// A memory store whose one-time import fails at its flag read. Every other read works.

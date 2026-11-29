@@ -20,6 +20,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart';
 
+import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
+
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
@@ -1356,5 +1358,21 @@ void main() {
       expect(out, isNot(items));
       expect(items, [for (var i = 0; i < 40; i++) i]); // the input is untouched
     });
+  });
+
+  test(
+      'an answered day record that does not decode is skipped and reported (S4)',
+      () async {
+    final store = JpStoreMemory();
+    await store
+        .putDay(DayRecord(day: monday, plan: '{"not": "a plan"}', position: 1));
+    final capture = ReportCapture();
+    final ran = await keepSharpRanThisWeek(store, monday + 1);
+    final reports = capture.stop();
+    expect(ran, isFalse);
+    expect(reports, hasLength(1));
+    expect(reports.single.library, kReportCaughtLibrary);
+    expect(reports.single.context.toString(),
+        contains('while reading the plan of day $monday'));
   });
 }

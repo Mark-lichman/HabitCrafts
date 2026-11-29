@@ -34,6 +34,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 import 'support/fake_pronunciation.dart';
 import 'support/fake_recognizer_stub.dart'
@@ -429,6 +430,34 @@ void main() {
           web: true,
           browserRecording: () async => throw StateError('no answer'));
       expect(await s.checkRecordingSupport(), SpeechSupport.works);
+    });
+
+    test('a probe that throws is reported through reportCaught (S4)', () async {
+      final reasons = <String>[];
+      debugIsWebOverride = true;
+      final saved = debugPrint;
+      // On the web reportCaught prints `reportCaught: <reason>: <error>`.
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null && message.startsWith('reportCaught: ')) {
+          reasons.add(message.split(': ')[1]);
+        }
+      };
+      addTearDown(() {
+        debugPrint = saved;
+        debugIsWebOverride = null;
+      });
+      final s = SpeechService.withEngines(
+          stt: _Stt(),
+          tts: _Tts(),
+          web: true,
+          browserSpeech: () async => throw StateError('no answer'),
+          browserRecording: () async => throw StateError('no answer'));
+      expect(await s.checkRecordingSupport(), SpeechSupport.works);
+      expect(await s.checkSpeechSupport(), SpeechSupport.works);
+      expect(reasons, [
+        'probing the browser for recording support',
+        'probing the browser for Japanese speech support',
+      ]);
     });
 
     test('recording and Web Speech are asked apart', () async {

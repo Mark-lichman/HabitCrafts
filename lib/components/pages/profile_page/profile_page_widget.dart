@@ -16,6 +16,7 @@ import '/flutter_flow/flutter_flow_widgets.dart';
 import 'dart:ui';
 import '/custom_code/actions/index.dart' as actions;
 import '/index.dart';
+import '/quiet_room/report_caught.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:collection/collection.dart';
 import 'package:expandable/expandable.dart';
@@ -631,45 +632,40 @@ class _ProfilePageWidgetState extends State<ProfilePageWidget>
                                                 false;
                                         if (confirmDialogResponse) {
                                           logFirebaseEvent(
-                                              'Button_firestore_query');
-                                          _model.habits =
-                                              await queryHabitsRecordOnce(
-                                            queryBuilder: (habitsRecord) =>
-                                                habitsRecord.where(
-                                              'user',
-                                              isEqualTo: currentUserReference,
-                                            ),
-                                          );
-                                          logFirebaseEvent(
                                               'Button_custom_action');
-                                          await actions.batchDeleteHabits(
-                                            _model.habits!
-                                                .map((e) => e.reference)
-                                                .toList(),
-                                          );
-                                          logFirebaseEvent(
-                                              'Button_firestore_query');
-                                          _model.groupMemberStates =
-                                              await queryGroupMemberStateRecordOnce(
-                                            queryBuilder:
-                                                (groupMemberStateRecord) =>
-                                                    groupMemberStateRecord
-                                                        .where(
-                                              'member',
-                                              isEqualTo: currentUserReference,
-                                            ),
-                                          );
-                                          logFirebaseEvent(
-                                              'Button_custom_action');
-                                          await actions
-                                              .batchDeleteGroupMemberStates(
-                                            _model.groupMemberStates!
-                                                .map((e) => e.reference)
-                                                .toList(),
-                                          );
-                                          logFirebaseEvent(
-                                              'Button_backend_call');
-                                          await currentUserReference!.delete();
+                                          // A failed delete stops here, before the auth
+                                          // delete, so the user can try again (S4).
+                                          try {
+                                            await actions.deleteAccountData(
+                                                currentUserReference!);
+                                          } catch (error, stack) {
+                                            reportCaught(error, stack,
+                                                reason: 'deleting an account');
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    'Could not delete your account. Please try again.',
+                                                    style: TextStyle(
+                                                      color:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .primaryText,
+                                                    ),
+                                                  ),
+                                                  duration: Duration(
+                                                      milliseconds: 4000),
+                                                  backgroundColor:
+                                                      FlutterFlowTheme.of(
+                                                              context)
+                                                          .error,
+                                                ),
+                                              );
+                                            }
+                                            safeSetState(() {});
+                                            return;
+                                          }
                                           logFirebaseEvent('Button_auth');
                                           await authManager.deleteUser(context);
                                           // The web forgets the deleted account's study

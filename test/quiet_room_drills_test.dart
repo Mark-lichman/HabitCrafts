@@ -379,8 +379,8 @@ void main() {
     });
   });
 
-  // S4: a write that fails is never silent. The failure reaches the app's error handler
-  // with the item it was for, the learner is told, and the drill still moves on, so a
+  // S4: a write that fails is never silent. The failure reaches reportCaught with the
+  // item it was for, the learner is told, and the drill still moves on, so a
   // learner never sees a mark they believe was credited while nothing was written.
   group('a lost write (S4)', () {
     /// The one report on [itemId]: its exception is the store's, and its context names
@@ -389,7 +389,7 @@ void main() {
       expect(reports, hasLength(1));
       expect(reports.single.exception, isA<StateError>());
       expect(reports.single.context.toString(), contains(itemId));
-      expect(reports.single.library, 'quiet room drills');
+      expect(reports.single.library, kReportCaughtLibrary);
     }
 
     testWidgets(
