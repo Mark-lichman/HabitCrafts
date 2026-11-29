@@ -232,7 +232,9 @@ it. The list is short on purpose, and an unlisted unreachable file is a finding.
 `test/` exists and CI runs `flutter test` over it, so the unit and widget tiers assert something on
 every push. `firebase/rules-tests/` proves the Firestore rules on the emulator, and CI runs it in the
 `firestore-rules-tests` job. There is still no `integration_test/` tier, so no end-to-end journey
-runs against an emulator, and nothing proves a Cloud Function on one. CI's test step still carries
+runs against an emulator. Only one Cloud Function is proven on one:
+`firebase/rules-tests/delete_cascade.test.js` runs the real `deleteAllUserData` trigger on the
+Functions emulator. No other function has an emulator test. CI's test step still carries
 its "no tests" warning branch for the day `test/` is empty. Retiring the remaining gaps is the job
 of the tiers in `docs/testing/README.md`.
 
