@@ -124,9 +124,9 @@ Future<int> _importOnce(JpStore store, SharedPreferences? prefs) async {
 }
 
 /// Runs the one-time import for the last-lesson helpers and reports a failure through
-/// [reportCaught] (S4) in place of throwing it. The import is best effort: the old lesson lands at the Unix
-/// epoch, so it loses to any real last_lesson event in either order, and a later run that finds
-/// one held skips it.
+/// [reportCaught] (S4) in place of throwing it. The import is best effort: the old lesson
+/// lands at the Unix epoch, so it loses to any real last_lesson event in either order, and a
+/// later run that finds one held skips it.
 Future<void> _importForLastLesson(
     JpStore store, SharedPreferences? prefs) async {
   try {
