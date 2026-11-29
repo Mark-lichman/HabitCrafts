@@ -1,0 +1,257 @@
+# Learning and Mastery Pathways
+
+How a Japanese study item moves from new to Mastered, how small goals are completed, and how
+points count. Mark approved these rules on 2026-11-29.
+
+🚨 **This is a design spec. The shipped app does not follow it yet.** The app still uses the old
+Mastered rule from `docs/plans/2026-11-02-jp-mastery-queue.md` (4 clears, the last one 21 or more
+days after the one before). "What changes in the shipped app" below lists the gap. A later build
+plan closes it.
+
+Source of record for review and comments: the Claude Doc "HabitCrafts Learning and Mastery
+Pathways" (https://claude.ai/artifact/8uL1f7GP5upSZESEipqNR4). This file is the repo copy.
+
+## Summary
+
+An item is Mastered when it passes the Learning pathway, then 3 surprise checks spread over up to
+7 weeks.
+
+- **Learning pathway:** the learner answers an item right without help, in every format it has,
+  on separate days.
+- **Mastery pathway:** 3 surprise checks land on pseudo-random days inside fixed windows. All 3
+  right without help means Mastered.
+- **Goal skills:** small goals, written as can-do sentences, build the 5 core skills. The learner
+  completes them with a short self-assessment.
+- **Points:** real units. One point is one thing proven, counted on the day it reaches Mastered.
+
+```mermaid
+flowchart LR
+  L[Learning] -->|2 to 5 days| C1[Check 1]
+  C1 -->|5 to 12 days| C2[Check 2]
+  C2 -->|12 to 21 days| C3[Check 3]
+  C3 --> M[Mastered]
+  C1 -. miss .-> L
+  C2 -. miss .-> L
+  C3 -. miss .-> L
+  M -. review miss: checks reset to 0 .-> C1
+```
+
+Each check window counts from the step before it. A miss on a check restarts Learning, but a miss
+on a later review only restarts the checks.
+
+The 5 core skills are Words, Kanji, Grammar, Listening and Conversation.
+
+## Learning pathway
+
+An item finishes Learning after 3 right answers without help in write, say and hear, and 1 in
+pick, each on a different day. It then enters the Mastery pathway.
+
+### Formats
+
+| Format | What the learner does | Right answers needed | Feeds |
+| --- | --- | --- | --- |
+| Write | Types the answer (hiragana for Japanese) | 3 | The item's core skill |
+| Say | Says the answer aloud. Speech recognition scores it. | 3 | The item's core skill |
+| Hear | Hears audio only, then picks or types the meaning | 3 | Listening |
+| Pick | Picks the answer from choices | 1 | The item's core skill |
+
+An item uses only the formats it has. If a format does not exist for an item, the rule skips it.
+
+### Rules
+
+1. **New items.** A new item appears on its own first. Later reviews mix it with other items and
+   formats.
+2. **One credit a day.** A right answer counts at most once per format per day. Learning therefore
+   takes at least 3 days.
+3. **Without help.** A right answer counts only with no partial hint and no reveal. "Show English"
+   is free in write and say, not in pick.
+4. **Hint ladder.** The learner tries first. Then a partial hint (the first hiragana, or the
+   grammar pattern name), then the full answer. A partial hint or a reveal earns no credit, but
+   the item stays in review.
+5. **Wrong answer.** The learner gets one more try before the answer shows. The item then returns
+   later in the same session, with a cap on returns.
+6. **Speech failure.** If speech recognition fails or hears nothing, the answer is "unscored", not
+   wrong. The learner can retry or listen to their own recording. Only a recognized wrong word
+   counts as a miss. The app compares readings in hiragana, not raw kanji transcripts.
+7. **Sentence variety.** Each word and grammar pattern rotates through 3 or more example
+   sentences. The first content work goes to grammar patterns.
+8. **Kanji.** Kanji items show their components with a short memory story. Reading is trained in
+   real words. Handwriting is not required.
+9. **New items per day.** Default 8. Up to 12 only when the previous day's review queue is
+   finished. New items pause when reviews pass about 15 minutes.
+
+**Celebration.** A right answer gets quiet, specific feedback. The app never rewards minutes,
+sessions or streaks.
+
+## Mastery pathway
+
+An item is Mastered after 3 right answers without help on surprise checks, spread over 19 to 38
+days. A miss before Mastered sends it back to Learning.
+
+### The three checks
+
+| Check | Lands on a pseudo-random day | Counted from |
+| --- | --- | --- |
+| 1 | 2 to 5 days later | The day Learning ends |
+| 2 | 5 to 12 days later | Check 1 |
+| 3 | 12 to 21 days later | Check 2 |
+
+### Rules
+
+1. **Surprise.** The learner does not see check dates. The app picks each day at random inside its
+   window.
+2. **Format.** Each check uses a random format the item has. At least 2 of the 3 checks use write
+   or say.
+3. **Without help.** The same rule as Learning: no partial hint, no reveal.
+4. **Speech failure.** An unscored say answer is not a miss. The app asks again in another format
+   the same day.
+5. **Daily cap.** The app spreads checks across days and caps them per day, so no day gets a pile.
+6. **Miss before Mastered.** The item returns to Learning and starts again from zero in every
+   format.
+7. **Mastered.** After the third right check. The item's unit counts that day.
+8. **After Mastered.** Normal reviews continue on the app's scheduler (FSRS, a spaced repetition
+   scheduler), at about 90% predicted recall. A miss keeps the Mastered label but resets the check
+   count to 0. The item then needs 3 new surprise checks. Points never go down.
+9. **Old rule.** Items Mastered under the old rule stay Mastered. No item reached it, so this has
+   no effect.
+
+**Why 21 days stays in the window.** It is not the habit myth. Cepeda 2008 found about 21 days
+close to the best review gap for remembering something for a year. Habit formation is a separate
+matter: a median of 66 days (Lally 2010).
+
+## Goal skills
+
+A goal skill is a small goal, written as a can-do, that builds core skills. The learner says when
+it is done through a short self-assessment. The app records no conversations.
+
+### Setting a small goal
+
+1. The app shows 2 to 4 recommended small goals tied to the big goal, plus "Write my own".
+2. The learner edits a recommended goal in a few fields: topic, person, condition. A self-made
+   goal gets the can-do pattern and an example.
+3. The goal reads "I can [action] about [topic] with [person], [condition]." Its words and grammar
+   sit under it as tools.
+4. A small goal runs 2 to 6 weeks and shows the big goal it serves.
+5. An if-then plan is optional: "When Takako-san asks about lunch, I will…"
+6. The learner writes 3 success questions at creation (below).
+
+### Success questions
+
+Each is a yes or no "Did I…?" about a real event, never "Do I feel able to…?". One question covers
+the real world. One covers doing it without help or English.
+
+*Example: Food talk.* "I can tell Takako-san what I like to eat and ask what she likes, in short
+Japanese sentences." Tools: 40 food words, 〜が好きです, 〜はどうですか.
+
+- Did I say what I like to eat in Japanese, outside the app?
+- Did I ask Takako-san what she likes and understand her answer?
+- Did I get through the food chat with at most a couple of English words?
+
+*Example: Ask for advice.* "I can ask Takako-san for a simple recommendation in Japanese and react
+to her answer." Tools: おすすめは何ですか, 〜はどうですか, そうですね, いいですね.
+
+- Did I ask her for a recommendation in Japanese without reading it off my phone?
+- Did I react to her suggestion with a Japanese phrase?
+- Did I follow her answer well enough to ask one follow-up question?
+
+### Completion self-assessment
+
+The learner opens it when they feel a goal skill is done. Every answer takes one tap, with no
+required free text.
+
+1. The 3 success questions, yes or no.
+2. "How much help did you need?" None, A little, A lot.
+3. "How much English did you use?" None, A little (1 or 2 English words, then back to Japanese),
+   A lot.
+4. "How did it feel?" One word. A short celebration follows, specific and unexpected: "You talked
+   food with Takako-san."
+
+### Rules
+
+- A goal skill can be marked done only when its words and grammar have left Learning.
+- The whole big goal (for example, coffee with Takako-san) can be marked complete at any time.
+  Unfinished items stay in Learning and can join a new goal.
+- A goal skill's can-do adds 1 Conversation on the learner's word. The "you said" tag shows it is
+  self-reported.
+- A "no" answer or "A lot" of help does not block completion. The app offers "Do it again" or
+  "Level up".
+- "How much English" is a trend line on the big goal. It replaces the old "under 3 switches"
+  target and seal. It is never a pass gate.
+- When the big goal is complete, the learner compares then and now on its small goals. This is
+  reflection, not a test.
+
+## Points
+
+One point is one thing proven: a word, a kanji, a grammar pattern, a listening check or a can-do.
+Mark chose real units over weighted XP on 2026-11-29.
+
+- A word, kanji or pattern counts on the day it reaches Mastered.
+- A can-do counts on the day the learner completes its goal skill.
+- A unit counts once, even if it sits in two goals. Items the learner knew before a goal began do
+  not count for that goal.
+- Points never go down and never buy anything. The app never gives points for minutes, sessions or
+  streaks.
+- Each core skill bar runs to a named level, for example "Words 620 / 800: most N5 words".
+- The moment a goal skill is earned reports the units it added: "Food talk earned. 15 new words,
+  2 patterns, 1 can-do."
+
+## What changes in the shipped app
+
+These changes belong to a later build plan. This doc changes no code.
+
+1. Replace the Mastered rule (4 clears, the last 21 or more days after the one before) with the two
+   pathways above.
+2. Add per-format credit: one credit a day, 3 for write, say and hear, 1 for pick.
+3. Add the hear format (audio only).
+4. Add a scheduler for the 3 windowed surprise checks, with a daily cap.
+5. Change the chip "0 of 4 clears" to a tick count per format, then a check count.
+6. Add the hint ladder and the second try after a wrong answer.
+7. Treat a speech recognition failure as unscored. Compare readings in hiragana.
+8. Set new items to 8 a day, up to 12 when the previous queue is finished.
+9. Add goal setting, success questions and the completion self-assessment.
+
+**Blocker:** speech recognition is broken on the phone (#88). The say format and every say check
+depend on it.
+
+## Research references
+
+Three research agents gathered these sources on 2026-11-29. Many were read through abstracts or
+summaries, not full texts. "Unverified" marks a source the agents could not confirm.
+
+| Rule | Source | Finding | Strength |
+| --- | --- | --- | --- |
+| Credits spread over days (Learning 2), 3 checks | [Rawson and Dunlosky 2011](https://www.researchgate.net/publication/51251736) | 3 correct recalls, then spaced relearning sessions, give durable memory. Extra recalls in one session add little. | Strong |
+| Credits spread over days | [Vaughn, Dunlosky and Rawson 2016](https://link.springer.com/10.3758/s13421-016-0606-y) | Later spaced relearning can outweigh extra correct recalls in the first session. Full results unverified. | Medium |
+| Relearning gets faster | [Dunlosky et al. 2023](https://www.unh.edu/teaching-learning-resource-hub/sites/default/files/media/2023-06/itow-successive-relearning-dunlosky-greve-badali-wissman-rawson.pdf) | Each relearning session takes less time than the one before. | Strong |
+| One credit a day | [Nakata 2017](https://www.cambridge.org/core/journals/studies-in-second-language-acquisition/article/does-repeated-practice-make-perfect-the-effects-of-withinsession-repeated-retrieval-on-second-language-vocabulary-learning/F14BA8A576CD2563D14CEA46E35D842E) | More retrievals in a session help, but per minute one retrieval gives the most gain. | Strong |
+| Check windows, 21 days in the window | [Cepeda et al. 2008](https://www.evullab.org/pdf/CepedaVulRohrerWixtedPashler-PS-2008.pdf) | The best gap shrinks as a share of the retention time. A gap that is too short costs more than one too long. | Strong |
+| Check windows | [Latimier, Peyre and Ramus 2021](https://link.springer.com/10.1007/s10648-020-09572-8) | Spaced beats massed retrieval (g = 0.74). Expanding and equal gaps do not differ. | Strong |
+| Check windows | [Karpicke and Bauernschmidt 2011](https://pcllab.github.io/downloads/2011/2011_Karpicke_Bauernschmidt_JEPLMC.pdf) | Total spacing matters, not whether gaps expand. | Strong |
+| Scheduler after Mastered | [Settles and Meeder 2016](https://aclanthology.org/P16-1174) | Duolingo's model predicts recall per item and raised engagement 12%. | Strong |
+| Scheduler after Mastered | [Anki deck options (FSRS)](https://docs.ankiweb.net/deck-options.html) | FSRS schedules by a target retention, 90% by default. | Strong |
+| Pick counts less, checks use write or say | [Laufer and Goldstein 2004](https://doi.org/10.1111/j.0023-8333.2004.00260.x) | Recognition is easier than recall at every word frequency level. | Strong |
+| Pick counts less | [Kang, McDermott and Roediger 2007](https://www.gwern.net/docs/spaced-repetition/2007-kang.pdf) | With feedback, short-answer practice beats multiple choice on a later test. | Strong |
+| Pick counts less | [Webb 2005](https://cambridge.org/core/journals/studies-in-second-language-acquisition/article/receptive-and-productive-vocabulary-learning-the-effects-of-reading-and-writing-on-word-knowledge/DDF362AE7B13D1949B1CD591DA2F3414) | Productive practice builds productive knowledge. No study tests a fixed format order. | Medium |
+| Speech failure is unscored | [Inceoglu, Chen and Lim 2023](https://www.cambridge.org/core/journals/recall/article/assessment-of-l2-intelligibility-comparing-l1-listeners-and-automatic-speech-recognition/7E499AD990383AC65A9688BB5BE17887) | Speech recognition matched human judges for only 1 of 4 learners. | Medium |
+| Speech failure is unscored | Ashwell and Elam 2017, JALT CALL 13(1) | About 89% accuracy for native speakers, 66% for Japanese learners of English. Seen only through a citing paper. | Weak |
+| Say format | [Ngo, Chen and Lai 2024](https://www.cambridge.org/core/journals/recall/article/effectiveness-of-automatic-speech-recognition-in-eslefl-pronunciation-a-metaanalysis/A915444CF252B61D14961D2FE733822D) | Speech recognition practice helps pronunciation (g = 0.69). English learners only. | Medium |
+| Hint ladder | [Kornell, Hays and Bjork 2009](https://pubmed.ncbi.nlm.nih.gov/19586265/) | A failed try before the answer still helps later recall. | Medium |
+| Second try after a wrong answer | Lyster and Saito 2010; Li 2010, Language Learning 60(2) | A prompt to self-correct beats being given the answer. Correction has a medium, lasting effect. Unverified this session. | Medium |
+| New items mixed later | Nakata and Suzuki 2019, MLJ 103(3), DOI 10.1111/modl.12581 | Mixed grammar practice beats blocked practice for long-term retention. | Medium |
+| Sentence variety | [Chandy, Serrano and Pellicer-Sánchez 2025](https://discovery.ucl.ac.uk/id/eprint/10203161/) | Varied contexts help in some designs and hurt in others. | Weak |
+| Kanji components | [Flaherty and Noguchi 1998](https://jalt-publications.org/sites/default/files/pdf-article/jj-20.2-art4.pdf) | Component stories beat whole-kanji memorizing. Small studies. | Medium |
+| 8 new items a day | Workload arithmetic by the research agent | 3 right answers in 3 formats at 12 items a day fills a 20 minute session. Timings are estimates. | Arithmetic |
+| Can-do goals | [JF Standard pamphlet](https://www.jfstandard.jpf.go.jp/pdf/jfs2024_pamphlet_en.pdf), [ACTFL Novice can-dos](https://www.actfl.org/uploads/files/general/Resources-Publications/Can-Do-Novice.pdf) | Goals as "I can…" tasks, by level. | Strong |
+| Short goals under a big goal | [Bandura and Schunk 1981](https://uploads-ssl.webflow.com/59faaf5b01b9500001e95457/5bc552d85141987915dab842_Bandura%20&%20Schunk,%201981.pdf) | Near goals built more skill and interest than a distant goal alone. One study, children. | Medium |
+| Specific goals | [Locke and Latham 2002](<https://goal-lab.psych.umn.edu/orgpsych/2020/readings/5.%20Motivation/Locke%20&%20Latham%20(2002).pdf>) | Specific, hard goals with feedback beat "do your best". | Strong |
+| If-then plan | [Gollwitzer and Sheeran 2006](https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes) | If-then plans add d = 0.65 to goal attainment. | Strong |
+| 2 to 4 recommended goals | [Patall, Cooper and Robinson 2008](https://selfdeterminationtheory.org/wp-content/uploads/2019/10/2008_PatallCooperRobinson_PsychBulletin.pdf) | Choice raises motivation, most with up to about 4 options. No trial compares templates with self-made goals. | Medium |
+| Success questions about real events | [Butler 2023](https://www.cambridge.org/core/journals/language-teaching/article/selfassessment-in-second-language-learning/00D73BD54F6227D484297EEAB8F51BC0) | Specific descriptors tied to the learner's experience make self-assessment more accurate. Beginners rate themselves too high. | Medium |
+| Self-assessment limits | Li and Zhang 2021, Language Testing | Self-ratings correlate r = .47 with test scores across 67 studies. | Strong |
+| One-tap answers | [Eisele et al. 2022](https://research.tilburguniversity.edu/en/publications/the-effects-of-sampling-frequency-and-questionnaire-length-on-per-) | Longer surveys raise burden and lower data quality. | Medium |
+| English as a trend, not a gate | [de Bruin 2026](https://eprints.whiterose.ac.uk/id/eprint/237484), [Jylkkä et al. 2020](https://research.abo.fi/en/publications/assessing-bilingual-language-switching-behavior-with-ecological-m-) | Self-reported language switching matches recorded speech poorly. | Medium |
+| Quiet, specific celebration | [Deci, Koestner and Ryan 1999](https://pubmed.ncbi.nlm.nih.gov/10589297/) | Expected rewards for completing a task lower intrinsic motivation. Informational feedback does not. | Strong |
+| No streaks | Silverman and Barasch 2023, JCR 49(6), DOI 10.1093/jcr/ucac029 | A broken streak lowers engagement. | Strong |
+| No streaks | [Hadi Mogavi et al. 2022](https://arxiv.org/abs/2203.16175) | Duolingo users chase badges and points at the cost of learning. | Medium |
+| Habit timing | [Lally et al. 2010](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit) | Habits take a median of 66 days (18 to 254). One missed day does not derail them. | Strong |
+| Celebration step | [Fogg, Tiny Habits](https://ideas.ted.com/?p=114805) | Celebration wires a habit. Based on coaching data, with no controlled trial. | Weak |
