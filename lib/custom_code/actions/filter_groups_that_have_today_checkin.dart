@@ -27,7 +27,7 @@ Future<List<GroupMemberStateRecord>> filterGroupsThatHaveTodayCheckin(
       final checkinDay = groupSnapshot.get('checkin_time');
       print("nowDay: " + nowDay.toString());
       print("checkinDay: " + checkinDay.toString());
-      if (nowDay == checkinDay.toDate().day) {
+      if (nowDay == (checkinDay as Timestamp).toDate().day) {
         groupList.add(groupMemberState);
       }
     }
