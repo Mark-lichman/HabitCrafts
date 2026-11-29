@@ -21,6 +21,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 
+import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
+
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
@@ -239,7 +241,14 @@ void main() {
     final store = JpStoreMemory();
     await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
     await store.putDay(const DayRecord(day: day0, plan: '{"not": "a plan"}'));
+    final capture = ReportCapture();
     final launch = await onLaunch(at(day0), store, catalog);
+    final reports = capture.stop();
+    // S4: the unreadable record is reported once, never dropped in silence.
+    expect(reports, hasLength(1));
+    expect(reports.single.library, kReportCaughtLibrary);
+    expect(reports.single.context.toString(),
+        contains('while reading the stored plan'));
     expect(launch.decision, LaunchDecision.today);
     expect(launch.daysMissed, 0);
     expect(DayPlan.decode((await store.day(day0))!.plan).day, day0);

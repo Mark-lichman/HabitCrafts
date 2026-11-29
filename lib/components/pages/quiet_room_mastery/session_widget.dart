@@ -103,6 +103,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_practice/pronunciation_service.dart';
 import '../quiet_room_today/streak.dart';
@@ -683,11 +684,7 @@ class _SessionWidgetState extends State<SessionWidget> {
       await open(context, item);
     } catch (e, s) {
       if (mounted) setState(() => _reviewedPresentation = before);
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room session',
-          context: ErrorDescription('while opening the lesson of ${item.id}')));
+      reportCaught(e, s, reason: 'while opening the lesson of ${item.id}');
     }
   }
 
@@ -728,11 +725,7 @@ class _SessionWidgetState extends State<SessionWidget> {
         scheduler: widget.scheduler,
       );
     } catch (e, s) {
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room session',
-          context: ErrorDescription('while logging the answer on ${item.id}')));
+      reportCaught(e, s, reason: 'while logging the answer on ${item.id}');
     }
 
     final grade = d.grade;
@@ -792,11 +785,7 @@ class _SessionWidgetState extends State<SessionWidget> {
           position: position,
           completed: _completed));
     } catch (e, s) {
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room session',
-          context: ErrorDescription('while saving the day ${_plan.day}')));
+      reportCaught(e, s, reason: 'while saving the day ${_plan.day}');
     }
   }
 

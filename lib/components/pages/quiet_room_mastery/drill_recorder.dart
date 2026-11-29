@@ -17,15 +17,14 @@
 //
 // The screens never wait on a write and never fail because of one. A store that cannot open
 // (no SQLite in a unit test, say) or a write that throws loses that attempt: the loss goes
-// to FlutterError.reportError, so the app's handler records it (S4), and `record` resolves
+// to reportCaught, which records it as a handled error (S4), and `record` resolves
 // null so the screen can tell the learner. A failed shared open is not kept, so the next
 // answer tries the open again. The writes run one after another, so two quick
 // answers on one item never read the same before-state.
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
+import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -119,7 +118,7 @@ class AttemptRecorder {
   Future<void> get idle => _tail;
 
   /// Queues one answer. Never throws. Resolves to the attempt as logged, or to null when
-  /// the write was lost: the loss has gone to [FlutterError.reportError] by then, and the
+  /// the write was lost: the loss has gone to [reportCaught] by then, and the
   /// screen shows the learner that the answer was not saved.
   Future<Attempt?> record(DrillAnswer answer) {
     final run = _tail.then((_) => _write(answer));
@@ -133,12 +132,7 @@ class AttemptRecorder {
     try {
       return await _writeOrThrow(a);
     } catch (e, s) {
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room drills',
-          context:
-              ErrorDescription('while logging the attempt on ${a.itemId}')));
+      reportCaught(e, s, reason: 'while logging the attempt on ${a.itemId}');
       return null;
     }
   }

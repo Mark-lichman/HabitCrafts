@@ -44,8 +44,8 @@
 // never from the item and probe ids alone: a re-asked item (Task 18, PIN-11) shares both ids
 // with its first showing. The speech widgets carry a listen token: a listen or a check that
 // lands after the widget has gone, or after Skip, is dropped, and leaving mid-listen cancels
-// it. A listen that throws frees the controls and goes to FlutterError.reportError, the route
-// the recorder's lost write takes (S4), so the app's handler records it.
+// it. A listen that throws frees the controls and goes to reportCaught, the route the
+// recorder's lost write takes (S4), so it is recorded as a handled error.
 //
 // A wrong answer never hides the answer (operator ruling 2026-11-05). A draft says whether
 // the answer was already on screen (`DrillAnswer.answerShown`: a self-graded reveal, a
@@ -82,6 +82,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_practice/listening_bars.dart';
 import '../quiet_room_practice/pronunciation_service.dart';
@@ -804,14 +805,10 @@ class _WordRecallProbeState extends State<WordRecallProbe>
       _notScored = g.grade == Grade.unscored;
       _report(spoken, g.grade, spokenClose: g.spokenClose);
     } catch (e, s) {
-      // The app's handler is FlutterError.onError, which an error on a dropped future never
-      // reaches, so the check's failure goes the recorder's way (S4). No draft is written.
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room probes',
-          context: ErrorDescription(
-              'while scoring ${widget.item.id} ${widget.probe.id}')));
+      // An error on a dropped future reaches no handler, so the check's failure goes the
+      // recorder's way (S4). No draft is written.
+      reportCaught(e, s,
+          reason: 'while scoring ${widget.item.id} ${widget.probe.id}');
     } finally {
       // 🚨 A throw from the check would otherwise leave Say it, Check, Skip and the hint
       // disabled for good: one dead card until the learner leaves the session.
@@ -1316,12 +1313,8 @@ class _SayCardProbeState extends State<SayCardProbe>
       _report(g.grade, spokenClose: g.spokenClose);
     } catch (e, s) {
       // As the word card: the failure goes the recorder's way (S4), and no draft is written.
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: s,
-          library: 'quiet room probes',
-          context: ErrorDescription(
-              'while scoring ${widget.item.id} ${widget.probe.id}')));
+      reportCaught(e, s,
+          reason: 'while scoring ${widget.item.id} ${widget.probe.id}');
     } finally {
       if (mounted && token == _token && _checking) {
         setState(() => _checking = false);

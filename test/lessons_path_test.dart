@@ -38,7 +38,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
 
 import 'jp_screen_harness.dart'
-    show ReportCapture, holdHttpRequests, pumpStudyScreen;
+    show ReportCapture, holdHttpRequests, kReportCaughtLibrary, pumpStudyScreen;
 
 /// A memory store whose last-lesson write throws, as a locked database would.
 class _LastLessonFailsStore extends JpStoreMemory {
@@ -371,6 +371,7 @@ void main() {
       await settle(tester);
       final reports = capture.stop();
       expect(reports, hasLength(1));
+      expect(reports.single.library, kReportCaughtLibrary);
       expect(reports.single.context.toString(),
           contains('while remembering the last lesson'));
       expect(
