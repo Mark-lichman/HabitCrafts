@@ -204,6 +204,15 @@ Phase 1 (helpers, delete fix, seam cleanup, docs) → Phase 2 (Quiet Room and se
 - deps: []
 - target repo: superproject
 
+### Task 14: Error message when a group delete fails
+- Files: `lib/custom_code/actions/delete_group_cascade.dart`, `lib/custom_code/actions/index.dart`, `lib/components/group_components/group_manage_list_item/group_manage_list_item_widget.dart`, `test/delete_group_cascade_test.dart`, `docs/architecture/adopted-files.md`
+- Plan slice: Phase 1 Task 3 made the two delete actions throw on a failed commit, and the REMOVE GROUP button in `group_manage_list_item_widget.dart` awaits them with no `try/catch`, so a failed delete stops with no message (operator ruling B at the Phase 1 checkpoint). Move the button's delete sequence (query member states, `deleteGroupMemberListAction`, delete the group document, query search records, `deleteSearchMemberListAction`) into a new action `deleteGroupCascade(DocumentReference groupRef, {FirebaseFirestore? db})` in the seam, in the same order, that lets every error reach the caller (S4). Export it from `index.dart`. In the button handler, call it inside `try`, show the existing "Group Deleted" snack bar only on success, and on any error call `reportCaught` and show a snack bar that says "Could not delete the group. Please try again." (PIN-8). Editing the widget adopts it: add it to `docs/architecture/adopted-files.md` with the reason (S3). Test with `fake_cloud_firestore` and `mock_exceptions`: success removes the member states, the group and the search records; a failing member-state commit throws and leaves the group document in place.
+- Done when: `/c/src/flutter/bin/flutter test test/delete_group_cascade_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
 ## Phase 3 — Close the fence
 
 ### Task 12: Fence files and promotion
@@ -234,6 +243,7 @@ Phase 1 (helpers, delete fix, seam cleanup, docs) → Phase 2 (Quiet Room and se
 - Task 4's `Done when` tolerates the two Task 3 warnings because the two tasks run in parallel on the same frozen base.
 - Every `Done when` exits nonzero on failure, because the merge floor judges the exit status, not the printed token.
 - Phase 2 waits for Phase 1 to land because Tasks 7 to 11 call `reportCaught` and `LessonCatalog`.
+- Task 14 was added at the Phase 1 checkpoint by operator ruling B on the two parked asks from Task 3: the group delete button now surfaces a failed delete instead of stopping silently.
 - Phase 3 waits for Phase 2 because promotion is legal only at zero violations.
 - Task 13 depends on Task 12 in the same phase because it checks the counts Task 12 records (a guard rides a `deps` edge onto the task that authors its fact).
 - The `standards.md` line split is not under the drift check (PIN-13): it changes with every commit, so it stays a dated snapshot with its command (S8).
