@@ -55,6 +55,7 @@ import '/components/pages/quiet_room_mastery/scheduler.dart';
 import '/components/pages/quiet_room_mastery/speak_lesson_events.dart'
     show rememberLastGrammarLesson;
 import '/components/pages/quiet_room_practice/speech_service.dart';
+import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 import 'quiet_room_speak_widget.dart';
 
@@ -174,11 +175,17 @@ Grade? gradeGrammarAnswer(GrammarAnswer answer, GrammarPracticeResult r,
   }
 }
 
+/// The reason a failed grammar attempt write is reported with.
+const kGrammarAttemptFailureReason = 'logging a grammar attempt';
+
+/// The reason a failed last-lesson write is reported with.
+const kRememberLessonFailureReason = 'remembering the last lesson';
+
 /// Writes the grammar screen's answers to the study record, one at a time in answer order,
 /// so each answer reads whether its item is due after the one before it has landed.
 ///
-/// A write that fails reaches [onError]; the screen says so, or reports it once the
-/// screen is gone, rather than lose it quietly.
+/// A write that fails is reported through `reportCaught` (S4) and then reaches [onError],
+/// so the screen can say so. It is never lost quietly, even once the screen is gone.
 class GrammarAttemptWriter {
   GrammarAttemptWriter({
     required this.store,
@@ -247,7 +254,7 @@ class GrammarAttemptWriter {
       return await s.recordAnswer(attempt,
           item: byId(itemId), scheduler: scheduler);
     } catch (e, s) {
-      debugPrint('grammar attempt not saved: $e\n$s');
+      reportCaught(e, s, reason: kGrammarAttemptFailureReason);
       onError?.call(e);
       return null;
     }
@@ -318,17 +325,13 @@ class _QuietRoomGrammarWidgetState extends State<QuietRoomGrammarWidget> {
 
   /// The lesson path's current lesson and the seed's default ticks follow it. Written to the
   /// study store as a `last_lesson` event, so it syncs (plan 2026-11-19, Task 13, PIN-16). A
-  /// lost write goes to the app's error handler (S4) and never stops the screen.
+  /// lost write is reported through `reportCaught` (S4) and never stops the screen.
   Future<void> _remember(int lesson) async {
     try {
       final store = widget.store ?? await sharedJpStore();
       await rememberLastGrammarLesson(store, lesson);
     } catch (e, st) {
-      FlutterError.reportError(FlutterErrorDetails(
-          exception: e,
-          stack: st,
-          library: 'quiet room grammar',
-          context: ErrorDescription('while remembering the last lesson')));
+      reportCaught(e, st, reason: kRememberLessonFailureReason);
     }
   }
 
@@ -342,16 +345,10 @@ class _QuietRoomGrammarWidgetState extends State<QuietRoomGrammarWidget> {
     scheduler: widget.scheduler,
     clock: widget.clock,
     onError: (e) {
-      // After unmount, or with no messenger, the lost attempt still reaches a
-      // handler (docs/standards.md S4): the same report Tasks 10 and 11 make.
+      // The writer has already reported the lost attempt (docs/standards.md S4), so
+      // after unmount, or with no messenger, there is nothing left to show.
       final messenger = mounted ? ScaffoldMessenger.maybeOf(context) : null;
-      if (messenger == null) {
-        FlutterError.reportError(FlutterErrorDetails(
-            exception: e,
-            library: 'quiet room grammar',
-            context: ErrorDescription('while logging a grammar attempt')));
-        return;
-      }
+      if (messenger == null) return;
       messenger.showSnackBar(const SnackBar(
           content: Text('That answer was not saved.'),
           duration: Duration(seconds: 5)));

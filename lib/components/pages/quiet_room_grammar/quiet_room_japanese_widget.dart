@@ -58,8 +58,12 @@ import '/components/pages/quiet_room_mastery/session_widget.dart'
 import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/components/pages/quiet_room_today/streak.dart' show recentDays;
+import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 import 'quiet_room_drills_widget.dart';
+
+/// The reason a failed launch of the Today card is reported with.
+const kLaunchFailureReason = "resolving today's launch";
 
 /// The route the Sign in to sync link opens: `QuietRoomLoginWidget.routeName`
 /// (quiet_room_login_widget.dart), the Quiet Room sign-in with email, Google and, on iOS,
@@ -305,7 +309,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           _launchError = null;
         });
       }
-    } catch (e) {
+    } catch (e, st) {
+      // The screen shows the failure, and the report keeps a record of it (S4).
+      reportCaught(e, st, reason: kLaunchFailureReason);
       if (mounted && run == _launchRun) setState(() => _launchError = e);
     }
   }

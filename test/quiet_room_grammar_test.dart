@@ -33,6 +33,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart';
 import 'package:habit_craft/flutter_flow/quiet_room.dart';
 
+import 'caught_capture.dart';
 import 'jp_screen_harness.dart';
 
 /// The opening lesson, the one the screen shows first.
@@ -1203,10 +1204,13 @@ void main() {
           QuietRoomGrammarWidget(
               store: store, itemLookup: catalog.byId, clock: FixedClock(noon)));
 
+      final capture = CaughtCapture();
       await typeAndCheck(tester, fillAnswer());
       await tester.pump();
-      // Never lost quietly.
+      capture.stop();
+      // Never lost quietly: the screen says so and the reporter has it (S4).
       expect(find.text('That answer was not saved.'), findsOneWidget);
+      expect(capture.reasons, [kGrammarAttemptFailureReason]);
       expect(await store.attempts(), isEmpty);
 
       // The write chain survives the failure.
@@ -1236,20 +1240,16 @@ void main() {
       // Leave the screen before the write settles.
       await tester.pumpWidget(const SizedBox());
 
-      final reported = <FlutterErrorDetails>[];
-      final prior = FlutterError.onError;
-      FlutterError.onError = reported.add;
-      addTearDown(() => FlutterError.onError = prior);
+      final capture = CaughtCapture();
       store.gate!.completeError(StateError('disk full'));
       await tester.pump();
-      FlutterError.onError = prior;
+      final reported = capture.stop();
 
-      // No snackbar can show, so the failure reaches a handler (S4).
+      // No snackbar can show, and the failure still reaches the reporter (S4).
       expect(reported, hasLength(1));
-      expect(reported.single.exception, isA<StateError>());
-      expect(reported.single.library, 'quiet room grammar');
-      expect(reported.single.context.toString(),
-          'while logging a grammar attempt');
+      expect(reported.single.error, isA<StateError>());
+      expect(reported.single.reason, kGrammarAttemptFailureReason);
+      expect(reported.single.fatal, isFalse);
       expect(await store.attempts(), isEmpty);
     });
   });
@@ -1333,15 +1333,13 @@ void main() {
     testWidgets('a failed last-lesson write is reported and the screen shows',
         (tester) async {
       final other = lessonOtherThan({});
-      final capture = ReportCapture();
+      final capture = CaughtCapture();
       await pumpStudyScreen(
           tester,
           QuietRoomGrammarWidget(
               initialLesson: other, store: _LastLessonFailsStore()));
-      final reports = capture.stop();
-      expect(reports, hasLength(1));
-      expect(reports.single.context.toString(),
-          contains('while remembering the last lesson'));
+      capture.stop();
+      expect(capture.reasons, [kRememberLessonFailureReason]);
       expect(find.text('第$other課'), findsOneWidget);
     });
 
