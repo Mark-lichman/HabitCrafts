@@ -213,6 +213,15 @@ Phase 1 (helpers, delete fix, seam cleanup, docs) → Phase 2 (Quiet Room and se
 - deps: []
 - target repo: superproject
 
+### Task 15: Error message when an account delete fails
+- Files: `lib/custom_code/actions/delete_account_data.dart`, `lib/custom_code/actions/index.dart`, `lib/components/pages/profile_page/profile_page_widget.dart`, `test/delete_account_data_test.dart`, `docs/architecture/adopted-files.md`
+- Plan slice: Task 11 made `batchDeleteHabits` and `batchDeleteGroupMemberStates` rethrow, and the Delete Account button in `profile_page_widget.dart` awaits them with no `try`, so a failed delete stops with no message (operator ruling 1A at the Phase 2 checkpoint, same shape as Task 14). Move the button's Firestore steps (query the user's habits, `batchDeleteHabits`, query the user's member states, `batchDeleteGroupMemberStates`, delete the user document) into a new action `deleteAccountData(DocumentReference userRef, {FirebaseFirestore? db})` in the seam, in the same order, that lets every error reach the caller (S4). Export it from `index.dart`. In the button handler, call it inside `try`. On success, keep the auth delete, `JpSyncHost.instance.forget()` and the navigation as they are. On any error, call `reportCaught`, show a snack bar that says "Could not delete your account. Please try again.", and stop before the auth delete (PIN-8). Making the steps atomic is out of scope. Editing the widget adopts it: add it to `docs/architecture/adopted-files.md` with the reason (S3). Test with `fake_cloud_firestore` and `mock_exceptions`: success removes the habits, the member states and the user document; a failing member-state commit throws and leaves the user document in place.
+- Done when: `/c/src/flutter/bin/flutter test test/delete_account_data_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
 ## Phase 3 — Close the fence
 
 ### Task 12: Fence files and promotion
@@ -244,6 +253,7 @@ Phase 1 (helpers, delete fix, seam cleanup, docs) → Phase 2 (Quiet Room and se
 - Every `Done when` exits nonzero on failure, because the merge floor judges the exit status, not the printed token.
 - Phase 2 waits for Phase 1 to land because Tasks 7 to 11 call `reportCaught` and `LessonCatalog`.
 - Task 14 was added at the Phase 1 checkpoint by operator ruling B on the two parked asks from Task 3: the group delete button now surfaces a failed delete instead of stopping silently.
+- Task 15 was added at the Phase 2 checkpoint by operator ruling 1A on the t11 parked ask: the Delete Account button now surfaces a failed delete. Ruling 2A counts the 12 remaining `FlutterError.reportError(` calls in `quiet_room_mastery` as Task 10's work.
 - Phase 3 waits for Phase 2 because promotion is legal only at zero violations.
 - Task 13 depends on Task 12 in the same phase because it checks the counts Task 12 records (a guard rides a `deps` edge onto the task that authors its fact).
 - The `standards.md` line split is not under the drift check (PIN-13): it changes with every commit, so it stays a dated snapshot with its command (S8).
