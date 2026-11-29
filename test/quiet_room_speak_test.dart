@@ -1808,7 +1808,11 @@ void main() {
 
         expect(written, isEmpty);
         expect(store.refused, [s.itemId]);
-        expectReported(reports, s.itemId!);
+        // The scoring call that failed first is reported too (Task 9). It names no item.
+        bool isScoring(FlutterErrorDetails r) =>
+            r.context.toString().contains('scoring a spoken sentence');
+        expect(reports.where(isScoring), hasLength(1));
+        expectReported(reports.where((r) => !isScoring(r)).toList(), s.itemId!);
         await tester.pump();
         expect(find.text(kAnswerNotSaved), findsOneWidget);
         expect(find.text('Marked as said.'), findsOneWidget);
