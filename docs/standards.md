@@ -230,12 +230,13 @@ it. The list is short on purpose, and an unlisted unreachable file is a finding.
   `tiny-habits-jf61nl` in the test entry point, not a warning in a README.
 
 `test/` exists and CI runs `flutter test` over it, so the unit and widget tiers assert something on
-every push. The emulator tiers do not exist yet: there is no `integration_test/` or `firebase/test/`,
-so nothing here yet proves a Firestore rule or a Cloud Function against an emulator. CI's test step
-still carries its "no tests" warning branch for the day `test/` is empty. Retiring the gaps is the
-job of the tiers in `docs/testing/README.md`.
+every push. `firebase/rules-tests/` proves the Firestore rules on the emulator, and CI runs it in the
+`firestore-rules-tests` job. There is still no `integration_test/` tier, so no end-to-end journey
+runs against an emulator, and nothing proves a Cloud Function on one. CI's test step still carries
+its "no tests" warning branch for the day `test/` is empty. Retiring the remaining gaps is the job
+of the tiers in `docs/testing/README.md`.
 
-> Verify: `ls test/ integration_test/ firebase/test/ 2>&1`
+> Verify: `ls test/ firebase/rules-tests/ integration_test/ firebase/test/ 2>&1`
 
 ## S11. A dependency is a promise you are making
 
