@@ -2,7 +2,8 @@
 //
 // The screen runs a real SpeechService on fake engines (SpeechService.withEngines), so the
 // listen, Stop, pause and error paths are the ones the screen ships with. The deck is the real
-// lesson 25 of assets/lessons/jp_lessons.json, read through LessonCatalog as the screen reads it.
+// lesson 25 of assets/lessons/jp_lessons.json, read through LessonCatalog as the screen
+// reads it.
 //
 // What is pinned (End state 11, PIN-3):
 //   * an unverified listen never counts by itself; it asks Got it or Missed it, as the speak
