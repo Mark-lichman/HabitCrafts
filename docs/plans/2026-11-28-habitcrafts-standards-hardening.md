@@ -133,7 +133,7 @@ Phase 1 (helpers, delete fix, seam cleanup, docs) → Phase 2 (Quiet Room and se
 ### Task 4: Clear the remaining seam warnings that block promotion
 - Files: `lib/custom_code/actions/lock_portrait_model.dart`, `lib/custom_code/actions/open_notification_settings.dart`, `lib/custom_code/actions/filter_groups_that_have_today_checkin.dart`, `lib/custom_code/widgets/progress_calendar_widget.dart`
 - Plan slice: fix the two `unawaited_futures` (await, or `unawaited(...)` with a comment if fire-and-forget is the intent) and the `avoid_dynamic_calls` sites by typing the target, so the seam can reach `error` (PIN-3). Behavior does not change.
-- Done when: `/c/src/flutter/bin/flutter analyze lib/custom_code 2>&1 | grep -cE 'unawaited_futures|avoid_dynamic_calls' | sed 's/^/SEAM_BLOCKERS_LEFT_EXCLUDING_T3=/'` prints a count of 2 or fewer (the two left belong to Task 3 until it merges)
+- Done when: `n=$(/c/src/flutter/bin/flutter analyze lib/custom_code 2>&1 | grep -cE 'unawaited_futures|avoid_dynamic_calls'); echo SEAM_BLOCKERS_LEFT=$n; [ "$n" -le 2 ]` exits 0 (the two left may belong to Task 3 until it merges)
 - requiresTest: false
 - requiresPackaging: false
 - deps: []
@@ -209,7 +209,7 @@ Phase 1 (helpers, delete fix, seam cleanup, docs) → Phase 2 (Quiet Room and se
 ### Task 12: Fence files and promotion
 - Files: `lib/components/pages/quiet_room_auth/analysis_options.yaml`, `lib/components/pages/quiet_room_grammar/analysis_options.yaml`, `lib/components/pages/quiet_room_lesson/analysis_options.yaml`, `lib/components/pages/quiet_room_library/analysis_options.yaml`, `lib/components/pages/quiet_room_mastery/analysis_options.yaml`, `lib/components/pages/quiet_room_practice/analysis_options.yaml`, `lib/components/pages/quiet_room_today/analysis_options.yaml`, `lib/quiet_room/analysis_options.yaml`, `lib/custom_code/analysis_options.yaml`, `tool/fence_positive_control.sh`
 - Plan slice: add one `analysis_options.yaml` per Quiet Room folder whose only content is `include: ../../../custom_code/analysis_options.yaml` (PIN-3). Add `lib/quiet_room/analysis_options.yaml` whose only content is `include: ../custom_code/analysis_options.yaml` (PIN-12). In the seam file, move `unawaited_futures` and `avoid_dynamic_calls` to `error`, and re-measure and record every remaining ratchet count at this base. Re-check every `quiet_room_*` folder at the rebased base: a folder added since `aaf02b6` gets its own file. Record each remaining warning count in the seam file as a trailing `# count: <n>` comment on its rule line, which Task 13 checks. Add `tool/fence_positive_control.sh`: for each fenced folder it writes a probe file holding an `async` function with an unawaited `Future.value(1);`, runs the analyzer on that folder, expects an `error` line for `unawaited_futures`, and deletes the probe in a `trap` so a failure still cleans up (PIN-14). Record its output in the commit body.
-- Done when: `/c/src/flutter/bin/flutter analyze --no-fatal-infos --no-fatal-warnings; echo ANALYZE_EXIT=$?` prints `ANALYZE_EXIT=0`, and `bash tool/fence_positive_control.sh` prints `FENCE_CONTROL_OK`
+- Done when: `/c/src/flutter/bin/flutter analyze --no-fatal-infos --no-fatal-warnings && bash tool/fence_positive_control.sh` exits 0 and prints `FENCE_CONTROL_OK`
 - requiresTest: false
 - requiresPackaging: false
 - deps: []
@@ -232,6 +232,7 @@ Phase 1 (helpers, delete fix, seam cleanup, docs) → Phase 2 (Quiet Room and se
 ## Notes / conscious deviations
 
 - Task 4's `Done when` tolerates the two Task 3 warnings because the two tasks run in parallel on the same frozen base.
+- Every `Done when` exits nonzero on failure, because the merge floor judges the exit status, not the printed token.
 - Phase 2 waits for Phase 1 to land because Tasks 7 to 11 call `reportCaught` and `LessonCatalog`.
 - Phase 3 waits for Phase 2 because promotion is legal only at zero violations.
 - Task 13 depends on Task 12 in the same phase because it checks the counts Task 12 records (a guard rides a `deps` edge onto the task that authors its fact).
