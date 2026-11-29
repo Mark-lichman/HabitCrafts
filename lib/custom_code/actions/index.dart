@@ -11,6 +11,7 @@ export 'chat_containing_user.dart' show chatContainingUser;
 export 'get_build_number.dart' show getBuildNumber;
 export 'delete_group_member_list_action.dart' show deleteGroupMemberListAction;
 export 'delete_group_cascade.dart' show deleteGroupCascade;
+export 'delete_account_data.dart' show deleteAccountData;
 export 'cancel_all_reminders.dart' show cancelAllReminders;
 export 'request_notification_permission.dart'
     show requestNotificationPermission;
