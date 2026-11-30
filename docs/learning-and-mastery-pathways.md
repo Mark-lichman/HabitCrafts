@@ -208,10 +208,10 @@ Each check is pass, ask or fail, never a score. A gap prompts a question, not a 
 | --- | --- | --- |
 | Example | Coffee with Takako-san | Food talk |
 | Why (C1) | Asked once | Borrowed from the big goal |
-| End state and date (C3) | Proposed: "By March 31, 2027, a 30-minute coffee with no English, or a little." | Can-do sentence, 3 success questions and an end date ("by Dec 27") |
+| End state and date (C3) | Proposed: "By March 31, 2027, a 30-minute coffee with no English, or a little." | Can-do sentence, 3 success questions and an end date ("by Dec 26") |
 | Measures | How much English, from the completion self-assessments | Learning measure, judged by the app: 15 new words and 2 patterns past Learning. Real-world measure, judged by the learner: the milestone, with all 3 success questions "yes". |
 | Stretch (C4) | The weeks and the weekly time fit the target | One line of math: "25 of 40 words known. 15 new fit in about 2 weeks at 8 a day." A warning shows if open goals need more than the daily new-item limit. |
-| Short-term step (C5) | A weekly action | A milestone: "At coffee on Dec 13, ask Takako-san what she likes to eat." |
+| Short-term step (C5) | A weekly action | A milestone: "At coffee on Sat, Dec 12, ask Takako-san what she likes to eat." |
 | If-then plan (C6) | Required | Offered, one tap to skip |
 | Check-in (C7) | The weekly check-in | Borrowed from the big goal. On the milestone date, the app asks "Did it happen?" and opens the completion self-assessment. |
 | Setup | Guided path (WOOP: Wish, Outcome, Obstacle, Plan) or free text with the quality check | A recommended goal with edits, or a self-made one, in under 2 minutes |
@@ -236,8 +236,8 @@ Mark chose real units over weighted XP on 2026-11-29.
 - Points never go down and never buy anything. The app never gives points for minutes, sessions or
   streaks.
 - Each core skill bar runs to a named level, for example "Words 620 / 800: most N5 words".
-- The moment a goal skill is earned reports the units it added: "Food talk earned. 15 new words,
-  2 patterns, 1 can-do."
+- The moment a goal skill is marked done reports the units counted so far and the ones still
+  waiting for Mastered: "Food talk done. 6 words and 1 can-do so far, 11 more when Mastered."
 
 ## What changes in the shipped app
 
