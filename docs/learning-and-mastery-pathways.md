@@ -23,6 +23,8 @@ An item is Mastered when it passes the Learning pathway, then 3 surprise checks 
 - **Goal skills:** small goals, written as can-do sentences, build the 5 core skills. The learner
   completes them with a short self-assessment.
 - **Points:** real units. One point is one thing proven, counted on the day it reaches Mastered.
+- **Good goals:** 7 checks (C1 to C7) at two levels. A small goal is measurable and ends in a
+  dated real-world milestone.
 
 ```mermaid
 flowchart LR
@@ -180,6 +182,48 @@ required free text.
 - When the big goal is complete, the learner compares then and now on its small goals. This is
   reflection, not a test.
 
+## Good goals
+
+A good goal is measurable, breaks into short steps, and connects to the learner's own reason.
+Mark set these 3 criteria on 2026-11-27. Research turned them into 7 checks. Mark confirmed the
+two levels below on 2026-11-29.
+
+### The 7 checks
+
+| Check | Rule | Mark's criterion | Checked by |
+| --- | --- | --- | --- |
+| C1 Owned | The why names a personal value, not only duty | Connects to real motivation | AI |
+| C2 Approach-framed | The goal names something to gain, not something to avoid | Added by research | Rule |
+| C3 End state and date | An observable result with a date. For a new, complex skill, a learning goal or a can-do passes. | Measurable | AI |
+| C4 Realistic stretch | The target sits above the start point, and the pace fits the learner's time | Measurable | Rule (arithmetic) |
+| C5 Short-term step | Big goal: a weekly action. Small goal: a dated real-world milestone. | Breaks into short steps | Rule |
+| C6 If-then plan | "If [obstacle], then I will [action]." | Added by research | AI |
+| C7 Check-in | Every 2 weeks or more often | Breaks into short steps | App default |
+
+Each check is pass, ask or fail, never a score. A gap prompts a question, not a rejection.
+
+### Two levels
+
+| Part | Big goal | Small goal |
+| --- | --- | --- |
+| Example | Coffee with Takako-san | Food talk |
+| Why (C1) | Asked once | Borrowed from the big goal |
+| End state and date (C3) | Proposed: "By March 31, 2027, a 30-minute coffee with no English, or a little." | Can-do sentence, 3 success questions and an end date ("by Dec 27") |
+| Measures | How much English, from the completion self-assessments | Learning measure, judged by the app: 15 new words and 2 patterns past Learning. Real-world measure, judged by the learner: the milestone, with all 3 success questions "yes". |
+| Stretch (C4) | The weeks and the weekly time fit the target | One line of math: "25 of 40 words known. 15 new fit in about 2 weeks at 8 a day." A warning shows if open goals need more than the daily new-item limit. |
+| Short-term step (C5) | A weekly action | A milestone: "At coffee on Dec 13, ask Takako-san what she likes to eat." |
+| If-then plan (C6) | Required | Offered, one tap to skip |
+| Check-in (C7) | The weekly check-in | Borrowed from the big goal. On the milestone date, the app asks "Did it happen?" and opens the completion self-assessment. |
+| Setup | Guided path (WOOP: Wish, Outcome, Obstacle, Plan) or free text with the quality check | A recommended goal with edits, or a self-made one, in under 2 minutes |
+
+### Rules
+
+- Each measure names its judge: the app, the learner, a tutor or a friend.
+- A small goal has no study amount. The app already sets the daily study.
+- The tools list shows before the can-do. Beginners on complex tasks do better with learning goals.
+- Pausing or dropping a goal is a normal choice, never a failure.
+- The big goal's end state is a proposal. Mark has not confirmed it.
+
 ## Points
 
 One point is one thing proven: a word, a kanji, a grammar pattern, a listening check or a can-do.
@@ -255,3 +299,12 @@ summaries, not full texts. "Unverified" marks a source the agents could not conf
 | No streaks | [Hadi Mogavi et al. 2022](https://arxiv.org/abs/2203.16175) | Duolingo users chase badges and points at the cost of learning. | Medium |
 | Habit timing | [Lally et al. 2010](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit) | Habits take a median of 66 days (18 to 254). One missed day does not derail them. | Strong |
 | Celebration step | [Fogg, Tiny Habits](https://ideas.ted.com/?p=114805) | Celebration wires a habit. Based on coaching data, with no controlled trial. | Weak |
+| C1 Owned | [Sheldon and Elliot 1999](https://pubmed.ncbi.nlm.nih.gov/10101878/), [Sezer et al. 2024](https://eprints.soton.ac.uk/493985) | Goals the learner owns get more effort and more well-being. | Strong |
+| C2 Approach-framed | [Elliot and Sheldon 1997](https://worlddatabaseofhappiness.eur.nl/publications/avoidance-personal-goals-and-subjective-well-being-4370) | Gain goals beat avoid goals for well-being. Results vary across people and cultures. | Medium |
+| C3 beginner exception, tools list first | [Seijts and Latham 2005](https://wku.edu/cebs/doctorate/documents/readings/seijts_latham_2005_learning_vs_performance_goals.pdf) | Learning goals beat outcome goals for new, complex skills. One team-level study disagrees. | Medium |
+| C3, no rigid targets | [Ordóñez et al. 2009](https://www.hks.harvard.edu/publications/goals-gone-wild-systematic-side-effects-overprescribing-goal-setting) | Rigid numbers narrow focus and invite gaming. | Weak |
+| C4 Realistic stretch | [Epton et al. 2017](https://pubmed.ncbi.nlm.nih.gov/29189034/) | Goal difficulty was the strongest moderator of behavior change. | Medium |
+| No SMART label, open goals for beginners | [Swann et al. 2023](https://pubmed.ncbi.nlm.nih.gov/35094640/) | SMART has weak evidence. Open goals work as well as specific goals for beginners, mostly in exercise studies. | Medium |
+| C7 Check-in | [Harkin et al. 2016](https://eprints.whiterose.ac.uk/87431/) | Monitoring progress helps goals, more when written down or shared. | Strong |
+| Guided path (WOOP) | [Wang et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8149892) | Contrasting a wish with real obstacles, then planning, helps. Publication bias likely inflates it. | Medium |
+| Pausing or dropping a goal | [Wrosch et al. 2003](https://pubmed.ncbi.nlm.nih.gov/15018681/) | Letting go of unreachable goals predicts well-being. A 2025 meta-analysis of 235 studies agrees. | Strong |
