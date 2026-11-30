@@ -162,11 +162,11 @@ to her answer." Tools: おすすめは何ですか, 〜はどうですか, そ�
 The learner opens it when they feel a goal skill is done. Every answer takes one tap, with no
 required free text.
 
-1. The 3 success questions, yes or no.
+1. The 3 success questions, answered "Yes" or "Not yet".
 2. "How much help did you need?" None, A little, A lot.
 3. "How much English did you use?" None, A little (1 or 2 English words, then back to Japanese),
    A lot.
-4. "How did it feel?" One word. A short celebration follows, specific and unexpected. It quotes the key phrase:
+4. "How did it feel?" One word, from a starter list or added by the learner. A short celebration follows, specific and unexpected. It quotes the key phrase:
    "You talked food with Takako-san. お寿司が好きです。たかこさんは？"
 
 ### Rules
@@ -176,10 +176,12 @@ required free text.
   Unfinished items stay in Learning and can join a new goal.
 - A goal skill's can-do adds 1 Conversation on the learner's word. The "you said" tag shows it is
   self-reported.
-- A "no" answer or "A lot" of help does not block completion. The app offers "Do it again" or
+- A "Not yet" answer or "A lot" of help does not block completion. The app offers "Do it again" or
   "Level up".
 - "How much English" is a trend line on the big goal. It replaces the old "under 3 switches"
   target and seal. It is never a pass gate.
+- The goal tree shows one bar per goal skill: its items past Learning. Tapping a skill opens a
+  detail screen with each item as Mastered, waiting for a surprise check, or learning.
 - When the big goal is complete, the learner compares then and now on its small goals. This is
   reflection, not a test.
 
@@ -215,7 +217,7 @@ Each check is pass, ask or fail, never a score. A gap prompts a question, not a 
 | Short-term step (C5) | A weekly action | A milestone: "At coffee on Sat, Dec 12, ask Takako-san what she likes to eat." |
 | Key phrase | None | The line the learner plans to say, picked from the tools or written. The celebration quotes it. |
 | If-then plan (C6) | Required | Offered, one tap to skip |
-| Check-in (C7) | The weekly check-in | Borrowed from the big goal. On the milestone date, the app asks "Did it happen?" and opens the completion self-assessment. |
+| Check-in (C7) | The weekly check-in | Borrowed from the big goal. The day before the milestone, a reminder shows the key phrase. On the milestone date, the app asks "Did it happen?" and opens the completion self-assessment. |
 | Setup | Guided path (WOOP: Wish, Outcome, Obstacle, Plan) or free text with the quality check | A recommended goal with edits, or a self-made one, in under 2 minutes |
 
 ### Rules
