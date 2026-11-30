@@ -300,6 +300,8 @@ Mark chose real units over weighted XP on 2026-11-29.
 
 These changes belong to a later build plan. This doc changes no code.
 
+**This spec is the master.** Where the app differs, the app changes to match (decided 2026-11-30).
+
 1. Replace the Mastered rule (4 clears, the last 21 or more days after the one before) with the two
    pathways above.
 2. Add per-format credit: one credit a day, 3 for write, say and hear, 1 for pick.
@@ -310,6 +312,13 @@ These changes belong to a later build plan. This doc changes no code.
 7. Treat a speech recognition failure as unscored. Compare readings in hiragana.
 8. Set new items to 8 a day, up to 12 when the previous queue is finished.
 9. Add goal setting, success questions and the completion self-assessment.
+10. Replace the daily plan sections (Warm-up, Repair, Due, Keep-sharp, New) with the Daily lesson
+    mix: New first, then Practice, then Keep.
+11. Add teach cards for new items, with the picture and, for a pattern, its grammar point.
+12. Decide what counts as met from the lessons the learner marks as studied. The app's first-launch
+    seed already asks this, so it becomes the source of truth for Sources.
+13. Load course material per account: word lists, pictures, grammar lessons and studied lessons.
+    The public repo ships no course material.
 
 **Blocker:** speech recognition is broken on the phone (#88). The say format and every say check
 depend on it.
