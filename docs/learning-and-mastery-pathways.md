@@ -134,8 +134,9 @@ it is done through a short self-assessment. The app records no conversations.
 3. The goal reads "I can [action] about [topic] with [person], [condition]." Its words and grammar
    sit under it as tools.
 4. A small goal runs 2 to 6 weeks and shows the big goal it serves.
-5. An if-then plan is optional: "When Takako-san asks about lunch, I will…"
-6. The learner writes 3 success questions at creation (below).
+5. The learner picks a key phrase: the line they plan to say. The celebration quotes it.
+6. An if-then plan is optional: "When Takako-san asks about lunch, I will…"
+7. The learner writes 3 success questions at creation (below).
 
 ### Success questions
 
@@ -165,8 +166,8 @@ required free text.
 2. "How much help did you need?" None, A little, A lot.
 3. "How much English did you use?" None, A little (1 or 2 English words, then back to Japanese),
    A lot.
-4. "How did it feel?" One word. A short celebration follows, specific and unexpected: "You talked
-   food with Takako-san."
+4. "How did it feel?" One word. A short celebration follows, specific and unexpected. It quotes the key phrase:
+   "You talked food with Takako-san. お寿司が好きです。たかこさんは？"
 
 ### Rules
 
@@ -208,10 +209,11 @@ Each check is pass, ask or fail, never a score. A gap prompts a question, not a 
 | --- | --- | --- |
 | Example | Coffee with Takako-san | Food talk |
 | Why (C1) | Asked once | Borrowed from the big goal |
-| End state and date (C3) | Proposed: "By March 31, 2027, a 30-minute coffee with no English, or a little." | Can-do sentence, 3 success questions and an end date ("by Dec 26") |
+| End state and date (C3) | Set by the learner with a due date when making the goal. Example: "By March 31, 2027, a 30-minute coffee with no English, or a little." | Can-do sentence, 3 success questions and an end date ("by Dec 26") |
 | Measures | How much English, from the completion self-assessments | Learning measure, judged by the app: 15 new words and 2 patterns past Learning. Real-world measure, judged by the learner: the milestone, with all 3 success questions "yes". |
 | Stretch (C4) | The weeks and the weekly time fit the target | One line of math: "25 of 40 words known. 15 new fit in about 2 weeks at 8 a day." A warning shows if open goals need more than the daily new-item limit. |
 | Short-term step (C5) | A weekly action | A milestone: "At coffee on Sat, Dec 12, ask Takako-san what she likes to eat." |
+| Key phrase | None | The line the learner plans to say, picked from the tools or written. The celebration quotes it. |
 | If-then plan (C6) | Required | Offered, one tap to skip |
 | Check-in (C7) | The weekly check-in | Borrowed from the big goal. On the milestone date, the app asks "Did it happen?" and opens the completion self-assessment. |
 | Setup | Guided path (WOOP: Wish, Outcome, Obstacle, Plan) or free text with the quality check | A recommended goal with edits, or a self-made one, in under 2 minutes |
@@ -222,7 +224,8 @@ Each check is pass, ask or fail, never a score. A gap prompts a question, not a 
 - A small goal has no study amount. The app already sets the daily study.
 - The tools list shows before the can-do. Beginners on complex tasks do better with learning goals.
 - Pausing or dropping a goal is a normal choice, never a failure.
-- The big goal's end state is a proposal. Mark has not confirmed it.
+- Every goal gets a due date when it is made. Mark confirmed this on 2026-11-29.
+- The goal tree center shows skills done, for example "2 of 7 skills done".
 
 ## Points
 
