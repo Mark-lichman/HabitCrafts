@@ -22,6 +22,8 @@ An item is Mastered when it passes the Learning pathway, then 3 surprise checks 
   right without help means Mastered.
 - **Goal skills:** small goals, written as can-do sentences, build the 5 core skills. The learner
   completes them with a short self-assessment.
+- **Daily lesson:** each day mixes new items (taught first), practice on items in Learning, and
+  surprise checks. Items not on the learner's lesson sheets count as new.
 - **Points:** real units. One point is one thing proven, counted on the day it reaches Mastered.
 - **Good goals:** 7 checks (C1 to C7) at two levels. A small goal is measurable and ends in a
   dated real-world milestone.
@@ -59,10 +61,22 @@ pick, each on a different day. It then enters the Mastery pathway.
 
 An item uses only the formats it has. If a format does not exist for an item, the rule skips it.
 
+### Sources
+
+The learner's lesson sheets decide what counts as already met.
+
+| Source | What the app assumes | First time in a lesson |
+| --- | --- | --- |
+| On a lesson sheet | The learner met it in class or on the sheet. | Goes straight to practice. |
+| Not on a lesson sheet | Completely new, even if a goal lists it. | A teach card first, then an easy pick. |
+
+A teach card shows the item, its meaning, audio and one example sentence. For a grammar pattern it
+also explains what the pattern means. A teach card earns no credit.
+
 ### Rules
 
-1. **New items.** A new item appears on its own first. Later reviews mix it with other items and
-   formats.
+1. **New items.** A new item appears on its own first. An item not on a lesson sheet opens with a
+   teach card. Later reviews mix it with other items and formats.
 2. **One credit a day.** A right answer counts at most once per format per day. Learning therefore
    takes at least 3 days.
 3. **Without help.** A right answer counts only with no partial hint and no reveal. "Show English"
@@ -111,8 +125,9 @@ days. A miss before Mastered sends it back to Learning.
 6. **Miss before Mastered.** The item returns to Learning and starts again from zero in every
    format.
 7. **Mastered.** After the third right check. The item's unit counts that day.
-8. **After Mastered.** Normal reviews continue on the app's scheduler (FSRS, a spaced repetition
-   scheduler), at about 90% predicted recall. A miss keeps the Mastered label but resets the check
+8. **After Mastered.** The item resurfaces as an occasional surprise in the daily lesson, never as
+   a scheduled review the learner sees. The app's scheduler (FSRS, a spaced repetition scheduler)
+   picks the day, at about 90% predicted recall. A miss keeps the Mastered label but resets the check
    count to 0. The item then needs 3 new surprise checks. Points never go down.
 9. **Old rule.** Items Mastered under the old rule stay Mastered. No item reached it, so this has
    no effect.
@@ -120,6 +135,43 @@ days. A miss before Mastered sends it back to Learning.
 **Why 21 days stays in the window.** It is not the habit myth. Cepeda 2008 found about 21 days
 close to the best review gap for remembering something for a year. Habit formation is a separate
 matter: a median of 66 days (Lally 2010).
+
+## Daily lesson
+
+Each day's lesson balances 2 aims: keep what the learner knows, and move toward the goal with new
+material. The lesson does not name the goal. The goal's progress shows after the lesson ends.
+
+### What goes in
+
+| Part | What it is | Share of the items | Source |
+| --- | --- | --- | --- |
+| New | Items the learner has not met. Each opens with a teach card. | About 20%, at most 2 | The goal's open small goals, nearest due date first |
+| Practice | Items in Learning | About 50% | Sheet items first, then items the lesson taught |
+| Keep | Surprise checks, and Mastered items resurfacing as occasional surprises | About 30% | What the schedule picks for today |
+
+### Order
+
+1. New items open the lesson: a teach card, then an easy pick of the same item.
+2. Practice follows, with formats mixed.
+3. Keep items close the lesson. A surprise check never follows straight after its teach card.
+
+### Rules
+
+1. **Size.** About 15 minutes: 10 items, about 12 cards with the teach cards.
+2. **Keep comes first when space is short.** If due checks fill the lesson, new items pause for the
+   day. Practice shrinks before Keep does.
+3. **New every day when possible.** If the Keep part is light, the lesson still includes at least 1
+   new item, so the goal keeps moving.
+4. **Sheets first.** Practice draws from sheet items before items the lesson taught.
+5. **Two kinds of new.** "New to the learner" means not on a sheet, so it needs teaching. "New to
+   Learning" means met on a sheet but not yet practiced. The cap of 8 new items a day (Learning
+   rule 9) counts both kinds. At most 2 of the 8 are new to the learner.
+6. **After the lesson.** The done screen and Tonight show what moved on the goal: words that left
+   Learning, checks passed, and a small goal that became ready.
+
+**Known gap.** Goals with aggressive dates should allow the learner to focus more on new material,
+as a tradeoff against practice and mastery. The shares above are fixed for now. A later version
+sets them from the goal's target date.
 
 ## Goal skills
 
