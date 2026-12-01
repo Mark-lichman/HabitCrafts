@@ -31,16 +31,16 @@ Each row is a test file. Every test states the rule it checks in its name.
 
 | Task | Test file | Cases |
 |---|---|---|
-| 1 | `test/jp_event_test.dart`, `test/jp_store_test.dart`, `test/study_export_test.dart` | An unknown kind parses as `unknown` and keeps its raw wire name. Every store keeps it as an opaque event. Sync and export write it back unchanged. Import keeps or skips an unknown line without throwing. Replay skips it. An unknown grade, source or template replays as no change. |
+| 1 | `test/jp_event_test.dart`, `test/jp_store_test.dart`, `test/jp_sync_test.dart`, `test/study_export_test.dart` (new), `test/mastery_rule_test.dart` | An unknown kind parses as `unknown` and keeps its raw wire name. Every store keeps it as an opaque event. Sync and export write it back unchanged. Import keeps or skips an unknown line without throwing. Replay skips it. An unknown grade, source or template replays as no change. |
 | 2 | `test/attempt_test.dart` | A right answer earns 1 credit in its format. A second right answer the same day in the same format earns nothing. Hint, look at the sheet and reveal earn nothing and are not a miss. The local day boundary uses the device's time zone. |
 | 3 | `test/mastery_rule_test.dart` | Pick needs 1, hear, say and write need 3. An item without a format skips it. All needs met → waiting. A miss while learning keeps the ticks. A replay of the same log twice gives the same states. |
 | 4 | `test/check_scheduler_test.dart` | Check 1 falls 2 to 5 days after waiting, check 2 5 to 12 after check 1, check 3 12 to 21 after check 2. The same item and day give the same check day on any device. 2 of 3 checks use write or say. No day holds more than 3 checks; extra checks move to the next free day. A miss before Mastered → learning from zero. 3 right → Mastered. A miss after Mastered → checks reset to 0, label stays. |
 | 5 | `test/studied_test.dart`, `test/seed_test.dart` | First launch writes words 2 to 30 and grammar 26 to 31. A toggle off then on restores the state. The later event wins across devices. "Met" needs the same hiragana AND a shared meaning (は "tooth" does not meet は "leaf"). A grammar pattern is met through its grammar lesson. |
 | 23 | `test/goal_model_test.dart` | Skill status and gates. An empty goal source. A unit counts once across goals, not for a goal that began after it was known, and on the day it reaches Mastered or its skill is done. |
-| 6 | `test/daily_lesson_test.dart` (absorbs the old `test/plan_builder_test.dart`, which is deleted), `test/welcome_back_test.dart` | 10 items, fewer only when the pools run short. With no goals, studied lessons only. At most 3 surprise checks. At most 2 new, each a teach card then a pick. Order New, Practice, Keep. Keep first when space is short, and New pauses at a backlog over 6 checks. 2 places for studied words no goal uses, latest lesson first. 8 new a day, 12 when the previous queue is done. Extra practice: no checks, only formats not earned today, new counts toward the day's cap. Welcome back after 2 or more missed days pauses New. |
+| 6 | `test/daily_lesson_test.dart` (absorbs the old `test/plan_builder_test.dart`, which is deleted), `test/welcome_back_test.dart` | 10 items, fewer only when the pools run short. With no goals, studied lessons only. At most 3 surprise checks. At most 2 new, each a teach card then a pick. Order New, Practice, Keep. Keep first when space is short. New pauses once the lesson passes about 15 minutes. With a stored goal, New comes from its open small goals, nearest due date first. 2 places for studied words no goal uses, latest lesson first. 8 new a day, 12 when the previous queue is done. Extra practice: no checks, only formats not earned today, new counts toward the day's cap. Welcome back after 2 or more missed days pauses New. |
 | 9 | `test/pronunciation_service_test.dart`, `test/speech_service_test.dart`, `pipeline/jp/tests/test_speech_kanji.py` | Azure keeps scoring say cards. A failed Azure call, a failed sign-in or silence is unscored. The learner can play back their recording. On the practice screen, 頭が痛いんです matches あたまが いたいんです through its speech-only kanji form. Listening ends after a silence that follows speech, never before speech. |
 | 12 | `test/core_skills_test.dart` | Words = Mastered words out of every word on the sheets, with studied apart. Studying a lesson adds no point. A word in two goals counts once. Adding a sheet raises the total. |
-| 14 | `firebase/rules-tests/goals_rules.test.js` | Only the owner reads and writes `users/{uid}/jp_goals`. Anonymous users cannot. Account delete removes goals. |
+| 14 | `firebase/rules-tests/goals_rules.test.js`, `test/goal_store_test.dart` | Only the owner reads and writes `users/{uid}/jp_goals`. Anonymous users cannot. Account delete removes goals. |
 | 18 | `flutter analyze`, `grep -rn GoalsRecord lib` | The old `goals` record, its queries and the Lifestyle tab are gone. |
 | 19 | `firebase/rules-tests/course_rules.test.js` (Storage emulator), `test/lesson_catalog_test.dart`, `pipeline/jp/tests/*` | Only the owner reads course files. The catalog loads from the account, then from cache with the network off. Item ids match the old asset ids. |
 
@@ -52,7 +52,7 @@ Each row is a test file. Every test states the rule it checks in its name.
    Mastered before 19 days after it left Learning (2 + 5 + 12 at the earliest). No day has more
    checks than the cap.
 2. **30 days, 80% right.** Missed checks return items to Learning. The daily lesson stays at
-   about 10 items. New stops on days with a backlog.
+   10 items. No day holds more than 3 checks.
 3. **A 5-day break.** Day 6 opens Welcome back with New paused. No item changes state because of
    the break. Overdue checks spread over the next days, never one pile.
 4. **Extra practice every day.** Learning goes faster, but no format earns twice in a day, and no
@@ -80,7 +80,7 @@ Each row is a test file. Every test states the rule it checks in its name.
 Run before each merge that changes the fold (Tasks 3, 4, 5, 6).
 
 1. Export the study record from the phone (the study record export, `study_export.dart`).
-2. Run `tool/replay_report.dart <export.json>` on the old and the new build.
+2. Run `dart run tool/replay_report.dart <export.json>` (built in Task 3) on the old and the new build.
 3. Pass when:
    - the event count is equal (nothing lost),
    - every item has a state (learning, waiting or Mastered),
