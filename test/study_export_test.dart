@@ -56,7 +56,7 @@ List<Map<String, dynamic>> linesOf(String text) => [
 
 void main() {
   group('unknown event kinds in the export (D3)', () {
-    final studied = unknownEvent('studied', 'e-studied', at(1),
+    final studied = unknownEvent('futureKind', 'e-studied', at(1),
         {'lessonKind': 'words', 'lesson': 31, 'on': true});
     final goal = unknownEvent('goal', 'e-goal', at(2), {
       'name': 'Order at a restaurant',
@@ -78,12 +78,12 @@ void main() {
       expect([
         for (final j in events) j['type']
       ], [
-        'studied',
+        'futureKind',
         'goal',
         'last_lesson'
       ], reason: 'event order');
       expect(events.first, {
-        'type': 'studied',
+        'type': 'futureKind',
         'eventId': 'e-studied',
         'deviceId': 'phone-next',
         'atUtc': at(1).toIso8601String(),
@@ -135,7 +135,7 @@ void main() {
         'events': 1,
       });
       final line = jsonEncode({
-        'type': 'surprise_check',
+        'type': 'future_check',
         'eventId': 'e-check',
         'atUtc': at(4).toIso8601String(),
         'body': {'itemId': 'x', 'day': 9},
@@ -143,7 +143,7 @@ void main() {
       final back = decodeStudyExport('$header\n$line\n');
       final e = back.events.single;
       expect([e.kind, e.wire, e.eventId, e.deviceId],
-          [JpEventKind.unknown, 'surprise_check', 'e-check', null]);
+          [JpEventKind.unknown, 'future_check', 'e-check', null]);
       expect(e.body, {'itemId': 'x', 'day': 9});
     });
   });

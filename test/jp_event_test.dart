@@ -195,7 +195,7 @@ void main() {
     test(
         'an unknown kind reads as unknown, keeps its raw name and writes back unchanged (D3)',
         () {
-      expect(JpEventKind.fromWire('studied'), JpEventKind.unknown);
+      expect(JpEventKind.fromWire('futureKind'), JpEventKind.unknown);
       expect(JpEventKind.fromWire(null), JpEventKind.unknown);
       expect(JpEventKind.fromWire(''), JpEventKind.unknown,
           reason: 'the unknown member has no wire name of its own');
@@ -208,7 +208,7 @@ void main() {
         'eventId': newEventId(),
         'deviceId': 'phone-next',
         'atUtc': at(2, 3).toIso8601String(),
-        'kind': 'studied',
+        'kind': 'futureKind',
         'body': {
           'lessonKind': 'words',
           'lesson': 31,
@@ -221,12 +221,12 @@ void main() {
       final e = JpEvent.fromFirestore(
           jsonDecode(jsonEncode(doc)) as Map<String, dynamic>);
       expect(e.kind, JpEventKind.unknown);
-      expect(e.wire, 'studied');
+      expect(e.wire, 'futureKind');
       expect(e.kind.replayed, isFalse, reason: 'the replay skips it');
       expect(e.subject, isNull, reason: 'it replaces nothing');
       expect(e.toFirestore(), doc, reason: 'written back unchanged');
       expect(JpEvent.fromFirestore(e.toFirestore()).sameContent(e), isTrue);
-      expect('$e', contains('studied'));
+      expect('$e', contains('futureKind'));
       // Two unknown events with different raw names differ in content.
       final other = JpEvent.fromFirestore({...doc, 'kind': 'goal'});
       expect(other.sameContent(e), isFalse);
@@ -312,7 +312,7 @@ void main() {
             ],
             events: [
               remoteNote(g.id, 'n', at(3)),
-              unknownEvent('studied', at(2), {'itemId': g.id, 'on': true}),
+              unknownEvent('futureKind', at(2), {'itemId': g.id, 'on': true}),
             ],
             notes: {g.id: 'n'},
           ),

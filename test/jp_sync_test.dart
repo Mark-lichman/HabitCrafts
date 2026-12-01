@@ -328,7 +328,7 @@ void main() {
           'eventId': newEventId(),
           'deviceId': 'phone-next',
           'atUtc': at(2).toIso8601String(),
-          'kind': 'studied',
+          'kind': 'futureKind',
           'body': {'lessonKind': 'words', 'lesson': 31, 'on': true},
         });
         final check = attemptEvent(Attempt.fromJson({
@@ -349,7 +349,7 @@ void main() {
         expect(await phone.store.mastery(g.id), out.mastery);
         final held = (await phone.store.sideEvents())
             .singleWhere((e) => e.eventId == studied.eventId);
-        expect([held.kind, held.wire], [JpEventKind.unknown, 'studied']);
+        expect([held.kind, held.wire], [JpEventKind.unknown, 'futureKind']);
         expect(await phone.store.unpushedEvents(), isEmpty,
             reason: 'a pulled event is never pushed again');
 

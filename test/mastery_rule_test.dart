@@ -1328,8 +1328,20 @@ void main() {
       });
       expect(wireOf(a), raw, reason: 'written back unchanged');
       expect(Attempt.fromJson(wireOf(a)), a);
-      expect(a, isNot(att(3, Grade.clear)),
+      // Built from the same wire, so only the extra fields differ. Both orders, no throw.
+      final bare = Attempt.fromJson(Map.of(raw)
+        ..remove('futureField')
+        ..remove('futureNested'));
+      expect(bare.extra, isEmpty);
+      expect(a == bare, isFalse,
           reason: 'the extra fields are part of the answer');
+      expect(bare == a, isFalse, reason: 'equality is symmetric');
+      final other = Attempt.fromJson({...raw, 'futureField': 'changed'});
+      expect(a == other, isFalse, reason: 'extra compares by content');
+      expect(other == a, isFalse);
+      final same = Attempt.fromJson(Map.of(raw));
+      expect([a == same, same == a, a.hashCode == same.hashCode],
+          [true, true, true]);
       final stamped = a.withEvent(eventId: 'e1', deviceId: 'd1');
       expect(stamped.toJson()['futureField'], 'kept');
       expect(

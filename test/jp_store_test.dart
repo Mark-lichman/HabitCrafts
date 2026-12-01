@@ -702,7 +702,7 @@ void main() {
         await store.markPushed(
             [for (final e in await store.unpushedEvents()) e.eventId]);
         final before = await store.rebuild(catalog.byId, scheduler);
-        final unknown = unknownEvent('studied', at(2), {
+        final unknown = unknownEvent('futureKind', at(2), {
           'itemId': g.id,
           'note': 'not a note',
           'deep': {
@@ -719,7 +719,7 @@ void main() {
         final held = (await store.sideEvents())
             .singleWhere((e) => e.eventId == unknown.eventId);
         expect(held.kind, JpEventKind.unknown);
-        expect(held.wire, 'studied');
+        expect(held.wire, 'futureKind');
         expect(held.toFirestore(), unknown.toFirestore(),
             reason: 'kept unchanged');
         expect([
@@ -730,7 +730,7 @@ void main() {
         ]);
         expect(await store.eventsOfKind(JpEventKind.note), hasLength(1));
         expect((await store.allEvents()).map((e) => e.wire),
-            containsAll(['attempt', 'note', 'studied']));
+            containsAll(['attempt', 'note', 'futureKind']));
         // The replay skips it.
         final after = await store.rebuild(catalog.byId, scheduler);
         expect(after.srs, before.srs);
@@ -740,7 +740,7 @@ void main() {
         final line = const LineSplitter()
             .convert(text)
             .map((l) => jsonDecode(l) as Map<String, dynamic>)
-            .singleWhere((j) => j['type'] == 'studied');
+            .singleWhere((j) => j['type'] == 'futureKind');
         expect(line['eventId'], unknown.eventId);
         expect(line['body'], unknown.body);
         for (final open in implementations.values) {
@@ -755,7 +755,7 @@ void main() {
             // Imported from a file, it uploads under its raw name.
             final up = (await other.unpushedEvents())
                 .singleWhere((e) => e.eventId == unknown.eventId);
-            expect(up.toFirestore()['kind'], 'studied');
+            expect(up.toFirestore()['kind'], 'futureKind');
           } finally {
             await other.close();
           }
@@ -1576,7 +1576,7 @@ void main() {
       () async {
     final storage = MemoryJpWebStorage();
     final g = firstOf(ItemKind.grammar);
-    final unknown = unknownEvent('studied', at(2), {'lesson': 31});
+    final unknown = unknownEvent('futureKind', at(2), {'lesson': 31});
     final attempt = attemptEvent(Attempt.fromJson({
       ...answer(g, 3, Grade.clear).toJson(),
       'grade': 'futureGrade',
@@ -1696,7 +1696,7 @@ void main() {
       final path = '${dir.path}/jp_study.db';
       try {
         final g = firstOf(ItemKind.grammar);
-        final unknown = unknownEvent('studied', at(2), {'lesson': 31});
+        final unknown = unknownEvent('futureKind', at(2), {'lesson': 31});
         final attempt = attemptEvent(Attempt.fromJson({
           ...answer(g, 3, Grade.clear).toJson(),
           'grade': 'futureGrade',

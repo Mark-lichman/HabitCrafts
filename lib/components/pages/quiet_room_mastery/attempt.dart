@@ -409,8 +409,9 @@ class Attempt {
         spokenClose,
         rawGrade,
         rawSource,
-        // Compared by content: a map compares by identity.
-        if (extra.isNotEmpty) jsonEncode(extra),
+        // Compared by content: a map compares by identity. Always present, so both
+        // lists have one length and == never reads past the end of the other list.
+        extra.isEmpty ? null : jsonEncode(extra),
       ];
 
   @override
