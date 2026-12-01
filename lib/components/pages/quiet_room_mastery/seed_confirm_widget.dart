@@ -9,7 +9,9 @@
 // event, speak_lesson_events.dart), extends
 // the grammar ticks to it when it is past 31, so lessons studied beyond the plan's range come
 // in too. It never unticks one: a lesson reopened for review is no sign the later ones were
-// not studied.
+// not studied. When the store already holds a studied set (`studied` events synced from another
+// device, plan 2026-11-30 Task 5, D10), the ticks start from that set instead, and Confirm
+// writes only the lessons Mark changed (`recordStudiedSet`, studied.dart).
 //
 // Any lesson can be unticked to skip it for now: its items stay New and arrive through the
 // daily intake (seed.dart). Beside each section heading a toggle reads Select all, or Clear
@@ -34,6 +36,7 @@ import 'local_day.dart';
 import 'review_page.dart' show QrLoudButton, qrLoadingOr;
 import 'seed.dart';
 import 'speak_lesson_events.dart' show readLastGrammarLesson;
+import 'studied.dart' show studiedLessons;
 
 /// The `SharedPreferences` key an older build kept the grammar lesson last opened under. The
 /// lesson now lives in the study store as `last_lesson` events, which the grammar screen and
@@ -53,8 +56,23 @@ List<int> catalogLessons(ItemCatalog catalog, ItemKind kind) => ({
     }.toList()
       ..sort());
 
-/// The lessons ticked before Mark changes anything (see the file comment). Pure.
-SeedLessons defaultSeedLessons(ItemCatalog catalog, {int? lastGrammarLesson}) {
+/// The lessons ticked before Mark changes anything (see the file comment). A non-empty
+/// [studied] set (studied lessons synced from another device) is ticked as it stands, cut to
+/// the catalog's lessons. Pure.
+SeedLessons defaultSeedLessons(ItemCatalog catalog,
+    {int? lastGrammarLesson, SeedLessons? studied}) {
+  if (studied != null && !studied.isEmpty) {
+    return SeedLessons(
+      wordLessons: {
+        for (final l in catalogLessons(catalog, ItemKind.word))
+          if (studied.wordLessons.contains(l)) l
+      },
+      grammarLessons: {
+        for (final l in catalogLessons(catalog, ItemKind.grammar))
+          if (studied.grammarLessons.contains(l)) l
+      },
+    );
+  }
   final standard = SeedLessons.standard();
   final lastGrammar =
       lastGrammarLesson != null && lastGrammarLesson > kSeedLastGrammarLesson
@@ -121,7 +139,8 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
       final ticks = defaultSeedLessons(catalog,
-          lastGrammarLesson: await readLastGrammarLesson(store));
+          lastGrammarLesson: await readLastGrammarLesson(store),
+          studied: await studiedLessons(store));
       if (!mounted) return;
       setState(() {
         _store = store;

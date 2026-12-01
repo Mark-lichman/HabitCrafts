@@ -27,6 +27,12 @@
 // a point it marks due today keeps that earlier day, because the store keeps each item's
 // earliest seeded due day. The seed itself runs once per store: a flag in the store's meta
 // records it, written last.
+//
+// The ticked lessons are kept (plan 2026-11-30, Task 5, D10): the seed writes a `studied` event
+// for each lesson whose tick differs from the studied set the store already holds
+// (`recordStudiedSet` in studied.dart), so a first launch writes the default set unless the
+// learner changed it, and a set synced from another device is not written twice. Clear all on a
+// fresh store writes no `studied` event either.
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,6 +40,7 @@ import 'attempt.dart' show ItemKind;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'study_export.dart';
+import 'studied.dart' show kStudiedFlag, recordStudiedSet;
 
 /// The store flag set once the first-launch seed is written.
 const String kSeedFlag = 'seed.v1';
@@ -47,8 +54,9 @@ const int kSeedLastWordLesson = 30;
 const int kSeedFirstGrammarLesson = 26;
 const int kSeedLastGrammarLesson = 31;
 
-/// The lessons ticked at the seed confirmation. A word lesson and a grammar lesson with the
-/// same number are separate ticks (word lessons 26 to 30 and grammar lessons 26 to 30 overlap).
+/// The lessons ticked at the seed confirmation, and the studied set the `studied` events resolve
+/// to (studied.dart). A word lesson and a grammar lesson with the same number are separate ticks
+/// (word lessons 26 to 30 and grammar lessons 26 to 30 overlap).
 class SeedLessons {
   const SeedLessons({required this.wordLessons, required this.grammarLessons});
 
@@ -189,7 +197,10 @@ Future<SeedReport> seedFromLessons(
 
   spread(order.lessonItems);
   spread(order.foundations);
+  // The ticked lessons stay a stored fact (studied.dart, plan 2026-11-30 D10).
+  await recordStudiedSet(store, lessons ?? SeedLessons.standard(), atUtc: at);
   await store.appendSeeds(events);
+  await store.putMeta(kStudiedFlag, at.toIso8601String());
   await store.putMeta(kSeedFlag, at.toIso8601String());
   return SeedReport(
       seeded: events.length, keptSchedule: kept, migration: migration);
