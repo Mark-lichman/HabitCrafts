@@ -11,8 +11,7 @@
 // in too. It never unticks one: a lesson reopened for review is no sign the later ones were
 // not studied. When the store already holds a studied set (`studied` events synced from another
 // device, plan 2026-11-30 Task 5, D10), the ticks start from that set instead, and Confirm
-// writes only the lessons Mark changed (`recordStudiedSet`, studied.dart). A synced lesson this
-// catalog lacks is not shown, so Confirm keeps its stored state (`seedFromLessons`).
+// writes only the lessons Mark changed (`recordStudiedSet`, studied.dart).
 //
 // Any lesson can be unticked to skip it for now: its items stay New and arrive through the
 // daily intake (seed.dart). Beside each section heading a toggle reads Select all, or Clear
@@ -39,8 +38,6 @@ import 'seed.dart';
 import 'speak_lesson_events.dart' show readLastGrammarLesson;
 import 'studied.dart' show studiedLessons;
 
-export 'seed.dart' show catalogLessons;
-
 /// The `SharedPreferences` key an older build kept the grammar lesson last opened under. The
 /// lesson now lives in the study store as `last_lesson` events, which the grammar screen and
 /// the lesson path write (ASK-11, plan 2026-11-19, Task 13). The store's one-time import
@@ -52,10 +49,16 @@ const String kLastGrammarLessonKey = 'jp.grammar.lastLesson';
 const String kSeedSelectAll = 'Select all';
 const String kSeedClearAll = 'Clear all';
 
+/// The lesson numbers the catalog holds for [kind], ascending.
+List<int> catalogLessons(ItemCatalog catalog, ItemKind kind) => ({
+      for (final i in catalog.items)
+        if (i.kind == kind && i.lesson != null && i.prereqLevel != 0) i.lesson!
+    }.toList()
+      ..sort());
+
 /// The lessons ticked before Mark changes anything (see the file comment). A non-empty
 /// [studied] set (studied lessons synced from another device) is ticked as it stands, cut to
-/// the catalog's lessons ([catalogLessons], seed.dart). The cut lessons are not shown, so the
-/// seed keeps their stored state (`seedFromLessons`). Pure.
+/// the catalog's lessons. Pure.
 SeedLessons defaultSeedLessons(ItemCatalog catalog,
     {int? lastGrammarLesson, SeedLessons? studied}) {
   if (studied != null && !studied.isEmpty) {
