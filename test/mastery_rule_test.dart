@@ -8,6 +8,14 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart'
+    show
+        kCellTemplate,
+        kConjugateTemplate,
+        kPairToIntransitive,
+        kPairToTransitive,
+        kSayCardTemplate,
+        kSayItTemplate;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 
 class _Item implements ItemDefLike {
@@ -39,7 +47,7 @@ const word = _Item('L30_02', ItemKind.word,
 // Choose and typed fill over four practice items and two examples.
 const grammar = _Item('mari.L31.3', ItemKind.grammar,
     templateCount: 2, hasProductionProbe: true, probeCount: 6);
-// One reveal template over the verbs of the group.
+// One conjugate template over the verbs of the group.
 const conj = _Item('conj.te.g2', ItemKind.conjugation, probeCount: 8);
 // Both directions are the two templates; no production probe yet (A8).
 const pair =
@@ -54,7 +62,8 @@ Attempt att(
   Grade grade, {
   ItemDefLike item = particle,
   String probe = 'p1',
-  String template = 't1',
+  // A template this build writes: an unknown one changes nothing (D3, plan 2026-11-30).
+  String template = 'cloze',
   bool production = false,
   bool due = true,
   Source source = Source.review,
@@ -571,7 +580,7 @@ void main() {
       final s = replay([
         att(0, Grade.clear, item: word, template: 'card', probe: 'card'),
         att(2, Grade.clear, item: word, template: 'card', probe: 'card'),
-        att(8, Grade.clear, item: word, template: 'meaning', probe: 'meaning'),
+        att(8, Grade.clear, item: word, template: 'choose', probe: 'meaning'),
         att(29, Grade.clear, item: word, template: 'card', probe: 'card'),
       ], word);
       expect(s.status, MasteryStatus.learning);
@@ -591,10 +600,12 @@ void main() {
     test('where no production probe exists, two templates suffice (a pair)',
         () {
       final s = replay([
-        att(0, Grade.clear, item: pair, template: 'jp-en', probe: 'jp-en'),
-        att(2, Grade.clear, item: pair, template: 'en-jp', probe: 'en-jp'),
-        att(8, Grade.clear, item: pair, template: 'jp-en', probe: 'jp-en'),
-        att(29, Grade.clear, item: pair, template: 'jp-en', probe: 'jp-en'),
+        att(0, Grade.clear, item: pair, template: 'transitive', probe: 'jp-en'),
+        att(2, Grade.clear,
+            item: pair, template: 'intransitive', probe: 'en-jp'),
+        att(8, Grade.clear, item: pair, template: 'transitive', probe: 'jp-en'),
+        att(29, Grade.clear,
+            item: pair, template: 'transitive', probe: 'jp-en'),
       ], pair);
       expect(s.status, MasteryStatus.mastered);
     });
@@ -602,7 +613,8 @@ void main() {
     test('a pair asked in one direction only is not Mastered', () {
       final s = replay([
         for (final d in [0, 2, 8, 29])
-          att(d, Grade.clear, item: pair, template: 'jp-en', probe: 'jp-en'),
+          att(d, Grade.clear,
+              item: pair, template: 'transitive', probe: 'jp-en'),
       ], pair);
       expect(s.status, MasteryStatus.learning);
     });
@@ -655,7 +667,7 @@ void main() {
 
     test('a conjugation idea needs three different verbs', () {
       Attempt c(int d, String verb) =>
-          att(d, Grade.clear, item: conj, probe: verb, template: 'reveal');
+          att(d, Grade.clear, item: conj, probe: verb, template: 'conjugate');
       expect(
           replay([c(0, 'taberu'), c(2, 'miru'), c(8, 'taberu'), c(29, 'miru')],
                   conj)
@@ -747,8 +759,8 @@ void main() {
 
     test('a one-template pair still needs both directions', () {
       const onePair = _Item('s02_pairs_one', ItemKind.pair, probeCount: 2);
-      Attempt p(int d, String dir) =>
-          att(d, Grade.clear, item: onePair, probe: dir, template: 'reveal');
+      Attempt p(int d, String dir) => att(d, Grade.clear,
+          item: onePair, probe: dir, template: 'transitive');
       expect(
           replay([p(0, 'jp-en'), p(2, 'jp-en'), p(8, 'jp-en'), p(29, 'jp-en')],
                   onePair)
@@ -1121,7 +1133,7 @@ void main() {
         id: 7,
         itemId: particle.id,
         probeId: 'p1',
-        template: 't1',
+        template: 'cloze',
         production: false,
         selfGraded: false,
         atUtc: DateTime.utc(2026, 1, 4, 12),
@@ -1156,7 +1168,7 @@ void main() {
         id: null,
         itemId: word.id,
         probeId: 'p2',
-        template: 't2',
+        template: 'choose',
         production: true,
         selfGraded: true,
         atUtc: DateTime.utc(2026, 2, 5, 6),
@@ -1248,6 +1260,159 @@ void main() {
       expect(kDecoded.keptReviews, 3);
       expect(kDecoded.keptClear, 2);
       expect(kDecoded.masteredOn, 29);
+    });
+  });
+
+  group('unknown values (plan 2026-11-30, Task 1, D3)', () {
+    // A grade, source or template a later build writes. Each reads as an `unknown` member,
+    // keeps its raw string for write-back, and changes no mastery state.
+    Map<String, dynamic> wireOf(Attempt a) =>
+        jsonDecode(jsonEncode(a.toJson())) as Map<String, dynamic>;
+
+    test('an unknown grade reads as Grade.unknown and writes back its raw name',
+        () {
+      final raw = {...wireOf(att(3, Grade.clear)), 'grade': 'futureGrade'};
+      final a = Attempt.fromJson(raw);
+      expect(a.grade, Grade.unknown);
+      expect(a.rawGrade, 'futureGrade');
+      expect(a.toJson()['grade'], 'futureGrade');
+      expect(wireOf(a), raw, reason: 'written back unchanged');
+      expect(Attempt.fromJson(wireOf(a)), a);
+      expect(fsrsRatingFor(Grade.unknown), isNull);
+      expect(earnsMasteryCredit(Grade.unknown), isFalse);
+      expect(a.hasUnknownValue, isTrue);
+    });
+
+    test(
+        'an unknown source reads as Source.unknown and writes back its raw name',
+        () {
+      final raw = {...wireOf(att(3, Grade.clear)), 'source': 'futureSource'};
+      final a = Attempt.fromJson(raw);
+      expect(a.source, Source.unknown);
+      expect(a.rawSource, 'futureSource');
+      expect(wireOf(a), raw, reason: 'written back unchanged');
+      expect(a.hasUnknownValue, isTrue);
+    });
+
+    test('an unknown template keeps its raw string and reads as unknown', () {
+      final raw = {
+        ...wireOf(att(3, Grade.clear)),
+        'template': 'futureTemplate'
+      };
+      final a = Attempt.fromJson(raw);
+      expect(a.template, 'futureTemplate');
+      expect(a.templateKind, AttemptTemplate.unknown);
+      expect(isKnownTemplate('futureTemplate'), isFalse);
+      expect(wireOf(a), raw, reason: 'written back unchanged');
+      expect(a.hasUnknownValue, isTrue);
+      expect(att(3, Grade.clear).hasUnknownValue, isFalse);
+    });
+
+    test('an unknown body field on a known attempt is kept and written back',
+        () {
+      // A later build adds fields to a known-kind attempt (#261). This build keeps them.
+      final raw = {
+        ...wireOf(att(3, Grade.clear)),
+        'futureField': 'kept',
+        'futureNested': {
+          'a': [1, 2]
+        },
+      };
+      final a = Attempt.fromJson(raw);
+      expect(a.hasUnknownValue, isFalse);
+      expect(a.extra, {
+        'futureField': 'kept',
+        'futureNested': {
+          'a': [1, 2]
+        },
+      });
+      expect(wireOf(a), raw, reason: 'written back unchanged');
+      expect(Attempt.fromJson(wireOf(a)), a);
+      // Built from the same wire, so only the extra fields differ. Both orders, no throw.
+      final bare = Attempt.fromJson(Map.of(raw)
+        ..remove('futureField')
+        ..remove('futureNested'));
+      expect(bare.extra, isEmpty);
+      expect(a == bare, isFalse,
+          reason: 'the extra fields are part of the answer');
+      expect(bare == a, isFalse, reason: 'equality is symmetric');
+      final other = Attempt.fromJson({...raw, 'futureField': 'changed'});
+      expect(a == other, isFalse, reason: 'extra compares by content');
+      expect(other == a, isFalse);
+      final same = Attempt.fromJson(Map.of(raw));
+      expect([a == same, same == a, a.hashCode == same.hashCode],
+          [true, true, true]);
+      final stamped = a.withEvent(eventId: 'e1', deviceId: 'd1');
+      expect(stamped.toJson()['futureField'], 'kept');
+      expect(
+          stamped.toJson().keys.toList().sublist(stamped.toJson().length - 2),
+          ['eventId', 'deviceId'],
+          reason: 'the event fields stay last');
+      // A field a later build adds gives the attempt no credit and takes none away.
+      final plain = replay([att(0, Grade.clear), att(2, Grade.clear)]);
+      expect(masteryAfter(plain, a, particle),
+          masteryAfter(plain, att(3, Grade.clear), particle));
+    });
+
+    test('a known grade, source or template writes no raw value', () {
+      final a = Attempt.fromJson(wireOf(att(3, Grade.clear)));
+      expect([a.rawGrade, a.rawSource], [null, null]);
+      expect(a.templateKind, isNot(AttemptTemplate.unknown));
+    });
+
+    test('every template the catalog and the drills write is known', () {
+      for (final t in [
+        ...kTemplateModes.keys,
+        kSayItTemplate,
+        kSayCardTemplate,
+        kConjugateTemplate,
+        kCellTemplate,
+        kPairToTransitive,
+        kPairToIntransitive,
+        'fill',
+        'choose',
+        'cloze',
+        'card',
+        'spoken',
+        'typed',
+      ]) {
+        expect(isKnownTemplate(t), isTrue, reason: t);
+      }
+    });
+
+    test(
+        'masteryAfter treats an unknown grade, source or template as no change',
+        () {
+      Attempt unknownBy(String key, String value, int day, Grade grade) =>
+          Attempt.fromJson({...wireOf(att(day, grade)), key: value});
+      // A Learning state with two clears, and a Mastered one.
+      final learning = replay([att(0, Grade.clear), att(2, Grade.clear)]);
+      final mastered = replay(fourClears(29));
+      expect(learning.status, MasteryStatus.learning);
+      expect(mastered.status, MasteryStatus.mastered);
+      for (final state in [learning, mastered]) {
+        for (final grade in [Grade.clear, Grade.wrong, Grade.hinted]) {
+          for (final (key, value) in [
+            ('grade', 'futureGrade'),
+            ('source', 'futureSource'),
+            ('template', 'futureTemplate'),
+          ]) {
+            final a = unknownBy(key, value, 40, grade);
+            expect(masteryAfter(state, a, particle), same(state),
+                reason: '$key $value on ${state.status} (${grade.name})');
+          }
+        }
+      }
+      // A replay with unknown rows lands where it would without them.
+      final plain = [att(0, Grade.clear), att(2, Grade.clear)];
+      final mixed = [
+        plain[0],
+        unknownBy('grade', 'futureGrade', 1, Grade.wrong),
+        unknownBy('template', 'futureTemplate', 1, Grade.wrong),
+        unknownBy('source', 'futureSource', 1, Grade.wrong),
+        plain[1],
+      ];
+      expect(replay(mixed), replay(plain));
     });
   });
 }

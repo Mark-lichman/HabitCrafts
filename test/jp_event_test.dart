@@ -78,6 +78,17 @@ JpEvent remoteNote(String itemId, String? note, DateTime atUtc,
     noteEvent(itemId, note,
         eventId: eventId ?? newEventId(), deviceId: 'phone-b', atUtc: atUtc);
 
+/// An event of a kind a later build writes, named [wire], from another device.
+JpEvent unknownEvent(String wire, DateTime atUtc, Map<String, dynamic> body,
+        {String? eventId}) =>
+    JpEvent.fromFirestore({
+      'eventId': eventId ?? newEventId(),
+      'deviceId': 'phone-next',
+      'atUtc': atUtc.toIso8601String(),
+      'kind': wire,
+      'body': body,
+    });
+
 /// Every field of [events], in order: event equality compares the id alone.
 List<Map<String, dynamic>> contentOf(Iterable<JpEvent> events) =>
     [for (final e in events) e.toFirestore()];
@@ -135,7 +146,7 @@ void main() {
             kind: JpEventKind.lastLesson,
             body: {'lessonId': 'L26'}),
       ];
-      expect(events.map((e) => e.kind).toSet(), JpEventKind.values.toSet());
+      expect(events.map((e) => e.kind).toSet(), JpEventKind.known.toSet());
       for (final e in events) {
         final map = e.toFirestore();
         expect(map['v'], kJpEventMapVersion);
@@ -148,8 +159,10 @@ void main() {
         expect(back.sameContent(e), isTrue, reason: '$map');
         expect(back.atUtc, e.atUtc, reason: 'microseconds survive');
       }
-      expect([for (final k in JpEventKind.values) k.wire],
+      expect([for (final k in JpEventKind.known) k.wire],
           ['attempt', 'seed', 'note', 'discuss', 'speak_score', 'last_lesson']);
+      expect(JpEventKind.values.toSet().difference(JpEventKind.known.toSet()),
+          {JpEventKind.unknown});
       expect(attemptOfEvent(events[0]), attempt);
       expect(attemptOfEvent(events[0]).eventId, attempt.eventId);
       expect(seedOfEvent(events[1]), seed);
@@ -169,12 +182,78 @@ void main() {
         {...good, 'deviceId': ''},
         {...good, 'deviceId': 7},
         {...good, 'atUtc': 'yesterday'},
-        {...good, 'kind': 'mystery'},
+        {...good}..remove('kind'),
+        {...good, 'kind': ''},
+        {...good, 'kind': 7},
         {...good, 'body': 'text'},
       ]) {
         expect(() => JpEvent.fromFirestore(bad), throwsFormatException,
             reason: '$bad');
       }
+    });
+
+    test(
+        'an unknown kind reads as unknown, keeps its raw name and writes back unchanged (D3)',
+        () {
+      expect(JpEventKind.fromWire('futureKind'), JpEventKind.unknown);
+      expect(JpEventKind.fromWire(null), JpEventKind.unknown);
+      expect(JpEventKind.fromWire(''), JpEventKind.unknown,
+          reason: 'the unknown member has no wire name of its own');
+      for (final k in JpEventKind.known) {
+        expect(JpEventKind.fromWire(k.wire), k);
+      }
+      // A document a later build wrote, as Firestore would hand it back.
+      final doc = <String, dynamic>{
+        'v': kJpEventMapVersion,
+        'eventId': newEventId(),
+        'deviceId': 'phone-next',
+        'atUtc': at(2, 3).toIso8601String(),
+        'kind': 'futureKind',
+        'body': {
+          'lessonKind': 'words',
+          'lesson': 31,
+          'on': true,
+          'extra': {
+            'nested': [1, 'two']
+          }
+        },
+      };
+      final e = JpEvent.fromFirestore(
+          jsonDecode(jsonEncode(doc)) as Map<String, dynamic>);
+      expect(e.kind, JpEventKind.unknown);
+      expect(e.wire, 'futureKind');
+      expect(e.kind.replayed, isFalse, reason: 'the replay skips it');
+      expect(e.subject, isNull, reason: 'it replaces nothing');
+      expect(e.toFirestore(), doc, reason: 'written back unchanged');
+      expect(JpEvent.fromFirestore(e.toFirestore()).sameContent(e), isTrue);
+      expect('$e', contains('futureKind'));
+      // Two unknown events with different raw names differ in content.
+      final other = JpEvent.fromFirestore({...doc, 'kind': 'goal'});
+      expect(other.sameContent(e), isFalse);
+      // A known event's own name always wins over any raw name given.
+      expect(
+          JpEvent(
+                  eventId: 'x',
+                  atUtc: at(0),
+                  kind: JpEventKind.note,
+                  body: const {},
+                  wire: 'ignored')
+              .wire,
+          'note');
+      // An unknown event must carry a raw name that no known kind has.
+      for (final bad in [null, '', 'note']) {
+        expect(
+            () => JpEvent(
+                eventId: 'x',
+                atUtc: at(0),
+                kind: JpEventKind.unknown,
+                body: const {},
+                wire: bad),
+            throwsArgumentError,
+            reason: '$bad');
+      }
+      // A latest-by-subject read never picks one up.
+      expect(latestBySubject([e], JpEventKind.unknown), isEmpty);
     });
 
     test(
@@ -231,7 +310,10 @@ void main() {
               for (final s in seeds)
                 s.withEvent(eventId: newEventId(), deviceId: 'web')
             ],
-            events: [remoteNote(g.id, 'n', at(3))],
+            events: [
+              remoteNote(g.id, 'n', at(3)),
+              unknownEvent('futureKind', at(2), {'itemId': g.id, 'on': true}),
+            ],
             notes: {g.id: 'n'},
           ),
           catalog.byId,

@@ -874,7 +874,8 @@ void main() {
         Attempt(
           itemId: id,
           probeId: 'p',
-          template: 'reveal',
+          // A word's self-graded card: a template this build writes (D3).
+          template: 'card',
           production: false,
           selfGraded: true,
           atUtc: at(day).toUtc(),

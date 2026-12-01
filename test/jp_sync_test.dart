@@ -318,6 +318,72 @@ void main() {
       });
 
       test(
+          'a later build\'s event kind and values pull in, replay to nothing and push back unchanged (D3)',
+          () async {
+        final g = firstOf(ItemKind.grammar);
+        final out = await phone.answer(answer(g, 1, Grade.clear));
+        await phone.run();
+        // A newer device wrote these straight to the server.
+        final studied = JpEvent.fromFirestore({
+          'eventId': newEventId(),
+          'deviceId': 'phone-next',
+          'atUtc': at(2).toIso8601String(),
+          'kind': 'futureKind',
+          'body': {'lessonKind': 'words', 'lesson': 31, 'on': true},
+        });
+        final check = attemptEvent(Attempt.fromJson({
+          ...answer(g, 3, Grade.wrong).toJson(),
+          'grade': 'futureGrade',
+          'source': 'futureSource',
+          'template': 'futureTemplate',
+        }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
+        await remote.pushEvents([studied, check]);
+        final serverDocs = {
+          for (final e in remote.events) e.eventId: e.toFirestore()
+        };
+
+        final pulled = await phone.run();
+        expect(idsOf(pulled.pulled), {studied.eventId, check.eventId});
+        expect(await phone.store.srs(g.id), out.srs,
+            reason: 'the replay skips them');
+        expect(await phone.store.mastery(g.id), out.mastery);
+        final held = (await phone.store.sideEvents())
+            .singleWhere((e) => e.eventId == studied.eventId);
+        expect([held.kind, held.wire], [JpEventKind.unknown, 'futureKind']);
+        expect(await phone.store.unpushedEvents(), isEmpty,
+            reason: 'a pulled event is never pushed again');
+
+        // A fresh browser restored from the phone's export uploads nothing new, and every
+        // event it holds reads back as the server's own document.
+        final text = await exportStudy(phone.store, exportedAt: at(4));
+        final restored =
+            Device(JpStoreMemory(clock: clock), remote, 'Restored');
+        try {
+          await importStudy(restored.store, text,
+              lookup: catalog.byId, scheduler: scheduler);
+          await restored.run();
+          expect(remote.events.length, serverDocs.length,
+              reason: 'the server holds each event once');
+          for (final e in remote.events) {
+            if (serverDocs.containsKey(e.eventId)) {
+              expect(e.toFirestore(), serverDocs[e.eventId],
+                  reason: 'never rewritten');
+            }
+          }
+          for (final e in await restored.store.allEvents()) {
+            if (e.eventId == studied.eventId || e.eventId == check.eventId) {
+              expect(e.toFirestore(), serverDocs[e.eventId],
+                  reason: 'kept unchanged on the restored device');
+            }
+          }
+          await web.run();
+          await expectSameRecord(phone.store, web.store);
+        } finally {
+          await restored.store.close();
+        }
+      });
+
+      test(
           'answers made offline on both devices sync with no loss and no duplicate (End state 2)',
           () async {
         final g = firstOf(ItemKind.grammar), w = firstOf(ItemKind.word);
