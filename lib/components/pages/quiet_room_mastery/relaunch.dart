@@ -19,6 +19,11 @@
 // 🚨 NOTHING HERE RESETS AN ITEM. `onLaunch` reads the record and writes only today's
 // `DayRecord`: no attempt, no `SrsState`, no `MasteryState`, however long the break. A return
 // changes what the plan shows first, never an item's schedule or mastery (PIN-9).
+//
+// One more write, once per store (plan 2026-11-30, Task 5, D10): a store an older build seeded
+// kept no record of its studied lessons, so its first launch on this build writes `studied`
+// events for the lessons its seeded items belong to (`backfillStudied`, studied.dart). A store
+// that already holds a `studied` event, or was seeded by this build, writes none.
 
 import '/quiet_room/report_caught.dart';
 import 'fsrs.dart';
@@ -28,6 +33,7 @@ import 'local_day.dart';
 import 'plan_builder.dart';
 import 'scheduler.dart';
 import 'seed.dart';
+import 'studied.dart' show backfillStudied;
 
 /// What the app opens on (D9).
 enum LaunchDecision { firstLaunch, done, resume, today, welcomeBack }
@@ -71,8 +77,8 @@ class Launch {
   String toString() => 'Launch(${decision.name} on $day, missed $daysMissed)';
 }
 
-/// Decides what the app opens on at [now] (see the file comment). Writes only today's
-/// `DayRecord`, and only when it builds today's plan.
+/// Decides what the app opens on at [now] (see the file comment). Writes today's `DayRecord`,
+/// and only when it builds today's plan, plus the one-time studied backfill of an older seed.
 Future<Launch> onLaunch(
   DateTime now,
   JpStore store,
@@ -83,6 +89,8 @@ Future<Launch> onLaunch(
   if (await store.meta(kSeedFlag) == null) {
     return Launch(decision: LaunchDecision.firstLaunch, day: today);
   }
+  // A store an older build seeded records its studied lessons once (studied.dart).
+  await backfillStudied(store, catalog, nowUtc: now.toUtc());
 
   final record = await store.day(today);
   if (record != null) {

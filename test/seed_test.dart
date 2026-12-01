@@ -5,7 +5,9 @@
 // nothing so study starts from the first lesson, the first
 // real clear on a seeded item as clear one of four, the seed running once, an item with a
 // schedule keeping it, the v2 keys coming in through the migration, and a rebuild restoring
-// the seeded due days.
+// the seeded due days. The ticked lessons stay stored as `studied` events (plan 2026-11-30,
+// Task 5): the default set on a first launch, only the changed ticks over a synced set, and a
+// one-time backfill for a store an older build seeded.
 
 import 'dart:convert';
 import 'dart:io';
@@ -19,7 +21,12 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart'
+    show defaultSeedLessons;
+import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show kV2MigrationFlag;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -366,6 +373,157 @@ void main() {
     expect(words.every((e) => e.lesson == firstWordLesson), isTrue);
     expect(plan.entries.where((e) => e.kind == ItemKind.word).length,
         greaterThanOrEqualTo(kNewPerDay - kFoundationNewPerDay));
+  });
+
+  group('the studied lessons stay a stored fact (plan 2026-11-30, Task 5, D10)',
+      () {
+    test(
+        'the first launch writes the default set as studied events: word lessons '
+        '2 to 30 and grammar lessons 26 to 31', () async {
+      final store = JpStoreMemory();
+      await seedDefault(store);
+      final studied = await studiedLessons(store);
+      expect(studied.wordLessons, {for (var l = 2; l <= 30; l++) l});
+      expect(studied.grammarLessons, {for (var l = 26; l <= 31; l++) l});
+      final events = await store.eventsOfKind(JpEventKind.studied);
+      expect(events, hasLength(29 + 6));
+      expect(events.every((e) => e.body['on'] == true), isTrue);
+      expect(await store.meta(kStudiedFlag), isNotNull);
+      // The events wait to be pushed like any other change.
+      expect(
+          (await store.unpushedEvents())
+              .where((e) => e.kind == JpEventKind.studied),
+          hasLength(events.length));
+    });
+
+    test('the lessons ticked at the confirmation are the ones stored',
+        () async {
+      final store = JpStoreMemory();
+      await seedDefault(store,
+          lessons:
+              SeedLessons.standard().without(wordLesson: 7, grammarLesson: 31));
+      final studied = await studiedLessons(store);
+      expect(studied.wordLessons, isNot(contains(7)));
+      expect(studied.wordLessons, contains(8));
+      expect(studied.grammarLessons, {26, 27, 28, 29, 30});
+    });
+
+    test('Clear all writes no studied event', () async {
+      final store = JpStoreMemory();
+      await seedDefault(store,
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      expect(await store.eventsOfKind(JpEventKind.studied), isEmpty);
+      expect((await studiedLessons(store)).isEmpty, isTrue);
+    });
+
+    test(
+        'a set synced from another device is not written twice: the seed writes '
+        'only the lessons whose tick differs', () async {
+      final store = JpStoreMemory();
+      await store.appendRemoteEvents([
+        for (final (i, l) in [2, 3].indexed)
+          JpEvent(
+              eventId: 'remote-$i',
+              deviceId: 'web',
+              atUtc: nowUtc.subtract(const Duration(days: 1)),
+              kind: JpEventKind.studied,
+              body: studiedBody(StudiedKind.words, l, true)),
+      ]);
+      final synced = await studiedLessons(store);
+      expect(defaultSeedLessons(catalog, studied: synced).wordLessons, {2, 3});
+      await seedDefault(store,
+          lessons: const SeedLessons(wordLessons: {3, 4}, grammarLessons: {}));
+      final written = [
+        for (final e in await store.eventsOfKind(JpEventKind.studied))
+          if (e.deviceId != 'web') e.subject
+      ];
+      expect(written, unorderedEquals(['words:2', 'words:4']));
+      expect((await studiedLessons(store)).wordLessons, {3, 4});
+    });
+
+    test(
+        'a store an older build seeded records the lessons of its seeded items on '
+        'its first launch, once', () async {
+      final store = JpStoreMemory();
+      // An older build: seed events and the seed flag, no studied event and no flag.
+      final order = seedOrder(catalog,
+          const SeedLessons(wordLessons: {2, 5}, grammarLessons: {26}));
+      await store.appendSeeds([
+        for (final i in [...order.lessonItems, ...order.foundations])
+          SeedEvent(itemId: i.id, dueDay: day, atUtc: nowUtc),
+      ]);
+      await store.putMeta(kSeedFlag, nowUtc.toIso8601String());
+      expect(await store.eventsOfKind(JpEventKind.studied), isEmpty);
+
+      await onLaunch(
+          dayStart(day + 1).add(const Duration(hours: 8)), store, catalog);
+      final studied = await studiedLessons(store);
+      expect(studied.wordLessons, {2, 5});
+      expect(studied.grammarLessons, {26});
+      expect(await store.meta(kStudiedFlag), isNotNull);
+      final count = (await store.eventsOfKind(JpEventKind.studied)).length;
+
+      await onLaunch(
+          dayStart(day + 2).add(const Duration(hours: 8)), store, catalog);
+      expect(await store.eventsOfKind(JpEventKind.studied), hasLength(count));
+    });
+
+    test('an older seed with a studied event already synced takes no backfill',
+        () async {
+      final store = JpStoreMemory();
+      await store.appendSeeds([
+        SeedEvent(
+            itemId: catalog.ofKind(ItemKind.word).first.id,
+            dueDay: day,
+            atUtc: nowUtc),
+      ]);
+      await store.putMeta(kSeedFlag, nowUtc.toIso8601String());
+      await setStudied(store, StudiedKind.grammar, 40, true, atUtc: nowUtc);
+      await onLaunch(
+          dayStart(day + 1).add(const Duration(hours: 8)), store, catalog);
+      expect(await store.eventsOfKind(JpEventKind.studied), hasLength(1));
+      expect((await studiedLessons(store)).grammarLessons, {40});
+    });
+
+    test(
+        'a change on the store changes what counts as met: the next read of the '
+        'set meets a lesson\'s words, and an off un-meets them', () async {
+      final store = JpStoreMemory();
+      await seedDefault(store);
+      // The first word lesson past the default range.
+      final later = catalog
+          .ofKind(ItemKind.word)
+          .map((w) => w.lesson!)
+          .where((l) => l > 30)
+          .reduce((a, b) => a < b ? a : b);
+      final laterWords = catalog
+          .ofKind(ItemKind.word)
+          .where((w) => w.lesson == later)
+          .map((w) => w.id)
+          .toSet();
+      expect(laterWords, isNotEmpty);
+      expect(metItems(catalog.items, await studiedLessons(store)),
+          isNot(containsAll(laterWords)));
+      await setStudied(store, StudiedKind.words, later, true,
+          atUtc: nowUtc.add(const Duration(hours: 1)));
+      expect(metItems(catalog.items, await studiedLessons(store)),
+          containsAll(laterWords));
+      await setStudied(store, StudiedKind.words, later, false,
+          atUtc: nowUtc.add(const Duration(hours: 2)));
+      final met = metItems(catalog.items, await studiedLessons(store));
+      // A word of that lesson is still met only when a studied lesson teaches the same word.
+      for (final id in laterWords) {
+        final w = catalog.byId(id)!;
+        final twin = catalog.ofKind(ItemKind.word).any((o) =>
+            o.id != id &&
+            o.lesson! >= 2 &&
+            o.lesson! <= 30 &&
+            o.title == w.title &&
+            o.probes.first.text.toLowerCase() ==
+                w.probes.first.text.toLowerCase());
+        expect(met.contains(id), twin, reason: id);
+      }
+    });
   });
 
   test('a rebuild from the log restores every seeded due day (D26)', () async {
