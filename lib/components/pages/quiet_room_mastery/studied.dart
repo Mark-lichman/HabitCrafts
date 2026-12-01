@@ -13,7 +13,8 @@
 //   * the first launch: `seedFromLessons` (seed.dart) records the lessons ticked at the seed
 //     confirmation, the default set unless the learner changed it ([recordStudiedSet]);
 //   * a store seeded by a build before this one, which kept no such fact: its first launch on
-//     this build records the lessons its seeded items belong to ([backfillStudied]);
+//     this build records the lessons its seeded items belong to, at the old seed's time
+//     ([backfillStudied]);
 //   * a change on the sheets ([setStudied]).
 //
 // "Met" ([metItems]): an item on a studied lesson. A word is also met when a word on a studied
@@ -122,16 +123,26 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> seeded) {
 /// comment), once: when the seed has run and [kStudiedFlag] is not set. A store that already
 /// holds a `studied` event (one synced from another device) takes no backfill. Returns whether
 /// it wrote any event.
+///
+/// The events carry the old seed's time: the [kSeedFlag] value, else the earliest seed event,
+/// else [nowUtc]. The backfill only rebuilds an old fact, so a later studied change from another
+/// device, pulled after this launch, still wins (last write wins, [resolveStudied]).
 Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
     {required DateTime nowUtc}) async {
-  if (await store.meta(kSeedFlag) == null) return false;
+  final seedFlag = await store.meta(kSeedFlag);
+  if (seedFlag == null) return false;
   if (await store.meta(kStudiedFlag) != null) return false;
   final at = nowUtc.toUtc();
   var wrote = false;
   if ((await store.eventsOfKind(JpEventKind.studied)).isEmpty) {
-    final lessons = lessonsOfItems(
-        catalog, [for (final s in await store.seeds()) s.itemId]);
-    wrote = (await recordStudiedSet(store, lessons, atUtc: at)).isNotEmpty;
+    final seeds = await store.seeds();
+    final lessons = lessonsOfItems(catalog, [for (final s in seeds) s.itemId]);
+    final seededAt = DateTime.tryParse(seedFlag) ??
+        seeds.map((s) => s.atUtc).fold<DateTime?>(
+            null, (a, b) => a == null || b.isBefore(a) ? b : a) ??
+        at;
+    wrote = (await recordStudiedSet(store, lessons, atUtc: seededAt.toUtc()))
+        .isNotEmpty;
   }
   await store.putMeta(kStudiedFlag, at.toIso8601String());
   return wrote;

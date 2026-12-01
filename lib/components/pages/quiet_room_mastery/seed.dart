@@ -32,7 +32,9 @@
 // for each lesson whose tick differs from the studied set the store already holds
 // (`recordStudiedSet` in studied.dart), so a first launch writes the default set unless the
 // learner changed it, and a set synced from another device is not written twice. Clear all on a
-// fresh store writes no `studied` event either.
+// fresh store writes no `studied` event either. A held lesson the catalog does not show
+// ([catalogLessons], for example one from a newer build's catalog on another device) keeps its
+// stored state: only a lesson the confirmation showed can be turned off.
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -40,7 +42,7 @@ import 'attempt.dart' show ItemKind;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'study_export.dart';
-import 'studied.dart' show kStudiedFlag, recordStudiedSet;
+import 'studied.dart' show kStudiedFlag, recordStudiedSet, studiedLessons;
 
 /// The store flag set once the first-launch seed is written.
 const String kSeedFlag = 'seed.v1';
@@ -53,6 +55,30 @@ const int kSeedFirstWordLesson = 2;
 const int kSeedLastWordLesson = 30;
 const int kSeedFirstGrammarLesson = 26;
 const int kSeedLastGrammarLesson = 31;
+
+/// The lesson numbers the catalog holds for [kind], ascending: the lessons the seed
+/// confirmation shows.
+List<int> catalogLessons(ItemCatalog catalog, ItemKind kind) => ({
+      for (final i in catalog.items)
+        if (i.kind == kind && i.lesson != null && i.prereqLevel != 0) i.lesson!
+    }.toList()
+      ..sort());
+
+/// [ticks] plus every lesson of [held] the catalog does not show ([catalogLessons]), per
+/// lesson kind: the studied set a seed confirmation records. Pure.
+SeedLessons keepUnshownLessons(
+    ItemCatalog catalog, SeedLessons ticks, SeedLessons held) {
+  Set<int> keep(Set<int> on, Set<int> stored, ItemKind kind) {
+    final shown = catalogLessons(catalog, kind).toSet();
+    return {...on, ...stored.where((l) => !shown.contains(l))};
+  }
+
+  return SeedLessons(
+    wordLessons: keep(ticks.wordLessons, held.wordLessons, ItemKind.word),
+    grammarLessons:
+        keep(ticks.grammarLessons, held.grammarLessons, ItemKind.grammar),
+  );
+}
 
 /// The lessons ticked at the seed confirmation, and the studied set the `studied` events resolve
 /// to (studied.dart). A word lesson and a grammar lesson with the same number are separate ticks
@@ -197,8 +223,13 @@ Future<SeedReport> seedFromLessons(
 
   spread(order.lessonItems);
   spread(order.foundations);
-  // The ticked lessons stay a stored fact (studied.dart, plan 2026-11-30 D10).
-  await recordStudiedSet(store, lessons ?? SeedLessons.standard(), atUtc: at);
+  // The ticked lessons stay a stored fact (studied.dart, plan 2026-11-30 D10). A held lesson
+  // the confirmation did not show keeps its stored state.
+  await recordStudiedSet(
+      store,
+      keepUnshownLessons(catalog, lessons ?? SeedLessons.standard(),
+          await studiedLessons(store)),
+      atUtc: at);
   await store.appendSeeds(events);
   await store.putMeta(kStudiedFlag, at.toIso8601String());
   await store.putMeta(kSeedFlag, at.toIso8601String());
