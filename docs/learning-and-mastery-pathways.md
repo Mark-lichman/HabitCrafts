@@ -83,7 +83,8 @@ also explains what the pattern means. A teach card earns no credit.
    is free in write and say, not in pick.
 4. **Hint ladder.** The learner tries first. Then a partial hint (the first hiragana, or the
    grammar pattern name), then the full answer. A partial hint or a reveal earns no credit, but
-   the item stays in review.
+   the item stays in review. At any step, the learner can open the item's lesson sheet with the
+   item marked. Closing it returns to the same card. It earns no credit and is not a miss.
 5. **Wrong answer.** The learner gets one more try before the answer shows. The item then returns
    later in the same session, with a cap on returns.
 6. **Speech failure.** If speech recognition fails or hears nothing, the answer is "unscored", not
@@ -146,7 +147,7 @@ material. The lesson does not name the goal. The goal's progress shows after the
 | Part | What it is | Share of the items | Source |
 | --- | --- | --- | --- |
 | New | Items the learner has not met. Each opens with a teach card. | About 20%, at most 2 | The goal's open small goals, nearest due date first |
-| Practice | Items in Learning | About 50% | Sheet items first, then items the lesson taught |
+| Practice | Items in Learning | About 50% | Goal items from sheets, then goal items the lesson taught, plus 2 places for studied words no goal uses |
 | Keep | Surprise checks, and Mastered items resurfacing as occasional surprises | About 30% | What the schedule picks for today |
 
 ### Order
@@ -162,12 +163,18 @@ material. The lesson does not name the goal. The goal's progress shows after the
    day. Practice shrinks before Keep does.
 3. **New every day when possible.** If the Keep part is light, the lesson still includes at least 1
    new item, so the goal keeps moving.
-4. **Sheets first.** Practice draws from sheet items before items the lesson taught.
+4. **Sheets first.** Practice draws goal items from sheets, then goal items the lesson taught. It
+   keeps 2 places for studied words that no goal uses, latest lesson first. If goal items run
+   short, studied words fill the rest.
 5. **Two kinds of new.** "New to the learner" means not on a sheet, so it needs teaching. "New to
    Learning" means met on a sheet but not yet practiced. The cap of 8 new items a day (Learning
    rule 9) counts both kinds. At most 2 of the 8 are new to the learner.
 6. **After the lesson.** The done screen and Tonight show what moved on the goal: words that left
    Learning, checks passed, and a small goal that became ready.
+7. **Extra practice.** After the daily lesson, the learner can start extra practice as often as
+   they want. It counts toward Learning. A format still earns credit once a day (Learning rule 2),
+   so extra practice trains formats the item has not earned today. Extra practice has no surprise
+   checks. Its new items count toward the daily cap of 8.
 
 **Known gap.** Goals with aggressive dates should allow the learner to focus more on new material,
 as a tradeoff against practice and mastery. The shares above are fixed for now. A later version
@@ -189,6 +196,8 @@ it is done through a short self-assessment. The app records no conversations.
 5. The learner picks a key phrase: the line they plan to say. The celebration quotes it.
 6. An if-then plan is optional: "When Takako-san asks about lunch, I will…"
 7. The learner writes 3 success questions at creation (below).
+8. An exam is a small goal. The exam date becomes its end date. Its words and patterns join the
+   same daily lesson and mastery rule. There is no separate exam plan.
 
 ### Success questions
 
@@ -292,7 +301,10 @@ Mark chose real units over weighted XP on 2026-11-29.
   not count for that goal.
 - Points never go down and never buy anything. The app never gives points for minutes, sessions or
   streaks.
-- Each core skill bar runs to a named level, for example "Words 620 / 800: most N5 words".
+- Words and Grammar show two numbers, out of everything on the learner's sheets: Mastered (the
+  points) and studied. Example: "Words: 4 Mastered. Studied: 547 of the 632 words on your sheets."
+  Loading more sheets raises the total. Studying a lesson never adds a point. The other core
+  skills run to a named level, for example "Listening 6 / 10: slow, clear talk".
 - The moment a goal skill is marked done reports the units counted so far and the ones still
   waiting for Mastered: "Food talk done. 6 words and 1 can-do so far, 11 more when Mastered."
 
@@ -319,6 +331,12 @@ These changes belong to a later build plan. This doc changes no code.
     seed already asks this, so it becomes the source of truth for Sources.
 13. Load course material per account: word lists, pictures, grammar lessons and studied lessons.
     The public repo ships no course material.
+14. Add extra practice after the daily lesson (Daily lesson rule 7).
+15. Bring studied words that no goal uses into Practice (Daily lesson rule 4).
+16. Show Words and Grammar as Mastered and studied, out of everything on the sheets (Points).
+17. Turn exam sheets into small goals with the exam date as the end date. Retire the separate
+    exam plan.
+18. Remove life areas from the goals page. They do not fit a study app.
 
 **Blocker:** speech recognition is broken on the phone (#88). The say format and every say check
 depend on it.
