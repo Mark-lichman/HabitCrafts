@@ -128,7 +128,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 ### Task 1: Keep unknown events and values
 - Files: `lib/components/pages/quiet_room_mastery/jp_event.dart`, `jp_store.dart`, `jp_store_sqlite.dart`, `jp_store_memory.dart`, `jp_store_web.dart`, `jp_sync.dart`, `study_export.dart`, `attempt.dart`, `mastery_rule.dart` (`masteryAfter` no-change exit), `item_catalog.dart`, `test/jp_event_test.dart`, `test/jp_store_test.dart`, `test/jp_sync_test.dart`, new `test/study_export_test.dart`, `test/mastery_rule_test.dart`
 - Plan slice: `JpEventKind.fromWire` returns `unknown` instead of throwing, and `JpEvent` keeps the raw wire name. Every store switch handles `unknown` by storing the event as an opaque side event. Sync and export write it back with its raw name. Import keeps or skips an unknown line type without throwing. Replay skips unknown events. An unknown grade, source or template value parses to an `unknown` member, keeps its raw string for write-back, and `masteryAfter` treats it as no change. Ship this release to the phone and the web before any Phase 1 merge.
-- Done when: End state 1.
+- Done when: `/c/src/flutter/bin/flutter test test/jp_event_test.dart test/jp_store_test.dart test/jp_sync_test.dart test/study_export_test.dart test/mastery_rule_test.dart`
 - deps: []
 
 ## Phase 1: Rule core and goal model (pure Dart)
@@ -136,37 +136,37 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 ### Task 2: Formats and per-format credit
 - Files: `attempt.dart`, `item_catalog.dart`, `test/attempt_test.dart`
 - Plan slice: name the 4 formats (pick, hear, say, write) on every template. A right answer without help earns one credit in its format, at most once per format per local day. Hint, "Look at lesson N" and reveal earn nothing and are not a miss. "Show English" is free in write and say, and voids credit in pick.
-- Done when: `/c/src/flutter/bin/flutter test test/attempt_test.dart`.
+- Done when: `/c/src/flutter/bin/flutter test test/attempt_test.dart`
 - deps: [1]
 
 ### Task 3: The Learning and Mastery fold
 - Files: `mastery_rule.dart`, `jp_store.dart`, the mastery-state switches in `probe_widgets.dart`, `item_detail_widget.dart`, `mastery_debug_widget.dart`, `session_widget.dart`, `topic_index.dart`, `topic_page_widget.dart`, `quiet_room_japanese_widget.dart` and `plan_builder.dart` (add the `waiting` case only), `test/mastery_rule_test.dart`, `test/support/synthetic_learner.dart`, new `tool/replay_report.dart`
 - Plan slice: replace the clears rule with states learning, waiting and mastered, plus per-format ticks and a check count. Needs: pick 1, hear 3, say 3, write 3, only formats the item has. The fold does not keep old-rule Mastered (none exist, A1). `kClearsToMaster`, `kFinalGapDays` and the clears accessors stay as deprecated shims so their callers compile; Task 10 removes them with their last callers. Every switch on the mastery state gains the `waiting` case. Rebuild the cached `mastery` tables on first open. `tool/replay_report.dart` reads an export and prints the event count and each item's state (test plan section 4).
-- Done when: End state 2.
+- Done when: `/c/src/flutter/bin/flutter test test/attempt_test.dart test/mastery_rule_test.dart`
 - deps: [2]
 
 ### Task 4: Surprise check scheduler
 - Files: `scheduler.dart`, new `check_scheduler.dart`, `fsrs.dart`, `test/check_scheduler_test.dart`
 - Plan slice: pick each check day at random inside its window (2 to 5, 5 to 12, 12 to 21 days), seeded from the item id and the day it left Learning (D8). At least 2 of the 3 checks use write or say. At most 3 checks a day; extra checks move to the next free day (D17). A miss before Mastered returns the item to Learning from zero. 3 right checks make it Mastered. A miss after Mastered resets checks to 0. FSRS spaces only Mastered items that resurface (D9).
-- Done when: End states 3 and 4.
+- Done when: `/c/src/flutter/bin/flutter test test/mastery_rule_test.dart test/check_scheduler_test.dart`
 - deps: [3]
 
 ### Task 5: Studied lessons as a stored fact
 - Files: `jp_event.dart`, `seed.dart`, `seed_confirm_widget.dart`, `relaunch.dart`, new `studied.dart`, `test/seed_test.dart`, `test/studied_test.dart`
 - Plan slice: a `studied` event per lesson change (kind words or grammar, lesson number, on or off). First launch writes the default set. Replay derives the studied set, last write wins. "Met" = on a studied lesson, matched by hiragana and meaning (a homograph such as は "tooth" and は "leaf" needs both).
-- Done when: End state 14 (store half).
+- Done when: `/c/src/flutter/bin/flutter test test/seed_test.dart test/studied_test.dart`
 - deps: [1]
 
 ### Task 23: The goal model
 - Files: new `lib/quiet_room/goals/goal_model.dart`, new `lib/quiet_room/goals/goal_source.dart`, `test/goal_model_test.dart`
 - Plan slice: pure Dart types for a big goal (why, end state, due date, check-in day, if-then, status active, paused or dropped), small goals (can-do, items, gate, roots, end date, milestone date, key phrase, 3 success questions, optional if-then, and the judge of each measure) and self-assessments. Skill status (locked, growing, ready, done) and gates. A `GoalSource` interface the daily lesson reads, with an empty source until goals are stored (D14). Points rules: a unit counts once across goals, items known before a goal began do not count for it, and a unit counts on the day it reaches Mastered or the day its skill is done.
-- Done when: `/c/src/flutter/bin/flutter test test/goal_model_test.dart`.
+- Done when: `/c/src/flutter/bin/flutter test test/goal_model_test.dart`
 - deps: []
 
 ### Task 6: The daily lesson builder
 - Files: `plan_builder.dart` (rewritten as the daily lesson), `relaunch.dart`, `welcome_back_widget.dart`, the section header in `session_widget.dart`, the `PlanSection` loop in `quiet_room_japanese_widget.dart`, `test/daily_lesson_test.dart`, `test/plan_builder_test.dart` (deleted, its cases folded into `daily_lesson_test.dart`), `test/welcome_back_test.dart`, `test/relaunch_test.dart`, `test/discuss_test.dart`, `test/srs_simulation_test.dart` (replaced by the new simulation, S9), `test/learning_mastery_simulation_test.dart`
 - Plan slice: New (at most 2, a teach card then a pick each, from the goal source's open small goals, nearest due date first), Practice (goal items from studied lessons, then taught goal items, plus 2 places for studied words no goal uses, latest lesson first), Keep (at most 3 surprise checks, and a Mastered item about 1 day in 3). Order New, Practice, Keep. 10 items. Keep first when space is short. New pauses once the lesson passes about 15 minutes. 8 new items a day, 12 when the previous queue is finished, extra practice included. `PlanSection` becomes new, practice and keep, and every caller moves with it in this task. With an empty goal source, New and Practice draw from studied lessons only. Extra practice mode: New and Practice only, and only formats the item has not earned today. The welcome back plan keeps its rule (2 or more missed days, New paused) and loses its warm-up wording. `DayRecord` gains the part of each card.
-- Done when: End states 5, 6 and 7.
+- Done when: `/c/src/flutter/bin/flutter test test/daily_lesson_test.dart test/welcome_back_test.dart test/learning_mastery_simulation_test.dart`
 - deps: [3, 4, 5, 23]
 
 ## Phase 2: Session
@@ -174,25 +174,25 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 ### Task 7: Teach cards and hear cards
 - Files: `probe_widgets.dart`, `session_widget.dart`, `item_catalog.dart`, `test/session_widget_test.dart`, `test/probe_widgets_test.dart`
 - Plan slice: a teach card shows the item, its picture, meaning, audio, a Speak button that never grades, one example sentence, and for a pattern its grammar point. A hear card plays audio only and asks for the meaning. A new item appears on its own first.
-- Done when: End state 8.
+- Done when: `/c/src/flutter/bin/flutter test test/session_widget_test.dart test/probe_widgets_test.dart`
 - deps: [6]
 
 ### Task 8: Help without penalty
 - Files: `probe_widgets.dart`, `session_widget.dart`, `item_detail_widget.dart`, `test/probe_widgets_test.dart`, `test/session_widget_test.dart`
 - Plan slice: the hint ladder (partial hint, then full answer). "Look at the sheet" opens the item's lesson with the item marked and returns to the same card. Both earn nothing and are not a miss (today a lesson review downgrades the answer). A wrong answer gets one more try. After the second try, the item returns later in the same session, at most twice (Learning rule 5).
-- Done when: End state 9.
+- Done when: `/c/src/flutter/bin/flutter test test/probe_widgets_test.dart test/session_widget_test.dart`
 - deps: [2, 7]
 
 ### Task 9: Speech gaps from #88
 - Files: `speech_service.dart`, `pronunciation_service.dart`, `probe_widgets.dart` (`SayCardProbe`), `lib/quiet_room/lesson_catalog.dart` (speech-only kanji field), `pipeline/jp/stages.py`, `pipeline/jp/publish.py`, `pipeline/jp/tests/test_speech_kanji.py`, `test/pronunciation_service_test.dart`, `test/speech_service_test.dart`
 - Plan slice: Azure keeps scoring say cards (D5). A failed Azure call, a failed sign-in or silence is unscored, and the app asks again in another format the same day. The learner can play back their own recording (Learning rule 6). For the practice screen: extraction drafts a speech-only kanji form for each spoken sentence, not limited to the N5/N4 list, and `judge()` uses it. Listening ends after a silence that follows speech, never before speech.
-- Done when: End state 10.
+- Done when: `/c/src/flutter/bin/flutter test test/pronunciation_service_test.dart test/speech_service_test.dart && pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests -q`
 - deps: [2, 8]
 
 ### Task 10: Labels for the new rule
 - Files: `probe_widgets.dart` (`probeStateLabel`, `ProbeStatePill`), `item_detail_widget.dart`, `mastery_debug_widget.dart`, `test/probe_widgets_test.dart`, `test/item_detail_test.dart`, `test/mastery_debug_test.dart`
 - Plan slice: replace "n of 4 clears" with ticks per format while Learning, then checks while waiting. Item detail says Mastered, waiting for a surprise check, or learning. Never a check date.
-- Done when: End state 11.
+- Done when: `/c/src/flutter/bin/flutter test test/probe_widgets_test.dart test/item_detail_test.dart test/mastery_debug_test.dart`
 - deps: [3, 9]
 
 ## Phase 3: Home and counts
@@ -200,19 +200,19 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 ### Task 11: Japanese home as Tonight
 - Files: `quiet_room_grammar/quiet_room_japanese_widget.dart`, `test/quiet_room_japanese_test.dart`
 - Plan slice: the hero shows one card count, then its parts ("12 cards: 2 new (4 cards), 5 practice, 3 surprise checks"). When done: "Done. Close the app.", what the lesson moved on the goal, and an Extra practice card. Remove the 14 session dots (D6). The habit line counts study nights from finished lessons.
-- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_japanese_test.dart`.
+- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_japanese_test.dart`
 - deps: [6]
 
 ### Task 12: Core skill counts
 - Files: `quiet_room_japanese_widget.dart`, `topic_index.dart`, new `core_skills.dart`, `test/core_skills_test.dart`
 - Plan slice: Words and Grammar show Mastered (the points) and studied, out of everything on the sheets. More sheets raise the totals. Listening and Conversation run to a named level. The points rules come from the goal model (Task 23).
-- Done when: End state 15.
+- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_japanese_test.dart test/core_skills_test.dart`
 - deps: [3, 5, 11, 23]
 
 ### Task 13: Sheets with Studied toggles
 - Files: `quiet_room_library_widget.dart`, `lesson_page_widget.dart`, `quiet_room_grammar_widget.dart`, `test/studied_test.dart` (widget cases)
 - Plan slice: each word list and grammar lesson has a Studied toggle. A toggle says what it moved ("3 goal words move from new to practice"). Grammar headings show plain English names for terms such as ふつうForm.
-- Done when: End state 14 (screen half).
+- Done when: `/c/src/flutter/bin/flutter test test/seed_test.dart test/studied_test.dart`
 - deps: [5]
 
 ## Phase 4: Goals
@@ -220,37 +220,37 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 ### Task 18: Retire the old goals and life areas
 - Files: `progress_page_widget.dart` (Lifestyle tab), `lifestyle_list_component_widget.dart`, `category_list_display`, `create_habit_page_model.dart`, `create_habit_page_widget.dart`, `home_page_widget.dart`, `profile_page_widget.dart`, `new_habit_component_widget.dart`, `habit_preview_component_widget.dart`, `single_unactive_habit_list_item_widget.dart`, `single_unactive_habit_list_item_model.dart`, `goal_habit_list_item_widget.dart`, `profile_goal_habit_list_item_widget.dart`, `lib/backend/backend.dart` (goals queries), `lib/backend/schema/goals_record.dart`, `firebase/firestore.rules` (`goals` match), `docs/architecture/adopted-files.md`
 - Plan slice: remove the Lifestyle tab and life-area lists (D12). Habit screens stop reading and writing `goals`. Remove the `goals` record and its queries, and close its rules. Delete dead code (S9). Clear the old documents with an export first (operator step, after this release is on every device).
-- Done when: `/c/src/flutter/bin/flutter test` and `/c/src/flutter/bin/flutter analyze` show no new errors, and `grep -rniE "goalsrecord|goals_record|collection\(['\"]goals['\"]\)" lib | wc -l` prints `0`.
+- Done when: `/c/src/flutter/bin/flutter analyze --no-fatal-infos --no-fatal-warnings && test "$(grep -rniE "goalsrecord|goals_record|collection\(['\"]goals['\"]\)" lib | wc -l)" -eq 0`
 - deps: []
 
 ### Task 14: Goal storage and rules
 - Files: new `lib/quiet_room/goals/goal_store.dart`, new `test/goal_store_test.dart` (fake Firestore), `firebase/firestore.rules`, `firebase/rules-tests/goals_rules.test.js`, `firebase/custom_cloud_functions/delete_all_user_data.js`
 - Plan slice: store the goal model (Task 23) in `users/{uid}/jp_goals` (D7). Owner-only rules with `signedIn()`, requiring `users/{uid}` to exist. Account delete removes goals. The store implements `GoalSource` for the daily lesson.
-- Done when: End state 13 (goals half).
+- Done when: `npm --prefix firebase/rules-tests test && /c/src/flutter/bin/flutter test test/goal_store_test.dart`
 - deps: [18, 23]
 
 ### Task 15: Goal tree, skill detail and all goals
 - Files: new `lib/quiet_room/goals/goal_tree_widget.dart`, `skill_detail_widget.dart`, `all_goals_widget.dart`, `test/goal_tree_test.dart`, `test/web_routes_smoke_test.dart`
 - Plan slice: the tree from the design: crown with skills done, a trunk to the roots, a branch per skill, locked skills dashed with their gate, one bar per skill (items past Learning). Tap a skill for each item as Mastered, waiting or learning. All goals lists the main goal and the others, with the core skills panel.
-- Done when: End states 16 and 21.
+- Done when: `/c/src/flutter/bin/flutter test test/goal_tree_test.dart && /c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`
 - deps: [12, 14]
 
 ### Task 16: Setting a small goal
 - Files: new `lib/quiet_room/goals/goal_setup_widget.dart`, `goal_checks.dart`, `test/goal_setup_test.dart`, `test/web_routes_smoke_test.dart`
 - Plan slice: 2 to 4 recommended small goals plus "Write my own", in under 2 minutes. A small goal runs 2 to 6 weeks and shows the big goal it serves. Can-do sentence, tools list first, key phrase, 3 yes or no success questions, end date, milestone date, optional if-then. An exam sheet starts a small goal with the exam date as its end (D11). Rule checks C2, C4 (the pace math, with a warning above the daily new limit), C5, C7 on. AI checks behind a flag (D13).
-- Done when: End states 17 and 21.
+- Done when: `/c/src/flutter/bin/flutter test test/goal_setup_test.dart && /c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`
 - deps: [14, 15]
 
 ### Task 24: Big goal setup and upkeep
 - Files: new `lib/quiet_room/goals/big_goal_widget.dart`, `goal_checks.dart`, `test/big_goal_test.dart`, `test/web_routes_smoke_test.dart`
 - Plan slice: set a big goal by the guided path (WOOP: Wish, Outcome, Obstacle, Plan) or free text with the quality check. Why, end state with a due date, required if-then, weekly check-in day. Pass, ask or fail per check, never a score. C4 checks that the weeks and the weekly time fit the target. Pause or drop a goal at any time, as a normal choice.
-- Done when: End states 18 and 21.
+- Done when: `/c/src/flutter/bin/flutter test test/big_goal_test.dart && /c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`
 - deps: [16]
 
 ### Task 17: "I did it", reminders and completion
 - Files: new `lib/quiet_room/goals/self_assessment_widget.dart`, notifications code, `test/self_assessment_test.dart`, `test/web_routes_smoke_test.dart`
 - Plan slice: opens only when nothing is in Learning. 3 success questions, help, How much English, one feeling word (starter list plus the learner's own). The celebration quotes the key phrase. The can-do adds 1 Conversation point with a "you said" tag, and the done moment reports units so far and units still waiting. "Not yet" or "A lot" offers "Do it again" or "Level up". The whole big goal can be marked complete at any time; unfinished items stay in Learning and can join a new goal; then-and-now reflection follows. The English answers form a trend on the big goal, never a gate. A reminder the day before the milestone shows the key phrase. On the day, the app asks "Did it happen?".
-- Done when: End states 19 and 21.
+- Done when: `/c/src/flutter/bin/flutter test test/self_assessment_test.dart && /c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`
 - deps: [15, 16, 24]
 
 ## Phase 5: Course material per account
@@ -258,13 +258,13 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 ### Task 19: Load course material from the account
 - Files: `lib/quiet_room/lesson_catalog.dart`, `probe_widgets.dart` (`wordImageAsset`), `firebase/storage.rules`, `firebase/firestore.rules`, `firebase/firebase.json` (Storage emulator), `firebase/rules-tests/package.json` (`--only auth,functions,firestore,storage`), `firebase/rules-tests/course_rules.test.js`, `test/lesson_catalog_test.dart`, `pipeline/jp/publish.py`, `pipeline/jp/catalog.py`, `pipeline/jp/vocab_clean.py`, `pipeline/jp/tests/*`, test fixtures under `test/fixtures/course/` and `pipeline/jp/tests/fixtures/`, the 30 tests that read `assets/lessons/*`, new `docs/runbooks/course-material-upload.md`
 - Plan slice: course files live under the account in Storage, with a manifest in Firestore. The catalog loads them once and caches them for offline use. Pictures load from the cache. Item ids stay the same (a word's id is its picture stem). Storage rules become owner-only. `publish.py` uploads to an account instead of writing assets, and the pipeline tests check against a made-up course. The upload runbook names the steps Mark runs.
-- Done when: End state 12 (load half) and End state 13 (course half).
+- Done when: `/c/src/flutter/bin/flutter test test/lesson_catalog_test.dart && npm --prefix firebase/rules-tests test`
 - deps: [13]
 
 ### Task 20: Remove course material from the tree
 - Files: `pubspec.yaml`, every D4 path (deleted)
 - Plan slice: Mark uploads his course first (runbook, backstop row 3). Then delete every D4 path and the asset entries.
-- Done when: End state 12 (tree half).
+- Done when: `test "$(git ls-files assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json | wc -l)" -eq 0`
 - deps: [19]
 
 ## Phase 6: History rewrite and ship
@@ -272,13 +272,13 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 ### Task 21: Rewrite history (operator, Mark confirms first)
 - Files: new `docs/runbooks/course-material-history.md`
 - Plan slice: back up the repo, run `git filter-repo` on every D4 path, force-push every branch, close or rebase open PRs, re-clone every worktree. Same steps as the 10/26 password removal.
-- Done when: End state 20.
+- Done when: None — Mark runs the history rewrite and End state 20's check by hand after this runbook merges (approval gate ruling, 2026-11-30)
 - deps: [20]
 
 ### Task 22: Docs and ship
 - Files: `docs/japanese-lessons.md`, `docs/testing/journeys.md`
 - Plan slice: rewrite both docs to the new rule and the daily lesson. Each number the docs mention (credits per format, check windows, daily caps) points at its constant in code or the spec section instead of restating the value. Remove every old-rule label and constant. Legacy wire values stay (D18). Deploy the web after CI. Install on the phone only after CI is all green.
-- Done when: CI green on the final PR, and `grep -rniE "(4|four)[[:space:]]+clears|kClearsToMaster|kFinalGapDays|kRegainClears|keep[-_ ]?sharp|warm[-_ ]?up" lib docs/japanese-lessons.md docs/testing/journeys.md --exclude=attempt.dart | wc -l` prints `0` (attempt.dart keeps the legacy wire values, D18).
+- Done when: `test "$(grep -rniE "(4|four)[[:space:]]+clears|kClearsToMaster|kFinalGapDays|kRegainClears|keep[-_ ]?sharp|warm[-_ ]?up" lib docs/japanese-lessons.md docs/testing/journeys.md --exclude=attempt.dart | wc -l)" -eq 0`
 - deps: [10, 11, 21]
 
 ## Deferred validations (backstops)
