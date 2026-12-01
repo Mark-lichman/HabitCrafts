@@ -299,65 +299,141 @@ regulation.
 
 ---
 
-## J13 — Daily Japanese review
+## J13 — Daily Japanese lesson
 
-**Actor:** signed-out learner on the phone · **Status:** UNVERIFIED
+**Actor:** signed-in learner on the phone or the web · **Status:** UNVERIFIED (rewritten 2026-11-30
+for `docs/plans/2026-11-30-learning-mastery-build.md`)
 
-**Preconditions:** no login. For the first-launch steps, a fresh install with an empty study
-record. For the return steps, a record with `kReturnModeDaysMissed` or more local days missed
-since its last session (that many days with no session between it and today,
-`plan_builder.dart`).
+**Preconditions:** course material loaded on the account. Studied lessons set (first launch
+default: words 2 to 30, grammar 26 to 31). A goal with open small goals.
 
-**Steps:** launch → on a first launch, the seed confirmation, shown in place of the home (it
-also has its own route, `/quietRoomSeedConfirm`): untick any lesson to skip it for now → Confirm
-→ the Japanese home → the Today card's Start → the Review session (`/quietRoomReview`): answer
-each item, with or without a hint → the soft stop at the target: Keep going or Stop → the end
-card → Done. On a later day: launch → the Today card with today's plan. After a break: launch →
-Welcome back, shown in place of the home (it also has its own route, `/quietRoomWelcomeBack`) →
-Start.
+**Steps:** launch → the Japanese home → the hero's Start → the lesson: teach cards, then practice,
+then surprise checks → the done card → back to the home.
 
 **Assertions:**
-1. A first launch shows the seed confirmation before the home, with the default lessons ticked
-   from `seed.dart`. Confirm seeds the ticked lessons and every level-0 item as due days, and
-   writes no attempt and no clear. An unticked lesson's items stay New, and every item is
-   unmastered afterwards.
-2. The Today card names each non-empty section with its count, in session order (Warm-up,
-   Repair, Due, Keep-sharp, New), with the minutes line and Start, or Resume after a relaunch the
-   same day that follows at least one answer.
-3. The session shows one item per screen under its section and position, and writes each answer
-   to the study record when it is given, so a relaunch mid-session resumes at the same item with
-   the budget carried on.
-4. A hinted answer shows as right with no credit and leaves the item's count unchanged.
-   `kHintedInARowReset` hinted answers in a row reset the count, as `mastery_rule.dart` states.
-   A wrong answer comes back later in the same session and is due again tomorrow.
-5. The soft stop appears once the running estimate reaches `kTargetSeconds`, and the session ends
-   before any item that would pass `kCeilingSeconds`, leaving the rest due tomorrow
-   (`plan_builder.dart`).
-6. The end card offers the stretch only when repairs and due items are done, the backlog before
-   the session was under the gate, no day was missed, and the ceiling leaves room. It offers
-   Catch up only when the day's plan was cut at its fill limit (the ceiling less the repair
-   slot), the session finished that plan or reached the ceiling, and the backlog left over is
-   still above the gate. Neither runs without a tap.
-7. The `kClearsToMaster`-th qualifying clear shows the Mastered card, and only when the whole
-   rule in `mastery_rule.dart` holds. A Mastered item keeps a due date.
-8. A launch after a break opens Welcome back with New paused. No item's schedule or mastery
-   state changes because of the break.
-9. The study record survives an app restart (SQLite on the phone). The Study record page shows
-   each item's state and next due day, and its counts match the session's.
+1. The hero shows one card count, then parts that add up to it: new (2 cards each), practice,
+   surprise checks. The home shows no session dots.
+2. New items come first. An item not on a studied lesson opens with a teach card (picture,
+   meaning, audio, Speak, and for a pattern its grammar point), then a pick of the same item.
+3. Practice follows: goal items from studied lessons, then taught goal items, plus up to 2
+   studied words that no goal uses, each labeled with its lesson.
+4. Surprise checks close the lesson. They look like any card with a small label. No check date
+   shows anywhere.
+5. A right answer without help earns one credit in its format, at most once a day. Hint, "Look
+   at lesson N" and reveal earn nothing and are not a miss. A wrong answer gets one more try.
+6. A say card that hears nothing, or hears what it cannot check, is unscored, never wrong.
+7. The done card shows the score and what the lesson moved on the goal.
+8. A launch after 2 or more missed days opens Welcome back with New paused.
 
-**Data:** the phone-local study record (`quiet_room_mastery/jp_store_sqlite.dart`), the lesson
-files `assets/lessons/jp_grammar.json` and `assets/lessons/jp_lessons.json`. No Firestore.
+**Data:** the JP event log (`jp_events`), the day plan (`jp_days`), course material on the
+account.
 
-**Covered in part by:** `test/plan_builder_test.dart`, `test/relaunch_test.dart`,
-`test/seed_test.dart`, `test/session_widget_test.dart`, `test/quiet_room_japanese_test.dart`,
-`test/welcome_back_test.dart`. Assertion 9 needs the phone (plan 2026-11-02, Deferred
-validations).
+**Covered by:** `test/daily_lesson_test.dart`, `test/session_widget_test.dart`,
+`test/probe_widgets_test.dart`, `test/quiet_room_japanese_test.dart`,
+`test/speech_service_test.dart`, `test/welcome_back_test.dart`.
+
+---
+
+## J14 — Extra practice
+
+**Actor:** signed-in learner · **Status:** UNVERIFIED
+
+**Preconditions:** today's daily lesson is done.
+
+**Steps:** the home → "Want more today?" → Extra practice → the cards → the done card → the home.
+
+**Assertions:**
+1. Extra practice appears only after the daily lesson and shows its card count.
+2. It has new and practice cards, never a surprise check.
+3. Each card trains a format the item has not earned today. Right answers earn credit.
+4. New items in extra practice count toward the day's cap of 8.
+5. The home shows how many extra sessions ran today and their score.
+
+**Covered by:** `test/daily_lesson_test.dart`, `test/quiet_room_japanese_test.dart`.
+
+---
+
+## J15 — Studied lessons on Sheets
+
+**Actor:** signed-in learner · **Status:** UNVERIFIED
+
+**Steps:** Sheets → a word list or grammar lesson → Studied toggle → the next lesson.
+
+**Assertions:**
+1. Every word list and grammar lesson shows a Studied toggle.
+2. A toggle says what it moved, for example "3 goal words move from new to practice".
+3. The next lesson treats items in an unmarked lesson as new, with a teach card first.
+4. Words and Grammar on the goal show Mastered and studied, out of everything on the sheets.
+   Marking a lesson changes studied, never Mastered.
+5. A change on one device shows on the other after sync. The later change wins.
+
+**Covered by:** `test/studied_test.dart`, `test/core_skills_test.dart`.
+
+---
+
+## J16 — Set a small goal
+
+**Actor:** signed-in learner with a big goal · **Status:** UNVERIFIED
+
+**Steps:** the goal → New small goal → pick a recommended goal or "Write my own" → edit → key
+phrase, success questions, end date, milestone, optional if-then → save → the tree.
+
+**Assertions:**
+1. At most 4 choices, each framed as something to gain.
+2. The tools list (words and grammar) shows before the can-do sentence.
+3. The key phrase, 3 yes or no success questions, end date and milestone date are required. The
+   if-then is one tap to skip.
+4. The pace line shows the math, and warns when open goals need more than the daily new limit.
+5. From "Have an exam?", the exam date becomes the end date.
+6. The new skill appears on the tree as growing, and its new items enter the next daily lesson.
+
+**Covered by:** `test/goal_setup_test.dart`, `test/goal_tree_test.dart`.
+
+---
+
+## J17 — "I did it"
+
+**Actor:** signed-in learner · **Status:** UNVERIFIED
+
+**Preconditions:** a small goal with nothing left in Learning.
+
+**Steps:** the milestone reminder or the ready card → "I did it" → success questions → help →
+How much English → one feeling word → the celebration → the tree.
+
+**Assertions:**
+1. "I did it" opens only when nothing in the small goal is in Learning. Items waiting for a
+   surprise check do not block it.
+2. Every answer takes one tap. "Not yet" and "A lot" never block completion.
+3. The celebration quotes the learner's key phrase.
+4. The English answer joins the trend on the big goal. It is never a pass mark.
+5. The tree counts one more skill done, and a skill gated on it opens.
+6. The day before the milestone, a reminder shows the key phrase. On the day, the app asks "Did
+   it happen?".
+
+**Covered by:** `test/self_assessment_test.dart`, `test/goal_tree_test.dart`.
+
+---
+
+## J18 — Course material offline
+
+**Actor:** signed-in learner on the phone · **Status:** UNVERIFIED
+
+**Steps:** first launch on a network → the course loads → airplane mode → close and reopen →
+Sheets and a lesson.
+
+**Assertions:**
+1. The course loads from the account, not from the app bundle.
+2. With no network, word lists, grammar lessons and pictures still show.
+3. Another account cannot read this account's course files.
+
+**Covered by:** `test/lesson_catalog_test.dart`, `firebase/rules-tests/course_rules.test.js`.
+Assertion 2 needs the phone (test plan section 6).
 
 ---
 
 ## Coverage summary
 
-Thirteen journeys. **Six are known broken** (J4, J5, J8, J10, J11, J12) and the remaining seven
+Eighteen journeys. J13 to J18 follow the Learning and Mastery build plan. **Six are known broken** (J4, J5, J8, J10, J11, J12) and the remaining seven
 are unverified. J6, J7, and J9 each contain individual assertions that already fail. J13 is the
 only journey with no Firestore data: its record stays on the phone.
 
