@@ -39,7 +39,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart'
-    show BackToPracticeBar;
+    show BackToPracticeBar, popOrGo;
 import '/components/pages/quiet_room_mastery/attempt.dart';
 import '/components/pages/quiet_room_mastery/fsrs.dart';
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -274,7 +274,7 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: t.ink, size: 22),
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () => popOrGo(context, '/'),
           tooltip: 'Back',
         ),
       ),
