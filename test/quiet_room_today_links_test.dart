@@ -88,7 +88,8 @@ void main() {
   testWidgets('the quiet links sit under the Daily lesson card',
       (tester) async {
     await pumpToday(tester);
-    final card = tester.getRect(find.text(DailyLessonCard.title));
+    // The whole card, not its title: a link inside the card under the title must fail.
+    final card = tester.getRect(find.byType(DailyLessonCard));
     final record =
         tester.getRect(find.widgetWithText(TextButton, 'Study record'));
     expect(record.top, greaterThan(card.bottom));
