@@ -227,6 +227,8 @@ LessonPage lessonPageOf(int lesson, TopicIndex index,
   var tries = 0, clear = 0;
   for (final a in attempts) {
     if (a.source != Source.sayIt || !points.contains(a.itemId)) continue;
+    // A later build's grade or template (D3) adds to no count (#259).
+    if (a.hasUnknownValue) continue;
     if (a.grade != Grade.unscored) tries++;
     if (a.grade == Grade.clear) clear++;
   }

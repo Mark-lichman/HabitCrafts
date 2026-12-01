@@ -237,6 +237,9 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
             state.status != MasteryStatus.mastered);
     rows.add(HistoryRow(attempt: a, counted: counted));
     state = next;
+    // A later build's grade, source or template (D3) shows in the history but adds to no
+    // count, as it moves no mastery state (#259).
+    if (a.hasUnknownValue) continue;
     if (a.source == Source.sayIt) {
       if (a.grade != Grade.unscored) tries++;
       if (a.grade == Grade.clear) sayClear++;
@@ -286,6 +289,8 @@ String gradeLabel(Grade g) => switch (g) {
       Grade.wrong => 'Missed',
       Grade.unscored => 'Not scored',
       Grade.self => 'Marked as got it',
+      // A grade a later build writes (plan 2026-11-30, D3): it changes nothing here.
+      Grade.unknown => 'Not scored',
     };
 
 /// Opens the item page over [itemId] from any list, and completes when it closes.
@@ -884,7 +889,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
           ],
         // Never shown: a saved wrong moves on or holds its probe (`_onAnswer`, ASK-9).
         Grade.wrong => [_title(t, 'Missed')],
-        Grade.unscored => [
+        // Never shown: this build never grades an answer unknown (D3).
+        Grade.unscored || Grade.unknown => [
             _title(t, 'Not counted'),
             _line(t, 'Nothing was scored.'),
           ],

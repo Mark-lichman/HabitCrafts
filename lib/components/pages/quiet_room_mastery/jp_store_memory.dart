@@ -208,6 +208,8 @@ class JpStoreMemory extends JpStore {
         case JpEventKind.discuss:
         case JpEventKind.speakScore:
         case JpEventKind.lastLesson:
+        // A later build's kind: kept as an opaque side event, unchanged (D3).
+        case JpEventKind.unknown:
           _events.add(e);
           _refresh(e);
       }

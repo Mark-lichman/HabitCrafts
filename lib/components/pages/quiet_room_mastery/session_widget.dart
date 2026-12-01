@@ -1047,7 +1047,8 @@ class _SessionWidgetState extends State<SessionWidget> {
           ],
         // Never shown: a saved wrong moves on or holds its probe (`_onAnswer`).
         Grade.wrong => [_title(t, 'Not quite')],
-        Grade.unscored => [
+        // Unknown is a later build's grade, never one this build gives (D3).
+        Grade.unscored || Grade.unknown => [
             _title(t, 'Not counted'),
             _line(t, 'It comes back later in this part.'),
           ],

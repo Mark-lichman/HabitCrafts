@@ -240,6 +240,34 @@ void main() {
       expect(page.sayItClear, 1);
     });
 
+    test(
+        'a Say-it answer with a later build\'s grade or template adds to no count (D3, #259)',
+        () {
+      final g = grammarOf(30).first;
+      final ex = g.probes.firstWhere((p) => p.template == kSayItTemplate);
+      Attempt unknown(String key, String value) {
+        final a = Attempt.fromJson({
+          ...answer(g, today - 1, Grade.clear, source: Source.sayIt, probe: ex)
+              .toJson(),
+          key: value,
+        });
+        expect(a.hasUnknownValue, isTrue);
+        expect(a.source, Source.sayIt);
+        return a;
+      }
+
+      final attempts = [
+        unknown('grade', 'futureGrade'),
+        unknown('template', 'futureTemplate'),
+        answer(g, today - 1, Grade.clear, source: Source.sayIt, probe: ex),
+      ];
+      final index =
+          TopicIndex(catalog: catalog, grammar: grammar, today: today);
+      final page = lessonPageOf(30, index, grammar, attempts);
+      expect(page.sayItTries, 1, reason: 'only the known answer counts');
+      expect(page.sayItClear, 1);
+    });
+
     test('a lesson with no grammar and no sheet is empty, never an error', () {
       final index =
           TopicIndex(catalog: catalog, grammar: grammar, today: today);

@@ -25,7 +25,8 @@
 // Early practice (PIN-14, ASK-2): a clear, hinted or self answer on an item that is not due
 // changes nothing; a wrong counts. A self answer (Got it over a check that could not score)
 // records the review with no credit and leaves the hinted row alone (ASK-3). Unscored changes
-// nothing. The Say-it track never counts.
+// nothing. The Say-it track never counts. An attempt with a grade, source or template a later
+// build writes (`Attempt.hasUnknownValue`, plan 2026-11-30, D3) changes nothing.
 //
 // The numbers are constants so they can change later: the log replays (D4).
 
@@ -330,6 +331,8 @@ MasteryState masteryAfter(
         'attempt for ${attempt.itemId} applied to ${state.itemId} (${item.id})');
   }
   final grade = attempt.grade;
+  // A grade, source or template a later build writes is no change (plan 2026-11-30, D3).
+  if (attempt.hasUnknownValue) return state;
   // Nothing scored, the Say-it track, and an early clear, hinted or self answer leave the
   // state as it was. Only an early wrong counts (PIN-14, operator ruling ASK-2).
   if (grade == Grade.unscored) return state;
@@ -416,6 +419,7 @@ MasteryState masteryAfter(
       return base.copyWith(clears: clears, hintStreak: 0);
 
     case Grade.unscored:
+    case Grade.unknown:
       return state;
   }
 }
