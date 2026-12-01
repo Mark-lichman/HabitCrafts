@@ -90,9 +90,49 @@ void main() {
       expect(g.status, GoalStatus.unknown);
       expect(g.toMap()['status'], 'archived');
     });
+
+    test('keeps an if-then read as a Map<Object?, Object?>', () {
+      final wire = _big().toMap()
+        ..['ifThen'] = <Object?, Object?>{
+          'cue': 'I feel too tired to study',
+          'action': 'do the daily lesson before dinner',
+        };
+      final g = BigGoal.fromMap(wire);
+      expect(g.ifThen.cue, 'I feel too tired to study');
+      expect(g.ifThen.action, 'do the daily lesson before dinner');
+      expect(g.toMap()['ifThen'], {
+        'cue': 'I feel too tired to study',
+        'action': 'do the daily lesson before dinner',
+      });
+    });
   });
 
   group('SmallGoal', () {
+    test('keeps an if-then and measures read as Map<Object?, Object?>', () {
+      final wire = _small().toMap()
+        ..['ifThen'] = <Object?, Object?>{
+          'cue': 'I see a sushi shop',
+          'action': 'say the key phrase'
+        }
+        ..['measures'] = <Object?>[
+          <Object?, Object?>{
+            'kind': 'realWorld',
+            'judge': 'tutor',
+            'description': 'Tutor agrees'
+          },
+          'not a map',
+        ];
+      final s = SmallGoal.fromMap(wire);
+      expect(s.ifThen?.cue, 'I see a sushi shop');
+      expect(s.ifThen?.action, 'say the key phrase');
+      expect(s.measures.map((m) => (m.kind, m.judge, m.description)), [
+        (MeasureKind.realWorld, MeasureJudge.tutor, 'Tutor agrees'),
+      ]);
+      expect(s.toMap()['measures'], [
+        {'kind': 'realWorld', 'judge': 'tutor', 'description': 'Tutor agrees'},
+      ]);
+    });
+
     test(
         'holds can-do, items, gate, roots, dates, key phrase, 3 success questions',
         () {
@@ -358,6 +398,19 @@ void main() {
       expect(pts.map((p) => p.unit), isNot(contains('w:ramen')));
       expect(waitingUnits(_big(), [s], masteredOn: const {'w:sushi': 320}),
           ['w:ramen', 'g:ga-suki']);
+    });
+
+    test(
+        'an item Mastered before the goal began is neither waiting nor counted',
+        () {
+      final big = _big(startDay: 300);
+      final s = _small();
+      const masteredOn = {'w:sushi': 299};
+      expect(waitingUnits(big, [s], masteredOn: masteredOn),
+          isNot(contains('w:sushi')));
+      expect(waitingUnits(big, [s], masteredOn: masteredOn),
+          ['w:ramen', 'g:ga-suki']);
+      expect(pointsForGoal(big, [s], masteredOn: masteredOn), isEmpty);
     });
 
     test('points never count a small goal of another big goal', () {
