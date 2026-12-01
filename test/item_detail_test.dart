@@ -193,6 +193,47 @@ void main() {
     });
 
     test(
+        'an attempt with a later build\'s grade, source or template adds to no count '
+        '(D3, #259)', () {
+      final g = grammarWithSayIt();
+      final scored = g.scoredProbes.toList();
+      final sayIt = g.probes.firstWhere((p) => p.template == kSayItTemplate);
+      Attempt unknown(Attempt a, String key, String value) {
+        final u = Attempt.fromJson({...a.toJson(), key: value});
+        expect(u.hasUnknownValue, isTrue);
+        return u;
+      }
+
+      final rows = [
+        // Say-it answers: an unknown grade and an unknown template.
+        unknown(
+            answer(g, today - 6, Grade.clear,
+                probe: sayIt, source: Source.sayIt),
+            'grade',
+            'futureGrade'),
+        unknown(
+            answer(g, today - 5, Grade.clear,
+                probe: sayIt, source: Source.sayIt),
+            'template',
+            'futureTemplate'),
+        // Scored-probe clears: an unknown source and an unknown template.
+        unknown(answer(g, today - 4, Grade.clear, probe: scored[0]), 'source',
+            'futureSource'),
+        unknown(answer(g, today - 3, Grade.clear, probe: scored[1]), 'template',
+            'futureTemplate'),
+      ];
+      final d = itemDetailOf(g, rows);
+      expect(d.sayItTries, 0);
+      expect(d.sayItClear, 0);
+      expect(d.seenClear, isEmpty);
+      expect(d.state.status, MasteryStatus.neu);
+      expect(d.history, hasLength(4),
+          reason: 'each still shows in the history');
+      expect(
+          [for (final r in d.history) r.counted], [false, false, false, false]);
+    });
+
+    test(
         'marks each answer counted or not, newest first: a hinted, an early clear and a '
         'second clear on one day never count (PIN-3, PIN-14)', () {
       final word = firstOf(ItemKind.word);

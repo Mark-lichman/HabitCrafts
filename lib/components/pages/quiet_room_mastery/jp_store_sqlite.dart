@@ -164,7 +164,8 @@ Future<void> _createV3Events(Database db) async {
   }
 }
 
-/// Writes one side event row; a legacy event's device id is written empty.
+/// Writes one side event row; a legacy event's device id is written empty. The kind column
+/// holds the raw name, so an unknown kind reads back as it came (D3).
 Future<void> _insertEvent(DatabaseExecutor db, JpEvent e,
         {required bool pushed}) =>
     db.insert('events', {
@@ -172,7 +173,7 @@ Future<void> _insertEvent(DatabaseExecutor db, JpEvent e,
       'deviceId': e.deviceId ?? '',
       'atUs': e.atUtc.microsecondsSinceEpoch,
       'atUtc': e.atUtc.toIso8601String(),
-      'kind': e.kind.wire,
+      'kind': e.wire,
       'subject': e.subject,
       'body': jsonEncode(e.body),
       'pushed': pushed ? 1 : 0,
@@ -186,6 +187,7 @@ JpEvent _eventOf(Map<String, Object?> r) => JpEvent(
       },
       atUtc: DateTime.parse(r['atUtc'] as String),
       kind: JpEventKind.fromWire(r['kind']),
+      wire: r['kind'] as String,
       body: jsonDecode(r['body'] as String) as Map<String, dynamic>,
     );
 
@@ -725,13 +727,18 @@ class JpStoreSqlite extends JpStore {
       ]..sort(compareEvents);
 
   /// One `WHERE kind = ?` query, on the `events (kind, subject)` index: no other kind's row is
-  /// read or decoded (#204).
+  /// read or decoded (#204). [JpEventKind.unknown] reads every row whose kind this build does
+  /// not know.
   @override
-  Future<List<JpEvent>> eventsOfKind(JpEventKind kind) async => [
-        for (final r in await _db
-            .query('events', where: 'kind = ?', whereArgs: [kind.wire]))
-          _eventOf(r)
-      ]..sort(compareEvents);
+  Future<List<JpEvent>> eventsOfKind(JpEventKind kind) async {
+    final known = [for (final k in JpEventKind.known) k.wire];
+    final rows = kind == JpEventKind.unknown
+        ? await _db.query('events',
+            where: 'kind NOT IN (${List.filled(known.length, '?').join(', ')})',
+            whereArgs: known)
+        : await _db.query('events', where: 'kind = ?', whereArgs: [kind.wire]);
+    return [for (final r in rows) _eventOf(r)]..sort(compareEvents);
+  }
 
   @override
   Future<void> writeSideEvent(JpEvent event) => _db.transaction((txn) async {
@@ -788,6 +795,8 @@ class JpStoreSqlite extends JpStore {
             case JpEventKind.discuss:
             case JpEventKind.speakScore:
             case JpEventKind.lastLesson:
+            // A later build's kind: kept as an opaque side event, unchanged (D3).
+            case JpEventKind.unknown:
               await _insertEvent(txn, e, pushed: true);
               await _refresh(txn, e);
           }

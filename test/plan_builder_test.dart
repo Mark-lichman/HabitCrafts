@@ -286,6 +286,45 @@ void main() {
       expectNoNew(p);
     });
 
+    test(
+        'a wrong with a later build\'s grade, source or template is never a repair (D3, #259)',
+        () async {
+      final store = JpStoreMemory();
+      final words = wordsOf(5);
+      // words[1] has no seed and no state: its repair alone keeps it out of New.
+      await seedEverything(store, tuesday, except: {words[1].id});
+      // A later build's wrong yesterday on three seeded words: none is due today.
+      for (final (i, key, value) in [
+        (0, 'template', 'futureTemplate'),
+        (3, 'source', 'futureSource'),
+        (4, 'grade', 'futureGrade'),
+      ]) {
+        final a = Attempt.fromJson(
+            {...wrongOn(words[i], tuesday - 1).toJson(), key: value});
+        expect(a.hasUnknownValue, isTrue);
+        await store.appendAttempt(a);
+      }
+      // The same kind of miss on a word due today: a Due entry, not a repair.
+      await store.appendAttempt(Attempt.fromJson({
+        ...wrongOn(words[2], tuesday - 1).toJson(),
+        'template': 'futureTemplate'
+      }));
+      await due(store, words[2], tuesday, 0.5);
+      // A known wrong yesterday: the one repair.
+      await store.appendAttempt(wrongOn(words[1], tuesday - 1));
+
+      final p = await plan(store, tuesday);
+      expect([for (final e in p.section(PlanSection.repair)) e.itemId],
+          [words[1].id]);
+      expect([for (final e in p.section(PlanSection.due)) e.itemId],
+          [words[2].id]);
+      for (final i in [0, 3, 4]) {
+        expect(p.entries.where((e) => e.itemId == words[i].id), isEmpty,
+            reason: 'an unknown value moves no schedule');
+      }
+      expectNoNew(p);
+    });
+
     test('a store row whose id left the catalog is skipped on every arm',
         () async {
       // A row outlives its catalog id when a lesson file drops or renames an
