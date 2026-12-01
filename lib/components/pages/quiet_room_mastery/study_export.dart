@@ -151,9 +151,12 @@ String encodeStudyExport(StudyLog log, {required DateTime exportedAt}) {
       'discuss': discuss.length,
       'events': plain.length,
     }),
-    for (final s in log.seeds) jsonEncode({'type': 'seed', ...s.toJson()}),
+    // The line type is written last, so a body field named `type` never overwrites it. The
+    // key keeps its first place in the line, so an older export's lines keep their bytes.
+    for (final s in log.seeds)
+      jsonEncode({'type': 'seed', ...s.toJson()}..['type'] = 'seed'),
     for (final a in log.attempts)
-      jsonEncode({'type': 'attempt', ...a.toJson()}),
+      jsonEncode({'type': 'attempt', ...a.toJson()}..['type'] = 'attempt'),
     for (final n in notes) jsonEncode(n),
     for (final d in discuss) jsonEncode(d),
     for (final p in plain) jsonEncode(p),

@@ -200,5 +200,30 @@ void main() {
       expect(back.attempts[1].hasUnknownValue, isFalse);
       expect(encodeStudyExport(back, exportedAt: at(10)), text);
     });
+
+    test(
+        'an attempt whose unknown fields hold a type field still exports and '
+        'imports as an attempt line', () {
+      final attempt = answer(2, raw: {'type': 'later', 'futureField': 'kept'});
+      expect(attempt.extra['type'], 'later',
+          reason: 'the attempt carries a body field named type');
+      final text =
+          encodeStudyExport(StudyLog(attempts: [attempt]), exportedAt: at(10));
+      final lines = linesOf(text).skip(1).toList();
+      expect(lines.single['type'], 'attempt',
+          reason: 'the line type wins over the body field');
+      expect(lines.single['futureField'], 'kept');
+      expect(const LineSplitter().convert(text)[1],
+          startsWith('{"type":"attempt",'),
+          reason: 'the line type keeps its first place in the line');
+      final back = decodeStudyExport(text);
+      expect(back.attempts.length, 1, reason: 'import keeps the attempt line');
+      final read = back.attempts.single;
+      expect(read.itemId, attempt.itemId);
+      expect(read.eventId, attempt.eventId);
+      expect(read.extra, {'futureField': 'kept'},
+          reason: 'the line type never joins the attempt');
+      expect(encodeStudyExport(back, exportedAt: at(10)), text);
+    });
   });
 }
