@@ -173,6 +173,16 @@ Future<void> addOldSpeakScore(SpeakAttempt a) async {
       ]));
 }
 
+/// An event of a kind a later build writes, named [wire], from another device (D3).
+JpEvent unknownEvent(String wire, DateTime atUtc, Map<String, dynamic> body) =>
+    JpEvent.fromFirestore({
+      'eventId': newEventId(),
+      'deviceId': 'phone-next',
+      'atUtc': atUtc.toIso8601String(),
+      'kind': wire,
+      'body': body,
+    });
+
 typedef Opener = Future<JpStore> Function();
 
 final Map<String, Opener> implementations = {
@@ -658,14 +668,11 @@ void main() {
           good.replaceFirst('"version":$kStudyExportVersion',
                   '"version":${kStudyExportVersion + 1}'):
               'version ${kStudyExportVersion + 1} is not readable',
-          '$good{"type":"mystery"}\n': 'unknown type',
           '$good{"type":"seed","itemId":"x","dueDay":1,"atUtc":"2026-01-01T00:00:00.000Z"}\n':
               'line counts disagree',
           '${good}not json\n': 'line 2 is not a JSON object',
           oneAttempt: 'line 2: FormatException: rating 9 is outside 1 to 4',
           // A blank line is skipped and still counted: the named line is the file's own.
-          '$good\n{"type":"mystery"}\n':
-              'line 3: FormatException: unknown type',
           '$good\n\nnot json\n': 'line 4 is not a JSON object',
           '\n{"format":"other","version":1}\n': 'line 2 is not the header',
         };
@@ -684,6 +691,118 @@ void main() {
             {'keep': DiscussMark(itemId: 'keep', note: 'mark', atUtc: at(0))});
         expect(await store.srs(g.id), kept.srs);
         expect(await store.mastery(g.id), kept.mastery);
+      });
+
+      test('an unknown event kind is kept as an opaque side event (D3)',
+          () async {
+        final g = firstOf(ItemKind.grammar);
+        await store.recordAnswer(answer(g, 1, Grade.clear),
+            item: g, scheduler: scheduler);
+        await store.setNote(g.id, 'mine');
+        await store.markPushed(
+            [for (final e in await store.unpushedEvents()) e.eventId]);
+        final before = await store.rebuild(catalog.byId, scheduler);
+        final unknown = unknownEvent('studied', at(2), {
+          'itemId': g.id,
+          'note': 'not a note',
+          'deep': {
+            'n': [1, 2]
+          }
+        });
+        // Its body names an item, as a note does: it must still move no note.
+        expect(await store.appendRemoteEvents([unknown, unknown]), [unknown]);
+        expect(await store.appendRemoteEvents([unknown]), isEmpty,
+            reason: 'appended once, by id');
+        expect(await store.unpushedEvents(), isEmpty,
+            reason: 'a remote event is already on the server');
+        expect(await store.notes(), {g.id: 'mine'});
+        final held = (await store.sideEvents())
+            .singleWhere((e) => e.eventId == unknown.eventId);
+        expect(held.kind, JpEventKind.unknown);
+        expect(held.wire, 'studied');
+        expect(held.toFirestore(), unknown.toFirestore(),
+            reason: 'kept unchanged');
+        expect([
+          for (final e in await store.eventsOfKind(JpEventKind.unknown))
+            e.eventId
+        ], [
+          unknown.eventId
+        ]);
+        expect(await store.eventsOfKind(JpEventKind.note), hasLength(1));
+        expect((await store.allEvents()).map((e) => e.wire),
+            containsAll(['attempt', 'note', 'studied']));
+        // The replay skips it.
+        final after = await store.rebuild(catalog.byId, scheduler);
+        expect(after.srs, before.srs);
+        expect(after.mastery, before.mastery);
+        // The export writes it back under its raw name; an import into any store keeps it.
+        final text = await exportStudy(store, exportedAt: at(10));
+        final line = const LineSplitter()
+            .convert(text)
+            .map((l) => jsonDecode(l) as Map<String, dynamic>)
+            .singleWhere((j) => j['type'] == 'studied');
+        expect(line['eventId'], unknown.eventId);
+        expect(line['body'], unknown.body);
+        for (final open in implementations.values) {
+          final other = await open();
+          try {
+            await importStudy(other, text,
+                lookup: catalog.byId, scheduler: scheduler);
+            final back = (await other.sideEvents())
+                .singleWhere((e) => e.eventId == unknown.eventId);
+            expect(back.toFirestore(), unknown.toFirestore());
+            expect(await exportStudy(other, exportedAt: at(10)), text);
+            // Imported from a file, it uploads under its raw name.
+            final up = (await other.unpushedEvents())
+                .singleWhere((e) => e.eventId == unknown.eventId);
+            expect(up.toFirestore()['kind'], 'studied');
+          } finally {
+            await other.close();
+          }
+        }
+      });
+
+      test(
+          'an attempt with an unknown grade, source or template is kept and moves nothing (D3)',
+          () async {
+        final g = firstOf(ItemKind.grammar);
+        await store.recordAnswer(answer(g, 1, Grade.clear),
+            item: g, scheduler: scheduler);
+        final before = await store.rebuild(catalog.byId, scheduler);
+        JpEvent remote(String key, String value, int day) =>
+            attemptEvent(Attempt.fromJson({
+              ...answer(g, day, Grade.wrong).toJson(),
+              key: value,
+            }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
+        final sent = [
+          remote('grade', 'checkWrong', 3),
+          remote('source', 'surpriseCheck', 4),
+          remote('template', 'hear', 5),
+        ];
+        expect(await store.appendRemoteEvents(sent), sent);
+        final after = await store.rebuild(catalog.byId, scheduler);
+        expect(after.srs, before.srs, reason: 'no schedule move');
+        expect(after.mastery, before.mastery, reason: 'no mastery move');
+        final kept = await store.attempts();
+        expect(kept, hasLength(4));
+        expect([for (final a in kept.skip(1)) a.hasUnknownValue],
+            [true, true, true]);
+        // Each comes back out with its raw value, as it went in.
+        final out = {
+          for (final e in await store.allEvents())
+            if (e.kind == JpEventKind.attempt) e.eventId: e.toFirestore()
+        };
+        for (final e in sent) {
+          expect(out[e.eventId], e.toFirestore());
+        }
+        final text = await exportStudy(store, exportedAt: at(10));
+        for (final raw in ['"checkWrong"', '"surpriseCheck"', '"hear"']) {
+          expect(text, contains(raw));
+        }
+        // An answer recorded live on top of them still lands as before.
+        final live = await store.recordAnswer(answer(g, 6, Grade.wrong),
+            item: g, scheduler: scheduler);
+        expect(live.srs, isNotNull);
       });
 
       // The oracle is the held row itself, read back from the store: the import must name its
@@ -1402,6 +1521,26 @@ void main() {
     expect(sayItGrade(spoke(Judgement.unverified)), Grade.unscored);
   });
 
+  test('the web store keeps unknown events and values across a reload (D3)',
+      () async {
+    final storage = MemoryJpWebStorage();
+    final g = firstOf(ItemKind.grammar);
+    final unknown = unknownEvent('studied', at(2), {'lesson': 31});
+    final attempt = attemptEvent(Attempt.fromJson({
+      ...answer(g, 3, Grade.clear).toJson(),
+      'grade': 'checkRight',
+      'source': 'surpriseCheck',
+    }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
+    var store = await JpStoreWeb.open(storage: storage);
+    await store.appendRemoteEvents([unknown, attempt]);
+    final sent = [for (final e in await store.allEvents()) e.toFirestore()];
+    await store.close();
+    store = await JpStoreWeb.open(storage: storage);
+    expect([for (final e in await store.allEvents()) e.toFirestore()], sent);
+    expect(sent, containsAll([unknown.toFirestore(), attempt.toFirestore()]));
+    await store.close();
+  });
+
   group('JpStoreSqlite', () {
     test('an answer that fails inside its transaction writes nothing',
         () async {
@@ -1497,6 +1636,39 @@ void main() {
         } on FileSystemException {
           // Windows can hold the file a moment after close.
         }
+      }
+    });
+
+    test('unknown events and values survive a reopen of the file (D3)',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('jp_store_test');
+      final path = '${dir.path}/jp_study.db';
+      try {
+        final g = firstOf(ItemKind.grammar);
+        final unknown = unknownEvent('studied', at(2), {'lesson': 31});
+        final attempt = attemptEvent(Attempt.fromJson({
+          ...answer(g, 3, Grade.clear).toJson(),
+          'grade': 'checkRight',
+          'source': 'surpriseCheck',
+          'template': 'hear',
+        }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
+        var store =
+            await JpStoreSqlite.open(factory: databaseFactoryFfi, path: path);
+        await store.appendRemoteEvents([unknown, attempt]);
+        final sent = {
+          for (final e in await store.allEvents()) e.eventId: e.toFirestore()
+        };
+        await store.close();
+        store =
+            await JpStoreSqlite.open(factory: databaseFactoryFfi, path: path);
+        expect({
+          for (final e in await store.allEvents()) e.eventId: e.toFirestore()
+        }, sent);
+        expect(sent[unknown.eventId], unknown.toFirestore());
+        expect(sent[attempt.eventId], attempt.toFirestore());
+        await store.close();
+      } finally {
+        await dir.delete(recursive: true);
       }
     });
 

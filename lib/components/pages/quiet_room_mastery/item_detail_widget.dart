@@ -286,6 +286,8 @@ String gradeLabel(Grade g) => switch (g) {
       Grade.wrong => 'Missed',
       Grade.unscored => 'Not scored',
       Grade.self => 'Marked as got it',
+      // A grade a later build writes (plan 2026-11-30, D3): it changes nothing here.
+      Grade.unknown => 'Not scored',
     };
 
 /// Opens the item page over [itemId] from any list, and completes when it closes.
@@ -884,7 +886,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
           ],
         // Never shown: a saved wrong moves on or holds its probe (`_onAnswer`, ASK-9).
         Grade.wrong => [_title(t, 'Missed')],
-        Grade.unscored => [
+        // Never shown: this build never grades an answer unknown (D3).
+        Grade.unscored || Grade.unknown => [
             _title(t, 'Not counted'),
             _line(t, 'Nothing was scored.'),
           ],

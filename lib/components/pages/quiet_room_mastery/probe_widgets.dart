@@ -234,7 +234,8 @@ String _verdictText(Grade g) => switch (g) {
       Grade.clear => 'Clear.',
       Grade.hinted => 'Right with help. No credit this time.',
       Grade.wrong => 'Not quite.',
-      Grade.unscored => 'Not counted.',
+      // Never graded on this build: unknown is a later build's grade (D3).
+      Grade.unscored || Grade.unknown => 'Not counted.',
       Grade.self => 'Marked as got it. No credit this time.',
     };
 

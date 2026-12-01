@@ -14,7 +14,11 @@
 // line with its `eventId`, `deviceId` and `atUtc`. A legacy event (a row from before event ids)
 // has no device id, so its line has no `deviceId`. A note line with `"note": null` clears the
 // note; a discuss line with `"cleared": true` clears the mark. The header counts lines, and
-// `events` counts the say-it score and last-lesson lines.
+// `events` counts the say-it score and last-lesson lines and the unknown event lines.
+// An event of a kind a later build writes (plan 2026-11-30, Task 1, D3) is exported as one more
+// event line under its raw kind name, after the last-lesson lines' kinds in event order. Import
+// keeps a line of a type it does not know as that unknown event when it has an event's shape,
+// and skips it otherwise: it never refuses the file for an unknown line type.
 // Version 2 (the Discuss marks) and version 1 (before them, no `discuss` count and no discuss
 // lines) carry no event ids; this build still reads both, and the store gives each event an id
 // when it imports them (End state 8 of plan 2026-11-02). An older build refuses version 3.
@@ -54,10 +58,12 @@ const String kStudyExportFormat = 'habitcrafts.jp.study';
 /// Version 2 added the Discuss marks; version 3 the event ids and event times.
 const int kStudyExportVersion = 3;
 
-/// The side event kinds written as their own line types after the Discuss lines.
+/// The side event kinds written as their own line types after the Discuss lines. An unknown
+/// kind is written the same way, under its raw name (D3).
 const Set<JpEventKind> _plainEventKinds = {
   JpEventKind.speakScore,
   JpEventKind.lastLesson,
+  JpEventKind.unknown,
 };
 
 /// One line per note or Discuss change in [log], by item id and then event order. An item
@@ -125,7 +131,7 @@ String encodeStudyExport(StudyLog log, {required DateTime exportedAt}) {
     for (final e in [...log.events]..sort(compareEvents))
       if (_plainEventKinds.contains(e.kind))
         {
-          'type': e.kind.wire,
+          'type': e.wire,
           'eventId': e.eventId,
           if (e.deviceId != null) 'deviceId': e.deviceId,
           'atUtc': e.atUtc.toIso8601String(),
@@ -153,24 +159,39 @@ String encodeStudyExport(StudyLog log, {required DateTime exportedAt}) {
   return '${lines.join('\n')}\n';
 }
 
-/// The event a v3 change or event line carries. [body] is the event's body.
+/// The event a v3 change or event line carries, of kind [wire]. [body] is the event's body.
 JpEvent _lineEvent(
-        Map<String, dynamic> j, JpEventKind kind, Map<String, dynamic> body) =>
+        Map<String, dynamic> j, String wire, Map<String, dynamic> body) =>
     JpEvent.fromFirestore({
       'eventId': j['eventId'],
       'deviceId': j['deviceId'],
       'atUtc': j['atUtc'],
-      'kind': kind.wire,
+      'kind': wire,
       'body': body,
     });
 
+/// The event an unknown line type carries, when the line has an event's shape: a string type,
+/// an event id, a time and a map body. Null for any other line (D3).
+JpEvent? _unknownLineEvent(Map<String, dynamic> j) {
+  final type = j['type'], body = j['body'];
+  if (type is! String || type.isEmpty || body is! Map) return null;
+  try {
+    return _lineEvent(j, type, Map<String, dynamic>.from(body));
+  } on FormatException {
+    // quiet: a line of a later build's type that is not an event is skipped, never refused.
+    return null;
+  }
+}
+
 /// Reads an export written by [encodeStudyExport]. Throws a [FormatException] naming the line
-/// for a missing or foreign header, a newer version, an unknown line type, an unreadable line,
-/// an attempt whose rating no [SrsRating] has, or counts that disagree with the header. A
-/// header with no `discuss` count (version 1) counts no Discuss line, and one with no `events`
-/// count (versions 1 and 2) counts no event line. A note or discuss line with an `eventId` is a
-/// change event; one without is the item's note or mark from before event ids. A blank line is
-/// skipped and still counted, so the named line is the file's own.
+/// for a missing or foreign header, a newer version, an unreadable line, an attempt whose
+/// rating no [SrsRating] has, or counts that disagree with the header. A header with no
+/// `discuss` count (version 1) counts no Discuss line, and one with no `events` count
+/// (versions 1 and 2) counts no event line. A note or discuss line with an `eventId` is a
+/// change event; one without is the item's note or mark from before event ids. A line type
+/// this build does not know never throws (D3): a line with an event's shape is kept as an
+/// unknown event under its raw type and counted with the event lines, and any other is
+/// skipped. A blank line is skipped and still counted, so the named line is the file's own.
 StudyLog decodeStudyExport(String text) {
   final all = const LineSplitter().convert(text);
   final lines = <({int no, String text})>[
@@ -220,7 +241,7 @@ StudyLog decodeStudyExport(String text) {
           noteLines++;
           final itemId = j['itemId'] as String;
           if (j.containsKey('eventId')) {
-            events.add(_lineEvent(j, JpEventKind.note,
+            events.add(_lineEvent(j, JpEventKind.note.wire,
                 {'itemId': itemId, 'note': j['note'] as String?}));
           } else {
             notes[itemId] = j['note'] as String;
@@ -228,7 +249,7 @@ StudyLog decodeStudyExport(String text) {
         case 'discuss':
           discussLines++;
           if (j.containsKey('eventId')) {
-            events.add(_lineEvent(j, JpEventKind.discuss, {
+            events.add(_lineEvent(j, JpEventKind.discuss.wire, {
               'itemId': j['itemId'] as String,
               if (j['note'] != null) 'note': j['note'] as String,
               if (j['cleared'] == true) 'cleared': true,
@@ -242,10 +263,15 @@ StudyLog decodeStudyExport(String text) {
           eventLines++;
           final body = j['body'];
           if (body is! Map) throw const FormatException('no body');
-          events.add(_lineEvent(j, JpEventKind.fromWire(j['type']),
-              Map<String, dynamic>.from(body)));
+          events.add(_lineEvent(
+              j, j['type'] as String, Map<String, dynamic>.from(body)));
         default:
-          throw FormatException('unknown type ${j['type']}');
+          // A later build's line type (D3): kept when it is an event, else skipped.
+          final unknown = _unknownLineEvent(j);
+          if (unknown != null) {
+            eventLines++;
+            events.add(unknown);
+          }
       }
     } catch (e) {
       throw FormatException('study export: line ${lines[i].no}: $e');

@@ -1,0 +1,178 @@
+// The export file and unknown values (plan 2026-11-30, Task 1, D3, End state 1).
+//
+// A record that holds an event of a kind a later build writes, or an attempt with a grade,
+// source or template a later build writes, exports it under its raw name and reads it back
+// unchanged. A line type this build does not know never refuses the file: a line with an
+// event's shape is kept as that unknown event, and any other line is skipped. The store-level
+// round trips (every store, a reopen) are in test/jp_store_test.dart.
+
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart';
+
+final t0 = DateTime.utc(2026, 3, 2, 12);
+DateTime at(int day, [int minute = 0]) =>
+    t0.add(Duration(days: day, minutes: minute));
+
+Attempt answer(int day, {Map<String, dynamic> raw = const {}}) =>
+    Attempt.fromJson({
+      ...Attempt(
+        itemId: 'mari.L31.3',
+        probeId: 'p0',
+        template: 'choose',
+        production: false,
+        selfGraded: false,
+        atUtc: at(day),
+        localDay: day,
+        grade: Grade.clear,
+        rating: fsrsRatingFor(Grade.clear),
+        wasDue: true,
+        source: Source.review,
+        sessionId: 's$day',
+      ).toJson(),
+      ...raw,
+      'eventId': 'attempt-$day',
+      'deviceId': 'phone-next',
+    });
+
+JpEvent unknownEvent(
+        String wire, String id, DateTime atUtc, Map<String, dynamic> body) =>
+    JpEvent.fromFirestore({
+      'eventId': id,
+      'deviceId': 'phone-next',
+      'atUtc': atUtc.toIso8601String(),
+      'kind': wire,
+      'body': body,
+    });
+
+List<Map<String, dynamic>> linesOf(String text) => [
+      for (final l in const LineSplitter().convert(text))
+        jsonDecode(l) as Map<String, dynamic>
+    ];
+
+void main() {
+  group('unknown event kinds in the export (D3)', () {
+    final studied = unknownEvent('studied', 'e-studied', at(1),
+        {'lessonKind': 'words', 'lesson': 31, 'on': true});
+    final goal = unknownEvent('goal', 'e-goal', at(2), {
+      'name': 'Order at a restaurant',
+      'items': ['a', 'b'],
+      'deep': {'n': 1}
+    });
+    final last = JpEvent(
+        eventId: 'e-last',
+        deviceId: 'web',
+        atUtc: at(3),
+        kind: JpEventKind.lastLesson,
+        body: {'lessonId': 'L26'});
+    final log = StudyLog.resolved(events: [goal, last, studied]);
+
+    test('an unknown event is written as an event line under its raw name', () {
+      final lines = linesOf(encodeStudyExport(log, exportedAt: at(10)));
+      expect(lines.first['events'], 3, reason: 'counted with the event lines');
+      final events = lines.skip(1).toList();
+      expect([
+        for (final j in events) j['type']
+      ], [
+        'studied',
+        'goal',
+        'last_lesson'
+      ], reason: 'event order');
+      expect(events.first, {
+        'type': 'studied',
+        'eventId': 'e-studied',
+        'deviceId': 'phone-next',
+        'atUtc': at(1).toIso8601String(),
+        'body': {'lessonKind': 'words', 'lesson': 31, 'on': true},
+      });
+    });
+
+    test(
+        'it reads back as the same unknown event, and re-exports byte for byte',
+        () {
+      final text = encodeStudyExport(log, exportedAt: at(10));
+      final back = decodeStudyExport(text);
+      expect(back.events.length, 3);
+      for (final e in [studied, goal]) {
+        final got = back.events.singleWhere((x) => x.eventId == e.eventId);
+        expect(got.kind, JpEventKind.unknown);
+        expect(got.wire, e.wire);
+        expect(got.sameContent(e), isTrue);
+      }
+      expect(back.notes, isEmpty, reason: 'an unknown event moves no note');
+      expect(back.discuss, isEmpty);
+      expect(encodeStudyExport(back, exportedAt: at(10)), text);
+    });
+
+    test('a line type with no event shape is skipped, never refused', () {
+      final good = encodeStudyExport(log, exportedAt: at(10));
+      for (final extra in [
+        '{"type":"mystery"}',
+        '{"type":"mystery","body":{"a":1}}',
+        '{"type":"mystery","eventId":"x","atUtc":"later","body":{}}',
+        '{"type":7,"eventId":"x","atUtc":"2026-01-01T00:00:00.000Z","body":{}}',
+        '{"noType":true}',
+      ]) {
+        final back = decodeStudyExport('$good$extra\n');
+        expect(back.events.length, 3, reason: extra);
+      }
+    });
+
+    test('an event-shaped line of an unknown type from another file is kept',
+        () {
+      final header = jsonEncode({
+        'format': kStudyExportFormat,
+        'version': kStudyExportVersion,
+        'exportedAtUtc': at(10).toIso8601String(),
+        'attempts': 0,
+        'seeds': 0,
+        'notes': 0,
+        'discuss': 0,
+        'events': 1,
+      });
+      final line = jsonEncode({
+        'type': 'surprise_check',
+        'eventId': 'e-check',
+        'atUtc': at(4).toIso8601String(),
+        'body': {'itemId': 'x', 'day': 9},
+      });
+      final back = decodeStudyExport('$header\n$line\n');
+      final e = back.events.single;
+      expect([e.kind, e.wire, e.eventId, e.deviceId],
+          [JpEventKind.unknown, 'surprise_check', 'e-check', null]);
+      expect(e.body, {'itemId': 'x', 'day': 9});
+    });
+  });
+
+  group('unknown grade, source and template values in the export (D3)', () {
+    test('an attempt line keeps its raw values through export and import', () {
+      final attempts = [
+        answer(1),
+        answer(2, raw: {'grade': 'checkRight'}),
+        answer(3, raw: {'source': 'surpriseCheck'}),
+        answer(4, raw: {'template': 'hear'}),
+      ];
+      final text =
+          encodeStudyExport(StudyLog(attempts: attempts), exportedAt: at(10));
+      final lines = linesOf(text).skip(1).toList();
+      expect([for (final j in lines) j['grade']],
+          ['clear', 'checkRight', 'clear', 'clear']);
+      expect([for (final j in lines) j['source']],
+          ['review', 'review', 'surpriseCheck', 'review']);
+      expect([for (final j in lines) j['template']],
+          ['choose', 'choose', 'choose', 'hear']);
+      final back = decodeStudyExport(text);
+      expect(back.attempts, attempts);
+      expect([for (final a in back.attempts) a.hasUnknownValue],
+          [false, true, true, true]);
+      expect(back.attempts[1].grade, Grade.unknown);
+      expect(back.attempts[2].source, Source.unknown);
+      expect(back.attempts[3].templateKind, AttemptTemplate.unknown);
+      expect(encodeStudyExport(back, exportedAt: at(10)), text);
+    });
+  });
+}

@@ -21,20 +21,78 @@
 //
 // 🚨 A HINTED ANSWER EARNS ZERO MASTERY CREDIT (PIN-3). Only `clear` counts toward the four
 // clears; see [earnsMasteryCredit] and mastery_rule.dart.
+//
+// Unknown values (plan 2026-11-30, Task 1, D3): a grade, source or template a later build
+// writes reads as an `unknown` member ([Grade.unknown], [Source.unknown],
+// [AttemptTemplate.unknown]) and never throws. The raw string is kept ([Attempt.rawGrade],
+// [Attempt.rawSource], [Attempt.template]) and written back unchanged. Such an attempt
+// ([Attempt.hasUnknownValue]) moves neither the schedule nor the mastery state.
 
 /// The kinds of mastery item the record tracks (D1).
 enum ItemKind { grammar, particle, word, conjugation, pair, tableRow }
 
-/// The five grades of one attempt (D17).
-enum Grade { clear, hinted, wrong, unscored, self }
+/// The five grades of one attempt (D17), plus [unknown]: a grade a later build writes.
+enum Grade {
+  clear,
+  hinted,
+  wrong,
+  unscored,
+  self,
+
+  /// A grade this build does not know; the attempt keeps the raw name ([Attempt.rawGrade]).
+  unknown;
+
+  /// The grade named [name], or [unknown] for a name no grade has. Never throws.
+  static Grade fromWire(Object? name) => values
+      .firstWhere((g) => g != unknown && g.name == name, orElse: () => unknown);
+}
 
 /// Where the answer was given.
 ///
 /// [review] is a queued review (due, repair or new), [keepSharp] the weekly set of Mastered items
 /// (D10), [early] an answer on an item that is not due (D23, PIN-14), and [sayIt] the spoken
 /// sentence track and a vocabulary practice listen's on-device transcript verdict (plan
-/// 2026-11-06, Task 5, PIN-2), which never counts toward mastery (D4).
-enum Source { review, keepSharp, early, sayIt }
+/// 2026-11-06, Task 5, PIN-2), which never counts toward mastery (D4). [unknown] is a source a
+/// later build writes; the attempt keeps the raw name ([Attempt.rawSource]).
+enum Source {
+  review,
+  keepSharp,
+  early,
+  sayIt,
+  unknown;
+
+  /// The source named [name], or [unknown] for a name no source has. Never throws.
+  static Source fromWire(Object? name) => values
+      .firstWhere((s) => s != unknown && s.name == name, orElse: () => unknown);
+}
+
+/// Every question template this build writes, by its wire name, plus [unknown]: a template a
+/// later build writes. The attempt keeps the template as its raw string ([Attempt.template]);
+/// this enum only says whether this build knows it. Grammar practice templates come from the
+/// lesson data (`fill`, `choose`); the rest are item_catalog.dart's constants.
+enum AttemptTemplate {
+  fill,
+  cloze,
+  typed,
+  conjugate,
+  choose,
+  card,
+  transitive,
+  intransitive,
+  cell,
+  spoken,
+  sayCard,
+  say,
+  unknown;
+
+  /// The template named [name], or [unknown] for a name this build does not write.
+  static AttemptTemplate fromWire(String name) => values
+      .firstWhere((t) => t != unknown && t.name == name, orElse: () => unknown);
+}
+
+/// Whether this build knows [template] ([AttemptTemplate]).
+bool isKnownTemplate(String template) =>
+    AttemptTemplate.fromWire(template) != AttemptTemplate.unknown;
 
 /// What the check (or the learner, on a self-graded probe) said about the answer itself.
 ///
@@ -59,11 +117,12 @@ int? fsrsRatingFor(Grade grade) {
     case Grade.wrong:
       return kRatingAgain;
     case Grade.unscored:
+    case Grade.unknown:
       return null;
   }
 }
 
-/// Whether a grade can count toward the four clears. Hinted and self never do (PIN-3).
+/// Whether a grade can count toward the four clears. Hinted, self and unknown never do (PIN-3).
 bool earnsMasteryCredit(Grade grade) => grade == Grade.clear;
 
 /// Grades one answer (D17, D22, PIN-3, PIN-13).
@@ -133,7 +192,11 @@ class Attempt {
     this.spokenClose = false,
     this.eventId,
     this.deviceId,
-  })  : assert(grade != Grade.clear || hintLevel == 0,
+    String? rawGrade,
+    String? rawSource,
+  })  : rawGrade = grade == Grade.unknown ? rawGrade : null,
+        rawSource = source == Source.unknown ? rawSource : null,
+        assert(grade != Grade.clear || hintLevel == 0,
             'a clear never carries a hint (PIN-3); grade it through gradeAnswer'),
         assert(!spokenClose || grade == Grade.hinted,
             'only a hinted answer can be a spoken close (PIN-10)');
@@ -189,6 +252,23 @@ class Attempt {
   /// [eventId]. A legacy attempt, logged before event ids, keeps none (jp_event.dart).
   final String? deviceId;
 
+  /// The grade name as read, kept only when [grade] is [Grade.unknown], so the attempt writes
+  /// back the later build's grade unchanged (D3).
+  final String? rawGrade;
+
+  /// The source name as read, kept only when [source] is [Source.unknown] (D3).
+  final String? rawSource;
+
+  /// What this build knows of [template]: [AttemptTemplate.unknown] for a later build's.
+  AttemptTemplate get templateKind => AttemptTemplate.fromWire(template);
+
+  /// Whether the grade, the source or the template is one this build does not know. Such an
+  /// attempt moves neither the schedule nor the mastery state (D3).
+  bool get hasUnknownValue =>
+      grade == Grade.unknown ||
+      source == Source.unknown ||
+      templateKind == AttemptTemplate.unknown;
+
   /// This attempt with [eventId] and [deviceId] set; a null [deviceId] marks a legacy attempt.
   Attempt withEvent({required String eventId, required String? deviceId}) =>
       Attempt.fromJson({
@@ -207,12 +287,12 @@ class Attempt {
         'selfGraded': selfGraded,
         'atUtc': atUtc.toUtc().toIso8601String(),
         'localDay': localDay,
-        'grade': grade.name,
+        'grade': rawGrade ?? grade.name,
         'rating': rating,
         'hintLevel': hintLevel,
         'revealed': revealed,
         'wasDue': wasDue,
-        'source': source.name,
+        'source': rawSource ?? source.name,
         'elapsedDays': elapsedDays,
         'rBefore': rBefore,
         'rAfter': rAfter,
@@ -225,6 +305,8 @@ class Attempt {
         if (deviceId != null) 'deviceId': deviceId,
       };
 
+  /// Reads [toJson]'s form. A grade or source name this build does not know reads as its
+  /// `unknown` member and keeps the raw name ([rawGrade], [rawSource]); never a throw (D3).
   factory Attempt.fromJson(Map<String, dynamic> j) => Attempt(
         id: j['id'] as int?,
         itemId: j['itemId'] as String,
@@ -234,12 +316,14 @@ class Attempt {
         selfGraded: j['selfGraded'] as bool,
         atUtc: DateTime.parse(j['atUtc'] as String).toUtc(),
         localDay: j['localDay'] as int,
-        grade: Grade.values.byName(j['grade'] as String),
+        grade: Grade.fromWire(j['grade']),
+        rawGrade: j['grade'] as String,
         rating: j['rating'] as int?,
         hintLevel: (j['hintLevel'] as int?) ?? 0,
         revealed: (j['revealed'] as bool?) ?? false,
         wasDue: j['wasDue'] as bool,
-        source: Source.values.byName(j['source'] as String),
+        source: Source.fromWire(j['source']),
+        rawSource: j['source'] as String,
         elapsedDays: (j['elapsedDays'] as num?)?.toDouble(),
         rBefore: (j['rBefore'] as num?)?.toDouble(),
         rAfter: (j['rAfter'] as num?)?.toDouble(),
@@ -279,6 +363,8 @@ class Attempt {
         durationMs,
         sessionId,
         spokenClose,
+        rawGrade,
+        rawSource,
       ];
 
   @override
@@ -296,6 +382,7 @@ class Attempt {
 
   @override
   String toString() =>
-      'Attempt($itemId/$probeId day $localDay ${grade.name} ${source.name}'
+      'Attempt($itemId/$probeId day $localDay ${rawGrade ?? grade.name} '
+      '${rawSource ?? source.name}'
       '${wasDue ? ' due' : ''})';
 }

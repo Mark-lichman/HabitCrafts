@@ -17,6 +17,11 @@
 // Discuss mark and the last lesson resolve to the event with the latest event time, ties broken
 // by the larger event id, so every device lands on the same value (last write wins).
 //
+// An unknown kind (plan 2026-11-30, Task 1, D3): a kind a later build writes reads as
+// `JpEventKind.unknown`, never a throw. The event keeps its raw wire name ([JpEvent.wire]) and
+// its body unchanged, every store keeps it as an opaque side event, and sync and export write it
+// back under its raw name. It names no subject and never reaches the replay.
+//
 // Two id forms. A new event takes a random (version 4) UUID (`newEventId`). A legacy row, one
 // written before event ids (the store's one-time migration, a pre-v3 import, and the one-time
 // import of the old say-it scores and last lesson), takes a name-based (version 5) UUID of its
@@ -44,26 +49,35 @@ const int kJpEventMapVersion = 1;
 /// The subject every `last_lesson` event shares: there is one last lesson per learner.
 const String kLastLessonSubject = 'last_lesson';
 
-/// The six event kinds and their wire names.
+/// The six event kinds and their wire names, plus [unknown]: a kind this build does not know.
 enum JpEventKind {
   attempt('attempt'),
   seed('seed'),
   note('note'),
   discuss('discuss'),
   speakScore('speak_score'),
-  lastLesson('last_lesson');
+  lastLesson('last_lesson'),
+
+  /// A kind a later build writes. It has no wire name of its own: the event keeps the raw
+  /// name it arrived with ([JpEvent.wire]).
+  unknown('');
 
   const JpEventKind(this.wire);
 
-  /// The name written to the map form and the export.
+  /// The name written to the map form and the export. Empty for [unknown].
   final String wire;
 
-  /// Throws a [FormatException] for a name no kind has.
-  static JpEventKind fromWire(Object? wire) =>
-      values.firstWhere((k) => k.wire == wire,
-          orElse: () => throw FormatException('unknown event kind $wire'));
+  /// The six kinds this build knows, without [unknown].
+  static List<JpEventKind> get known => [
+        for (final k in values)
+          if (k != unknown) k
+      ];
 
-  /// Whether the replay reads this kind: attempts and seeds.
+  /// The kind named [wire], or [unknown] for a name no kind has. Never throws (D3).
+  static JpEventKind fromWire(Object? wire) => values
+      .firstWhere((k) => k != unknown && k.wire == wire, orElse: () => unknown);
+
+  /// Whether the replay reads this kind: attempts and seeds. Never [unknown].
   bool get replayed => this == attempt || this == seed;
 }
 
@@ -105,14 +119,32 @@ String _uuid(List<int> b, int version) {
 
 /// One event of the study record.
 class JpEvent {
+  /// [wire] is the raw kind name. It is required, non-empty and no known kind's name for an
+  /// [JpEventKind.unknown] event, and ignored for a known one, which writes its own name.
   JpEvent({
     required this.eventId,
     this.deviceId,
     required DateTime atUtc,
     required this.kind,
     required Map<String, dynamic> body,
+    String? wire,
   })  : atUtc = atUtc.toUtc(),
+        wire = kind == JpEventKind.unknown ? _unknownWire(wire) : kind.wire,
         body = Map<String, dynamic>.unmodifiable(_plainMap(body));
+
+  static String _unknownWire(String? wire) {
+    if (wire == null || wire.isEmpty) {
+      throw ArgumentError('an unknown event keeps its raw kind name');
+    }
+    if (JpEventKind.fromWire(wire) != JpEventKind.unknown) {
+      throw ArgumentError('$wire is a known kind, not an unknown one');
+    }
+    return wire;
+  }
+
+  /// The kind name as written: [kind]'s own, or the raw name of an unknown kind, kept so sync
+  /// and export write the event back unchanged (D3).
+  final String wire;
 
   /// The global id, unique across devices.
   final String eventId;
@@ -129,11 +161,12 @@ class JpEvent {
 
   /// What a later event of the same kind replaces: the item for a note or a Discuss mark, the
   /// one [kLastLessonSubject] for the last lesson. Null for a say-it score, which replaces
-  /// nothing. An attempt or a seed names its item but replaces nothing either.
+  /// nothing, and for an unknown kind, whose body this build does not read. An attempt or a
+  /// seed names its item but replaces nothing either.
   String? get subject => switch (kind) {
         JpEventKind.lastLesson => kLastLessonSubject,
-        JpEventKind.speakScore => null,
-        _ => body['itemId'] as String?,
+        JpEventKind.speakScore || JpEventKind.unknown => null,
+        _ => switch (body['itemId']) { final String id => id, _ => null },
       };
 
   /// The Firestore document form: JSON values only, the event time as UTC ISO 8601. A legacy
@@ -143,21 +176,26 @@ class JpEvent {
         'eventId': eventId,
         if (deviceId != null) 'deviceId': deviceId,
         'atUtc': atUtc.toIso8601String(),
-        'kind': kind.wire,
+        'kind': wire,
         'body': _plainMap(body),
       };
 
-  /// Reads [toFirestore]'s form. A missing or null `deviceId` reads as a legacy event. Throws a
+  /// Reads [toFirestore]'s form. A missing or null `deviceId` reads as a legacy event. A kind
+  /// name no kind has reads as [JpEventKind.unknown] and keeps that name ([wire], D3). Throws a
   /// [FormatException] for a missing id, a device id that is not a non-empty string, an
-  /// unreadable time, an unknown kind or a body that is not a map. Fields it does not know,
-  /// such as a server timestamp a remote adds, are ignored.
+  /// unreadable time, a kind that is not a non-empty string or a body that is not a map.
+  /// Fields it does not know, such as a server timestamp a remote adds, are ignored.
   factory JpEvent.fromFirestore(Map<String, dynamic> m) {
     final eventId = m['eventId'];
     final deviceId = m['deviceId'];
     final at = m['atUtc'];
     final body = m['body'];
+    final wire = m['kind'];
     if (eventId is! String || eventId.isEmpty) {
       throw const FormatException('jp event: no eventId');
+    }
+    if (wire is! String || wire.isEmpty) {
+      throw FormatException('jp event $eventId: unreadable kind $wire');
     }
     if (deviceId != null && (deviceId is! String || deviceId.isEmpty)) {
       throw FormatException('jp event $eventId: unreadable deviceId $deviceId');
@@ -173,7 +211,8 @@ class JpEvent {
       eventId: eventId,
       deviceId: deviceId as String?,
       atUtc: atUtc,
-      kind: JpEventKind.fromWire(m['kind']),
+      kind: JpEventKind.fromWire(wire),
+      wire: wire,
       body: _plainMap(body),
     );
   }
@@ -187,17 +226,18 @@ class JpEvent {
   @override
   int get hashCode => eventId.hashCode;
 
-  /// Whether [other] is this event field for field: id, device, time, kind and body.
+  /// Whether [other] is this event field for field: id, device, time, kind (its raw name
+  /// included) and body.
   bool sameContent(JpEvent other) =>
       other.eventId == eventId &&
       other.deviceId == deviceId &&
       other.atUtc == atUtc &&
       other.kind == kind &&
+      other.wire == wire &&
       _canonical(other.body) == _canonical(body);
 
   @override
-  String toString() =>
-      'JpEvent(${kind.wire} $eventId ${atUtc.toIso8601String()}'
+  String toString() => 'JpEvent($wire $eventId ${atUtc.toIso8601String()}'
       '${subject == null ? '' : ' $subject'})';
 }
 

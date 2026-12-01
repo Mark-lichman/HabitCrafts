@@ -34,7 +34,8 @@
 // records carry the device and the time that built them.
 //
 // The schedule rule per answer (`srsAfter`), the one place the store reads a grade:
-//   * unscored, and the Say-it track: no change (D4, D17);
+//   * unscored, the Say-it track, and a grade, source or template a later build writes
+//     (`Attempt.hasUnknownValue`, plan 2026-11-30, D3): no change (D4, D17);
 //   * early practice (PIN-14, D23): a clear, a hinted or a self answer changes nothing; a wrong
 //     counts as a real Again and the item is due tomorrow;
 //   * anything else: the scheduler's first or review, then `nextDue` spreads the due day over
@@ -372,7 +373,8 @@ class DayRecord {
 /// Everything export writes and import reads: the two event logs, the notes, the Discuss marks
 /// and the side events behind them. The replay reads only the two logs.
 ///
-/// [events] holds every side event: note, Discuss, say-it score and last-lesson changes, oldest
+/// [events] holds every side event: note, Discuss, say-it score and last-lesson changes, and
+/// any event of a kind a later build writes (kept opaque, D3), oldest
 /// first. [notes] and [discuss] are what those events resolve to. A log from before event ids
 /// (an old export, or one built by hand) has notes and marks with no event; the store gives
 /// each one an event when it imports the log ([JpStore.prepareLog]).
@@ -600,6 +602,8 @@ class AnswerOutcome {
 SrsState? srsAfter(Scheduler scheduler, SrsState? state, Attempt attempt,
     Map<int, int> loadByDay) {
   final rating = attempt.rating;
+  // A grade, source or template a later build writes moves nothing (plan 2026-11-30, D3).
+  if (attempt.hasUnknownValue) return state;
   if (rating == null || attempt.grade == Grade.unscored) return state;
   if (attempt.source == Source.sayIt) return state;
   final day = attempt.localDay;
@@ -884,7 +888,8 @@ abstract class JpStore {
 
   // --- side events and sync ----------------------------------------------------
 
-  /// Every side event (note, Discuss, say-it score, last lesson), oldest first by
+  /// Every side event (note, Discuss, say-it score, last lesson, and an unknown kind kept
+  /// opaque, D3), oldest first by
   /// [compareEvents].
   Future<List<JpEvent>> sideEvents();
 
@@ -954,8 +959,10 @@ abstract class JpStore {
   /// Appends [events] from another device, each once: an event id the store already holds, or
   /// one repeated in [events], is skipped. They land pushed. A note or Discuss event moves the
   /// item's note or mark when it is the latest for that item. Attempts and seeds join the log
-  /// but leave the schedule and the mastery states as they were: the caller [rebuild]s. Runs
-  /// on the [recordAnswer] chain. Returns the events appended.
+  /// but leave the schedule and the mastery states as they were: the caller [rebuild]s. An
+  /// event of a kind a later build writes ([JpEventKind.unknown]) is kept as an opaque side
+  /// event under its raw name, and moves nothing (D3). Runs on the [recordAnswer] chain.
+  /// Returns the events appended.
   Future<List<JpEvent>> appendRemoteEvents(Iterable<JpEvent> events) {
     final seen = <String>{};
     final fresh = [
