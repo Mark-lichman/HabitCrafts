@@ -26,7 +26,10 @@
 // writes reads as an `unknown` member ([Grade.unknown], [Source.unknown],
 // [AttemptTemplate.unknown]) and never throws. The raw string is kept ([Attempt.rawGrade],
 // [Attempt.rawSource], [Attempt.template]) and written back unchanged. Such an attempt
-// ([Attempt.hasUnknownValue]) moves neither the schedule nor the mastery state.
+// ([Attempt.hasUnknownValue]) moves neither the schedule nor the mastery state. A body field
+// this build does not know is kept too ([Attempt.extra]) and written back unchanged.
+
+import 'dart:convert';
 
 /// The kinds of mastery item the record tracks (D1).
 enum ItemKind { grammar, particle, word, conjugation, pair, tableRow }
@@ -194,6 +197,7 @@ class Attempt {
     this.deviceId,
     String? rawGrade,
     String? rawSource,
+    this.extra = const {},
   })  : rawGrade = grade == Grade.unknown ? rawGrade : null,
         rawSource = source == Source.unknown ? rawSource : null,
         assert(grade != Grade.clear || hintLevel == 0,
@@ -259,6 +263,39 @@ class Attempt {
   /// The source name as read, kept only when [source] is [Source.unknown] (D3).
   final String? rawSource;
 
+  /// The body fields this build does not know, as read: a later build may add fields to an
+  /// attempt. They are kept and written back unchanged on the local store, sync and export
+  /// (D3, #261), before the event fields. They never change a grade, a schedule or mastery.
+  final Map<String, dynamic> extra;
+
+  /// Every field [toJson] writes. [fromJson] keeps any other field in [extra].
+  static const Set<String> knownFields = {
+    'id',
+    'itemId',
+    'probeId',
+    'template',
+    'production',
+    'selfGraded',
+    'atUtc',
+    'localDay',
+    'grade',
+    'rating',
+    'hintLevel',
+    'revealed',
+    'wasDue',
+    'source',
+    'elapsedDays',
+    'rBefore',
+    'rAfter',
+    'sBefore',
+    'sAfter',
+    'durationMs',
+    'sessionId',
+    'spokenClose',
+    'eventId',
+    'deviceId',
+  };
+
   /// What this build knows of [template]: [AttemptTemplate.unknown] for a later build's.
   AttemptTemplate get templateKind => AttemptTemplate.fromWire(template);
 
@@ -277,7 +314,8 @@ class Attempt {
         if (deviceId != null) 'deviceId': deviceId,
       });
 
-  /// The two event fields are written only when set, after every other field.
+  /// The two event fields are written only when set, after every other field. The unknown
+  /// fields ([extra]) come just before them.
   Map<String, dynamic> toJson() => {
         if (id != null) 'id': id,
         'itemId': itemId,
@@ -301,13 +339,19 @@ class Attempt {
         'durationMs': durationMs,
         'sessionId': sessionId,
         if (spokenClose) 'spokenClose': true,
+        ...extra,
         if (eventId != null) 'eventId': eventId,
         if (deviceId != null) 'deviceId': deviceId,
       };
 
   /// Reads [toJson]'s form. A grade or source name this build does not know reads as its
   /// `unknown` member and keeps the raw name ([rawGrade], [rawSource]); never a throw (D3).
+  /// A field this build does not know is kept in [extra] (#261).
   factory Attempt.fromJson(Map<String, dynamic> j) => Attempt(
+        extra: Map.unmodifiable({
+          for (final e in j.entries)
+            if (!knownFields.contains(e.key)) e.key: e.value
+        }),
         id: j['id'] as int?,
         itemId: j['itemId'] as String,
         probeId: j['probeId'] as String,
@@ -365,6 +409,8 @@ class Attempt {
         spokenClose,
         rawGrade,
         rawSource,
+        // Compared by content: a map compares by identity.
+        if (extra.isNotEmpty) jsonEncode(extra),
       ];
 
   @override

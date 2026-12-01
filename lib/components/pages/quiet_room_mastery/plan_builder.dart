@@ -571,10 +571,12 @@ Future<DayPlan> buildPlan({
 
   // Yesterday's wrongs, in the order they were first answered wrong. The store returns row
   // order, and a sync appends pulled attempts after local ones, so the fold sorts with
-  // [canonicalAttempts] first.
+  // [canonicalAttempts] first. A later build's grade, source or template (D3) is no wrong
+  // here, as it moves neither the schedule nor mastery (#259).
   final repairIds = <String>{
     for (final a in canonicalAttempts(attempts))
-      if (a.localDay == today - 1 &&
+      if (!a.hasUnknownValue &&
+          a.localDay == today - 1 &&
           a.grade == Grade.wrong &&
           a.source != Source.sayIt &&
           catalog.byId(a.itemId) != null)

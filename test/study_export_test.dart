@@ -152,19 +152,19 @@ void main() {
     test('an attempt line keeps its raw values through export and import', () {
       final attempts = [
         answer(1),
-        answer(2, raw: {'grade': 'checkRight'}),
-        answer(3, raw: {'source': 'surpriseCheck'}),
-        answer(4, raw: {'template': 'hear'}),
+        answer(2, raw: {'grade': 'futureGrade'}),
+        answer(3, raw: {'source': 'futureSource'}),
+        answer(4, raw: {'template': 'futureTemplate'}),
       ];
       final text =
           encodeStudyExport(StudyLog(attempts: attempts), exportedAt: at(10));
       final lines = linesOf(text).skip(1).toList();
       expect([for (final j in lines) j['grade']],
-          ['clear', 'checkRight', 'clear', 'clear']);
+          ['clear', 'futureGrade', 'clear', 'clear']);
       expect([for (final j in lines) j['source']],
-          ['review', 'review', 'surpriseCheck', 'review']);
+          ['review', 'review', 'futureSource', 'review']);
       expect([for (final j in lines) j['template']],
-          ['choose', 'choose', 'choose', 'hear']);
+          ['choose', 'choose', 'choose', 'futureTemplate']);
       final back = decodeStudyExport(text);
       expect(back.attempts, attempts);
       expect([for (final a in back.attempts) a.hasUnknownValue],
@@ -172,6 +172,32 @@ void main() {
       expect(back.attempts[1].grade, Grade.unknown);
       expect(back.attempts[2].source, Source.unknown);
       expect(back.attempts[3].templateKind, AttemptTemplate.unknown);
+      expect(encodeStudyExport(back, exportedAt: at(10)), text);
+    });
+
+    test('an attempt line keeps a body field this build does not know (#261)',
+        () {
+      final attempts = [
+        answer(1),
+        answer(2, raw: {
+          'futureField': 'kept',
+          'futureNested': {'n': 1}
+        }),
+      ];
+      final text =
+          encodeStudyExport(StudyLog(attempts: attempts), exportedAt: at(10));
+      final lines = linesOf(text).skip(1).toList();
+      expect([for (final j in lines) j['futureField']], [null, 'kept']);
+      expect(lines[1]['futureNested'], {'n': 1});
+      final back = decodeStudyExport(text);
+      expect(back.attempts, attempts);
+      expect(back.attempts[0].extra, isEmpty,
+          reason: 'the line type never joins the attempt');
+      expect(back.attempts[1].extra, {
+        'futureField': 'kept',
+        'futureNested': {'n': 1}
+      });
+      expect(back.attempts[1].hasUnknownValue, isFalse);
       expect(encodeStudyExport(back, exportedAt: at(10)), text);
     });
   });

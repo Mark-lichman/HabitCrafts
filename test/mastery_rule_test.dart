@@ -1271,11 +1271,11 @@ void main() {
 
     test('an unknown grade reads as Grade.unknown and writes back its raw name',
         () {
-      final raw = {...wireOf(att(3, Grade.clear)), 'grade': 'checkRight'};
+      final raw = {...wireOf(att(3, Grade.clear)), 'grade': 'futureGrade'};
       final a = Attempt.fromJson(raw);
       expect(a.grade, Grade.unknown);
-      expect(a.rawGrade, 'checkRight');
-      expect(a.toJson()['grade'], 'checkRight');
+      expect(a.rawGrade, 'futureGrade');
+      expect(a.toJson()['grade'], 'futureGrade');
       expect(wireOf(a), raw, reason: 'written back unchanged');
       expect(Attempt.fromJson(wireOf(a)), a);
       expect(fsrsRatingFor(Grade.unknown), isNull);
@@ -1286,23 +1286,60 @@ void main() {
     test(
         'an unknown source reads as Source.unknown and writes back its raw name',
         () {
-      final raw = {...wireOf(att(3, Grade.clear)), 'source': 'surpriseCheck'};
+      final raw = {...wireOf(att(3, Grade.clear)), 'source': 'futureSource'};
       final a = Attempt.fromJson(raw);
       expect(a.source, Source.unknown);
-      expect(a.rawSource, 'surpriseCheck');
+      expect(a.rawSource, 'futureSource');
       expect(wireOf(a), raw, reason: 'written back unchanged');
       expect(a.hasUnknownValue, isTrue);
     });
 
     test('an unknown template keeps its raw string and reads as unknown', () {
-      final raw = {...wireOf(att(3, Grade.clear)), 'template': 'hear'};
+      final raw = {
+        ...wireOf(att(3, Grade.clear)),
+        'template': 'futureTemplate'
+      };
       final a = Attempt.fromJson(raw);
-      expect(a.template, 'hear');
+      expect(a.template, 'futureTemplate');
       expect(a.templateKind, AttemptTemplate.unknown);
-      expect(isKnownTemplate('hear'), isFalse);
+      expect(isKnownTemplate('futureTemplate'), isFalse);
       expect(wireOf(a), raw, reason: 'written back unchanged');
       expect(a.hasUnknownValue, isTrue);
       expect(att(3, Grade.clear).hasUnknownValue, isFalse);
+    });
+
+    test('an unknown body field on a known attempt is kept and written back',
+        () {
+      // A later build adds fields to a known-kind attempt (#261). This build keeps them.
+      final raw = {
+        ...wireOf(att(3, Grade.clear)),
+        'futureField': 'kept',
+        'futureNested': {
+          'a': [1, 2]
+        },
+      };
+      final a = Attempt.fromJson(raw);
+      expect(a.hasUnknownValue, isFalse);
+      expect(a.extra, {
+        'futureField': 'kept',
+        'futureNested': {
+          'a': [1, 2]
+        },
+      });
+      expect(wireOf(a), raw, reason: 'written back unchanged');
+      expect(Attempt.fromJson(wireOf(a)), a);
+      expect(a, isNot(att(3, Grade.clear)),
+          reason: 'the extra fields are part of the answer');
+      final stamped = a.withEvent(eventId: 'e1', deviceId: 'd1');
+      expect(stamped.toJson()['futureField'], 'kept');
+      expect(
+          stamped.toJson().keys.toList().sublist(stamped.toJson().length - 2),
+          ['eventId', 'deviceId'],
+          reason: 'the event fields stay last');
+      // A field a later build adds gives the attempt no credit and takes none away.
+      final plain = replay([att(0, Grade.clear), att(2, Grade.clear)]);
+      expect(masteryAfter(plain, a, particle),
+          masteryAfter(plain, att(3, Grade.clear), particle));
     });
 
     test('a known grade, source or template writes no raw value', () {
@@ -1344,9 +1381,9 @@ void main() {
       for (final state in [learning, mastered]) {
         for (final grade in [Grade.clear, Grade.wrong, Grade.hinted]) {
           for (final (key, value) in [
-            ('grade', 'checkRight'),
-            ('source', 'surpriseCheck'),
-            ('template', 'hear'),
+            ('grade', 'futureGrade'),
+            ('source', 'futureSource'),
+            ('template', 'futureTemplate'),
           ]) {
             final a = unknownBy(key, value, 40, grade);
             expect(masteryAfter(state, a, particle), same(state),
@@ -1358,9 +1395,9 @@ void main() {
       final plain = [att(0, Grade.clear), att(2, Grade.clear)];
       final mixed = [
         plain[0],
-        unknownBy('grade', 'checkWrong', 1, Grade.wrong),
-        unknownBy('template', 'teach', 1, Grade.wrong),
-        unknownBy('source', 'surpriseCheck', 1, Grade.wrong),
+        unknownBy('grade', 'futureGrade', 1, Grade.wrong),
+        unknownBy('template', 'futureTemplate', 1, Grade.wrong),
+        unknownBy('source', 'futureSource', 1, Grade.wrong),
         plain[1],
       ];
       expect(replay(mixed), replay(plain));

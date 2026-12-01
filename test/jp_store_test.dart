@@ -775,9 +775,9 @@ void main() {
               key: value,
             }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
         final sent = [
-          remote('grade', 'checkWrong', 3),
-          remote('source', 'surpriseCheck', 4),
-          remote('template', 'hear', 5),
+          remote('grade', 'futureGrade', 3),
+          remote('source', 'futureSource', 4),
+          remote('template', 'futureTemplate', 5),
         ];
         expect(await store.appendRemoteEvents(sent), sent);
         final after = await store.rebuild(catalog.byId, scheduler);
@@ -796,13 +796,64 @@ void main() {
           expect(out[e.eventId], e.toFirestore());
         }
         final text = await exportStudy(store, exportedAt: at(10));
-        for (final raw in ['"checkWrong"', '"surpriseCheck"', '"hear"']) {
+        for (final raw in [
+          '"futureGrade"',
+          '"futureSource"',
+          '"futureTemplate"'
+        ]) {
           expect(text, contains(raw));
         }
         // An answer recorded live on top of them still lands as before.
         final live = await store.recordAnswer(answer(g, 6, Grade.wrong),
             item: g, scheduler: scheduler);
         expect(live.srs, isNotNull);
+      });
+
+      test(
+          'a known attempt keeps a body field it does not know through the store, sync and export (#261)',
+          () async {
+        final g = firstOf(ItemKind.grammar);
+        final sent = attemptEvent(Attempt.fromJson({
+          ...answer(g, 3, Grade.clear).toJson(),
+          'futureField': 'kept',
+          'futureNested': {
+            'n': [1, 2]
+          },
+        }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
+        expect(sent.body['futureField'], 'kept');
+        expect(await store.appendRemoteEvents([sent]), [sent]);
+        final held = (await store.attempts()).single;
+        expect(held.hasUnknownValue, isFalse);
+        expect(held.extra, {
+          'futureField': 'kept',
+          'futureNested': {
+            'n': [1, 2]
+          },
+        });
+        // Sync write-back: the event comes back out byte for byte.
+        final out = (await store.allEvents())
+            .singleWhere((e) => e.eventId == sent.eventId);
+        expect(jsonEncode(out.toFirestore()), jsonEncode(sent.toFirestore()));
+        // The fold still credits the answer as a known one.
+        final rebuilt = await store.rebuild(catalog.byId, scheduler);
+        expect(rebuilt.mastery[g.id]!.clears, hasLength(1));
+        // Export, then import into every store: the field rides along.
+        final text = await exportStudy(store, exportedAt: at(10));
+        expect(text, contains('"futureField":"kept"'));
+        for (final open in implementations.values) {
+          final other = await open();
+          try {
+            await importStudy(other, text,
+                lookup: catalog.byId, scheduler: scheduler);
+            expect((await other.attempts()).single.extra, held.extra);
+            expect(await exportStudy(other, exportedAt: at(10)), text);
+            final back = (await other.allEvents())
+                .singleWhere((e) => e.eventId == sent.eventId);
+            expect(back.body, sent.body);
+          } finally {
+            await other.close();
+          }
+        }
       });
 
       // The oracle is the held row itself, read back from the store: the import must name its
@@ -1528,8 +1579,8 @@ void main() {
     final unknown = unknownEvent('studied', at(2), {'lesson': 31});
     final attempt = attemptEvent(Attempt.fromJson({
       ...answer(g, 3, Grade.clear).toJson(),
-      'grade': 'checkRight',
-      'source': 'surpriseCheck',
+      'grade': 'futureGrade',
+      'source': 'futureSource',
     }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
     var store = await JpStoreWeb.open(storage: storage);
     await store.appendRemoteEvents([unknown, attempt]);
@@ -1648,9 +1699,9 @@ void main() {
         final unknown = unknownEvent('studied', at(2), {'lesson': 31});
         final attempt = attemptEvent(Attempt.fromJson({
           ...answer(g, 3, Grade.clear).toJson(),
-          'grade': 'checkRight',
-          'source': 'surpriseCheck',
-          'template': 'hear',
+          'grade': 'futureGrade',
+          'source': 'futureSource',
+          'template': 'futureTemplate',
         }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
         var store =
             await JpStoreSqlite.open(factory: databaseFactoryFfi, path: path);

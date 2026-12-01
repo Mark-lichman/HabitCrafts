@@ -237,6 +237,9 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
             state.status != MasteryStatus.mastered);
     rows.add(HistoryRow(attempt: a, counted: counted));
     state = next;
+    // A later build's grade, source or template (D3) shows in the history but adds to no
+    // count, as it moves no mastery state (#259).
+    if (a.hasUnknownValue) continue;
     if (a.source == Source.sayIt) {
       if (a.grade != Grade.unscored) tries++;
       if (a.grade == Grade.clear) sayClear++;

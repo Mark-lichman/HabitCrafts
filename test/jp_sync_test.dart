@@ -333,9 +333,9 @@ void main() {
         });
         final check = attemptEvent(Attempt.fromJson({
           ...answer(g, 3, Grade.wrong).toJson(),
-          'grade': 'checkWrong',
-          'source': 'surpriseCheck',
-          'template': 'hear',
+          'grade': 'futureGrade',
+          'source': 'futureSource',
+          'template': 'futureTemplate',
         }).withEvent(eventId: newEventId(), deviceId: 'phone-next'));
         await remote.pushEvents([studied, check]);
         final serverDocs = {

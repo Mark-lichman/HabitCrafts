@@ -228,7 +228,8 @@ StudyLog decodeStudyExport(String text) {
     try {
       switch (j['type']) {
         case 'attempt':
-          final attempt = Attempt.fromJson(j);
+          // The line type is the file's, not the attempt's: it never joins [Attempt.extra].
+          final attempt = Attempt.fromJson(Map.of(j)..remove('type'));
           final rating = attempt.rating;
           if (rating != null &&
               !SrsRating.values.any((r) => r.value == rating)) {
