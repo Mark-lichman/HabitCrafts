@@ -260,6 +260,21 @@ void main() {
           'Shaky · 1 clear toward regaining');
     });
 
+    test('a Waiting item shows its waiting label, with no count or date', () {
+      const waiting = MasteryState(
+          itemId: 'x',
+          status: MasteryStatus.waiting,
+          checks: 2,
+          leftLearningOn: 30,
+          checkFrom: 37,
+          credits: [
+            ClearRef(day: 30, template: 't', production: false, probeId: 'p')
+          ]);
+      expect(kWaitingLabel, 'Waiting for a surprise check');
+      expect(probeStateLabel(waiting), 'Waiting for a surprise check');
+      expect(probeStateLabel(waiting), isNot(matches(RegExp(r'\d'))));
+    });
+
     testWidgets('every probe widget shows the pill', (tester) async {
       final state = _learning('any', 3);
       final pron = FakePronunciation();

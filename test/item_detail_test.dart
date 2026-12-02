@@ -85,6 +85,19 @@ Attempt answer(ItemDef item, int day, Grade grade,
   );
 }
 
+/// The first scored probe of [item] in [format].
+ProbeDef probeIn(ItemDef item, AttemptFormat format) =>
+    item.scoredProbes.firstWhere((p) => formatOfTemplate(p.template) == format);
+
+/// The right due answers that finish Learning for [item]: each needed credit of each format it
+/// has, on days [from], [from]+1 and [from]+2.
+List<Attempt> learnAllOf(ItemDef item, int from) => [
+      for (final f in AttemptFormat.values)
+        if (item.formats.contains(f))
+          for (var k = 0; k < kFormatCreditsNeeded[f]!; k++)
+            answer(item, from + k, Grade.clear, probe: probeIn(item, f)),
+    ];
+
 Future<void> record(JpStore store, Attempt a) => store.recordAnswer(a,
     item: catalog.byId(a.itemId), scheduler: const FsrsScheduler());
 
@@ -329,6 +342,42 @@ void main() {
         expect(d.state, MasteryState.initial(word.id));
         expect(d.history, isEmpty);
       }
+    });
+
+    test(
+        'a right surprise check on a Waiting item reads counted; a due answer before '
+        'its window does not', () {
+      final word = firstOf(ItemKind.word);
+      const from = today - 30;
+      final learned = learnAllOf(word, from);
+      const left = from + 2;
+      final write = probeIn(word, AttemptFormat.write);
+      expect(masteryFromAttempts(word, learned).status, MasteryStatus.waiting,
+          reason: 'the fixture must leave Learning');
+      // Day left+1 is before window 1 opens (2 days); left+2 is check 1; left+7 is check 2.
+      final before = answer(word, left + 1, Grade.clear, probe: write);
+      final check1 = answer(word, left + 2, Grade.clear, probe: write);
+      final check2 = answer(word, left + 7, Grade.clear, probe: write);
+      final d = itemDetailOf(word, [...learned, before, check1, check2]);
+      expect([d.state.status, d.state.checks], [MasteryStatus.waiting, 2]);
+      // Newest first: check 2, check 1, then the answer before the window.
+      expect([for (final r in d.history.take(3)) r.attempt.localDay],
+          [left + 7, left + 2, left + 1]);
+      expect(
+          [for (final r in d.history.take(3)) r.counted], [true, true, false]);
+    });
+
+    test('a Waiting item names the checks left and no date', () {
+      final word = firstOf(ItemKind.word);
+      final waiting = MasteryState.initial(word.id).copyWith(
+          status: MasteryStatus.waiting,
+          checks: 1,
+          leftLearningOn: () => today - 9,
+          checkFrom: () => today - 4);
+      expect(remainingFor(word, waiting),
+          ['2 more right surprise checks, on days the app picks']);
+      expect(remainingFor(word, waiting.copyWith(checks: 2)),
+          ['1 more right surprise check, on days the app picks']);
     });
 
     test('says what remains to Mastered', () {

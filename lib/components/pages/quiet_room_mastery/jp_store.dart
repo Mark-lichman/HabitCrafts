@@ -45,11 +45,12 @@
 // changes ([JpStore.rebuildForMasteryRule], [kMasteryRuleMetaKey]).
 //
 // 🚨 HAZARD FOR THE INTAKE, THE TOPIC INDEX AND THE PRACTICE-NOW ENTRY POINTS: `masteryAfter`
-// credits a right early answer in Learning while `srsAfter` leaves it alone, so an early
-// answer can move an item out of New with no schedule. Select New intake items by "no
-// SrsState and no seed", never by MasteryStatus.neu, and build the Not yet known and Due
-// today sets from SrsState and seeds, not from MasteryStatus: the schedule, not the badge,
-// decides what is due.
+// leaves an early clear, hinted or self answer alone, the same set `srsAfter` leaves alone
+// (PIN-14, ASK-2). An early wrong moves a New item to Learning, and `srsAfter` makes it due
+// tomorrow. So an early answer short of a wrong never moves an item out of New without a
+// schedule. Still select New intake items by "no SrsState and no seed", never by
+// MasteryStatus.neu, and build the Not yet known and Due today sets from SrsState and seeds,
+// not from MasteryStatus: the schedule, not the badge, decides what is due.
 //
 // `rebuild` reads the log across several awaits before it writes, `importLog` replaces the
 // whole record, and `mergeImport` does both, so all of them run on the same chain as
