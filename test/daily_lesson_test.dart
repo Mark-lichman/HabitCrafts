@@ -6,9 +6,11 @@
 // with a teach card for an item not on a sheet; with no goal, studied lessons only; a break of
 // 2 or more days pauses New; New pauses past the target and at the day's cap (8, or 12 after a
 // finished day); extra practice has no check, asks only the formats not earned today, and its
-// new items count toward the cap. The last group keeps the old plan builder's cases that still
-// hold: the requeue of an unscored entry or a re-ask, the record round-trip, a build that
-// writes nothing, and an answer with a later build's value that spends no new place.
+// new items count toward the cap; a studied toggle moves a goal item between New and Practice.
+// The last group keeps the old plan builder's cases that still hold: the requeue of an unscored
+// entry or a re-ask, a re-ask that starts unrequeued, the intake order with no goal, the record
+// round-trip, a build that writes nothing, and an answer with a later build's value that spends
+// no new place.
 
 import 'dart:convert';
 import 'dart:io';
@@ -55,6 +57,12 @@ final List<int> wordLessons = {
 List<ItemDef> wordsOf(int lesson) => [
       for (final w in catalog.ofKind(ItemKind.word))
         if (w.lesson == lesson && w.scoredProbes.isNotEmpty) w
+    ];
+
+/// Every word of [lesson], scored or not: the intake order places them all.
+List<ItemDef> allWordsOf(int lesson) => [
+      for (final w in catalog.ofKind(ItemKind.word))
+        if (w.lesson == lesson) w
     ];
 
 /// The lesson whose words the tests mark studied, and the one they leave unstudied.
@@ -366,6 +374,42 @@ void main() {
       ];
       expect(practice, contains(word.id), reason: '${p.entries}');
     });
+
+    test(
+        'unmarking a studied lesson turns its goal item new with a teach card, '
+        'and marking it again returns it to Practice', () async {
+      final store = JpStoreMemory();
+      await study(store, {studiedLesson});
+      final word = wordsOf(studiedLesson).first;
+      final goals = GoalSnapshot(bigGoals: [
+        bigGoal()
+      ], smallGoals: [
+        smallGoal('g', [word], endDay: today + 20)
+      ]);
+      // The oracle is the entry's part and flag, read for the one goal item.
+      Future<QueueEntry> entryOf() async {
+        final p = await lesson(store, goals: goals);
+        return p.entries.singleWhere((e) => e.itemId == word.id,
+            orElse: () => fail('${word.id} not planned: ${p.entries}'));
+      }
+
+      final on = await entryOf();
+      expect(on.section, PlanSection.practice);
+      expect(on.teach, isFalse);
+      await setStudied(store, StudiedKind.words, studiedLesson, false,
+          atUtc: DateTime.utc(2026, 1, 2));
+      final off = await entryOf();
+      expect(off.section, PlanSection.newItems);
+      expect(off.teach, isTrue);
+      await setStudied(store, StudiedKind.words, studiedLesson, true,
+          atUtc: DateTime.utc(2026, 1, 3));
+      final again = await entryOf();
+      expect(again.section, PlanSection.practice);
+      expect(again.teach, isFalse);
+      // The toggles wrote no answer and moved no state: only the plan changed.
+      expect(await store.attempts(), isEmpty);
+      expect(await store.allMastery(), isEmpty);
+    });
   });
 
   group('Keep', () {
@@ -648,6 +692,120 @@ void main() {
       expect(once.entries.length, p.entries.length);
       expect(once.entries[end + 1].section, PlanSection.keep);
       expect(identical(once.afterUnscored(end), once), isTrue);
+    });
+
+    test('an unscored re-ask moves to the end of its part, after the others',
+        () async {
+      final p = await mixed();
+      final start =
+          p.entries.indexWhere((e) => e.section == PlanSection.practice);
+      final firstKeep =
+          p.entries.indexWhere((e) => e.section == PlanSection.keep);
+      expect(firstKeep - start, greaterThanOrEqualTo(2));
+      // The first two Practice entries wrong: two re-asks at the end of Practice, before Keep.
+      final twice = p.afterWrong(start).afterWrong(start + 1);
+      final keepAt =
+          twice.entries.indexWhere((e) => e.section == PlanSection.keep);
+      final reasks = [
+        for (var i = 0; i < twice.entries.length; i++)
+          if (twice.entries[i].reask) i
+      ];
+      expect(reasks, [firstKeep, firstKeep + 1]);
+      expect(keepAt, firstKeep + 2);
+      expect(twice.entries[reasks.first].itemId, p.entries[start].itemId);
+      expect(twice.entries[reasks.last].itemId, p.entries[start + 1].itemId);
+      // The first re-ask, unscored, lands after the second re-ask, still in Practice.
+      final moved = twice.afterUnscored(reasks.first);
+      expect(moved.entries.length, twice.entries.length);
+      final last = moved.entries.lastIndexWhere((e) => e.reask);
+      expect(last, reasks.last);
+      expect(moved.entries[last].itemId, p.entries[start].itemId);
+      expect(moved.entries[last].requeued, isTrue);
+      expect(moved.entries[last].reask, isTrue);
+      expect(moved.entries[last].section, PlanSection.practice);
+      expect(moved.entries[last - 1].itemId, p.entries[start + 1].itemId);
+      expect(moved.entries[last - 1].reask, isTrue);
+      // The entries before the re-asks and the Keep part are untouched.
+      expect(moved.entries.sublist(0, firstKeep),
+          twice.entries.sublist(0, firstKeep));
+      expect(moved.entries.sublist(keepAt), twice.entries.sublist(keepAt));
+      expect(moved.entries.sublist(0, firstKeep).every((e) => !e.requeued),
+          isTrue);
+    });
+
+    test(
+        'a re-ask of a requeued entry starts unrequeued, so a skip moves it once',
+        () async {
+      final p = await mixed();
+      final start =
+          p.entries.indexWhere((e) => e.section == PlanSection.practice);
+      // The first Practice entry skipped, then answered wrong at the end of Practice.
+      final once = p.afterUnscored(start);
+      final end =
+          once.entries.lastIndexWhere((e) => e.section == PlanSection.practice);
+      expect(once.entries[end].requeued, isTrue);
+      final wrong = once.afterWrong(end);
+      final reaskAt = wrong.entries.indexWhere((e) => e.reask);
+      expect(wrong.entries[reaskAt].itemId, once.entries[end].itemId);
+      expect(wrong.entries[reaskAt].requeued, isFalse,
+          reason: 'requeued is the skipped entry\'s own, never inherited');
+      // So the re-ask, skipped, moves once like any entry, and is marked as skipped.
+      final moved = wrong.afterUnscored(reaskAt);
+      expect(identical(moved, wrong), isFalse);
+      final re = moved.entries.lastIndexWhere((e) => e.reask);
+      expect(moved.entries[re].itemId, once.entries[end].itemId);
+      expect(moved.entries[re].requeued, isTrue);
+      expect(moved.entries[re + 1].section, PlanSection.keep);
+      expect(identical(moved.afterUnscored(re), moved), isTrue);
+    });
+
+    test(
+        'intake: words of a lesson before its grammar, a point after the forms '
+        'it uses', () {
+      final lessons = [26, 27, 28, 29, 30];
+      for (final lesson in lessons) {
+        // Everything before this lesson's words is introduced, and none of the forms.
+        final introduced = <String>{
+          for (final i in catalog.items)
+            if (i.prereqLevel == 0 && i.kind != ItemKind.conjugation) i.id,
+          for (final i in catalog.items)
+            if (i.lesson != null && i.lesson! < lesson) i.id,
+        };
+        // Leave only the last two words of the lesson to introduce.
+        final words = allWordsOf(lesson);
+        expect(words.length, greaterThan(2), reason: 'lesson $lesson');
+        introduced.addAll(words.take(words.length - 2).map((w) => w.id));
+        final out = newIntakeOrder(catalog, introduced, 40);
+        final seen = {...introduced};
+        for (final item in out) {
+          if (item.kind == ItemKind.grammar) {
+            for (final w in allWordsOf(item.lesson!)) {
+              expect(seen, contains(w.id),
+                  reason: '${item.id} before word ${w.id} of its lesson');
+            }
+            for (final pre in item.prereqs) {
+              expect(seen, contains(pre),
+                  reason: '${item.id} before its form $pre');
+            }
+          }
+          seen.add(item.id);
+        }
+        expect(out.where((i) => i.kind == ItemKind.grammar), isNotEmpty);
+        expect(out.length, 40);
+      }
+    });
+
+    test('intake never offers an introduced or a duplicate item', () {
+      final introduced = {for (final i in catalog.items.take(400)) i.id};
+      final out = newIntakeOrder(catalog, introduced, 50);
+      expect(out, hasLength(50));
+      expect(out.where((i) => introduced.contains(i.id)), isEmpty);
+      expect(out.map((i) => i.id).toSet().length, out.length);
+      // The empty arm: with nothing introduced the first items are the foundation ones.
+      final fresh = newIntakeOrder(catalog, const {}, 50);
+      expect(fresh.map((i) => i.id).toSet().length, fresh.length);
+      expect(fresh.take(kFoundationNewPerDay).every((i) => i.isFoundation),
+          isTrue);
     });
 
     test(

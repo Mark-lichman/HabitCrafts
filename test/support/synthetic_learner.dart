@@ -3,7 +3,8 @@
 //
 // The learner answers the shipped catalog's items through their real probes and templates.
 // Each answer is right without help 80% of the time, right with a hint 10% (no credit, never a
-// miss) and wrong 10%, from one seeded random source.
+// miss) and wrong 10%, from one seeded random source. A run may set its own rates
+// (`SimConfig.right`, `SimConfig.hinted`), such as a learner who is always right.
 //
 // The day loop is the app's, with nothing stubbed: `seedFromLessons` records the default
 // studied lessons on day 0; each day `buildPlan` builds the daily lesson from a
@@ -57,7 +58,14 @@ class SimConfig {
     this.goalItems = 0,
     this.extraPractice = false,
     this.randomSeed = 7,
+    this.right = kLearnerRight,
+    this.hinted = kLearnerHinted,
   });
+
+  /// The learner's chance of a right answer without help, and of a hinted one. The rest are
+  /// wrong. `right: 1, hinted: 0` is the learner who is always right.
+  final double right;
+  final double hinted;
 
   final String label;
   final int days;
@@ -115,12 +123,16 @@ class SimDay {
 /// A finished run: its days and its Learning and Mastery dates.
 class SimRun {
   SimRun(this.config, this.days,
-      {required this.leftLearningOn,
+      {required this.firstAnswerOn,
+      required this.leftLearningOn,
       required this.masteredOn,
       required this.masteredAfter});
 
   final SimConfig config;
   final List<SimDay> days;
+
+  /// Item id to the simulation day of its first answer, whatever the grade.
+  final Map<String, int> firstAnswerOn;
 
   /// Item id to the simulation day it first left Learning.
   final Map<String, int> leftLearningOn;
@@ -197,6 +209,7 @@ Future<SimRun> simulate(SimConfig config, ItemCatalog catalog,
   final clock =
       FixedClock(dayStart(kSimFirstDay).add(const Duration(hours: 4)));
   final answersOn = <String, int>{};
+  final firstAnswerOn = <String, int>{};
   final leftLearningOn = <String, int>{};
   final masteredOn = <String, int>{};
   final masteredAfter = <String, int>{};
@@ -245,12 +258,12 @@ Future<SimRun> simulate(SimConfig config, ItemCatalog catalog,
     final n = answersOn[item.id] ?? 0;
     final probe = probeFor(entry, item, before, today, n);
     final x = rng.nextDouble();
+    final right = config.right;
+    final hinted = config.hinted;
     final grade = gradeAnswer(
-        outcome:
-            x < kLearnerRight + kLearnerHinted ? Outcome.right : Outcome.wrong,
+        outcome: x < right + hinted ? Outcome.right : Outcome.wrong,
         selfGraded: probe.selfGraded,
-        hintLevel:
-            x >= kLearnerRight && x < kLearnerRight + kLearnerHinted ? 1 : 0);
+        hintLevel: x >= right && x < right + hinted ? 1 : 0);
     final outcome = await store.recordAnswer(
         Attempt(
           itemId: item.id,
@@ -270,6 +283,7 @@ Future<SimRun> simulate(SimConfig config, ItemCatalog catalog,
         item: item,
         scheduler: scheduler);
     answersOn[item.id] = n + 1;
+    firstAnswerOn.putIfAbsent(item.id, () => sim);
     final after = outcome.mastery;
     if (after?.leftLearningOn != null) {
       leftLearningOn.putIfAbsent(item.id, () => sim);
@@ -372,6 +386,7 @@ Future<SimRun> simulate(SimConfig config, ItemCatalog catalog,
   }
 
   return SimRun(config, days,
+      firstAnswerOn: firstAnswerOn,
       leftLearningOn: leftLearningOn,
       masteredOn: masteredOn,
       masteredAfter: masteredAfter);
