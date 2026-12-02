@@ -632,6 +632,26 @@ void main() {
       expect(shows('Next review: ${dueLabel(today + 2, today)}'), isTrue);
     });
 
+    testWidgets('a Waiting item shows no next-review date (surprise checks)',
+        (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      for (final a in learnAllOf(word, today - 30)) {
+        await record(store, a);
+      }
+      expect((await store.mastery(word.id))!.status, MasteryStatus.waiting,
+          reason: 'the fixture must leave Learning');
+      expect(await store.srs(word.id), isNotNull,
+          reason: 'a due day exists, so only the Waiting guard hides it');
+      await pumpItem(tester, store, word);
+
+      expect(shows('Waiting for a surprise check'), isTrue);
+      expect(find.textContaining('Next review'), findsNothing);
+      expect(shows(kNotQueuedLine), isFalse);
+      expect(
+          shows('3 more right surprise checks, on days the app picks'), isTrue);
+    });
+
     // Since every kind has a say card (plan 2026-11-06, Task 6), a pair and a table row have
     // a production probe and no item has one template, so neither line shows on the shipped
     // catalog.
@@ -869,6 +889,38 @@ void main() {
       expect(written.wasDue, isTrue);
       await tapText(tester, 'Done');
       expect(shows('1 of 4 clears'), isTrue);
+    });
+
+    testWidgets(
+        'a due clear names its next review on a Learning item, never on a Waiting '
+        'one (surprise checks)', (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      final waiting = catalog.ofKind(ItemKind.word).elementAt(1);
+      await store.appendSeed(word.id, today, atUtc: at(today - 1).toUtc());
+      for (final a in learnAllOf(waiting, today - 30)) {
+        await record(store, a);
+      }
+      expect((await store.mastery(waiting.id))!.status, MasteryStatus.waiting);
+      expect((await store.srs(waiting.id))!.dueDay, lessThanOrEqualTo(today),
+          reason: 'due, so the clear is not early practice');
+
+      // The mirror: a Learning item's due clear still names its next review.
+      await pumpItem(tester, store, word);
+      await tapText(tester, kPracticeNow);
+      await tapText(tester, 'answer clear');
+      expect(shows('Clear'), isTrue);
+      expect(find.textContaining('Next review in'), findsOneWidget);
+      await tapText(tester, 'Done');
+
+      await pumpItem(tester, store, waiting);
+      await tapText(tester, kPracticeNow);
+      await tapText(tester, 'answer clear');
+      expect(shows('Clear'), isTrue);
+      final written = (await store.attempts(itemId: waiting.id)).last;
+      expect(written.source, isNot(Source.early));
+      expect((await store.mastery(waiting.id))!.status, MasteryStatus.waiting);
+      expect(find.textContaining('Next review'), findsNothing);
     });
 
     testWidgets(

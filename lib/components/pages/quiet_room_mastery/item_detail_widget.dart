@@ -443,11 +443,13 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
               alignment: Alignment.centerLeft,
               child: ProbeStatePill(state: d.state)),
           const SizedBox(height: 10),
-          Text(
-              d.dueDay == null
-                  ? kNotQueuedLine
-                  : 'Next review: ${dueLabel(d.dueDay!, today)}',
-              style: qrText(t, size: 14, color: t.ink)),
+          // A Waiting item's next review is a surprise check: its day is never shown.
+          if (d.state.status != MasteryStatus.waiting)
+            Text(
+                d.dueDay == null
+                    ? kNotQueuedLine
+                    : 'Next review: ${dueLabel(d.dueDay!, today)}',
+                style: qrText(t, size: 14, color: t.ink)),
           for (final note in itemNotesOf(item)) _note(t, note),
           // Keyed per load, so a return from practice reads a mark changed there.
           DiscussToggle(
@@ -697,7 +699,10 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     if (written != null) {
       after = await widget.store.mastery(item.id);
       final srs = await widget.store.srs(item.id);
-      if (srs != null && written.source != Source.early) {
+      // A Waiting item's next review is a surprise check: its day is never shown.
+      if (srs != null &&
+          written.source != Source.early &&
+          after?.status != MasteryStatus.waiting) {
         interval = srs.dueDay - written.localDay;
       }
     }
