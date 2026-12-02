@@ -160,14 +160,9 @@ DayPlan emptyPlan() => DayPlan(
       builtAtUtc: at(day0).toUtc(),
       entries: const [],
       daysMissed: 0,
-      backlogSeconds: 0,
       targetSeconds: kTargetSeconds,
       ceilingSeconds: kCeilingSeconds,
-      gateSeconds: 0,
-      repairSlotSeconds: kRepairSlotSeconds,
       newSkip: NewSkip.values.first,
-      keepSharpRan: false,
-      dueLeft: 0,
       stretchOffer: true,
       catchUpOffer: false,
     );
@@ -291,7 +286,7 @@ void main() {
 
       final plan = DayPlan.decode((await store.day(day0))!.plan);
       final line = todaySectionsLine(plan);
-      expect(line, contains('Due '));
+      expect(line, contains('Practice '));
       final counts = plan.counts;
       for (final s in PlanSection.values) {
         final n = counts[s] ?? 0;
@@ -313,31 +308,29 @@ void main() {
       expect(find.text('Resume'), findsNothing);
     });
 
-    test('the queue line reads as the plan sections, then the stretch', () {
+    test('the queue line reads as the lesson parts, then a stored stretch', () {
       var n = 0;
       List<Map<String, dynamic>> many(int count, PlanSection s) =>
           [for (var i = 0; i < count; i++) entryJson('x${n++}', s)];
       final plan = DayPlan.fromJson({
         ...emptyPlan().toJson(),
         'entries': [
-          ...many(3, PlanSection.repair),
-          ...many(42, PlanSection.due),
-          ...many(10, PlanSection.keepSharp),
-          ...many(8, PlanSection.newItems),
+          ...many(2, PlanSection.newItems),
+          ...many(55, PlanSection.practice),
+          ...many(3, PlanSection.keep),
         ],
         'stretchEntries': many(4, PlanSection.newItems),
       });
-      expect(todaySectionsLine(plan),
-          'Repair 3 · Due 42 · Keep-sharp 10 · New 8 · +4 stretch');
+      expect(
+          todaySectionsLine(plan), 'New 2 · Practice 55 · Keep 3 · +4 stretch');
       expect(todayMinutesLine(plan), '15 to 20 minutes');
 
       final noStretch =
           DayPlan.fromJson({...plan.toJson(), 'stretchOffer': false});
-      expect(todaySectionsLine(noStretch),
-          'Repair 3 · Due 42 · Keep-sharp 10 · New 8');
+      expect(todaySectionsLine(noStretch), 'New 2 · Practice 55 · Keep 3');
 
       final short = DayPlan.fromJson(
-          {...plan.toJson(), 'entries': many(6, PlanSection.due)});
+          {...plan.toJson(), 'entries': many(6, PlanSection.practice)});
       expect(
           todayMinutesLine(short), 'About 2 min, under the 15-minute target');
     });

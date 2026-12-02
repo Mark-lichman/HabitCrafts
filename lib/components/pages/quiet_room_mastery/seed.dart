@@ -7,11 +7,11 @@
 //   * every particle a ticked grammar lesson teaches (its first `taught_in` lesson);
 //   * every foundation item (`ItemDef.isFoundation`): conjugation ideas, verb pairs, table rows
 //     and the particles no Mari lesson names, but only when at least one lesson is ticked.
-// An unticked lesson seeds nothing. With no lesson ticked the seed writes nothing at all, so the
-// learner starts from the first lesson: the daily intake brings the first lesson's words and a
-// few foundation items each day, exactly as for a learner new to the course. Seeding the
-// foundations there would put te-form, ta-form and the rest due on day one.: its items stay New and arrive through the daily intake in
-// lesson order (`newIntakeOrder` in plan_builder.dart takes every item with no state and no seed).
+// An unticked lesson seeds nothing. With no lesson ticked the seed writes nothing at all, and
+// seeding the foundations there would put te-form, ta-form and the rest due on day one. The
+// daily lesson (plan_builder.dart, plan 2026-11-30 Task 6) draws only from studied lessons and
+// the learner's goals, so with no lesson ticked and no goal it holds nothing until a lesson is
+// ticked on the sheets or a goal is set.
 //
 // 🚨 A SEED IS NOT AN ANSWER (PIN-7, D26). Each seeded item gets one `seed` event in the log: an
 // item id and a due day. It writes no attempt, no FSRS state and no clear, so no seeded item is
