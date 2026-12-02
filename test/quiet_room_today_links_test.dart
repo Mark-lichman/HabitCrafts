@@ -5,6 +5,8 @@
 // Today reads its habits from Firestore, which a widget test cannot open, so each test hands
 // the screen a habits stream of its own.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -17,9 +19,11 @@ import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_w
 
 import 'jp_screen_harness.dart';
 
-/// Pumps a signed-in Today with no habits under a router that knows the quiet links'
-/// routes, and returns the list each route appends its name (and drill mode) to.
-Future<List<String>> pumpToday(WidgetTester tester) async {
+/// Pumps a signed-in Today under a router that knows the quiet links' routes, and returns
+/// the list each route appends its name (and drill mode) to. [habits] defaults to a stream
+/// that emits no habits.
+Future<List<String>> pumpToday(WidgetTester tester,
+    {Stream<List<HabitsRecord>>? habits}) async {
   final pushed = <String>[];
   GoRoute stub(String name, String path) => GoRoute(
         name: name,
@@ -34,7 +38,7 @@ Future<List<String>> pumpToday(WidgetTester tester) async {
     GoRoute(
       path: '/',
       builder: (_, __) => QuietRoomTodayWidget(
-          habits: Stream<List<HabitsRecord>>.value(const [])),
+          habits: habits ?? Stream<List<HabitsRecord>>.value(const [])),
     ),
     stub(MasteryDebugWidget.routeName, MasteryDebugWidget.routePath),
     stub(DiscussListWidget.routeName, DiscussListWidget.routePath),
@@ -94,5 +98,37 @@ void main() {
     expect(record.top, greaterThan(card.bottom));
     // Signed in already: the home's Sign in to sync link has no place here.
     expect(find.text('Sign in to sync'), findsNothing);
+  });
+
+  // The links must not wait on the habits: offline the habits stream may never answer,
+  // and then the Study record, drills and Discuss would be unreachable again (#265).
+  // The loading spinner never settles, so these tests pump frames, not pumpAndSettle.
+  testWidgets('a signed-in Today shows the Study record while habits load',
+      (tester) async {
+    final habits = StreamController<List<HabitsRecord>>();
+    addTearDown(habits.close);
+    final pushed = await pumpToday(tester, habits: habits.stream);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    final link = find.widgetWithText(TextButton, 'Study record');
+    expect(link, findsOneWidget);
+    expect(find.widgetWithText(TextButton, kDiscussWithMari), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Conjugation'), findsOneWidget);
+
+    await tester.tap(link);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(pushed, ['quietRoomStudyRecord']);
+  });
+
+  testWidgets('a signed-in Today shows the Study record when habits fail',
+      (tester) async {
+    final pushed = await pumpToday(tester,
+        habits: Stream<List<HabitsRecord>>.error(StateError('offline')));
+    expect(find.text('Your habits did not load.'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, kDiscussWithMari), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Conjugation'), findsOneWidget);
+
+    await tapLink(tester, 'Study record');
+    expect(pushed, ['quietRoomStudyRecord']);
   });
 }
