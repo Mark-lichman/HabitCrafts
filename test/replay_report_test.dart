@@ -2,6 +2,8 @@
 // replayed through the Learning and Mastery fold prints the event count and each item's
 // state. The course here is made up, so no course material is read.
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
@@ -131,5 +133,20 @@ void main() {
         'made.pick  mastered  ticks [pick 1/1]  checks 3/3');
     expect(itemStateLine(writeAndSay, MasteryState.initial(writeAndSay.id)),
         'made.write  neu  ticks [say 0/3 write 0/3]  checks 0/3');
+  });
+
+  // The report runs under `flutter test`, because the export reader imports Flutter. The test
+  // plan must teach that command, not a `dart run` that cannot load the tool.
+  test('the test plan runs the report the way the tool header says', () {
+    final plan =
+        File('docs/testing/learning-mastery-test-plan.md').readAsStringSync();
+    final tool = File('tool/replay_report.dart').readAsStringSync();
+    expect(tool, contains('flutter test tool/replay_report.dart'));
+    expect(tool, contains('--dart-define=EXPORT='));
+    expect(plan, isNot(contains('dart run tool/replay_report.dart')));
+    expect(
+        plan,
+        contains('`/c/src/flutter/bin/flutter test tool/replay_report.dart '
+            '--dart-define=EXPORT=<path to the export file>`'));
   });
 }
