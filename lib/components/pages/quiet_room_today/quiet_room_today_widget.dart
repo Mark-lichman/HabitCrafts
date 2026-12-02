@@ -21,8 +21,8 @@
 //
 // Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
 // the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
-// signed out, so without them a signed-in user had no route to those screens. They also show
-// while the habits load or after the habits fail to load.
+// signed out, so without them a signed-in user had no route to those screens. The card and
+// the links also show while the habits load or after the habits fail to load.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -97,13 +97,24 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         child: StreamBuilder<List<HabitsRecord>>(
           stream: _habits,
           builder: (context, snapshot) {
-            // The quiet links do not depend on the habits, so they show in every state.
-            // Offline the habits may never load, and the links must still be reachable.
+            // The Daily lesson card and the quiet links do not depend on the habits, so
+            // they show in every state. Offline the habits may never load, and the review
+            // session and the links must still be reachable.
             if (snapshot.hasError) {
-              return _shell(t, [_problem(t), const JapaneseQuietLinks()]);
+              return _shell(t, [
+                _problem(t),
+                const DailyLessonCard(),
+                const SizedBox(height: 4),
+                const JapaneseQuietLinks(),
+              ]);
             }
             if (!snapshot.hasData) {
-              return _shell(t, [_spinner(t), const JapaneseQuietLinks()]);
+              return _shell(t, [
+                _spinner(t),
+                const DailyLessonCard(),
+                const SizedBox(height: 4),
+                const JapaneseQuietLinks(),
+              ]);
             }
 
             final habits = snapshot.data!;

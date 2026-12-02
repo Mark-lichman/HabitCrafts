@@ -131,4 +131,25 @@ void main() {
     await tapLink(tester, 'Study record');
     expect(pushed, ['quietRoomStudyRecord']);
   });
+
+  // The Daily lesson card must not wait on the habits either: offline the habits stream
+  // may never answer, and the review session must still open from Today.
+  testWidgets('a signed-in Today shows the Daily lesson card while habits load',
+      (tester) async {
+    final habits = StreamController<List<HabitsRecord>>();
+    addTearDown(habits.close);
+    await pumpToday(tester, habits: habits.stream);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text(DailyLessonCard.title), findsOneWidget);
+    expect(find.byType(DailyLessonCard), findsOneWidget);
+  });
+
+  testWidgets('a signed-in Today shows the Daily lesson card when habits fail',
+      (tester) async {
+    await pumpToday(tester,
+        habits: Stream<List<HabitsRecord>>.error(StateError('offline')));
+    expect(find.text('Your habits did not load.'), findsOneWidget);
+    expect(find.text(DailyLessonCard.title), findsOneWidget);
+    expect(find.byType(DailyLessonCard), findsOneWidget);
+  });
 }
