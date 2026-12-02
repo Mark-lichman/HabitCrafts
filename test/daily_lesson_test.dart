@@ -444,6 +444,40 @@ void main() {
       });
     });
 
+    test('a second build of a day that answered its 3 checks adds no fourth',
+        () async {
+      final store = JpStoreMemory();
+      final items = wordsOf(studiedLesson).take(4).toList();
+      // Each item leaves Learning through its own answers, 30 days back, so every first
+      // check is overdue today and the log alone says which checks today answered.
+      for (final i in items) {
+        for (final f in i.formats) {
+          final probe = i.scoredProbes.firstWhere((p) => p.format == f);
+          for (var k = 0; k < kFormatCreditsNeeded[f]!; k++) {
+            await answer(store, i, today - 30 + k, probe: probe);
+          }
+        }
+        expect((await store.mastery(i.id))!.status, MasteryStatus.waiting);
+      }
+      final first = (await lesson(store)).section(PlanSection.keep);
+      expect(first.where((e) => e.check), hasLength(kChecksPerDay));
+      for (final e in first.where((e) => e.check)) {
+        final item = catalog.byId(e.itemId)!;
+        final probe =
+            item.scoredProbes.firstWhere((p) => p.format == e.formats.single);
+        await answer(store, item, today, probe: probe);
+      }
+      final again = await lesson(store);
+      expect(again.entries.where((e) => e.check), isEmpty,
+          reason: 'today already answered $kChecksPerDay checks');
+      // The fourth check waits for tomorrow.
+      final fourth =
+          items.singleWhere((i) => !first.any((e) => e.itemId == i.id));
+      final tomorrow = await lesson(store, day: today + 1);
+      expect(tomorrow.entries.where((e) => e.check).map((e) => e.itemId),
+          contains(fourth.id));
+    });
+
     test('Keep comes first when space is short: New and Practice give way',
         () async {
       final store = JpStoreMemory();

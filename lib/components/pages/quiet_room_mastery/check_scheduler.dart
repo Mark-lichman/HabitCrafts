@@ -7,7 +7,8 @@
 //     Learning and the check's index ([checkOffset]). A new Learning run gives new days.
 //   * At least 2 of the 3 checks use write or say, where the item has either ([checkFormats]).
 //   * At most [kChecksPerDay] checks a day (D17). An extra check moves to the next day with
-//     room, never earlier ([spreadCheckDays]).
+//     room, never earlier ([spreadCheckDays]). A check already answered keeps its place on its
+//     day ([checksAskedByDay]), so a second build of a day adds none past the cap.
 //   * FSRS spaces only a Mastered item with all its checks, when it resurfaces (D9,
 //     [resurfacesByFsrs], [keepDay]). It no longer decides Learning or Mastery.
 //
@@ -153,15 +154,18 @@ CheckDue? nextCheck(MasteryState state, ItemDefLike item) {
 /// Checks are placed in order of their seeded day, then item id, so the result does not
 /// depend on the input order. Each takes the first day on or after its seeded day, and on or
 /// after [fromDay] when given, that holds fewer than [cap]. A check never moves earlier.
+///
+/// [asked] holds the checks already answered, by day ([checksAskedByDay]). Each one takes a
+/// place on its day, so a day that answered its [cap] checks gets no more on a second build.
 Map<String, int> spreadCheckDays(Iterable<CheckDue> checks,
-    {int? fromDay, int cap = kChecksPerDay}) {
+    {int? fromDay, int cap = kChecksPerDay, Map<int, int> asked = const {}}) {
   int start(CheckDue c) => fromDay != null && c.day < fromDay ? fromDay : c.day;
   final ordered = checks.toList()
     ..sort((a, b) {
       final byDay = start(a).compareTo(start(b));
       return byDay != 0 ? byDay : a.itemId.compareTo(b.itemId);
     });
-  final load = <int, int>{};
+  final load = Map<int, int>.of(asked);
   final days = <String, int>{};
   for (final c in ordered) {
     var day = start(c);
@@ -175,10 +179,10 @@ Map<String, int> spreadCheckDays(Iterable<CheckDue> checks,
 }
 
 /// The capped check day of every item in [states] that waits for a check, by item id. An
-/// item missing from [items] is skipped.
+/// item missing from [items] is skipped. [asked] is passed to [spreadCheckDays].
 Map<String, int> checkDays(
     Map<String, MasteryState> states, Map<String, ItemDefLike> items,
-    {int? fromDay}) {
+    {int? fromDay, Map<int, int> asked = const {}}) {
   final due = <CheckDue>[];
   for (final e in states.entries) {
     final item = items[e.key];
@@ -186,7 +190,45 @@ Map<String, int> checkDays(
     final next = nextCheck(e.value, item);
     if (next != null) due.add(next);
   }
-  return spreadCheckDays(due, fromDay: fromDay);
+  return spreadCheckDays(due, fromDay: fromDay, asked: asked);
+}
+
+/// The surprise checks already answered, as a count of items by local day, on or after
+/// [fromDay] when given. Pure: it replays each item's attempts through [masteryAfter], so two
+/// devices with the same log get the same counts.
+///
+/// [attempts] must be in the canonical replay order (`canonicalAttempts`). An answer is a
+/// check when its item waited for one and the answer moved it: a right check, a miss that
+/// returns it to Learning, or a miss after Mastered that resets its checks. An item counts
+/// once a day. An item missing from [items] is skipped.
+Map<int, int> checksAskedByDay(
+    Iterable<Attempt> attempts, Map<String, ItemDefLike> items,
+    {int? fromDay}) {
+  final states = <String, MasteryState>{};
+  final seen = <String>{};
+  final asked = <int, int>{};
+  for (final a in attempts) {
+    final item = items[a.itemId];
+    if (item == null) continue;
+    final before = states[a.itemId] ?? MasteryState.initial(a.itemId);
+    final after = masteryAfter(before, a, item);
+    states[a.itemId] = after;
+    final waited = (before.status == MasteryStatus.waiting ||
+            before.status == MasteryStatus.mastered ||
+            before.status == MasteryStatus.shaky) &&
+        before.checks < kChecksToMaster;
+    // A cached old-rule Shaky item folds as Mastered: that relabel alone is no check.
+    final was = before.status == MasteryStatus.shaky
+        ? MasteryStatus.mastered
+        : before.status;
+    final moved = after.status != was ||
+        after.checks != before.checks ||
+        after.checkFrom != before.checkFrom;
+    final day = a.localDay;
+    if (!waited || !moved || (fromDay != null && day < fromDay)) continue;
+    if (seen.add('${a.itemId}|$day')) asked[day] = (asked[day] ?? 0) + 1;
+  }
+  return asked;
 }
 
 /// Whether FSRS spaces [state] (D9): a Mastered item with all its checks, which resurfaces to
