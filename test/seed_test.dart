@@ -1,8 +1,8 @@
 // The first-launch seed (Task 15, D7, D21, D26, PIN-7, PIN-12). Every case seeds a memory
 // store from the shipped catalog: the default set re-counted from the catalog (A6), zero
 // attempts and no state, every seeded item unmastered with zero clears, the 20-day spread in
-// lesson order, an unticked lesson seeding nothing and arriving through the intake, Clear all seeding
-// nothing so study starts from the first lesson, the first
+// lesson order, an unticked lesson seeding nothing with `newIntakeOrder` still ordering its
+// items, Clear all seeding nothing, the first
 // real clear on a seeded item as clear one of four, the seed running once, an item with a
 // schedule keeping it, the v2 keys coming in through the migration, and a rebuild restoring
 // the seeded due days. The ticked lessons stay stored as `studied` events (plan 2026-11-30,
@@ -25,7 +25,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart'
-    show defaultSeedLessons;
+    show catalogLessons, defaultSeedLessons;
 import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show kV2MigrationFlag;
@@ -174,8 +174,8 @@ void main() {
   });
 
   test(
-      'an unticked lesson seeds nothing; its items stay New and arrive through the '
-      'daily intake in lesson order (PIN-12)', () async {
+      'an unticked lesson seeds nothing; its items stay New, and the intake helper '
+      'newIntakeOrder still orders them by lesson (PIN-12)', () async {
     final store = JpStoreMemory();
     final lessons =
         SeedLessons.standard().without(wordLesson: 10, grammarLesson: 27);
@@ -207,7 +207,8 @@ void main() {
     expect(
         seeded.length, defaultSet().length - words10.length - grammar27.length);
 
-    // The intake takes them first, in lesson order: lesson 10's words, then 27's points.
+    // The intake helper orders them first, in lesson order: lesson 10's words, then 27's
+    // points. The daily lesson draws them only through a goal or a tick (seed_confirm_widget).
     final introduced = {...(await store.allSrs()).keys, ...seeded};
     final intake =
         newIntakeOrder(catalog, introduced, words10.length + grammar27.length);
@@ -475,6 +476,133 @@ void main() {
       await onLaunch(
           dayStart(day + 2).add(const Duration(hours: 8)), store, catalog);
       expect(await store.eventsOfKind(JpEventKind.studied), hasLength(count));
+    });
+
+    test(
+        'a synced studied lesson the catalog lacks gets no off event at the '
+        'confirmation and stays studied', () async {
+      final store = JpStoreMemory();
+      final lastWord = catalogLessons(catalog, ItemKind.word).last;
+      final lastGrammar = catalogLessons(catalog, ItemKind.grammar).last;
+      // A newer build's catalog on another device holds these lessons; this one does not.
+      final newWord = lastWord + 10;
+      final newGrammar = lastGrammar + 10;
+      await store.appendRemoteEvents([
+        for (final (i, (kind, l)) in [
+          (StudiedKind.words, 2),
+          (StudiedKind.words, newWord),
+          (StudiedKind.grammar, newGrammar),
+        ].indexed)
+          JpEvent(
+              eventId: 'remote-$i',
+              deviceId: 'web',
+              atUtc: nowUtc.subtract(const Duration(days: 1)),
+              kind: JpEventKind.studied,
+              body: studiedBody(kind, l, true)),
+      ]);
+      // The screen shows only the catalog's lessons, so its ticks leave the new ones out.
+      final ticks =
+          defaultSeedLessons(catalog, studied: await studiedLessons(store));
+      expect(ticks.wordLessons, {2});
+      expect(ticks.grammarLessons, isEmpty);
+
+      await seedDefault(store, lessons: ticks);
+
+      final written = [
+        for (final e in await store.eventsOfKind(JpEventKind.studied))
+          if (e.deviceId != 'web') e
+      ];
+      expect(written, isEmpty);
+      final studied = await studiedLessons(store);
+      expect(studied.wordLessons, {2, newWord});
+      expect(studied.grammarLessons, {newGrammar});
+    });
+
+    test('a confirmation still unticks a synced lesson the screen showed',
+        () async {
+      final store = JpStoreMemory();
+      await store.appendRemoteEvents([
+        for (final (i, l) in [2, 3].indexed)
+          JpEvent(
+              eventId: 'remote-$i',
+              deviceId: 'web',
+              atUtc: nowUtc.subtract(const Duration(days: 1)),
+              kind: JpEventKind.studied,
+              body: studiedBody(StudiedKind.words, l, true)),
+      ]);
+      await seedDefault(store,
+          lessons: const SeedLessons(wordLessons: {2}, grammarLessons: {}));
+      expect((await studiedLessons(store)).wordLessons, {2});
+    });
+
+    test(
+        'the backfill stamps its events at the old seed time, so a later change '
+        'from another device still wins after the pull', () async {
+      final store = JpStoreMemory();
+      final seedTime = nowUtc;
+      final order = seedOrder(
+          catalog, const SeedLessons(wordLessons: {2, 5}, grammarLessons: {}));
+      await store.appendSeeds([
+        for (final i in order.lessonItems)
+          SeedEvent(itemId: i.id, dueDay: day, atUtc: seedTime),
+      ]);
+      await store.putMeta(kSeedFlag, seedTime.toIso8601String());
+
+      // The first launch on this build, before its first pull.
+      final launch = dayStart(day + 5).add(const Duration(hours: 8));
+      await onLaunch(launch, store, catalog);
+      final backfill = await store.eventsOfKind(JpEventKind.studied);
+      expect(backfill, isNotEmpty);
+      expect(backfill.every((e) => e.atUtc.isAtSameMomentAs(seedTime)), isTrue);
+
+      // Another device unticked lesson 5 after the seed and before this launch.
+      await store.appendRemoteEvents([
+        JpEvent(
+            eventId: 'remote-off',
+            deviceId: 'web',
+            atUtc: seedTime.add(const Duration(days: 1)),
+            kind: JpEventKind.studied,
+            body: studiedBody(StudiedKind.words, 5, false)),
+      ]);
+      expect((await studiedLessons(store)).wordLessons, {2});
+    });
+
+    test(
+        'with a seed flag that is no time, the backfill stamps the earliest seed '
+        'time', () async {
+      final store = JpStoreMemory();
+      final seedTime = nowUtc;
+      final first = catalog.ofKind(ItemKind.word).first;
+      await store.appendSeeds([
+        SeedEvent(itemId: first.id, dueDay: day, atUtc: seedTime),
+        SeedEvent(
+            itemId: first.id,
+            dueDay: day,
+            atUtc: seedTime.add(const Duration(days: 2))),
+      ]);
+      await store.putMeta(kSeedFlag, '1');
+      await onLaunch(
+          dayStart(day + 5).add(const Duration(hours: 8)), store, catalog);
+      final backfill = await store.eventsOfKind(JpEventKind.studied);
+      expect(backfill, hasLength(1));
+      expect(backfill.single.atUtc.isAtSameMomentAs(seedTime), isTrue);
+    });
+
+    test('a cleared studied flag (an account switch) lets the backfill run',
+        () async {
+      final store = JpStoreMemory();
+      final order = seedOrder(
+          catalog, const SeedLessons(wordLessons: {4}, grammarLessons: {}));
+      await store.appendSeeds([
+        for (final i in order.lessonItems)
+          SeedEvent(itemId: i.id, dueDay: day, atUtc: nowUtc),
+      ]);
+      await store.putMeta(kSeedFlag, nowUtc.toIso8601String());
+      await store.putMeta(kStudiedFlag, '');
+      await onLaunch(
+          dayStart(day + 1).add(const Duration(hours: 8)), store, catalog);
+      expect((await studiedLessons(store)).wordLessons, {4});
+      expect(await store.meta(kStudiedFlag), isNotEmpty);
     });
 
     test('an older seed with a studied event already synced takes no backfill',
