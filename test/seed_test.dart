@@ -1,8 +1,8 @@
 // The first-launch seed (Task 15, D7, D21, D26, PIN-7, PIN-12). Every case seeds a memory
 // store from the shipped catalog: the default set re-counted from the catalog (A6), zero
 // attempts and no state, every seeded item unmastered with zero clears, the 20-day spread in
-// lesson order, an unticked lesson seeding nothing and arriving through the intake, Clear all seeding
-// nothing so study starts from the first lesson, the first
+// lesson order, an unticked lesson seeding nothing while `newIntakeOrder` still orders it, Clear
+// all seeding nothing so the daily lesson with no goal stays empty, the first
 // real clear on a seeded item as clear one of four, the seed running once, an item with a
 // schedule keeping it, the v2 keys coming in through the migration, and a rebuild restoring
 // the seeded due days. The ticked lessons stay stored as `studied` events (plan 2026-11-30,
@@ -174,8 +174,8 @@ void main() {
   });
 
   test(
-      'an unticked lesson seeds nothing; its items stay New and arrive through the '
-      'daily intake in lesson order (PIN-12)', () async {
+      'an unticked lesson seeds nothing; its items stay New and the intake helper '
+      '`newIntakeOrder` still orders them in lesson order (PIN-12)', () async {
     final store = JpStoreMemory();
     final lessons =
         SeedLessons.standard().without(wordLesson: 10, grammarLesson: 27);

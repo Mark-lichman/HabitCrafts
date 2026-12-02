@@ -329,6 +329,40 @@ def test_opm_sd5_opl_states_the_rotate_exception():
         "SD5's Answering sentence reads D19 without the ASK-5 exception"
 
 
+PLAN_BUILDER = REPO / "lib/components/pages/quiet_room_mastery/plan_builder.dart"
+
+# The Day Plan parts the daily lesson retired (plan 2026-11-30, Task 6).
+OLD_PLAN_SECTIONS = ("repair", "due", "keep-sharp")
+
+
+def _plan_sections() -> list[str]:
+    """The PlanSection values in plan_builder.dart, as the OPM names them (newItems is new)."""
+    dart = PLAN_BUILDER.read_text(encoding="utf-8")
+    m = re.search(r"enum PlanSection \{(.*?);", dart, flags=re.S)
+    assert m, "plan_builder.dart has no PlanSection enum"
+    names = [n.strip() for n in m.group(1).split(",") if n.strip()]
+    return ["new" if n == "newItems" else n for n in names]
+
+
+def test_opm_sd5_day_plan_names_the_daily_lesson_parts(drawio_text):
+    # The oracle is the Dart enum: the OPL sentence and the SD5 state boxes name its parts.
+    parts = _plan_sections()
+    assert parts == ["new", "practice", "keep"], parts
+    sd5 = _opl_section(OPL.read_text(encoding="utf-8"), "SD5 — Studying")
+    day_plan = next(s for s in re.split(r"\n(?=\d+\. )", sd5) if s.startswith("4. **Day Plan**"))
+    for part in parts:
+        assert f"**{part}**" in day_plan, f"SD5's Day Plan sentence does not name {part}"
+    for old in OLD_PLAN_SECTIONS:
+        assert f"**{old}**" not in day_plan, f"SD5's Day Plan sentence still names {old}"
+    planning = next(s for s in re.split(r"\n(?=\d+\. )", sd5) if "**Planning**" in s)
+    assert "8 a day" not in planning, "SD5's Planning sentence still says 8 new a day"
+    page = _diagram(drawio_text, "SD5")
+    states = [_cell_value(page, f"PL{i}") for i in range(1, len(parts) + 1)]
+    assert [re.sub(r"<[^>]+>", "", s) for s in states] == parts
+    with pytest.raises(AssertionError):
+        _cell_value(page, f"PL{len(parts) + 1}")
+
+
 def test_opm_sd6_records_the_close_rule_and_the_mode_table(drawio_text):
     sd6 = _opl_section(OPL.read_text(encoding="utf-8"), "SD6 — Mastery Judging")
     assert "PIN-10" in sd6 and "D18" in sd6

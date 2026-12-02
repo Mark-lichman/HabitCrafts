@@ -497,12 +497,11 @@ proc('SEED', 'Seeding', S.det, 590, 210, 320, 75, 'Seeding', 'once per store|tic
 node('SEV', S.obj, 590, 320, 320, 60, 'Seed Event', 'item ' + dot + 'due day|not an answer: no attempt, no clear|(plan 2026-11-02, PIN-7)');
 node('REC', S.store, 980, 300, 300, 110, 'Study Record', 'SQLite: append-only attempt log|seeds ' + dot + 'srs ' + dot + 'mastery ' + dot + 'days|export and import');
 
-proc('PLANP', 'Planning', S.det, 590, 425, 320, 80, 'Planning', 'target 15 min ' + dot + 'ceiling 20 min|New: 8 a day in lesson order|a particle arrives with its lesson');
+proc('PLANP', 'Planning', S.det, 590, 425, 320, 80, 'Planning', 'target 15 min ' + dot + 'ceiling 20 min|daily lesson: 10 items, at most 2 new|a particle arrives with its lesson');
 node('PLAN', S.objTop, 540, 545, 420, 105, 'Day Plan', 'one entry per item, each item once');
-node('PL1', S.state, 555, 605, 90, 30, 'repair', '');
-node('PL2', S.state, 655, 605, 80, 30, 'due', '');
-node('PL3', S.state, 745, 605, 105, 30, 'keep-sharp', '');
-node('PL4', S.state, 860, 605, 85, 30, 'new', '');
+node('PL1', S.state, 580, 605, 100, 30, 'new', '');
+node('PL2', S.state, 700, 605, 100, 30, 'practice', '');
+node('PL3', S.state, 820, 605, 100, 30, 'keep', '');
 
 proc('ANS', 'Answering', S.human, 590, 690, 320, 80, 'Answering', 'one card at a time, the needed mode first (plan 2026-11-06, D19)|Show English: free|Show grammar hint: hinted');
 proc('LREVP', 'LessonReviewing', S.human, 1010, 690, 290, 80, 'Lesson Reviewing', 'Review the lesson, under every unanswered card|opens the lesson at the idea (plan 2026-11-06, D20)|Back: the same card, Lesson reviewed');

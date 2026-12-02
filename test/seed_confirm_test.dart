@@ -103,6 +103,19 @@ Future<Page> pumpConfirm(WidgetTester tester) async {
 void main() {
   setUpAll(holdHttpRequests);
 
+  testWidgets(
+      'the copy says an unticked lesson stays out of the daily lesson until it is ticked '
+      'or a goal uses it (plan 2026-11-30, D14)', (tester) async {
+    await pumpConfirm(tester);
+    expect(
+        find.text(
+            'Untick a lesson you have not studied. Its items stay out of your '
+            'daily lesson until you tick the lesson or a goal uses them.'),
+        findsOneWidget);
+    expect(find.textContaining('arrive later'), findsNothing);
+    expect(find.textContaining('Clear all to start'), findsNothing);
+  });
+
   for (final (key, lessons, other, otherLessons) in [
     ('word', wordLessons, 'grammar', grammarLessons),
     ('grammar', grammarLessons, 'word', wordLessons),
@@ -146,9 +159,8 @@ void main() {
     });
   }
 
-  testWidgets(
-      'Confirm with no lesson ticked is allowed and seeds nothing, so study starts from '
-      'the first lesson', (tester) async {
+  testWidgets('Confirm with no lesson ticked is allowed and seeds nothing',
+      (tester) async {
     final p = await pumpConfirm(tester);
     for (final key in ['word', 'grammar']) {
       if (p.toggleLabel(key) == kSeedSelectAll) await p.tapToggle(key);

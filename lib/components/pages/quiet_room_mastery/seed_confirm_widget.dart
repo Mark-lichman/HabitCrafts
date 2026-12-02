@@ -13,11 +13,13 @@
 // device, plan 2026-11-30 Task 5, D10), the ticks start from that set instead, and Confirm
 // writes only the lessons Mark changed (`recordStudiedSet`, studied.dart).
 //
-// Any lesson can be unticked to skip it for now: its items stay New and arrive through the
-// daily intake (seed.dart). Beside each section heading a toggle reads Select all, or Clear
-// all once every lesson of that section is ticked; the ticked count and Confirm follow it.
-// Confirm with no lesson ticked is allowed: it seeds nothing, not even the foundation items,
-// so study starts from the first lesson through the daily intake (seed.dart). Confirm calls `seedFromLessons` with the ticked set, the device's
+// Any lesson can be unticked: its items stay New, and they arrive only through a goal. With
+// no goal the daily lesson draws New and Practice from studied lessons only (plan 2026-11-30,
+// D14, `buildPlan` in plan_builder.dart). Beside each section heading a toggle reads Select
+// all, or Clear all once every lesson of that section is ticked; the ticked count and Confirm
+// follow it. Confirm with no lesson ticked is allowed: it seeds nothing, not even the
+// foundation items, and the daily lesson stays empty until a lesson is ticked or a goal is
+// stored. Confirm calls `seedFromLessons` with the ticked set, the device's
 // `SharedPreferences` and the decoded `jp_grammar.json`, passed together so the v2 keys import
 // through the store's migration. The seed writes no attempt and no clear (PIN-7).
 
@@ -217,8 +219,8 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
               style: qrText(t, color: t.inkMuted)),
           const SizedBox(height: 6),
           Text(
-              'Untick a lesson to skip it for now. Its items arrive later, a few '
-              'new ones a day. Clear all to start from the first lesson.',
+              'Untick a lesson you have not studied. Its items stay out of your '
+              'daily lesson until you tick the lesson or a goal uses them.',
               style: qrText(t, color: t.inkMuted)),
           const SizedBox(height: 20),
           _group(t, 'Vocabulary lessons', 'word', _wordLessons, _words),
