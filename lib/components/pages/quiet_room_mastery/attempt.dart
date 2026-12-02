@@ -27,7 +27,8 @@
 // [AttemptTemplate.unknown]) and never throws. The raw string is kept ([Attempt.rawGrade],
 // [Attempt.rawSource], [Attempt.template]) and written back unchanged. Such an attempt
 // ([Attempt.hasUnknownValue]) moves neither the schedule nor the mastery state. A body field
-// this build does not know is kept too ([Attempt.extra]) and written back unchanged.
+// this build does not know is kept too ([Attempt.extra]) and written back unchanged, except
+// that the export drops a field named `type` (see the [Attempt.extra] doc).
 //
 // Formats and per-format credit (plan 2026-11-30, Task 2): every template names one of the 4
 // formats ([AttemptFormat]: pick, hear, say, write). Under the Learning rule an answer earns
@@ -393,6 +394,9 @@ class Attempt {
   /// The body fields this build does not know, as read: a later build may add fields to an
   /// attempt. They are kept and written back unchanged on the local store, sync and export
   /// (D3, #261), before the event fields. They never change a grade, a schedule or mastery.
+  /// The exception is a field named `type`: the store and sync keep it, but the export does
+  /// not write it, because the export line type wins and import strips it
+  /// (study_export.dart, `encodeStudyExport` and `decodeStudyExport`).
   final Map<String, dynamic> extra;
 
   /// Every field [toJson] writes. [fromJson] keeps any other field in [extra].

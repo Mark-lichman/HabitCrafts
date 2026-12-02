@@ -207,6 +207,8 @@ void main() {
       final attempt = answer(2, raw: {'type': 'later', 'futureField': 'kept'});
       expect(attempt.extra['type'], 'later',
           reason: 'the attempt carries a body field named type');
+      expect(attempt.toJson()['type'], 'later',
+          reason: 'the store and sync body keeps it: only the export drops it');
       final text =
           encodeStudyExport(StudyLog(attempts: [attempt]), exportedAt: at(10));
       final lines = linesOf(text).skip(1).toList();
