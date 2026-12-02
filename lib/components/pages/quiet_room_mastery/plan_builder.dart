@@ -197,16 +197,21 @@ class QueueEntry {
   Source get source => Source.review;
 
   QueueEntry copyWith(
-          {PlanSection? section, bool? wasDue, bool? requeued, bool? reask}) =>
+          {PlanSection? section,
+          bool? wasDue,
+          bool? teach,
+          bool? check,
+          bool? requeued,
+          bool? reask}) =>
       QueueEntry(
         itemId: itemId,
         kind: kind,
         section: section ?? this.section,
         costSeconds: costSeconds,
         wasDue: wasDue ?? this.wasDue,
-        teach: teach,
+        teach: teach ?? this.teach,
         fresh: fresh,
-        check: check,
+        check: check ?? this.check,
         formats: formats,
         lesson: lesson,
         requeued: requeued ?? this.requeued,
@@ -375,14 +380,20 @@ class DayPlan {
 
   /// The plan after the entry at [index] was answered wrong: a re-ask of the item goes to the
   /// end of the part it was answered in, after every entry and re-ask already there. The
-  /// re-ask is not due, so it is never a surprise check. A re-ask is not re-asked again. The
+  /// re-ask is not due and not a check, so it is never a surprise check. It opens with no
+  /// teach card: the teach card opens an item once. A re-ask is not re-asked again. The
   /// re-ask starts unrequeued: `requeued` means the entry itself was skipped once.
   DayPlan afterWrong(int index) {
     final entry = entries[index];
     if (entry.reask) return this;
     final next = [...entries]..insert(
         _sectionEnd(entries, entry.section, index + 1),
-        entry.copyWith(wasDue: false, requeued: false, reask: true));
+        entry.copyWith(
+            wasDue: false,
+            teach: false,
+            check: false,
+            requeued: false,
+            reask: true));
     return _withEntries(next);
   }
 
@@ -633,13 +644,14 @@ Future<DayPlan> buildPlan({
   final keepTaken = keep.take(budget.lessonSize).toList();
   planned.addAll(keepTaken.map((e) => e.itemId));
 
-  // The goal items, nearest due date first, and every item any small goal uses.
+  // The open goals' items, nearest due date first. A closed small goal (paused, dropped,
+  // locked or done) uses none, so its studied items stay in the studied pool.
   final goalIds = [
     for (final id in goals.goalItemIds())
       if (items.containsKey(id)) id
   ];
   final hasGoals = goalIds.isNotEmpty;
-  final anyGoal = {for (final s in goals.smallGoals) ...s.itemIds};
+  final anyGoal = goalIds.toSet();
 
   // Practice candidates, in tiers. An untouched item may join only when it is on a sheet.
   bool practiceable(String id) =>

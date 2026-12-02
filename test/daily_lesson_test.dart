@@ -7,8 +7,8 @@
 // 2 or more days pauses New; New pauses past the target and at the day's cap (8, or 12 after a
 // finished day); extra practice has no check, asks only the formats not earned today, and its
 // new items count toward the cap. The last group keeps the old plan builder's cases that still
-// hold: the requeue of an unscored entry or a re-ask, the record round-trip, and a build that
-// writes nothing.
+// hold: the requeue of an unscored entry or a re-ask, the record round-trip, a build that
+// writes nothing, and an answer with a later build's value that spends no new place.
 
 import 'dart:convert';
 import 'dart:io';
@@ -164,8 +164,10 @@ BigGoal bigGoal({GoalStatus status = GoalStatus.active}) => BigGoal(
       status: status,
     );
 
-SmallGoal smallGoal(String id, List<ItemDef> items, {required int endDay}) =>
+SmallGoal smallGoal(String id, List<ItemDef> items,
+        {required int endDay, int? doneDay}) =>
     SmallGoal(
+      doneDay: doneDay,
       id: id,
       bigGoalId: 'coffee',
       canDo: 'I can say a few things.',
@@ -341,6 +343,28 @@ void main() {
       expect(practice, hasLength(greaterThanOrEqualTo(9)));
       expect(practice.toSet(),
           containsAll([for (final i in sheetWords.take(9)) i.id]));
+    });
+
+    test(
+        'an untouched studied word of a done small goal reaches Practice while '
+        'another goal is open', () async {
+      final store = JpStoreMemory();
+      await study(store, {studiedLesson});
+      final word = wordsOf(studiedLesson).first;
+      final unmet = await unmetWordsOf(store, unstudiedLesson);
+      final open =
+          smallGoal('open', unmet.take(3).toList(), endDay: today + 30);
+      final done =
+          smallGoal('done', [word], endDay: today + 20, doneDay: today - 1);
+      final goals =
+          GoalSnapshot(bigGoals: [bigGoal()], smallGoals: [open, done]);
+      expect(goals.goalItemIds(), isNot(contains(word.id)),
+          reason: 'the done goal is closed');
+      final p = await lesson(store, goals: goals);
+      final practice = [
+        for (final e in p.section(PlanSection.practice)) e.itemId
+      ];
+      expect(practice, contains(word.id), reason: '${p.entries}');
     });
   });
 
@@ -601,7 +625,14 @@ void main() {
       for (final i in words.skip(2).take(4)) {
         await learning(store, i);
       }
-      return lesson(store);
+      // One word off the sheets in an open goal: a New teach entry.
+      final unmet = await unmetWordsOf(store, unstudiedLesson);
+      return lesson(store,
+          goals: GoalSnapshot(bigGoals: [
+            bigGoal()
+          ], smallGoals: [
+            smallGoal('g', unmet.take(1).toList(), endDay: today + 20)
+          ]));
     }
 
     test('an unscored entry returns to the end of its part, once', () async {
@@ -623,12 +654,19 @@ void main() {
         'a wrong is re-asked at the end of its part, not due, and never a check',
         () async {
       final p = await mixed();
+      // The mixed plan holds a New teach entry and a Keep check, so both flags are exercised.
+      expect(p.entries.where((e) => e.teach), hasLength(1));
+      expect(p.entries.any((e) => e.check), isTrue);
       for (var i = 0; i < p.entries.length; i++) {
         final after = p.afterWrong(i);
         final at = after.entries.indexWhere((e) => e.reask);
         final reask = after.entries[at];
         expect(reask.itemId, p.entries[i].itemId);
         expect(reask.wasDue, isFalse, reason: 'entry $i');
+        expect(reask.teach, isFalse, reason: 'entry $i: no second teach card');
+        expect(reask.check, isFalse, reason: 'entry $i: never a check');
+        // The source entry keeps its flags.
+        expect(after.entries[i], p.entries[i]);
         expect(reask.section, p.entries[i].section);
         expect(
             at,
@@ -751,6 +789,51 @@ void main() {
       await lesson(store, extra: true);
       expect(await snapshot(), before);
       expect(await store.lastDay(), isNull);
+    });
+
+    test(
+        'an answer with a later build\'s template, source or grade is no first '
+        'answer and spends no new place (D3, #259)', () async {
+      for (final field in const {
+        'template': 'futureTemplate',
+        'source': 'futureSource',
+        'grade': 'futureGrade',
+      }.entries) {
+        final store = JpStoreMemory();
+        await study(store, {studiedLesson});
+        final words = wordsOf(studiedLesson).take(kNewPerDay).toList();
+        for (final w in words) {
+          final p = w.scoredProbes.first;
+          final known = Attempt(
+            itemId: w.id,
+            probeId: p.id,
+            template: p.template,
+            production: p.production,
+            selfGraded: p.selfGraded,
+            atUtc: dayStart(today)
+                .add(Duration(hours: 2, seconds: _tick++))
+                .toUtc(),
+            localDay: today,
+            grade: Grade.wrong,
+            rating: fsrsRatingFor(Grade.wrong),
+            wasDue: true,
+            source: Source.review,
+            sessionId: 's$today',
+          );
+          final unknown =
+              Attempt.fromJson({...known.toJson(), field.key: field.value});
+          expect(unknown.hasUnknownValue, isTrue, reason: field.key);
+          await store.appendAttempt(unknown);
+        }
+        final p = await lesson(store);
+        expect(p.newSkip, isNot(NewSkip.capReached), reason: field.key);
+        expect(p.entries.where((e) => e.fresh), isNotEmpty, reason: field.key);
+        final states = await store.allMastery();
+        for (final w in words) {
+          expect(states[w.id]?.status ?? MasteryStatus.neu, MasteryStatus.neu,
+              reason: '${field.key} ${w.id}');
+        }
+      }
     });
   });
 }
