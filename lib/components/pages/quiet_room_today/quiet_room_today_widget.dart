@@ -699,8 +699,7 @@ class DailyLessonCard extends StatelessWidget {
 
 /// The Japanese home's quiet links for the signed-in Today (#265): the three drills, the
 /// Discuss with Mari list and the Study record, as plain text links under the Daily lesson
-/// card in every habits state (loading, failed or loaded). The home's Sign in to sync link
-/// stays off: this screen is signed in already.
+/// card, or under the loading or error message while the habits load or fail. The home's Sign in to sync link stays off: this screen is signed in already.
 class JapaneseQuietLinks extends StatelessWidget {
   const JapaneseQuietLinks({super.key});
 
