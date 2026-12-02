@@ -1,54 +1,81 @@
-// The mastery rule (D4) and the states the learner sees (D16), as one pure fold over an item's
-// own attempts (PIN-1). Nothing here reads a lesson number or the clock.
+// The Learning and Mastery rule (plan 2026-11-30, Task 3), as one pure fold over an item's own
+// attempts (PIN-1). Nothing here reads a lesson number or the clock.
 //
-// An item is Mastered when all of these hold, each a query over its attempt log:
-//   1. four clear answers on four different local days, each given while the item was due;
-//   2. the fourth (the clear that completes the rule) at least 21 days after the previous scored
-//      review of the item;
-//   3. no wrong since the first of them; a hinted answer earns no credit and two hinted in a row
-//      reset the count (PIN-3); a spoken close (`Attempt.spokenClose`) is neutral for that row
-//      (PIN-10);
-//   4. where the item has two or more templates: two different templates among the clears and,
-//      where it has a production probe, one production clear; a one-template item needs only
-//      the spaced clears (PIN-15);
-//   5. transfer per kind: three sentences for a grammar point, two for a particle (plan
-//      2026-11-06, Task 9, D4), three verbs for a conjugation idea, both directions for a pair,
-//      two different cells for a table row (every probe where the item has fewer). A probe
-//      that asks the same sentence, verb, direction or cell in another mode (`say.p0` beside
-//      `p0`, plan 2026-11-06 Task 6) counts as that one: see [transferKeyOf];
-//   6. a clear in every mode the item has a scored card for (PIN-7, D18): type it, see it, say
-//      it, by [kTemplateModes]. A word needs all three; a conjugation idea, a pair or a table
-//      row has no card in one of them and needs the other two. See [missingModes].
-// A wrong, or two hinted in a row, on a Mastered item makes it Shaky; two clears on two days,
-// the second 7 or more days after the first, regain it (PIN-4).
+// An item moves New -> Learning -> Waiting -> Mastered (docs/learning-and-mastery-pathways.md):
+//   1. Learning. A right answer without help earns one credit in its format, at most once per
+//      format per local day ([creditOf] in attempt.dart). The item leaves Learning when every
+//      format it has ([ItemDefLike.formats]) holds its needed credits: pick 1, hear 3, say 3,
+//      write 3 ([kFormatCreditsNeeded]). A format the item does not have is skipped. A miss or
+//      a help in Learning changes nothing: the item stays in review.
+//   2. Waiting. The item waits for 3 surprise checks ([kChecksToMaster]). A check is a due
+//      answer ([Attempt.wasDue], never early practice) inside its window ([kCheckWindows]),
+//      counted from the step before it: the day Learning ended, then the day of each check. A
+//      due answer before its window opens is no check and changes nothing. A right check
+//      without help counts. A miss sends the item back to Learning from zero in every format.
+//      A help or an unscored answer is never a miss and counts nothing.
+//   3. Mastered. The third right check makes the item Mastered on that day ([masteredOn]). A
+//      due miss after Mastered keeps the label and resets the checks to 0, counted again from
+//      the miss; 3 new right checks fill them again. Points never go down.
 //
-// Early practice (PIN-14, ASK-2): a clear, hinted or self answer on an item that is not due
-// changes nothing; a wrong counts. A self answer (Got it over a check that could not score)
-// records the review with no credit and leaves the hinted row alone (ASK-3). Unscored changes
-// nothing. The Say-it track never counts. An attempt with a grade, source or template a later
-// build writes (`Attempt.hasUnknownValue`, plan 2026-11-30, D3) changes nothing.
+// The fold does not keep a Mastered state from the old rule (4 clears, the last 21 or more
+// days after the review before it): no item reached it (plan 2026-11-30, A1), so a replay
+// re-derives every item under this rule. [MasteryStatus.shaky] stays readable for a cached
+// state written before the rule changed; this fold never makes an item Shaky.
 //
-// The numbers are constants so they can change later: the log replays (D4).
+// Unscored changes nothing. The Say-it track never counts. An attempt with a grade, source or
+// template a later build writes (`Attempt.hasUnknownValue`, plan 2026-11-30, D3) changes
+// nothing. Early practice on an item that is not due (PIN-14, ASK-2) earns no tick and is
+// never a check; its wrong moves a New item to Learning and nothing else. An old stored
+// source (keepSharp) folds as ordinary credit (D18). Only a due answer can be a check.
+//
+// The numbers are constants so they can change later: the log replays.
 
 import 'attempt.dart';
 
-/// Clears needed for Mastered (D4 clause 1).
+/// The rule the cached mastery states were built under. A store whose cache names another
+/// rebuilds from the log on first open (`JpStore.rebuildForMasteryRule`). Change it whenever
+/// the fold changes what it derives.
+const String kMasteryRuleVersion = 'learning-mastery-1';
+
+/// The 3 surprise checks that make an item Mastered.
+const int kChecksToMaster = 3;
+
+/// One check window: the days after the step before it, inclusive. The check scheduler picks
+/// a day inside it; this fold enforces only its earliest day, so a late check still counts.
+typedef CheckWindow = ({int min, int max});
+
+/// The window of each check (docs/learning-and-mastery-pathways.md, Mastery pathway): 2 to 5
+/// days after Learning ends, then 5 to 12 after check 1, then 12 to 21 after check 2. So no
+/// item reaches Mastered sooner than 19 days after it left Learning.
+const List<CheckWindow> kCheckWindows = [
+  (min: 2, max: 5),
+  (min: 5, max: 12),
+  (min: 12, max: 21),
+];
+
+/// The old rule's clears needed for Mastered.
+@Deprecated(
+    'The Learning and Mastery rule has no clear count; Task 10 removes this shim')
 const int kClearsToMaster = 4;
 
-/// Minimum days from the previous scored review to the completing clear (D4 clause 2).
+/// The old rule's minimum days from the previous scored review to the completing clear.
+@Deprecated(
+    'The Learning and Mastery rule has no final gap; Task 10 removes this shim')
 const int kFinalGapDays = 21;
 
-/// Hinted answers in a row that reset the count (D3).
+/// Hinted answers in a row that reset the old rule's count. The new rule never resets on a
+/// hint: a help earns nothing and is never a miss.
 const int kHintedInARowReset = 2;
 
-/// Different templates needed where an item has two or more (D4 clause 4).
+/// Different templates the old rule needed where an item has two or more.
 const int kTemplatesNeeded = 2;
 
-/// Clears needed to regain a Shaky item, and the gap between the first and the last (D16).
+/// The old rule's clears to regain a Shaky item, and the gap between the first and the last.
 const int kRegainClears = 2;
 const int kRegainGapDays = 7;
 
-/// Different probes needed per kind (D4 clause 5), before the cap at the item's probe count.
+/// Different probes needed per kind (the old rule's transfer clause), before the cap at the
+/// item's probe count. The session still asks a new sentence first by it (`nextProbe`).
 const Map<ItemKind, int> kTransferProbes = {
   ItemKind.grammar: 3,
   ItemKind.particle: 2,
@@ -87,7 +114,7 @@ const List<String> kTwinProbePrefixes = ['say.', 'choose.'];
 
 /// What the transfer clause counts a probe as: its sentence, verb, direction or cell. A twin
 /// (`say.p0`) is the probe it twins (`p0`), so one sentence asked two ways is still one
-/// sentence (D4 clause 5). Any other id is itself.
+/// sentence. Any other id is itself.
 String transferKeyOf(String probeId) {
   for (final prefix in kTwinProbePrefixes) {
     if (probeId.startsWith(prefix) && probeId.length > prefix.length) {
@@ -97,7 +124,7 @@ String transferKeyOf(String probeId) {
   return probeId;
 }
 
-/// What the rule needs to know about an item. Task 5's `ItemDef` implements it.
+/// What the rule needs to know about an item. `ItemDef` implements it.
 abstract class ItemDefLike {
   String get id;
   ItemKind get kind;
@@ -112,13 +139,17 @@ abstract class ItemDefLike {
   /// however many modes ask it ([transferKeyOf]).
   int get probeCount;
 
-  /// The modes the item has a scored card for (D18, PIN-7): Mastered needs a counting clear in
-  /// each. An item with none needs no mode.
+  /// The modes the item has a scored card for (D18, PIN-7).
   Set<ProbeMode> get modes;
+
+  /// The formats the item has a scored card for (plan 2026-11-30, Task 2): Learning asks for
+  /// the needed credits in each of them, and skips a format the item does not have. An item
+  /// with none never leaves Learning.
+  Set<AttemptFormat> get formats;
 }
 
-/// The modes of [item] with no counting clear among [clears], in [ProbeMode] order (PIN-7). A
-/// clear on a template with no mode ([modeOfTemplate]) fills none.
+/// The modes of [item] with no clear among [clears], in [ProbeMode] order (PIN-7). A clear on
+/// a template with no mode ([modeOfTemplate]) fills none.
 List<ProbeMode> missingModes(ItemDefLike item, Iterable<ClearRef> clears) {
   final cleared = {for (final c in clears) modeOfTemplate(c.template)};
   return [
@@ -127,16 +158,34 @@ List<ProbeMode> missingModes(ItemDefLike item, Iterable<ClearRef> clears) {
   ];
 }
 
-/// The different probes an item needs among its clears (D4 clause 5).
+/// The different probes an item needs among its clears (the old transfer clause).
 int transferProbesNeeded(ItemDefLike item) {
   final need = kTransferProbes[item.kind] ?? 0;
   return need < item.probeCount ? need : item.probeCount;
 }
 
-/// New · Learning · Mastered · Shaky (D16). `neu` because `new` is a keyword.
-enum MasteryStatus { neu, learning, mastered, shaky }
+/// New · Learning · Waiting · Mastered, plus the old rule's Shaky. `neu` because `new` is a
+/// keyword.
+enum MasteryStatus {
+  neu,
+  learning,
 
-/// One clear that counts: in the current run toward Mastered, or toward the regain when Shaky.
+  /// Past Learning, waiting for its next surprise check (plan 2026-11-30, Task 3).
+  waiting,
+  mastered,
+
+  /// The old rule's Shaky. This fold never makes it; a cached state from before the rule
+  /// changed can still read as it until the store rebuilds (jp_store.dart).
+  shaky;
+
+  /// The status named [name]. A name this build does not know reads as [learning], so a
+  /// cached state never throws.
+  static MasteryStatus fromName(Object? name) => values
+      .firstWhere((s) => s.name == name, orElse: () => MasteryStatus.learning);
+}
+
+/// One right answer that earned a credit in the current Learning run: its day, template,
+/// production flag and probe. Its format is its template's ([format]).
 class ClearRef {
   const ClearRef({
     required this.day,
@@ -149,6 +198,9 @@ class ClearRef {
   final String template;
   final bool production;
   final String probeId;
+
+  /// The format of [template], or null for a template this build does not know.
+  AttemptFormat? get format => formatOfTemplate(template);
 
   Map<String, dynamic> toJson() => {
         'day': day,
@@ -181,146 +233,215 @@ class MasteryState {
   const MasteryState({
     required this.itemId,
     required this.status,
-    this.clears = const [],
-    this.hintStreak = 0,
+    this.credits = const [],
     this.lastScoredDay,
     this.masteredOn,
     this.shakyOn,
     this.keptReviews = 0,
     this.keptClear = 0,
+    this.leftLearningOn,
+    this.checks = 0,
+    this.checkFrom,
   });
 
   /// An item with no attempt: New.
   const MasteryState.initial(this.itemId)
       : status = MasteryStatus.neu,
-        clears = const [],
-        hintStreak = 0,
+        credits = const [],
         lastScoredDay = null,
         masteredOn = null,
         shakyOn = null,
         keptReviews = 0,
-        keptClear = 0;
+        keptClear = 0,
+        leftLearningOn = null,
+        checks = 0,
+        checkFrom = null;
 
   final String itemId;
   final MasteryStatus status;
 
-  /// The counting clears since the last reset. When Shaky, the regain clears.
-  final List<ClearRef> clears;
+  /// The credits of the current Learning run, oldest first: one per format per local day.
+  /// Kept after the item leaves Learning, emptied when a missed check restarts it. Read the
+  /// ticks per format through [ticks] and [ticksByFormat].
+  final List<ClearRef> credits;
 
-  /// Hinted answers in a row. A self answer leaves it as it was (ASK-3).
-  final int hintStreak;
+  /// The old rule's clears: now the credits of the current Learning run ([credits]).
+  @Deprecated('Read credits, ticks or ticksByFormat; Task 10 removes this shim')
+  List<ClearRef> get clears => credits;
 
   /// The local day of the last scored review: clear, hinted, self or wrong. Unscored is excluded.
   final int? lastScoredDay;
+
+  /// The day the item first reached Mastered. A later reset of its checks keeps it.
   final int? masteredOn;
+
+  /// The day an old-rule state turned Shaky. This fold never sets it.
   final int? shakyOn;
 
-  /// Reviews of the item while Mastered, and how many of them were clear (the kept rate, A.4).
+  /// Due reviews of the item while Mastered, and how many of them were clear (the kept rate).
   final int keptReviews;
   final int keptClear;
 
-  /// The "n of 4" a Learning pill shows; 4 when Mastered; the regain clears when Shaky.
+  /// The day the item last left Learning; null while it is in Learning.
+  final int? leftLearningOn;
+
+  /// The right surprise checks since the item left Learning, or since a miss after Mastered
+  /// reset them. 0 to [kChecksToMaster].
+  final int checks;
+
+  /// The day the next check window counts from: the day Learning ended, the day of the last
+  /// right check, or the day of a miss after Mastered. Null while the item is in Learning.
+  /// Never shown: a check date is a surprise.
+  final int? checkFrom;
+
+  /// The credits the item holds in [format] in the current Learning run.
+  int ticks(AttemptFormat format) =>
+      credits.where((c) => c.format == format).length;
+
+  /// The credits per format in the current Learning run, for every format with at least one.
+  Map<AttemptFormat, int> get ticksByFormat => {
+        for (final f in AttemptFormat.values)
+          if (ticks(f) > 0) f: ticks(f)
+      };
+
+  /// The old rule's "n of 4": 4 when Mastered, else the credits so far, at most 4.
+  @Deprecated(
+      'The Learning and Mastery rule shows ticks and checks; Task 10 removes this shim')
   int get clearCount {
-    if (status == MasteryStatus.mastered) return kClearsToMaster;
-    return clears.length < kClearsToMaster ? clears.length : kClearsToMaster;
+    const most = 4;
+    if (status == MasteryStatus.mastered) return most;
+    return credits.length < most ? credits.length : most;
   }
 
+  /// A copy with the given fields. A nullable day is passed as a function so it can be set to
+  /// null.
   MasteryState copyWith({
     MasteryStatus? status,
-    List<ClearRef>? clears,
-    int? hintStreak,
+    List<ClearRef>? credits,
     int? lastScoredDay,
     int? masteredOn,
     int? Function()? shakyOn,
     int? keptReviews,
     int? keptClear,
+    int? Function()? leftLearningOn,
+    int? checks,
+    int? Function()? checkFrom,
   }) =>
       MasteryState(
         itemId: itemId,
         status: status ?? this.status,
-        clears: clears ?? this.clears,
-        hintStreak: hintStreak ?? this.hintStreak,
+        credits: credits ?? this.credits,
         lastScoredDay: lastScoredDay ?? this.lastScoredDay,
         masteredOn: masteredOn ?? this.masteredOn,
         shakyOn: shakyOn != null ? shakyOn() : this.shakyOn,
         keptReviews: keptReviews ?? this.keptReviews,
         keptClear: keptClear ?? this.keptClear,
+        leftLearningOn:
+            leftLearningOn != null ? leftLearningOn() : this.leftLearningOn,
+        checks: checks ?? this.checks,
+        checkFrom: checkFrom != null ? checkFrom() : this.checkFrom,
       );
 
   Map<String, dynamic> toJson() => {
         'itemId': itemId,
         'status': status.name,
-        'clears': [for (final c in clears) c.toJson()],
-        'hintStreak': hintStreak,
+        'credits': [for (final c in credits) c.toJson()],
         'lastScoredDay': lastScoredDay,
         'masteredOn': masteredOn,
         'shakyOn': shakyOn,
         'keptReviews': keptReviews,
         'keptClear': keptClear,
+        'leftLearningOn': leftLearningOn,
+        'checks': checks,
+        'checkFrom': checkFrom,
       };
 
+  /// Reads [toJson]'s form. A cached state from before the rule changed reads too: a missing
+  /// field takes its default, an unknown status reads as Learning, and an old field (the old
+  /// rule's `clears` and `hintStreak`) is ignored. The store rebuilds such a state from the
+  /// log on first open (jp_store.dart).
   factory MasteryState.fromJson(Map<String, dynamic> j) => MasteryState(
         itemId: j['itemId'] as String,
-        status: MasteryStatus.values.byName(j['status'] as String),
-        clears: [
-          for (final c in (j['clears'] as List? ?? const []))
+        status: MasteryStatus.fromName(j['status']),
+        credits: [
+          for (final c in (j['credits'] as List? ?? const []))
             ClearRef.fromJson(Map<String, dynamic>.from(c as Map)),
         ],
-        hintStreak: (j['hintStreak'] as int?) ?? 0,
         lastScoredDay: j['lastScoredDay'] as int?,
         masteredOn: j['masteredOn'] as int?,
         shakyOn: j['shakyOn'] as int?,
         keptReviews: (j['keptReviews'] as int?) ?? 0,
         keptClear: (j['keptClear'] as int?) ?? 0,
+        leftLearningOn: j['leftLearningOn'] as int?,
+        checks: (j['checks'] as int?) ?? 0,
+        checkFrom: j['checkFrom'] as int?,
       );
 
   @override
   bool operator ==(Object other) {
     if (other is! MasteryState) return false;
-    if (other.clears.length != clears.length) return false;
-    for (var i = 0; i < clears.length; i++) {
-      if (other.clears[i] != clears[i]) return false;
+    final a = credits, b = other.credits;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
     }
     return other.itemId == itemId &&
         other.status == status &&
-        other.hintStreak == hintStreak &&
         other.lastScoredDay == lastScoredDay &&
         other.masteredOn == masteredOn &&
         other.shakyOn == shakyOn &&
         other.keptReviews == keptReviews &&
-        other.keptClear == keptClear;
+        other.keptClear == keptClear &&
+        other.leftLearningOn == leftLearningOn &&
+        other.checks == checks &&
+        other.checkFrom == checkFrom;
   }
 
   @override
-  int get hashCode => Object.hash(itemId, status, Object.hashAll(clears),
-      hintStreak, lastScoredDay, masteredOn, shakyOn, keptReviews, keptClear);
+  int get hashCode => Object.hash(
+      itemId,
+      status,
+      Object.hashAll(credits),
+      lastScoredDay,
+      masteredOn,
+      shakyOn,
+      keptReviews,
+      keptClear,
+      leftLearningOn,
+      checks,
+      checkFrom);
 
   @override
-  String toString() =>
-      'MasteryState($itemId ${status.name} $clearCount, streak $hintStreak, '
-      'last $lastScoredDay)';
+  String toString() {
+    final ticks = [
+      for (final e in ticksByFormat.entries) '${e.key.name} ${e.value}'
+    ].join(', ');
+    return 'MasteryState($itemId ${status.name} ticks [$ticks], '
+        'checks $checks, last $lastScoredDay)';
+  }
 }
 
-/// Whether [clears] complete the rule for [item] on [day], given the previous scored review.
-bool _meetsRule(
-    List<ClearRef> clears, int? previousScoredDay, int day, ItemDefLike item) {
-  if (clears.length < kClearsToMaster) return false;
-  if (previousScoredDay == null || day - previousScoredDay < kFinalGapDays) {
-    return false;
+/// Whether [credits] hold every needed credit of [item]: each format it has at its
+/// [kFormatCreditsNeeded]. An item with no format never finishes.
+bool learningDone(ItemDefLike item, Iterable<ClearRef> credits) {
+  if (item.formats.isEmpty) return false;
+  for (final f in item.formats) {
+    final have = credits.where((c) => c.format == f).length;
+    if (have < kFormatCreditsNeeded[f]!) return false;
   }
-  if (item.templateCount >= kTemplatesNeeded) {
-    final templates = {for (final c in clears) c.template};
-    if (templates.length < kTemplatesNeeded) return false;
-    if (item.hasProductionProbe && !clears.any((c) => c.production)) {
-      return false;
-    }
-  }
-  if (missingModes(item, clears).isNotEmpty) return false;
-  final probes = {for (final c in clears) transferKeyOf(c.probeId)};
-  return probes.length >= transferProbesNeeded(item);
+  return true;
 }
 
-/// The mastery state after one more attempt on the item (D4, D16, PIN-3, PIN-14).
+/// The formats of [item] still short of their needed credits in [state], in [AttemptFormat]
+/// order.
+List<AttemptFormat> formatsShort(ItemDefLike item, MasteryState state) => [
+      for (final f in AttemptFormat.values)
+        if (item.formats.contains(f) &&
+            state.ticks(f) < kFormatCreditsNeeded[f]!)
+          f
+    ];
+
+/// The mastery state after one more attempt on the item (plan 2026-11-30, Task 3).
 ///
 /// Pure: the result depends only on [state], [attempt] and [item]. Replaying an item's attempts
 /// in order from [MasteryState.initial] gives its state (see [masteryFromAttempts]).
@@ -330,98 +451,109 @@ MasteryState masteryAfter(
     throw ArgumentError(
         'attempt for ${attempt.itemId} applied to ${state.itemId} (${item.id})');
   }
-  final grade = attempt.grade;
   // A grade, source or template a later build writes is no change (plan 2026-11-30, D3).
   if (attempt.hasUnknownValue) return state;
-  // Nothing scored, the Say-it track, and an early clear, hinted or self answer leave the
-  // state as it was. Only an early wrong counts (PIN-14, operator ruling ASK-2).
-  if (grade == Grade.unscored) return state;
+  // Nothing scored and the Say-it track leave the state as it was.
+  if (attempt.grade == Grade.unscored) return state;
   if (attempt.source == Source.sayIt) return state;
-  if (attempt.source == Source.early && grade != Grade.wrong) return state;
+  // Early practice on an item that is not due (PIN-14, ASK-2): only a wrong is recorded, and
+  // a miss in Learning moves no tick, so early practice never changes the ticks or checks.
+  if (attempt.source == Source.early && attempt.grade != Grade.wrong) {
+    return state;
+  }
 
   final day = attempt.localDay;
-  final wasMastered = state.status == MasteryStatus.mastered;
-  final maintenance = wasMastered && attempt.source != Source.early;
-  final keptReviews = state.keptReviews + (maintenance ? 1 : 0);
-  final keptClear =
-      state.keptClear + (maintenance && grade == Grade.clear ? 1 : 0);
-  final status =
-      state.status == MasteryStatus.neu ? MasteryStatus.learning : state.status;
+  final credit = creditOf(attempt);
+  final wasMastered = state.status == MasteryStatus.mastered ||
+      state.status == MasteryStatus.shaky;
+  final kept = wasMastered && attempt.wasDue && attempt.source != Source.early;
   final base = state.copyWith(
-    status: status,
     lastScoredDay: day,
-    keptReviews: keptReviews,
-    keptClear: keptClear,
+    keptReviews: state.keptReviews + (kept ? 1 : 0),
+    keptClear:
+        state.keptClear + (kept && credit == AnswerCredit.earned ? 1 : 0),
   );
 
-  switch (grade) {
-    case Grade.wrong:
-      // A wrong counts everywhere, early practice included (PIN-14).
-      return base.copyWith(
-        status: wasMastered ? MasteryStatus.shaky : null,
-        shakyOn: wasMastered ? () => day : null,
-        clears: const [],
-        hintStreak: 0,
-      );
-
-    case Grade.self:
-      // A Got it over a check that could not score: the review is recorded, with no credit
-      // (PIN-3). It is neutral for the hinted row, so the streak and clears stay (ASK-3).
-      return base;
-
-    case Grade.hinted:
-      // A spoken close (Azure scored it close, no hint taken) earns no credit and is neutral
-      // for the hinted row, like a self answer (PIN-10, D14).
-      if (attempt.spokenClose) return base;
-      // No credit (PIN-3). Two in a row: the hint is carrying the item.
-      final streak = state.hintStreak + 1;
-      if (streak < kHintedInARowReset) return base.copyWith(hintStreak: streak);
-      return base.copyWith(
-        status: wasMastered ? MasteryStatus.shaky : null,
-        shakyOn: wasMastered ? () => day : null,
-        clears: const [],
-        hintStreak: streak,
-      );
-
-    case Grade.clear:
-      final counts = attempt.wasDue && !state.clears.any((c) => c.day == day);
-      if (wasMastered || !counts) return base.copyWith(hintStreak: 0);
-      final clears = [
-        ...state.clears,
-        ClearRef(
-          day: day,
-          template: attempt.template,
-          production: attempt.production,
-          probeId: attempt.probeId,
-        ),
-      ];
-      if (status == MasteryStatus.shaky) {
-        if (clears.length >= kRegainClears &&
-            day - clears.first.day >= kRegainGapDays) {
-          return base.copyWith(
-            status: MasteryStatus.mastered,
-            masteredOn: day,
-            shakyOn: () => null,
-            clears: clears,
-            hintStreak: 0,
-          );
-        }
-        return base.copyWith(clears: clears, hintStreak: 0);
-      }
-      if (_meetsRule(clears, state.lastScoredDay, day, item)) {
-        return base.copyWith(
-          status: MasteryStatus.mastered,
-          masteredOn: day,
-          clears: clears,
-          hintStreak: 0,
-        );
-      }
-      return base.copyWith(clears: clears, hintStreak: 0);
-
-    case Grade.unscored:
-    case Grade.unknown:
-      return state;
+  switch (state.status) {
+    case MasteryStatus.neu:
+    case MasteryStatus.learning:
+      return _learn(
+          base.copyWith(status: MasteryStatus.learning), attempt, credit, item);
+    case MasteryStatus.waiting:
+      return _check(base, attempt, credit, mastered: false);
+    case MasteryStatus.mastered:
+    case MasteryStatus.shaky:
+      // A cached old-rule Shaky item was Mastered once: it folds as Mastered.
+      return _check(
+          base.copyWith(status: MasteryStatus.mastered), attempt, credit,
+          mastered: true);
   }
+}
+
+/// Learning: a credit in the answer's format, once per format per local day. The last needed
+/// credit moves the item to Waiting.
+MasteryState _learn(
+    MasteryState s, Attempt attempt, AnswerCredit credit, ItemDefLike item) {
+  if (credit != AnswerCredit.earned) return s;
+  final day = attempt.localDay;
+  final format = attempt.format;
+  final before = s.credits;
+  if (before.any((c) => c.day == day && c.format == format)) return s;
+  final credits = [
+    ...before,
+    ClearRef(
+      day: day,
+      template: attempt.template,
+      production: attempt.production,
+      probeId: attempt.probeId,
+    ),
+  ];
+  if (!learningDone(item, credits)) return s.copyWith(credits: credits);
+  return s.copyWith(
+    status: MasteryStatus.waiting,
+    credits: credits,
+    leftLearningOn: () => day,
+    checks: 0,
+    checkFrom: () => day,
+  );
+}
+
+/// Waiting or Mastered: a due answer inside its window is a surprise check.
+MasteryState _check(MasteryState s, Attempt attempt, AnswerCredit credit,
+    {required bool mastered}) {
+  // Early practice and an answer that was not due are never a check.
+  if (!attempt.wasDue || attempt.source == Source.early) return s;
+  if (credit == AnswerCredit.none) return s;
+  final day = attempt.localDay;
+  if (mastered && credit == AnswerCredit.miss) {
+    // A miss after Mastered keeps the label and resets the checks to 0.
+    return s.copyWith(checks: 0, checkFrom: () => day);
+  }
+  if (s.checks >= kChecksToMaster) return s;
+  final from = s.checkFrom ?? s.leftLearningOn;
+  // A cached old-rule state has no window start: this answer starts the first window.
+  if (from == null) return s.copyWith(checkFrom: () => day);
+  if (day - from < kCheckWindows[s.checks].min) return s;
+  if (credit == AnswerCredit.miss) {
+    // A miss before Mastered: back to Learning from zero in every format.
+    return s.copyWith(
+      status: MasteryStatus.learning,
+      credits: const [],
+      leftLearningOn: () => null,
+      checks: 0,
+      checkFrom: () => null,
+    );
+  }
+  final checks = s.checks + 1;
+  if (checks < kChecksToMaster) {
+    return s.copyWith(checks: checks, checkFrom: () => day);
+  }
+  return s.copyWith(
+    status: MasteryStatus.mastered,
+    masteredOn: s.masteredOn ?? day,
+    checks: checks,
+    checkFrom: () => day,
+  );
 }
 
 /// The state of [item] replayed from its own attempts, oldest first (PIN-1).

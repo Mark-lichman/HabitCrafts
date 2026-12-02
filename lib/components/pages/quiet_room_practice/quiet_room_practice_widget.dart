@@ -64,6 +64,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_catalog.dart';
 import '/quiet_room/report_caught.dart';
+import '../quiet_room_grammar/jp_study_kit.dart' show popOrGo;
 import '../quiet_room_mastery/attempt.dart';
 import '../quiet_room_mastery/fsrs.dart';
 import '../quiet_room_mastery/item_catalog.dart';
@@ -547,7 +548,8 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: t.ink, size: 22),
-          onPressed: () => Navigator.of(context).maybePop(),
+          // With no screen below (a direct load), go to the Japanese home (#266).
+          onPressed: () => popOrGo(context, '/'),
           tooltip: 'Back',
         ),
         title: Text(

@@ -40,15 +40,16 @@
 //     counts as a real Again and the item is due tomorrow;
 //   * anything else: the scheduler's first or review, then `nextDue` spreads the due day over
 //     the load of every other item.
-// Mastery is `masteryAfter` (mastery_rule.dart), which owns PIN-3, PIN-4 and PIN-14.
+// Mastery is `masteryAfter` (mastery_rule.dart), the Learning and Mastery fold (plan
+// 2026-11-30, Task 3). The cached `mastery` table is rebuilt from the log once when the rule
+// changes ([JpStore.rebuildForMasteryRule], [kMasteryRuleMetaKey]).
 //
-// 🚨 HAZARD FOR THE INTAKE (Task 14), THE TOPIC INDEX (Task 22) AND THE PRACTICE-NOW ENTRY
-// POINTS (Tasks 23, 24); the rule lives in mastery_rule.dart (Task 6): `masteryAfter` leaves
-// an early clear, hinted or self answer alone, the same set `srsAfter` leaves alone (ASK-2), so
-// an early answer short of a wrong never moves an item out of New without a schedule. Still
-// select New intake items by "no SrsState and no seed", never by MasteryStatus.neu, and build
-// the Not yet known and Due today sets from SrsState and seeds, not from MasteryStatus: the
-// schedule, not the badge, decides what is due.
+// 🚨 HAZARD FOR THE INTAKE, THE TOPIC INDEX AND THE PRACTICE-NOW ENTRY POINTS: `masteryAfter`
+// credits a right early answer in Learning while `srsAfter` leaves it alone, so an early
+// answer can move an item out of New with no schedule. Select New intake items by "no
+// SrsState and no seed", never by MasteryStatus.neu, and build the Not yet known and Due
+// today sets from SrsState and seeds, not from MasteryStatus: the schedule, not the badge,
+// decides what is due.
 //
 // `rebuild` reads the log across several awaits before it writes, `importLog` replaces the
 // whole record, and `mergeImport` does both, so all of them run on the same chain as
@@ -82,6 +83,12 @@ final DateTime kLegacyNoteAtUtc = DateTime.utc(1970);
 /// web store's sign-out wipe keeps these flags, so a browser's old study keys are never
 /// imported again into the next account (operator ruling, Checkpoint 2026-11-20).
 const String kMigrationMetaPrefix = 'migration.';
+
+/// The store flag that holds the mastery rule the cached `mastery` table was built under
+/// ([kMasteryRuleVersion]). A store without it rebuilds on first open
+/// ([JpStore.rebuildForMasteryRule]). A migration flag, so the sign-out wipe keeps it: a wiped
+/// store holds no state the old rule wrote.
+const String kMasteryRuleMetaKey = '${kMigrationMetaPrefix}masteryRule';
 
 /// How far a local change moves past its subject's latest event when the clock is not after
 /// it. A millisecond, because a DateTime on some web runtimes keeps no finer time (#193).
@@ -1162,6 +1169,28 @@ abstract class JpStore {
         final result = replayLog(await exportLog(), lookup, scheduler);
         await replaceDerived(result);
         return result;
+      });
+
+  /// Rebuilds the derived states once after the mastery rule changes (plan 2026-11-30,
+  /// Task 3): the cached `mastery` table holds states the old rule wrote, so the first open
+  /// under a new rule replays the log ([rebuild]) and then records [kMasteryRuleVersion] under
+  /// [kMasteryRuleMetaKey]. The flag is written last, so a rebuild cut short runs again on the
+  /// next open. A store with no attempt has nothing to replay and only takes the flag, so
+  /// [lookup] (the catalog, which loads its files) is called only when there is a log to
+  /// replay. Runs on the [recordAnswer] chain. Returns whether it rebuilt.
+  Future<bool> rebuildForMasteryRule(
+          Future<ItemLookup> Function() lookup, Scheduler scheduler) =>
+      _serialized(() async {
+        if (await meta(kMasteryRuleMetaKey) == kMasteryRuleVersion) {
+          return false;
+        }
+        final log = await exportLog();
+        final replay = log.attempts.isNotEmpty;
+        if (replay) {
+          await replaceDerived(replayLog(log, await lookup(), scheduler));
+        }
+        await putMeta(kMasteryRuleMetaKey, kMasteryRuleVersion);
+        return replay;
       });
 
   /// Replaces the record with [log] (an import) and the derived states with its replay, in

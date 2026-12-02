@@ -173,6 +173,12 @@ List<String> remainingFor(ItemDef item, MasteryState state) {
   switch (state.status) {
     case MasteryStatus.mastered:
       return const [kMasteredRemains];
+    case MasteryStatus.waiting:
+      // Past Learning (plan 2026-11-30, Task 3). The check days are a surprise: no date.
+      final left = kChecksToMaster - state.checks;
+      return [
+        '${_n(left < 1 ? 1 : left, 'more right surprise check')}, on days the app picks'
+      ];
     case MasteryStatus.shaky:
       final left = kRegainClears - state.clears.length;
       final n = left < 1 ? 1 : left;
@@ -730,7 +736,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     if (onClose != null) {
       onClose();
     } else {
-      Navigator.of(context).maybePop();
+      // With no screen below (a direct load), go to the Japanese home (#266).
+      popOrGo(context, '/');
     }
   }
 

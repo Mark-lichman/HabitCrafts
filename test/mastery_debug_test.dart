@@ -155,7 +155,7 @@ MasteryState shakyWith(ItemDef item, List<int> days) {
   final p = item.scoredProbes.first;
   return MasteryState.initial(item.id).copyWith(
     status: MasteryStatus.shaky,
-    clears: [
+    credits: [
       for (final d in days)
         ClearRef(
             day: d,

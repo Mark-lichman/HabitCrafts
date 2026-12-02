@@ -293,16 +293,21 @@ void main() {
         'attempts at one instant fold in event id order, whatever the row order',
         () {
       final word = firstOf(ItemKind.word);
-      final clear = answer(word, today - 4, Grade.clear)
+      // Two right say answers at one instant: one say tick a day, so the first in fold
+      // order keeps its card (plan 2026-11-30, Task 3).
+      ProbeDef of(String template) =>
+          word.scoredProbes.firstWhere((p) => p.template == template);
+      final spoken = answer(word, today - 4, Grade.clear, probe: of('spoken'))
           .withEvent(eventId: 'a', deviceId: 'phone');
-      final wrong = answer(word, today - 4, Grade.wrong)
-          .withEvent(eventId: 'b', deviceId: 'web');
-      final want = masteryFromAttempts(word, [clear, wrong]);
-      expect(want, isNot(masteryFromAttempts(word, [wrong, clear])),
+      final sayCard =
+          answer(word, today - 4, Grade.clear, probe: of(kSayCardTemplate))
+              .withEvent(eventId: 'b', deviceId: 'web');
+      final want = masteryFromAttempts(word, [spoken, sayCard]);
+      expect(want, isNot(masteryFromAttempts(word, [sayCard, spoken])),
           reason: 'the fixture must tell the two orders apart');
       for (final rows in [
-        [clear, wrong],
-        [wrong, clear],
+        [spoken, sayCard],
+        [sayCard, spoken],
       ]) {
         final d = itemDetailOf(word, rows);
         expect(d.state, want);
@@ -395,7 +400,7 @@ void main() {
         () {
       final word = firstOf(ItemKind.word);
       final shaky = MasteryState.initial(word.id)
-          .copyWith(status: MasteryStatus.shaky, clears: const [
+          .copyWith(status: MasteryStatus.shaky, credits: const [
         ClearRef(day: 1, template: 'card', production: false, probeId: 'card')
       ]);
       expect(remainingFor(word, shaky).first,
@@ -692,7 +697,7 @@ void main() {
     });
 
     testWidgets(
-        'on an item not due, a wrong counts: the count resets, due tomorrow',
+        'on an item not due, a wrong counts: due tomorrow, and the tick stays',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
@@ -712,7 +717,8 @@ void main() {
       final written = (await store.attempts(itemId: word.id)).last;
       expect(written.source, Source.early);
       expect((await store.srs(word.id))!.dueDay, today + 1);
-      expect((await store.mastery(word.id))!.clearCount, 0);
+      // A miss in Learning keeps the ticks (plan 2026-11-30, Task 3).
+      expect((await store.mastery(word.id))!.credits.length, 1);
 
       // A held probe takes no second answer.
       await tester.tap(find.text('answer clear'));
@@ -721,7 +727,7 @@ void main() {
 
       await tapText(tester, 'Next');
       await tapText(tester, 'Done');
-      expect(shows('0 of 4 clears'), isTrue);
+      expect(shows('1 of 4 clears'), isTrue);
       // The history labels a wrong answer Missed (ASK-9).
       expect(showsPart('Missed · early · Recall card'), isTrue);
       expect(find.textContaining('Wrong'), findsNothing);

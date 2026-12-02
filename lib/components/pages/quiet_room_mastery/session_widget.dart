@@ -130,6 +130,10 @@ const int kEndCardDots = 14;
 /// attempts under this prefix on the end card.
 const String kReviewSessionPrefix = 'review-';
 
+/// The line under Mastered: the third right surprise check made it (plan 2026-11-30, Task 3).
+const String kMasteredLine =
+    'Three surprise checks over time. It still comes back to keep it sharp.';
+
 /// The learner-facing name of a plan section.
 String sectionLabel(PlanSection s) => switch (s) {
       PlanSection.warmUp => 'Warm-up',
@@ -877,7 +881,8 @@ class _SessionWidgetState extends State<SessionWidget> {
     if (onClose != null) {
       onClose();
     } else {
-      Navigator.of(context).maybePop();
+      // With no screen below (a direct load), go to the Japanese home (#266).
+      popOrGo(context, '/');
     }
   }
 
@@ -1028,7 +1033,7 @@ class _SessionWidgetState extends State<SessionWidget> {
             t,
             _regained
                 ? 'Back to mastered. It still comes back to keep it sharp.'
-                : 'Four clears over time. It still comes back to keep it sharp.'),
+                : kMasteredLine),
       ];
     } else {
       lines = switch (grade) {

@@ -35,7 +35,8 @@
 // rows; 1 for the words of a lesson; 2 for the grammar of a lesson. A grammar point's `prereqs`
 // are the conjugation ideas of the forms it uses, one per verb group.
 //
-// A probe is `scored` when an answer on it can count toward the four clears. A grammar
+// A probe is `scored` when an answer on it can count toward Mastered: a tick in Learning or a
+// surprise check (mastery_rule.dart). A grammar
 // point's examples are the Say-it sentences, which never count (D4), so they are probes for
 // lookup and practice but not scored; `templateCount`, `probeCount`, `hasProductionProbe` and
 // `modes` (type it, see it, say it: PIN-7) cover scored probes only.
@@ -231,7 +232,7 @@ class ProbeDef {
   /// (PIN-13).
   final bool selfGraded;
 
-  /// Whether an answer on this probe can count toward the four clears.
+  /// Whether an answer on this probe can count toward Mastered: a tick or a check.
   final bool scored;
 
   /// A table cell whose reading is not the regular one (a sound change or a special reading).
@@ -318,6 +319,7 @@ class ItemDef implements ItemDefLike {
 
   /// The formats of the scored probes (plan 2026-11-30, Task 2): the Learning rule asks only
   /// for the formats an item has.
+  @override
   Set<AttemptFormat> get formats => {
         for (final p in scoredProbes)
           if (p.format case final f?) f

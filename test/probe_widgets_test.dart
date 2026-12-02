@@ -176,7 +176,7 @@ const _sayWord = ProbeDef(
 MasteryState _learning(String id, int n) => MasteryState(
       itemId: id,
       status: MasteryStatus.learning,
-      clears: [
+      credits: [
         for (var i = 0; i < n; i++)
           ClearRef(day: i, template: 't', production: false, probeId: 'p$i'),
       ],
@@ -254,7 +254,7 @@ void main() {
           probeStateLabel(const MasteryState(
               itemId: 'x',
               status: MasteryStatus.shaky,
-              clears: [
+              credits: [
                 ClearRef(day: 3, template: 't', production: false, probeId: 'p')
               ])),
           'Shaky · 1 clear toward regaining');
