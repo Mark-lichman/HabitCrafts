@@ -278,7 +278,8 @@ class MasteryState {
   /// The day an old-rule state turned Shaky. This fold never sets it.
   final int? shakyOn;
 
-  /// Due reviews of the item while Mastered, and how many of them were clear (the kept rate).
+  /// Due or keep-sharp reviews of the item while Mastered, and how many of them were clear
+  /// (the kept rate).
   final int keptReviews;
   final int keptClear;
 
@@ -466,7 +467,11 @@ MasteryState masteryAfter(
   final credit = creditOf(attempt);
   final wasMastered = state.status == MasteryStatus.mastered ||
       state.status == MasteryStatus.shaky;
-  final kept = wasMastered && attempt.wasDue && attempt.source != Source.early;
+  // A keep-sharp answer is a kept review though its item is not due. It is never a check:
+  // [_check] still requires wasDue.
+  final kept = wasMastered &&
+      (attempt.wasDue || attempt.source == Source.keepSharp) &&
+      attempt.source != Source.early;
   final base = state.copyWith(
     lastScoredDay: day,
     keptReviews: state.keptReviews + (kept ? 1 : 0),

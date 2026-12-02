@@ -362,6 +362,95 @@ void main() {
     expect(h.shows(particle.title), isTrue);
   });
 
+  group('the Clear card names no surprise check day (End state 11)', () {
+    // An item with a format that needs more than one credit, whose first scored probe
+    // (the fake probe's answer) has a format.
+    final item = catalog.items.firstWhere((i) =>
+        i.scoredProbes.first.format != null &&
+        kFormatCreditsNeeded[i.scoredProbes.first.format]! > 1);
+    final answered = item.scoredProbes.first.format!;
+    final nextReview = find.textContaining('Next review');
+
+    /// The credits of [item] in every format, one short in the format the fake probe answers
+    /// when [short] is set, each on its own past day.
+    List<ClearRef> credits({required bool short}) {
+      final out = <ClearRef>[];
+      for (final f in item.formats) {
+        final p = item.scoredProbes.firstWhere((p) => p.format == f);
+        final n = kFormatCreditsNeeded[f]! - (short && f == answered ? 1 : 0);
+        for (var k = 0; k < n; k++) {
+          out.add(ClearRef(
+              day: today - 10 - out.length,
+              template: p.template,
+              production: p.production,
+              probeId: p.id));
+        }
+      }
+      return out;
+    }
+
+    Future<Harness> clearOn(WidgetTester tester, MasteryState state) async {
+      final store = JpStoreMemory();
+      await store.putMastery(state);
+      final h = await pumpSession(
+          tester, planOf([entryOf(item, PlanSection.due)]),
+          store: store);
+      await h.tap('answer clear');
+      expect(h.shows('Clear'), isTrue);
+      return h;
+    }
+
+    testWidgets('a due right check on a Waiting item shows no next review',
+        (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+            itemId: item.id,
+            status: MasteryStatus.waiting,
+            leftLearningOn: today - 3,
+            checks: 0,
+            checkFrom: today - 3,
+            lastScoredDay: today - 3,
+          ));
+      final after = (await h.store.mastery(item.id))!;
+      expect(after.status, MasteryStatus.waiting);
+      expect(after.checks, 1, reason: 'the answer was a right surprise check');
+      expect(nextReview, findsNothing);
+    });
+
+    testWidgets(
+        'the right answer that ends Learning shows no next review: the item is Waiting',
+        (tester) async {
+      final before = credits(short: true);
+      expect(learningDone(item, before), isFalse);
+      final h = await clearOn(
+          tester,
+          MasteryState(
+              itemId: item.id,
+              status: MasteryStatus.learning,
+              credits: before,
+              lastScoredDay: today - 10));
+      expect((await h.store.mastery(item.id))!.status, MasteryStatus.waiting);
+      expect(nextReview, findsNothing);
+    });
+
+    testWidgets(
+        'a right answer that leaves the item in Learning still shows it',
+        (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+              itemId: item.id,
+              status: MasteryStatus.learning,
+              lastScoredDay: today - 10));
+      expect((await h.store.mastery(item.id))!.status, MasteryStatus.learning);
+      final due = (await h.store.srs(item.id))!.dueDay - today;
+      expect(nextReview, findsOneWidget);
+      expect(h.shows('Next review in ${due == 1 ? '1 day' : '$due days'}.'),
+          isTrue);
+    });
+  });
+
   testWidgets(
       'the clear that regains a Shaky item shows Mastered without the four-clears line',
       (tester) async {

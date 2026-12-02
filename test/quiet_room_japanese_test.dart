@@ -943,6 +943,40 @@ void main() {
       expect(keptRateOf(const [], lookup, 70).rate, isNull);
     });
 
+    test(
+        'a keep-sharp answer on a Mastered item is a kept review though not due; a '
+        'not-due re-ask is not', () {
+      // The first 4 rows master the word on day 19, as in the log above.
+      final mastered = log.take(4).toList();
+      Attempt notDue(int day, Source source) {
+        final a = bare(day, Grade.clear, source: source);
+        return Attempt(
+          itemId: a.itemId,
+          probeId: a.probeId,
+          template: a.template,
+          production: a.production,
+          selfGraded: a.selfGraded,
+          atUtc: a.atUtc,
+          localDay: a.localDay,
+          grade: a.grade,
+          rating: a.rating,
+          hintLevel: a.hintLevel,
+          wasDue: false,
+          source: a.source,
+          sessionId: a.sessionId,
+        );
+      }
+
+      final sharp =
+          keptRateOf([...mastered, notDue(30, Source.keepSharp)], lookup, 40);
+      expect(sharp.reviews, 1, reason: 'the keep-sharp clear on day 30');
+      expect(sharp.kept, 1);
+      final reask =
+          keptRateOf([...mastered, notDue(30, Source.review)], lookup, 40);
+      expect(reask.reviews, 0,
+          reason: 'a not-due review answer is no kept review');
+    });
+
     test('the line reads as a whole percent with its counts, or plainly', () {
       expect(keptRateLine(const KeptRate(kept: 23, reviews: 25)),
           'Kept rate 92% over 30 days · 23 of 25');

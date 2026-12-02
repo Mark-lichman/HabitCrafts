@@ -219,7 +219,8 @@ class _QuietRoomTopicsWidgetState extends State<QuietRoomTopicsWidget> {
           () => TopicListRow(
                 key: ValueKey('item-${h.itemId}'),
                 title: h.title,
-                line: nextReviewLine(index.nextDue(h.itemId!), index.today),
+                line: nextReviewLine(index.nextDue(h.itemId!), index.today,
+                    index.statusOf(h.itemId!)),
                 pill: ProbeStatePill(state: index.stateOf(h.itemId!)),
                 onTap: () => _openItem(h.itemId!),
               ),

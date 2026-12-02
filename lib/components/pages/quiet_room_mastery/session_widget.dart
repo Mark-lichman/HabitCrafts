@@ -767,7 +767,10 @@ class _SessionWidgetState extends State<SessionWidget> {
       _lost = outcome == null;
       _justMastered = justMastered;
       _regained = justMastered && before.status == MasteryStatus.shaky;
-      _interval = srs == null ? null : srs.dueDay - localDay(now);
+      // A Waiting item's next review is a surprise check: its day is never shown.
+      _interval = srs == null || mastery?.status == MasteryStatus.waiting
+          ? null
+          : srs.dueDay - localDay(now);
       _index = nextIndex;
       _heldItem = hold ? item : null;
       _heldLine = hold ? line : null;

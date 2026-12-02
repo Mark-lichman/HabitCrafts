@@ -122,9 +122,14 @@ List<Topic> relatedTopics(TopicIndex index, Topic topic,
   return [for (final id in ids.take(max)) first[id]!];
 }
 
-/// The next-review line of a row.
-String nextReviewLine(int? due, int today) =>
-    due == null ? kNotQueuedShort : 'Next review: ${dueLabel(due, today)}';
+/// The next-review line of a row, or null for a Waiting item: its next review is a surprise
+/// check, and its day is never shown.
+String? nextReviewLine(int? due, int today, MasteryStatus status) =>
+    status == MasteryStatus.waiting
+        ? null
+        : due == null
+            ? kNotQueuedShort
+            : 'Next review: ${dueLabel(due, today)}';
 
 /// Whether [context] should open a page by route name: under the app's router, when the
 /// caller injected no store of its own.
@@ -272,7 +277,9 @@ class TopicListRow extends StatelessWidget {
   });
 
   final String title;
-  final String line;
+
+  /// The line under the title, or null for no line.
+  final String? line;
   final Widget pill;
   final VoidCallback onTap;
 
@@ -295,8 +302,10 @@ class TopicListRow extends StatelessWidget {
                 Text(title,
                     style: qrText(t,
                         size: 16, weight: FontWeight.w600, color: t.inkStrong)),
-                const SizedBox(height: 2),
-                Text(line, style: qrText(t, size: 13, color: t.inkMuted)),
+                if (line != null) ...[
+                  const SizedBox(height: 2),
+                  Text(line!, style: qrText(t, size: 13, color: t.inkMuted)),
+                ],
               ],
             ),
           ),
@@ -513,7 +522,8 @@ class _TopicPageWidgetState extends State<TopicPageWidget> {
         () => TopicListRow(
               key: ValueKey('item-$id'),
               title: catalog.byId(id)!.title,
-              line: nextReviewLine(index.nextDue(id), index.today),
+              line: nextReviewLine(
+                  index.nextDue(id), index.today, index.statusOf(id)),
               pill: ProbeStatePill(state: index.stateOf(id)),
               onTap: () => _openItem(id),
             ),
