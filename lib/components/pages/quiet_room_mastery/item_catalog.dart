@@ -39,6 +39,10 @@
 // point's examples are the Say-it sentences, which never count (D4), so they are probes for
 // lookup and practice but not scored; `templateCount`, `probeCount`, `hasProductionProbe` and
 // `modes` (type it, see it, say it: PIN-7) cover scored probes only.
+//
+// Every probe names its format, pick, hear, say or write (`ProbeDef.format`, plan 2026-11-30,
+// Task 2, from `AttemptTemplate.format` in attempt.dart), and an item names the formats of its
+// scored probes (`ItemDef.formats`).
 
 import '/quiet_room/lesson_catalog.dart';
 import 'attempt.dart';
@@ -51,6 +55,10 @@ const String kSayItTemplate = 'say';
 /// spoken answer scored by Azure that counts, unlike [kSayItTemplate]. Its attempts carry the
 /// session's source, never `Source.sayIt`.
 const String kSayCardTemplate = 'sayCard';
+
+/// The template of a hear card: audio only, then the meaning (plan 2026-11-30, Task 2). Its
+/// format is hear ([AttemptFormat.hear]). The catalog builds no hear card yet (Task 7).
+const String kHearTemplate = 'hear';
 
 /// The id of the say card that twins the probe [probeId] (`say.p0`); see `transferKeyOf`.
 String sayCardId(String probeId) => 'say.$probeId';
@@ -232,6 +240,10 @@ class ProbeDef {
   /// The options of a choose card the catalog builds itself (a particle's); empty otherwise,
   /// where the host reads them from the lesson data.
   final List<String> options;
+
+  /// The format of [template] (pick, hear, say or write), or null for a template this build
+  /// does not know.
+  AttemptFormat? get format => formatOfTemplate(template);
 }
 
 /// The say card that twins [base]: it shows [base]'s text, never the answer (PIN-12), and
@@ -302,6 +314,13 @@ class ItemDef implements ItemDefLike {
   Set<ProbeMode> get modes => {
         for (final p in scoredProbes)
           if (modeOfTemplate(p.template) case final m?) m
+      };
+
+  /// The formats of the scored probes (plan 2026-11-30, Task 2): the Learning rule asks only
+  /// for the formats an item has.
+  Set<AttemptFormat> get formats => {
+        for (final p in scoredProbes)
+          if (p.format case final f?) f
       };
 }
 
