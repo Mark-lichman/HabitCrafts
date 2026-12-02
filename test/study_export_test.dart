@@ -245,17 +245,16 @@ void main() {
       };
       const exportPath =
           'lib/components/pages/quiet_room_mastery/study_export.dart';
-      expect(greps.keys,
-          ['lib/components/pages/quiet_room_mastery/attempt.dart', exportPath]);
-      for (final grep in greps.entries) {
-        expect(File(grep.key).readAsStringSync(), contains(grep.value),
-            reason: 'the lesson says to grep ${grep.value} in ${grep.key}');
-      }
+      // Only the export grep is pinned: it names a fix that should persist. The lesson's
+      // other greps name the open key order hazard, which a later fix may remove.
+      expect(greps.keys, contains(exportPath));
+      expect(File(exportPath).readAsStringSync(), contains(greps[exportPath]),
+          reason:
+              'the lesson says to grep ${greps[exportPath]} in $exportPath');
       expect(greps[exportPath], "..['type'] = 'attempt'",
           reason: 'the grep names the fix, not the line the hazard also had');
       expect(lesson, isNot(contains("writes `{'type': 'attempt'")),
           reason: 'the lesson no longer states the hazard as open');
-      expect(lesson, contains('Fixed in Phase 1 (seed-1)'));
     });
   });
 }

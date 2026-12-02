@@ -8,14 +8,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:habit_craft/components/pages/quiet_room_grammar/jp_study_kit.dart';
+import 'package:habit_craft/components/pages/quiet_room_lesson/quiet_room_lesson_widget.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
     show QuietRoomReviewPage;
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
 const String _lessonPath = '/lesson';
 
-GoRouter _router({String initial = _lessonPath}) => GoRouter(
+/// The router. [lesson] builds the screen at the lesson path, by default a QrStudyScaffold.
+GoRouter _router(
+        {String initial = _lessonPath,
+        Widget Function(GoRouterState)? lesson}) =>
+    GoRouter(
       initialLocation: initial,
       routes: [
         GoRoute(
@@ -37,10 +45,12 @@ GoRouter _router({String initial = _lessonPath}) => GoRouter(
         ),
         GoRoute(
           path: _lessonPath,
-          builder: (_, state) => QrStudyScaffold(
-            fromCard: state.uri.queryParameters['from'] == kFromCard,
-            child: const Text('the lesson'),
-          ),
+          builder: (_, state) =>
+              lesson?.call(state) ??
+              QrStudyScaffold(
+                fromCard: state.uri.queryParameters['from'] == kFromCard,
+                child: const Text('the lesson'),
+              ),
         ),
       ],
     );
@@ -77,6 +87,29 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('the lesson'), findsNothing);
+    expect(find.text('the Japanese home'), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, '/');
+  });
+
+  testWidgets(
+      "the word lesson screen's own back arrow on the only route goes to the "
+      'Japanese home', (tester) async {
+    SharedPreferences.setMockInitialValues(const {});
+    LessonCatalog.resetForTest();
+    await tester.runAsync(LessonCatalog.lessons);
+    final router = _router(
+      lesson: (_) =>
+          QuietRoomLessonWidget(store: JpStoreMemory(), fromCard: true),
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuietRoomLessonWidget), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuietRoomLessonWidget), findsNothing);
     expect(find.text('the Japanese home'), findsOneWidget);
     expect(router.routeInformationProvider.value.uri.path, '/');
   });
