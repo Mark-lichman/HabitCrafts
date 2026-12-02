@@ -537,16 +537,19 @@ void main() {
       final store = JpStoreMemory();
       final item = catalog.ofKind(ItemKind.word).first;
       final probes = item.scoredProbes.toList();
-      // Four clears on four days, the fourth 22 days after the third: Mastered on day0 - 28.
-      final clears = [day0 - 60, day0 - 57, day0 - 50, day0 - 28];
-      for (var i = 0; i < clears.length; i++) {
-        await record(
-            store,
-            answer(item, clears[i], Grade.clear,
-                probe: probes[i % probes.length]));
+      // Every scored probe right on 3 days ends Learning on day0 - 58 (plan 2026-11-30,
+      // Task 3). Then 3 right surprise checks, one in each window: Mastered on day0 - 39.
+      for (final d in [day0 - 60, day0 - 59, day0 - 58]) {
+        for (final p in probes) {
+          await record(store, answer(item, d, Grade.clear, probe: p));
+        }
+      }
+      expect((await store.mastery(item.id))!.status, MasteryStatus.waiting);
+      for (final d in [day0 - 56, day0 - 51, day0 - 39]) {
+        await record(store, answer(item, d, Grade.clear, probe: probes.first));
       }
       expect((await store.mastery(item.id))!.status, MasteryStatus.mastered,
-          reason: 'the four clears master the word');
+          reason: 'the 3 surprise checks master the word');
       // Two maintenance reviews in the window, one clear and one hinted; an early clear
       // and a Say-it answer are no review.
       await record(store, answer(item, day0 - 20, Grade.clear));
@@ -889,17 +892,18 @@ void main() {
         );
     ItemDefLike? lookup(String id) => id == 'w' ? w : null;
     final log = [
-      // Mastered by the clear on day 32.
-      for (final d in [0, 3, 10, 32]) bare(d, Grade.clear),
+      // A pick-only word: the pick on day 0 ends Learning, and the right checks on days 2,
+      // 7 and 19 (one in each window) master it on day 19 (plan 2026-11-30, Task 3).
+      for (final d in [0, 2, 7, 19]) bare(d, Grade.clear),
       bare(35, Grade.clear),
       bare(50, Grade.clear),
       bare(60, Grade.hinted),
       bare(65, Grade.clear, source: Source.early),
       bare(66, Grade.clear, source: Source.sayIt),
       bare(67, Grade.unscored),
-      bare(68,
-          Grade.wrong), // a review of a Mastered item: kept no, and now Shaky
-      bare(69, Grade.clear), // Shaky: no longer a kept review
+      // A review of a Mastered item: kept no. It resets the checks and keeps the label.
+      bare(68, Grade.wrong),
+      bare(69, Grade.clear), // still Mastered, so still a kept review
       bare(55, Grade.clear, id: 'unknown'),
     ];
 
@@ -907,14 +911,14 @@ void main() {
         'counts the scored reviews of a Mastered item in the 30 days, and the clear ones',
         () {
       final r = keptRateOf(log, lookup, 70);
-      expect(r.reviews, 3, reason: 'days 50, 60 and 68');
-      expect(r.kept, 1, reason: 'day 50');
+      expect(r.reviews, 4, reason: 'days 50, 60, 68 and 69');
+      expect(r.kept, 2, reason: 'days 50 and 69');
     });
 
     test('never counts the answer that masters, nor one past the window', () {
       final r = keptRateOf(log, lookup, 70, days: 100);
-      expect(r.reviews, 4, reason: 'days 35, 50, 60 and 68; not day 32');
-      expect(r.kept, 2);
+      expect(r.reviews, 5, reason: 'days 35, 50, 60, 68 and 69; not day 19');
+      expect(r.kept, 3);
       expect(
           keptRateOf(log, lookup, 40),
           isA<KeptRate>()
@@ -929,13 +933,48 @@ void main() {
       final mixed = [...log.skip(5), ...log.take(5)];
       for (final rows in [log.reversed.toList(), mixed]) {
         final r = keptRateOf(rows, lookup, 70);
-        expect(r.reviews, 3, reason: 'days 50, 60 and 68');
-        expect(r.kept, 1, reason: 'day 50');
+        expect(r.reviews, 4, reason: 'days 50, 60, 68 and 69');
+        expect(r.kept, 2, reason: 'days 50 and 69');
         final wide = keptRateOf(rows, lookup, 70, days: 100);
-        expect(wide.reviews, 4, reason: 'days 35, 50, 60 and 68; not day 32');
-        expect(wide.kept, 2);
+        expect(wide.reviews, 5,
+            reason: 'days 35, 50, 60, 68 and 69; not day 19');
+        expect(wide.kept, 3);
       }
       expect(keptRateOf(const [], lookup, 70).rate, isNull);
+    });
+
+    test(
+        'a keep-sharp answer on a Mastered item is a kept review though not due; a '
+        'not-due re-ask is not', () {
+      // The first 4 rows master the word on day 19, as in the log above.
+      final mastered = log.take(4).toList();
+      Attempt notDue(int day, Source source) {
+        final a = bare(day, Grade.clear, source: source);
+        return Attempt(
+          itemId: a.itemId,
+          probeId: a.probeId,
+          template: a.template,
+          production: a.production,
+          selfGraded: a.selfGraded,
+          atUtc: a.atUtc,
+          localDay: a.localDay,
+          grade: a.grade,
+          rating: a.rating,
+          hintLevel: a.hintLevel,
+          wasDue: false,
+          source: a.source,
+          sessionId: a.sessionId,
+        );
+      }
+
+      final sharp =
+          keptRateOf([...mastered, notDue(30, Source.keepSharp)], lookup, 40);
+      expect(sharp.reviews, 1, reason: 'the keep-sharp clear on day 30');
+      expect(sharp.kept, 1);
+      final reask =
+          keptRateOf([...mastered, notDue(30, Source.review)], lookup, 40);
+      expect(reask.reviews, 0,
+          reason: 'a not-due review answer is no kept review');
     });
 
     test('the line reads as a whole percent with its counts, or plainly', () {
@@ -962,9 +1001,12 @@ class _Word implements ItemDefLike {
   @override
   int get probeCount => 1;
 
-  // No moded card, so the three-mode clause (plan 2026-11-06, Task 7, PIN-7) never binds here.
   @override
   Set<ProbeMode> get modes => const {};
+
+  // One self-graded card: a pick, so one right pick ends Learning (plan 2026-11-30, Task 3).
+  @override
+  Set<AttemptFormat> get formats => const {AttemptFormat.pick};
 }
 
 /// An answer on [item] on [day], as the session writes it.

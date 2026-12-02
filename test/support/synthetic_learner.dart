@@ -165,7 +165,8 @@ class SimDay {
 
 /// A finished run: its days and its mastery dates.
 class SimRun {
-  SimRun(this.config, this.days, this.masteredOn, this.kindOf);
+  SimRun(this.config, this.days, this.masteredOn, this.kindOf,
+      {this.leftLearningOn = const {}, this.masteredAfter = const {}});
 
   final SimConfig config;
   final List<SimDay> days;
@@ -173,6 +174,22 @@ class SimRun {
   /// Item id to the simulation day it was first Mastered.
   final Map<String, int> masteredOn;
   final Map<String, ItemKind> kindOf;
+
+  /// Item id to the simulation day it first left Learning (plan 2026-11-30, Task 3).
+  final Map<String, int> leftLearningOn;
+
+  /// Item id to the days from the day it last left Learning to the day it first reached
+  /// Mastered: never under 19, the sum of the earliest days of the 3 check windows.
+  final Map<String, int> masteredAfter;
+
+  /// Items that left Learning during the run, by kind.
+  Map<ItemKind, int> get leftLearningByKind {
+    final out = {for (final k in ItemKind.values) k: 0};
+    for (final id in leftLearningOn.keys) {
+      out[kindOf[id]!] = out[kindOf[id]!]! + 1;
+    }
+    return out;
+  }
 
   Iterable<SimDay> get active => days.where((d) => !d.onBreak);
 
@@ -227,6 +244,9 @@ class SimRun {
     final kinds = masteredByKind.entries
         .map((e) => '${e.key.name} ${e.value}')
         .join(', ');
+    final left = leftLearningByKind.entries
+        .map((e) => '${e.key.name} ${e.value}')
+        .join(', ');
     return 'Run ${config.label}: mean ${meanAnswers.toStringAsFixed(1)} answers '
         '(${(meanSeconds / 60).toStringAsFixed(1)} min) a day, peak $peakAnswers answers '
         '(${(peakSeconds / 60).toStringAsFixed(1)} min), $daysOverTarget days over the '
@@ -234,6 +254,7 @@ class SimRun {
         'backlog ${lastBacklogDay ?? 'none'}, first Mastered on day '
         '${firstMasteredDay ?? 'none'}, median ${medianMasteredDay ?? 'none'}, '
         '$masteredEnd Mastered on day ${config.days}, ever Mastered by kind: ($kinds), '
+        '${leftLearningOn.length} left Learning, by kind: ($left), '
         'stretch offered on '
         '$stretchOfferedDays days, $stretchTaken stretch items taken';
   }
@@ -267,6 +288,8 @@ Future<SimRun> simulate(SimConfig config, ItemCatalog catalog,
       FixedClock(dayStart(kSimFirstDay).add(const Duration(hours: 4)));
   final scoredAnswers = <String, int>{};
   final masteredOn = <String, int>{};
+  final leftLearningOn = <String, int>{};
+  final masteredAfter = <String, int>{};
   final days = <SimDay>[];
   int? lastSession;
 
@@ -350,8 +373,15 @@ Future<SimRun> simulate(SimConfig config, ItemCatalog catalog,
       final outcome =
           await store.recordAnswer(attempt, item: item, scheduler: scheduler);
       scoredAnswers[item.id] = n + 1;
-      if (outcome.mastery?.status == MasteryStatus.mastered) {
-        masteredOn.putIfAbsent(item.id, () => sim);
+      final after = outcome.mastery;
+      if (after != null && after.leftLearningOn != null) {
+        leftLearningOn.putIfAbsent(item.id, () => sim);
+      }
+      if (after?.status == MasteryStatus.mastered &&
+          !masteredOn.containsKey(item.id)) {
+        masteredOn[item.id] = sim;
+        // The days from the day it last left Learning to the day it reached Mastered.
+        masteredAfter[item.id] = today - after!.leftLearningOn!;
       }
       spent += entry.costSeconds;
       record.answers++;
@@ -408,7 +438,8 @@ Future<SimRun> simulate(SimConfig config, ItemCatalog catalog,
   }
 
   return SimRun(
-      config, days, masteredOn, {for (final i in catalog.items) i.id: i.kind});
+      config, days, masteredOn, {for (final i in catalog.items) i.id: i.kind},
+      leftLearningOn: leftLearningOn, masteredAfter: masteredAfter);
 }
 
 Future<void> _tally(
@@ -421,7 +452,9 @@ Future<void> _tally(
     switch (m.status) {
       case MasteryStatus.mastered:
         record.mastered++;
+      // A Waiting item (plan 2026-11-30, Task 3) is past Learning, not yet Mastered.
       case MasteryStatus.learning:
+      case MasteryStatus.waiting:
         record.learning++;
       case MasteryStatus.shaky:
         record.learning++;

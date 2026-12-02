@@ -17,6 +17,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart'
+    show topicPillLabel;
 
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
@@ -253,6 +255,19 @@ void main() {
       }).use('condition')!;
       expect(all.pill, MasteryStatus.mastered);
       expect(all.counts.label, '${ids.length} of ${ids.length} mastered');
+    });
+
+    test('a Waiting item counts under learning, and its pill reads Waiting',
+        () {
+      final ids = indexOf().use('condition')!.itemIds;
+      final topic = indexOf(states: {
+        ids[0]: MasteryStatus.waiting,
+        ids[1]: MasteryStatus.learning,
+      }).use('condition')!;
+      expect(topic.counts.learning, 2);
+      expect(topic.counts.mastered, 0);
+      expect(topic.counts.neu, ids.length - 2);
+      expect(topicPillLabel(MasteryStatus.waiting), 'Waiting');
     });
 
     test('load reads the states, schedules and seeds from the store', () async {

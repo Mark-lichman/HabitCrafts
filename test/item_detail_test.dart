@@ -85,6 +85,19 @@ Attempt answer(ItemDef item, int day, Grade grade,
   );
 }
 
+/// The first scored probe of [item] in [format].
+ProbeDef probeIn(ItemDef item, AttemptFormat format) =>
+    item.scoredProbes.firstWhere((p) => formatOfTemplate(p.template) == format);
+
+/// The right due answers that finish Learning for [item]: each needed credit of each format it
+/// has, on days [from], [from]+1 and [from]+2.
+List<Attempt> learnAllOf(ItemDef item, int from) => [
+      for (final f in AttemptFormat.values)
+        if (item.formats.contains(f))
+          for (var k = 0; k < kFormatCreditsNeeded[f]!; k++)
+            answer(item, from + k, Grade.clear, probe: probeIn(item, f)),
+    ];
+
 Future<void> record(JpStore store, Attempt a) => store.recordAnswer(a,
     item: catalog.byId(a.itemId), scheduler: const FsrsScheduler());
 
@@ -293,16 +306,21 @@ void main() {
         'attempts at one instant fold in event id order, whatever the row order',
         () {
       final word = firstOf(ItemKind.word);
-      final clear = answer(word, today - 4, Grade.clear)
+      // Two right say answers at one instant: one say tick a day, so the first in fold
+      // order keeps its card (plan 2026-11-30, Task 3).
+      ProbeDef of(String template) =>
+          word.scoredProbes.firstWhere((p) => p.template == template);
+      final spoken = answer(word, today - 4, Grade.clear, probe: of('spoken'))
           .withEvent(eventId: 'a', deviceId: 'phone');
-      final wrong = answer(word, today - 4, Grade.wrong)
-          .withEvent(eventId: 'b', deviceId: 'web');
-      final want = masteryFromAttempts(word, [clear, wrong]);
-      expect(want, isNot(masteryFromAttempts(word, [wrong, clear])),
+      final sayCard =
+          answer(word, today - 4, Grade.clear, probe: of(kSayCardTemplate))
+              .withEvent(eventId: 'b', deviceId: 'web');
+      final want = masteryFromAttempts(word, [spoken, sayCard]);
+      expect(want, isNot(masteryFromAttempts(word, [sayCard, spoken])),
           reason: 'the fixture must tell the two orders apart');
       for (final rows in [
-        [clear, wrong],
-        [wrong, clear],
+        [spoken, sayCard],
+        [sayCard, spoken],
       ]) {
         final d = itemDetailOf(word, rows);
         expect(d.state, want);
@@ -324,6 +342,42 @@ void main() {
         expect(d.state, MasteryState.initial(word.id));
         expect(d.history, isEmpty);
       }
+    });
+
+    test(
+        'a right surprise check on a Waiting item reads counted; a due answer before '
+        'its window does not', () {
+      final word = firstOf(ItemKind.word);
+      const from = today - 30;
+      final learned = learnAllOf(word, from);
+      const left = from + 2;
+      final write = probeIn(word, AttemptFormat.write);
+      expect(masteryFromAttempts(word, learned).status, MasteryStatus.waiting,
+          reason: 'the fixture must leave Learning');
+      // Day left+1 is before window 1 opens (2 days); left+2 is check 1; left+7 is check 2.
+      final before = answer(word, left + 1, Grade.clear, probe: write);
+      final check1 = answer(word, left + 2, Grade.clear, probe: write);
+      final check2 = answer(word, left + 7, Grade.clear, probe: write);
+      final d = itemDetailOf(word, [...learned, before, check1, check2]);
+      expect([d.state.status, d.state.checks], [MasteryStatus.waiting, 2]);
+      // Newest first: check 2, check 1, then the answer before the window.
+      expect([for (final r in d.history.take(3)) r.attempt.localDay],
+          [left + 7, left + 2, left + 1]);
+      expect(
+          [for (final r in d.history.take(3)) r.counted], [true, true, false]);
+    });
+
+    test('a Waiting item names the checks left and no date', () {
+      final word = firstOf(ItemKind.word);
+      final waiting = MasteryState.initial(word.id).copyWith(
+          status: MasteryStatus.waiting,
+          checks: 1,
+          leftLearningOn: () => today - 9,
+          checkFrom: () => today - 4);
+      expect(remainingFor(word, waiting),
+          ['2 more right surprise checks, on days the app picks']);
+      expect(remainingFor(word, waiting.copyWith(checks: 2)),
+          ['1 more right surprise check, on days the app picks']);
     });
 
     test('says what remains to Mastered', () {
@@ -395,7 +449,7 @@ void main() {
         () {
       final word = firstOf(ItemKind.word);
       final shaky = MasteryState.initial(word.id)
-          .copyWith(status: MasteryStatus.shaky, clears: const [
+          .copyWith(status: MasteryStatus.shaky, credits: const [
         ClearRef(day: 1, template: 'card', production: false, probeId: 'card')
       ]);
       expect(remainingFor(word, shaky).first,
@@ -578,6 +632,26 @@ void main() {
       expect(shows('Next review: ${dueLabel(today + 2, today)}'), isTrue);
     });
 
+    testWidgets('a Waiting item shows no next-review date (surprise checks)',
+        (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      for (final a in learnAllOf(word, today - 30)) {
+        await record(store, a);
+      }
+      expect((await store.mastery(word.id))!.status, MasteryStatus.waiting,
+          reason: 'the fixture must leave Learning');
+      expect(await store.srs(word.id), isNotNull,
+          reason: 'a due day exists, so only the Waiting guard hides it');
+      await pumpItem(tester, store, word);
+
+      expect(shows('Waiting for a surprise check'), isTrue);
+      expect(find.textContaining('Next review'), findsNothing);
+      expect(shows(kNotQueuedLine), isFalse);
+      expect(
+          shows('3 more right surprise checks, on days the app picks'), isTrue);
+    });
+
     // Since every kind has a say card (plan 2026-11-06, Task 6), a pair and a table row have
     // a production probe and no item has one template, so neither line shows on the shipped
     // catalog.
@@ -692,7 +766,7 @@ void main() {
     });
 
     testWidgets(
-        'on an item not due, a wrong counts: the count resets, due tomorrow',
+        'on an item not due, a wrong counts: due tomorrow, and the tick stays',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
@@ -712,7 +786,8 @@ void main() {
       final written = (await store.attempts(itemId: word.id)).last;
       expect(written.source, Source.early);
       expect((await store.srs(word.id))!.dueDay, today + 1);
-      expect((await store.mastery(word.id))!.clearCount, 0);
+      // A miss in Learning keeps the ticks (plan 2026-11-30, Task 3).
+      expect((await store.mastery(word.id))!.credits.length, 1);
 
       // A held probe takes no second answer.
       await tester.tap(find.text('answer clear'));
@@ -721,7 +796,7 @@ void main() {
 
       await tapText(tester, 'Next');
       await tapText(tester, 'Done');
-      expect(shows('0 of 4 clears'), isTrue);
+      expect(shows('1 of 4 clears'), isTrue);
       // The history labels a wrong answer Missed (ASK-9).
       expect(showsPart('Missed · early · Recall card'), isTrue);
       expect(find.textContaining('Wrong'), findsNothing);
@@ -814,6 +889,38 @@ void main() {
       expect(written.wasDue, isTrue);
       await tapText(tester, 'Done');
       expect(shows('1 of 4 clears'), isTrue);
+    });
+
+    testWidgets(
+        'a due clear names its next review on a Learning item, never on a Waiting '
+        'one (surprise checks)', (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      final waiting = catalog.ofKind(ItemKind.word).elementAt(1);
+      await store.appendSeed(word.id, today, atUtc: at(today - 1).toUtc());
+      for (final a in learnAllOf(waiting, today - 30)) {
+        await record(store, a);
+      }
+      expect((await store.mastery(waiting.id))!.status, MasteryStatus.waiting);
+      expect((await store.srs(waiting.id))!.dueDay, lessThanOrEqualTo(today),
+          reason: 'due, so the clear is not early practice');
+
+      // The mirror: a Learning item's due clear still names its next review.
+      await pumpItem(tester, store, word);
+      await tapText(tester, kPracticeNow);
+      await tapText(tester, 'answer clear');
+      expect(shows('Clear'), isTrue);
+      expect(find.textContaining('Next review in'), findsOneWidget);
+      await tapText(tester, 'Done');
+
+      await pumpItem(tester, store, waiting);
+      await tapText(tester, kPracticeNow);
+      await tapText(tester, 'answer clear');
+      expect(shows('Clear'), isTrue);
+      final written = (await store.attempts(itemId: waiting.id)).last;
+      expect(written.source, isNot(Source.early));
+      expect((await store.mastery(waiting.id))!.status, MasteryStatus.waiting);
+      expect(find.textContaining('Next review'), findsNothing);
     });
 
     testWidgets(

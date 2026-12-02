@@ -42,6 +42,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
     show dueLabel;
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
+    show MasteryStatus;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart';
@@ -170,6 +172,24 @@ const teIds = ['conj.te.g1', 'conj.te.g2', 'conj.te.g3'];
 
 void main() {
   setUpAll(holdHttpRequests);
+
+  group('nextReviewLine (End state 11)', () {
+    test('a Waiting row has no line: its next review is a surprise check', () {
+      expect(nextReviewLine(today + 3, today, MasteryStatus.waiting), isNull);
+      expect(nextReviewLine(null, today, MasteryStatus.waiting), isNull);
+    });
+
+    test('every other status names its next review, or says it is not queued',
+        () {
+      for (final s in MasteryStatus.values) {
+        if (s == MasteryStatus.waiting) continue;
+        expect(nextReviewLine(today + 1, today, s), 'Next review: tomorrow',
+            reason: s.name);
+        expect(nextReviewLine(null, today, s), 'Not in the queue yet',
+            reason: s.name);
+      }
+    });
+  });
 
   group('the Topics tab', () {
     testWidgets('has one search box and the browse sets, By use first',

@@ -155,7 +155,7 @@ MasteryState shakyWith(ItemDef item, List<int> days) {
   final p = item.scoredProbes.first;
   return MasteryState.initial(item.id).copyWith(
     status: MasteryStatus.shaky,
-    clears: [
+    credits: [
       for (final d in days)
         ClearRef(
             day: d,
@@ -506,6 +506,35 @@ void main() {
       expect(find.text('1 clear toward regaining'), findsOneWidget);
       expect(find.textContaining('of $kRegainClears'), findsNothing,
           reason: 'no row promises a regain the gap clause still blocks');
+    });
+
+    testWidgets('a Waiting row hides its due day; a Learning row shows it',
+        (tester) async {
+      final store = JpStoreMemory();
+      final words = catalog.ofKind(ItemKind.word);
+      final waiting = words[0], learning = words[1];
+      await tester.runAsync(() async {
+        // Both get a schedule; then the first is cached as Waiting.
+        await record(store, answer(waiting, today, Grade.clear, minute: -6));
+        await record(store, answer(learning, today, Grade.clear, minute: -5));
+        await store.putMastery(MasteryState.initial(waiting.id).copyWith(
+            status: MasteryStatus.waiting,
+            checks: 1,
+            leftLearningOn: () => today - 8,
+            checkFrom: () => today - 3));
+      });
+      expect((await tester.runAsync(() => store.srs(waiting.id)))?.dueDay,
+          isNotNull,
+          reason: 'the Waiting item must have a due day to hide');
+      await pumpDebug(tester, store);
+
+      expect(find.text('Waiting · 1'), findsOneWidget);
+      Finder rowText(ItemDef item, String part) => find.descendant(
+          of: find.byKey(ValueKey('record-item-${item.id}')),
+          matching: find.textContaining(part));
+      expect(rowText(waiting, 'due'), findsNothing,
+          reason: 'surprise check dates are never shown');
+      expect(rowText(learning, 'due'), findsOneWidget);
     });
 
     testWidgets('Rebuild from log replays the log over a stale cache',

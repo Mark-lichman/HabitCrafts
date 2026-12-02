@@ -4,19 +4,19 @@
 // attempts only (PIN-1):
 //   * the state pill, "<n> of 4 clears" (D16, probe_widgets.dart `probeStateLabel`), and the
 //     next review day (the FSRS due day, else the seeded one; an item with neither is not in
-//     the queue yet);
+//     the queue yet; none for a Waiting item, whose next review is a surprise check);
 //   * the probes seen clear: the scored probes with at least one clear answer;
 //   * what remains to Mastered (the four clears, the 21-day final gap, the second question kind,
 //     the production clear, each mode still missing a clear ([kModeLines], plan 2026-11-06,
 //     Task 7, PIN-7) and the transfer clause, as mastery_rule.dart counts them), or to regain a
-//     Shaky item;
+//     Shaky item, or, for a Waiting item, the right surprise checks left, with no date;
 //   * the Say-it counts on a grammar point, which never count toward Mastered (D4); on a word,
 //     the practice screen's listens sit under their own heading, "Practice listens, not
 //     counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4);
 //   * "no production probe yet" where the item has no production probe (A8), and "one question
 //     kind only" where its scored probes share one template (PIN-15), from [itemNotesOf];
 //   * the attempt history, newest first: date, grade (a wrong reads Missed, ASK-9), hint level,
-//     probe, and whether the answer counted toward the four clears (or the regain);
+//     probe, and whether the answer counted: a tick, a right surprise check, or Mastered;
 //   * the "Discuss with Mari" toggle (discuss_list_widget.dart, PIN-6), which sets or clears
 //     the item's Discuss mark and writes nothing else;
 //   * Practice now, a one-item [PracticeSessionWidget].
@@ -123,7 +123,8 @@ class HistoryRow {
 
   final Attempt attempt;
 
-  /// Whether the answer added a clear toward Mastered or toward the regain.
+  /// Whether the answer added a tick (a Learning credit) or a right surprise check, or made
+  /// the item Mastered.
   final bool counted;
 }
 
@@ -173,6 +174,12 @@ List<String> remainingFor(ItemDef item, MasteryState state) {
   switch (state.status) {
     case MasteryStatus.mastered:
       return const [kMasteredRemains];
+    case MasteryStatus.waiting:
+      // Past Learning (plan 2026-11-30, Task 3). The check days are a surprise: no date.
+      final left = kChecksToMaster - state.checks;
+      return [
+        '${_n(left < 1 ? 1 : left, 'more right surprise check')}, on days the app picks'
+      ];
     case MasteryStatus.shaky:
       final left = kRegainClears - state.clears.length;
       final n = left < 1 ? 1 : left;
@@ -232,7 +239,8 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
   for (final a in canonicalAttempts(attempts)) {
     if (a.itemId != item.id) continue;
     final next = masteryAfter(state, a, item);
-    final counted = next.clears.length > state.clears.length ||
+    final counted = next.credits.length > state.credits.length ||
+        next.checks > state.checks ||
         (next.status == MasteryStatus.mastered &&
             state.status != MasteryStatus.mastered);
     rows.add(HistoryRow(attempt: a, counted: counted));
@@ -435,11 +443,13 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
               alignment: Alignment.centerLeft,
               child: ProbeStatePill(state: d.state)),
           const SizedBox(height: 10),
-          Text(
-              d.dueDay == null
-                  ? kNotQueuedLine
-                  : 'Next review: ${dueLabel(d.dueDay!, today)}',
-              style: qrText(t, size: 14, color: t.ink)),
+          // A Waiting item's next review is a surprise check: its day is never shown.
+          if (d.state.status != MasteryStatus.waiting)
+            Text(
+                d.dueDay == null
+                    ? kNotQueuedLine
+                    : 'Next review: ${dueLabel(d.dueDay!, today)}',
+                style: qrText(t, size: 14, color: t.ink)),
           for (final note in itemNotesOf(item)) _note(t, note),
           // Keyed per load, so a return from practice reads a mark changed there.
           DiscussToggle(
@@ -689,7 +699,10 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     if (written != null) {
       after = await widget.store.mastery(item.id);
       final srs = await widget.store.srs(item.id);
-      if (srs != null && written.source != Source.early) {
+      // A Waiting item's next review is a surprise check: its day is never shown.
+      if (srs != null &&
+          written.source != Source.early &&
+          after?.status != MasteryStatus.waiting) {
         interval = srs.dueDay - written.localDay;
       }
     }
@@ -730,7 +743,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     if (onClose != null) {
       onClose();
     } else {
-      Navigator.of(context).maybePop();
+      // With no screen below (a direct load), go to the Japanese home (#266).
+      popOrGo(context, '/');
     }
   }
 

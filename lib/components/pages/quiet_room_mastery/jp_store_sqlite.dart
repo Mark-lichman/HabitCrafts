@@ -40,7 +40,10 @@ import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common/sqlite_api.dart';
 
+import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
+import 'fsrs.dart';
+import 'item_catalog.dart' show ItemCatalog;
 import 'jp_event.dart';
 import 'jp_store.dart';
 import 'jp_store_web.dart';
@@ -257,13 +260,35 @@ Future<JpStore>? _sharedStore;
 /// holds one web store. A failed open is not kept, so the next call tries again. Each
 /// caller reports its own failed open.
 ///
+/// On first open under a new mastery rule (plan 2026-11-30, Task 3), the store rebuilds its
+/// cached states from the log ([upgradeMasteryRule]) before any screen reads them. A failed
+/// rebuild is reported and the store still opens: it tries again on the next open.
+///
 /// [open] is a seam for the retry test; the app passes nothing and opens the platform's store.
 Future<JpStore> sharedJpStore(
         {Future<JpStore> Function() open = openJpStore}) =>
-    _sharedStore ??= open().catchError((Object e) {
+    _sharedStore ??= open().then((store) async {
+      await upgradeMasteryRule(store);
+      return store;
+    }).catchError((Object e) {
       _sharedStore = null;
       throw e;
     });
+
+/// Rebuilds [store]'s cached states once under the current mastery rule
+/// ([JpStore.rebuildForMasteryRule]), with the item catalog and the app's scheduler. Never
+/// throws: a failure is reported ([reportCaught]) and leaves the flag unset, so the next open
+/// tries again. [lookup] is a test seam; the app loads the catalog.
+Future<void> upgradeMasteryRule(JpStore store,
+    {Future<ItemLookup> Function()? lookup}) async {
+  try {
+    await store.rebuildForMasteryRule(
+        lookup ?? () async => (await ItemCatalog.load()).byId,
+        const FsrsScheduler());
+  } catch (e, st) {
+    reportCaught(e, st, reason: 'jp store: mastery rule rebuild failed');
+  }
+}
 
 /// Runs the steps in [upgrades] that take a file at [from] to [to], in order. Throws a
 /// [StateError], inside the open's transaction, when a step is missing.

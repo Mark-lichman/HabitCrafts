@@ -121,9 +121,10 @@ class KeptRate {
 /// that hold the same attempts show the same rate.
 ///
 /// Each item's attempts are replayed through the mastery rule (`masteryAfter`), so an attempt
-/// counts exactly as the rule counts a kept review: a scored answer, not Say it and not early
-/// practice, on an item that was Mastered before it (a maintenance or keep-sharp review). It
-/// is kept when it is clear. An item [lookup] does not know is skipped.
+/// counts exactly as the rule counts a kept review: a scored due or keep-sharp answer, not
+/// Say it and not early practice, on an item that was Mastered before it (a maintenance or
+/// keep-sharp review). It is kept when it earns a credit: right, with no help. An item [lookup] does not
+/// know is skipped.
 KeptRate keptRateOf(List<Attempt> attempts, ItemLookup lookup, int today,
     {int days = kKeptRateDays}) {
   final states = <String, MasteryState>{};

@@ -17,6 +17,9 @@
 // and with the stretch taken whenever the end card offers it (D). The test prints each run's summary and a
 // 10-day table, so the simulator numbers in the plan's Context can be re-measured here. The
 // last test holds the plan's two `wasDue` stamps the harness and the session copy (ASK-6).
+// Since the Learning and Mastery fold (plan 2026-11-30, Task 3) the Mastered numbers above
+// are history: the runs now pin the fold's floors (19 days from Learning to Mastered) and
+// what leaves Learning, until the daily lesson's simulation replaces this file (Task 6).
 
 import 'dart:convert';
 import 'dart:io';
@@ -39,10 +42,10 @@ final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
 /// The days of run B's break.
 final Set<int> breakDays = {for (var d = 50; d < 60; d++) d};
 
-/// The fewest conjugation ideas run A must master by day 120: between the old rotation's 5
-/// and the session pick's 27 (24 before Task 9), so a return to the old rotation fails the
-/// test.
-const int kScratchConjugationFloor = 12;
+/// The fewest conjugation ideas run A must move past Learning by day 120 under the Learning
+/// and Mastery fold (plan 2026-11-30, Task 3): measured 2 on 2026-12-01 with this plan
+/// builder. The old rule's floor (12 Mastered) measured the 4-clears rule.
+const int kScratchConjugationFloor = 2;
 
 void main() {
   late SimRun scratch, withBreak, seeded, stretch;
@@ -95,22 +98,28 @@ void main() {
   });
 
   test(
-      'from scratch, a first item is Mastered before day 70 and at least 200 '
-      'by day 120', () {
+      'from scratch, items leave Learning, and none reaches Mastered sooner than '
+      '19 days after it left (plan 2026-11-30, Task 3)', () {
+    // The old rule's floors (a first Mastered before day 70, 200 by day 120) measured the
+    // 4-clears rule. Under the Learning and Mastery fold with this plan builder, run A had
+    // 74 items leave Learning and 11 Mastered on 2026-12-01; the daily lesson (plan
+    // 2026-11-30, Task 6) replaces this simulation and its throughput floors.
+    expect(scratch.leftLearningOn, isNotEmpty, reason: scratch.summary());
     expect(scratch.firstMasteredDay, isNotNull, reason: scratch.summary());
-    expect(scratch.firstMasteredDay!, lessThan(70), reason: scratch.summary());
-    expect(scratch.masteredEnd, greaterThanOrEqualTo(200),
-        reason: scratch.summary());
+    for (final run in all()) {
+      for (final e in run.masteredAfter.entries) {
+        expect(e.value, greaterThanOrEqualTo(19),
+            reason: '${e.key}: ${run.summary()}');
+      }
+    }
   });
 
   test(
-      'from scratch, the session pick masters at least $kScratchConjugationFloor '
-      'conjugation ideas by day 120 (D19)', () {
-    // The floor the old rotation by answer count misses: measured on 2026-11-07, `nextProbe`
-    // gives 27 (24 before Task 9) and the old `n % length` pick gave 5, because its first
-    // four cards on an idea are all typed and the spoken clear never arrives before the
-    // clears run out.
-    expect(scratch.masteredByKind[ItemKind.conjugation],
+      'from scratch, the session pick moves at least $kScratchConjugationFloor '
+      'conjugation ideas past Learning by day 120 (D19)', () {
+    // A conjugation idea leaves Learning only with 3 write ticks and 3 say ticks, so the
+    // pick must ask its missing format, not only the typed card (`nextProbe`).
+    expect(scratch.leftLearningByKind[ItemKind.conjugation],
         greaterThanOrEqualTo(kScratchConjugationFloor),
         reason: scratch.summary());
   });
@@ -123,18 +132,16 @@ void main() {
   });
 
   test(
-      'the seeded run masters nothing before real answers earn it and, by '
-      'day 120, at least one item of every kind (PIN-7)', () {
-    // Four counting clears with the last 21 or more days after the one before need at least
-    // four sessions spread over about a month.
+      'the seeded run masters nothing before real answers earn it, and seeding '
+      'moves more items past Learning than a start from scratch (PIN-7)', () {
+    // A seed earns no tick, so Mastered needs real answers: a tick, then 3 right checks,
+    // the earliest 19 days after Learning ends (plan 2026-11-30, Task 3).
     expect(seeded.firstMasteredDay, isNotNull, reason: seeded.summary());
-    expect(seeded.firstMasteredDay!, greaterThanOrEqualTo(21),
+    expect(seeded.firstMasteredDay!, greaterThanOrEqualTo(19),
         reason: seeded.summary());
-    final byKind = seeded.masteredByKind;
-    for (final kind in ItemKind.values) {
-      expect(byKind[kind], greaterThan(0),
-          reason: '${kind.name}: ${seeded.summary()}');
-    }
+    expect(seeded.leftLearningOn.length,
+        greaterThan(scratch.leftLearningOn.length),
+        reason: seeded.summary());
   });
 
   test(

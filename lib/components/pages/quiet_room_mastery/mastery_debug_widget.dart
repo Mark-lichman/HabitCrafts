@@ -244,6 +244,7 @@ String _counts(int attempts, int seeds) =>
 
 const Map<MasteryStatus, String> _statusName = {
   MasteryStatus.learning: 'Learning',
+  MasteryStatus.waiting: 'Waiting',
   MasteryStatus.shaky: 'Shaky',
   MasteryStatus.mastered: 'Mastered',
   MasteryStatus.neu: 'New',
@@ -526,8 +527,10 @@ class _MasteryDebugWidgetState extends State<MasteryDebugWidget> {
       );
 
   Widget _item(QuietRoomTokens t, RecordRow row) {
-    final due =
-        row.dueDay == null ? null : 'due ${dueLabel(row.dueDay!, _today)}';
+    // A Waiting item's next review is a surprise check: its day is never shown.
+    final due = row.dueDay == null || row.status == MasteryStatus.waiting
+        ? null
+        : 'due ${dueLabel(row.dueDay!, _today)}';
     final detail = [
       if (row.status == MasteryStatus.learning)
         '${row.clears} of $kClearsToMaster',
