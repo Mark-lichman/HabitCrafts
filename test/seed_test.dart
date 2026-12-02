@@ -352,8 +352,8 @@ void main() {
   });
 
   test(
-      'Clear all starts from the first lesson: the first plan holds no Due and its New '
-      'opens on the first word lesson (operator ask 2026-11-22)', () async {
+      'Clear all with no goal leaves the daily lesson empty: it draws from studied '
+      'lessons only (plan 2026-11-30, Task 6, D14)', () async {
     final store = JpStoreMemory();
     await seedDefault(store,
         lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
@@ -362,17 +362,26 @@ void main() {
         store: store,
         catalog: catalog,
         clock: FixedClock(dayStart(day).add(const Duration(hours: 6))));
+    expect(plan.entries, isEmpty);
+    // Ticking the first word lesson brings its words in, New first.
     final firstWordLesson = catalog
         .ofKind(ItemKind.word)
         .map((w) => w.lesson!)
         .reduce((a, b) => a < b ? a : b);
-    expect(
-        plan.entries.where((e) => e.section != PlanSection.newItems), isEmpty);
-    final words = plan.entries.where((e) => e.kind == ItemKind.word).toList();
+    await setStudied(store, StudiedKind.words, firstWordLesson, true,
+        atUtc: DateTime.utc(2026, 1, 2));
+    final ticked = await buildPlan(
+        day: day,
+        store: store,
+        catalog: catalog,
+        clock: FixedClock(dayStart(day).add(const Duration(hours: 6))));
+    expect(ticked.section(PlanSection.newItems), isNotEmpty);
+    final words = ticked.entries.where((e) => e.kind == ItemKind.word).toList();
     expect(words, isNotEmpty);
-    expect(words.every((e) => e.lesson == firstWordLesson), isTrue);
-    expect(plan.entries.where((e) => e.kind == ItemKind.word).length,
-        greaterThanOrEqualTo(kNewPerDay - kFoundationNewPerDay));
+    // Each is met: on the ticked lesson, or the same word taught again later (studied.dart).
+    final met = metItems(catalog.items, await studiedLessons(store));
+    expect(ticked.entries.every((e) => met.contains(e.itemId)), isTrue);
+    expect(words.where((e) => e.lesson == firstWordLesson), isNotEmpty);
   });
 
   group('the studied lessons stay a stored fact (plan 2026-11-30, Task 5, D10)',

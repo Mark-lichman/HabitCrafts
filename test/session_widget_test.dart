@@ -3,7 +3,7 @@
 // The session walks a hand-built `DayPlan` over the shipped catalog on a memory store with an
 // injected clock. A fake probe builder stands in for the probe widgets (tested on their own in
 // probe_widgets_test.dart): it shows four buttons that hand on a clear, a hinted, a wrong or an
-// unscored draft. The cases: the section order and the "Due · 1 of 2" line, the attempt written
+// unscored draft. The cases: the part order and the "Practice · 1 of 3" line, the attempt written
 // at answer time with the entry's `wasDue` and source (ASK-6), the no-credit card (PIN-3), the
 // Clear and Mastered cards (the fourth clear, and a Shaky item's regain), a wrong with no card
 // (straight on when the answer was on screen, else the probe held under one Next, with the
@@ -99,6 +99,10 @@ const int today = 300;
 /// 10:00 local on [day].
 DateTime at(int day) => dayStart(day).add(const Duration(hours: 6));
 
+/// The entries of a stretch offer in a hand-built plan ("4 more new"). The daily lesson
+/// makes no stretch (plan 2026-11-30, Task 6); a stored plan from before it can hold one.
+const int kStretchSize = 4;
+
 QueueEntry entryOf(ItemDef item, PlanSection section,
         {int cost = 10, bool wasDue = true}) =>
     QueueEntry(
@@ -123,14 +127,9 @@ DayPlan planOf(
       builtAtUtc: at(today).toUtc(),
       entries: entries,
       daysMissed: 0,
-      backlogSeconds: 0,
       targetSeconds: target,
       ceilingSeconds: ceiling,
-      gateSeconds: (target * kGateFactor).round(),
-      repairSlotSeconds: kRepairSlotSeconds,
       newSkip: NewSkip.none,
-      keepSharpRan: false,
-      dueLeft: 0,
       stretchOffer: stretchOffer,
       stretchEntries: stretchEntries,
       catchUpOffer: catchUpOffer,
@@ -247,23 +246,24 @@ void main() {
   setUpAll(holdHttpRequests);
 
   testWidgets(
-      'walks the sections in plan order with the section line, and writes each answer '
-      'with the entry wasDue and source (ASK-6)', (tester) async {
+      'walks the parts in plan order with the part line, and writes each answer '
+      'with the entry wasDue and source (ASK-6, plan 2026-11-30 Task 6)',
+      (tester) async {
     final plan = planOf([
-      entryOf(words[0], PlanSection.repair),
-      entryOf(words[1], PlanSection.due),
-      entryOf(words[2], PlanSection.due),
-      entryOf(words[3], PlanSection.keepSharp, wasDue: false),
       entryOf(words[4], PlanSection.newItems),
+      entryOf(words[0], PlanSection.practice),
+      entryOf(words[1], PlanSection.practice),
+      entryOf(words[2], PlanSection.practice),
+      entryOf(words[3], PlanSection.keep, wasDue: false),
     ]);
     final h = await pumpSession(tester, plan);
     final seen = <String>[];
     for (final label in [
-      'Repair · 1 of 1',
-      'Due · 1 of 2',
-      'Due · 2 of 2',
-      'Keep-sharp · 1 of 1',
       'New · 1 of 1',
+      'Practice · 1 of 3',
+      'Practice · 2 of 3',
+      'Practice · 3 of 3',
+      'Keep · 1 of 1',
     ]) {
       expect(h.shows(label), isTrue, reason: label);
       seen.add(h.onScreen!);
@@ -275,18 +275,12 @@ void main() {
     final attempts = await h.store.attempts();
     expect([for (final a in attempts) a.itemId], seen);
     expect(
-        [for (final a in attempts) a.wasDue], [true, true, true, false, true]);
-    expect([
-      for (final a in attempts) a.source
-    ], [
-      Source.review,
-      Source.review,
-      Source.review,
-      Source.keepSharp,
-      Source.review,
-    ]);
-    // The New entry's introduction clear is the first of the four (ASK-6).
-    expect((await h.store.mastery(words[4].id))!.clearCount, 1);
+        [for (final a in attempts) a.wasDue], [true, true, true, true, false]);
+    // Every part writes a review: the old keep-sharp source is no longer written.
+    expect([for (final a in attempts) a.source],
+        List.filled(plan.entries.length, Source.review));
+    // The New entry's introduction clear earns its first credit (ASK-6).
+    expect((await h.store.mastery(words[4].id))!.credits, hasLength(1));
     final record = await h.store.day(today);
     expect(record!.completed, isTrue);
     expect(record.position, plan.entries.length);
@@ -297,8 +291,8 @@ void main() {
     final h = await pumpSession(
         tester,
         planOf([
-          entryOf(words[0], PlanSection.due),
-          entryOf(words[1], PlanSection.due),
+          entryOf(words[0], PlanSection.practice),
+          entryOf(words[1], PlanSection.practice),
         ]));
     await h.tap('answer clear');
     expect(h.shows('Clear'), isTrue);
@@ -313,8 +307,8 @@ void main() {
     final h = await pumpSession(
         tester,
         planOf([
-          entryOf(words[0], PlanSection.due),
-          entryOf(words[1], PlanSection.due),
+          entryOf(words[0], PlanSection.practice),
+          entryOf(words[1], PlanSection.practice),
         ]));
     await h.tap('answer hinted');
     expect(h.shows('Right with a hint'), isTrue);
@@ -351,7 +345,7 @@ void main() {
       lastScoredDay: today - 12,
     ));
     final h = await pumpSession(
-        tester, planOf([entryOf(particle, PlanSection.due)]),
+        tester, planOf([entryOf(particle, PlanSection.practice)]),
         store: store);
     await h.tap('answer clear');
     expect(h.shows('Mastered'), isTrue);
@@ -393,7 +387,7 @@ void main() {
       final store = JpStoreMemory();
       await store.putMastery(state);
       final h = await pumpSession(
-          tester, planOf([entryOf(item, PlanSection.due)]),
+          tester, planOf([entryOf(item, PlanSection.practice)]),
           store: store);
       await h.tap('answer clear');
       expect(h.shows('Clear'), isTrue);
@@ -472,7 +466,7 @@ void main() {
       shakyOn: today - 20,
     ));
     final h = await pumpSession(
-        tester, planOf([entryOf(particle, PlanSection.due)]),
+        tester, planOf([entryOf(particle, PlanSection.practice)]),
         store: store);
     await h.tap('answer clear');
     expect(h.shows('Mastered'), isTrue);
@@ -498,7 +492,7 @@ void main() {
           itemId: twin.id, status: MasteryStatus.mastered, masteredOn: today));
     }
     final h = await pumpSession(
-        tester, planOf([entryOf(words[0], PlanSection.due)]),
+        tester, planOf([entryOf(words[0], PlanSection.practice)]),
         store: store);
     await h.answer(Grade.clear);
     expect(h.shows('Mastered today'), isTrue);
@@ -511,17 +505,17 @@ void main() {
       (tester) async {
     final rest = [
       for (final w in words.skip(1).take(4))
-        entryOf(w, PlanSection.due, cost: 100)
+        entryOf(w, PlanSection.practice, cost: 100)
     ];
     final fresh = entryOf(words[5], PlanSection.newItems, cost: 100);
     final plan = planOf(
-        [entryOf(words[0], PlanSection.due, cost: 100), ...rest, fresh],
+        [entryOf(words[0], PlanSection.practice, cost: 100), ...rest, fresh],
         target: 10000, ceiling: 20000);
     final h = await pumpSession(tester, plan);
     await h.tap('answer wrong');
     // The fake probe's draft does not say the answer was on screen, so the probe stays.
     expect(h.onScreen, words[0].id);
-    expect(h.shows('Due · 1 of 5'), isTrue);
+    expect(h.shows('Practice · 1 of 5'), isTrue);
     for (final retired in [
       'Not this time',
       'Not quite',
@@ -537,9 +531,9 @@ void main() {
     }
     // The re-ask is the last entry of Due, before New.
     expect(h.onScreen, words[0].id);
-    expect(h.shows('Due · 6 of 6'), isTrue);
+    expect(h.shows('Practice · 6 of 6'), isTrue);
     final stored = DayPlan.decode((await h.store.day(today))!.plan)
-        .section(PlanSection.due);
+        .section(PlanSection.practice);
     expect(stored.last.itemId, words[0].id);
     expect(stored.last.reask, isTrue);
     await h.answer(Grade.clear);
@@ -582,8 +576,8 @@ void main() {
     testWidgets('Not yet on a word card moves straight on, with no card',
         (tester) async {
       final plan = planOf([
-        entryOf(words[0], PlanSection.due),
-        entryOf(words[1], PlanSection.due),
+        entryOf(words[0], PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
       ]);
       final h = await pumpReal(tester, plan);
       expect(h.shows(words[0].probes.first.text), isTrue,
@@ -591,7 +585,7 @@ void main() {
       await h.tap('Show me');
       await h.tap('Not yet');
       // The next word's card, with no result card and no Next between.
-      expect(h.shows('Due · 2 of 3'), isTrue);
+      expect(h.shows('Practice · 2 of 3'), isTrue);
       expect(h.shows(words[1].probes.first.text), isTrue);
       expect(h.shows('Next'), isFalse);
       expect(h.shows('Not quite'), isFalse);
@@ -599,14 +593,14 @@ void main() {
       expect([for (final a in onItem) a.grade], [Grade.wrong]);
       // The re-ask is the last entry of Due.
       final stored = DayPlan.decode((await h.store.day(today))!.plan);
-      expect(stored.section(PlanSection.due).last.itemId, words[0].id);
-      expect(stored.section(PlanSection.due).last.reask, isTrue);
+      expect(stored.section(PlanSection.practice).last.itemId, words[0].id);
+      expect(stored.section(PlanSection.practice).last.reask, isTrue);
     });
 
     testWidgets(
         'a particle card offers its English and its meaning as the grammar hint',
         (tester) async {
-      final plan = planOf([entryOf(particle, PlanSection.due)]);
+      final plan = planOf([entryOf(particle, PlanSection.practice)]);
       final h = await pumpReal(tester, plan);
       final row = (grammar['particles'] as List)
           .cast<Map>()
@@ -621,8 +615,8 @@ void main() {
     testWidgets('Show answer shows the full answer and one Next',
         (tester) async {
       final plan = planOf([
-        entryOf(particle, PlanSection.due),
-        entryOf(words[1], PlanSection.due),
+        entryOf(particle, PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
       ]);
       final h = await pumpReal(tester, plan);
       final probe = particle.scoredProbes.first;
@@ -633,15 +627,15 @@ void main() {
       expect(h.shows('Next'), isTrue);
       expect(h.shows('Not this time'), isFalse);
       // Still the particle, under its line from before the re-ask, until Next.
-      expect(h.shows('Due · 1 of 2'), isTrue);
+      expect(h.shows('Practice · 1 of 2'), isTrue);
       await h.tap('Next');
-      expect(h.shows('Due · 2 of 3'), isTrue);
+      expect(h.shows('Practice · 2 of 3'), isTrue);
       expect(h.shows(words[1].probes.first.text), isTrue);
     });
 
     testWidgets('a wrong typed answer shows both answers under one Next',
         (tester) async {
-      final plan = planOf([entryOf(particle, PlanSection.due)]);
+      final plan = planOf([entryOf(particle, PlanSection.practice)]);
       final h = await pumpReal(tester, plan);
       final probe = particle.scoredProbes.first;
       await tester.enterText(find.byType(TextField), 'を');
@@ -698,8 +692,8 @@ void main() {
       final s = JpStoreMemory();
       final pron = FakePronunciation();
       final plan = planOf([
-        entryOf(word, PlanSection.due),
-        entryOf(words[1], PlanSection.due),
+        entryOf(word, PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
       ]);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -801,7 +795,7 @@ void main() {
       expect(a.spokenClose, isFalse);
       expect(h.shows('Not counted'), isTrue);
       final stored = DayPlan.decode((await h.store.day(today))!.plan);
-      expect(stored.section(PlanSection.due).last.itemId, word.id,
+      expect(stored.section(PlanSection.practice).last.itemId, word.id,
           reason: 'unscored moves the entry to the end of its section');
     });
 
@@ -865,7 +859,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SessionWidget(
-            plan: planOf([entryOf(word, PlanSection.due)]),
+            plan: planOf([entryOf(word, PlanSection.practice)]),
             store: s,
             clock: FixedClock(at(today)),
             catalog: catalog,
@@ -913,10 +907,10 @@ void main() {
         'shows Not counted, asks the item again at the end of its section, and counts '
         'as answered', (tester) async {
       final plan = planOf([
-        entryOf(words[0], PlanSection.due),
-        entryOf(words[1], PlanSection.due),
-        entryOf(words[2], PlanSection.due),
-        entryOf(words[3], PlanSection.keepSharp, wasDue: false),
+        entryOf(words[0], PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
+        entryOf(words[2], PlanSection.practice),
+        entryOf(words[3], PlanSection.keep, wasDue: false),
       ]);
       final h = await pumpSession(tester, plan);
       await h.tap('answer unscored');
@@ -924,11 +918,12 @@ void main() {
       expect(h.shows('It comes back later in this part.'), isTrue);
       await h.tap('Next');
       expect(h.onScreen, words[1].id);
-      expect(h.shows('Due · 1 of 3'), isTrue);
+      expect(h.shows('Practice · 1 of 3'), isTrue);
       await h.answer(Grade.clear);
       await h.answer(Grade.clear);
-      expect(h.onScreen, words[0].id, reason: 'the skipped item, last in Due');
-      expect(h.shows('Due · 3 of 3'), isTrue);
+      expect(h.onScreen, words[0].id,
+          reason: 'the skipped item, last in Practice');
+      expect(h.shows('Practice · 3 of 3'), isTrue);
       await h.answer(Grade.clear);
       expect(h.onScreen, words[3].id);
       await h.answer(Grade.clear);
@@ -944,8 +939,8 @@ void main() {
       final h = await pumpSession(
           tester,
           planOf([
-            entryOf(words[0], PlanSection.due),
-            entryOf(words[1], PlanSection.due),
+            entryOf(words[0], PlanSection.practice),
+            entryOf(words[1], PlanSection.practice),
           ]));
       await h.answer(Grade.unscored);
       expect(h.onScreen, words[1].id);
@@ -969,7 +964,8 @@ void main() {
       'the ceiling ends the session with the rest left due (PIN-5)',
       (tester) async {
     final entries = [
-      for (final w in words.take(15)) entryOf(w, PlanSection.due, cost: 100)
+      for (final w in words.take(15))
+        entryOf(w, PlanSection.practice, cost: 100)
     ];
     final h = await pumpSession(tester, planOf(entries));
     for (var i = 0; i < 9; i++) {
@@ -1004,7 +1000,7 @@ void main() {
   testWidgets('Stop at the soft stop ends on the end card with One more (10)',
       (tester) async {
     final entries = [
-      for (final w in words.take(25)) entryOf(w, PlanSection.due, cost: 60)
+      for (final w in words.take(25)) entryOf(w, PlanSection.practice, cost: 60)
     ];
     final h = await pumpSession(tester, planOf(entries));
     for (var i = 0; i < 15; i++) {
@@ -1031,10 +1027,11 @@ void main() {
       'the catch-up shows past the ceiling only when the plan offers it, and adds '
       'nothing until tapped (PIN-12)', (tester) async {
     final entries = [
-      for (final w in words.take(13)) entryOf(w, PlanSection.due, cost: 100)
+      for (final w in words.take(13))
+        entryOf(w, PlanSection.practice, cost: 100)
     ];
     final block = [
-      for (final w in words.skip(13).take(10)) entryOf(w, PlanSection.due)
+      for (final w in words.skip(13).take(10)) entryOf(w, PlanSection.practice)
     ];
     final h = await pumpSession(
         tester, planOf(entries, catchUpOffer: true, catchUpEntries: block));
@@ -1062,10 +1059,12 @@ void main() {
     testWidgets('on Catch up: 10 more, the whole block is still asked',
         (tester) async {
       final entries = [
-        for (final w in words.take(13)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(13))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
-        for (final w in words.skip(13).take(10)) entryOf(w, PlanSection.due)
+        for (final w in words.skip(13).take(10))
+          entryOf(w, PlanSection.practice)
       ];
       final h = await pumpSession(
           tester, planOf(entries, catchUpOffer: true, catchUpEntries: block));
@@ -1094,7 +1093,8 @@ void main() {
     testWidgets('on Next at the target, the soft stop still shows',
         (tester) async {
       final entries = [
-        for (final w in words.take(10)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(10))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(tester, planOf(entries));
       for (var i = 0; i < 8; i++) {
@@ -1114,9 +1114,11 @@ void main() {
   });
 
   group('the stretch offer (PIN-6)', () {
-    final base = [for (final w in words.take(3)) entryOf(w, PlanSection.due)];
+    final base = [
+      for (final w in words.take(3)) entryOf(w, PlanSection.practice)
+    ];
     final stretch = [
-      for (final w in words.skip(3).take(kStretchNew))
+      for (final w in words.skip(3).take(kStretchSize))
         entryOf(w, PlanSection.newItems)
     ];
 
@@ -1133,7 +1135,7 @@ void main() {
       await h.tap('4 more new');
       final asked = <String>[];
       while (h.onScreen != null) {
-        expect(h.shows('New · ${asked.length + 1} of $kStretchNew'), isTrue);
+        expect(h.shows('New · ${asked.length + 1} of $kStretchSize'), isTrue);
         asked.add(h.onScreen!);
         await h.answer(Grade.clear);
       }
@@ -1167,7 +1169,8 @@ void main() {
 
     testWidgets('not offered after Stop with entries left', (tester) async {
       final entries = [
-        for (final w in words.take(12)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(12))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(
           tester, planOf(entries, stretchOffer: true, stretchEntries: stretch));
@@ -1182,7 +1185,8 @@ void main() {
     testWidgets('not offered when the ceiling leaves no room for the four',
         (tester) async {
       final full = [
-        for (final w in words.take(12)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(12))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(
           tester, planOf(full, stretchOffer: true, stretchEntries: stretch));
@@ -1209,7 +1213,7 @@ void main() {
     await store
         .putDay(const DayRecord(day: today - 3, plan: '{}', position: 4));
     final h = await pumpSession(
-        tester, planOf([entryOf(words[0], PlanSection.due)]),
+        tester, planOf([entryOf(words[0], PlanSection.practice)]),
         store: store);
     await h.answer(Grade.clear);
     // Today, yesterday, two and five days ago; twenty days ago is outside the 14.
@@ -1221,7 +1225,8 @@ void main() {
         'at 900 seconds answered, the soft stop shows before the first resumed entry, and '
         'the ceiling still ends the session', (tester) async {
       final entries = [
-        for (final w in words.take(15)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(15))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(tester, planOf(entries), position: 9);
       expect(h.onScreen, isNull, reason: 'no entry before the soft stop');
@@ -1245,7 +1250,8 @@ void main() {
         'a skipped entry after the position still counts toward the estimate: at 800 '
         'answered and one skip, the soft stop shows first', (tester) async {
       final entries = [
-        for (final w in words.take(15)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(15))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       // The plan as a skip of the first entry left it: moved to the end of Due, requeued;
       // eight answered since.
@@ -1271,7 +1277,8 @@ void main() {
         'at 1200 seconds answered, the session ends on the ceiling card',
         (tester) async {
       final entries = [
-        for (final w in words.take(13)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(13))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(tester, planOf(entries), position: 12);
       expect(h.onScreen, isNull);
@@ -1287,7 +1294,8 @@ void main() {
     testWidgets('wrong answers after a resume re-ask inside the ceiling only',
         (tester) async {
       final entries = [
-        for (final w in words.take(12)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(12))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(tester, planOf(entries), position: 10);
       await h.tap('Keep going');
@@ -1303,7 +1311,8 @@ void main() {
         'the end card counts the day\'s review answers and lists the items mastered today',
         (tester) async {
       final entries = [
-        for (final w in words.take(10)) entryOf(w, PlanSection.due, cost: 60)
+        for (final w in words.take(10))
+          entryOf(w, PlanSection.practice, cost: 60)
       ];
       final store = JpStoreMemory();
       // Nine review answers today before the relaunch, one from a drill screen today and
@@ -1336,9 +1345,11 @@ void main() {
 
     testWidgets('a stretch already in the stored plan is not offered again',
         (tester) async {
-      final base = [for (final w in words.take(3)) entryOf(w, PlanSection.due)];
+      final base = [
+        for (final w in words.take(3)) entryOf(w, PlanSection.practice)
+      ];
       final stretch = [
-        for (final w in words.skip(3).take(kStretchNew))
+        for (final w in words.skip(3).take(kStretchSize))
           entryOf(w, PlanSection.newItems)
       ];
       // The plan as `4 more new` left it: the four after the base, all answered.
@@ -1355,10 +1366,12 @@ void main() {
         'a catch-up block in the stored plan keeps its lifted ceiling and is not offered '
         'again', (tester) async {
       final base = [
-        for (final w in words.take(13)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(13))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
-        for (final w in words.skip(13).take(10)) entryOf(w, PlanSection.due)
+        for (final w in words.skip(13).take(10))
+          entryOf(w, PlanSection.practice)
       ];
       // The plan as the tap left it: the block where the ceiling fell, three answered.
       final plan = planOf([...base.take(12), ...block, base[12]],
@@ -1382,10 +1395,11 @@ void main() {
         'a resumed catch-up block ends after the block even with room under its ceiling',
         (tester) async {
       final base = [
-        for (final w in words.take(5)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(5))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
-        for (final w in words.skip(5).take(10)) entryOf(w, PlanSection.due)
+        for (final w in words.skip(5).take(10)) entryOf(w, PlanSection.practice)
       ];
       // The plan finished under the ceiling, then the tap added the block; two answered.
       final h = await pumpSession(
@@ -1418,17 +1432,18 @@ void main() {
         'a re-ask of a catch-up item in the stored plan is not part of the block: the '
         'block still ends after its own ten', (tester) async {
       final base = [
-        for (final w in words.take(5)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(5))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
-        for (final w in words.skip(5).take(10)) entryOf(w, PlanSection.due)
+        for (final w in words.skip(5).take(10)) entryOf(w, PlanSection.practice)
       ];
       // The plan as a wrong on the third block entry left it: its re-ask after the block.
       final plan = planOf([
         ...base,
         ...block,
-        block[2]
-            .copyWith(section: PlanSection.repair, wasDue: false, reask: true),
+        block[2].copyWith(
+            section: PlanSection.practice, wasDue: false, reask: true),
       ], catchUpOffer: true, catchUpEntries: block);
       final h = await pumpSession(tester, plan, position: 8);
       var more = 0;
@@ -1447,10 +1462,11 @@ void main() {
         'a skipped re-ask after the position counts toward the estimate: at 800 answered '
         'and its skip, the soft stop shows first', (tester) async {
       final entries = [
-        for (final w in words.take(15)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(15))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       QueueEntry reaskOf(QueueEntry e, {bool requeued = false}) => e.copyWith(
-          section: PlanSection.repair,
+          section: PlanSection.practice,
           wasDue: false,
           requeued: requeued,
           reask: true);
@@ -1482,11 +1498,12 @@ void main() {
         'the lifted ceiling is the block\'s cost over the plan\'s ceiling',
         (tester) async {
       final base = [
-        for (final w in words.take(12)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(12))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
         for (final w in words.skip(12).take(10))
-          entryOf(w, PlanSection.due, cost: 100)
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       // The plan as the tap left it at the ceiling, then a wrong on the first block entry
       // whose re-ask landed inside the block, skipped once (it stays put as the only
@@ -1495,7 +1512,7 @@ void main() {
         ...base,
         ...block.take(7),
         block[0].copyWith(
-            section: PlanSection.repair,
+            section: PlanSection.practice,
             wasDue: false,
             requeued: true,
             reask: true),
@@ -1512,13 +1529,19 @@ void main() {
     });
   });
 
-  test('the section line names the section and the place in it', () {
+  test(
+      'the part line names the part and the place in it (plan 2026-11-30, Task 6)',
+      () {
     final plan = planOf([
-      entryOf(words[0], PlanSection.repair),
-      for (final w in words.skip(1).take(42)) entryOf(w, PlanSection.due),
+      entryOf(words[0], PlanSection.newItems),
+      for (final w in words.skip(1).take(42)) entryOf(w, PlanSection.practice),
+      entryOf(words[43], PlanSection.keep),
     ]);
-    expect(sectionPosition(plan, 0), 'Repair · 1 of 1');
-    expect(sectionPosition(plan, 12), 'Due · 12 of 42');
+    expect(sectionPosition(plan, 0), 'New · 1 of 1');
+    expect(sectionPosition(plan, 12), 'Practice · 12 of 42');
+    expect(sectionPosition(plan, 43), 'Keep · 1 of 1');
+    expect([for (final s in PlanSection.values) sectionLabel(s)],
+        ['New', 'Practice', 'Keep']);
   });
 
   group('Review the lesson (plan 2026-11-06, Task 2, PIN-5)', () {
@@ -1577,8 +1600,8 @@ void main() {
         'marked Lesson reviewed, and a clear after it is hinted (End state 1)',
         (tester) async {
       final plan = planOf([
-        entryOf(grammar, PlanSection.due),
-        entryOf(words[0], PlanSection.due),
+        entryOf(grammar, PlanSection.practice),
+        entryOf(words[0], PlanSection.practice),
       ]);
       final h = await pumpRouted(tester, plan);
       expect(h.onScreen, grammar.id);
@@ -1633,8 +1656,8 @@ void main() {
       ];
       for (final item in items) {
         final kind = item.kind.name;
-        final h =
-            await pumpRouted(tester, planOf([entryOf(item, PlanSection.due)]));
+        final h = await pumpRouted(
+            tester, planOf([entryOf(item, PlanSection.practice)]));
         expect(h.onScreen, item.id, reason: kind);
         expect(find.text(kLessonReviewed), findsNothing, reason: kind);
 
@@ -1658,7 +1681,7 @@ void main() {
         'a failed lesson open leaves the card unreviewed and a clear stays clear',
         (tester) async {
       final h = await pumpSession(
-          tester, planOf([entryOf(words[0], PlanSection.due)]),
+          tester, planOf([entryOf(words[0], PlanSection.practice)]),
           openLesson: (context, item) async => throw StateError('no route'));
       expect(h.onScreen, words[0].id);
       final capture = ReportCapture();
@@ -1685,7 +1708,7 @@ void main() {
         (tester) async {
       var opens = 0;
       final h = await pumpSession(
-          tester, planOf([entryOf(words[0], PlanSection.due)]),
+          tester, planOf([entryOf(words[0], PlanSection.practice)]),
           openLesson: (context, item) async {
         if (++opens > 1) throw StateError('no route');
       });
@@ -1712,9 +1735,9 @@ void main() {
       final h = await pumpSession(
           tester,
           planOf([
-            entryOf(words[0], PlanSection.due),
-            entryOf(words[1], PlanSection.due),
-            entryOf(words[2], PlanSection.due),
+            entryOf(words[0], PlanSection.practice),
+            entryOf(words[1], PlanSection.practice),
+            entryOf(words[2], PlanSection.practice),
           ]),
           openLesson: (context, item) async => opened.add(item.id));
       Future<void> review() async {
@@ -1748,7 +1771,7 @@ void main() {
 
     testWidgets('a review after the answer changes nothing', (tester) async {
       final h = await pumpSession(
-          tester, planOf([entryOf(words[0], PlanSection.due)]),
+          tester, planOf([entryOf(words[0], PlanSection.practice)]),
           openLesson: (context, item) async {});
       await h.tap('answer clear');
       expect(h.shows('Clear'), isTrue);
@@ -1760,7 +1783,7 @@ void main() {
     testWidgets('with no router and no opener the card shows no dead link',
         (tester) async {
       final h = await pumpSession(
-          tester, planOf([entryOf(words[0], PlanSection.due)]));
+          tester, planOf([entryOf(words[0], PlanSection.practice)]));
       expect(h.onScreen, words[0].id);
       expect(find.text(kReviewTheLesson), findsNothing);
     });
@@ -2055,7 +2078,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SessionWidget(
-            plan: planOf([entryOf(item, PlanSection.due)]),
+            plan: planOf([entryOf(item, PlanSection.practice)]),
             store: s,
             clock: FixedClock(at(today)),
             catalog: catalog,
@@ -2247,7 +2270,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SessionWidget(
-            plan: planOf([entryOf(keredo, PlanSection.due)]),
+            plan: planOf([entryOf(keredo, PlanSection.practice)]),
             store: s,
             clock: FixedClock(at(today)),
             catalog: catalog,
@@ -2420,7 +2443,7 @@ void main() {
           tester,
           s,
           (s) => SessionWidget(
-              plan: planOf([entryOf(word, PlanSection.due)]),
+              plan: planOf([entryOf(word, PlanSection.practice)]),
               store: s,
               clock: FixedClock(at(today)),
               catalog: catalog,
@@ -2443,7 +2466,7 @@ void main() {
           tester,
           s,
           (s) => SessionWidget(
-              plan: planOf([entryOf(word, PlanSection.due)]),
+              plan: planOf([entryOf(word, PlanSection.practice)]),
               store: s,
               clock: FixedClock(at(today)),
               catalog: catalog,
@@ -2506,7 +2529,7 @@ void main() {
           tester,
           s,
           (s) => SessionWidget(
-              plan: planOf([entryOf(particle, PlanSection.due)]),
+              plan: planOf([entryOf(particle, PlanSection.practice)]),
               store: s,
               clock: FixedClock(at(today)),
               catalog: catalog,

@@ -1,8 +1,8 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The Review session (plan 2026-11-02, Task 18). [SessionWidget] walks one local day's
-// [DayPlan] one entry per screen, under a line naming the section and the position in it
-// ("Due · 12 of 42"). Each entry shows a probe widget (probe_widgets.dart); the probe hands on a
+// [DayPlan] one entry per screen, under a line naming the part of the daily lesson and the
+// position in it ("Practice · 3 of 5", plan 2026-11-30, Task 6). Each entry shows a probe widget (probe_widgets.dart); the probe hands on a
 // graded draft, and the session writes it through `JpStore.recordAnswer` at answer time, then
 // shows the verdict card:
 //
@@ -59,9 +59,9 @@
 // beside the attempt count, never read from `_entry` on the held card, because `_onAnswer`
 // has already moved `_index` to the next entry.
 //
-// The attempt copies the entry's `wasDue` (plan_builder.dart): a New or stretch entry is due, so
-// its clear is the first of the four (operator ruling ASK-6), and a re-ask is not due. The source
-// is the entry's (review or keep-sharp); a Say-it draft is written as `sayIt`.
+// The attempt copies the entry's `wasDue` (plan_builder.dart): every planned entry is due, and a
+// re-ask is not, so a re-ask is never a surprise check. The source is the entry's (review); a
+// Say-it draft is written as `sayIt`.
 //
 // The budget (PIN-5, PIN-11): the running estimate is the sum of the per-kind estimates of the
 // entries answered so far (the plan's own prices, A2). A wrong is re-asked through
@@ -134,16 +134,15 @@ const String kReviewSessionPrefix = 'review-';
 const String kMasteredLine =
     'Three surprise checks over time. It still comes back to keep it sharp.';
 
-/// The learner-facing name of a plan section.
+/// The learner-facing name of a part of the daily lesson (plan 2026-11-30, Task 6). Keep
+/// holds the surprise checks, but its name never says so: a check is a surprise.
 String sectionLabel(PlanSection s) => switch (s) {
-      PlanSection.warmUp => 'Warm-up',
-      PlanSection.repair => 'Repair',
-      PlanSection.due => 'Due',
-      PlanSection.keepSharp => 'Keep-sharp',
       PlanSection.newItems => 'New',
+      PlanSection.practice => 'Practice',
+      PlanSection.keep => 'Keep',
     };
 
-/// The line above an entry: its section and its place in it, "Due · 12 of 42".
+/// The line above an entry: its part and its place in it, "Practice · 3 of 5".
 String sectionPosition(DayPlan plan, int index) {
   final section = plan.entries[index].section;
   var n = 0, of = 0;
