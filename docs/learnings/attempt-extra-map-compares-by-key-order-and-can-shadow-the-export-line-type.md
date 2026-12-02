@@ -11,17 +11,22 @@ metadata:
   created: 2026-12-01
 ---
 
-Both hazards are Nit level. The phase landed with them. No production code compares `Attempt` objects today.
+Both hazards are Nit level. Phase 0 landed with them. No production code compares `Attempt` objects today.
+Status: the key order hazard is still open. Phase 1 (seed-1) fixed the export line type hazard.
 
 1. Key order. `Attempt._fields` in `lib/components/pages/quiet_room_mastery/attempt.dart` compares `extra` as `jsonEncode(extra)`.
 `jsonEncode` follows map key order. The same body fields in another order compare unequal and hash apart.
 `JpEvent.sameContent` in `lib/components/pages/quiet_room_mastery/jp_event.dart` avoids this with a sorted-key `_canonical`.
 If a Phase 1 reader compares attempts that came from two remotes, sort the keys at every level first.
 
-2. Export line type. `encodeStudyExport` in `lib/components/pages/quiet_room_mastery/study_export.dart` writes `{'type': 'attempt', ...a.toJson()}`.
-`toJson` spreads `extra`, so a later body field named `type` would overwrite the line type.
-Import then reads an unknown line type with no body and skips it. Nothing throws, and the attempt is lost from the export.
-Speculative: the build that adds such a field also owns the export format.
+2. Export line type. Fixed in Phase 1 (seed-1), recorded as pattern, not live instance.
+At the Phase 0 land, `encodeStudyExport` in `lib/components/pages/quiet_room_mastery/study_export.dart` wrote the line type first and then spread `a.toJson()`.
+`toJson` spreads `extra`, so a later body field named `type` overwrote the line type.
+Import then read an unknown line type with no body and skipped it. Nothing threw, and the attempt was lost from the export.
+The fix: `encodeStudyExport` sets the line type last, with `..['type'] = 'attempt'` on the attempt line and `..['type'] = 'seed'` on the seed line.
+The key keeps its first place in the line, so old exports keep their bytes.
+The export does not write a body field named `type`. The store and sync still keep it.
+Rule: when a map spreads a body it does not own, set the keys the format owns after the spread.
 
 Pattern from the same task, now fixed: a list built with `if (extra.isNotEmpty) ...` gives lists of 24 or 25 items.
 An index loop in `operator ==` then throws `RangeError` or answers asymmetrically. The fix is a fixed-length slot, `extra.isEmpty ? null : ...`.
@@ -30,6 +35,9 @@ Audit finding resolved in a fix round before land, recorded as pattern, not live
 Rule: an equality test must build both sides from one base and change only the field under test, and assert both `a != b` and `b != a`.
 
 Grounding: read at the refinery worktree rung, HEAD equal to the landed tip `65daea5f367da1682ecd3d5c874b821967413eb6`.
-Verify still present before acting: Grep `jsonEncode(extra)` in `lib/components/pages/quiet_room_mastery/attempt.dart` and `'type': 'attempt'` in `lib/components/pages/quiet_room_mastery/study_export.dart`.
+Item 2 was read again at the Phase 1 integrated tip `de0a86a803a04fa2df5e12bbedb66f8f3c87f9e0`.
+Verify before acting: Grep `jsonEncode(extra)` in `lib/components/pages/quiet_room_mastery/attempt.dart` and `..['type'] = 'attempt'` in `lib/components/pages/quiet_room_mastery/study_export.dart`.
+A hit on the first grep means the key order hazard is still open. A hit on the second grep means the export line type fix is still in place.
+`test/study_export_test.dart` runs both greps from this line, so a moved literal fails the suite.
 
 Related: [[attempt-round-trip-drops-unknown-body-fields-of-a-known-kind]].

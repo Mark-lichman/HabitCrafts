@@ -7,6 +7,7 @@
 // round trips (every store, a reopen) are in test/jp_store_test.dart.
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
@@ -226,6 +227,35 @@ void main() {
       expect(read.extra, {'futureField': 'kept'},
           reason: 'the line type never joins the attempt');
       expect(encodeStudyExport(back, exportedAt: at(10)), text);
+    });
+
+    test(
+        'the lesson on the export line type names greps that still hit the '
+        'source', () {
+      const lessonPath = 'docs/learnings/attempt-extra-map-compares-by-key-'
+          'order-and-can-shadow-the-export-line-type.md';
+      final lesson = File(lessonPath).readAsStringSync();
+      final verify = const LineSplitter()
+          .convert(lesson)
+          .where((line) => line.startsWith('Verify before acting:'))
+          .single;
+      final greps = {
+        for (final m in RegExp(r'`([^`]+)` in `([^`]+)`').allMatches(verify))
+          m.group(2)!: m.group(1)!
+      };
+      const exportPath =
+          'lib/components/pages/quiet_room_mastery/study_export.dart';
+      expect(greps.keys,
+          ['lib/components/pages/quiet_room_mastery/attempt.dart', exportPath]);
+      for (final grep in greps.entries) {
+        expect(File(grep.key).readAsStringSync(), contains(grep.value),
+            reason: 'the lesson says to grep ${grep.value} in ${grep.key}');
+      }
+      expect(greps[exportPath], "..['type'] = 'attempt'",
+          reason: 'the grep names the fix, not the line the hazard also had');
+      expect(lesson, isNot(contains("writes `{'type': 'attempt'")),
+          reason: 'the lesson no longer states the hazard as open');
+      expect(lesson, contains('Fixed in Phase 1 (seed-1)'));
     });
   });
 }
