@@ -21,7 +21,8 @@
 //
 // Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
 // the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
-// signed out, so without them a signed-in user had no route to those screens.
+// signed out, so without them a signed-in user had no route to those screens. They also show
+// while the habits load or after the habits fail to load.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -96,8 +97,14 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         child: StreamBuilder<List<HabitsRecord>>(
           stream: _habits,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return _shell(t, [_problem(t)]);
-            if (!snapshot.hasData) return _shell(t, [_spinner(t)]);
+            // The quiet links do not depend on the habits, so they show in every state.
+            // Offline the habits may never load, and the links must still be reachable.
+            if (snapshot.hasError) {
+              return _shell(t, [_problem(t), const JapaneseQuietLinks()]);
+            }
+            if (!snapshot.hasData) {
+              return _shell(t, [_spinner(t), const JapaneseQuietLinks()]);
+            }
 
             final habits = snapshot.data!;
             final today = DateTime.now();
@@ -681,7 +688,7 @@ class DailyLessonCard extends StatelessWidget {
 
 /// The Japanese home's quiet links for the signed-in Today (#265): the three drills, the
 /// Discuss with Mari list and the Study record, as plain text links under the Daily lesson
-/// card. The home's Sign in to sync link stays off: this screen is signed in already.
+/// card, or under the loading or error message while the habits load or fail. The home's Sign in to sync link stays off: this screen is signed in already.
 class JapaneseQuietLinks extends StatelessWidget {
   const JapaneseQuietLinks({super.key});
 
