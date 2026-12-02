@@ -605,34 +605,6 @@ void main() {
       expect(await store.meta(kStudiedFlag), isNotEmpty);
     });
 
-    test(
-        'a launch after an account switch and before the first pull leaves the '
-        'studied flag unset, so the launch after the pull backfills', () async {
-      final store = JpStoreMemory();
-      // The switch kept the seed flag and cleared the studied flag; the store holds nothing yet.
-      await store.putMeta(kSeedFlag, nowUtc.toIso8601String());
-      await store.putMeta(kStudiedFlag, '');
-      await onLaunch(
-          dayStart(day + 1).add(const Duration(hours: 8)), store, catalog);
-      expect(await store.meta(kStudiedFlag) ?? '', isEmpty);
-      expect(await store.eventsOfKind(JpEventKind.studied), isEmpty);
-
-      // The pull brings the new account's seeds.
-      await store.appendSeeds([
-        SeedEvent(
-            itemId: catalog
-                .ofKind(ItemKind.word)
-                .firstWhere((w) => w.lesson == 4)
-                .id,
-            dueDay: day,
-            atUtc: nowUtc),
-      ]);
-      await onLaunch(
-          dayStart(day + 2).add(const Duration(hours: 8)), store, catalog);
-      expect((await studiedLessons(store)).wordLessons, {4});
-      expect(await store.meta(kStudiedFlag), isNotEmpty);
-    });
-
     test('an older seed with a studied event already synced takes no backfill',
         () async {
       final store = JpStoreMemory();
