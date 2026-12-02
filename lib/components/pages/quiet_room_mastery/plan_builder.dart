@@ -644,10 +644,13 @@ Future<DayPlan> buildPlan({
   final planned = <String>{};
 
   // Keep: today's surprise checks (capped per day by the scheduler), then a resurfacing
-  // Mastered item about 1 day in 3. Extra practice has none.
+  // Mastered item about 1 day in 3. Extra practice has none. A check already answered today
+  // keeps its place, so a second build of today adds none past the cap.
   final keep = <QueueEntry>[];
   if (!extra) {
-    final days = checkDays(states, items, fromDay: today);
+    final days = checkDays(states, items,
+        fromDay: today,
+        asked: checksAskedByDay(attempts, items, fromDay: today));
     final ids = [
       for (final e in days.entries)
         if (e.value == today && askable(e.key)) e.key

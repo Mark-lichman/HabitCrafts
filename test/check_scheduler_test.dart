@@ -279,6 +279,88 @@ void main() {
       expect(days.values.toList()..sort(), [20, 20, 20, 21, 21]);
     });
 
+    test('a check already asked on a day takes one of its places', () {
+      final checks = [
+        for (final id in _ids(3)) CheckDue(itemId: id, index: 0, day: 18),
+      ];
+      expect(
+          spreadCheckDays(checks, fromDay: 20, asked: {20: 3}).values.toSet(),
+          {21});
+      final days = spreadCheckDays(checks, fromDay: 20, asked: {20: 2, 21: 1});
+      expect(days.values.toList()..sort(), [20, 21, 21]);
+      // A day before the from day, or one with no asked check, is not touched.
+      expect(spreadCheckDays(checks, asked: {17: 3}).values.toSet(), {18});
+    });
+
+    test('a recompute after a day answered its 3 checks adds no fourth', () {
+      // The carried defect of Task 4: the cap counted only waiting checks, so a second build
+      // on the same day put a fourth check on it.
+      final items = {
+        for (final id in _ids(4)) id: _Item(id, formats: _all),
+      };
+      final log = <Attempt>[
+        for (final item in items.values) ..._learn(item),
+      ];
+      const day = 30;
+      var states = {
+        for (final item in items.values)
+          item.id:
+              masteryFromAttempts(item, log.where((a) => a.itemId == item.id)),
+      };
+      // Every check is overdue on day 30, so the first build asks 3 of the 4.
+      final first = checkDays(states, items, fromDay: day);
+      final asked = [
+        for (final e in first.entries)
+          if (e.value == day) e.key
+      ]..sort();
+      expect(asked, hasLength(kChecksPerDay));
+      for (final id in asked) {
+        final next = nextCheck(states[id]!, items[id]!)!;
+        log.add(_att(day, Grade.clear, next.format!, item: items[id]!));
+      }
+      states = {
+        for (final item in items.values)
+          item.id:
+              masteryFromAttempts(item, log.where((a) => a.itemId == item.id)),
+      };
+      expect(checksAskedByDay(log, items, fromDay: day), {day: kChecksPerDay});
+      final again = checkDays(states, items,
+          fromDay: day, asked: checksAskedByDay(log, items, fromDay: day));
+      final left = items.keys.singleWhere((id) => !asked.contains(id));
+      expect(again[left], day + 1, reason: 'day $day already asked 3 checks');
+      expect(again.values.where((d) => d == day), isEmpty);
+    });
+
+    test('only a moved check counts as asked', () {
+      const item = _Item('only', formats: _all);
+      final learned = _learn(item);
+      final waiting = masteryFromAttempts(item, learned);
+      final first = nextCheck(waiting, item)!;
+      // A due answer before the window opens, an answer that was not due, and a Learning
+      // credit move no check.
+      final log = [
+        ...learned,
+        _att(waiting.leftLearningOn! + 1, Grade.clear, AttemptFormat.write,
+            item: item),
+        _att(first.day, Grade.clear, AttemptFormat.write,
+            item: item, due: false),
+      ];
+      expect(checksAskedByDay(log, {item.id: item}), isEmpty);
+      // A right check, and on a later day a miss that returns the item to Learning, count.
+      final right = _att(first.day, Grade.clear, first.format!, item: item);
+      final afterRight = masteryFromAttempts(item, [...log, right]);
+      expect(afterRight.checks, 1);
+      final second = nextCheck(afterRight, item)!;
+      final miss = _att(second.day, Grade.wrong, second.format!, item: item);
+      expect(checksAskedByDay([...log, right, miss], {item.id: item}),
+          {first.day: 1, second.day: 1});
+      // The from day drops the days before it.
+      expect(
+          checksAskedByDay([...log, right, miss], {item.id: item},
+              fromDay: second.day),
+          {second.day: 1});
+    });
+
     test('no day holds more than 3 checks across many items', () {
       final states = <String, MasteryState>{};
       final items = <String, ItemDefLike>{};
