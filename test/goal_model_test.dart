@@ -90,6 +90,18 @@ void main() {
       expect(g.status, GoalStatus.unknown);
       expect(g.toMap()['status'], 'archived');
     });
+
+    test('keeps an if-then read as a map not typed Map<String, dynamic>', () {
+      final wire = _big().toMap()
+        ..['ifThen'] = <Object?, Object?>{
+          'cue': 'I feel too tired to study',
+          'action': 'do the daily lesson before dinner',
+        };
+      final g = BigGoal.fromMap(wire);
+      expect(g.ifThen.cue, 'I feel too tired to study');
+      expect(g.ifThen.action, 'do the daily lesson before dinner');
+      expect(g.toMap(), _big().toMap());
+    });
   });
 
   group('SmallGoal', () {
@@ -158,6 +170,31 @@ void main() {
       expect(s.toMap()['roots'], ['words', 'reading']);
       expect((s.toMap()['measures'] as List).single,
           {'kind': 'vibe', 'judge': 'oracle', 'description': '?'});
+    });
+
+    test(
+        'keeps an if-then and measures read as maps not typed Map<String, dynamic>',
+        () {
+      final wire = _small().toMap()
+        ..['ifThen'] = <Object?, Object?>{
+          'cue': 'Takako-san asks about lunch',
+          'action': 'answer with 〜が好きです',
+        }
+        ..['measures'] = <Object?>[
+          <Object?, Object?>{
+            'kind': 'realWorld',
+            'judge': 'tutor',
+            'description': 'Tutor agrees',
+          },
+        ];
+      final s = SmallGoal.fromMap(wire);
+      expect(s.ifThen, isNotNull);
+      expect(s.ifThen!.cue, 'Takako-san asks about lunch');
+      expect(s.ifThen!.action, 'answer with 〜が好きです');
+      expect(s.measures, hasLength(1));
+      expect(s.measures.single.kind, MeasureKind.realWorld);
+      expect(s.measures.single.judge, MeasureJudge.tutor);
+      expect(s.measures.single.description, 'Tutor agrees');
     });
   });
 

@@ -135,6 +135,11 @@ int? _intOrNull(Object? v) => v is int ? v : null;
 List<String> _strings(Object? v) =>
     v is List ? [for (final e in v) _str(e)] : const <String>[];
 
+/// [v] as a string-keyed map, or null if it is not a map. A map read from Firestore or JSON may
+/// not carry the type `Map<String, dynamic>`, so a nested map is copied, never type-tested.
+Map<String, dynamic>? _map(Object? v) =>
+    v is Map ? {for (final e in v.entries) '${e.key}': e.value} : null;
+
 /// "If [cue], then I will [action]."
 class IfThen {
   const IfThen({required this.cue, required this.action});
@@ -216,7 +221,7 @@ class BigGoal {
 
   factory BigGoal.fromMap(Map<String, dynamic> m) {
     final status = GoalStatus.fromWire(m['status']);
-    final ifThen = m['ifThen'];
+    final ifThen = _map(m['ifThen']);
     return BigGoal(
       id: _str(m['id']),
       why: _str(m['why']),
@@ -224,7 +229,7 @@ class BigGoal {
       startDay: _int(m['startDay']),
       dueDay: _int(m['dueDay']),
       checkInWeekday: _int(m['checkInWeekday'], DateTime.sunday),
-      ifThen: ifThen is Map<String, dynamic>
+      ifThen: ifThen != null
           ? IfThen.fromMap(ifThen)
           : const IfThen(cue: '', action: ''),
       status: status,
@@ -316,7 +321,7 @@ class SmallGoal {
       final skill = CoreSkill.fromWire(name);
       skill == null ? unknownRoots.add(name) : roots.add(skill);
     }
-    final ifThen = m['ifThen'];
+    final ifThen = _map(m['ifThen']);
     final measures = m['measures'];
     return SmallGoal(
       id: _str(m['id']),
@@ -331,11 +336,11 @@ class SmallGoal {
       milestoneDay: _int(m['milestoneDay']),
       keyPhrase: _str(m['keyPhrase']),
       successQuestions: _strings(m['successQuestions']),
-      ifThen: ifThen is Map<String, dynamic> ? IfThen.fromMap(ifThen) : null,
+      ifThen: ifThen != null ? IfThen.fromMap(ifThen) : null,
       measures: measures is List
           ? [
               for (final e in measures)
-                if (e is Map<String, dynamic>) Measure.fromMap(e)
+                if (_map(e) case final row?) Measure.fromMap(row)
             ]
           : const [Measure.learningByApp, Measure.milestoneByLearner],
       status: status,
