@@ -4,12 +4,12 @@
 // attempts only (PIN-1):
 //   * the state pill, "<n> of 4 clears" (D16, probe_widgets.dart `probeStateLabel`), and the
 //     next review day (the FSRS due day, else the seeded one; an item with neither is not in
-//     the queue yet);
+//     the queue yet; none for a Waiting item, whose next review is a surprise check);
 //   * the probes seen clear: the scored probes with at least one clear answer;
 //   * what remains to Mastered (the four clears, the 21-day final gap, the second question kind,
 //     the production clear, each mode still missing a clear ([kModeLines], plan 2026-11-06,
 //     Task 7, PIN-7) and the transfer clause, as mastery_rule.dart counts them), or to regain a
-//     Shaky item;
+//     Shaky item, or, for a Waiting item, the right surprise checks left, with no date;
 //   * the Say-it counts on a grammar point, which never count toward Mastered (D4); on a word,
 //     the practice screen's listens sit under their own heading, "Practice listens, not
 //     counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4);
