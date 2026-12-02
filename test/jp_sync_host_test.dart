@@ -44,6 +44,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_web.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_sync.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_sync_host_service.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
+    show kStudiedFlag;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show decodeStudyExport, encodeStudyExport;
 
@@ -778,6 +780,26 @@ void main() {
           expect(await store.allEvents(), hasLength(1),
               reason: 'only B\'s own');
           expect(rig.remote('b').events, hasLength(1), reason: 'none of A\'s');
+        });
+      }
+
+      // The studied flag belongs to the record that goes: the new account's record may come
+      // from an older build with seeds and no studied event, and needs the backfill
+      // (studied.dart) on its next launch.
+      for (final choice in const [
+        JpOwnerChoice.keepLocal,
+        JpOwnerChoice.startFresh,
+      ]) {
+        test('"${choice.name}" clears the studied flag with the record',
+            () async {
+          final rig = await phoneOfA(choice);
+          await rig.store.putMeta(kStudiedFlag, t0.toIso8601String());
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(rig.asked, ['a']);
+          expect(await rig.store.meta(kStudiedFlag) ?? '', isEmpty);
+          expect(rig.errors, isEmpty);
         });
       }
 

@@ -11,13 +11,16 @@
 // in too. It never unticks one: a lesson reopened for review is no sign the later ones were
 // not studied. When the store already holds a studied set (`studied` events synced from another
 // device, plan 2026-11-30 Task 5, D10), the ticks start from that set instead, and Confirm
-// writes only the lessons Mark changed (`recordStudiedSet`, studied.dart).
+// writes only the lessons Mark changed (`recordStudiedSet`, studied.dart). A synced lesson
+// this catalog lacks is not shown, and Confirm keeps it as it stands (`withHeldOutsideCatalog`,
+// seed.dart).
 //
-// Any lesson can be unticked to skip it for now: its items stay New and arrive through the
-// daily intake (seed.dart). Beside each section heading a toggle reads Select all, or Clear
-// all once every lesson of that section is ticked; the ticked count and Confirm follow it.
-// Confirm with no lesson ticked is allowed: it seeds nothing, not even the foundation items,
-// so study starts from the first lesson through the daily intake (seed.dart). Confirm calls `seedFromLessons` with the ticked set, the device's
+// Any lesson can be unticked: its items stay New and out of the daily lesson, and arrive only
+// through a goal that uses them or once the lesson is ticked on the sheets (seed.dart). Beside
+// each section heading a toggle reads Select all, or Clear all once every lesson of that
+// section is ticked; the ticked count and Confirm follow it. Confirm with no lesson ticked is
+// allowed: it seeds nothing, not even the foundation items. Confirm calls `seedFromLessons`
+// with the ticked set, the device's
 // `SharedPreferences` and the decoded `jp_grammar.json`, passed together so the v2 keys import
 // through the store's migration. The seed writes no attempt and no clear (PIN-7).
 
@@ -38,6 +41,8 @@ import 'seed.dart';
 import 'speak_lesson_events.dart' show readLastGrammarLesson;
 import 'studied.dart' show studiedLessons;
 
+export 'seed.dart' show catalogLessons;
+
 /// The `SharedPreferences` key an older build kept the grammar lesson last opened under. The
 /// lesson now lives in the study store as `last_lesson` events, which the grammar screen and
 /// the lesson path write (ASK-11, plan 2026-11-19, Task 13). The store's one-time import
@@ -48,13 +53,6 @@ const String kLastGrammarLessonKey = 'jp.grammar.lastLesson';
 /// section is ticked.
 const String kSeedSelectAll = 'Select all';
 const String kSeedClearAll = 'Clear all';
-
-/// The lesson numbers the catalog holds for [kind], ascending.
-List<int> catalogLessons(ItemCatalog catalog, ItemKind kind) => ({
-      for (final i in catalog.items)
-        if (i.kind == kind && i.lesson != null && i.prereqLevel != 0) i.lesson!
-    }.toList()
-      ..sort());
 
 /// The lessons ticked before Mark changes anything (see the file comment). A non-empty
 /// [studied] set (studied lessons synced from another device) is ticked as it stands, cut to
@@ -217,8 +215,8 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
               style: qrText(t, color: t.inkMuted)),
           const SizedBox(height: 6),
           Text(
-              'Untick a lesson to skip it for now. Its items arrive later, a few '
-              'new ones a day. Clear all to start from the first lesson.',
+              'Untick a lesson you have not studied. Its items stay out of your '
+              'daily lesson until you tick the lesson or a goal uses them.',
               style: qrText(t, color: t.inkMuted)),
           const SizedBox(height: 20),
           _group(t, 'Vocabulary lessons', 'word', _wordLessons, _words),
