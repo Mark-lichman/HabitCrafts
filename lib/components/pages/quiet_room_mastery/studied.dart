@@ -13,7 +13,8 @@
 //   * the first launch: `seedFromLessons` (seed.dart) records the lessons ticked at the seed
 //     confirmation, the default set unless the learner changed it ([recordStudiedSet]);
 //   * a store seeded by a build before this one, which kept no such fact: its first launch on
-//     this build records the lessons its seeded items belong to ([backfillStudied]);
+//     this build records the lessons its seeded items and its items with an SRS state belong
+//     to ([backfillStudied]);
 //   * a change on the sheets ([setStudied]).
 //
 // "Met" ([metItems]): an item on a studied lesson. A word is also met when a word on a studied
@@ -122,6 +123,12 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> seeded) {
 /// comment), once: when the seed has run and [kStudiedFlag] is not set. A store that already
 /// holds a `studied` event (one synced from another device) takes no backfill. Returns whether
 /// it wrote any event.
+///
+/// The lessons come from the seeded item ids and the item ids that hold an SRS state. The seed
+/// writes no seed row for an item that already holds a state, so the seed rows alone miss a
+/// lesson whose items were all known at seed time. The trade-off: a lesson the learner skipped
+/// at the seed but with some items already known is marked studied too (operator ruling,
+/// Phase 1 Checkpoint, 2026-12-01). The learner can untick it on the sheets.
 Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
     {required DateTime nowUtc}) async {
   if (await store.meta(kSeedFlag) == null) return false;
@@ -129,8 +136,10 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
   final at = nowUtc.toUtc();
   var wrote = false;
   if ((await store.eventsOfKind(JpEventKind.studied)).isEmpty) {
-    final lessons = lessonsOfItems(
-        catalog, [for (final s in await store.seeds()) s.itemId]);
+    final lessons = lessonsOfItems(catalog, {
+      for (final s in await store.seeds()) s.itemId,
+      ...(await store.allSrs()).keys,
+    });
     wrote = (await recordStudiedSet(store, lessons, atUtc: at)).isNotEmpty;
   }
   await store.putMeta(kStudiedFlag, at.toIso8601String());
