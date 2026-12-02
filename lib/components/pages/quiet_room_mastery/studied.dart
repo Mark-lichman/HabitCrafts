@@ -97,13 +97,13 @@ Future<List<JpEvent>> recordStudiedSet(JpStore store, SeedLessons lessons,
   return written;
 }
 
-/// The lessons [seeded] item ids belong to in [catalog]: a word's word lesson, a grammar
+/// The lessons [itemIds] belong to in [catalog]: a word's word lesson, a grammar
 /// point's or a particle's grammar lesson. A foundation item and an id the catalog does not
 /// hold name no lesson. Pure.
-SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> seeded) {
+SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> itemIds) {
   final words = <int>{};
   final grammar = <int>{};
-  for (final id in seeded) {
+  for (final id in itemIds) {
     final item = catalog.byId(id);
     final lesson = item?.lesson;
     if (item == null || lesson == null || item.isFoundation) continue;
