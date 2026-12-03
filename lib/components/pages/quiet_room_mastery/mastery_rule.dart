@@ -38,7 +38,8 @@ import 'attempt.dart';
 /// ([ItemDefLike.formats]): the fold reads the formats, so the same log then folds to another
 /// state.
 ///
-/// `learning-mastery-2`: every word has a hear format (plan 2026-11-30, Task 7), so a word
+/// `learning-mastery-2`: a word gains a hear format (item_catalog.dart, wordHearOptions)
+/// (plan 2026-11-30, Task 7), so a word
 /// cached as Waiting or Mastered without its hear credits rebuilds as Learning.
 const String kMasteryRuleVersion = 'learning-mastery-2';
 
