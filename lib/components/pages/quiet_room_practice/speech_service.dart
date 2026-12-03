@@ -21,8 +21,12 @@
 // N5/N4 kanji list, so 頭が痛いんです never matched あたまが いたいんです (#88). Extraction drafts
 // the speech-only form with any kanji, its reading checked against the hiragana
 // (pipeline/jp/publish.py), and the lesson file carries it (`GrammarExample.speechForms`).
-// A form may keep its `{reading}` brackets: judge() drops them. A transcript that equals one
-// of the forms is correct, and one that overlaps it is close.
+// A vocabulary card carries such forms too (`JpWord.speech`): the word after its context
+// phrase, 頭{あたま}が 痛{いた}いです, and the word alone. The practice screen passes them with
+// the word's spellings (`wordKanjiForms`).
+// A form may keep its `{reading}` brackets: judge() drops them, and it also takes each kanji
+// word of such a form in its reading, so 頭がいたいです matches as 頭が痛いです does. A
+// transcript that equals one of the forms is correct, and one that overlaps it is close.
 // A kanji transcript that matches no kanji form still CANNOT be compared to the hiragana. Rather
 // than call that wrong -- which would punish a correct answer -- `judge()` returns `unverified`
 // and the UI shows what was heard so the learner decides. Being unable to check is not the same
@@ -849,6 +853,32 @@ class SpeechService {
   /// One `{reading}` bracket of a kanji form written with its readings.
   static final RegExp _reading = RegExp(r'\{[^{}]*\}');
 
+  /// One kanji word of such a form with its reading: `痛{いた}` is 痛 and いた.
+  static final RegExp _readWord = RegExp(r'([一-鿿々]+)\{([^{}]*)\}');
+
+  /// Is [heardForm], a normalised transcript, the kanji form [raw] with each kanji word
+  /// written either in its kanji or in its reading? A recogniser mixes the two freely:
+  /// `頭{あたま}が 痛{いた}いです` is 頭が痛いです, 頭がいたいです, あたまが痛いです and
+  /// あたまがいたいです. A form with no reading has one spelling, its own. A bracket that
+  /// follows no kanji is dropped, as the overlap check drops it.
+  static bool _readsAs(String heardForm, String raw) {
+    String plain(int from, int to) => RegExp.escape(
+        normalise(raw.substring(from, to).replaceAll(_reading, '')));
+    final pattern = StringBuffer('^');
+    var end = 0;
+    for (final m in _readWord.allMatches(raw)) {
+      pattern
+        ..write(plain(end, m.start))
+        ..write('(?:${RegExp.escape(normalise(m[1]!))}')
+        ..write('|${RegExp.escape(normalise(m[2]!))})');
+      end = m.end;
+    }
+    pattern
+      ..write(plain(end, raw.length))
+      ..write(r'$');
+    return RegExp(pattern.toString()).hasMatch(heardForm);
+  }
+
   /// Katakana to hiragana, punctuation and spacing removed, long marks folded. Enough to compare
   /// two kana spellings of the same word; NOT a reading conversion.
   static String normalise(String s) {
@@ -889,13 +919,27 @@ class SpeechService {
     // kanji versions carry both, the recogniser returns neither) do not turn an exact
     // match into a partial one. A form written with its readings (`頭{あたま}が`, a
     // sentence's speech-only kanji form) drops them first: the recogniser prints no reading.
+    //
+    // Every form is tried for an exact match before any form is tried for an overlap. A
+    // vocabulary card passes a form with its context and one without (頭が痛いです, 痛いです),
+    // and the longer holds the shorter, so an overlap with the form listed first must not
+    // hide an exact match with the one listed after it. An exact match takes each kanji
+    // word of a form in its kanji or in its reading (_readsAs).
     final heardForm = normalise(heard);
-    for (final raw in kanjiForms) {
-      final k = normalise(raw.replaceAll(_reading, ''));
-      if (k.isEmpty || heardForm.isEmpty) continue;
-      if (heardForm == k) return Judgement.correct;
-      if (heardForm.contains(k) || k.contains(heardForm)) {
-        return Judgement.close;
+    if (heardForm.isNotEmpty) {
+      // Each form with its plain kanji surface. A form with no surface is skipped.
+      final forms = {
+        for (final raw in kanjiForms)
+          if (normalise(raw.replaceAll(_reading, '')).isNotEmpty)
+            raw: normalise(raw.replaceAll(_reading, '')),
+      };
+      for (final raw in forms.keys) {
+        if (_readsAs(heardForm, raw)) return Judgement.correct;
+      }
+      for (final k in forms.values) {
+        if (heardForm.contains(k) || k.contains(heardForm)) {
+          return Judgement.close;
+        }
       }
     }
 

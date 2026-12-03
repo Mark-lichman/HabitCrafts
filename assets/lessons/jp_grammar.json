@@ -6765,7 +6765,7 @@
        "jp": "あたまが いたいんです。",
        "jp_ruby": "あたまが いたいんです。",
        "en": "I have a headache, you see.",
-       "jp_speech": "頭{あたま}が いたいんです。"
+       "jp_speech": "頭{あたま}が 痛{いた}いんです。"
       },
       {
        "jp": "でんしゃが おくれたんです。",
@@ -9090,7 +9090,7 @@
         "たべろう": "Group 2 verbs add よう, not ろう.",
         "たべおう": "Group 2 verbs add よう; the -ou change is only for Group 1."
        },
-       "sentence_speech": "おなかが すいたね。何{なに}か 食{た}べよう。"
+       "sentence_speech": "お腹{なか}が すいたね。何{なに}か 食{た}べよう。"
       },
       {
        "kind": "choose",
@@ -13273,7 +13273,7 @@
        "accepted": [],
        "accepted_ruby": [],
        "hint": "plain form of いたいです",
-       "sentence_speech": "頭{あたま}が いたい ので、早{はや}く 帰{かえ}ります。"
+       "sentence_speech": "頭{あたま}が 痛{いた}い ので、早{はや}く 帰{かえ}ります。"
       },
       {
        "kind": "choose",
@@ -14709,7 +14709,7 @@
        "accepted": [],
        "accepted_ruby": [],
        "hint": "ます stem of のみます",
-       "sentence_speech": "おさけを 飲{の}みすぎて、頭{あたま}が いたいです。"
+       "sentence_speech": "おさけを 飲{の}みすぎて、頭{あたま}が 痛{いた}いです。"
       },
       {
        "kind": "choose",
@@ -14782,7 +14782,7 @@
         "する": "The dictionary form cannot join すぎます; use the ます stem.",
         "して": "The てForm cannot join すぎます; use the ます stem."
        },
-       "sentence_speech": "ゲームを しすぎて、目{め}が いたいです。"
+       "sentence_speech": "ゲームを しすぎて、目{め}が 痛{いた}いです。"
       }
      ]
     },

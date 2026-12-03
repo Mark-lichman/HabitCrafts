@@ -24,6 +24,10 @@
 //     error must still close the recogniser.
 //   * The speech-only kanji form:頭が痛いんです matches あたまが いたいんです through the lesson
 //     file's `jp_speech`, and is only close without it.
+//   * The same on the published course files: the headache card (L17_29 of jp_lessons.json)
+//     judges 頭が痛いです correct through its `speech` forms, with either word in kana, and
+//     the #88 example of jp_grammar.json judges 頭が痛いんです correct. judge() tries every
+//     form for an exact match before any overlap.
 //
 // The service runs on fake engines (SpeechService.withEngines), so no platform channel is used.
 
@@ -980,6 +984,148 @@ void main() {
       expect(speechKanjiForms(null), isEmpty);
       expect(speechKanjiForms(' '), isEmpty);
       expect(GrammarExample.fromJson(const {'jp': 'ほん'}).speechForms, isEmpty);
+    });
+  });
+
+  group('the speech-only kanji forms of the published course (#88)', () {
+    // The files the app ships, read from disk: a form that only a made-up row carries
+    // fails here.
+    Map<String, dynamic> published(String name) =>
+        json.decode(File('assets/lessons/$name').readAsStringSync())
+            as Map<String, dynamic>;
+
+    JpWord word(String id) =>
+        JpLessonsDoc.fromJson(published('jp_lessons.json'))
+            .words
+            .firstWhere((w) => w.id == id);
+
+    Judgement heard(JpWord w, String transcript) =>
+        SpeechService.judge(transcript, w.kana, kanjiForms: w.kanjiForms);
+
+    test('the headache card: 頭が痛いです is correct', () {
+      final w = word('L17_29');
+      expect(w.kana, 'いたいです');
+      expect(w.context, 'あたまが');
+      expect(w.kanji, isEmpty, reason: 'the word file lists no spelling');
+      expect(w.speech, ['頭{あたま}が 痛{いた}いです', '痛{いた}いです']);
+      expect(heard(w, '頭が痛いです'), Judgement.correct);
+      expect(heard(w, '頭が痛いです。'), Judgement.correct);
+    });
+
+    test('the card alone, 痛いです, is correct though the longer form holds it',
+        () {
+      expect(heard(word('L17_29'), '痛いです'), Judgement.correct);
+    });
+
+    test('a recognizer may write either word in kana', () {
+      final w = word('L17_29');
+      expect(heard(w, '頭がいたいです'), Judgement.correct);
+      expect(heard(w, 'あたまが痛いです'), Judgement.correct);
+      expect(heard(w, 'あたまがいたいです'), Judgement.correct);
+      expect(heard(w, 'いたいです'), Judgement.correct);
+    });
+
+    test('the stomachache card takes its own context, not the headache', () {
+      final w = word('L17_28');
+      expect(heard(w, 'お腹が痛いです'), Judgement.correct);
+      expect(heard(w, 'おなかが痛いです'), Judgement.correct);
+      // Another body part holds the card's word and more: close, never correct.
+      expect(heard(w, '頭が痛いです'), Judgement.close);
+      expect(heard(word('L17_29'), '足が痛いです'), Judgement.close);
+      expect(heard(word('L17_29'), 'あしがいたいです'), Judgement.close);
+    });
+
+    test('without its speech forms the headache card cannot check 頭が痛いです', () {
+      final w = word('L17_29');
+      expect(SpeechService.judge('頭が痛いです', w.kana, kanjiForms: w.kanji),
+          Judgement.unverified);
+    });
+
+    test('the map the practice screen holds gives the same forms', () {
+      final w = word('L17_29');
+      expect(wordKanjiForms(w.toJson()), w.kanjiForms);
+      expect(w.kanjiForms, w.speech);
+      final book = word('L02_00');
+      expect(book.speech, isEmpty);
+      expect(book.kanjiForms, book.kanji);
+      expect(book.kanji, isNotEmpty);
+      expect(wordKanjiForms(const {'kana': 'ほん'}), isEmpty);
+      expect(
+          wordKanjiForms(const {
+            'kanji': ['本'],
+            'speech': ['本{ほん}を よみます']
+          }),
+          ['本', '本{ほん}を よみます']);
+    });
+
+    test('the #88 sentence: 頭が痛いんです is correct', () {
+      final doc = JpGrammarDoc.fromJson(published('jp_grammar.json'));
+      final examples = [
+        for (final l in doc.lessons)
+          for (final p in l.points)
+            for (final e in p.examples)
+              if (e.jp == 'あたまが いたいんです。') e,
+      ];
+      expect(examples, isNotEmpty);
+      for (final e in examples) {
+        expect(e.speech, '頭{あたま}が 痛{いた}いんです。');
+        expect(SpeechService.judge('頭が痛いんです', e.jp, kanjiForms: e.speechForms),
+            Judgement.correct);
+      }
+    });
+  });
+
+  group('judge() over several kanji forms', () {
+    test('an exact match with a later form beats an overlap with an earlier',
+        () {
+      expect(
+          SpeechService.judge('痛いです', 'いたいです',
+              kanjiForms: const ['頭が痛いです', '痛いです']),
+          Judgement.correct);
+      expect(
+          SpeechService.judge('頭が痛いです', 'いたいです',
+              kanjiForms: const ['痛いです', '頭が痛いです']),
+          Judgement.correct);
+    });
+
+    test('an overlap with any form is still close', () {
+      expect(
+          SpeechService.judge('とても痛いです', 'いたいです',
+              kanjiForms: const ['頭が痛いです', '痛いです']),
+          Judgement.close);
+      expect(SpeechService.judge('痛い', 'いたいです', kanjiForms: const ['痛いです']),
+          Judgement.close);
+    });
+
+    test('a form with no readings is matched in its kanji only', () {
+      // Only the kana left in the transcript bridge to the hiragana, which is close.
+      expect(
+          SpeechService.judge('頭がいたいです', 'あたまがいたいです',
+              kanjiForms: const ['頭が痛いです']),
+          Judgement.close);
+      expect(
+          SpeechService.judge('頭がいたいです', 'あたまがいたいです',
+              kanjiForms: const ['頭{あたま}が 痛{いた}いです']),
+          Judgement.correct);
+    });
+
+    test('a reading stands only for its own kanji word', () {
+      const form = ['頭{あたま}が 痛{いた}いです'];
+      // The reading of another word, or a reading in the wrong place, is no match.
+      expect(SpeechService.judge('頭があたまいです', 'x', kanjiForms: form),
+          isNot(Judgement.correct));
+      expect(SpeechService.judge('頭が痛いですね', 'x', kanjiForms: form),
+          Judgement.close);
+      // A bracket that follows no kanji is dropped, here as in the overlap check.
+      expect(
+          SpeechService.judge('あたまが痛い', 'x',
+              kanjiForms: const ['あたま{x}が 痛{いた}い']),
+          Judgement.correct);
+      expect(SpeechService.judge('あたまが', 'x', kanjiForms: const ['あたま{x}が']),
+          Judgement.correct);
+      // An empty or blank form is skipped.
+      expect(SpeechService.judge('猫', 'ねこ', kanjiForms: const ['', '{}', ' ']),
+          Judgement.unverified);
     });
   });
 

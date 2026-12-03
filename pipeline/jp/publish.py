@@ -35,6 +35,15 @@ where the word has exactly one (`speech_dictionary`, `draft_speech`). Its readin
 give the hiragana sentence exactly, as a twin's does (`check_speech`), and a draft may
 carry its own, which is checked the same way. No screen prints it: only the speech judge
 reads it.
+
+The word file gives いたい no spelling: its headache card reads いたいです with the context
+あたまが. speech_spellings.json holds the spelling of each such word (痛い), and
+`speech_dictionary` reads it beside the word file, so the #88 sentence gets its 痛.
+
+A vocabulary card is spoken on the practice screen, so each word of jp_lessons.json gets
+its forms too, in a `speech` list (`word_speech`): the word after its context phrase
+(頭{あたま}が 痛{いた}いです), then the word alone. `publish_word_speech` writes them into
+jp_lessons.json when this file runs, before the grammar file is built.
 """
 
 from __future__ import annotations
@@ -50,6 +59,7 @@ from ruby import HAS_KANJI, KANJI, plain_of, ruby_errors
 
 HERE = Path(__file__).parent
 ASSET = HERE.parents[1] / "assets" / "lessons" / "jp_grammar.json"
+LESSONS = ASSET.parent / "jp_lessons.json"
 DRAFTS = HERE / "drafts"
 CLOZES = HERE / "particle_clozes.json"
 PARTICLE_EN = HERE / "particle_english.json"
@@ -127,6 +137,16 @@ def check_twin(owner: str, obj: dict, field: str) -> list[str]:
 # A speech form's fields: an example's sentence, and a practice item's whole sentence.
 EXAMPLE_SPEECH = "jp_speech"
 PRACTICE_SPEECH = "sentence_speech"
+# A vocabulary word's forms, in jp_lessons.json: a list, the word after its context first.
+WORD_SPEECH = "speech"
+# The spelling of each word the word file gives no single spelling (see the file's note).
+SPELLINGS = HERE / "speech_spellings.json"
+# A word's context is a phrase said before the word when it ends in one of these particles
+# and holds more than the particle: あたまが before いたいです, たばこを before すいます. Any
+# other context (お, な, 〜を, ございます) is no such phrase.
+CONTEXT_PARTICLES = ("を", "が", "に", "へ")
+# The sheet's mark for "some noun": a context that holds it names no phrase to say.
+PLACEHOLDER = "〜"
 # What may follow an い-adjective's stem: 痛{いた}くない, 痛{いた}かった, 痛{いた}ければ, 痛{いた}そう.
 ADJ_ENDINGS = ("く", "かっ", "けれ", "さ", "そう")
 # A phrase starts at the sentence start or after one of these.
@@ -168,23 +188,39 @@ def spelling_ruby(spelling: str, kana: str) -> str | None:
     return out if not ruby_errors(out, kana) else None
 
 
-def speech_dictionary(words: list[dict]) -> list[tuple[str, str, tuple[str, ...]]]:
+def speech_spellings(path: Path = SPELLINGS) -> dict[str, str]:
+    """The hiragana and spelling of each word in speech_spellings.json."""
+    return json.loads(path.read_text(encoding="utf-8"))["spellings"]
+
+
+def speech_dictionary(words: list[dict], spellings: dict[str, str] | None = None,
+                      ) -> list[tuple[str, str, tuple[str, ...]]]:
     """(kana, kanji form with readings, endings) for every vocabulary word with one kanji
     spelling, longest kana first. A word's `kanji` list holds every dictionary spelling of
     its kana, homophones included (かさ: 笠, 傘, ...), and nothing says which one the word
     is, so a word with more than one is left out. So is a kana two words spell differently.
     An い-adjective adds its stem, which only matches before an ending in ADJ_ENDINGS. Words
-    under two kana are left out: one kana opens too many phrases (て, は)."""
+    under two kana are left out: one kana opens too many phrases (て, は).
+
+    [spellings] maps a hiragana word to its one spelling (`speech_spellings`). Such a word
+    is an entry whatever the vocabulary says of its kana. A spelling that does not line up
+    with its hiragana, or a word under two hiragana, fails the publish."""
     found: dict[str, set[str]] = {}
     for w in words:
         kana = w.get("kana", "")
-        spellings = {s for s in w.get("kanji") or [] if isinstance(s, str)}
+        listed = {s for s in w.get("kanji") or [] if isinstance(s, str)}
         # A katakana word's kanji (珈琲 for コーヒー) is one no recognizer writes.
-        if len(kana) < 2 or len(spellings) != 1 or not HIRAGANA_WORD.fullmatch(kana):
+        if len(kana) < 2 or len(listed) != 1 or not HIRAGANA_WORD.fullmatch(kana):
             continue
-        form = spelling_ruby(next(iter(spellings)), kana)
+        form = spelling_ruby(next(iter(listed)), kana)
         if form is not None:
             found.setdefault(kana, set()).add(form)
+    for kana, spelling in (spellings or {}).items():
+        form = spelling_ruby(spelling, kana) if isinstance(spelling, str) else None
+        if len(kana) < 2 or not HIRAGANA_WORD.fullmatch(kana) or form is None:
+            raise SystemExit(f"{SPELLINGS.name}: {spelling!r} is no kanji spelling of a "
+                             f"hiragana word of two letters or more, {kana!r}")
+        found[kana] = {form}
     entries: list[tuple[str, str, tuple[str, ...]]] = []
     for kana, forms in found.items():
         if len(forms) != 1:
@@ -264,6 +300,61 @@ def add_speech(lesson: dict, dictionary: list[tuple[str, str, tuple[str, ...]]])
                     q[PRACTICE_SPEECH] = form
                     drafted += 1
     return drafted
+
+
+def word_sentences(word: dict) -> list[str]:
+    """The hiragana a learner may say for one vocabulary card: the word after its context
+    phrase (あたまが いたいです), where the context is one (CONTEXT_PARTICLES), then the
+    word alone."""
+    kana, context = word.get("kana", ""), word.get("context") or ""
+    phrase = (PLACEHOLDER not in context and context.endswith(CONTEXT_PARTICLES)
+              and len(context) > 1)
+    return [f"{context} {kana}", kana] if phrase else [kana]
+
+
+def word_speech(word: dict, dictionary: list[tuple[str, str, tuple[str, ...]]]) -> list[str]:
+    """The speech-only kanji forms of one vocabulary card, one per sentence of
+    `word_sentences` that `draft_speech` can write with a kanji. A form that is one of the
+    word's own `kanji` spellings is left out: the practice screen passes those already."""
+    own = {s for s in word.get("kanji") or [] if isinstance(s, str)}
+    forms: list[str] = []
+    for sentence in word_sentences(word):
+        form = draft_speech(sentence, sentence, dictionary)
+        if form is not None and plain_of(form) not in own:
+            forms.append(form)
+    return forms
+
+
+def add_word_speech(words: list[dict],
+                    dictionary: list[tuple[str, str, tuple[str, ...]]]) -> int:
+    """Sets WORD_SPEECH on every word of [words] that has a form, and drops the field from
+    a word that has none, so a second run changes nothing. Returns how many words carry
+    the field."""
+    carried = 0
+    for w in words:
+        forms = word_speech(w, dictionary)
+        if forms:
+            w[WORD_SPEECH] = forms
+            carried += 1
+        else:
+            w.pop(WORD_SPEECH, None)
+    return carried
+
+
+def lesson_words(vocab: dict) -> list[dict]:
+    """Every word of the decoded word file, in file order."""
+    return [w for l in vocab["lessons"] for w in l["items"]]
+
+
+def publish_word_speech(path: Path = LESSONS, spellings: Path = SPELLINGS) -> int:
+    """Writes each vocabulary card's speech-only kanji forms into the word file at [path],
+    in place. Returns how many words carry forms."""
+    vocab = json.loads(path.read_text(encoding="utf-8"))
+    words = lesson_words(vocab)
+    carried = add_word_speech(words, speech_dictionary(words, speech_spellings(spellings)))
+    path.write_text(json.dumps(vocab, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"wrote {path.name}: speech forms on {carried} of {len(words)} words")
+    return carried
 
 
 def check_draft(d: dict, mari: dict) -> list[str]:
@@ -507,8 +598,8 @@ def run(out: Path = ASSET) -> tuple[dict, list[str]]:
 
     s04 = bundles["s04_mari_checklist"]
     mari = {p["id"]: p for p in s04["items"]}
-    vocab = json.loads((ASSET.parent / "jp_lessons.json").read_text(encoding="utf-8"))
-    dictionary = speech_dictionary([w for l in vocab["lessons"] for w in l["items"]])
+    vocab = json.loads(LESSONS.read_text(encoding="utf-8"))
+    dictionary = speech_dictionary(lesson_words(vocab), speech_spellings())
     lessons, skipped = {}, []
     for f in sorted(DRAFTS.glob("L*.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
@@ -564,4 +655,6 @@ def run(out: Path = ASSET) -> tuple[dict, list[str]]:
 
 
 if __name__ == "__main__":
+    # The word file first: the grammar file's catalog reads it.
+    publish_word_speech()
     run()

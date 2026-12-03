@@ -56,13 +56,14 @@ import 'speech_service_test.dart' show FakeStt, FakeTts;
 const _lesson = 25;
 const _lessonFile = 'assets/lessons/jp_lessons.json';
 
-/// Lesson 25's illustrated words, read straight from disk, keyed by image path.
-Map<String, Map<String, dynamic>> lessonWords() {
+/// The illustrated words of [lesson] (lesson 25 unless a test names another), read straight
+/// from disk, keyed by image path.
+Map<String, Map<String, dynamic>> lessonWords([int lesson = _lesson]) {
   final d =
       json.decode(File(_lessonFile).readAsStringSync()) as Map<String, dynamic>;
   final l = (d['lessons'] as List)
       .cast<Map<String, dynamic>>()
-      .firstWhere((l) => l['lesson'] == _lesson);
+      .firstWhere((l) => l['lesson'] == lesson);
   return {
     for (final i in (l['items'] as List).cast<Map<String, dynamic>>())
       if (i['image'] != null) i['image'] as String: i,
@@ -106,12 +107,14 @@ class _FailingStore extends JpStoreMemory {
 final DateTime _now = DateTime(2026, 11, 3, 10);
 
 class Rig {
-  Rig({bool mic = true, JpStoreMemory? store})
+  Rig({bool mic = true, JpStoreMemory? store, this.lesson = _lesson})
       : store = store ?? JpStoreMemory() {
     service = SpeechService.withEngines(
         stt: stt, tts: tts, micPermission: () async => mic);
   }
 
+  /// The lesson whose deck the screen opens.
+  final int lesson;
   final FakeStt stt = FakeStt();
   final FakeTts tts = FakeTts();
   late final SpeechService service;
@@ -127,7 +130,7 @@ class Rig {
 
   /// The item id of the word on screen.
   String shownId(WidgetTester tester) =>
-      practiceItemId(lessonWords()[shownImage(tester)]!);
+      practiceItemId(lessonWords(lesson)[shownImage(tester)]!);
 
   Future<void> open(WidgetTester tester) async {
     // A future cached by an earlier test's fake clock never reaches this one: load afresh,
@@ -138,7 +141,7 @@ class Rig {
     await pumpStudyScreen(
       tester,
       QuietRoomPracticeWidget(
-        lesson: _lesson,
+        lesson: lesson,
         speech: service,
         random: Random(7),
         onResult: results.add,
@@ -164,7 +167,7 @@ class Rig {
 
   /// The kana of the word on screen.
   String shownKana(WidgetTester tester) =>
-      lessonWords()[shownImage(tester)]!['kana'] as String;
+      lessonWords(lesson)[shownImage(tester)]!['kana'] as String;
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 8; i++) {
@@ -397,6 +400,27 @@ void main() {
       expect(find.text('Can’t check this one'), findsOneWidget);
       expect(
           await finish(tester, rig), '0 on your own · 0 with help · 0 missed');
+    });
+
+    testWidgets(
+        'the headache card hands its speech-only kanji forms to the judge (#88)',
+        (tester) async {
+      // Lesson 17 of the published word file holds the card: いたいです, context あたまが,
+      // and no kanji spelling. Only its `speech` forms can match a kanji transcript.
+      final rig = Rig(lesson: 17);
+      await rig.open(tester);
+      final deck = lessonWords(17).length;
+      for (var i = 0;
+          i < deck && !rig.shownImage(tester).endsWith('/L17_29.webp');
+          i++) {
+        await rig.next(tester);
+      }
+      expect(rig.shownImage(tester), endsWith('/L17_29.webp'));
+      expect(rig.shownKana(tester), 'いたいです');
+      await rig.say(tester, '頭が痛いです');
+      expect(rig.results.last.speech.heard, '頭が痛いです');
+      expect(rig.results.last.speech.judgement, Judgement.correct);
+      expect(find.text('That’s it'), findsOneWidget);
     });
 
     testWidgets('Next is disabled while listening, and Stop drops the result',

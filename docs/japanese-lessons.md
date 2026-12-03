@@ -623,6 +623,16 @@ hands `judge()` in `speech_service.dart` a word's kanji spellings from EDICT2 to
 grammar speaking drill no longer goes through `judge()`: Azure scores the sound against the
 hiragana, so a kanji transcript never arises there.
 
+A card can also carry speech-only kanji forms, in the `speech` list of its word in
+`jp_lessons.json`. Each form is written with its readings, and it may use any kanji. The headache
+card reads `いたいです` with the context `あたまが` and has no kanji spelling, so its forms are
+`頭{あたま}が 痛{いた}いです` and `痛{いた}いです`. `pipeline/jp/publish.py` drafts the forms
+(`publish_word_speech`) from the word file's single spellings and from
+`pipeline/jp/speech_spellings.json`, which holds the spelling of a word the word file gives none.
+The screen passes the forms to `judge()` with the kanji spellings. `judge()` takes each kanji word
+of such a form in its kanji or in its reading, so `頭がいたいです` matches too. No screen prints a
+speech-only form.
+
 `judge()` runs both sides through `normalise()` first, so spacing and 。 in a kanji version do not
 turn an exact match into a partial one.
 

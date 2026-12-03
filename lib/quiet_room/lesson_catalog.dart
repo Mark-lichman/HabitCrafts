@@ -155,6 +155,7 @@ class JpWord {
     required this.gloss,
     this.image,
     this.kanji = const [],
+    this.speech = const [],
     this.context,
     this.verbGroup,
     this.groupUncertain,
@@ -162,6 +163,9 @@ class JpWord {
     this.dictionary,
     this.teForm,
   });
+
+  /// The file's key for [speech] (`WORD_SPEECH` in pipeline/jp/publish.py).
+  static const String speechKey = 'speech';
 
   factory JpWord.fromJson(Map<String, Object?> json) {
     final id = _reqString(json, 'id', 'word');
@@ -171,6 +175,7 @@ class JpWord {
       gloss: _optString(json, 'gloss'),
       image: _nullString(json, 'image'),
       kanji: _strings(json, 'kanji'),
+      speech: _strings(json, speechKey),
       context: _nullString(json, 'context'),
       verbGroup: _optInt(json, 'verbGroup'),
       groupUncertain: _nullBool(json, 'groupUncertain'),
@@ -191,6 +196,16 @@ class JpWord {
 
   /// The kanji spellings, which the speech judge accepts beside the kana.
   final List<String> kanji;
+
+  /// The card's speech-only kanji forms, written with their readings: the word after its
+  /// context phrase (`頭{あたま}が 痛{いた}いです` for いたいです with あたまが), then the word
+  /// alone (plan 2026-11-30, Task 9). Extraction drafts them with any kanji, and no screen
+  /// prints them. Empty for a word the file gives none.
+  final List<String> speech;
+
+  /// Every form the speech judge compares a transcript of this card with, beside its
+  /// kana: [kanji], then [speech].
+  List<String> get kanjiForms => wordKanjiForms(toJson());
 
   final String? context;
 
@@ -227,6 +242,7 @@ class JpWord {
         'gloss': gloss,
         if (image != null) 'image': image,
         if (kanji.isNotEmpty) 'kanji': kanji,
+        if (speech.isNotEmpty) speechKey: speech,
         if (context != null) 'context': context,
         if (verbGroup != null) 'verbGroup': verbGroup,
         if (dictionary != null) 'dictionary': dictionary,
@@ -235,6 +251,13 @@ class JpWord {
         if (intransitive != null) 'intransitive': intransitive,
       };
 }
+
+/// [JpWord.kanjiForms] of a word passed around as its [JpWord.toJson] map, as the practice
+/// screen holds its cards: the `kanji` spellings, then the speech-only kanji forms.
+List<String> wordKanjiForms(Map<String, dynamic> word) => [
+      for (final key in const ['kanji', JpWord.speechKey])
+        ...((word[key] as List?) ?? const []).cast<String>(),
+    ];
 
 // ---------------------------------------------------------------------------
 // jp_grammar.json

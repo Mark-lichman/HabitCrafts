@@ -31,7 +31,9 @@ STAGES: dict[str, tuple[str, ...]] = {
     # each spoken sentence's speech-only kanji form (check_speech). draft_speech() writes
     # that form with any kanji from the vocabulary's spellings, its reading checked against
     # the hiragana (plan 2026-11-30, Task 9). It calls no LM, so it is Kanji Validating's
-    # deterministic half, not Kanji Drafting.
+    # deterministic half, not Kanji Drafting. speech_spellings.json adds the spelling of a
+    # word the vocabulary gives none, and publish_word_speech() writes each vocabulary
+    # card's forms into jp_lessons.json the same way.
     "publish.py": ("Validating", "KanjiValidating", "PublishingApp"),
     # Applies the reviewed findings of the judge pass to the drafts.
     "review/apply_judge_fixes.py": ("Judging",),
