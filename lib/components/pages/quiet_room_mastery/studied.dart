@@ -30,7 +30,8 @@ import 'jp_store.dart';
 import 'seed.dart' show SeedLessons, kSeedFlag;
 
 /// The store flag set once the studied lessons are recorded on this store: by the first-launch
-/// seed or by [backfillStudied].
+/// seed or by [backfillStudied]. An account switch clears it to an empty value
+/// (jp_sync_host_service.dart), and an empty value reads as not set.
 const String kStudiedFlag = 'studied.v1';
 
 /// The two kinds of lesson a `studied` event names.
@@ -120,9 +121,20 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> itemIds) {
 }
 
 /// Records the studied lessons of a store a build before this one seeded (see the file
-/// comment), once: when the seed has run and [kStudiedFlag] is not set. A store that already
-/// holds a `studied` event (one synced from another device) takes no backfill. Returns whether
-/// it wrote any event.
+/// comment), once: when the seed has run and [kStudiedFlag] is not set (or empty: an account
+/// switch clears it, jp_sync_host_service.dart). A store that already holds a `studied` event
+/// (one synced from another device) takes no backfill. Returns whether it wrote any event.
+///
+/// The events carry the old seed's time, not [nowUtc]: the time in the [kSeedFlag] value, else
+/// the earliest seed event's, else [nowUtc]. The backfill only rebuilds the seed's choice, so a
+/// real studied change made since, on any device, stays newer and wins (last write wins).
+/// [kStudiedFlag] still records [nowUtc].
+///
+/// After an account switch, the backfill waits until the new account's first pull completes
+/// ([kSyncFirstPullPendingMetaKey] is `1` until then): it writes nothing and leaves
+/// [kStudiedFlag] unset, so each launch retries (operator ruling, 2026-12-02). The first launch
+/// after that pull writes [kStudiedFlag], even with nothing to rebuild, so SRS states from
+/// later learning never trigger the backfill.
 ///
 /// The lessons come from the seeded item ids and the item ids that hold an SRS state. The seed
 /// writes no seed row for an item that already holds a state, so the seed rows alone miss a
@@ -131,16 +143,31 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> itemIds) {
 /// Phase 1 Checkpoint, 2026-12-01). The learner can untick it on the sheets.
 Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
     {required DateTime nowUtc}) async {
-  if (await store.meta(kSeedFlag) == null) return false;
-  if (await store.meta(kStudiedFlag) != null) return false;
+  final seedFlag = await store.meta(kSeedFlag);
+  if (seedFlag == null) return false;
+  if ((await store.meta(kStudiedFlag) ?? '').isNotEmpty) return false;
+  // An account switch waits for the new account's first pull: leave the flag unset, so each
+  // launch retries until the pull lands (operator ruling, 2026-12-02).
+  if (await store.meta(kSyncFirstPullPendingMetaKey) == '1') return false;
   final at = nowUtc.toUtc();
   var wrote = false;
   if ((await store.eventsOfKind(JpEventKind.studied)).isEmpty) {
+    final seeds = await store.seeds();
+    final srsIds = (await store.allSrs()).keys;
     final lessons = lessonsOfItems(catalog, {
-      for (final s in await store.seeds()) s.itemId,
-      ...(await store.allSrs()).keys,
+      for (final s in seeds) s.itemId,
+      ...srsIds,
     });
-    wrote = (await recordStudiedSet(store, lessons, atUtc: at)).isNotEmpty;
+    DateTime? earliestSeed;
+    for (final s in seeds) {
+      if (earliestSeed == null || s.atUtc.isBefore(earliestSeed)) {
+        earliestSeed = s.atUtc;
+      }
+    }
+    final seededAt =
+        (DateTime.tryParse(seedFlag) ?? earliestSeed ?? at).toUtc();
+    wrote =
+        (await recordStudiedSet(store, lessons, atUtc: seededAt)).isNotEmpty;
   }
   await store.putMeta(kStudiedFlag, at.toIso8601String());
   return wrote;

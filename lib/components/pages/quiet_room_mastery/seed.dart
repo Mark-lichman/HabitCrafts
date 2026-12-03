@@ -32,7 +32,9 @@
 // for each lesson whose tick differs from the studied set the store already holds
 // (`recordStudiedSet` in studied.dart), so a first launch writes the default set unless the
 // learner changed it, and a set synced from another device is not written twice. Clear all on a
-// fresh store writes no `studied` event either.
+// fresh store writes no `studied` event either. A held lesson the confirmation could not show
+// (one this build's catalog lacks, `withHeldOutsideCatalog`) keeps its state: the seed never
+// writes `off` for a lesson the learner could not untick.
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -40,7 +42,7 @@ import 'attempt.dart' show ItemKind;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'study_export.dart';
-import 'studied.dart' show kStudiedFlag, recordStudiedSet;
+import 'studied.dart' show kStudiedFlag, recordStudiedSet, studiedLessons;
 
 /// The store flag set once the first-launch seed is written.
 const String kSeedFlag = 'seed.v1';
@@ -84,7 +86,7 @@ class SeedLessons {
         grammarLessons: {...grammarLessons}..remove(grammarLesson),
       );
 
-  /// No lesson ticked: the learner starts from the first lesson.
+  /// No lesson ticked: the seed writes nothing and no lesson is studied.
   bool get isEmpty => wordLessons.isEmpty && grammarLessons.isEmpty;
 
   /// Whether [item] is seeded under this set. Foundation items are, unless no lesson is ticked.
@@ -120,6 +122,34 @@ class SeedReport {
 
   /// The v2 migration's report, when the v2 keys were passed.
   final V2MigrationReport? migration;
+}
+
+/// The lesson numbers the catalog holds for [kind], ascending: the lessons the seed
+/// confirmation shows (seed_confirm_widget.dart).
+List<int> catalogLessons(ItemCatalog catalog, ItemKind kind) => ({
+      for (final i in catalog.items)
+        if (i.kind == kind && i.lesson != null && i.prereqLevel != 0) i.lesson!
+    }.toList()
+      ..sort());
+
+/// [ticked] plus every lesson of [held] (the studied set the store holds) that the seed
+/// confirmation could not show: a word lesson or grammar lesson [catalogLessons] lacks, for
+/// example one from a newer build's catalog on another device. The seed only turns off a
+/// lesson the learner could untick. Pure.
+SeedLessons withHeldOutsideCatalog(
+    ItemCatalog catalog, SeedLessons ticked, SeedLessons held) {
+  final words = catalogLessons(catalog, ItemKind.word).toSet();
+  final grammar = catalogLessons(catalog, ItemKind.grammar).toSet();
+  return SeedLessons(
+    wordLessons: {
+      ...ticked.wordLessons,
+      ...held.wordLessons.where((l) => !words.contains(l)),
+    },
+    grammarLessons: {
+      ...ticked.grammarLessons,
+      ...held.grammarLessons.where((l) => !grammar.contains(l)),
+    },
+  );
 }
 
 /// The items [lessons] seeds, in seed order: the lesson items in lesson order (each lesson's
@@ -198,7 +228,11 @@ Future<SeedReport> seedFromLessons(
   spread(order.lessonItems);
   spread(order.foundations);
   // The ticked lessons stay a stored fact (studied.dart, plan 2026-11-30 D10).
-  await recordStudiedSet(store, lessons ?? SeedLessons.standard(), atUtc: at);
+  await recordStudiedSet(
+      store,
+      withHeldOutsideCatalog(catalog, lessons ?? SeedLessons.standard(),
+          await studiedLessons(store)),
+      atUtc: at);
   await store.appendSeeds(events);
   await store.putMeta(kStudiedFlag, at.toIso8601String());
   await store.putMeta(kSeedFlag, at.toIso8601String());
