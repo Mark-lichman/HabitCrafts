@@ -129,6 +129,14 @@ enum PlanSection {
         'keep' || 'keepSharp' => keep,
         _ => practice,
       };
+
+  /// The old section name a Phase 0 build decodes this part as, with `values.byName`: Practice
+  /// writes as due and Keep as keep-sharp. [fromName] reads each back as this part.
+  String get legacyName => switch (this) {
+        newItems => 'newItems',
+        practice => 'due',
+        keep => 'keepSharp',
+      };
 }
 
 /// Why New is empty today.
@@ -141,6 +149,10 @@ enum NewSkip {
   /// The reason named [name]; a name this build does not know reads as [none].
   static NewSkip fromName(Object? name) =>
       values.firstWhere((s) => s.name == name, orElse: () => none);
+
+  /// The reason a Phase 0 build decodes this one as, with `values.byName`. Phase 0 has no
+  /// [capReached]: it writes as targetSpent, the other reason New paused for the day.
+  String get legacyName => this == capReached ? targetSpent.name : name;
 }
 
 /// One row of the lesson: one item, asked once (unless re-asked or requeued).
@@ -218,10 +230,14 @@ class QueueEntry {
         reask: reask ?? this.reask,
       );
 
+  /// The part writes twice: `part` holds it, and `section` holds the old section name a
+  /// Phase 0 build decodes ([PlanSection.legacyName]), because sync hands this plan to such a
+  /// build unchanged (operator ruling, 2026-12-02).
   Map<String, dynamic> toJson() => {
         'itemId': itemId,
         'kind': kind.name,
-        'section': section.name,
+        'part': section.name,
+        'section': section.legacyName,
         'costSeconds': costSeconds,
         'wasDue': wasDue,
         'teach': teach,
@@ -233,13 +249,13 @@ class QueueEntry {
         'reask': reask,
       };
 
-  /// Reads [toJson]'s form, and an entry stored before the daily lesson: its old section reads
-  /// as its part ([PlanSection.fromName]), a missing flag reads false, and a format name this
+  /// Reads [toJson]'s form, `part` first, and an entry with no `part`: its section reads as
+  /// its part ([PlanSection.fromName]), a missing flag reads false, and a format name this
   /// build does not know is left out.
   factory QueueEntry.fromJson(Map<String, dynamic> j) => QueueEntry(
         itemId: j['itemId'] as String,
         kind: ItemKind.values.byName(j['kind'] as String),
-        section: PlanSection.fromName(j['section']),
+        section: PlanSection.fromName(j['part'] ?? j['section']),
         costSeconds: j['costSeconds'] as int,
         wasDue: j['wasDue'] as bool,
         teach: (j['teach'] as bool?) ?? false,
@@ -283,6 +299,11 @@ class QueueEntry {
   String toString() => 'QueueEntry($itemId ${section.name}'
       '${teach ? ' teach' : ''}${reask ? ' reask' : ''})';
 }
+
+/// The Phase 0 gate factor and repair slot, written only as placeholders a Phase 0 build
+/// requires ([DayPlan.toJson]). This build plans by neither.
+const double _kLegacyGateFactor = 1.5;
+const int _kLegacyRepairSlotSeconds = 90;
 
 /// One local day's lesson, or one extra practice.
 class DayPlan {
@@ -397,6 +418,11 @@ class DayPlan {
     return _withEntries(next);
   }
 
+  /// Also writes the fields a Phase 0 build's `DayPlan.fromJson` requires, because sync hands
+  /// this plan to such a build unchanged (operator ruling, 2026-12-02): `newSkip` holds the
+  /// reason it knows ([NewSkip.legacyName]) and `newSkipReason` this build's, and
+  /// backlogSeconds, gateSeconds, repairSlotSeconds, keepSharpRan and dueLeft hold placeholders
+  /// this build never reads. A zero backlog under the gate reads as a held gate there.
   Map<String, dynamic> toJson() => {
         'day': day,
         'builtAtUtc': builtAtUtc.toUtc().toIso8601String(),
@@ -404,7 +430,13 @@ class DayPlan {
         'daysMissed': daysMissed,
         'targetSeconds': targetSeconds,
         'ceilingSeconds': ceilingSeconds,
-        'newSkip': newSkip.name,
+        'newSkipReason': newSkip.name,
+        'newSkip': newSkip.legacyName,
+        'backlogSeconds': 0,
+        'gateSeconds': (targetSeconds * _kLegacyGateFactor).round(),
+        'repairSlotSeconds': _kLegacyRepairSlotSeconds,
+        'keepSharpRan': false,
+        'dueLeft': 0,
         'newCap': newCap,
         'extra': extra,
         'stretchOffer': stretchOffer,
@@ -418,8 +450,9 @@ class DayPlan {
           QueueEntry.fromJson(Map<String, dynamic>.from(e as Map)),
       ];
 
-  /// Reads [toJson]'s form. A plan stored before the daily lesson reads too: its sections read
-  /// as parts, its old fields are ignored, and a missing new field takes its default.
+  /// Reads [toJson]'s form, `newSkipReason` before `newSkip`. A plan stored before the daily
+  /// lesson reads too: its sections read as parts, its old fields are ignored, and a missing
+  /// new field takes its default.
   factory DayPlan.fromJson(Map<String, dynamic> j) => DayPlan(
         day: j['day'] as int,
         builtAtUtc: DateTime.parse(j['builtAtUtc'] as String).toUtc(),
@@ -427,7 +460,7 @@ class DayPlan {
         daysMissed: j['daysMissed'] as int,
         targetSeconds: j['targetSeconds'] as int,
         ceilingSeconds: j['ceilingSeconds'] as int,
-        newSkip: NewSkip.fromName(j['newSkip']),
+        newSkip: NewSkip.fromName(j['newSkipReason'] ?? j['newSkip']),
         newCap: (j['newCap'] as int?) ?? kNewPerDay,
         extra: (j['extra'] as bool?) ?? false,
         stretchOffer: (j['stretchOffer'] as bool?) ?? false,
