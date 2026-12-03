@@ -86,7 +86,7 @@ class SeedLessons {
         grammarLessons: {...grammarLessons}..remove(grammarLesson),
       );
 
-  /// No lesson ticked: the seed writes nothing and no lesson is studied.
+  /// No lesson ticked: the seed writes nothing, and the daily lesson stays empty until a lesson is ticked or a goal is stored.
   bool get isEmpty => wordLessons.isEmpty && grammarLessons.isEmpty;
 
   /// Whether [item] is seeded under this set. Foundation items are, unless no lesson is ticked.
