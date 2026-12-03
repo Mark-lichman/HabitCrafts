@@ -1041,6 +1041,51 @@ void main() {
           Judgement.unverified);
     });
 
+    test('a card with only a context form still takes its own kana', () {
+      // The phone-call card lists no word-alone form, and its one form holds its kana.
+      final w = word('L07_08');
+      expect(w.kana, 'かけます');
+      expect(w.context, 'でんわを');
+      expect(w.kanji, isEmpty);
+      expect(w.speech, ['電話{でんわ}を かけます']);
+      expect(heard(w, 'かけます'), Judgement.correct);
+      expect(heard(w, 'かけます。'), Judgement.correct);
+      expect(heard(w, '電話をかけます'), Judgement.correct);
+      expect(heard(w, 'でんわをかけます'), Judgement.correct);
+      // Less than the card's kana is still an overlap with the form.
+      expect(heard(w, 'かけ'), Judgement.close);
+    });
+
+    test('every published word takes its own kana as correct', () {
+      final words = JpLessonsDoc.fromJson(published('jp_lessons.json')).words;
+      final contextOnly = <String>[];
+      for (final w in words) {
+        expect(heard(w, w.kana), Judgement.correct, reason: w.id);
+        final surfaces = [
+          for (final f in w.kanjiForms)
+            f.replaceAll(RegExp(r'\{[^{}]*\}|\s'), ''),
+        ];
+        final kana = w.kana.replaceAll(RegExp(r'\s'), '');
+        if (surfaces.any((s) => s != kana && s.contains(kana))) {
+          contextOnly.add(w.id);
+        }
+      }
+      // The cards whose forms all hold the kana and more: the overlap pass alone would
+      // call their own kana close. The list is not empty, so the loop above meets the case.
+      expect(
+          contextOnly,
+          containsAll(const [
+            'L07_08',
+            'L13_04',
+            'L14_08',
+            'L17_13',
+            'L22_03',
+            'L26_16',
+            'L27_04',
+            'L32_12',
+          ]));
+    });
+
     test('the map the practice screen holds gives the same forms', () {
       final w = word('L17_29');
       expect(wordKanjiForms(w.toJson()), w.kanjiForms);
@@ -1086,6 +1131,41 @@ void main() {
           SpeechService.judge('頭が痛いです', 'いたいです',
               kanjiForms: const ['痛いです', '頭が痛いです']),
           Judgement.correct);
+    });
+
+    test('the answer\'s own kana beats an overlap with a form that holds it',
+        () {
+      const withReading = ['電話{でんわ}を かけます'];
+      const plain = ['電話をかけます'];
+      for (final forms in [withReading, plain]) {
+        expect(SpeechService.judge('かけます', 'かけます', kanjiForms: forms),
+            Judgement.correct);
+        // Spacing, a full stop and katakana fold away on both sides.
+        expect(SpeechService.judge('かけます。', 'かけ ます', kanjiForms: forms),
+            Judgement.correct);
+        expect(SpeechService.judge('カケマス', 'かけます', kanjiForms: forms),
+            Judgement.correct);
+        expect(SpeechService.judge('電話をかけます', 'かけます', kanjiForms: forms),
+            Judgement.correct);
+        // Part of the kana, or the kana and more, is not the kana: the overlap stands.
+        expect(SpeechService.judge('かけ', 'かけます', kanjiForms: forms),
+            Judgement.close);
+        expect(SpeechService.judge('をかけます', 'かけます', kanjiForms: forms),
+            Judgement.close);
+        // No expected kana: nothing to equal, so the overlap stands.
+        expect(SpeechService.judge('かけます', '', kanjiForms: forms),
+            Judgement.close);
+        expect(SpeechService.judge('かけます', ' 。', kanjiForms: forms),
+            Judgement.close);
+      }
+      // A form the kana itself holds (the mirror containment) is the same rule.
+      expect(SpeechService.judge('おちゃ', 'おちゃ', kanjiForms: const ['ちゃ']),
+          Judgement.correct);
+      // Nothing heard is unverified whatever the kana and forms say.
+      expect(SpeechService.judge(' 。', ' 。', kanjiForms: plain),
+          Judgement.unverified);
+      expect(SpeechService.judge('。', '', kanjiForms: plain),
+          Judgement.unverified);
     });
 
     test('an overlap with any form is still close', () {

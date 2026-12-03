@@ -925,7 +925,13 @@ class SpeechService {
     // and the longer holds the shorter, so an overlap with the form listed first must not
     // hide an exact match with the one listed after it. An exact match takes each kanji
     // word of a form in its kanji or in its reading (_readsAs).
+    //
+    // 🚨 The answer's own kana is tried before any overlap too. A card may pass only a form
+    // with its context (かけます with 電話をかけます), and that form holds the card's kana, so
+    // the overlap pass would call the card's exact answer close.
     final heardForm = normalise(heard);
+    final h = heardForm;
+    final e = normalise(expectedKana);
     if (heardForm.isNotEmpty) {
       // Each form with its plain kanji surface. A form with no surface is skipped.
       final forms = {
@@ -936,6 +942,7 @@ class SpeechService {
       for (final raw in forms.keys) {
         if (_readsAs(heardForm, raw)) return Judgement.correct;
       }
+      if (h == e) return Judgement.correct;
       for (final k in forms.values) {
         if (heardForm.contains(k) || k.contains(heardForm)) {
           return Judgement.close;
@@ -943,10 +950,7 @@ class SpeechService {
       }
     }
 
-    final h = normalise(heard);
-    final e = normalise(expectedKana);
     if (h.isEmpty || e.isEmpty) return Judgement.unverified;
-    if (h == e) return Judgement.correct;
     if (h.contains(e) || e.contains(h)) return Judgement.close;
 
     // KANA-SUBSEQUENCE BRIDGE. A kanji transcript still carries its okurigana, and

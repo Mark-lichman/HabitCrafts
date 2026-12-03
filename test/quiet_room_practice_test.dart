@@ -193,6 +193,17 @@ class Rig {
     await tester.tap(find.text(label));
     await settle(tester);
   }
+
+  /// Steps through the deck to the card whose picture is [id]'s, and fails if it never shows.
+  Future<void> seek(WidgetTester tester, String id) async {
+    final deck = lessonWords(lesson).length;
+    for (var i = 0;
+        i < deck && !shownImage(tester).endsWith('/$id.webp');
+        i++) {
+      await next(tester);
+    }
+    expect(shownImage(tester), endsWith('/$id.webp'));
+  }
 }
 
 /// The Next button's action, read from the button itself.
@@ -409,16 +420,25 @@ void main() {
       // and no kanji spelling. Only its `speech` forms can match a kanji transcript.
       final rig = Rig(lesson: 17);
       await rig.open(tester);
-      final deck = lessonWords(17).length;
-      for (var i = 0;
-          i < deck && !rig.shownImage(tester).endsWith('/L17_29.webp');
-          i++) {
-        await rig.next(tester);
-      }
-      expect(rig.shownImage(tester), endsWith('/L17_29.webp'));
+      await rig.seek(tester, 'L17_29');
       expect(rig.shownKana(tester), 'いたいです');
       await rig.say(tester, '頭が痛いです');
       expect(rig.results.last.speech.heard, '頭が痛いです');
+      expect(rig.results.last.speech.judgement, Judgement.correct);
+      expect(find.text('That’s it'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a card with only a context form still takes its own kana (#88)',
+        (tester) async {
+      // Lesson 7 of the published word file holds the card: かけます, context でんわを,
+      // and one speech form, 電話{でんわ}を かけます, which holds the kana and more.
+      final rig = Rig(lesson: 7);
+      await rig.open(tester);
+      await rig.seek(tester, 'L07_08');
+      expect(rig.shownKana(tester), 'かけます');
+      await rig.say(tester, 'かけます');
+      expect(rig.results.last.speech.heard, 'かけます');
       expect(rig.results.last.speech.judgement, Judgement.correct);
       expect(find.text('That’s it'), findsOneWidget);
     });
