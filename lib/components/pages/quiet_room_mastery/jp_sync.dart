@@ -11,7 +11,8 @@
 //      and mastery from the merged log, in the canonical order (event time, then event id), so
 //      every device lands on the same states. Notes, Discuss marks, say-it scores and the last
 //      lesson are side events: the store resolves them by the latest event time on append;
-//   4. the sync cursor moves to the last pulled server time, after the replay;
+//   4. the sync cursor moves to the last pulled server time, after the replay, and an account
+//      switch's pending first pull is marked done ([kSyncFirstPullPendingMetaKey]);
 //   5. the day plan: for today and the store's latest day, the first plan to reach the server
 //      wins. The other device adopts it, keeps its own answers (they are in the log), and the
 //      position only moves forward on either side (PIN-10);
@@ -30,7 +31,7 @@ import 'jp_store.dart';
 import 'local_day.dart';
 import 'scheduler.dart';
 
-export 'jp_store.dart' show kSyncCursorMetaKey;
+export 'jp_store.dart' show kSyncCursorMetaKey, kSyncFirstPullPendingMetaKey;
 
 /// The store flag set while a pulled or pushed attempt or seed waits for its replay, so a run
 /// cut short between the append and the rebuild still rebuilds on the next run.
@@ -131,6 +132,10 @@ class JpSync {
     final next = pull.cursor;
     if (next != null && next != cursor) {
       await store.putMeta(kSyncCursorMetaKey, next.toUtc().toIso8601String());
+    }
+    // The pull completed: an account switch's first pull is no longer pending.
+    if (await store.meta(kSyncFirstPullPendingMetaKey) == '1') {
+      await store.putMeta(kSyncFirstPullPendingMetaKey, '0');
     }
 
     // 5. The day plan.
