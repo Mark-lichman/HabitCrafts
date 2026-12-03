@@ -59,6 +59,7 @@ class _Stt implements SttEngine {
   @override
   Future<void> listen({
     required Duration listenFor,
+    required void Function(List<String> alternates) onPartial,
     required void Function(List<String> alternates) onFinal,
     required void Function(double raw) onLevel,
   }) async =>

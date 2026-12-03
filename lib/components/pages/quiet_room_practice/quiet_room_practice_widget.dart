@@ -502,7 +502,8 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
       if (!mounted || attempt != _attempt) return;
       final r = await _speech.listenOnce(
         expectedKana: card['kana'] as String,
-        kanjiForms: ((card['kanji'] as List?) ?? const []).cast<String>(),
+        // The word's kanji spellings and its speech-only kanji forms (#88).
+        kanjiForms: wordKanjiForms(card),
       );
       // Stop or a pause retired this attempt while it ran: its result is dropped.
       if (!mounted || attempt != _attempt) return;

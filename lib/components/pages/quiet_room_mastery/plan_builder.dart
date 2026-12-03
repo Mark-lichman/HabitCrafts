@@ -223,7 +223,8 @@ class QueueEntry {
           bool? check,
           bool? requeued,
           bool? reask,
-          bool? secondTry}) =>
+          bool? secondTry,
+          List<AttemptFormat>? formats}) =>
       QueueEntry(
         itemId: itemId,
         kind: kind,
@@ -233,7 +234,7 @@ class QueueEntry {
         teach: teach ?? this.teach,
         fresh: fresh,
         check: check ?? this.check,
-        formats: formats,
+        formats: formats ?? this.formats,
         lesson: lesson,
         requeued: requeued ?? this.requeued,
         reask: reask ?? this.reask,
@@ -416,12 +417,15 @@ class DayPlan {
 
   /// The plan after the entry at [index] was answered unscored: the entry moves to the end of
   /// its part, after any re-ask there, once. An entry already requeued stays where it is.
-  DayPlan afterUnscored(int index) {
+  /// [formats], when given, replaces the moved entry's formats: a say card that could not be
+  /// scored comes back in another format the same day (plan 2026-11-30, Task 9,
+  /// [formatsAfterUnscoredSay]).
+  DayPlan afterUnscored(int index, {List<AttemptFormat>? formats}) {
     final entry = entries[index];
     if (entry.requeued) return this;
     final next = [...entries]..removeAt(index);
     next.insert(_sectionEnd(next, entry.section, index),
-        entry.copyWith(requeued: true));
+        entry.copyWith(requeued: true, formats: formats));
     return _withEntries(next);
   }
 
@@ -614,6 +618,26 @@ List<AttemptFormat> formatsNotEarned(
     for (final f in AttemptFormat.values)
       if (item.formats.contains(f) && !earned.contains(f)) f
   ];
+}
+
+/// The formats [entry] of [item] asks after its say card went unscored (plan 2026-11-30,
+/// Task 9): a failed Azure call, a failed sign-in or silence earns nothing and is no miss, so
+/// the item comes back the same day in another format. That is the entry's own formats
+/// without say, else every format the item has without say, in [AttemptFormat] order. A
+/// surprise check takes write when the item has it, so the check stays a production check.
+/// Null when the item has no other format: the entry comes back as it was.
+List<AttemptFormat>? formatsAfterUnscoredSay(ItemDef item, QueueEntry entry) {
+  if (entry.check && item.formats.contains(AttemptFormat.write)) {
+    return const [AttemptFormat.write];
+  }
+  List<AttemptFormat> without(Iterable<AttemptFormat> fs) => [
+        for (final f in AttemptFormat.values)
+          if (f != AttemptFormat.say && fs.contains(f)) f
+      ];
+  final own = without(entry.formats);
+  if (own.isNotEmpty) return own;
+  final any = without(item.formats);
+  return any.isEmpty ? null : any;
 }
 
 /// Builds [day]'s daily lesson from the record and [goals] (see the file comment), or with

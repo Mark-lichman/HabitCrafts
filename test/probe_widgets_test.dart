@@ -44,6 +44,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1558,6 +1559,30 @@ void main() {
       expectSay(Grade.unscored);
       expect(pron.checks, isEmpty);
       expect(find.text(sayGrammar.answer), findsNothing);
+      expect(find.text(kPlayRecordingLabel), findsNothing);
+    });
+
+    // Plan 2026-11-30, Task 9, Learning rule 6: the learner hears themselves.
+    for (final j in [Judgement.correct, Judgement.unverified]) {
+      testWidgets('a kept recording plays back after a ${j.name} check',
+          (tester) async {
+        await open(tester);
+        pron.recording = Uint8List.fromList([1, 2, 3]);
+        expect(find.text(kPlayRecordingLabel), findsNothing,
+            reason: 'nothing to play before the card is answered');
+        await say(tester, j);
+        expect(find.text(kPlayRecordingLabel), findsOneWidget);
+        await _tap(tester, kPlayRecordingLabel);
+        expect(pron.plays, 1);
+        expect(answers.list, hasLength(1),
+            reason: 'playing back writes no second answer');
+      });
+    }
+
+    testWidgets('a check that kept no recording offers none', (tester) async {
+      await open(tester);
+      await say(tester, Judgement.unverified);
+      expect(find.text(kPlayRecordingLabel), findsNothing);
     });
 
     testWidgets('the controls are disabled while the check runs',

@@ -1,0 +1,9 @@
+{
+ "note": "Kanji spellings for the speech-only kanji forms (publish.py, speech_dictionary). Each key is the hiragana of a word that jp_lessons.json gives no single `kanji` spelling: its headache and stomachache cards read いたいです with the context あたまが or おなかが, and no word of the file is いたい or おなか alone. Its いろいろ card has no spelling either, and the word file's 色 for いろ would write it 色いろ. Each value is the spelling a speech recognizer writes. An entry here wins over the word file's `kanji` list for the same hiragana.",
+ "source": "EDICT2 (EDRDG), CC BY-SA 4.0",
+ "spellings": {
+  "いたい": "痛い",
+  "いろいろ": "色々",
+  "おなか": "お腹"
+ }
+}
