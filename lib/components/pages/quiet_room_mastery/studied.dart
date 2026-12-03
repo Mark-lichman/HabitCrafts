@@ -128,8 +128,13 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> itemIds) {
 /// The events carry the old seed's time, not [nowUtc]: the time in the [kSeedFlag] value, else
 /// the earliest seed event's, else [nowUtc]. The backfill only rebuilds the seed's choice, so a
 /// real studied change made since, on any device, stays newer and wins (last write wins).
-/// [kStudiedFlag] still records [nowUtc]. A store with no seed row and no SRS state (an
-/// account switch before its first pull) writes nothing and leaves [kStudiedFlag] unset.
+/// [kStudiedFlag] still records [nowUtc].
+///
+/// After an account switch, the backfill waits until the new account's first pull completes
+/// ([kSyncFirstPullPendingMetaKey] is `1` until then): it writes nothing and leaves
+/// [kStudiedFlag] unset, so each launch retries (operator ruling, 2026-12-02). The first launch
+/// after that pull writes [kStudiedFlag], even with nothing to rebuild, so SRS states from
+/// later learning never trigger the backfill.
 ///
 /// The lessons come from the seeded item ids and the item ids that hold an SRS state. The seed
 /// writes no seed row for an item that already holds a state, so the seed rows alone miss a
@@ -141,14 +146,14 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
   final seedFlag = await store.meta(kSeedFlag);
   if (seedFlag == null) return false;
   if ((await store.meta(kStudiedFlag) ?? '').isNotEmpty) return false;
+  // An account switch waits for the new account's first pull: leave the flag unset, so each
+  // launch retries until the pull lands (operator ruling, 2026-12-02).
+  if (await store.meta(kSyncFirstPullPendingMetaKey) == '1') return false;
   final at = nowUtc.toUtc();
   var wrote = false;
   if ((await store.eventsOfKind(JpEventKind.studied)).isEmpty) {
     final seeds = await store.seeds();
     final srsIds = (await store.allSrs()).keys;
-    // Nothing to rebuild yet (an account switch before its first pull): leave the flag unset,
-    // so each launch retries until the pull lands (operator ruling, 2026-12-02).
-    if (seeds.isEmpty && srsIds.isEmpty) return false;
     final lessons = lessonsOfItems(catalog, {
       for (final s in seeds) s.itemId,
       ...srsIds,

@@ -799,7 +799,30 @@ void main() {
 
           expect(rig.asked, ['a']);
           expect(await rig.store.meta(kStudiedFlag) ?? '', isEmpty);
+          // The first pull for B completed in the same sync.
+          expect(await rig.store.meta(kSyncFirstPullPendingMetaKey), '0');
           expect(rig.errors, isEmpty);
+        });
+
+        // Operator ruling 2026-12-02 (final): the studied backfill retries until the new
+        // account's first pull completes, so the switch marks that pull pending until it lands.
+        test(
+            '"${choice.name}" marks the first pull pending until a sync for the '
+            'new account pulls', () async {
+          final rig = await phoneOfA(choice);
+          rig.remote('b').online = false;
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(rig.errors.single, isA<JpRemoteUnavailable>());
+          expect(await rig.store.meta(kSyncOwnerMetaKey), 'b');
+          expect(await rig.store.meta(kSyncFirstPullPendingMetaKey), '1');
+
+          rig.remote('b').online = true;
+          await rig.host.resume();
+
+          expect(await rig.store.meta(kSyncFirstPullPendingMetaKey), '0');
+          expect(rig.errors, hasLength(1));
         });
       }
 

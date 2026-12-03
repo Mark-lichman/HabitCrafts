@@ -23,6 +23,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart'
+    show SrsState;
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart'
     show catalogLessons, defaultSeedLessons;
@@ -38,6 +40,10 @@ final grammarDoc = _read('assets/lessons/jp_grammar.json');
 final catalog =
     ItemCatalog.fromDocs(grammarDoc, _read('assets/lessons/jp_lessons.json'));
 const scheduler = FsrsScheduler();
+
+/// An SRS state an answer leaves on an item.
+const SrsState _known = SrsState(
+    stability: 4, difficulty: 5, lastReviewDay: 10, dueDay: 14, interval: 4);
 
 const int day = 300;
 final DateTime nowUtc = dayStart(day).add(const Duration(hours: 6)).toUtc();
@@ -608,30 +614,80 @@ void main() {
     test(
         'a launch after an account switch and before the first pull leaves the '
         'studied flag unset, so the launch after the pull backfills', () async {
-      // Operator ruling 2026-12-02: no seed and no SRS state means no flag write.
+      // Operator ruling 2026-12-02 (final): the backfill retries until the account's first
+      // pull completes.
       final store = JpStoreMemory();
-      // The switch kept the seed flag and cleared the studied flag. The store holds nothing yet.
+      final lesson4 =
+          catalog.ofKind(ItemKind.word).where((w) => w.lesson == 4).toList();
+      // The switch kept the seed flag, cleared the studied flag and marked the first pull
+      // pending (jp_sync_host_service.dart). An answer on this device since then left an SRS
+      // state, and the pull has not landed.
       await store.putMeta(kSeedFlag, nowUtc.toIso8601String());
       await store.putMeta(kStudiedFlag, '');
+      await store.putMeta(kSyncFirstPullPendingMetaKey, '1');
+      await store.putSrs(lesson4.first.id, _known);
       await onLaunch(
           dayStart(day + 1).add(const Duration(hours: 8)), store, catalog);
       expect(await store.meta(kStudiedFlag) ?? '', isEmpty);
       expect(await store.eventsOfKind(JpEventKind.studied), isEmpty);
 
-      // The pull brings the new account's seeds.
+      // A second launch before the pull still waits.
+      await onLaunch(
+          dayStart(day + 1).add(const Duration(hours: 9)), store, catalog);
+      expect(await store.meta(kStudiedFlag) ?? '', isEmpty);
+      expect(await store.eventsOfKind(JpEventKind.studied), isEmpty);
+
+      // The pull brings the new account's seeds and completes (JpSync clears the marker).
       await store.appendSeeds([
-        SeedEvent(
-            itemId: catalog
-                .ofKind(ItemKind.word)
-                .firstWhere((w) => w.lesson == 4)
-                .id,
-            dueDay: day,
-            atUtc: nowUtc),
+        SeedEvent(itemId: lesson4.last.id, dueDay: day, atUtc: nowUtc),
       ]);
+      await store.putMeta(kSyncFirstPullPendingMetaKey, '0');
       await onLaunch(
           dayStart(day + 2).add(const Duration(hours: 8)), store, catalog);
       expect((await studiedLessons(store)).wordLessons, {4});
       expect(await store.meta(kStudiedFlag), isNotEmpty);
+    });
+
+    test(
+        'after the first pull of a switched account with nothing to rebuild, the '
+        'backfill writes the studied flag, so later SRS states never trigger it',
+        () async {
+      // Operator ruling 2026-12-02 (final), the other side: the retry ends at the first pull.
+      final store = JpStoreMemory();
+      await store.putMeta(kSeedFlag, nowUtc.toIso8601String());
+      await store.putMeta(kStudiedFlag, '');
+      // The first pull completed and brought no seed and no SRS state.
+      await store.putMeta(kSyncFirstPullPendingMetaKey, '0');
+      await onLaunch(
+          dayStart(day + 1).add(const Duration(hours: 8)), store, catalog);
+      expect(await store.meta(kStudiedFlag), isNotEmpty);
+      expect(await store.eventsOfKind(JpEventKind.studied), isEmpty);
+
+      // Later learning leaves an SRS state on a word lesson 5 item.
+      final word5 =
+          catalog.ofKind(ItemKind.word).firstWhere((w) => w.lesson == 5);
+      await store.putSrs(word5.id, _known);
+      await onLaunch(
+          dayStart(day + 2).add(const Duration(hours: 8)), store, catalog);
+      expect(await store.eventsOfKind(JpEventKind.studied), isEmpty);
+      expect((await studiedLessons(store)).wordLessons, isEmpty);
+    });
+
+    test(
+        'a store that never switched accounts and holds nothing to rebuild '
+        'writes the studied flag on its first launch', () async {
+      final store = JpStoreMemory();
+      await store.putMeta(kSeedFlag, nowUtc.toIso8601String());
+      await onLaunch(
+          dayStart(day + 1).add(const Duration(hours: 8)), store, catalog);
+      expect(await store.meta(kStudiedFlag), isNotEmpty);
+
+      final word5 =
+          catalog.ofKind(ItemKind.word).firstWhere((w) => w.lesson == 5);
+      await store.putSrs(word5.id, _known);
+      await onLaunch(
+          dayStart(day + 2).add(const Duration(hours: 8)), store, catalog);
+      expect(await store.eventsOfKind(JpEventKind.studied), isEmpty);
     });
 
     test('an older seed with a studied event already synced takes no backfill',

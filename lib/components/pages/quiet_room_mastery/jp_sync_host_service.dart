@@ -516,11 +516,14 @@ class JpSyncHost with WidgetsBindingObserver {
   /// replay flag is cleared, so the next sync pulls the whole record and replays only what it
   /// pulls. The studied flag is cleared too: the import drops the old record's studied
   /// events, and a new record from an older build (seeds, no studied event) needs the
-  /// backfill on its next launch (`backfillStudied`, studied.dart).
+  /// backfill on its next launch (`backfillStudied`, studied.dart). The first pull is marked
+  /// pending ([kSyncFirstPullPendingMetaKey]), so the backfill waits until the new account's
+  /// record has landed.
   Future<void> _empty(JpStore store) async {
     await store.importLog(const StudyLog(), await _loadLookup(), scheduler);
     await store.clearDays();
     await store.putMeta(kStudiedFlag, '');
+    await store.putMeta(kSyncFirstPullPendingMetaKey, '1');
     await store.putMeta(kSyncReplayPendingMetaKey, '0');
   }
 

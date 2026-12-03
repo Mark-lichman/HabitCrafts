@@ -75,6 +75,12 @@ const String kDeviceIdMetaKey = 'sync.deviceId';
 /// clears it).
 const String kSyncCursorMetaKey = 'sync.cursor';
 
+/// The store flag set to `1` while an account switch waits for the new account's first pull:
+/// the phone's switch that empties the record writes it (jp_sync_host_service.dart), and a sync
+/// that completes its pull sets it to `0` (jp_sync.dart). Until then the studied backfill
+/// waits (`backfillStudied`, studied.dart). Any other value reads as no pull pending.
+const String kSyncFirstPullPendingMetaKey = 'sync.firstPullPending';
+
 /// The event time of a note written before event ids, whose own time was never kept: the Unix
 /// epoch. A fixed time keeps a legacy note the same event on every device, and any later note
 /// change wins over it (PIN-12).
