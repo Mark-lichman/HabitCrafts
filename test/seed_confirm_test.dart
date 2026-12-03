@@ -4,7 +4,8 @@
 // Beside each section heading (Vocabulary lessons, Grammar lessons) a toggle reads Select all
 // unless every lesson of that section is ticked, then Clear all. Each toggle ticks or unticks
 // only its own section; the ticked count follows; Confirm with no lesson ticked stays allowed
-// and seeds no lesson item (the level-0 items every seed holds still come in, End state 7).
+// and seeds nothing, not even the foundation items (seed.dart). The last test pins the same
+// rule in the first-launch seed section of docs/japanese-lessons.md.
 
 import 'dart:convert';
 import 'dart:io';
@@ -186,5 +187,38 @@ void main() {
     expect(shown, isNot(contains('arrive later')));
     expect(shown, isNot(contains('a few new ones a day')));
     expect(shown, isNot(contains('start from the first lesson')));
+  });
+
+  test(
+      'docs/japanese-lessons.md teaches the same rule in its first-launch seed section: '
+      'an unticked lesson stays out, and Clear all seeds nothing', () {
+    // The seed section runs from its heading to the next heading of the same level. Line
+    // breaks are folded, so a rewrap of the prose does not move the assertions.
+    final doc = File('docs/japanese-lessons.md').readAsStringSync();
+    const heading = '### The first-launch seed';
+    final start = doc.indexOf(heading);
+    expect(start, isNonNegative, reason: 'the seed section heading');
+    final end = doc.indexOf('\n### ', start + heading.length);
+    expect(end, greaterThan(start),
+        reason: 'the heading after the seed section');
+    final section = doc.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
+
+    expect(
+        section,
+        contains(
+            'its items stay New and out of the daily lesson until the lesson '
+            'is ticked or a goal uses them'));
+    expect(section, contains('**Clear all seeds nothing.**'));
+    // The old rule: unticked items arriving on their own, and Clear all opening on a lesson.
+    for (final stale in [
+      'daily intake',
+      'through the intake',
+      'skip it for now',
+      'from the first lesson',
+      'opens on the first word lesson',
+      'kFoundationNewPerDay',
+    ]) {
+      expect(section, isNot(contains(stale)), reason: stale);
+    }
   });
 }
