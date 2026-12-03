@@ -54,6 +54,14 @@
 // different card; the rotation is by attempts so far, not away from the card just missed),
 // while the held card keeps the probe it was answered on. A due entry, in the session or in
 // Practice now, keeps the first needed mode.
+//
+// Teach cards and hear cards (plan 2026-11-30, Task 7, End state 8): a teach entry opens with
+// a teach card that shows the item on its own, plays it, has a Speak that never grades and
+// writes no attempt, then asks a pick of the same item; an entry with no teach mark asks its
+// pick at once; a re-ask after a wrong and an entry moved back after an unscored pick come
+// back with no second teach card. An entry naming hear asks a word's hear card, which shows
+// no Japanese text and writes a hear clear. `nextProbe` asks a format the entry names, and a
+// word's hear card (no mode) is needed once every mode has a clear.
 
 import 'dart:convert';
 import 'dart:io';
@@ -1905,11 +1913,28 @@ void main() {
       }
     });
 
-    test("once every mode has a clear, a word's scored probes take turns", () {
+    test(
+        "once every mode has a clear, a word's hear card is next "
+        '(plan 2026-11-30, Task 7)', () {
+      final modes = learning(word, [
+        clearOn(word, 'card', 1),
+        clearOn(word, 'spoken', 2),
+        clearOn(word, 'typed', 3),
+      ]);
+      for (var answered = 0; answered < 6; answered++) {
+        expect(nextProbe(word, modes, answered).id, kWordHearId,
+            reason: 'the hear card has no mode, so it needs its format');
+      }
+    });
+
+    test(
+        "once every mode and the hear format have a clear, a word's scored "
+        'probes take turns', () {
       final all = learning(word, [
         clearOn(word, 'card', 1),
         clearOn(word, 'spoken', 2),
         clearOn(word, 'typed', 3),
+        clearOn(word, kHearTemplate, 4),
       ]);
       final scored = word.scoredProbes.toList();
       for (var answered = 0; answered < scored.length * 2; answered++) {
@@ -2583,4 +2608,231 @@ void main() {
       expect(written.every((a) => a.source == Source.early), isTrue);
     });
   });
+
+  group('teach cards and hear cards (plan 2026-11-30, Task 7, End state 8)',
+      () {
+    final heard =
+        words.firstWhere((w) => w.probes.any((p) => p.id == kWordHearId));
+    ProbeDef probeOf(ItemDef item, String id) =>
+        item.probes.firstWhere((p) => p.id == id);
+    String meaningOf(ItemDef word) => probeOf(word, 'card').text;
+
+    QueueEntry newEntry(ItemDef item,
+            {bool teach = true,
+            List<AttemptFormat> formats = const [AttemptFormat.pick]}) =>
+        QueueEntry(
+            itemId: item.id,
+            kind: item.kind,
+            section: PlanSection.newItems,
+            costSeconds: 20,
+            wasDue: true,
+            teach: teach,
+            fresh: true,
+            formats: formats,
+            lesson: item.lesson);
+
+    SessionProbeBuilder realBuilder(SpeakLog speak) => standardProbeBuilder(
+        grammar: _read('assets/lessons/jp_grammar.json'),
+        pronunciation: FakePronunciation(),
+        speak: speak.call);
+
+    /// The fake probe, keeping every request it was asked to build.
+    SessionProbeBuilder recording(List<SessionProbeRequest> log) =>
+        (context, r) {
+          log.add(r);
+          return fakeProbe(context, r);
+        };
+
+    Future<Harness> pumpTaught(WidgetTester tester, DayPlan plan,
+        {SessionProbeBuilder? builder, SpeakLog? speak}) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final s = JpStoreMemory();
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SessionWidget(
+            plan: plan,
+            store: s,
+            clock: FixedClock(at(today)),
+            catalog: catalog,
+            probeBuilder: builder ?? fakeProbe,
+            speak: (speak ?? SpeakLog()).call,
+          ),
+        ),
+      ));
+      final h = Harness(tester, s);
+      await h.settle();
+      return h;
+    }
+
+    bool teaching() => find.byType(TeachCard).evaluate().isNotEmpty;
+
+    testWidgets(
+        'an item not on a studied lesson opens with a teach card that earns '
+        'nothing, then a pick of the same item', (tester) async {
+      final word = words[0];
+      final speak = SpeakLog();
+      final h = await pumpTaught(tester, planOf([newEntry(word)]),
+          builder: realBuilder(speak), speak: speak);
+      expect(h.shows('New · 1 of 1'), isTrue);
+      expect(teaching(), isTrue, reason: 'the teach card comes first');
+      expect(h.shows(word.title), isTrue, reason: 'the item');
+      expect(h.shows(meaningOf(word)), isTrue, reason: 'its meaning');
+      expect(find.text('Think of the word, then check'), findsNothing,
+          reason: 'the item appears on its own, with no question');
+
+      await h.tap(kTeachPlay);
+      expect(speak.said, [word.title], reason: 'the audio plays the item');
+      await h.tap(kTeachSpeak);
+      expect(h.shows(kTeachSpeakLine), isTrue);
+      expect(await h.store.attempts(), isEmpty, reason: 'Speak never grades');
+
+      await h.tap(kTeachContinue);
+      expect(teaching(), isFalse);
+      expect(await h.store.attempts(), isEmpty,
+          reason: 'the teach card writes no attempt');
+      expect(await h.store.mastery(word.id), isNull,
+          reason: 'the teach card earns nothing');
+
+      // Then a pick of the same item, on the same entry.
+      expect(h.shows('New · 1 of 1'), isTrue);
+      expect(h.shows('Think of the word, then check'), isTrue);
+      await h.tap('Show me');
+      await h.tap('Knew it');
+      final a = (await h.store.attempts()).single;
+      expect(a.itemId, word.id);
+      expect(a.template, 'card');
+      expect(a.format, AttemptFormat.pick);
+      expect(a.grade, Grade.clear);
+      expect(a.wasDue, isTrue);
+      expect((await h.store.mastery(word.id))!.credits, hasLength(1),
+          reason: 'the pick earns its credit; the teach card added none');
+    });
+
+    testWidgets(
+        'an item on a studied lesson opens with its pick, no teach card',
+        (tester) async {
+      final log = <SessionProbeRequest>[];
+      final h = await pumpTaught(
+          tester, planOf([newEntry(words[1], teach: false)]),
+          builder: recording(log));
+      expect(teaching(), isFalse);
+      expect(h.onScreen, words[1].id);
+      expect(log.last.formats, [AttemptFormat.pick],
+          reason: 'the session asks the format the entry names');
+    });
+
+    testWidgets('a re-ask after a wrong opens with no teach card',
+        (tester) async {
+      final h = await pumpTaught(
+          tester,
+          planOf([
+            newEntry(words[0]),
+            newEntry(words[1], teach: false),
+          ]));
+      expect(teaching(), isTrue);
+      await h.tap(kTeachContinue);
+      expect(h.onScreen, words[0].id);
+      await h.tap('answer wrong');
+      await h.tap('Next');
+      expect(teaching(), isFalse);
+      expect(h.onScreen, words[1].id);
+      await h.answer(Grade.clear);
+      expect(teaching(), isFalse, reason: 'the teach card opens an item once');
+      expect(h.onScreen, words[0].id, reason: 'the re-ask');
+      await h.answer(Grade.clear);
+      expect(h.shows('Done for today'), isTrue);
+    });
+
+    testWidgets('an unscored pick comes back with no second teach card',
+        (tester) async {
+      final h = await pumpTaught(
+          tester,
+          planOf([
+            newEntry(words[0]),
+            newEntry(words[1], teach: false),
+          ]));
+      await h.tap(kTeachContinue);
+      await h.answer(Grade.unscored);
+      expect(h.onScreen, words[1].id);
+      await h.answer(Grade.clear);
+      expect(teaching(), isFalse, reason: 'the item was taught this session');
+      expect(h.onScreen, words[0].id);
+      await h.answer(Grade.clear);
+      expect(h.shows('Done for today'), isTrue);
+    });
+
+    testWidgets(
+        'a hear card plays the word and shows no Japanese text, and a right '
+        'meaning writes a hear clear', (tester) async {
+      final speak = SpeakLog();
+      final hear = probeOf(heard, kWordHearId);
+      final h = await pumpTaught(
+          tester,
+          planOf([
+            QueueEntry(
+                itemId: heard.id,
+                kind: heard.kind,
+                section: PlanSection.keep,
+                costSeconds: 10,
+                wasDue: true,
+                check: true,
+                formats: const [AttemptFormat.hear],
+                lesson: heard.lesson),
+          ]),
+          builder: realBuilder(speak),
+          speak: speak);
+      expect(find.byType(HearProbe), findsOneWidget,
+          reason: 'the entry names hear, so the session asks a hear card');
+      expect(japaneseIn(find.byType(HearProbe)), isEmpty);
+      await h.tap(kHearPlay);
+      expect(speak.said, [heard.title]);
+      await h.tap(hear.answer);
+      final a = (await h.store.attempts()).single;
+      expect(a.probeId, kWordHearId);
+      expect(a.template, kHearTemplate);
+      expect(a.format, AttemptFormat.hear);
+      expect(a.grade, Grade.clear);
+    });
+
+    test('nextProbe asks a format the entry names, else its own pick', () {
+      final initial = MasteryState.initial(heard.id);
+      expect(
+          nextProbe(heard, initial, 0, formats: const [AttemptFormat.hear]).id,
+          kWordHearId);
+      expect(
+          nextProbe(heard, initial, 0, formats: const [AttemptFormat.write])
+              .template,
+          'typed');
+      expect(
+          nextProbe(heard, initial, 0, formats: const [AttemptFormat.pick]).id,
+          'card');
+      final particle = catalog.ofKind(ItemKind.particle).first;
+      expect(
+          nextProbe(particle, MasteryState.initial(particle.id), 0,
+              formats: const [AttemptFormat.hear]).id,
+          nextProbe(particle, MasteryState.initial(particle.id), 0).id,
+          reason: 'a format the item lacks leaves the pick to the session');
+    });
+  });
 }
+
+/// A speak seam that keeps what it was asked to say.
+class SpeakLog {
+  final List<String> said = [];
+  Future<String?> call(String text) async {
+    said.add(text);
+    return null;
+  }
+}
+
+/// Every text under [root] that holds Japanese.
+List<String> japaneseIn(Finder root) => [
+      for (final e in find
+          .descendant(of: root, matching: find.byType(RichText))
+          .evaluate())
+        if ((e.widget as RichText).text.toPlainText() case final s
+            when kJapaneseText.hasMatch(s))
+          s
+    ];

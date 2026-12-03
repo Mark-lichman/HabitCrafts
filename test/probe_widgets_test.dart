@@ -27,6 +27,13 @@
 // answer, is scored through the same fake against its hiragana with the same grades, never
 // writes on the Say-it track, and names what to say for each kind; a particle's choose card
 // grades its one right option clear and the others wrong.
+//
+// Teach cards and hear cards (plan 2026-11-30, Task 7, End state 8): a word's teach card shows
+// the item, its picture and meaning, plays it, and its Speak hands on nothing; a pattern's
+// shows its grammar point and one example sentence; every shipped item has a teach card. A
+// hear card plays the word's hiragana and shows no Japanese text before or after the answer;
+// the right meaning is clear on the hear template and a wrong one is wrong; every shipped
+// word has a hear card with 3 different English meanings.
 
 import 'dart:convert';
 import 'dart:io';
@@ -1940,4 +1947,228 @@ void main() {
       }
     });
   });
+
+  group('teach card (plan 2026-11-30, Task 7, End state 8)', () {
+    final grammarDoc = _read('assets/lessons/jp_grammar.json');
+    final word = _catalog.ofKind(ItemKind.word).first;
+    final point = _catalog.byId('mari.L26.1')!;
+
+    Future<({_SpeakLog speak, List<int> done})> pumpTeach(
+        WidgetTester tester, ItemDef item) async {
+      final speak = _SpeakLog();
+      final done = <int>[];
+      await _pump(
+          tester,
+          TeachCard(
+              item: item,
+              content: teachContentOf(item, grammarDoc),
+              speak: speak.call,
+              onDone: () => done.add(1)));
+      return (speak: speak, done: done);
+    }
+
+    testWidgets(
+        "a word's teach card shows the item, its picture and meaning, plays it, "
+        'and Speak never grades', (tester) async {
+      final r = await pumpTeach(tester, word);
+      final meaning = word.probes.firstWhere((p) => p.template == 'card').text;
+      expect(find.text(kTeachLabel), findsOneWidget);
+      expect(find.text(word.title), findsOneWidget);
+      expect(find.text(meaning), findsOneWidget);
+      final image = tester.widget<Image>(find.byType(Image));
+      expect((image.image as AssetImage).assetName, wordImageAsset(word.id));
+      expect(find.text('Check'), findsNothing, reason: 'no question');
+
+      await _tap(tester, kTeachPlay);
+      expect(r.speak.said, [word.title]);
+      await _tap(tester, kTeachSpeak);
+      expect(find.text(kTeachSpeakLine), findsOneWidget);
+      expect(r.done, isEmpty, reason: 'Speak hands on nothing');
+
+      await _tap(tester, kTeachContinue);
+      await tester.tap(find.text(kTeachContinue));
+      await tester.pump();
+      expect(r.done, [1], reason: 'Continue hands on once');
+    });
+
+    testWidgets(
+        "a pattern's teach card shows its grammar point and one example "
+        'sentence, and plays the sentence', (tester) async {
+      final r = await pumpTeach(tester, point);
+      expect(find.text(point.title), findsOneWidget);
+      expect(find.text('Explain a reason or circumstance'), findsOneWidget,
+          reason: 'what the pattern is for');
+      expect(find.text('ふつうForm + んです'), findsOneWidget,
+          reason: 'the grammar point: its form');
+      expect(find.textContaining('Adding んです to a plain form'), findsOneWidget,
+          reason: 'the grammar point: what it means');
+      expect(find.text('あたまが いたいんです。'), findsOneWidget);
+      expect(find.text('I have a headache, you see.'), findsOneWidget);
+      expect(find.text('でんしゃが おくれたんです。'), findsNothing,
+          reason: 'one example sentence');
+      await _tap(tester, kTeachPlay);
+      expect(r.speak.said, ['あたまが いたいんです。']);
+    });
+
+    test('every shipped item has a teach card with a title and audio', () {
+      for (final item in _catalog.items) {
+        final c = teachContentOf(item, grammarDoc);
+        expect(c.title, isNotEmpty, reason: item.id);
+        expect(c.audio, isNotEmpty, reason: item.id);
+        if (item.kind == ItemKind.word) {
+          expect(c.meaning, isNotNull, reason: item.id);
+          if (c.exampleJp != null) {
+            expect(c.exampleJp, contains(item.title),
+                reason: '${item.id}: the example holds the word');
+          }
+        }
+        if (item.kind == ItemKind.grammar) {
+          expect(c.grammarExplain, isNotNull, reason: item.id);
+          expect(c.exampleJp, isNotNull, reason: item.id);
+        }
+      }
+    });
+
+    test('with no lesson data, a teach card still has the item and its audio',
+        () {
+      final c = teachContentOf(word, const {});
+      expect(c.title, word.title);
+      expect(c.audio, word.title);
+      expect(c.exampleJp, isNull);
+    });
+  });
+
+  group('hear card (plan 2026-11-30, Task 7, End state 8)', () {
+    final word =
+        _catalog.ofKind(ItemKind.word).firstWhere((w) => w.formats.contains(
+              AttemptFormat.hear,
+            ));
+    final hear = word.probes.firstWhere((p) => p.id == kWordHearId);
+
+    Future<(Answers, _SpeakLog)> pumpHear(WidgetTester tester) async {
+      final answers = Answers();
+      final speak = _SpeakLog();
+      await _pump(
+          tester,
+          HearProbe(
+              item: word,
+              probe: hear,
+              state: MasteryState.initial(word.id),
+              speak: speak.call,
+              onAnswer: answers.call));
+      return (answers, speak);
+    }
+
+    testWidgets('plays the word and shows no Japanese text before the answer',
+        (tester) async {
+      final (_, speak) = await pumpHear(tester);
+      expect(find.text(kHearLabel), findsOneWidget);
+      expect(_japanese(find.byType(HearProbe)), isEmpty);
+      await _tap(tester, kHearPlay);
+      expect(speak.said, [word.title], reason: 'Play says the hiragana');
+      expect(_japanese(find.byType(HearProbe)), isEmpty);
+    });
+
+    testWidgets('the right meaning is clear, on the hear template',
+        (tester) async {
+      final (answers, _) = await pumpHear(tester);
+      await _tap(tester, hear.answer);
+      _expectDraft(answers.single,
+          itemId: word.id,
+          probeId: kWordHearId,
+          template: kHearTemplate,
+          grade: Grade.clear,
+          selfGraded: false);
+      expect(_japanese(find.byType(HearProbe)), isEmpty);
+    });
+
+    testWidgets(
+        'a wrong meaning is wrong, locks the options and shows the right '
+        'meaning in English only', (tester) async {
+      final (answers, _) = await pumpHear(tester);
+      final wrong = hear.options.firstWhere((o) => o != hear.answer);
+      await _tap(tester, wrong);
+      _expectDraft(answers.single,
+          itemId: word.id,
+          probeId: kWordHearId,
+          template: kHearTemplate,
+          grade: Grade.wrong);
+      expect(find.text('Your answer: $wrong'), findsOneWidget);
+      expect(find.text('It means: ${hear.answer}'), findsOneWidget);
+      expect(_japanese(find.byType(HearProbe)), isEmpty,
+          reason: 'not even after the answer');
+      await tester.tap(find.text(hear.answer));
+      await tester.pump();
+      expect(answers.list, hasLength(1), reason: 'one answer per probe');
+    });
+
+    testWidgets('the Japanese check sees Japanese where a card shows it',
+        (tester) async {
+      // A control for `_japanese`: the teach card of the same word shows its hiragana.
+      await _pump(
+          tester,
+          TeachCard(
+              item: word,
+              content: teachContentOf(word, const {}),
+              speak: _SpeakLog().call,
+              onDone: () {}));
+      expect(_japanese(find.byType(TeachCard)), contains(word.title));
+    });
+
+    test(
+        "every shipped word's hear card plays its hiragana and offers its "
+        'meaning among 3 different English meanings', () {
+      final all = _catalog.ofKind(ItemKind.word);
+      final heard = [
+        for (final w in all)
+          if (w.probes.any((p) => p.id == kWordHearId)) w
+      ];
+      expect(heard, hasLength(all.length), reason: 'every word has one');
+      for (final w in heard) {
+        final p = w.probes.firstWhere((p) => p.id == kWordHearId);
+        expect(p.template, kHearTemplate);
+        expect(p.format, AttemptFormat.hear);
+        expect(p.scored, isTrue);
+        expect(p.text, w.title, reason: '${w.id}: Play says the hiragana');
+        expect(p.answer,
+            w.probes.firstWhere((x) => x.template == 'card').text.trim());
+        expect(p.options, hasLength(kHearOptions), reason: w.id);
+        expect(p.options.toSet(), hasLength(kHearOptions), reason: w.id);
+        expect(p.options.where((o) => o == p.answer), hasLength(1));
+        for (final o in p.options) {
+          expect(kJapaneseText.hasMatch(o), isFalse, reason: '${w.id}: $o');
+        }
+        expect(w.formats, contains(AttemptFormat.hear));
+      }
+    });
+
+    test('wordHearOptions skips a repeat and a Japanese meaning', () {
+      expect(wordHearOptions(0, ['dog', 'Dog', 'いぬ', 'cat', 'bird']),
+          ['dog', 'cat', 'bird']);
+      expect(
+          wordHearOptions(1, ['dog', 'cat', 'bird']), ['bird', 'cat', 'dog']);
+      expect(wordHearOptions(0, ['dog', 'dog', 'cat']), isNull,
+          reason: 'too few different meanings');
+      expect(wordHearOptions(0, ['いぬ', 'cat', 'bird']), isNull);
+    });
+  });
 }
+
+/// A speak seam that keeps what it was asked to say.
+class _SpeakLog {
+  final List<String> said = [];
+  Future<String?> call(String text) async {
+    said.add(text);
+    return null;
+  }
+}
+
+/// Every text under [root] that holds Japanese.
+List<String> _japanese(Finder root) => [
+      for (final e in find
+          .descendant(of: root, matching: find.byType(RichText))
+          .evaluate())
+        if ((e.widget as RichText).text.toPlainText() case final s
+            when kJapaneseText.hasMatch(s))
+          s
+    ];

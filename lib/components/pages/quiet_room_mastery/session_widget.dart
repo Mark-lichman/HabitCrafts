@@ -32,6 +32,15 @@
 // Opening a lesson writes no attempt. With no router and no injected opener the card shows
 // no link. [PracticeSessionWidget] (item_detail_widget.dart) follows the same rule.
 //
+// Teach cards and hear cards (plan 2026-11-30, Task 7): a New entry marked `teach` (an item
+// not on a studied lesson) opens with its teach card ([standardTeachBuilder], `TeachCard` in
+// probe_widgets.dart), the item on its own with no question. The card writes nothing, so it
+// earns nothing and is never a miss; its Continue asks the same entry's pick. An item is
+// taught once a session: a re-ask, or the entry moved back after an unscored pick, asks with
+// no teach card. Every card asks the formats its entry names ([SessionProbeRequest.formats],
+// [nextProbe]): a New pick, a surprise check's format, extra practice's formats not earned
+// today. A word's hear card ([HearProbe]) plays the word and shows no Japanese text.
+//
 // Discuss with Mari (plan 2026-11-06, Task 4, PIN-6): every card, asked or held, carries a
 // quiet [DiscussToggle] (discuss_list_widget.dart) that sets or clears the item's Discuss
 // mark. A mark is no answer: it writes no attempt and leaves the card's grade as it was.
@@ -165,6 +174,7 @@ class SessionProbeRequest {
     required this.answered,
     required this.onAnswer,
     this.rotate = false,
+    this.formats = const [],
   });
 
   final ItemDef item;
@@ -180,12 +190,42 @@ class SessionProbeRequest {
   /// after a wrong. A due review leaves it false.
   final bool rotate;
 
+  /// The formats the entry names (`QueueEntry.formats`, plan 2026-11-30, Task 7): a New pick,
+  /// a surprise check's format, or extra practice's formats not earned today. Empty asks any.
+  final List<AttemptFormat> formats;
+
   final ProbeAnswered onAnswer;
 }
 
 /// Builds the probe for one entry. The session keys the result per presentation.
 typedef SessionProbeBuilder = Widget Function(
     BuildContext context, SessionProbeRequest request);
+
+/// What the teach card of one entry needs (plan 2026-11-30, Task 7).
+class SessionTeachRequest {
+  const SessionTeachRequest({required this.item, required this.onDone});
+
+  final ItemDef item;
+
+  /// Ends the teach card; the session then asks the entry's pick. The card writes nothing.
+  final VoidCallback onDone;
+}
+
+/// Builds the teach card of one entry. The session keys the result per presentation.
+typedef SessionTeachBuilder = Widget Function(
+    BuildContext context, SessionTeachRequest request);
+
+/// The app's teach cards: a [TeachCard] over [teachContentOf] the decoded `jp_grammar.json`
+/// [grammar], whose Play says through [speak] (null uses `SpeechService.instance.speak`).
+SessionTeachBuilder standardTeachBuilder({
+  Map<String, dynamic> grammar = const {},
+  SpeakText? speak,
+}) =>
+    (context, r) => TeachCard(
+        item: r.item,
+        content: teachContentOf(r.item, grammar),
+        speak: speak,
+        onDone: r.onDone);
 
 /// Opens the lesson of [item] from a card (plan 2026-11-06, Task 2) and completes on Back.
 typedef LessonOpener = Future<void> Function(
@@ -220,21 +260,36 @@ const int kMoveOnClearDays = 2;
 /// sentence (`transferKeyOf`) has no clear yet; else the ones whose sentence has clears on
 /// fewer than [kMoveOnClearDays] days, in turn by [answered]; else all of them in turn. A kind
 /// with no transfer clause takes the first probe of the needed mode, else the scored probes in
-/// turn. A probe whose template has no mode is left to the turns. Throws a [StateError] for an
-/// item with no scored probe, which a host never asks.
+/// turn. A probe whose template has no mode (a word's hear card, plan 2026-11-30, Task 7)
+/// needs its format instead: it is needed while its format has no counting clear, so the hear
+/// card shows before the turns too. Throws a [StateError] for an item with no scored probe,
+/// which a host never asks.
+///
+/// With [formats] (the entry's, plan 2026-11-30, Task 7), all of the above runs over the
+/// scored probes in those formats only: a New entry's pick, a surprise check's format, or
+/// extra practice's formats not earned today. When the item has no probe in them, the pick
+/// runs over all its scored probes.
 ProbeDef nextProbe(ItemDef item, MasteryState state, int answered,
-    {bool rotate = false}) {
-  final probes = item.scoredProbes.toList();
-  if (probes.isEmpty) {
+    {bool rotate = false, List<AttemptFormat> formats = const []}) {
+  final all = item.scoredProbes.toList();
+  if (all.isEmpty) {
     throw StateError('${item.id} has no scored probe to ask');
   }
+  final named = [
+    for (final p in all)
+      if (formats.contains(p.format)) p
+  ];
+  final probes = named.isEmpty ? all : named;
   if (rotate) return probes[answered % probes.length];
   final cleared = {for (final c in state.clears) modeOfTemplate(c.template)};
-  ProbeMode? needed;
+  final credited = {for (final c in state.clears) c.format};
+  // What a probe needs: its mode, or for a probe with no mode (the hear card) its format.
+  Object? needOf(ProbeDef p) => modeOfTemplate(p.template) ?? p.format;
+  Object? needed;
   for (final p in probes) {
-    final mode = modeOfTemplate(p.template);
-    if (mode != null && !cleared.contains(mode)) {
-      needed = mode;
+    final need = needOf(p);
+    if (need != null && !cleared.contains(need) && !credited.contains(need)) {
+      needed = need;
       break;
     }
   }
@@ -242,7 +297,7 @@ ProbeDef nextProbe(ItemDef item, MasteryState state, int answered,
       ? probes
       : [
           for (final p in probes)
-            if (modeOfTemplate(p.template) == needed) p
+            if (needOf(p) == needed) p
         ];
   if (transferProbesNeeded(item) == 0) {
     return needed == null ? probes[answered % probes.length] : pool.first;
@@ -266,10 +321,13 @@ ProbeDef nextProbe(ItemDef item, MasteryState state, int answered,
 /// say card ([SayCardProbe]) for any kind's `sayCard` probe. [grammar] is the decoded
 /// `jp_grammar.json`, for a grammar item's options, accepted forms, hint and English, and a
 /// particle's meaning, accepted forms and English. [pronunciation] scores every counting
-/// spoken answer by sound (Azure, PIN-2); the host owns it and disposes it.
+/// spoken answer by sound (Azure, PIN-2); the host owns it and disposes it. A word's hear
+/// card ([HearProbe], plan 2026-11-30, Task 7) plays through [speak]; null uses
+/// `SpeechService.instance.speak`.
 SessionProbeBuilder standardProbeBuilder({
   required Map<String, dynamic> grammar,
   required PronunciationService pronunciation,
+  SpeakText? speak,
 }) {
   final practice = <String, List<Map<String, dynamic>>>{};
   for (final lesson in (grammar['grammar'] as List? ?? const [])) {
@@ -325,7 +383,16 @@ SessionProbeBuilder standardProbeBuilder({
 
   return (context, r) {
     final item = r.item;
-    final probe = nextProbe(item, r.state, r.answered, rotate: r.rotate);
+    final probe = nextProbe(item, r.state, r.answered,
+        rotate: r.rotate, formats: r.formats);
+    if (probe.template == kHearTemplate) {
+      return HearProbe(
+          item: item,
+          probe: probe,
+          state: r.state,
+          speak: speak,
+          onAnswer: r.onAnswer);
+    }
     if (probe.template == kSayCardTemplate) {
       return SayCardProbe(
           item: item,
@@ -410,7 +477,8 @@ SessionProbeBuilder standardProbeBuilder({
 enum SessionEnd { finished, stopped, ceiling }
 
 /// `held`: a wrong whose answer was not on screen; the probe stays, showing it, under Next.
-enum _Phase { loading, asking, saving, verdict, held, softStop, end }
+/// `teach`: the teach card before a New entry's pick (plan 2026-11-30, Task 7).
+enum _Phase { loading, teach, asking, saving, verdict, held, softStop, end }
 
 /// The Review session over one day's [plan].
 class SessionWidget extends StatefulWidget {
@@ -427,6 +495,8 @@ class SessionWidget extends StatefulWidget {
     this.onClose,
     this.openLesson,
     this.pronunciation,
+    this.teachBuilder,
+    this.speak,
   });
 
   final DayPlan plan;
@@ -458,6 +528,15 @@ class SessionWidget extends StatefulWidget {
   /// builder, and the session disposes it.
   final PronunciationService? pronunciation;
 
+  /// Builds the teach card of a `teach` entry (plan 2026-11-30, Task 7). Null uses
+  /// [standardTeachBuilder], over the shipped grammar when the session loads its own probe
+  /// builder.
+  final SessionTeachBuilder? teachBuilder;
+
+  /// Says the teach card's audio and the session's own hear cards; null uses
+  /// `SpeechService.instance.speak`.
+  final SpeakText? speak;
+
   @override
   State<SessionWidget> createState() => _SessionWidgetState();
 }
@@ -467,6 +546,11 @@ class _SessionWidgetState extends State<SessionWidget> {
   late int _index;
   late final String _sessionId;
   SessionProbeBuilder? _builder;
+  SessionTeachBuilder? _teachBuilder;
+
+  /// The items whose teach card this session showed: a teach card opens an item once, so an
+  /// entry moved back after an unscored pick asks its pick again with no second teach card.
+  final Set<String> _taught = {};
 
   /// The service this session built for itself, disposed with it; null when injected.
   PronunciationService? _ownPronunciation;
@@ -492,6 +576,10 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// The rotate marker of the card on screen (plan 2026-11-06, ASK-5): a re-ask after a
   /// wrong. Set in `_next` with `_answered`, so a held card keeps the marker it was asked with.
   bool _rotate = false;
+
+  /// The formats of the card on screen (`QueueEntry.formats`, plan 2026-11-30, Task 7). Set
+  /// in `_next` beside `_rotate`, so a held card is rebuilt on the probe it was asked with.
+  List<AttemptFormat> _formats = const [];
   int _presentation = 0;
   DateTime? _shownAt;
 
@@ -555,7 +643,10 @@ class _SessionWidgetState extends State<SessionWidget> {
         standardProbeBuilder(
             grammar: grammar!,
             pronunciation: widget.pronunciation ??
-                (_ownPronunciation = PronunciationService.counting()));
+                (_ownPronunciation = PronunciationService.counting()),
+            speak: widget.speak);
+    _teachBuilder = widget.teachBuilder ??
+        standardTeachBuilder(grammar: grammar ?? const {}, speak: widget.speak);
     await _loadDayTally();
     if (!mounted) return;
     await _next();
@@ -665,13 +756,29 @@ class _SessionWidgetState extends State<SessionWidget> {
         await widget.store.mastery(item.id) ?? MasteryState.initial(item.id);
     final answered = (await widget.store.attempts(itemId: item.id)).length;
     if (!mounted) return;
+    // A teach entry opens with its teach card, once per item in a session; a re-ask never
+    // carries the mark (`DayPlan.afterWrong`).
+    final teach = _entry.teach && !_entry.reask && !_taught.contains(item.id);
     setState(() {
       _state = state;
       _answered = answered;
       _rotate = _entry.reask;
+      _formats = _entry.formats;
       _presentation++;
       _shownAt = widget.clock.now();
       _grade = null;
+      _phase = teach ? _Phase.teach : _Phase.asking;
+    });
+  }
+
+  /// Ends the teach card and asks the entry's pick, as a fresh presentation timed from now.
+  /// Writes nothing: the teach card earns nothing (plan 2026-11-30, Task 7).
+  void _endTeach() {
+    if (_phase != _Phase.teach) return;
+    setState(() {
+      _taught.add(_entry.itemId);
+      _presentation++;
+      _shownAt = widget.clock.now();
       _phase = _Phase.asking;
     });
   }
@@ -894,6 +1001,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     final Widget body = switch (_phase) {
       _Phase.loading =>
         const Center(child: CircularProgressIndicator.adaptive()),
+      _Phase.teach => _teaching(context, t),
       _Phase.asking || _Phase.saving => _asking(context, t),
       _Phase.held => _asking(context, t, held: true),
       _Phase.verdict => _verdictCard(t),
@@ -902,7 +1010,9 @@ class _SessionWidgetState extends State<SessionWidget> {
     };
     // A question sits at the top, under the back arrow, so it and its answer field stay
     // in reach when the keyboard opens (#138). The cards between questions stay centered.
-    final asking = _phase == _Phase.asking ||
+    // The teach card sits there too: the pick that follows takes its place.
+    final asking = _phase == _Phase.teach ||
+        _phase == _Phase.asking ||
         _phase == _Phase.saving ||
         _phase == _Phase.held;
     return ColoredBox(
@@ -920,6 +1030,26 @@ class _SessionWidgetState extends State<SessionWidget> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The entry's teach card under its section line, on its own: no lesson link, no Discuss
+  /// mark, no answer.
+  Widget _teaching(BuildContext context, QuietRoomTokens t) {
+    final item = widget.catalog.byId(_entry.itemId)!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(sectionPosition(_plan, _index),
+            style: qrText(t,
+                size: 13, weight: FontWeight.w600, color: t.inkMuted)),
+        const SizedBox(height: QuietRoomMetrics.space8),
+        KeyedSubtree(
+          key: ValueKey('session-teach-$_presentation'),
+          child: _teachBuilder!(
+              context, SessionTeachRequest(item: item, onDone: _endTeach)),
+        ),
+      ],
     );
   }
 
@@ -947,6 +1077,7 @@ class _SessionWidgetState extends State<SessionWidget> {
               state: _state ?? MasteryState.initial(item.id),
               answered: _answered,
               rotate: _rotate,
+              formats: _formats,
               onAnswer: _onAnswer,
             ),
           ),

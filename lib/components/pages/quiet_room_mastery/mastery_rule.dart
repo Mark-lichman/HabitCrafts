@@ -34,8 +34,14 @@ import 'attempt.dart';
 
 /// The rule the cached mastery states were built under. A store whose cache names another
 /// rebuilds from the log on first open (`JpStore.rebuildForMasteryRule`). Change it whenever
-/// the fold changes what it derives.
-const String kMasteryRuleVersion = 'learning-mastery-1';
+/// the fold changes what it derives, and whenever an item gains or loses a format
+/// ([ItemDefLike.formats]): the fold reads the formats, so the same log then folds to another
+/// state.
+///
+/// `learning-mastery-2`: a word gains a hear format (item_catalog.dart, wordHearOptions)
+/// (plan 2026-11-30, Task 7), so a word
+/// cached as Waiting or Mastered without its hear credits rebuilds as Learning.
+const String kMasteryRuleVersion = 'learning-mastery-2';
 
 /// The 3 surprise checks that make an item Mastered.
 const int kChecksToMaster = 3;

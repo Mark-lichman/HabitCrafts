@@ -186,7 +186,7 @@ void main() {
     }
     final word = catalog.ofKind(ItemKind.word).first;
     expect(word.probes.map((p) => p.template).toList(),
-        ['card', 'spoken', 'typed', kSayCardTemplate]);
+        ['card', 'spoken', 'typed', kSayCardTemplate, kHearTemplate]);
     expect(word.hasProductionProbe, isTrue);
     expect(
         word.probes.firstWhere((p) => p.template == 'card').selfGraded, isTrue);
@@ -462,9 +462,17 @@ void main() {
         expect(modeOfTemplate(e.key), e.value, reason: e.key);
       }
       // Every scored probe the catalog builds lands in a mode, so the session's pick never
-      // leaves a counting card to the rotation fallback (D19).
+      // leaves a counting card to the rotation fallback (D19). The one exception is a word's
+      // hear card (plan 2026-11-30, Task 7): it has no mode, and the pick needs its format
+      // instead (`nextProbe`, tested in session_widget_test.dart), so it needs a format.
       for (final item in catalog.items) {
         for (final p in item.scoredProbes) {
+          if (p.template == kHearTemplate) {
+            expect(modeOfTemplate(p.template), isNull);
+            expect(p.format, AttemptFormat.hear,
+                reason: '${item.id} ${p.id} needs its format');
+            continue;
+          }
           expect(modeOfTemplate(p.template), isNotNull,
               reason: '${item.id} ${p.id} (${p.template}) has no mode');
         }
