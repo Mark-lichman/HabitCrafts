@@ -9,8 +9,9 @@
 //      No cursor (none yet, or cleared by an import) pulls every event;
 //   3. replay: when an attempt or a seed was pushed or newly pulled, the store rebuilds the schedule
 //      and mastery from the merged log, in the canonical order (event time, then event id), so
-//      every device lands on the same states. Notes, Discuss marks, say-it scores and the last
-//      lesson are side events: the store resolves them by the latest event time on append;
+//      every device lands on the same states. Notes, Discuss marks, say-it scores, the last
+//      lesson and each studied lesson are side events: the store resolves them by the latest
+//      event time on append;
 //   4. the sync cursor moves to the last pulled server time, after the replay, and an account
 //      switch's pending first pull is marked done ([kSyncFirstPullPendingMetaKey]);
 //   5. the day plan: for today and the store's latest day, the first plan to reach the server

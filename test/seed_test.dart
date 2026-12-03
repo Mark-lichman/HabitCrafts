@@ -613,7 +613,7 @@ void main() {
 
     test(
         'a launch after an account switch and before the first pull leaves the '
-        'studied flag unset, so the launch after the pull backfills', () async {
+        'studied flag empty, so the launch after the pull backfills', () async {
       // Operator ruling 2026-12-02 (final): the backfill retries until the account's first
       // pull completes.
       final store = JpStoreMemory();

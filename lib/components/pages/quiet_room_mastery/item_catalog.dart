@@ -285,9 +285,8 @@ class ItemDef implements ItemDefLike {
   final int prereqLevel;
 
   /// A level-0 item that every learner gets, whatever lessons they tick, once any lesson is
-  /// ticked (seed.dart): everything at level 0
-  /// except a particle a Mari lesson teaches, which follows that lesson (operator ruling,
-  /// 2026-11-05).
+  /// ticked (seed.dart): everything at level 0 except a particle a Mari lesson teaches, which
+  /// follows that lesson (operator ruling, 2026-11-05).
   bool get isFoundation =>
       prereqLevel == 0 && !(kind == ItemKind.particle && lesson != null);
 

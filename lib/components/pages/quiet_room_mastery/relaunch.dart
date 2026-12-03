@@ -25,7 +25,8 @@
 // `DayRecord`: no attempt, no `SrsState`, no `MasteryState`, however long the break. A return
 // changes what the plan shows first, never an item's schedule or mastery (PIN-9).
 //
-// One more write, once per store (plan 2026-11-30, Task 5, D10): a store an older build seeded
+// One more write, once per record, again after an account switch empties it and the new
+// account's first pull lands (plan 2026-11-30, Task 5, D10): a store an older build seeded
 // kept no record of its studied lessons, so its first launch on this build writes `studied`
 // events for the lessons its seeded items and its items with an SRS state belong to
 // (`backfillStudied`, studied.dart). A store that already holds a `studied` event, or was
@@ -89,7 +90,8 @@ class Launch {
 }
 
 /// Decides what the app opens on at [now] (see the file comment). Writes today's `DayRecord`,
-/// and only when it builds today's plan, plus the one-time studied backfill of an older seed.
+/// and only when it builds today's plan, plus the studied backfill of an older seed or a
+/// switched account.
 Future<Launch> onLaunch(
   DateTime now,
   JpStore store,

@@ -27,7 +27,8 @@
 // (`replayLog`), whatever order the rows were appended in. A note, a Discuss
 // mark, a say-it score, the last lesson and a studied lesson are side events: each change is a
 // timestamped `JpEvent`, and the note, the mark, the last lesson shown and each lesson's studied
-// state are the latest event by event time (last write wins, PIN-12, PIN-16). A local change always lands after the subject's latest
+// state are the latest event by event time (last write wins, PIN-12, PIN-16).
+// A local change always lands after the subject's latest
 // event, so a clock behind an earlier event never hides the change just made. Every event starts
 // unpushed; `unpushedEvents`, `markPushed` and `appendRemoteEvents` are the sync seam. A remote
 // event is appended once, by id; the caller rebuilds after appending attempts or seeds. Day

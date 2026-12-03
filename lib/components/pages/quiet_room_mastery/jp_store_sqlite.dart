@@ -15,8 +15,9 @@
 //             and time that built the plan
 //   meta      store-level flags, such as the one-time v2 migration and the device id
 //   discuss   per item: the Discuss mark (PIN-6), its optional note and when it was set
-//   events    the side events (jp_event.dart): note, Discuss, say-it score and last-lesson
-//             changes, each with its event time in microseconds, its subject and a pushed flag
+//   events    the side events (jp_event.dart): note, Discuss, say-it score, last-lesson
+//             and studied-lesson changes, and any kind a later build writes, each with its
+//             event time in microseconds, its subject and a pushed flag
 // Indexes on `srs.dueDay`, `attempts.itemId`, `events (kind, subject)`, and unique ones on
 // `attempts.eventId` and `seeds.eventId`. `attempts`, `seeds` and `events` are the record;
 // `items.note` and `discuss` are the latest side event per item; `srs`, `mastery` and
