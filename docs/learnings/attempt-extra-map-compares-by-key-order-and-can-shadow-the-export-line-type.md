@@ -1,7 +1,8 @@
 ---
 name: attempt-extra-map-compares-by-key-order-and-can-shadow-the-export-line-type
-description: Two small hazards in Attempt.extra were left unfixed at land, key-order equality and a type field
+description: Attempt.extra still compares by key order, and its export type clash was fixed in Phase 1
 metadata:
+  promoted: dev/2026-11-30-learning-mastery@phase-0
   type: project
   keywords: [Attempt.extra, Attempt equality, jsonEncode key order, sameContent, _canonical, encodeStudyExport, type field, export line type, hashCode, fixed length equality list]
   provenance: code-verified
@@ -35,10 +36,11 @@ Audit finding resolved in a fix round before land, recorded as pattern, not live
 Rule: an equality test must build both sides from one base and change only the field under test, and assert both `a != b` and `b != a`.
 
 Grounding: read at the refinery worktree rung, HEAD equal to the landed tip `65daea5f367da1682ecd3d5c874b821967413eb6`.
-Item 2 was read again at the Phase 1 integrated tip `de0a86a803a04fa2df5e12bbedb66f8f3c87f9e0`.
+Item 2 was read again at the Phase 1 integrated tip `d6c15bb2b68d0c675096d830d493d2bfc3a0c456` (refinery worktree rung, HEAD equal to that tip).
 Verify before acting: Grep `jsonEncode(extra)` in `lib/components/pages/quiet_room_mastery/attempt.dart` and `..['type'] = 'attempt'` in `lib/components/pages/quiet_room_mastery/study_export.dart`.
 A hit on the first grep means the key order hazard is still open. A hit on the second grep means the export line type fix is still in place.
-`test/study_export_test.dart` runs the second grep from this line, so a moved export literal fails the suite.
-The first grep is not pinned, so a fix of the key order hazard may remove it.
+Correction at Phase 1 seed-14: `test/study_export_test.dart` runs only the second grep, on `study_export.dart`. A moved export literal fails the suite.
+The first grep is not pinned, because a later fix may remove the key order hazard. A moved `jsonEncode(extra)` literal in `attempt.dart` does not fail any test.
+An earlier version of this line said the test runs both greps. That was wrong after seed-14.
 
 Related: [[attempt-round-trip-drops-unknown-body-fields-of-a-known-kind]].
