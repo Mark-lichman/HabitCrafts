@@ -130,6 +130,11 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> itemIds) {
 /// real studied change made since, on any device, stays newer and wins (last write wins).
 /// [kStudiedFlag] still records [nowUtc].
 ///
+/// After an account switch ([kStudiedFlag] is empty), the order of the two sources turns: the
+/// earliest seed event's time, else the time in the [kSeedFlag] value, else [nowUtc]. The
+/// switch keeps [kSeedFlag], which holds the previous account's seed time on this device, and
+/// the seed events are the new account's own.
+///
 /// After an account switch, the backfill waits until the new account's first pull completes
 /// ([kSyncFirstPullPendingMetaKey] is `1` until then): it writes nothing and leaves
 /// [kStudiedFlag] unset, so each launch retries (operator ruling, 2026-12-02). The first launch
@@ -145,7 +150,10 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
     {required DateTime nowUtc}) async {
   final seedFlag = await store.meta(kSeedFlag);
   if (seedFlag == null) return false;
-  if ((await store.meta(kStudiedFlag) ?? '').isNotEmpty) return false;
+  final studiedFlag = await store.meta(kStudiedFlag);
+  if ((studiedFlag ?? '').isNotEmpty) return false;
+  // Never set (null) is a store an older build seeded. Empty is an account switch.
+  final switched = studiedFlag != null;
   // An account switch waits for the new account's first pull: leave the flag unset, so each
   // launch retries until the pull lands (operator ruling, 2026-12-02).
   if (await store.meta(kSyncFirstPullPendingMetaKey) == '1') return false;
@@ -164,8 +172,13 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
         earliestSeed = s.atUtc;
       }
     }
-    final seededAt =
-        (DateTime.tryParse(seedFlag) ?? earliestSeed ?? at).toUtc();
+    // A cleared (empty) studied flag marks an account switch: the seed flag still holds the
+    // previous account's seed time, so the new account's own seed rows come before it.
+    final flagTime = DateTime.tryParse(seedFlag);
+    final seededAt = (switched
+            ? earliestSeed ?? flagTime ?? at
+            : flagTime ?? earliestSeed ?? at)
+        .toUtc();
     wrote =
         (await recordStudiedSet(store, lessons, atUtc: seededAt)).isNotEmpty;
   }
