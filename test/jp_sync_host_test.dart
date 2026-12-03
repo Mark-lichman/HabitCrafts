@@ -148,6 +148,21 @@ class _FailOnceStore extends JpStoreMemory {
   }
 }
 
+/// A [_FailOnceStore] that plays a reader outside the host's step queue: at each write that
+/// clears the studied flag, it records what the first-pull-pending meta key holds.
+class _FlagClearProbeStore extends _FailOnceStore {
+  /// The first-pull-pending value seen at each studied flag clear, in order; null for unset.
+  final List<String?> pendingAtFlagClear = [];
+
+  @override
+  Future<void> putMeta(String key, String value) async {
+    if (key == kStudiedFlag && value.isEmpty) {
+      pendingAtFlagClear.add(await meta(kSyncFirstPullPendingMetaKey));
+    }
+    return super.putMeta(key, value);
+  }
+}
+
 /// One browser (or phone) under test: its store, the remote of each account, and its host.
 class Rig {
   Rig(this.store, {this.isWeb = true, this.ownerChoice}) {
@@ -822,6 +837,48 @@ void main() {
           await rig.host.resume();
 
           expect(await rig.store.meta(kSyncFirstPullPendingMetaKey), '0');
+          expect(rig.errors, hasLength(1));
+        });
+
+        // The studied backfill runs from the launch, outside the host's step queue, so it can
+        // read between any two writes of the empty step. A cleared flag with no pending mark
+        // lets it stamp the flag on the emptied record, and the new account never backfills.
+        test(
+            '"${choice.name}" marks the first pull pending before it clears the '
+            'studied flag', () async {
+          final store = _FlagClearProbeStore();
+          final rig = await phoneOfA(choice, store: store);
+          await store.putMeta(kStudiedFlag, t0.toIso8601String());
+          expect(await store.meta(kSyncFirstPullPendingMetaKey), isNot('1'));
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(store.pendingAtFlagClear, ['1']);
+          expect(rig.errors, isEmpty);
+        });
+
+        // The other side of the same order: a step cut short between the two writes leaves
+        // the pending mark with the old flag, never a cleared flag with no mark.
+        test(
+            '"${choice.name}" cut short at the studied flag clear leaves the '
+            'first pull pending, and the retry clears the flag', () async {
+          final store = _FlagClearProbeStore();
+          final rig = await phoneOfA(choice, store: store);
+          await store.putMeta(kStudiedFlag, t0.toIso8601String());
+          store.failNext = (kStudiedFlag, '');
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(rig.errors.single, isA<StateError>());
+          expect(await store.meta(kSyncFirstPullPendingMetaKey), '1');
+          expect(await store.meta(kStudiedFlag), t0.toIso8601String());
+
+          await rig.host.resume();
+
+          expect(store.pendingAtFlagClear, ['1', '1']);
+          expect(await store.meta(kStudiedFlag) ?? '', isEmpty);
+          expect(await store.meta(kSyncFirstPullPendingMetaKey), '0');
+          expect(await store.meta(kSyncOwnerMetaKey), 'b');
           expect(rig.errors, hasLength(1));
         });
       }
