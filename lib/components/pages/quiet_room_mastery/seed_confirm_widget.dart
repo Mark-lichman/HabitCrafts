@@ -18,11 +18,12 @@
 // lessons first (plan 2026-11-30, D14, `buildPlan` in plan_builder.dart).
 //
 // Beside each section heading a toggle reads Select all, or Clear all once every lesson of
-// that section is ticked; the ticked count and Confirm follow it. Confirm with no lesson ticked is allowed: it seeds nothing, not even the
-// foundation items, and the daily lesson stays empty until a lesson is ticked or a goal is
-// stored. Confirm calls `seedFromLessons` with the ticked set, the device's
-// `SharedPreferences` and the decoded `jp_grammar.json`, passed together so the v2 keys import
-// through the store's migration. The seed writes no attempt and no clear (PIN-7).
+// that section is ticked; the ticked count and Confirm follow it. Confirm with no lesson
+// ticked is allowed: it seeds nothing, not even the foundation items, and the daily lesson
+// stays empty until a lesson is ticked or a goal is stored. Confirm calls `seedFromLessons`
+// with the ticked set, the device's `SharedPreferences` and the decoded `jp_grammar.json`,
+// passed together so the v2 keys import through the store's migration. The seed writes no
+// attempt and no clear (PIN-7).
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
