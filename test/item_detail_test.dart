@@ -614,13 +614,24 @@ void main() {
       expect(find.textContaining('With a hint'), findsNothing);
     });
 
-    testWidgets('a New item with no schedule says it is not in the queue yet',
+    testWidgets(
+        'a New item with no schedule says what brings it into the daily lesson',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
       await pumpItem(tester, store, word);
       expect(shows('0 of 4 clears'), isTrue);
+      // The literal, not the constant: the screen must name the two ways in (a studied
+      // lesson, a goal), so a reworded constant cannot pass by matching itself.
+      expect(
+          shows('Not in your daily lesson yet. It joins once its lesson is '
+              'studied or a goal uses it.'),
+          isTrue);
       expect(shows(kNotQueuedLine), isTrue);
+      // The old rule: an item arriving on its own with the daily new items.
+      for (final stale in ['It arrives', 'daily new items', 'daily intake']) {
+        expect(find.textContaining(stale), findsNothing, reason: stale);
+      }
       expect(shows(kNoAnswersLine), isTrue);
     });
 

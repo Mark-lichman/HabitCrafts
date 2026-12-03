@@ -83,9 +83,11 @@ const String kNoProductionProbeLine = 'No production probe yet.';
 const String kOneTemplateLine =
     'One question kind only, so no second kind is needed.';
 
-/// The next-review line of an item with no schedule and no seed.
+/// The next-review line of an item with no schedule and no seed. It promises no arrival:
+/// with no goal, the daily lesson draws New from studied lessons only.
 const String kNotQueuedLine =
-    'Not in the queue yet. It arrives with the daily new items.';
+    'Not in your daily lesson yet. It joins once its lesson is studied or a '
+    'goal uses it.';
 
 /// The history of an item never answered.
 const String kNoAnswersLine = 'No answers yet.';
