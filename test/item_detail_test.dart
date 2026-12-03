@@ -11,8 +11,9 @@
 // the "one question kind only" line (PIN-15) on a shipped item since every kind has a say card
 // (plan 2026-11-06, Task 6), and Practice now, a one-item
 // session written as early practice when the item is not due (PIN-14: a clear changes nothing,
-// a wrong counts) and as a review when it is, with Review the lesson on a practice card (Back
-// returns to the same card marked reviewed and a clear after it is hinted; an opener that
+// a wrong counts) and as a review when it is, with Look at the sheet on a practice card (Back
+// returns to the same card marked reviewed and a clear after it is hinted and marked
+// `lookedAtLesson`, plan 2026-11-30 Task 8; an opener that
 // fails leaves the card unreviewed, so a clear after it stays clear, and a failure after an
 // earlier open of the same card keeps that mark). A fake probe builder stands in for the
 // probe widgets, as in session_widget_test.dart. The page is reached from a list: a row of
@@ -986,7 +987,9 @@ void main() {
       expect(shows(kReviewTheLesson), isFalse);
       final first = (await store.attempts(itemId: words[0].id)).single;
       expect(first.grade, Grade.hinted);
-      expect(first.hintLevel, 1);
+      // The look is its own mark, help that earns nothing (plan 2026-11-30, Task 8).
+      expect(first.hintLevel, 0);
+      expect(first.lookedAtLesson, isTrue);
 
       await tapText(tester, 'Next');
       expect(shows('probe ${words[1].id}'), isTrue);
@@ -1072,7 +1075,7 @@ void main() {
       expect(shows('Right with a hint'), isTrue);
       final written = (await store.attempts(itemId: word.id)).single;
       expect(written.grade, Grade.hinted);
-      expect(written.hintLevel, 1);
+      expect(written.lookedAtLesson, isTrue);
     });
 
     testWidgets('a hinted answer is right with no credit (PIN-3)',

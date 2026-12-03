@@ -15,19 +15,27 @@
 // | wrong                  | no card (operator ruling 2026-11-05), see below        |
 // | unscored               | Not counted; the entry moves to the end of its section |
 //
-// A wrong shows no card. When the answer was already on screen (a self-graded Not yet or
-// Missed it, `DrillAnswer.answerShown`), the session moves straight to the next entry. When
-// it was not (a typed wrong, a wrong pick, Show answer), the probe stays with the full answer
-// and the session adds one Next. Either way the item is re-asked at the end of the section it
-// was answered in, and the wrong schedules it Again for another day.
+// A wrong shows no card. A first wrong whose answer was not on screen and not asked for (a
+// typed wrong, a wrong pick, a spoken wrong: [earnsSecondTry]) gets one more try (plan
+// 2026-11-30, Task 8, Learning rule 5): the wrong is written, the item's return is queued,
+// and the same entry is asked again on a fresh card under [kOneMoreTry], answer hidden. The
+// second try is written not due, so it is never a surprise check; a right one is hinted
+// ([afterSecondTry], [kSecondTryRight]) and earns nothing. When the answer was already on
+// screen (a self-graded Not yet or Missed it, the ladder's last rung,
+// `DrillAnswer.answerShown`), the session moves straight to the next entry. After a second
+// wrong, or Show answer, the probe stays with the full answer and the session adds one Next.
+// Either way the item returns at the end of the section it was answered in, at most
+// [kMaxReturns] times a session (`DayPlan.afterWrong`), and the wrong schedules it Again for
+// another day. A hint or a reveal is help: it earns nothing and is never a miss (`creditOf`).
 //
-// Review the lesson (plan 2026-11-06, Task 2, D21, PIN-5): every unanswered card shows a quiet
-// [ReviewLessonLink] naming the lesson ([reviewLessonDetail]), never the card's answer. It
-// pushes the item kind's lesson target ([openLessonTarget], D20); Back returns to the same card,
-// unanswered, marked "Lesson reviewed". `_onAnswer` passes the draft of a reviewed card
-// through `afterLessonReview`, so a clear is written hinted at hint level 1 or more, and a
-// spoken close loses its close mark the same way (it is written as a plain hinted answer);
-// wrong, other hinted, self and unscored are untouched.
+// Look at the sheet (plan 2026-11-06, Task 2, D21; plan 2026-11-30, Task 8): every unanswered
+// card shows a quiet [ReviewLessonLink] naming the lesson ([reviewLessonDetail]), never the
+// card's answer. It pushes the item kind's lesson target ([openLessonTarget], D20) with the
+// item marked; Back returns to the same card, unanswered, marked "Lesson reviewed".
+// `_onAnswer` passes the draft of a reviewed card through `afterLessonReview`, which marks it
+// `lookedAtLesson`: help, so it earns nothing and is never a miss, a wrong included. A clear is
+// written hinted and a spoken close loses its close mark. A second try keeps the mark of a
+// look taken before the first wrong.
 // An answered or held card has no link, so a review after the answer changes nothing.
 // Opening a lesson writes no attempt. With no router and no injected opener the card shows
 // no link. [PracticeSessionWidget] (item_detail_widget.dart) follows the same rule.
@@ -69,12 +77,16 @@
 // has already moved `_index` to the next entry.
 //
 // The attempt copies the entry's `wasDue` (plan_builder.dart): every planned entry is due, and a
-// re-ask is not, so a re-ask is never a surprise check. The source is the entry's (review); a
-// Say-it draft is written as `sayIt`.
+// re-ask is not, so a re-ask is never a surprise check. A second try is not due either: the
+// session writes it not due, and `_askAgain` stores its entry not due with the second-try mark
+// (`QueueEntry.secondTry`), so a relaunch or an unscored move re-asks it as the second try,
+// not due. The source is the entry's (review); a Say-it
+// draft is written as `sayIt`.
 //
 // The budget (PIN-5, PIN-11): the running estimate is the sum of the per-kind estimates of the
-// entries answered so far (the plan's own prices, A2). A wrong is re-asked through
-// `DayPlan.afterWrong`, as the last entry of its section. When the estimate reaches
+// entries answered so far (the plan's own prices, A2); a second try charges its entry once,
+// on its own answer. A wrong is re-asked through `DayPlan.afterWrong`, as the last entry of
+// its section. When the estimate reaches
 // the 15-minute target with entries left, the soft stop offers Stop and Keep going. The session
 // ends before an entry that would pass the 20-minute ceiling: what is left stays due, and the
 // next plan picks it up tomorrow. Nothing runs past the ceiling except the catch-up block, and
@@ -90,7 +102,8 @@
 // soft stop and the ceiling fall where they would have without the relaunch. A catch-up block
 // found in the stored plan was taken: its ceiling lift and its end come back too, over the
 // entries the tap inserted (a re-ask of a block item is not one). The end card's counts come
-// from the day's review-session attempts in the store, and the mastered-today list from the
+// from the day's review-session attempts in the store, a wrong with help counted with help and
+// never as missed (`_count`), and the mastered-today list from the
 // mastery states dated today, so a resume shows the day, not the sitting. An offer whose
 // entries are already in the plan was taken, so it never shows twice.
 //
@@ -166,6 +179,42 @@ String sectionPosition(DayPlan plan, int index) {
 /// "1 day" or "N days".
 String _days(int n) => n == 1 ? '1 day' : '$n days';
 
+/// The times one item returns later in the same session after a wrong (Learning rule 5,
+/// plan 2026-11-30, Task 8): `DayPlan.afterWrong` adds no re-ask past this many.
+const int kMaxReturns = 2;
+
+/// The line over the fresh card of a second try, before any answer shows.
+const String kOneMoreTry = 'Not quite. One more try.';
+
+/// The verdict title of a right second try: no credit, and the item still returns.
+const String kSecondTryRight = 'Right on the second try';
+
+/// The draft [d] of a second try (plan 2026-11-30, Task 8): a right answer is written hinted,
+/// as `gradeAnswer` grades a second try, so it earns nothing; a spoken close loses its mark.
+/// Every other grade comes back unchanged.
+DrillAnswer afterSecondTry(DrillAnswer d) {
+  if (d.grade != Grade.clear && !d.spokenClose) return d;
+  return DrillAnswer(
+    itemId: d.itemId,
+    probeId: d.probeId,
+    template: d.template,
+    grade: Grade.hinted,
+    production: d.production,
+    selfGraded: d.selfGraded,
+    hintLevel: d.hintLevel,
+    revealed: d.revealed,
+    sayIt: d.sayIt,
+    answerShown: d.answerShown,
+    atUtc: d.atUtc,
+    lookedAtLesson: d.lookedAtLesson,
+  );
+}
+
+/// Whether a wrong [d] gets one more try on a fresh card: the answer was not on screen and
+/// the learner did not ask for it (Learning rule 5: one more try before the answer shows).
+bool earnsSecondTry(DrillAnswer d) =>
+    d.grade == Grade.wrong && !d.answerShown && !d.revealed;
+
 /// What a probe needs to ask one entry.
 class SessionProbeRequest {
   const SessionProbeRequest({
@@ -239,7 +288,7 @@ Future<void> openLessonTarget(BuildContext context, ItemDef item) async {
   await context.pushNamed(target.routeName, queryParameters: target.query);
 }
 
-/// The opener a card's "Review the lesson" uses: [injected], else [openLessonTarget] under
+/// The opener a card's "Look at the sheet" uses: [injected], else [openLessonTarget] under
 /// the app's router, else null, and the card shows no link (never a dead one).
 LessonOpener? lessonOpenerFor(BuildContext context, LessonOpener? injected) =>
     injected ?? (GoRouter.maybeOf(context) != null ? openLessonTarget : null);
@@ -520,7 +569,7 @@ class SessionWidget extends StatefulWidget {
   /// Called by the end card's Done; null pops the route.
   final VoidCallback? onClose;
 
-  /// Opens a card's lesson for "Review the lesson"; null uses [lessonOpenerFor].
+  /// Opens a card's lesson for "Look at the sheet"; null uses [lessonOpenerFor].
   final LessonOpener? openLesson;
 
   /// Scores the spoken answers of [standardProbeBuilder] (PIN-2). The caller owns an injected
@@ -583,8 +632,13 @@ class _SessionWidgetState extends State<SessionWidget> {
   int _presentation = 0;
   DateTime? _shownAt;
 
-  /// The presentation whose lesson was opened before its answer (PIN-5): its clear is hinted.
+  /// The presentation whose lesson was opened before its answer: its draft is help
+  /// (`afterLessonReview`), so it earns nothing and is never a miss.
   int? _reviewedPresentation;
+
+  /// The card on screen is the second try after a wrong (Learning rule 5): its right answer
+  /// is hinted (`afterSecondTry`), it is written not due, and its wrong adds no re-ask.
+  bool _secondTry = false;
 
   // The verdict on screen.
   Grade? _grade;
@@ -717,13 +771,21 @@ class _SessionWidgetState extends State<SessionWidget> {
     for (final a in await widget.store.attempts()) {
       if (a.localDay != day) continue;
       if (!a.sessionId.startsWith(kReviewSessionPrefix)) continue;
-      _counts[a.grade] = (_counts[a.grade] ?? 0) + 1;
+      _count(a);
     }
     for (final m in (await widget.store.allMastery()).values) {
       if (m.masteredOn != day) continue;
       final item = widget.catalog.byId(m.itemId);
       if (item != null) _noteMastered(item);
     }
+  }
+
+  /// Counts [a] for the end card: a wrong with help ([Attempt.usedHelp]) counts with help,
+  /// because help is never a miss (Learning rule 4).
+  void _count(Attempt a) {
+    final bucket =
+        a.grade == Grade.wrong && a.usedHelp ? Grade.hinted : a.grade;
+    _counts[bucket] = (_counts[bucket] ?? 0) + 1;
   }
 
   /// Lists [item] on the end card once, by id.
@@ -767,6 +829,8 @@ class _SessionWidgetState extends State<SessionWidget> {
       _presentation++;
       _shownAt = widget.clock.now();
       _grade = null;
+      // The stored mark, so a relaunch or an unscored move keeps the second try.
+      _secondTry = _entry.secondTry;
       _phase = teach ? _Phase.teach : _Phase.asking;
     });
   }
@@ -800,37 +864,45 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   Future<void> _onAnswer(DrillAnswer answer) async {
     if (_phase != _Phase.asking) return;
-    // A lesson review before the answer makes a clear hinted (PIN-5).
-    final d = _reviewedPresentation == _presentation
+    // A look at the sheet before the answer is help: no credit, never a miss.
+    final looked = _reviewedPresentation == _presentation
         ? afterLessonReview(answer)
         : answer;
+    final secondTry = _secondTry;
+    final d = secondTry ? afterSecondTry(looked) : looked;
     final entry = _entry;
     final item = widget.catalog.byId(entry.itemId)!;
     final before = _state ?? MasteryState.initial(item.id);
-    setState(() => _phase = _Phase.saving);
+    // A first wrong whose answer is not on screen gets one more try; the card goes at once,
+    // so the answer the probe now shows never stays up while the write lands.
+    final retry = !secondTry && earnsSecondTry(d);
+    setState(() => _phase = retry ? _Phase.loading : _Phase.saving);
     final now = widget.clock.now();
     final shown = _shownAt ?? now;
+    final attempt = Attempt(
+      itemId: item.id,
+      probeId: d.probeId,
+      template: d.template,
+      production: d.production,
+      selfGraded: d.selfGraded,
+      atUtc: now.toUtc(),
+      localDay: localDay(now),
+      grade: d.grade,
+      rating: fsrsRatingFor(d.grade),
+      hintLevel: d.hintLevel,
+      revealed: d.revealed,
+      // A second try is a same-card re-ask: never due, so never a surprise check.
+      wasDue: entry.wasDue && !secondTry,
+      source: d.sayIt ? Source.sayIt : entry.source,
+      durationMs: now.difference(shown).inMilliseconds.clamp(0, 1 << 31),
+      sessionId: _sessionId,
+      spokenClose: d.spokenClose,
+      lookedAtLesson: d.lookedAtLesson,
+    );
     AnswerOutcome? outcome;
     try {
       outcome = await widget.store.recordAnswer(
-        Attempt(
-          itemId: item.id,
-          probeId: d.probeId,
-          template: d.template,
-          production: d.production,
-          selfGraded: d.selfGraded,
-          atUtc: now.toUtc(),
-          localDay: localDay(now),
-          grade: d.grade,
-          rating: fsrsRatingFor(d.grade),
-          hintLevel: d.hintLevel,
-          revealed: d.revealed,
-          wasDue: entry.wasDue,
-          source: d.sayIt ? Source.sayIt : entry.source,
-          durationMs: now.difference(shown).inMilliseconds.clamp(0, 1 << 31),
-          sessionId: _sessionId,
-          spokenClose: d.spokenClose,
-        ),
+        attempt,
         item: item,
         scheduler: widget.scheduler,
       );
@@ -839,18 +911,22 @@ class _SessionWidgetState extends State<SessionWidget> {
     }
 
     final grade = d.grade;
+    if (retry && outcome != null) return _askAgain(attempt);
     final line = sectionPosition(_plan, _index);
     var next = _plan;
     var nextIndex = _index + 1;
     if (outcome != null) {
       if (grade == Grade.wrong) {
-        next = _plan.afterWrong(_index);
+        // The first wrong of a second try already queued its return.
+        if (!secondTry) {
+          next = _plan.afterWrong(_index, maxReturns: kMaxReturns);
+        }
       } else if (grade == Grade.unscored) {
         next = _plan.afterUnscored(_index);
         // A moved entry leaves the next one at this index.
         if (!identical(next, _plan)) nextIndex = _index;
       }
-      _counts[grade] = (_counts[grade] ?? 0) + 1;
+      _count(attempt);
     }
     final mastery = outcome?.mastery;
     final justMastered = mastery != null &&
@@ -887,6 +963,31 @@ class _SessionWidgetState extends State<SessionWidget> {
               : _Phase.verdict;
     });
     if (moveOn) await _next();
+  }
+
+  /// After a first wrong [a] that was saved (Learning rule 5): the item's return goes to the
+  /// end of its part (`afterWrong`, at most [kMaxReturns] a session), and the same entry is
+  /// asked once more on a fresh card under [kOneMoreTry], with the answer still hidden. The
+  /// card keeps the state, attempt count, rotate marker and formats it was asked with, so the
+  /// builder picks the same probe, and a look at the sheet before the wrong carries over. The
+  /// day record keeps this entry's position, and the budget is charged once, on the second
+  /// try's answer, as a resume rebuilds it. The stored entry turns not due and carries the
+  /// second-try mark (`DayPlan.asSecondTry`), so a relaunch or an unscored move never asks the
+  /// check twice and asks the entry as its second try again.
+  Future<void> _askAgain(Attempt a) async {
+    _count(a);
+    _plan =
+        _plan.afterWrong(_index, maxReturns: kMaxReturns).asSecondTry(_index);
+    await _saveDay(_index);
+    if (!mounted) return;
+    final looked = _reviewedPresentation == _presentation;
+    setState(() {
+      _presentation++;
+      if (looked) _reviewedPresentation = _presentation;
+      _shownAt = widget.clock.now();
+      _secondTry = true;
+      _phase = _Phase.asking;
+    });
   }
 
   Future<void> _saveDay(int position, {bool completed = false}) async {
@@ -1067,6 +1168,13 @@ class _SessionWidgetState extends State<SessionWidget> {
         Text(held ? _heldLine! : sectionPosition(_plan, _index),
             style: qrText(t,
                 size: 13, weight: FontWeight.w600, color: t.inkMuted)),
+        if (_secondTry && !held)
+          Padding(
+            padding: const EdgeInsets.only(top: QuietRoomMetrics.space8),
+            child: Text(kOneMoreTry,
+                style: qrText(t,
+                    size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+          ),
         const SizedBox(height: QuietRoomMetrics.space8),
         KeyedSubtree(
           key: ValueKey('session-probe-$_presentation'),
@@ -1176,14 +1284,20 @@ class _SessionWidgetState extends State<SessionWidget> {
               _line(t, 'Next review in ${_days(_interval!)}.'),
           ],
         Grade.hinted => [
-            _title(t, _spokenClose ? 'Close' : 'Right with a hint'),
+            _title(
+                t,
+                _secondTry
+                    ? kSecondTryRight
+                    : _spokenClose
+                        ? 'Close'
+                        : 'Right with a hint'),
             _line(t, 'No credit this time.'),
           ],
         Grade.self => [
             _title(t, 'Marked as got it'),
             _line(t, 'No credit this time.'),
           ],
-        // Never shown: a saved wrong moves on or holds its probe (`_onAnswer`).
+        // Never shown: a saved wrong asks again, moves on or holds its probe (`_onAnswer`).
         Grade.wrong => [_title(t, 'Not quite')],
         // Unknown is a later build's grade, never one this build gives (D3).
         Grade.unscored || Grade.unknown => [

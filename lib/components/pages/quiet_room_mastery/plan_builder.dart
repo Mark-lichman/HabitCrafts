@@ -170,6 +170,7 @@ class QueueEntry {
     this.lesson,
     this.requeued = false,
     this.reask = false,
+    this.secondTry = false,
   });
 
   final String itemId;
@@ -179,7 +180,8 @@ class QueueEntry {
 
   /// Whether an answer on this entry is written as due. Every planned entry is: a New entry is
   /// the item's introduction, a Practice entry is its turn, and a Keep entry is its surprise
-  /// check or its resurfacing. A same-session re-ask is not, so it is never a check.
+  /// check or its resurfacing. A same-session re-ask is not, and neither is an entry on its
+  /// second try ([DayPlan.asSecondTry]), so neither is ever a check.
   final bool wasDue;
 
   /// The item is new to the learner (not on a studied lesson): a teach card opens it, then a
@@ -205,6 +207,12 @@ class QueueEntry {
   /// A same-session re-ask of a wrong answer, at the end of its part.
   final bool reask;
 
+  /// The entry is on its second try after a first wrong ([DayPlan.asSecondTry]). The mark is
+  /// stored, so a relaunch or an unscored move asks it as the second try again: a right answer
+  /// earns nothing and a wrong adds no return. It is its own flag because a Phase 0 build stored
+  /// a not-due entry that was no re-ask (a Keep sharp entry), and that entry is a first try.
+  final bool secondTry;
+
   /// The attempt source an answer on this entry is written with.
   Source get source => Source.review;
 
@@ -214,7 +222,8 @@ class QueueEntry {
           bool? teach,
           bool? check,
           bool? requeued,
-          bool? reask}) =>
+          bool? reask,
+          bool? secondTry}) =>
       QueueEntry(
         itemId: itemId,
         kind: kind,
@@ -228,6 +237,7 @@ class QueueEntry {
         lesson: lesson,
         requeued: requeued ?? this.requeued,
         reask: reask ?? this.reask,
+        secondTry: secondTry ?? this.secondTry,
       );
 
   /// The part writes twice: `part` holds it, and `section` holds the old section name a
@@ -247,6 +257,7 @@ class QueueEntry {
         'lesson': lesson,
         'requeued': requeued,
         'reask': reask,
+        'secondTry': secondTry,
       };
 
   /// Reads [toJson]'s form, `part` first, and an entry with no `part`: its section reads as
@@ -269,6 +280,7 @@ class QueueEntry {
         lesson: j['lesson'] as int?,
         requeued: (j['requeued'] as bool?) ?? false,
         reask: (j['reask'] as bool?) ?? false,
+        secondTry: (j['secondTry'] as bool?) ?? false,
       );
 
   @override
@@ -288,16 +300,30 @@ class QueueEntry {
         other.check == check &&
         other.lesson == lesson &&
         other.requeued == requeued &&
-        other.reask == reask;
+        other.reask == reask &&
+        other.secondTry == secondTry;
   }
 
   @override
-  int get hashCode => Object.hash(itemId, kind, section, costSeconds, wasDue,
-      teach, fresh, check, Object.hashAll(formats), lesson, requeued, reask);
+  int get hashCode => Object.hash(
+      itemId,
+      kind,
+      section,
+      costSeconds,
+      wasDue,
+      teach,
+      fresh,
+      check,
+      Object.hashAll(formats),
+      lesson,
+      requeued,
+      reask,
+      secondTry);
 
   @override
   String toString() => 'QueueEntry($itemId ${section.name}'
-      '${teach ? ' teach' : ''}${reask ? ' reask' : ''})';
+      '${teach ? ' teach' : ''}${reask ? ' reask' : ''}'
+      '${secondTry ? ' secondTry' : ''})';
 }
 
 /// The Phase 0 gate factor and repair slot, written only as placeholders a Phase 0 build
@@ -402,11 +428,16 @@ class DayPlan {
   /// The plan after the entry at [index] was answered wrong: a re-ask of the item goes to the
   /// end of the part it was answered in, after every entry and re-ask already there. The
   /// re-ask is not due and not a check, so it is never a surprise check. It opens with no
-  /// teach card: the teach card opens an item once. A re-ask is not re-asked again. The
-  /// re-ask starts unrequeued: `requeued` means the entry itself was skipped once.
-  DayPlan afterWrong(int index) {
+  /// teach card: the teach card opens an item once. An item returns at most [maxReturns]
+  /// times in one plan: once the plan holds that many re-asks of it, a wrong adds none. The
+  /// default 1 means a re-ask is not re-asked again; the Review session passes
+  /// `kMaxReturns` (2, Learning rule 5, plan 2026-11-30 Task 8). The re-ask starts
+  /// unrequeued: `requeued` means the entry itself was skipped once.
+  DayPlan afterWrong(int index, {int maxReturns = 1}) {
     final entry = entries[index];
-    if (entry.reask) return this;
+    final returns =
+        entries.where((e) => e.reask && e.itemId == entry.itemId).length;
+    if (returns >= maxReturns) return this;
     final next = [...entries]..insert(
         _sectionEnd(entries, entry.section, index + 1),
         entry.copyWith(
@@ -414,7 +445,19 @@ class DayPlan {
             teach: false,
             check: false,
             requeued: false,
-            reask: true));
+            reask: true,
+            secondTry: false));
+    return _withEntries(next);
+  }
+
+  /// The plan after the entry at [index] got a second try: the entry is no longer due, a
+  /// check or a teach entry, and it carries [QueueEntry.secondTry]. Its first try already
+  /// wrote the due attempt, so a relaunch or an unscored move asks it again as the second try,
+  /// not due, and never writes the check twice.
+  DayPlan asSecondTry(int index) {
+    final next = [...entries];
+    next[index] = entries[index]
+        .copyWith(wasDue: false, check: false, teach: false, secondTry: true);
     return _withEntries(next);
   }
 

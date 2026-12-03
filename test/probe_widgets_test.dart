@@ -12,9 +12,16 @@
 // is no attempt; a wrong never hides the answer, and a typed one shows the learner's too
 // (operator ruling 2026-11-05); every typed answer box reads "Type in hiragana".
 //
-// Review the lesson (plan 2026-11-06, Task 2, PIN-5): a clear after a review is hinted and
-// every other field of the draft is kept, at its default and at its set value; the link
-// names the lesson of each kind and never prints a card's answer, over the whole catalog.
+// Look at the sheet (plan 2026-11-06, Task 2; plan 2026-11-30, Task 8, End state 9): every
+// draft after a look is marked `lookedAtLesson`, so a clear or a wrong after it earns nothing
+// and is not a miss (`creditOf`); a clear is hinted at its own hint level and every other
+// field of the draft is kept, at its default and at its set value; the link names the lesson
+// of each kind and never prints a card's answer, over the whole catalog.
+//
+// Help without penalty (plan 2026-11-30, Task 8, End state 9): the word ladder runs a partial
+// hint (the first hiragana), then the full answer; a fill-in offers its grammar hint, then
+// Show answer. An answer after the last rung or Show answer says it earns nothing and is not
+// a miss ([kAnswerShownVerdict]); a wrong after a partial hint reads as a plain wrong.
 //
 // Spoken answers through Azure (plan 2026-11-06, Task 5, PIN-2, PIN-10, D10): a word's spoken
 // answer is scored by a fake PronunciationService (test/support/fake_pronunciation.dart)
@@ -565,6 +572,30 @@ void main() {
       expect(find.textContaining('Your answer'), findsNothing,
           reason: 'nothing was typed');
       expect(a.single.answerShown, isFalse);
+      // A reveal is help: the card says it earns nothing and is not a miss (Task 8).
+      expect(find.text(kAnswerShownVerdict), findsOneWidget);
+      expect(find.text('Not quite.'), findsNothing);
+      expect(a.single.revealed && !a.single.selfGraded, isTrue,
+          reason: 'logged as a reveal on a machine-checked card: usedHelp');
+    });
+
+    testWidgets(
+        'the ladder on a fill-in: the grammar hint (partial) comes before Show answer '
+        '(full), and a wrong after the hint still reads as a plain wrong',
+        (tester) async {
+      final a = await open(tester);
+      expect(find.text('Show grammar hint'), findsOneWidget);
+      await _tap(tester, 'Show grammar hint');
+      expect(find.text('Show answer'), findsOneWidget,
+          reason: 'the full answer is the next rung');
+      await _type(tester, 'です');
+      await _tap(tester, 'Check');
+      expect(a.single.grade, Grade.wrong);
+      expect(a.single.hintLevel, 1);
+      expect(find.text('Not quite.'), findsOneWidget,
+          reason:
+              'the learner answered; only the answer itself was not asked for');
+      expect(find.text(kAnswerShownVerdict), findsNothing);
     });
 
     test('the blank is filled with the answer, the parts around it kept', () {
@@ -773,6 +804,42 @@ void main() {
           grade: Grade.wrong,
           hintLevel: 3,
           revealed: true);
+      // The last rung showed the answer: help, no credit and no miss (Task 8).
+      expect(find.text(kAnswerShownVerdict), findsOneWidget);
+      expect(find.text('Not quite.'), findsNothing);
+      expect(answers.single.answerShown, isTrue,
+          reason: 'the session gives no second try after the answer showed');
+    });
+
+    testWidgets(
+        'the ladder runs partial hint, then the full answer (Learning rule 4)',
+        (tester) async {
+      answers = Answers();
+      // The app's own ladder: no hintSteps, so the card uses wordHintSteps.
+      await _pump(
+          tester,
+          WordRecallProbe(
+              item: _word,
+              probe: _probe(_word, 'spoken'),
+              state: _learning('L30_02', 1),
+              pronunciation: FakePronunciation(),
+              onAnswer: answers.call));
+      final steps = wordHintSteps(_probe(_word, 'spoken'));
+      expect(steps, hasLength(2));
+      expect(steps.last, _probe(_word, 'spoken').answer,
+          reason: 'the last rung is the full answer');
+      expect(steps.first, startsWith('Starts with'),
+          reason: 'the first rung is partial: the first hiragana');
+      await _tap(tester, 'Give me a hint');
+      expect(find.text(steps.first), findsOneWidget);
+      expect(find.text(steps.last), findsNothing,
+          reason: 'the partial hint hides the answer');
+      for (var i = 1; i < steps.length; i++) {
+        await _tap(tester, 'More');
+      }
+      expect(find.text(steps.last), findsOneWidget);
+      expect(find.text('More'), findsNothing);
+      expect(answers.list, isEmpty, reason: 'a hint is no answer');
     });
 
     testWidgets(
@@ -1693,10 +1760,47 @@ void main() {
             answerShown: answerShown,
             atUtc: atUtc);
 
-    test('a clear after a review is hinted at hint level 1, the rest kept', () {
+    /// The attempt [d] would log, so `creditOf` can read it (plan 2026-11-30, Task 8).
+    Attempt logged(DrillAnswer d, {bool wasDue = true}) => Attempt(
+          itemId: d.itemId,
+          probeId: d.probeId,
+          template: d.template,
+          production: d.production,
+          selfGraded: d.selfGraded,
+          atUtc: DateTime.utc(2026, 12, 3, 10),
+          localDay: 300,
+          grade: d.grade,
+          rating: fsrsRatingFor(d.grade),
+          hintLevel: d.hintLevel,
+          revealed: d.revealed,
+          wasDue: wasDue,
+          source: Source.review,
+          sessionId: 'test',
+          lookedAtLesson: d.lookedAtLesson,
+        );
+
+    test(
+        'a look at the sheet is help: the draft is marked, and a clear or a wrong after it '
+        'earns nothing and is not a miss (Task 8, End state 9)', () {
+      for (final g in [Grade.clear, Grade.wrong]) {
+        final plain = drawn(_grammar, 'p1', g);
+        expect(plain.lookedAtLesson, isFalse);
+        expect(creditOf(logged(plain)),
+            g == Grade.clear ? AnswerCredit.earned : AnswerCredit.miss,
+            reason: 'control: ${g.name} with no look');
+        final d = afterLessonReview(plain);
+        expect(d.lookedAtLesson, isTrue, reason: g.name);
+        expect(creditOf(logged(d)), AnswerCredit.none, reason: g.name);
+      }
+    });
+
+    test('a clear after a look is hinted at its own hint level, the rest kept',
+        () {
       final d = afterLessonReview(drawn(_grammar, 'p1', Grade.clear));
       expect(d.grade, Grade.hinted);
-      expect(d.hintLevel, 1);
+      expect(d.hintLevel, 0,
+          reason: 'the look is its own mark (lookedAtLesson), not a hint rung');
+      expect(d.lookedAtLesson, isTrue);
       expect(d.itemId, _grammar.id);
       expect(d.probeId, 'p1');
       expect(d.template, 'fill');
@@ -1720,7 +1824,8 @@ void main() {
           answerShown: false,
           atUtc: at));
       expect(d.grade, Grade.hinted);
-      expect(d.hintLevel, 1);
+      expect(d.hintLevel, 0);
+      expect(d.lookedAtLesson, isTrue);
       expect(d.sayIt, isTrue, reason: 'still the spoken track (Source.sayIt)');
       expect(d.revealed, isTrue);
       expect(d.selfGraded, isTrue);
@@ -1731,11 +1836,14 @@ void main() {
       expect(d.template, kSayItTemplate);
     });
 
-    test('a choose clear after a review is hinted (a choose card has no hint)',
+    test(
+        'a choose clear after a look is hinted and marked (a choose card has no hint)',
         () {
       final d = afterLessonReview(drawn(_grammar, 'p0', Grade.clear));
       expect(d.grade, Grade.hinted);
-      expect(d.hintLevel, 1);
+      expect(d.hintLevel, 0, reason: 'no hint was taken on a choose card');
+      expect(d.lookedAtLesson, isTrue);
+      expect(creditOf(logged(d)), AnswerCredit.none);
       expect(d.template, 'choose');
       expect(d.production, isFalse,
           reason: 'production is copied from a non-production probe');
@@ -1746,11 +1854,12 @@ void main() {
       final d = afterLessonReview(hinted);
       expect(d.grade, Grade.hinted);
       expect(d.hintLevel, 1);
+      expect(d.lookedAtLesson, isTrue);
     });
 
     test(
-        'a spoken close after a review loses its close mark: the review is a hint '
-        '(PIN-5, PIN-10)', () {
+        'a spoken close after a look loses its close mark: the look is help '
+        '(PIN-10, Task 8)', () {
       final close = DrillAnswer(
           itemId: _word.id,
           probeId: 'spoken',
@@ -1761,7 +1870,8 @@ void main() {
           spokenClose: true);
       final d = afterLessonReview(close);
       expect(d.grade, Grade.hinted);
-      expect(d.hintLevel, 1);
+      expect(d.hintLevel, 0);
+      expect(d.lookedAtLesson, isTrue);
       expect(d.spokenClose, isFalse,
           reason: 'a close with the lesson open counts like any hinted answer');
       expect(d.probeId, 'spoken');
@@ -1771,13 +1881,21 @@ void main() {
           isFalse);
     });
 
-    test('wrong, self and unscored are untouched', () {
+    test(
+        'wrong, self and unscored keep their grade and every field, and gain the mark',
+        () {
       for (final g in [Grade.wrong, Grade.self, Grade.unscored]) {
         final before = drawn(_word, 'typed', g, revealed: g == Grade.wrong);
         final d = afterLessonReview(before);
-        expect(identical(d, before), isTrue, reason: g.name);
         expect(d.grade, g);
         expect(d.hintLevel, 0);
+        expect(d.revealed, before.revealed, reason: g.name);
+        expect(d.answerShown, before.answerShown, reason: g.name);
+        expect(d.itemId, before.itemId);
+        expect(d.probeId, before.probeId);
+        expect(d.lookedAtLesson, isTrue, reason: g.name);
+        expect(creditOf(logged(d)), AnswerCredit.none,
+            reason: '${g.name} after a look is never a miss');
       }
     });
 
