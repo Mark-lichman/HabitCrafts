@@ -133,7 +133,7 @@ void main() {
     for (final s in await store.seeds()) {
       final m = await store.mastery(s.itemId) ?? MasteryState.initial(s.itemId);
       expect(m.status, isNot(MasteryStatus.mastered));
-      expect(m.clears, isEmpty);
+      expect(m.credits, isEmpty);
     }
     // The same holds after a rebuild from the log.
     final replay = await store.rebuild(catalog.byId, scheduler);
@@ -231,8 +231,7 @@ void main() {
     final outcome = await store.recordAnswer(clearOn(word, day),
         item: word, scheduler: scheduler);
     expect(outcome.mastery!.status, MasteryStatus.learning);
-    expect(outcome.mastery!.clears.length, 1);
-    expect(kClearsToMaster, 4);
+    expect(outcome.mastery!.credits.length, 1);
     // The answer is FSRS review one: the item now has a state, first reviewed today.
     expect(outcome.srs, isNotNull);
     expect(outcome.srs!.lastReviewDay, day);

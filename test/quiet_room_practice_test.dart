@@ -760,7 +760,7 @@ void main() {
       expect(await rig.store.srs(id), isNull,
           reason: 'only Azure scoring counts a spoken answer');
       final m = await rig.store.mastery(id);
-      expect(m == null || m.clearCount == 0, isTrue,
+      expect(m == null || m.credits.isEmpty, isTrue,
           reason: 'an on-device clear never counts toward Mastered');
     });
 

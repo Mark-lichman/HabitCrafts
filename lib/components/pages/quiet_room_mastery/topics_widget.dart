@@ -221,7 +221,9 @@ class _QuietRoomTopicsWidgetState extends State<QuietRoomTopicsWidget> {
                 title: h.title,
                 line: nextReviewLine(index.nextDue(h.itemId!), index.today,
                     index.statusOf(h.itemId!)),
-                pill: ProbeStatePill(state: index.stateOf(h.itemId!)),
+                pill: ProbeStatePill(
+                    state: index.stateOf(h.itemId!),
+                    formats: index.catalog.byId(h.itemId!)!.formats),
                 onTap: () => _openItem(h.itemId!),
               ),
       if (all.length > kSearchMax)

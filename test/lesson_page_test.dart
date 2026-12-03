@@ -2,7 +2,7 @@
 //
 // One page per 第N課, read from a `TopicIndex` over the shipped catalog and a memory store,
 // with an injected clock. The cases: the title and the counts over the lesson's items, each a
-// count of the items' own states (PIN-1); the grammar points with state and n of 4; the words
+// count of the items' own states (PIN-1); the grammar points with state and ticks; the words
 // with state where a sheet exists, and a plain "no word sheet" line where none does; the Say-it
 // counts over the lesson's grammar; Review these, which runs the session over the lesson's due
 // items only, as reviews, and is off when nothing is due; Read the whole lesson, which opens the
@@ -43,6 +43,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
     show dueLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
+    show probeStateLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart'
@@ -281,7 +283,7 @@ void main() {
 
   group('the lesson page', () {
     testWidgets(
-        'shows its title, its counts, its grammar with n of 4 and its words with state',
+        'shows its title, its counts, its grammar with ticks and its words with state',
         (tester) async {
       final store = JpStoreMemory();
       final g = grammarOf(30);
@@ -303,7 +305,15 @@ void main() {
             reason: i.id);
       }
       final row = find.byKey(ValueKey('item-${g.first.id}'));
-      expect(find.descendant(of: row, matching: find.text('1 of 4 clears')),
+      // Ticks per format (plan 2026-11-30, Task 10): the answer earned one.
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text(probeStateLabel(
+                  (await store.mastery(g.first.id))!,
+                  formats: g.first.formats))),
+          findsOneWidget);
+      expect(find.descendant(of: row, matching: find.textContaining('✓')),
           findsOneWidget);
       final due = (await store.srs(g.first.id))!.dueDay;
       expect(
@@ -312,7 +322,10 @@ void main() {
               matching: find.text('Next review: ${dueLabel(due, today)}')),
           findsOneWidget);
       final word = find.byKey(ValueKey('item-${w.first.id}'));
-      expect(find.descendant(of: word, matching: find.text('0 of 4 clears')),
+      expect(
+          find.descendant(
+              of: word,
+              matching: find.text('Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       expect(
           find.descendant(of: word, matching: find.text('Next review: today')),

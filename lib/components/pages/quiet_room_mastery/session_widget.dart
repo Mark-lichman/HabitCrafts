@@ -337,8 +337,8 @@ ProbeDef nextProbe(ItemDef item, MasteryState state, int answered,
   ];
   final probes = named.isEmpty ? all : named;
   if (rotate) return probes[answered % probes.length];
-  final cleared = {for (final c in state.clears) modeOfTemplate(c.template)};
-  final credited = {for (final c in state.clears) c.format};
+  final cleared = {for (final c in state.credits) modeOfTemplate(c.template)};
+  final credited = {for (final c in state.credits) c.format};
   // What a probe needs: its mode, or for a probe with no mode (the hear card) its format.
   Object? needOf(ProbeDef p) => modeOfTemplate(p.template) ?? p.format;
   Object? needed;
@@ -359,7 +359,7 @@ ProbeDef nextProbe(ItemDef item, MasteryState state, int answered,
     return needed == null ? probes[answered % probes.length] : pool.first;
   }
   final days = <String, Set<int>>{};
-  for (final c in state.clears) {
+  for (final c in state.credits) {
     (days[transferKeyOf(c.probeId)] ??= {}).add(c.day);
   }
   for (final p in pool) {

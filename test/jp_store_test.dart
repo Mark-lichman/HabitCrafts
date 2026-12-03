@@ -247,7 +247,7 @@ void main() {
         expect(out.srs, isNotNull);
         expect(await store.srs(g.id), out.srs);
         expect(out.mastery!.status, MasteryStatus.learning);
-        expect(out.mastery!.clearCount, 1);
+        expect(out.mastery!.credits.length, 1);
         expect(await store.mastery(g.id), out.mastery);
       });
 
@@ -262,7 +262,7 @@ void main() {
         final outs = await Future.wait([first, second]);
         expect(outs[1].srs!.reps, 2,
             reason: 'the second answer reviews the first one\'s schedule');
-        expect(outs[1].mastery!.clearCount, 2);
+        expect(outs[1].mastery!.credits.length, 2);
         final srs = await store.allSrs();
         final mastery = await store.allMastery();
         final result = await store.rebuild(catalog.byId, scheduler);
@@ -327,10 +327,10 @@ void main() {
         await store.appendSeed(g.id, 4, atUtc: at(0, 2));
         expect((await store.item(g.id))!.seedDueDay, 4);
         expect((await store.seeds()).length, 3);
-        // A first real clear on a seeded item is clear one of four.
+        // A first real clear on a seeded item is its first credit.
         final out = await store.recordAnswer(answer(g, 4, Grade.clear),
             item: g, scheduler: scheduler);
-        expect(out.mastery!.clearCount, 1);
+        expect(out.mastery!.credits.length, 1);
         expect(out.mastery!.status, MasteryStatus.learning);
       });
 
@@ -989,7 +989,7 @@ void main() {
         expect(jsonEncode(out.toFirestore()), jsonEncode(sent.toFirestore()));
         // The fold still credits the answer as a known one.
         final rebuilt = await store.rebuild(catalog.byId, scheduler);
-        expect(rebuilt.mastery[g.id]!.clears, hasLength(1));
+        expect(rebuilt.mastery[g.id]!.credits, hasLength(1));
         // Export, then import into every store: the field rides along.
         final text = await exportStudy(store, exportedAt: at(10));
         expect(text, contains('"futureField":"kept"'));

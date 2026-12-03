@@ -44,6 +44,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_wi
     show dueLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
     show MasteryState, MasteryStatus;
+import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
+    show probeStateLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart';
@@ -225,7 +227,11 @@ void main() {
       await settle(tester);
       final row = find.byKey(const ValueKey('item-L02_00'));
       expect(row, findsOneWidget);
-      expect(find.descendant(of: row, matching: find.text('1 of 4 clears')),
+      // One pick tick from the card (plan 2026-11-30, Task 10).
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('Pick ✓ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       final due = (await store.srs(book.id))!.dueDay;
       expect(
@@ -276,7 +282,10 @@ void main() {
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
       final row = find.byKey(const ValueKey('item-L02_00'));
-      expect(find.descendant(of: row, matching: find.text('0 of 4 clears')),
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       expect(find.descendant(of: row, matching: find.text(kNotQueuedShort)),
           findsOneWidget);
@@ -364,8 +373,16 @@ void main() {
         expect(find.byKey(ValueKey('item-$id')), findsOneWidget, reason: id);
       }
       final row1 = find.byKey(ValueKey('item-${teIds[0]}'));
-      expect(find.descendant(of: row1, matching: find.text('1 of 4 clears')),
+      expect(
+          find.descendant(
+              of: row1,
+              matching: find.text(probeStateLabel(
+                  (await store.mastery(teIds[0]))!,
+                  formats: g1.formats))),
           findsOneWidget);
+      expect(find.descendant(of: row1, matching: find.textContaining('✓')),
+          findsOneWidget,
+          reason: 'the answer earned a tick');
       final due1 = (await store.srs(teIds[0]))!.dueDay;
       expect(
           find.descendant(

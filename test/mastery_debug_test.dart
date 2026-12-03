@@ -1,6 +1,8 @@
 // The study record debug page (Task 13, A2): the summary it reads off the store, the page
 // itself with its Rebuild from log, Export and Import actions, the quiet "Study record" link at
-// the bottom of Today, the Japanese home, and the route the app registers for it.
+// the bottom of Today, the Japanese home, and the route the app registers for it. Rows show
+// ticks per format while Learning and checks while an item waits, never a check date (plan
+// 2026-11-30, Task 10).
 
 import 'dart:convert';
 import 'dart:io';
@@ -149,8 +151,8 @@ class SeedlessStore extends JpStoreMemory {
       throw StateError('summarizeRecord read the seed rows');
 }
 
-/// A Shaky [item] with one regain clear per day of [days]; no due day, so its row shows only
-/// the count.
+/// A cached old-rule Shaky [item] with one credit per day of [days]; no due day, so its row
+/// shows only its checks.
 MasteryState shakyWith(ItemDef item, List<int> days) {
   final p = item.scoredProbes.first;
   return MasteryState.initial(item.id).copyWith(
@@ -209,7 +211,8 @@ void main() {
           reason: 'every catalog item is listed once');
       final learning = s.byStatus[MasteryStatus.learning]!;
       expect(learning.map((r) => r.item.id), [word.id]);
-      expect(learning.single.clears, 1);
+      expect(learning.single.state.credits, hasLength(1));
+      expect(learning.single.state, await store.mastery(word.id));
       expect(learning.single.dueDay, (await store.srs(word.id))!.dueDay);
       final seeded = s.byStatus[MasteryStatus.neu]!
           .firstWhere((r) => r.item.id == particle.id);
@@ -479,21 +482,27 @@ void main() {
       expect(find.text('Shaky · 0'), findsOneWidget);
       final due = (await tester.runAsync(() => store.srs(word.id)))!.dueDay;
       expect(find.text(word.title), findsOneWidget);
-      expect(find.text('1 of $kClearsToMaster · due ${dueLabel(due, today)}'),
+      // A Learning row shows its ticks per format, then its due day (plan 2026-11-30,
+      // Task 10): one pick tick from the card.
+      expect(word.formats, AttemptFormat.values.toSet(),
+          reason: 'the fixture word has every format');
+      expect(
+          find.text(
+              'Pick ✓ · Hear ○○○ · Say ○○○ · Write ○○○ · due ${dueLabel(due, today)}'),
           findsOneWidget);
+      expect(find.textContaining(' of 4'), findsNothing,
+          reason: 'the old rule\'s n of 4 is gone');
       for (final action in ['Rebuild from log', 'Export', 'Import']) {
         expect(find.text(action), findsOneWidget);
       }
     });
 
-    testWidgets('a Shaky row shows a bare clear count with no denominator',
-        (tester) async {
+    testWidgets(
+        'a cached old-rule Shaky row shows its checks, as Mastered does, and no regain '
+        'clears (plan 2026-11-30, Task 10)', (tester) async {
       final store = JpStoreMemory();
       final words = catalog.ofKind(ItemKind.word);
-      // Two clears two days apart: still Shaky, since the regain gap is longer than that.
       final two = shakyWith(words[0], [today - 3, today - 1]);
-      expect(
-          two.clears.last.day - two.clears.first.day, lessThan(kRegainGapDays));
       final one = shakyWith(words[1], [today - 1]);
       await tester.runAsync(() async {
         await store.putMastery(two);
@@ -502,10 +511,56 @@ void main() {
       await pumpDebug(tester, store);
 
       expect(find.text('Shaky · 2'), findsOneWidget);
-      expect(find.text('2 clears toward regaining'), findsOneWidget);
-      expect(find.text('1 clear toward regaining'), findsOneWidget);
-      expect(find.textContaining('of $kRegainClears'), findsNothing,
-          reason: 'no row promises a regain the gap clause still blocks');
+      expect(find.text('0 of 3 checks'), findsNWidgets(2));
+      expect(find.textContaining('regaining'), findsNothing,
+          reason: 'the old rule\'s regain count is gone');
+    });
+
+    testWidgets(
+        'Waiting and Mastered rows show their checks and never a day while they wait '
+        '(plan 2026-11-30, Task 10)', (tester) async {
+      final store = JpStoreMemory();
+      final words = catalog.ofKind(ItemKind.word);
+      final waiting = words[0], reset = words[1], kept = words[2];
+      await tester.runAsync(() async {
+        // Each gets a schedule, so each has a due day the row could show.
+        for (final (i, w) in [waiting, reset, kept].indexed) {
+          await record(store, answer(w, today, Grade.clear, minute: -9 + i));
+        }
+        await store.putMastery(MasteryState.initial(waiting.id).copyWith(
+            status: MasteryStatus.waiting,
+            checks: 2,
+            leftLearningOn: () => today - 20,
+            checkFrom: () => today - 6));
+        // Mastered, then a miss reset its checks: it waits for them again.
+        await store.putMastery(MasteryState.initial(reset.id).copyWith(
+            status: MasteryStatus.mastered,
+            masteredOn: today - 10,
+            checks: 0,
+            leftLearningOn: () => today - 40,
+            checkFrom: () => today - 2));
+        await store.putMastery(MasteryState.initial(kept.id).copyWith(
+            status: MasteryStatus.mastered,
+            masteredOn: today - 10,
+            checks: 3,
+            leftLearningOn: () => today - 40,
+            checkFrom: () => today - 10));
+      });
+      await pumpDebug(tester, store);
+
+      Finder row(ItemDef item) => find.descendant(
+          of: find.byKey(ValueKey('record-item-${item.id}')),
+          matching: find.byType(Text));
+      String detail(ItemDef item) => tester
+          .widgetList<Text>(row(item))
+          .map((t) => t.data!)
+          .where((s) => s != item.title)
+          .join();
+      expect(detail(waiting), '2 of 3 checks');
+      expect(detail(reset), '0 of 3 checks');
+      final keptDue = (await tester.runAsync(() => store.srs(kept.id)))!.dueDay;
+      expect(detail(kept), 'due ${dueLabel(keptDue, today)}',
+          reason: 'with all its checks, FSRS spaces it and its day shows');
     });
 
     testWidgets('a Waiting row hides its due day; a Learning row shows it',

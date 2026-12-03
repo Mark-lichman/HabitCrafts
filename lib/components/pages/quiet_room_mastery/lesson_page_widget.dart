@@ -4,7 +4,8 @@
 //   * its title: 第N課 and, where the grammar file has one, the lesson's own title;
 //   * the counts over its items, "0 mastered · 3 learning · 2 new" ([lessonCountsLabel]): a
 //     count of each item's own state (PIN-1), never a percentage and never the lesson number;
-//   * its grammar points, each with its state pill and n of 4 and its next review;
+//   * its grammar points, each with its state pill (ticks per format while Learning, then
+//     checks while it waits, probe_widgets.dart `probeStateLabel`) and its next review;
 //   * its words, each with its state, where the lesson has a word sheet, and a plain "no word
 //     sheet" line where it has none;
 //   * the Say-it counts over its grammar points, which never count toward Mastered (D4);
@@ -492,7 +493,8 @@ class _LessonPageWidgetState extends State<LessonPageWidget> {
           title: catalog.byId(id)!.title,
           line: nextReviewLine(
               index.nextDue(id), index.today, index.statusOf(id)),
-          pill: ProbeStatePill(state: index.stateOf(id)),
+          pill: ProbeStatePill(
+              state: index.stateOf(id), formats: catalog.byId(id)!.formats),
           onTap: () => _openItem(id),
         );
     final rows = <Widget Function()>[

@@ -1665,7 +1665,7 @@ void main() {
       expect(await rig.store.srs(s.itemId!), isNull);
       final m = await rig.store.mastery(s.itemId!);
       expect(m?.status ?? MasteryStatus.neu, MasteryStatus.neu);
-      expect(m?.clears ?? const [], isEmpty);
+      expect(m?.credits ?? const [], isEmpty);
     });
 
     testWidgets('a wrong score writes one wrong', (tester) async {

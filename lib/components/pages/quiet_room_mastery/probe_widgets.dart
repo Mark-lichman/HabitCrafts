@@ -67,7 +67,8 @@
 // session gives a first wrong (not revealed, answer not on screen) one more try on a fresh
 // card before any answer shows (plan 2026-11-30, Task 8, Learning rule 5; session_widget.dart).
 //
-// Every widget shows the item's state pill with its n of 4 clears ([ProbeStatePill]).
+// Every widget shows the item's state pill: its ticks per format while Learning, then its
+// checks while it waits, never a date ([ProbeStatePill], plan 2026-11-30, Task 10).
 //
 // Type-it where the browser cannot record (plan 2026-11-19, Task 9, PIN-6; operator ruling
 // 2026-11-21). The three spoken cards ([WordRecallProbe], [SayCardProbe], [SayItProbe]) score a
@@ -110,39 +111,89 @@ import 'mastery_rule.dart';
 // `fillBlank` lives with the catalog, which builds a say card's whole sentence with it.
 export 'item_catalog.dart' show fillBlank;
 
-/// The state pill of a Waiting item: past Learning, waiting for a surprise check. No date.
+/// The state word of a Waiting item: past Learning, waiting for a surprise check. No date.
 const String kWaitingLabel = 'Waiting for a surprise check';
+
+/// The state word of a Mastered item. A miss after Mastered keeps it.
+const String kMasteredLabel = 'Mastered';
+
+/// The state word of an item in Learning, and of a New one.
+const String kLearningLabel = 'Learning';
+const String kNewLabel = 'New';
+
+/// The name of each format, as the labels show it (plan 2026-11-30, Task 10).
+const Map<AttemptFormat, String> kFormatNames = {
+  AttemptFormat.pick: 'Pick',
+  AttemptFormat.hear: 'Hear',
+  AttemptFormat.say: 'Say',
+  AttemptFormat.write: 'Write',
+};
+
+/// One earned tick, and one tick still to earn.
+const String kTickDone = '✓';
+const String kTickOpen = '○';
 
 /// Receives the one graded draft a probe widget hands on.
 typedef ProbeAnswered = void Function(DrillAnswer answer);
 
-/// The state pill's text: the n of 4 clears (D16), "0 of 4 clears". A New or Learning item
-/// shows no state word, so the chip never clashes with the session's section line (operator
-/// ruling 2026-11-05); the Mastered and Shaky markers stay. A Shaky item shows its regain
-/// clears as a bare count, because regaining also needs the [kRegainGapDays] gap, and a
-/// denominator would promise what the gap clause still blocks (as the study record page). A
-/// Waiting item (plan 2026-11-30, Task 3) shows that it waits for a surprise check, never a
-/// date. Task 10 replaces the clears with ticks per format.
-String probeStateLabel(MasteryState s) {
-  final n = s.clearCount;
+/// The ticks of one format: an earned tick per credit, an open one per credit still needed.
+String formatTicks(int have, int need) {
+  final done = have < need ? have : need;
+  return kTickDone * done + kTickOpen * (need - done);
+}
+
+/// The check count while an item waits for its surprise checks: "1 of 3 checks". It never
+/// names a day: a check date is a surprise.
+String checksLabel(int checks) =>
+    '${checks < kChecksToMaster ? checks : kChecksToMaster} of $kChecksToMaster checks';
+
+/// The state pill's text (plan 2026-11-30, Task 10). A New or Learning item shows its ticks
+/// per format, one format at a time, for each of [formats] the item has, in [AttemptFormat]
+/// order: "Pick ✓ · Hear ✓○○ · Say ○○○ · Write ✓✓○". It shows no state word, so the chip never
+/// clashes with the session's section line (operator ruling 2026-11-05). A Waiting item shows
+/// its checks. A Mastered item shows Mastered, with its checks while a miss after Mastered has
+/// reset them. A cached old-rule Shaky item folds as Mastered (mastery_rule.dart), so it reads
+/// as Mastered. No label ever shows a date.
+String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
   switch (s.status) {
     case MasteryStatus.neu:
     case MasteryStatus.learning:
-      return '$n of $kClearsToMaster clears';
+      final parts = [
+        for (final f in AttemptFormat.values)
+          if (formats.contains(f))
+            '${kFormatNames[f]} ${formatTicks(s.ticks(f), kFormatCreditsNeeded[f]!)}'
+      ];
+      if (parts.isEmpty) {
+        return s.status == MasteryStatus.neu ? kNewLabel : kLearningLabel;
+      }
+      return parts.join(' · ');
     case MasteryStatus.waiting:
-      return kWaitingLabel;
+      return '$kWaitingLabel · ${checksLabel(s.checks)}';
     case MasteryStatus.mastered:
-      return 'Mastered · $kClearsToMaster of $kClearsToMaster';
     case MasteryStatus.shaky:
-      return 'Shaky · $n ${n == 1 ? 'clear' : 'clears'} toward regaining';
+      return s.checks >= kChecksToMaster
+          ? kMasteredLabel
+          : '$kMasteredLabel · ${checksLabel(s.checks)}';
   }
 }
 
-/// The item's state and its n of 4, shown at the top of every probe.
+/// The item's state word on its item page: Mastered, waiting for a surprise check, Learning
+/// or New. Never a date.
+String itemStateLabel(MasteryState s) => switch (s.status) {
+      MasteryStatus.mastered || MasteryStatus.shaky => kMasteredLabel,
+      MasteryStatus.waiting => kWaitingLabel,
+      MasteryStatus.learning => kLearningLabel,
+      MasteryStatus.neu => kNewLabel,
+    };
+
+/// The item's state with its ticks or checks ([probeStateLabel]), shown at the top of every
+/// probe and on every item list. [formats] are the formats the item has
+/// (`ItemDefLike.formats`).
 class ProbeStatePill extends StatelessWidget {
-  const ProbeStatePill({super.key, required this.state});
+  const ProbeStatePill({super.key, required this.state, required this.formats});
 
   final MasteryState state;
+  final Set<AttemptFormat> formats;
 
   @override
   Widget build(BuildContext context) {
@@ -153,8 +204,8 @@ class ProbeStatePill extends StatelessWidget {
           t.surfaceTinted,
           t.brand600
         ),
-      MasteryStatus.mastered => (t.sage100, t.sage700),
-      MasteryStatus.shaky => (t.amberSurface, t.amber700),
+      // A cached old-rule Shaky item folds as Mastered.
+      MasteryStatus.mastered || MasteryStatus.shaky => (t.sage100, t.sage700),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -163,7 +214,7 @@ class ProbeStatePill extends StatelessWidget {
         border: Border.all(color: t.border),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(probeStateLabel(state),
+      child: Text(probeStateLabel(state, formats: formats),
           style: qrText(t, size: 12.5, weight: FontWeight.w600, color: ink)),
     );
   }
@@ -272,10 +323,13 @@ String _verdictText(Grade g) => switch (g) {
 /// The pill, the prompt and the body, the way every probe lays them out.
 class _ProbeFrame extends StatelessWidget {
   const _ProbeFrame({
+    required this.item,
     required this.state,
     required this.children,
   });
 
+  /// The item asked: the pill shows the ticks of its formats.
+  final ItemDefLike item;
   final MasteryState state;
   final List<Widget> children;
 
@@ -288,7 +342,7 @@ class _ProbeFrame extends StatelessWidget {
           children: [
             Align(
                 alignment: Alignment.centerLeft,
-                child: ProbeStatePill(state: state)),
+                child: ProbeStatePill(state: state, formats: item.formats)),
             const SizedBox(height: QuietRoomMetrics.space16),
             ...children,
           ],
@@ -502,7 +556,7 @@ class _ChooseProbeState extends State<ChooseProbe> {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, 'Choose the missing part'),
       _prompt(t, widget.probe.text),
       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -638,7 +692,7 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final open = _grade == null && !_selfCheck;
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, 'Fill in the missing part'),
       _prompt(t, widget.probe.text),
       TextField(
@@ -991,7 +1045,8 @@ class _WordRecallProbeState extends State<WordRecallProbe>
       children.add(_verdict(t, _grade!,
           spokenClose: _spokenClose, shown: !_card && _revealedByHint));
     }
-    return _ProbeFrame(state: widget.state, children: children);
+    return _ProbeFrame(
+        item: widget.item, state: widget.state, children: children);
   }
 }
 
@@ -1042,7 +1097,7 @@ class _RevealProbeState extends State<_RevealProbe> {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, widget.instruction),
       _prompt(t, widget.probe.text),
       if (widget.hint != null && !_hintTaken && !_revealed)
@@ -1382,7 +1437,7 @@ class _SayCardProbeState extends State<SayCardProbe>
     final t = QuietRoomTokens.of(context);
     final g = _grade;
     final scored = g != null && g != Grade.unscored;
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       if (widget.imageAsset != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -1572,7 +1627,7 @@ class _SayItProbeState extends State<SayItProbe> with _SpeechGate<SayItProbe> {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final open = _grade == null && !_unverified;
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, typeOnly ? 'Type the sentence' : 'Say the sentence'),
       _prompt(t, widget.sentence ?? widget.probe.text),
       if (open && typeOnly) ...[
@@ -1923,7 +1978,7 @@ class _HearProbeState extends State<HearProbe> {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, kHearLabel),
       _button(t, kHearPlay, _play, primary: _picked == null),
       if (_audioError != null) _quiet(t, _audioError!),
