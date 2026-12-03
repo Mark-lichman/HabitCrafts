@@ -513,6 +513,58 @@ void main() {
       });
 
       test(
+          'a store flagged learning-mastery-1 rebuilds a word cached as Waiting without '
+          'its hear credits (plan 2026-11-30, Task 7)', () async {
+        // The flag the build before the word hear card wrote, as a literal: the test must
+        // not read it from the constant it checks.
+        const before = 'learning-mastery-1';
+        final w = firstOf(ItemKind.word);
+        expect(w.formats, contains(AttemptFormat.hear));
+        // A right answer in every format but hear, on separate days: all the credits the
+        // word needed before it had a hear card.
+        final others = [
+          for (var i = 0; i < w.scoredProbes.length; i++)
+            if (w.scoredProbes.elementAt(i).format != AttemptFormat.hear) i
+        ];
+        expect(others, isNotEmpty);
+        var day = 0;
+        for (var round = 0; round < 3; round++) {
+          for (final probe in others) {
+            await store.recordAnswer(
+                answer(w, day++, Grade.clear, probe: probe),
+                item: w,
+                scheduler: scheduler);
+          }
+        }
+        final live = await store.mastery(w.id);
+        expect(live!.status, MasteryStatus.learning,
+            reason: 'the word still needs its hear credits');
+        // The cached state that build left: Waiting, with one check counted.
+        final stale = MasteryState(
+            itemId: w.id,
+            status: MasteryStatus.waiting,
+            leftLearningOn: day - 1,
+            checks: 1,
+            checkFrom: day - 1);
+        await store.putMastery(stale);
+        await store.putMeta(kMasteryRuleMetaKey, before);
+
+        expect(
+            await store.rebuildForMasteryRule(
+                () async => catalog.byId, scheduler),
+            isTrue);
+        expect(await store.mastery(w.id), live);
+        expect(await store.meta(kMasteryRuleMetaKey), isNot(before));
+        // The mirror: the flag this build writes leaves the same cached state alone.
+        await store.putMastery(stale);
+        expect(
+            await store.rebuildForMasteryRule(
+                () async => catalog.byId, scheduler),
+            isFalse);
+        expect(await store.mastery(w.id), stale);
+      });
+
+      test(
           'a store with no attempt takes the mastery rule flag without loading the '
           'catalog', () async {
         expect(
