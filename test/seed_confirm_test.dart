@@ -4,8 +4,7 @@
 // Beside each section heading (Vocabulary lessons, Grammar lessons) a toggle reads Select all
 // unless every lesson of that section is ticked, then Clear all. Each toggle ticks or unticks
 // only its own section; the ticked count follows; Confirm with no lesson ticked stays allowed
-// and seeds no lesson item: it seeds nothing, not even the foundation items, so the daily
-// lesson stays empty until a lesson is ticked or a goal is stored.
+// and seeds no lesson item (the level-0 items every seed holds still come in, End state 7).
 
 import 'dart:convert';
 import 'dart:io';
