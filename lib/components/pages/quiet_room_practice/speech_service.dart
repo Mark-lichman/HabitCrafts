@@ -165,8 +165,15 @@ abstract class TtsEngine {
   set onDone(void Function()? f);
 }
 
+/// The app's own speech_to_text engine on [plugin], so a test runs the plugin's real error
+/// and cancel order over a fake platform.
+@visibleForTesting
+SttEngine pluginSttEngine(stt.SpeechToText plugin) => _PluginStt(plugin);
+
 class _PluginStt implements SttEngine {
-  final stt.SpeechToText _stt = stt.SpeechToText();
+  _PluginStt([stt.SpeechToText? plugin]) : _stt = plugin ?? stt.SpeechToText();
+
+  final stt.SpeechToText _stt;
 
   @override
   Future<bool> initialize({required void Function(String code) onError}) =>
@@ -197,11 +204,16 @@ class _PluginStt implements SttEngine {
         // learner who takes 3 s to begin was cut off before speaking (#88). The service
         // ends the listen on a silence after speech instead. Partial results are the speech
         // signal, and on the web they also keep the browser listening across a pause.
+        // 🚨 `cancelOnError` stays false. With it true the plugin cancels AFTER the error
+        // callback returns, and Android marks every error permanent. The service opens the
+        // recogniser again inside that callback on a no-speech error before speech, so the
+        // plugin's cancel closed the new listen and it sat dead until the cap (#88). The
+        // service ends a listen itself on every other error: see [SpeechService.listenOnce].
         listenOptions: stt.SpeechListenOptions(
           localeId: 'ja_JP',
           listenFor: listenFor,
           partialResults: true,
-          cancelOnError: true,
+          cancelOnError: false,
         ),
       );
 
@@ -594,9 +606,10 @@ class SpeechService {
   bool Function()? _restartBeforeSpeech;
 
   /// A no-speech error ([isNoSpeech]) before any speech opens the recogniser again, so the
-  /// listen never ends before the learner speaks (#88). With `cancelOnError` the recogniser
-  /// has stopped on any other error, so the listen ends now with nothing heard rather than
-  /// waiting out its cap.
+  /// listen never ends before the learner speaks (#88). Any other error ends the listen now
+  /// with nothing heard rather than waiting out its cap. The plugin does not cancel on an
+  /// error (`cancelOnError` is false), so [listenOnce] stops the recogniser when the listen
+  /// ends here.
   void _onSttError(String code) {
     final restart = _restartBeforeSpeech;
     if (restart != null && isNoSpeech(code) && restart()) return;
@@ -729,7 +742,8 @@ class SpeechService {
           limit + finalGrace + const Duration(seconds: 1),
           onTimeout: () => said);
       // 🚨 The attempt token: after a cancel the recogniser may already belong to a newer
-      // listen, and stopping it here would end that one instead.
+      // listen, and stopping it here would end that one instead. This stop is also the only
+      // thing that closes the recogniser after an error: the plugin does not cancel on one.
       if (token == _listenToken && !stopped) await _stt.stop();
     } finally {
       cap.cancel();

@@ -18,12 +18,17 @@
 //   * The end rule (#88, plan 2026-11-30 Task 9): a listen ends a silence after speech, never
 //     on silence before it, and at the cap. A no-speech error before speech opens the
 //     recogniser again. With no final result after the stop, the words so far are judged.
-//   * The speech-only kanji form: 頭が痛いんです matches あたまが いたいんです through the lesson
+//   * The same rule on the real plugin (FakeSttPlatform): the plugin cancels after its error
+//     callback when `cancelOnError` is set, and Android marks every error permanent. The
+//     reopened listen must stay open and its words must reach the judge, and any other
+//     error must still close the recogniser.
+//   * The speech-only kanji form:頭が痛いんです matches あたまが いたいんです through the lesson
 //     file's `jp_speech`, and is only close without it.
 //
 // The service runs on fake engines (SpeechService.withEngines), so no platform channel is used.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
@@ -31,6 +36,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
+import 'package:speech_to_text/speech_to_text.dart' show SpeechToText;
+import 'package:speech_to_text_platform_interface/speech_to_text_platform_interface.dart';
 
 const _servicePath =
     'lib/components/pages/quiet_room_practice/speech_service.dart';
@@ -129,6 +136,71 @@ class FakeStt implements SttEngine {
   void fail(String code) {
     _listening = false;
     _onError?.call(code);
+  }
+}
+
+/// The platform under the real speech_to_text plugin, as the Android side behaves. The
+/// plugin's own Dart code runs over it, so its error-then-cancel order is the real one.
+class FakeSttPlatform extends SpeechToTextPlatform {
+  /// Every listen, stop and cancel the plugin sent, oldest first.
+  final List<String> calls = [];
+
+  /// Whether a recogniser session is open. An error, a stop and a cancel each close it.
+  bool open = false;
+
+  /// The newest listen's options, as the plugin passed them.
+  SpeechListenOptions? options;
+
+  @override
+  Future<bool> hasPermission() async => true;
+
+  @override
+  Future<bool> initialize(
+          {debugLogging = false, List<SpeechConfigOption>? options}) async =>
+      true;
+
+  @override
+  Future<bool> listen(
+      {String? localeId,
+      partialResults = true,
+      onDevice = false,
+      int listenMode = 0,
+      sampleRate = 0,
+      SpeechListenOptions? options}) async {
+    calls.add('listen');
+    open = true;
+    this.options = options;
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {
+    calls.add('stop');
+    open = false;
+  }
+
+  @override
+  Future<void> cancel() async {
+    calls.add('cancel');
+    open = false;
+  }
+
+  /// A recogniser error as Android sends it: the session is over, and the error is marked
+  /// permanent whatever its code.
+  void error(String code) {
+    open = false;
+    onError?.call(jsonEncode({'errorMsg': code, 'permanent': true}));
+  }
+
+  /// A partial result. A closed session delivers nothing.
+  void partial(String words) {
+    if (!open) return;
+    onTextRecognition?.call(jsonEncode({
+      'alternates': [
+        {'recognizedWords': words, 'confidence': 0.9}
+      ],
+      'resultType': 0,
+    }));
   }
 }
 
@@ -661,6 +733,125 @@ void main() {
         expect(result()!.judgement, Judgement.unverified);
         expect(stt.listens, 1);
         expect(s.lastError, isNotNull);
+      });
+    });
+
+    group('on the real plugin', () {
+      late SpeechToTextPlatform realPlatform;
+      late FakeSttPlatform platform;
+
+      setUp(() {
+        realPlatform = SpeechToTextPlatform.instance;
+        platform = FakeSttPlatform();
+        SpeechToTextPlatform.instance = platform;
+      });
+
+      tearDown(() => SpeechToTextPlatform.instance = realPlatform);
+
+      // A plugin of its own for each listen: the app's one keeps its first error listener.
+      SpeechService service() => SpeechService.withEngines(
+          stt: pluginSttEngine(SpeechToText.withMethodChannel()),
+          tts: FakeTts());
+
+      test('a no-speech error before speech leaves the reopened listen open',
+          () {
+        for (final code in [
+          'error_speech_timeout',
+          'error_no_match',
+          'no-speech'
+        ]) {
+          fakeAsync((async) {
+            platform
+              ..calls.clear()
+              ..open = false;
+            final s = service();
+            final result = start(async, s);
+            expect(platform.calls, ['listen'], reason: code);
+            async.elapse(const Duration(seconds: 5));
+
+            platform.error(code);
+            async.flushMicrotasks();
+            expect(platform.calls, ['listen', 'listen'],
+                reason: '$code: nothing may cancel the reopened listen');
+            expect(platform.open, isTrue, reason: code);
+            expect(result(), isNull, reason: code);
+            expect(s.lastError, isNull, reason: code);
+
+            // The learner speaks only now. The words must reach the judge.
+            platform.partial('あたまが いたいんです');
+            async.elapse(SpeechService.silenceAfterSpeech);
+            expect(platform.calls, ['listen', 'listen', 'stop'], reason: code);
+            async.elapse(SpeechService.finalGrace);
+            expect(result()!.heard, 'あたまが いたいんです', reason: code);
+            expect(result()!.judgement, Judgement.correct, reason: code);
+          });
+        }
+      });
+
+      test('a second no-speech error before speech reopens again', () {
+        fakeAsync((async) {
+          final s = service();
+          final result = start(async, s);
+          platform.error('error_speech_timeout');
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 5));
+          platform.error('error_no_match');
+          async.flushMicrotasks();
+          expect(platform.calls, ['listen', 'listen', 'listen']);
+          expect(platform.open, isTrue);
+          expect(result(), isNull);
+        });
+      });
+
+      test('the plugin is told not to cancel on an error', () {
+        fakeAsync((async) {
+          start(async, service());
+          expect(platform.options!.cancelOnError, isFalse);
+        });
+      });
+
+      test('any other error ends the listen and closes the recogniser', () {
+        fakeAsync((async) {
+          final s = service();
+          final result = start(async, s);
+          platform.error('error_network');
+          async.flushMicrotasks();
+          expect(result()!.judgement, Judgement.unverified);
+          expect(s.lastError, isNotNull);
+          expect(platform.calls, ['listen', 'stop'],
+              reason: 'the service closes the recogniser, not the plugin');
+          expect(s.isListening, isFalse);
+        });
+      });
+
+      test('a no-speech error after speech ends the listen and closes it', () {
+        fakeAsync((async) {
+          final s = service();
+          final result = start(async, s);
+          platform.partial('あたま');
+          platform.error('error_no_match');
+          async.flushMicrotasks();
+          expect(result()!.judgement, Judgement.unverified);
+          expect(platform.calls, ['listen', 'stop']);
+          expect(s.isListening, isFalse);
+        });
+      });
+
+      test('the reopened listen still ends at the cap, and closes', () {
+        fakeAsync((async) {
+          final s = service();
+          final result = start(async, s);
+          async.elapse(const Duration(seconds: 5));
+          platform.error('error_speech_timeout');
+          async.flushMicrotasks();
+          async.elapse(SpeechService.listenCap -
+              const Duration(seconds: 5, milliseconds: 100));
+          expect(result(), isNull);
+          async.elapse(const Duration(milliseconds: 200));
+          expect(result()!.judgement, Judgement.unverified);
+          expect(platform.open, isFalse);
+          expect(s.isListening, isFalse);
+        });
       });
     });
 
