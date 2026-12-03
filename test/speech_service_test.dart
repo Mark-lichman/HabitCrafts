@@ -803,6 +803,44 @@ void main() {
         });
       });
 
+      test('reopens in one listen never cut the next listen short of the cap',
+          () {
+        fakeAsync((async) {
+          final s = service();
+          // Listen A: two no-speech errors before speech, then speech and a stop.
+          final first = start(async, s);
+          async.elapse(const Duration(seconds: 2));
+          platform.error('error_speech_timeout');
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 2));
+          platform.error('error_no_match');
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 1));
+          platform.partial('あたまが いたいんです');
+          async.elapse(SpeechService.silenceAfterSpeech);
+          async.elapse(SpeechService.finalGrace);
+          expect(first()!.judgement, Judgement.correct);
+          expect(platform.calls, ['listen', 'listen', 'listen', 'stop']);
+          expect(platform.options!.listenFor, isNull,
+              reason: 'the service cap owns the end of a listen');
+
+          // Listen B on the same plugin, before listen A's 20 s would have run out.
+          platform.calls.clear();
+          final second = start(async, s);
+          expect(platform.calls, ['listen']);
+          async.elapse(
+              SpeechService.listenCap - const Duration(milliseconds: 100));
+          expect(platform.calls, ['listen'],
+              reason: 'no timer from listen A may stop listen B');
+          expect(platform.open, isTrue);
+          expect(second(), isNull);
+
+          async.elapse(const Duration(milliseconds: 200));
+          expect(second()!.judgement, Judgement.unverified,
+              reason: 'the service cap still ends listen B');
+        });
+      });
+
       test('the plugin is told not to cancel on an error', () {
         fakeAsync((async) {
           start(async, service());

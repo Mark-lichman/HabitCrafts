@@ -135,9 +135,11 @@ abstract class SttEngine {
   /// Starts the recogniser. [onError] receives the platform's raw error code.
   Future<bool> initialize({required void Function(String code) onError});
 
-  /// Listens once, for at most [listenFor], with no pause rule of its own: [SpeechService]
-  /// decides when a pause ends the listen. [onPartial] receives every hypothesis of each
-  /// result so far, and [onFinal] every hypothesis of the final result.
+  /// Listens once, with no pause rule or time limit of its own: [SpeechService] decides
+  /// when a pause or its cap ([listenFor]) ends the listen. The plugin engine does not pass
+  /// [listenFor] on, because the plugin's own timer outlives a reopened listen.
+  /// [onPartial] receives every hypothesis of each result so far, and [onFinal] every
+  /// hypothesis of the final result.
   Future<void> listen({
     required Duration listenFor,
     required void Function(List<String> alternates) onPartial,
@@ -209,9 +211,12 @@ class _PluginStt implements SttEngine {
         // recogniser again inside that callback on a no-speech error before speech, so the
         // plugin's cancel closed the new listen and it sat dead until the cap (#88). The
         // service ends a listen itself on every other error: see [SpeechService.listenOnce].
+        // 🚨 No `listenFor` either. The service cap and [SpeechService.listenOnce] own the
+        // end of a listen. The plugin arms a Dart timer per listen and cancels only the
+        // newest, so each reopen left a live timer that cut the NEXT listen short of the cap.
+        // No platform reads the option: only that Dart timer does.
         listenOptions: stt.SpeechListenOptions(
           localeId: 'ja_JP',
-          listenFor: listenFor,
           partialResults: true,
           cancelOnError: false,
         ),
