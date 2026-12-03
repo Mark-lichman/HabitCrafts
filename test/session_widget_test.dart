@@ -654,6 +654,40 @@ void main() {
       expect(h.shows('Done for today'), isTrue);
     });
 
+    testWidgets(
+        'a check on its second try is stored not due, so an unscored move asks it as '
+        'no check again', (tester) async {
+      final h = await pumpSession(
+          tester,
+          planOf([
+            entryOf(words[0], PlanSection.keep).copyWith(check: true),
+            entryOf(words[1], PlanSection.keep),
+          ]));
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isTrue);
+      // A relaunch resumes on the stored entry at the stored position.
+      final record = (await h.store.day(today))!;
+      final resumed = DayPlan.decode(record.plan).entries[record.position];
+      expect(resumed.itemId, words[0].id);
+      expect(resumed.wasDue, isFalse,
+          reason: 'the first try wrote the due one');
+      expect(resumed.check, isFalse);
+      expect(resumed.teach, isFalse);
+      await h.answer(Grade.unscored);
+      expect(h.onScreen, words[1].id, reason: 'the unscored second try moved');
+      await h.answer(Grade.clear);
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('Done for today'), isTrue);
+      final onItem = await h.store.attempts(itemId: words[0].id);
+      expect(onItem.length, greaterThan(2),
+          reason: 'the moved entry was answered after the second try');
+      expect(onItem.first.wasDue, isTrue);
+      expect(onItem.skip(1).where((a) => a.wasDue), isEmpty,
+          reason: 'only the first try on the item is due');
+    });
+
     testWidgets('an item returns at most twice in one session', (tester) async {
       final h = await pumpSession(
           tester,

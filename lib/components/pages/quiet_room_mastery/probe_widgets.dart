@@ -56,9 +56,11 @@
 // it. A listen that throws frees the controls and goes to reportCaught, the route the
 // recorder's lost write takes (S4), so it is recorded as a handled error.
 //
-// A wrong answer never hides the answer (operator ruling 2026-11-05). A draft says whether
-// the answer was already on screen (`DrillAnswer.answerShown`: a self-graded reveal, a
-// compare, the ladder's last rung); the session moves straight on after such a wrong. After
+// A wrong answer the session holds never hides the answer (operator ruling 2026-11-05); a first
+// wrong that earns a second try moves to a fresh card first (plan 2026-11-30, Task 8). A draft
+// says whether the answer was already on screen (`DrillAnswer.answerShown`: a self-graded
+// reveal, a compare, the ladder's last rung); the session moves straight on after such a
+// wrong. After
 // any other wrong (a typed or spoken miss, a wrong pick, Show answer) the widget shows the
 // full answer, a fill-in as the whole sentence with the missing part filled in and marked,
 // and the learner's own answer when there is one, and the session adds one Next. The Review
@@ -1973,7 +1975,7 @@ String reviewLessonDetail(ItemDef item) {
 /// The draft [d] after "Look at the sheet" before the answer (plan 2026-11-30, Task 8,
 /// Learning rule 4): every grade is marked [DrillAnswer.lookedAtLesson], which is help, so the
 /// answer earns nothing and is never a miss (`creditOf`): a wrong after the look is no miss.
-/// A clear is written hinted, so its card says "Right with help" rather than Clear; the hint
+/// A clear is written hinted, so its card says "Right with a hint" rather than Clear; the hint
 /// level stays the ladder's own, because the look is its own mark, not a hint rung. A spoken
 /// close loses its close mark: the look was help too. Every other field is kept. The host
 /// applies it in its answer handler; a look after the answer never reaches it.

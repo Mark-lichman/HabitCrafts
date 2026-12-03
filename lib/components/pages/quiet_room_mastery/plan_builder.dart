@@ -179,7 +179,8 @@ class QueueEntry {
 
   /// Whether an answer on this entry is written as due. Every planned entry is: a New entry is
   /// the item's introduction, a Practice entry is its turn, and a Keep entry is its surprise
-  /// check or its resurfacing. A same-session re-ask is not, so it is never a check.
+  /// check or its resurfacing. A same-session re-ask is not, and neither is an entry on its
+  /// second try ([DayPlan.asSecondTry]), so neither is ever a check.
   final bool wasDue;
 
   /// The item is new to the learner (not on a studied lesson): a teach card opens it, then a
@@ -420,6 +421,16 @@ class DayPlan {
             check: false,
             requeued: false,
             reask: true));
+    return _withEntries(next);
+  }
+
+  /// The plan after the entry at [index] got a second try: the entry is no longer due, a
+  /// check or a teach entry. Its first try already wrote the due attempt, so a relaunch or an
+  /// unscored move asks it again as a not-due entry and never writes the check twice.
+  DayPlan asSecondTry(int index) {
+    final next = [...entries];
+    next[index] =
+        entries[index].copyWith(wasDue: false, check: false, teach: false);
     return _withEntries(next);
   }
 

@@ -514,6 +514,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       // verdict card.
       a.spokenClose ? 'Close' : gradeLabel(a.grade),
       if (a.hintLevel > 0) 'hint ${a.hintLevel}',
+      if (a.lookedAtLesson) 'looked at the sheet',
       if (a.source == Source.early) 'early',
       if (a.source == Source.sayIt) 'say it',
       probeLabel(item, a.probeId),

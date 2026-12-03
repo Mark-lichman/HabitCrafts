@@ -77,8 +77,10 @@
 // has already moved `_index` to the next entry.
 //
 // The attempt copies the entry's `wasDue` (plan_builder.dart): every planned entry is due, and a
-// re-ask is not, so a re-ask is never a surprise check. The source is the entry's (review); a
-// Say-it draft is written as `sayIt`.
+// re-ask is not, so a re-ask is never a surprise check. A second try is not due either: the
+// session writes it not due, and `_askAgain` stores its entry not due, so a relaunch or an
+// unscored move re-asks it as a not-due entry. The source is the entry's (review); a Say-it
+// draft is written as `sayIt`.
 //
 // The budget (PIN-5, PIN-11): the running estimate is the sum of the per-kind estimates of the
 // entries answered so far (the plan's own prices, A2); a second try charges its entry once,
@@ -957,10 +959,12 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// card keeps the state, attempt count, rotate marker and formats it was asked with, so the
   /// builder picks the same probe, and a look at the sheet before the wrong carries over. The
   /// day record keeps this entry's position, and the budget is charged once, on the second
-  /// try's answer, as a resume rebuilds it.
+  /// try's answer, as a resume rebuilds it. The stored entry turns not due
+  /// (`DayPlan.asSecondTry`), so a relaunch or an unscored move never asks the check twice.
   Future<void> _askAgain(DrillAnswer d) async {
     _counts[d.grade] = (_counts[d.grade] ?? 0) + 1;
-    _plan = _plan.afterWrong(_index, maxReturns: kMaxReturns);
+    _plan =
+        _plan.afterWrong(_index, maxReturns: kMaxReturns).asSecondTry(_index);
     await _saveDay(_index);
     if (!mounted) return;
     final looked = _reviewedPresentation == _presentation;
