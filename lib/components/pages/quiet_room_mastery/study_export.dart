@@ -5,20 +5,23 @@
 //   line 1   the header: {"format": "habitcrafts.jp.study", "version": 3, "exportedAtUtc",
 //            "attempts": n, "seeds": n, "notes": n, "discuss": n, "events": n}
 //   then     {"type": "seed", ...SeedEvent}, {"type": "attempt", ...Attempt}, the note lines,
-//            the discuss lines, then {"type": "speak_score" | "last_lesson" | <an unknown
-//            kind's raw name>, "eventId", "deviceId", "atUtc", "body"}: seeds first, each log
-//            kind in log order, the notes and then the Discuss lines by item id and event order,
-//            then the speak_score, last_lesson and unknown event lines together in event order,
-//            so the same record exports the same bytes from either store.
+//            the discuss lines, then {"type": "speak_score" | "last_lesson" | "studied" | <an
+//            unknown kind's raw name>, "eventId", "deviceId", "atUtc", "body"}: seeds first,
+//            each log kind in log order, the notes and then the Discuss lines by item id and
+//            event order, then the speak_score, last_lesson, studied and unknown event lines
+//            together in event order, so the same record exports the same bytes from either
+//            store.
 // Version 3 (plan 2026-11-19, Task 1) carries the global event ids and event times: every seed
 // and attempt line has its `eventId` and `deviceId`, and every note or Discuss change is its own
 // line with its `eventId`, `deviceId` and `atUtc`. A legacy event (a row from before event ids)
 // has no device id, so its line has no `deviceId`. A note line with `"note": null` clears the
 // note; a discuss line with `"cleared": true` clears the mark. The header counts lines, and
-// `events` counts the say-it score and last-lesson lines and the unknown event lines.
+// `events` counts the say-it score, last-lesson and studied lines and the unknown event lines.
+// A `studied` line (plan 2026-11-30, Task 5, D10) is one studied lesson change; an older build
+// keeps it as an unknown event line.
 // An event of a kind a later build writes (plan 2026-11-30, Task 1, D3) is exported as one more
-// event line under its raw kind name. It shares the plain event lines with speak_score and
-// last_lesson, all three kinds together in event order, after the Discuss lines. Import
+// event line under its raw kind name. It shares the plain event lines with speak_score,
+// last_lesson and studied, all together in event order, after the Discuss lines. Import
 // keeps a line of a type it does not know as that unknown event when it has an event's shape,
 // and skips it otherwise: it never refuses the file for an unknown line type.
 // Version 2 (the Discuss marks) and version 1 (before them, no `discuss` count and no discuss
@@ -65,6 +68,7 @@ const int kStudyExportVersion = 3;
 const Set<JpEventKind> _plainEventKinds = {
   JpEventKind.speakScore,
   JpEventKind.lastLesson,
+  JpEventKind.studied,
   JpEventKind.unknown,
 };
 
@@ -151,9 +155,12 @@ String encodeStudyExport(StudyLog log, {required DateTime exportedAt}) {
       'discuss': discuss.length,
       'events': plain.length,
     }),
-    for (final s in log.seeds) jsonEncode({'type': 'seed', ...s.toJson()}),
+    // The line type is written last, so a body field named `type` never overwrites it. The
+    // key keeps its first place in the line, so an older export's lines keep their bytes.
+    for (final s in log.seeds)
+      jsonEncode({'type': 'seed', ...s.toJson()}..['type'] = 'seed'),
     for (final a in log.attempts)
-      jsonEncode({'type': 'attempt', ...a.toJson()}),
+      jsonEncode({'type': 'attempt', ...a.toJson()}..['type'] = 'attempt'),
     for (final n in notes) jsonEncode(n),
     for (final d in discuss) jsonEncode(d),
     for (final p in plain) jsonEncode(p),
@@ -263,6 +270,7 @@ StudyLog decodeStudyExport(String text) {
           }
         case 'speak_score':
         case 'last_lesson':
+        case 'studied':
           eventLines++;
           final body = j['body'];
           if (body is! Map) throw const FormatException('no body');

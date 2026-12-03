@@ -96,6 +96,9 @@ import 'mastery_rule.dart';
 // `fillBlank` lives with the catalog, which builds a say card's whole sentence with it.
 export 'item_catalog.dart' show fillBlank;
 
+/// The state pill of a Waiting item: past Learning, waiting for a surprise check. No date.
+const String kWaitingLabel = 'Waiting for a surprise check';
+
 /// Receives the one graded draft a probe widget hands on.
 typedef ProbeAnswered = void Function(DrillAnswer answer);
 
@@ -103,13 +106,17 @@ typedef ProbeAnswered = void Function(DrillAnswer answer);
 /// shows no state word, so the chip never clashes with the session's section line (operator
 /// ruling 2026-11-05); the Mastered and Shaky markers stay. A Shaky item shows its regain
 /// clears as a bare count, because regaining also needs the [kRegainGapDays] gap, and a
-/// denominator would promise what the gap clause still blocks (as the study record page).
+/// denominator would promise what the gap clause still blocks (as the study record page). A
+/// Waiting item (plan 2026-11-30, Task 3) shows that it waits for a surprise check, never a
+/// date. Task 10 replaces the clears with ticks per format.
 String probeStateLabel(MasteryState s) {
   final n = s.clearCount;
   switch (s.status) {
     case MasteryStatus.neu:
     case MasteryStatus.learning:
       return '$n of $kClearsToMaster clears';
+    case MasteryStatus.waiting:
+      return kWaitingLabel;
     case MasteryStatus.mastered:
       return 'Mastered · $kClearsToMaster of $kClearsToMaster';
     case MasteryStatus.shaky:
@@ -128,7 +135,10 @@ class ProbeStatePill extends StatelessWidget {
     final t = QuietRoomTokens.of(context);
     final (fill, ink) = switch (state.status) {
       MasteryStatus.neu => (t.surface, t.inkMuted),
-      MasteryStatus.learning => (t.surfaceTinted, t.brand600),
+      MasteryStatus.learning || MasteryStatus.waiting => (
+          t.surfaceTinted,
+          t.brand600
+        ),
       MasteryStatus.mastered => (t.sage100, t.sage700),
       MasteryStatus.shaky => (t.amberSurface, t.amber700),
     };
@@ -1400,7 +1410,7 @@ class _SayCardProbeState extends State<SayCardProbe>
 // --- the spoken sentence (Say-it) ----------------------------------------------
 
 /// A grammar example said aloud and scored by [PronunciationService], on the Say-it track: it
-/// is written with `sayIt`, so it never counts toward the four clears (D4). Correct is clear,
+/// is written with `sayIt`, so it never counts toward Mastered (D4). Correct is clear,
 /// close is hinted, wrong is wrong. An unverified check asks the learner: Got it is self,
 /// Missed it is unscored, because unverified is never wrong. Skip is unscored.
 ///

@@ -1,8 +1,7 @@
-// Tests for the grades (D17, D22) and the mastery rule (D4, D16, PIN-3, PIN-4, PIN-13, PIN-14,
-// PIN-15), the three modes (PIN-7, D18) and the spoken close (PIN-10). Every case is an attempt
-// list replayed through `masteryAfter`, so each clause of the rule is pinned by history alone
-// (PIN-1), in the style of streak_test.dart. The synthetic items name no mode unless a case
-// gives them one, so the cases before "three modes" hold the older clauses alone.
+// Tests for the grades (D17, D22) and the Learning and Mastery fold (plan 2026-11-30, Task 3,
+// End states 2 and 3): per-format ticks in Learning, then 3 surprise checks in their windows.
+// Every case is an attempt list replayed through `masteryAfter`, so each clause of the rule
+// is pinned by history alone (PIN-1).
 
 import 'dart:convert';
 
@@ -23,7 +22,7 @@ class _Item implements ItemDefLike {
       {this.templateCount = 1,
       this.hasProductionProbe = false,
       this.probeCount = 1,
-      this.modes = const {}});
+      this.formats = const {AttemptFormat.write}});
   @override
   final String id;
   @override
@@ -34,26 +33,44 @@ class _Item implements ItemDefLike {
   final bool hasProductionProbe;
   @override
   final int probeCount;
+  // The modes of the old rule: the fold reads formats only.
   @override
-  final Set<ProbeMode> modes;
+  Set<ProbeMode> get modes => const {};
+  @override
+  final Set<AttemptFormat> formats;
 }
 
-// One template, one probe: a particle with one cloze (PIN-15), as before its drafted
-// sentences (plan 2026-11-06, Task 9), so the transfer clause caps at that one.
+// One template per format: write, pick, say, hear.
+const String tWrite = 'cloze';
+const String tPick = 'choose';
+const String tSay = kSayCardTemplate;
+const String tHear = 'hear';
+
+const Map<AttemptFormat, String> templateOf = {
+  AttemptFormat.write: tWrite,
+  AttemptFormat.pick: tPick,
+  AttemptFormat.say: tSay,
+  AttemptFormat.hear: tHear,
+};
+
+// A particle with one cloze: write only.
 const particle = _Item('mari.particle.14', ItemKind.particle);
-// Card recall, spoken recall, reading typed: three templates, two of them production.
+// A word with every format.
 const word = _Item('L30_02', ItemKind.word,
-    templateCount: 3, hasProductionProbe: true, probeCount: 3);
-// Choose and typed fill over four practice items and two examples.
-const grammar = _Item('mari.L31.3', ItemKind.grammar,
-    templateCount: 2, hasProductionProbe: true, probeCount: 6);
-// One conjugate template over the verbs of the group.
-const conj = _Item('conj.te.g2', ItemKind.conjugation, probeCount: 8);
-// Both directions are the two templates; no production probe yet (A8).
-const pair =
-    _Item('s02_pairs_mari.1.1', ItemKind.pair, templateCount: 2, probeCount: 2);
-const row = _Item('ref.counters.hon', ItemKind.tableRow, probeCount: 5);
-const oneCellRow = _Item('ref.counters.one', ItemKind.tableRow);
+    templateCount: 4,
+    hasProductionProbe: true,
+    probeCount: 4,
+    formats: {
+      AttemptFormat.pick,
+      AttemptFormat.hear,
+      AttemptFormat.say,
+      AttemptFormat.write
+    });
+// A pair asked by picking only.
+const pickOnly = _Item('s02_pairs_mari.1.1', ItemKind.pair,
+    templateCount: 2, probeCount: 2, formats: {AttemptFormat.pick});
+// An item with no scored card.
+const noFormat = _Item('ref.counters.none', ItemKind.tableRow, formats: {});
 
 var _seq = 0;
 
@@ -63,13 +80,15 @@ Attempt att(
   ItemDefLike item = particle,
   String probe = 'p1',
   // A template this build writes: an unknown one changes nothing (D3, plan 2026-11-30).
-  String template = 'cloze',
+  String template = tWrite,
   bool production = false,
   bool due = true,
   Source source = Source.review,
   int hint = 0,
   bool revealed = false,
   bool spokenClose = false,
+  bool lookedAtLesson = false,
+  bool englishShown = false,
 }) {
   _seq++;
   return Attempt(
@@ -89,16 +108,43 @@ Attempt att(
     durationMs: 8000,
     sessionId: 's$_seq',
     spokenClose: spokenClose,
+    lookedAtLesson: lookedAtLesson,
+    englishShown: englishShown,
   );
 }
 
 MasteryState replay(List<Attempt> attempts, [ItemDefLike item = particle]) =>
     masteryFromAttempts(item, attempts);
 
-/// Four due clears on days 0, 2, 8 and [last], all on one template.
-List<Attempt> fourClears(int last, {ItemDefLike item = particle}) => [
-      for (final d in [0, 2, 8, last]) att(d, Grade.clear, item: item),
+/// A right answer in [format] on [day].
+Attempt right(int day, AttemptFormat format,
+        {ItemDefLike item = word, bool due = true}) =>
+    att(day, Grade.clear, item: item, template: templateOf[format]!, due: due);
+
+/// The right answers that finish Learning for [item]: each needed credit of each format it
+/// has, on days [from], [from]+1 and [from]+2. The item leaves Learning on the last day used.
+List<Attempt> learnAll(ItemDefLike item, {int from = 0}) => [
+      for (final f in AttemptFormat.values)
+        if (item.formats.contains(f))
+          for (var k = 0; k < kFormatCreditsNeeded[f]!; k++)
+            right(from + k, f, item: item),
     ];
+
+/// The day [learnAll] from [from] ends Learning for [item].
+int leftOn(ItemDefLike item, {int from = 0}) =>
+    from +
+    item.formats
+        .map((f) => kFormatCreditsNeeded[f]! - 1)
+        .fold(0, (a, b) => a > b ? a : b);
+
+/// Three right due checks on the earliest day of each window after [left].
+List<Attempt> threeChecks(int left,
+    {ItemDefLike item = word, AttemptFormat format = AttemptFormat.write}) {
+  var day = left;
+  return [
+    for (final w in kCheckWindows) right(day += w.min, format, item: item),
+  ];
+}
 
 void main() {
   group('grades (D17, D22)', () {
@@ -247,855 +293,459 @@ void main() {
         () {
       for (final g in Grade.values) {
         final s = replay([att(0, g)]);
-        expect(s.clearCount, earnsMasteryCredit(g) ? 1 : 0, reason: '$g');
+        expect(s.ticks(AttemptFormat.write), earnsMasteryCredit(g) ? 1 : 0,
+            reason: '$g');
       }
     });
   });
 
-  group('the four spaced clears (D4 clause 1 and 2)', () {
-    test('no attempts is New', () {
-      final s = replay(const []);
+  group('Learning: ticks per format (End state 2)', () {
+    test('no attempts is New, with no ticks and no checks', () {
+      final s = replay(const [], word);
       expect(s.status, MasteryStatus.neu);
-      expect(s.clearCount, 0);
+      expect(s.ticksByFormat, isEmpty);
+      expect(s.checks, 0);
+      expect(s.leftLearningOn, isNull);
     });
 
-    test('four due clears on four days, the fourth 21 days on, is Mastered',
-        () {
-      final s = replay(fourClears(29));
-      expect(s.status, MasteryStatus.mastered);
-      expect(s.masteredOn, 29);
-      expect(s.clearCount, 4);
+    test('the needs: pick 1, hear 3, say 3, write 3', () {
+      expect(kFormatCreditsNeeded, {
+        AttemptFormat.pick: 1,
+        AttemptFormat.hear: 3,
+        AttemptFormat.say: 3,
+        AttemptFormat.write: 3,
+      });
     });
 
-    test('a 20-day final gap is not Mastered, and the count shows 4 of 4', () {
-      final s = replay(fourClears(28));
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 4);
-    });
-
-    test('a later clear 21 days on masters it after a short fourth gap', () {
-      final s = replay([...fourClears(28), att(49, Grade.clear)]);
-      expect(s.status, MasteryStatus.mastered);
-      expect(s.masteredOn, 49);
-    });
-
-    test('the gap runs from the previous scored review, hinted included', () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(2, Grade.clear),
-        att(8, Grade.clear),
-        att(20, Grade.hinted),
-        att(29, Grade.clear),
-      ]);
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 4);
-    });
-
-    test('an unscored attempt is not a scored review for the gap', () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(2, Grade.clear),
-        att(8, Grade.clear),
-        att(20, Grade.unscored),
-        att(29, Grade.clear),
-      ]);
-      expect(s.status, MasteryStatus.mastered);
-      expect(s.lastScoredDay, 29);
-    });
-
-    test('a clear while not due does not count', () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(1, Grade.clear, due: false),
-        att(2, Grade.clear),
-      ]);
-      expect(s.clearCount, 2);
-    });
-
-    test('one clear per item per day', () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(0, Grade.clear, probe: 'p2'),
-        att(2, Grade.clear),
-        att(2, Grade.clear),
-      ]);
-      expect(s.clearCount, 2);
-    });
-
-    test('one clear per day even when the local day steps back', () {
-      // A timezone change can make the local day run 10, 9, 10.
-      final s = replay([
-        att(10, Grade.clear),
-        att(9, Grade.clear),
-        att(10, Grade.clear),
-      ]);
-      expect(s.clearCount, 2);
-    });
-
-    test('a keep-sharp review counts like a review', () {
-      final s = replay([
-        for (final d in [0, 2, 8, 29])
-          att(d, Grade.clear, source: Source.keepSharp),
-      ]);
-      expect(s.status, MasteryStatus.mastered);
-    });
-  });
-
-  group('wrong and hinted (D4 clause 3, D3)', () {
-    test('a wrong resets the count to zero', () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(2, Grade.clear),
-        att(5, Grade.wrong),
-      ]);
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 0);
-    });
-
-    test('no wrong since the first: the clears before a wrong never come back',
-        () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(2, Grade.clear),
-        att(8, Grade.clear),
-        att(9, Grade.wrong),
-        att(30, Grade.clear),
-      ]);
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 1);
-    });
-
-    test('one hinted earns no credit and does not reset', () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(2, Grade.clear),
-        att(5, Grade.hinted, hint: 1),
-        att(8, Grade.clear),
-      ]);
-      expect(s.clearCount, 3);
-      expect(s.hintStreak, 0);
-    });
-
-    test('two hinted in a row reset the count', () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(2, Grade.clear),
-        att(5, Grade.hinted, hint: 1),
-        att(6, Grade.hinted, hint: 2),
-      ]);
-      expect(s.clearCount, 0);
-      expect(s.status, MasteryStatus.learning);
-    });
-
-    test('a clear between two hinted breaks the row', () {
-      final s = replay([
-        att(0, Grade.clear),
-        att(2, Grade.hinted),
-        att(3, Grade.clear),
-        att(5, Grade.hinted),
-      ]);
-      expect(s.clearCount, 2);
-      expect(s.hintStreak, 1);
-    });
-
-    test('self earns no credit and is neutral for the hinted row (ASK-3)', () {
-      final learning = replay([
-        att(0, Grade.clear),
-        att(2, Grade.self),
-        att(3, Grade.self),
-      ]);
-      expect(learning.clearCount, 1, reason: 'no credit, and no reset');
-      expect(learning.hintStreak, 0);
-      expect(learning.lastScoredDay, 3, reason: 'the review is recorded');
-
-      final mastered = replay([
-        ...fourClears(29),
-        att(40, Grade.self),
-        att(42, Grade.self),
-      ]);
-      expect(mastered.status, MasteryStatus.mastered);
-      expect(mastered.hintStreak, 0);
-      expect(mastered.keptReviews, 2);
-      expect(mastered.keptClear, 0);
-
-      final afterSelf = replay([
-        ...fourClears(29),
-        att(40, Grade.self),
-        att(42, Grade.hinted),
-      ]);
-      expect(afterSelf.status, MasteryStatus.mastered);
-      expect(afterSelf.hintStreak, 1,
-          reason: 'a hinted after a self starts at 1');
-    });
-
-    test(
-        'a spoken close earns no credit and is neutral for the hinted row '
-        '(PIN-10, plan 2026-11-06 Task 5)', () {
-      Attempt close(int day, {ItemDefLike item = word}) =>
-          att(day, Grade.hinted,
-              item: item,
-              template: 'spoken',
-              production: true,
-              spokenClose: true);
-      final learning = replay([
-        att(0, Grade.clear, item: word),
-        close(2),
-        close(3),
-      ], word);
-      expect(learning.clearCount, 1, reason: 'no credit, and no reset');
-      expect(learning.hintStreak, 0);
-      expect(learning.lastScoredDay, 3, reason: 'the review is recorded');
-
-      // A one-template item, so four clears master it before the closes.
-      final mastered = replay([
-        ...fourClears(29),
-        close(40, item: particle),
-        close(42, item: particle),
-      ]);
-      expect(mastered.status, MasteryStatus.mastered,
-          reason: 'two closes in a row never make it Shaky');
-      expect(mastered.hintStreak, 0);
-
-      // An ordinary hinted answer still counts toward the reset around a close.
-      final mixed = replay([
-        att(0, Grade.clear, item: word),
-        att(2, Grade.hinted, item: word, hint: 1),
-        close(3),
-        att(4, Grade.hinted, item: word, hint: 1),
-      ], word);
-      expect(mixed.clearCount, 0, reason: 'two hinted around a close reset it');
-    });
-
-    test('a first self answer moves New to Learning at 0 of 4', () {
-      final s = replay([att(0, Grade.self)]);
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 0);
-      expect(s.hintStreak, 0);
-    });
-
-    test('hinted answers alone never master an item (PIN-3)', () {
-      final s = replay([
-        for (var d = 0; d < 200; d += 25) att(d, Grade.hinted, hint: 1),
-      ]);
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 0);
-    });
-
-    test('a first hinted answer moves New to Learning at 0 of 4', () {
-      final s = replay([att(0, Grade.hinted)]);
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 0);
-    });
-  });
-
-  group('unscored, early practice and Say-it', () {
-    test('unscored changes nothing', () {
-      final before = replay([att(0, Grade.clear), att(2, Grade.hinted)]);
-      final after = masteryAfter(before, att(3, Grade.unscored), particle);
-      expect(after, before);
-      expect(replay([att(0, Grade.unscored)]).status, MasteryStatus.neu);
-    });
-
-    test('an early-practice clear changes nothing (PIN-14)', () {
-      final before = replay([att(0, Grade.clear), att(2, Grade.hinted)]);
-      final after = masteryAfter(before,
-          att(3, Grade.clear, due: false, source: Source.early), particle);
-      expect(after, before);
-      expect(replay([att(0, Grade.clear, source: Source.early)]).status,
-          MasteryStatus.neu);
-    });
-
-    test('early clears never count, even when the item happens to be due', () {
-      final s = replay([
-        for (final d in [0, 2, 8, 29])
-          att(d, Grade.clear, source: Source.early),
-      ]);
-      expect(s.status, MasteryStatus.neu);
-      expect(s.clearCount, 0);
-    });
-
-    test('an early hinted or self answer changes nothing (PIN-14, ASK-2)', () {
-      final states = {
-        'New': MasteryState.initial(particle.id),
-        'Learning': replay([att(0, Grade.clear), att(2, Grade.hinted)]),
-        'Mastered': replay(fourClears(29)),
-      };
-      expect(states['Mastered']!.status, MasteryStatus.mastered);
-      for (final MapEntry(key: name, value: before) in states.entries) {
-        for (final grade in [Grade.hinted, Grade.self]) {
-          final after = masteryAfter(
-              before,
-              att(40, grade,
-                  due: false,
-                  source: Source.early,
-                  hint: grade == Grade.hinted ? 1 : 0),
-              particle);
-          expect(after, before, reason: 'an early $grade on a $name item');
-        }
+    test('a right answer without help earns one tick in its format', () {
+      for (final f in AttemptFormat.values) {
+        final s = replay([right(0, f)], word);
+        expect(s.status, MasteryStatus.learning, reason: f.name);
+        expect(s.ticksByFormat, {f: 1}, reason: f.name);
       }
     });
 
-    test('an early-practice wrong counts as a real wrong (PIN-14)', () {
+    test('a format earns at most one tick a local day', () {
       final s = replay([
-        att(0, Grade.clear),
-        att(2, Grade.clear),
-        att(3, Grade.wrong, due: false, source: Source.early),
+        right(0, AttemptFormat.write),
+        right(0, AttemptFormat.write),
+        att(0, Grade.clear, item: word, template: 'typed'),
+        right(0, AttemptFormat.say),
+      ], word);
+      expect(s.ticksByFormat, {AttemptFormat.write: 1, AttemptFormat.say: 1},
+          reason: 'one per format per day, and each format on its own');
+      final next = replay([
+        right(0, AttemptFormat.write),
+        right(1, AttemptFormat.write),
+      ], word);
+      expect(next.ticks(AttemptFormat.write), 2,
+          reason: 'a new day ticks again');
+    });
+
+    test('the last needed tick moves the item to Waiting on that day', () {
+      final all = learnAll(word);
+      // Every tick but the last write.
+      final short =
+          all.where((a) => !(a.localDay == 2 && a.template == tWrite));
+      final before = replay(short.toList(), word);
+      expect(before.status, MasteryStatus.learning);
+      expect(before.ticksByFormat, {
+        AttemptFormat.pick: 1,
+        AttemptFormat.hear: 3,
+        AttemptFormat.say: 3,
+        AttemptFormat.write: 2,
+      });
+      final after = replay([...short, right(5, AttemptFormat.write)], word);
+      expect(after.status, MasteryStatus.waiting);
+      expect(after.leftLearningOn, 5);
+      expect(after.checkFrom, 5);
+      expect(after.checks, 0);
+      expect(replay(all, word).leftLearningOn, leftOn(word));
+    });
+
+    test('Learning takes at least 3 days: 3 writes on one day are one tick',
+        () {
+      final s = replay([
+        for (var i = 0; i < 9; i++)
+          right(0, AttemptFormat.write, item: particle)
       ]);
-      expect(s.clearCount, 0);
-      expect(s.lastScoredDay, 3);
-      final mastered = replay([
-        ...fourClears(29),
-        att(31, Grade.wrong, due: false, source: Source.early),
+      expect(s.status, MasteryStatus.learning);
+      expect(s.ticks(AttemptFormat.write), 1);
+    });
+
+    test('only the formats the item has: a write-only item needs 3 writes', () {
+      final s = replay([
+        right(0, AttemptFormat.write, item: particle),
+        right(1, AttemptFormat.write, item: particle),
+        right(1, AttemptFormat.pick, item: particle),
       ]);
-      expect(mastered.status, MasteryStatus.shaky);
+      expect(s.status, MasteryStatus.learning,
+          reason: 'a pick it has no card for never stands in for a write');
+      expect(replay([...learnAll(particle)]).status, MasteryStatus.waiting);
+      expect(replay(learnAll(particle)).leftLearningOn, 2);
     });
 
-    test('Say-it never counts, clear or wrong', () {
-      final s = replay([
-        for (final d in [0, 2, 8, 29])
-          att(d, Grade.clear, source: Source.sayIt),
-        att(30, Grade.wrong, source: Source.sayIt),
-      ]);
-      expect(s, MasteryState.initial(particle.id));
-    });
-  });
-
-  group('templates and production (D4 clause 4, PIN-15)', () {
-    test('a one-template item needs only the spaced clears', () {
-      expect(replay(fourClears(29)).status, MasteryStatus.mastered);
-    });
-
-    test('a multi-template item on one template is not Mastered', () {
-      final s = replay([
-        for (final d in [0, 2, 8, 29])
-          att(d, Grade.clear, item: word, template: 'card', probe: 'card'),
-      ], word);
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 4);
-    });
-
-    test(
-        'two templates without production is not Mastered where production exists',
-        () {
-      final s = replay([
-        att(0, Grade.clear, item: word, template: 'card', probe: 'card'),
-        att(2, Grade.clear, item: word, template: 'card', probe: 'card'),
-        att(8, Grade.clear, item: word, template: 'choose', probe: 'meaning'),
-        att(29, Grade.clear, item: word, template: 'card', probe: 'card'),
-      ], word);
-      expect(s.status, MasteryStatus.learning);
-    });
-
-    test('two templates with one production clear is Mastered', () {
-      final s = replay([
-        att(0, Grade.clear, item: word, template: 'card', probe: 'card'),
-        att(2, Grade.clear, item: word, template: 'card', probe: 'card'),
-        att(8, Grade.clear,
-            item: word, template: 'spoken', probe: 'spoken', production: true),
-        att(29, Grade.clear, item: word, template: 'card', probe: 'card'),
-      ], word);
-      expect(s.status, MasteryStatus.mastered);
-    });
-
-    test('where no production probe exists, two templates suffice (a pair)',
-        () {
-      final s = replay([
-        att(0, Grade.clear, item: pair, template: 'transitive', probe: 'jp-en'),
-        att(2, Grade.clear,
-            item: pair, template: 'intransitive', probe: 'en-jp'),
-        att(8, Grade.clear, item: pair, template: 'transitive', probe: 'jp-en'),
-        att(29, Grade.clear,
-            item: pair, template: 'transitive', probe: 'jp-en'),
-      ], pair);
-      expect(s.status, MasteryStatus.mastered);
-    });
-
-    test('a pair asked in one direction only is not Mastered', () {
-      final s = replay([
-        for (final d in [0, 2, 8, 29])
-          att(d, Grade.clear,
-              item: pair, template: 'transitive', probe: 'jp-en'),
-      ], pair);
-      expect(s.status, MasteryStatus.learning);
-    });
-
-    test('exactly two templates on one template only is not Mastered', () {
-      // Three sentences meet the transfer clause, so only the template clause
-      // blocks: the gate is >= kTemplatesNeeded, not >.
-      final s = replay([
-        for (final (d, sentence) in [
-          (0, 's1'),
-          (2, 's2'),
-          (8, 's3'),
-          (29, 's2')
-        ])
-          att(d, Grade.clear,
-              item: grammar,
-              template: 'typed',
-              probe: sentence,
-              production: true),
-      ], grammar);
-      expect(s.status, MasteryStatus.learning);
-      expect(s.clearCount, 4);
-    });
-  });
-
-  group('transfer per kind (D4 clause 5)', () {
-    Attempt g(int d, String sentence, {String template = 'typed'}) =>
-        att(d, Grade.clear,
-            item: grammar,
-            probe: sentence,
-            template: template,
-            production: template == 'typed');
-
-    test('a grammar point needs three different sentences', () {
-      final two = replay([
-        g(0, 's1', template: 'choose'),
-        g(2, 's2'),
-        g(8, 's1'),
-        g(29, 's2'),
-      ], grammar);
-      expect(two.status, MasteryStatus.learning);
-      final three = replay([
-        g(0, 's1', template: 'choose'),
-        g(2, 's2'),
-        g(8, 's3'),
-        g(29, 's2'),
-      ], grammar);
-      expect(three.status, MasteryStatus.mastered);
-    });
-
-    test('a conjugation idea needs three different verbs', () {
-      Attempt c(int d, String verb) =>
-          att(d, Grade.clear, item: conj, probe: verb, template: 'conjugate');
-      expect(
-          replay([c(0, 'taberu'), c(2, 'miru'), c(8, 'taberu'), c(29, 'miru')],
-                  conj)
-              .status,
-          MasteryStatus.learning);
-      expect(
-          replay([c(0, 'taberu'), c(2, 'miru'), c(8, 'neru'), c(29, 'miru')],
-                  conj)
-              .status,
-          MasteryStatus.mastered);
-    });
-
-    test('a table row needs two different cells', () {
-      Attempt r(int d, String cell, ItemDefLike item) =>
-          att(d, Grade.clear, item: item, probe: cell, template: 'cell');
-      expect(
-          replay([
-            r(0, 'c1', row),
-            r(2, 'c1', row),
-            r(8, 'c1', row),
-            r(29, 'c1', row)
-          ], row)
-              .status,
-          MasteryStatus.learning);
-      expect(
-          replay([
-            r(0, 'c1', row),
-            r(2, 'c3', row),
-            r(8, 'c1', row),
-            r(29, 'c1', row)
-          ], row)
-              .status,
-          MasteryStatus.mastered);
-    });
-
-    test('a row with fewer than two cells needs every cell, that is the one',
-        () {
-      Attempt r(int d) =>
-          att(d, Grade.clear, item: oneCellRow, probe: 'c1', template: 'cell');
-      expect(replay([r(0), r(2), r(8), r(29)], oneCellRow).status,
-          MasteryStatus.mastered);
-    });
-
-    test('a particle needs two different sentences (plan 2026-11-06, Task 9)',
-        () {
-      const threeSentences = _Item('mari.particle.1', ItemKind.particle,
-          templateCount: 2, hasProductionProbe: true, probeCount: 3);
-      expect(transferProbesNeeded(threeSentences), 2);
-      Attempt c(int d, String sentence, {String template = 'cloze'}) =>
-          att(d, Grade.clear,
-              item: threeSentences,
-              probe: sentence,
-              template: template,
-              production: template == 'cloze');
-      // One sentence asked two ways (its choose card twins it) is one sentence.
-      expect(
-          replay([
-            c(0, 'cloze'),
-            c(2, 'choose.cloze', template: 'choose'),
-            c(8, 'cloze'),
-            c(29, 'cloze'),
-          ], threeSentences)
-              .status,
-          MasteryStatus.learning);
-      expect(
-          replay([
-            c(0, 'cloze'),
-            c(2, 'choose.cloze', template: 'choose'),
-            c(8, 'cloze.1'),
-            c(29, 'cloze'),
-          ], threeSentences)
-              .status,
-          MasteryStatus.mastered);
-    });
-
-    test('a one-sentence particle needs only that sentence, a word none', () {
-      // The cap at the probe count: a particle whose asset has one sentence.
-      expect(transferProbesNeeded(particle), 1);
-      expect(replay(fourClears(29)).status, MasteryStatus.mastered);
-      final w = replay([
-        att(0, Grade.clear, item: word, template: 'card', probe: 'w1'),
-        att(2, Grade.clear, item: word, template: 'card', probe: 'w1'),
-        att(8, Grade.clear,
-            item: word, template: 'spoken', probe: 'w1', production: true),
-        att(29, Grade.clear, item: word, template: 'card', probe: 'w1'),
-      ], word);
-      expect(w.status, MasteryStatus.mastered);
-    });
-
-    test('a one-template pair still needs both directions', () {
-      const onePair = _Item('s02_pairs_one', ItemKind.pair, probeCount: 2);
-      Attempt p(int d, String dir) => att(d, Grade.clear,
-          item: onePair, probe: dir, template: 'transitive');
-      expect(
-          replay([p(0, 'jp-en'), p(2, 'jp-en'), p(8, 'jp-en'), p(29, 'jp-en')],
-                  onePair)
-              .status,
-          MasteryStatus.learning);
-      expect(
-          replay([p(0, 'jp-en'), p(2, 'en-jp'), p(8, 'jp-en'), p(29, 'jp-en')],
-                  onePair)
-              .status,
-          MasteryStatus.mastered);
-    });
-  });
-
-  group('Shaky and its regain (D16, PIN-4)', () {
-    final mastered = fourClears(29);
-
-    test('a wrong on a Mastered item makes it Shaky', () {
-      final s = replay([...mastered, att(60, Grade.wrong)]);
-      expect(s.status, MasteryStatus.shaky);
-      expect(s.shakyOn, 60);
-      expect(s.masteredOn, 29);
-      expect(s.clearCount, 0);
-      expect(s.keptReviews, 1);
-      expect(s.keptClear, 0);
-    });
-
-    test('one hinted on a Mastered item keeps the badge, two make it Shaky',
-        () {
-      expect(replay([...mastered, att(60, Grade.hinted)]).status,
-          MasteryStatus.mastered);
+    test('a pick-only item leaves Learning after one right pick', () {
       final s =
-          replay([...mastered, att(60, Grade.hinted), att(62, Grade.hinted)]);
-      expect(s.status, MasteryStatus.shaky);
-      expect(s.keptReviews, 2);
-      expect(s.keptClear, 0);
+          replay([right(4, AttemptFormat.pick, item: pickOnly)], pickOnly);
+      expect(s.status, MasteryStatus.waiting);
+      expect(s.leftLearningOn, 4);
     });
 
-    test('two clears on two days, the second 7 days on, regain it', () {
+    test('an item with no format never leaves Learning', () {
       final s = replay([
-        ...mastered,
-        att(60, Grade.wrong),
-        att(61, Grade.clear),
-        att(68, Grade.clear)
+        for (var d = 0; d < 5; d++)
+          for (final f in AttemptFormat.values) right(d, f, item: noFormat)
+      ], noFormat);
+      expect(s.status, MasteryStatus.learning);
+    });
+
+    test('a miss in Learning keeps the ticks: the item stays in review', () {
+      final s = replay([
+        right(0, AttemptFormat.write, item: particle),
+        right(1, AttemptFormat.write, item: particle),
+        att(2, Grade.wrong),
+        right(3, AttemptFormat.write, item: particle),
       ]);
+      expect(s.status, MasteryStatus.waiting);
+      expect(s.leftLearningOn, 3);
+    });
+
+    test('help earns nothing and is never a miss', () {
+      final helped = [
+        att(1, Grade.hinted, hint: 1),
+        att(1, Grade.clear, lookedAtLesson: true),
+        att(1, Grade.wrong, revealed: true),
+        att(1, Grade.wrong, lookedAtLesson: true),
+        att(1, Grade.clear, item: word, template: tPick, englishShown: true),
+      ];
+      for (final a in helped) {
+        final item = a.itemId == word.id ? word : particle;
+        final s = replay([a], item);
+        expect(s.ticksByFormat, isEmpty, reason: '$a');
+      }
+      // "Show English" is free in write and say.
+      final english = replay([
+        att(1, Grade.clear, item: word, template: tWrite, englishShown: true),
+        att(1, Grade.clear, item: word, template: tSay, englishShown: true),
+      ], word);
+      expect(english.ticksByFormat,
+          {AttemptFormat.say: 1, AttemptFormat.write: 1});
+    });
+
+    test('hinted, self, a spoken close, unscored and Say-it earn nothing', () {
+      final s = replay([
+        att(0, Grade.hinted, hint: 1),
+        att(0, Grade.self),
+        att(1, Grade.hinted, template: tSay, spokenClose: true),
+        att(1, Grade.unscored),
+        att(2, Grade.clear, source: Source.sayIt),
+        att(2, Grade.clear, template: kSayItTemplate),
+      ]);
+      expect(s.ticksByFormat, isEmpty);
+    });
+
+    test('a first scored answer moves New to Learning; unscored does not', () {
+      expect(replay([att(0, Grade.unscored)]).status, MasteryStatus.neu);
+      expect(replay([att(0, Grade.wrong)]).status, MasteryStatus.learning);
+      expect(replay([att(0, Grade.hinted, hint: 1)]).status,
+          MasteryStatus.learning);
+    });
+
+    test('an old keep-sharp source folds as ordinary credit (D18)', () {
+      final s = replay([
+        att(0, Grade.clear, source: Source.keepSharp),
+        att(1, Grade.clear),
+        att(2, Grade.clear),
+      ]);
+      expect(s.status, MasteryStatus.waiting);
+    });
+
+    test(
+        'early practice earns no tick; its wrong moves New to Learning (PIN-14)',
+        () {
+      for (final g in [Grade.clear, Grade.hinted, Grade.self]) {
+        final s = replay([
+          att(1, g,
+              source: Source.early,
+              due: false,
+              hint: g == Grade.hinted ? 1 : 0),
+        ]);
+        expect(s, MasteryState.initial(particle.id), reason: g.name);
+      }
+      final wrong =
+          replay([att(1, Grade.wrong, source: Source.early, due: false)]);
+      expect(wrong.status, MasteryStatus.learning);
+      expect(wrong.ticksByFormat, isEmpty);
+      final ticked = replay([
+        att(0, Grade.clear),
+        att(1, Grade.clear, source: Source.early, due: false),
+        att(2, Grade.wrong, source: Source.early, due: false),
+      ]);
+      expect(ticked.ticks(AttemptFormat.write), 1,
+          reason: 'an early wrong is a miss, and a miss keeps the ticks');
+    });
+
+    test('the old rule\'s Mastered history is not Mastered (A1)', () {
+      // Four due clears, the last 21 days after the one before: Mastered under the old rule.
+      final s = replay([
+        for (final d in [0, 2, 8, 29]) att(d, Grade.clear)
+      ]);
+      expect(s.status, MasteryStatus.waiting,
+          reason: 'it left Learning on day 8 and day 29 is its first check');
+      expect(s.leftLearningOn, 8);
+      expect(s.checks, 1);
+      expect(s.masteredOn, isNull);
+    });
+  });
+
+  group('Mastery: 3 surprise checks (End state 3)', () {
+    final left = leftOn(word);
+    final learned = learnAll(word);
+
+    test('the windows: 2 to 5, 5 to 12 and 12 to 21 days', () {
+      expect(kChecksToMaster, 3);
+      expect(kCheckWindows, [
+        (min: 2, max: 5),
+        (min: 5, max: 12),
+        (min: 12, max: 21),
+      ]);
+      expect(kCheckWindows.fold(0, (n, w) => n + w.min), 19);
+      expect(kCheckWindows.fold(0, (n, w) => n + w.max), 38);
+    });
+
+    test('3 right checks in the 3 windows make the item Mastered', () {
+      final checks = threeChecks(left);
+      var s = replay(learned, word);
+      final seen = <int>[];
+      for (final c in checks) {
+        s = masteryAfter(s, c, word);
+        seen.add(s.checks);
+      }
+      expect(seen, [1, 2, 3]);
       expect(s.status, MasteryStatus.mastered);
-      expect(s.masteredOn, 68);
-      expect(s.shakyOn, isNull);
+      expect(s.masteredOn, left + 19);
+      expect(checks.map((c) => c.localDay - left), [2, 7, 19]);
     });
 
-    test('a 6-day gap does not regain it', () {
+    test('each window counts from the step before it', () {
       final s = replay([
-        ...mastered,
-        att(60, Grade.wrong),
-        att(61, Grade.clear),
-        att(67, Grade.clear)
-      ]);
-      expect(s.status, MasteryStatus.shaky);
-    });
-
-    test('a wrong during the regain starts it over', () {
-      final s = replay([
-        ...mastered,
-        att(60, Grade.wrong),
-        att(61, Grade.clear),
-        att(65, Grade.wrong),
-        att(68, Grade.clear),
-      ]);
-      expect(s.status, MasteryStatus.shaky);
-      expect(s.clearCount, 1);
-    });
-
-    test('an early clear does not help the regain', () {
-      final s = replay([
-        ...mastered,
-        att(60, Grade.wrong),
-        att(61, Grade.clear, source: Source.early, due: false),
-        att(68, Grade.clear),
-      ]);
-      expect(s.status, MasteryStatus.shaky);
-    });
-
-    test('a Mastered item counts its kept reviews for the kept rate', () {
-      final s = replay([
-        ...mastered,
-        att(60, Grade.clear, source: Source.keepSharp),
-        att(90, Grade.hinted),
-        att(120, Grade.clear),
-      ]);
+        ...learned,
+        right(left + 4, AttemptFormat.say),
+        right(left + 4 + 6, AttemptFormat.write),
+        right(left + 4 + 6 + 15, AttemptFormat.hear),
+      ], word);
       expect(s.status, MasteryStatus.mastered);
+      expect(s.masteredOn, left + 25);
+    });
+
+    test('a due answer before its window opens is no check, right or wrong',
+        () {
+      final early = [
+        right(left + 1, AttemptFormat.write),
+        att(left + 1, Grade.wrong, item: word, template: tSay),
+      ];
+      final s = replay([...learned, ...early], word);
+      expect(s.status, MasteryStatus.waiting);
+      expect(s.checks, 0);
+      // Check 2 before its window: 4 days after check 1.
+      final t = replay([
+        ...learned,
+        right(left + 2, AttemptFormat.write),
+        att(left + 6, Grade.wrong, item: word),
+      ], word);
+      expect([t.status, t.checks], [MasteryStatus.waiting, 1]);
+    });
+
+    test('a late check still counts: a break moves no state', () {
+      final s = replay([
+        ...learned,
+        right(left + 40, AttemptFormat.write),
+        right(left + 90, AttemptFormat.say),
+        right(left + 200, AttemptFormat.write),
+      ], word);
+      expect(s.status, MasteryStatus.mastered);
+    });
+
+    test('an answer not due, or early practice, is never a check', () {
+      final s = replay([
+        ...learned,
+        right(left + 3, AttemptFormat.write, due: false),
+        att(left + 3, Grade.clear,
+            item: word, source: Source.early, due: false),
+        att(left + 4, Grade.wrong, item: word, due: false),
+        att(left + 4, Grade.wrong, item: word, source: Source.early),
+      ], word);
+      expect(s.status, MasteryStatus.waiting);
+      expect(s.checks, 0);
+      expect(s.ticks(AttemptFormat.write), 3, reason: 'no miss counted');
+    });
+
+    test('a miss before Mastered returns the item to Learning from zero', () {
+      final miss = att(left + 2 + 5, Grade.wrong, item: word);
+      final s = replay(
+          [...learned, right(left + 2, AttemptFormat.write), miss], word);
+      expect(s.status, MasteryStatus.learning);
+      expect(s.ticksByFormat, isEmpty);
+      expect(s.checks, 0);
+      expect(s.leftLearningOn, isNull);
+      expect(s.checkFrom, isNull);
+      // It learns again from zero, and its checks count from the new day.
+      final again = replay([
+        ...learned,
+        right(left + 2, AttemptFormat.write),
+        miss,
+        ...learnAll(word, from: 30),
+      ], word);
+      expect(again.status, MasteryStatus.waiting);
+      expect(again.leftLearningOn, 32);
+    });
+
+    test('a help or an unscored answer on a check is never a miss', () {
+      final s = replay([
+        ...learned,
+        att(left + 3, Grade.hinted, item: word, hint: 1),
+        att(left + 3, Grade.wrong, item: word, revealed: true),
+        att(left + 3, Grade.wrong, item: word, lookedAtLesson: true),
+        att(left + 3, Grade.unscored, item: word, template: tSay),
+        att(left + 3, Grade.self, item: word),
+      ], word);
+      expect(s.status, MasteryStatus.waiting);
+      expect(s.checks, 0);
+      expect(s.ticks(AttemptFormat.write), 3);
+    });
+
+    test('one check a day: the window moves to the check\'s day', () {
+      final s = replay([
+        ...learned,
+        right(left + 2, AttemptFormat.write),
+        right(left + 2, AttemptFormat.say),
+      ], word);
+      expect(s.checks, 1);
+      expect(s.checkFrom, left + 2);
+    });
+
+    test('a miss after Mastered keeps the label and resets the checks to 0',
+        () {
+      final mastered = [...learned, ...threeChecks(left)];
+      final at = left + 30;
+      final s = replay([...mastered, att(at, Grade.wrong, item: word)], word);
+      expect(s.status, MasteryStatus.mastered);
+      expect(s.checks, 0);
+      expect(s.masteredOn, left + 19, reason: 'points never go down');
+      expect(s.checkFrom, at);
+      // 3 new right checks fill them again; the Mastered day stays the first.
+      final again = replay(
+          [...mastered, att(at, Grade.wrong, item: word), ...threeChecks(at)],
+          word);
+      expect(again.checks, 3);
+      expect(again.masteredOn, left + 19);
+    });
+
+    test(
+        'a Mastered item with its 3 checks: a right due review changes no check',
+        () {
+      final mastered = replay([...learned, ...threeChecks(left)], word);
+      final s =
+          masteryAfter(mastered, right(left + 60, AttemptFormat.write), word);
+      expect(s.checks, 3);
+      expect(s.status, MasteryStatus.mastered);
+    });
+
+    test('no item reaches Mastered sooner than 19 days after it left Learning',
+        () {
+      // A right due answer every day, in every format, from the first day.
+      var s = MasteryState.initial(word.id);
+      int? masteredOn, leftLearning;
+      for (var d = 0; d < 60 && masteredOn == null; d++) {
+        for (final f in AttemptFormat.values) {
+          s = masteryAfter(s, right(d, f), word);
+        }
+        leftLearning ??= s.leftLearningOn;
+        if (s.status == MasteryStatus.mastered) masteredOn = d;
+      }
+      expect(leftLearning, 2);
+      expect(masteredOn, leftLearning! + 19);
+    });
+
+    test('kept reviews count the due answers on a Mastered item', () {
+      final s = replay([
+        ...learned,
+        ...threeChecks(left),
+        right(left + 40, AttemptFormat.write),
+        att(left + 50, Grade.hinted, item: word, hint: 1),
+        att(left + 55, Grade.clear, item: word, due: false),
+        right(left + 60, AttemptFormat.say),
+      ], word);
       expect(s.keptReviews, 3);
       expect(s.keptClear, 2);
     });
 
-    test('a clear between two hinted keeps a Mastered item and its streak', () {
-      final s = replay([
-        ...mastered,
-        att(60, Grade.hinted),
-        att(62, Grade.clear),
-        att(64, Grade.hinted),
-      ]);
+    test('a cached old-rule Shaky state folds as Mastered', () {
+      const shaky = MasteryState(
+          itemId: 'L30_02', status: MasteryStatus.shaky, masteredOn: 3);
+      var s = masteryAfter(shaky, right(50, AttemptFormat.write), word);
       expect(s.status, MasteryStatus.mastered);
-      expect(s.hintStreak, 1);
-    });
-
-    test('an early wrong on a Mastered item is not a kept review', () {
-      final before = replay([
-        ...mastered,
-        att(60, Grade.clear, source: Source.keepSharp),
-      ]);
-      final after = masteryAfter(before,
-          att(70, Grade.wrong, due: false, source: Source.early), particle);
-      expect(after.status, MasteryStatus.shaky);
-      expect(after.keptReviews, before.keptReviews);
-      expect(after.keptClear, before.keptClear);
+      expect(s.checks, 0, reason: 'the first answer starts the first window');
+      for (final c in threeChecks(50)) {
+        s = masteryAfter(s, c, word);
+      }
+      expect(s.checks, 3);
+      expect(s.masteredOn, 3);
     });
   });
 
-  group('three modes (PIN-7, D18)', () {
-    // A word: card (see it), spoken and say card (say it), typed (type it). Four templates,
-    // so the second-kind and production clauses hold on any card and typed pair.
-    const tri = _Item('L30_02', ItemKind.word,
-        templateCount: 4,
-        hasProductionProbe: true,
-        probeCount: 4,
-        modes: {ProbeMode.typed, ProbeMode.recognition, ProbeMode.spoken});
-    // A conjugation idea: conjugate (type it) and its say cards (say it), no recognition card.
-    const two = _Item('conj.te.g2', ItemKind.conjugation,
-        templateCount: 2,
-        hasProductionProbe: true,
-        probeCount: 3,
-        modes: {ProbeMode.typed, ProbeMode.spoken});
-
-    Attempt on(int day, String template,
-            {ItemDefLike item = tri,
-            String? probe,
-            Grade grade = Grade.clear,
-            int hint = 0,
-            bool spokenClose = false}) =>
-        att(day, grade,
-            item: item,
-            template: template,
-            probe: probe ?? template,
-            production: modeOfTemplate(template) != ProbeMode.recognition,
-            hint: hint,
-            spokenClose: spokenClose);
-
-    test('ItemDefLike names the modes the item has a scored card for', () {
-      expect(tri.modes,
-          {ProbeMode.typed, ProbeMode.recognition, ProbeMode.spoken});
-      expect(particle.modes, isEmpty);
-      expect(missingModes(particle, const []), isEmpty,
-          reason: 'an item with no moded card needs no mode');
-      expect(missingModes(tri, const []),
-          [ProbeMode.typed, ProbeMode.recognition, ProbeMode.spoken],
-          reason: 'in ProbeMode order');
+  group('the cached state', () {
+    test('an old-rule cache reads without a throw', () {
+      final s = MasteryState.fromJson({
+        'itemId': 'g1',
+        'status': 'shaky',
+        'clears': [
+          {'day': 1, 'template': 'cloze', 'production': true, 'probeId': 'p'}
+        ],
+        'hintStreak': 1,
+        'lastScoredDay': 9,
+        'masteredOn': 4,
+        'shakyOn': 9,
+      });
+      expect(s.status, MasteryStatus.shaky);
+      expect(s.credits, isEmpty, reason: 'old clears are not credits');
+      expect(s.checks, 0);
+      expect(MasteryState.fromJson({'itemId': 'g1', 'status': 'later'}).status,
+          MasteryStatus.learning,
+          reason: 'an unknown status never throws');
     });
 
-    test('four clears in two modes, every other clause met, is not Mastered',
-        () {
-      // Two templates, a production clear, four days, a 21-day final gap: the rule before
-      // PIN-7 masters this. No spoken clear, so the rule now does not.
-      final s = replay([
-        on(0, 'card'),
-        on(2, 'typed'),
-        on(8, 'card'),
-        on(29, 'typed'),
-      ], tri);
-      expect(s.status, MasteryStatus.learning);
+    test('the deprecated shims still answer', () {
+      final s = replay(learnAll(word), word);
+      // ignore: deprecated_member_use_from_same_package
+      expect(s.clears, s.credits);
+      // ignore: deprecated_member_use_from_same_package
       expect(s.clearCount, 4);
-      expect(missingModes(tri, s.clears), [ProbeMode.spoken]);
-    });
-
-    test('a clear in each of the three modes masters it', () {
-      final s = replay([
-        on(0, 'card'),
-        on(2, 'typed'),
-        on(8, 'spoken'),
-        on(29, 'typed'),
-      ], tri);
-      expect(s.status, MasteryStatus.mastered);
-      expect(missingModes(tri, s.clears), isEmpty);
-    });
-
-    test('a say card clear is a spoken clear (D18)', () {
-      final s = replay([
-        on(0, 'card'),
-        on(2, 'typed'),
-        on(8, 'card'),
-        on(29, 'sayCard', probe: 'say'),
-      ], tri);
-      expect(s.status, MasteryStatus.mastered);
-    });
-
-    test('the missing mode on a later clear completes the rule', () {
-      final s = replay([
-        on(0, 'card'),
-        on(2, 'typed'),
-        on(8, 'card'),
-        on(29, 'typed'),
-        on(50, 'spoken'),
-      ], tri);
-      expect(s.status, MasteryStatus.mastered);
-      expect(s.masteredOn, 50);
-    });
-
-    test('a kind with no recognition card needs only type it and say it', () {
-      final typedOnly = replay([
-        on(0, 'conjugate', item: two, probe: 'v1'),
-        on(2, 'conjugate', item: two, probe: 'v2'),
-        on(8, 'conjugate', item: two, probe: 'v3'),
-        on(29, 'conjugate', item: two, probe: 'v1'),
-      ], two);
-      expect(typedOnly.status, MasteryStatus.learning);
-      expect(missingModes(two, typedOnly.clears), [ProbeMode.spoken]);
-      final s = replay([
-        on(0, 'conjugate', item: two, probe: 'v1'),
-        on(2, 'conjugate', item: two, probe: 'v2'),
-        on(8, 'sayCard', item: two, probe: 'say.v3'),
-        on(29, 'conjugate', item: two, probe: 'v1'),
-      ], two);
-      expect(s.status, MasteryStatus.mastered);
-    });
-
-    test('a spoken answer that is not a clear never fills the spoken mode', () {
-      // An unscored spoken answer (offline, D10) and a close (PIN-10) earn nothing.
-      final s = replay([
-        on(0, 'card'),
-        on(2, 'typed'),
-        on(3, 'spoken', grade: Grade.unscored),
-        on(4, 'spoken', grade: Grade.hinted, spokenClose: true),
-        on(8, 'card'),
-        on(29, 'typed'),
-      ], tri);
-      expect(s.status, MasteryStatus.learning);
-      expect(missingModes(tri, s.clears), [ProbeMode.spoken]);
-    });
-
-    test('a template with no mode fills none (the Say-it track, unknown names)',
-        () {
-      expect(
-          missingModes(tri, const [
-            ClearRef(day: 1, template: 'say', production: true, probeId: 'ex0'),
-            ClearRef(day: 2, template: 't1', production: false, probeId: 'p1'),
-          ]),
-          [ProbeMode.typed, ProbeMode.recognition, ProbeMode.spoken]);
-    });
-
-    test(
-        'a hinted spoken close then a hinted typed answer does not reset (PIN-10)',
-        () {
-      final s = replay([
-        on(0, 'card'),
-        on(2, 'typed'),
-        on(5, 'spoken', grade: Grade.hinted, spokenClose: true),
-        on(6, 'typed', grade: Grade.hinted, hint: 1),
-      ], tri);
-      expect(s.clearCount, 2, reason: 'the close is neutral for the row');
-      expect(s.hintStreak, 1);
-    });
-
-    test(
-        'a hinted spoken answer with a hint taken then a hinted typed one resets',
-        () {
-      final s = replay([
-        on(0, 'card'),
-        on(2, 'typed'),
-        on(5, 'spoken', grade: Grade.hinted, hint: 1),
-        on(6, 'typed', grade: Grade.hinted, hint: 1),
-      ], tri);
-      expect(s.clearCount, 0);
-      expect(s.hintStreak, 2);
-    });
-
-    test('a grammar point needs its three modes and three sentences', () {
-      const g = _Item('mari.L31.3', ItemKind.grammar,
-          templateCount: 3,
-          hasProductionProbe: true,
-          probeCount: 6,
-          modes: {ProbeMode.typed, ProbeMode.recognition, ProbeMode.spoken});
-      // Three modes but two sentences: say.p0 is the sentence of p0.
-      final twoSentences = replay([
-        on(0, 'fill', item: g, probe: 'p0'),
-        on(2, 'choose', item: g, probe: 'p1'),
-        on(8, 'sayCard', item: g, probe: 'say.p0'),
-        on(29, 'fill', item: g, probe: 'p1'),
-      ], g);
-      expect(twoSentences.status, MasteryStatus.learning);
-      // Three sentences but no spoken clear.
-      final twoModes = replay([
-        on(0, 'fill', item: g, probe: 'p0'),
-        on(2, 'choose', item: g, probe: 'p1'),
-        on(8, 'fill', item: g, probe: 'p2'),
-        on(29, 'fill', item: g, probe: 'p1'),
-      ], g);
-      expect(twoModes.status, MasteryStatus.learning);
-      final s = replay([
-        on(0, 'fill', item: g, probe: 'p0'),
-        on(2, 'choose', item: g, probe: 'p1'),
-        on(8, 'sayCard', item: g, probe: 'say.p2'),
-        on(29, 'fill', item: g, probe: 'p1'),
-      ], g);
-      expect(s.status, MasteryStatus.mastered);
-    });
-
-    test('the regain of a Shaky item needs no particular mode', () {
-      final s = replay([
-        on(0, 'card'),
-        on(2, 'typed'),
-        on(8, 'spoken'),
-        on(29, 'typed'),
-        on(40, 'typed', grade: Grade.wrong),
-        on(41, 'typed'),
-        on(48, 'typed'),
-      ], tri);
-      expect(s.status, MasteryStatus.mastered);
-      expect(s.masteredOn, 48);
+      // ignore: deprecated_member_use_from_same_package
+      expect([kClearsToMaster, kFinalGapDays], [4, 21]);
     });
   });
 
   group('purity (PIN-1)', () {
     test('the state is the fold of the item\'s own attempts', () {
+      final left = leftOn(word);
       final history = [
-        ...fourClears(29),
-        att(60, Grade.wrong),
-        att(61, Grade.clear),
-        att(68, Grade.clear),
+        ...learnAll(word),
+        ...threeChecks(left),
+        att(left + 30, Grade.wrong, item: word),
+        right(left + 33, AttemptFormat.say),
+        att(left + 33, Grade.hinted, item: word, hint: 1),
       ];
       // The stored state is enough to continue the fold (D14): replay a prefix,
       // round-trip it through JSON, then fold the rest onto it.
-      final whole = replay(history);
+      final whole = replay(history, word);
       for (var k = 0; k <= history.length; k++) {
-        final prefix = replay(history.sublist(0, k));
-        var s = MasteryState.fromJson(prefix.toJson());
+        final prefix = replay(history.sublist(0, k), word);
+        var s = MasteryState.fromJson(
+            jsonDecode(jsonEncode(prefix.toJson())) as Map<String, dynamic>);
         for (final a in history.sublist(k)) {
-          s = masteryAfter(s, a, particle);
+          s = masteryAfter(s, a, word);
         }
         expect(s, whole, reason: 'split at $k');
       }
@@ -1221,45 +871,51 @@ void main() {
       expect(Attempt.fromJson({...u.toJson(), 'spokenClose': true}).spokenClose,
           isFalse,
           reason: 'only a hinted row can carry the mark');
-      final s = replay(
-          [...fourClears(29), att(60, Grade.wrong), att(61, Grade.clear)]);
-      expect(MasteryState.fromJson(s.toJson()), s);
-      // A production clear next to a non-production one on another template, so the ClearRef
-      // keys for production, template and probeId each read a different value per entry.
+
+      // Every MasteryState field takes a distinct value somewhere below, so a dropped or
+      // swapped key reads differently.
+      MasteryState roundTrip(MasteryState s) => MasteryState.fromJson(
+          jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>);
       final learning = MasteryState(
         itemId: word.id,
         status: MasteryStatus.learning,
-        clears: const [
+        credits: const [
           ClearRef(day: 5, template: 't2', production: true, probeId: 'p2'),
           ClearRef(day: 9, template: 't1', production: false, probeId: 'p1'),
         ],
-        hintStreak: 1,
         lastScoredDay: 9,
       );
-      final learningDecoded = MasteryState.fromJson(
-          jsonDecode(jsonEncode(learning.toJson())) as Map<String, dynamic>);
+      final learningDecoded = roundTrip(learning);
       expect(learningDecoded, learning);
-      expect(learningDecoded.clears.first.production, isTrue);
-      expect(learningDecoded.clears.last.production, isFalse);
+      expect(learningDecoded.credits.first.production, isTrue);
+      expect(learningDecoded.credits.last.production, isFalse);
       expect(learningDecoded.masteredOn, isNull);
-      expect(learningDecoded.shakyOn, isNull);
-      // The kept-rate state: keptClear is nonzero only after a Mastered item is reviewed, so
-      // the shaky, learning and prefix states above all carry keptClear 0. This one carries
-      // the numerator and denominator the kept rate reads (End state 17), both nonzero and
-      // different, so a dropped or hard-coded keptClear key reads differently here.
-      final k = replay([
-        ...fourClears(29),
-        att(60, Grade.clear, source: Source.keepSharp),
-        att(90, Grade.hinted),
-        att(120, Grade.clear),
-      ]);
-      final kDecoded = MasteryState.fromJson(
-          jsonDecode(jsonEncode(k.toJson())) as Map<String, dynamic>);
-      expect(kDecoded, k);
-      expect(kDecoded.status, MasteryStatus.mastered);
-      expect(kDecoded.keptReviews, 3);
-      expect(kDecoded.keptClear, 2);
-      expect(kDecoded.masteredOn, 29);
+      expect(learningDecoded.leftLearningOn, isNull);
+      final left = leftOn(word);
+      final waiting = replay(
+          [...learnAll(word), right(left + 3, AttemptFormat.write)], word);
+      expect(roundTrip(waiting), waiting);
+      expect([waiting.leftLearningOn, waiting.checks, waiting.checkFrom],
+          [left, 1, left + 3]);
+      final kept = replay([
+        ...learnAll(word),
+        ...threeChecks(left),
+        right(left + 40, AttemptFormat.write),
+        att(left + 50, Grade.wrong, item: word),
+        right(left + 60, AttemptFormat.say),
+      ], word);
+      final keptDecoded = roundTrip(kept);
+      expect(keptDecoded, kept);
+      expect(keptDecoded.status, MasteryStatus.mastered);
+      expect(keptDecoded.keptReviews, 3);
+      expect(keptDecoded.keptClear, 2);
+      expect(keptDecoded.masteredOn, left + 19);
+      expect(keptDecoded.checks, 1);
+      expect(keptDecoded.checkFrom, left + 60);
+      const shaky = MasteryState(
+          itemId: 'g', status: MasteryStatus.shaky, shakyOn: 7, masteredOn: 2);
+      expect(roundTrip(shaky), shaky);
+      expect(roundTrip(shaky).shakyOn, 7);
     });
   });
 
@@ -1385,12 +1041,15 @@ void main() {
         () {
       Attempt unknownBy(String key, String value, int day, Grade grade) =>
           Attempt.fromJson({...wireOf(att(day, grade)), key: value});
-      // A Learning state with two clears, and a Mastered one.
+      // A Learning state with two ticks, a Waiting one and a Mastered one.
       final learning = replay([att(0, Grade.clear), att(2, Grade.clear)]);
-      final mastered = replay(fourClears(29));
+      final waiting = replay(learnAll(particle));
+      final mastered =
+          replay([...learnAll(particle), ...threeChecks(2, item: particle)]);
       expect(learning.status, MasteryStatus.learning);
+      expect(waiting.status, MasteryStatus.waiting);
       expect(mastered.status, MasteryStatus.mastered);
-      for (final state in [learning, mastered]) {
+      for (final state in [learning, waiting, mastered]) {
         for (final grade in [Grade.clear, Grade.wrong, Grade.hinted]) {
           for (final (key, value) in [
             ('grade', 'futureGrade'),

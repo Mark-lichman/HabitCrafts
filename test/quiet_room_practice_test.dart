@@ -87,6 +87,11 @@ class _Word implements ItemDefLike {
   // No moded card, so the three-mode clause (plan 2026-11-06, Task 7, PIN-7) never binds here.
   @override
   Set<ProbeMode> get modes => const {};
+
+  // Card, spoken and typed: pick, say and write (plan 2026-11-30, Task 2).
+  @override
+  Set<AttemptFormat> get formats =>
+      const {AttemptFormat.pick, AttemptFormat.say, AttemptFormat.write};
 }
 
 /// A store whose attempt write always fails, as a disk I/O error would.

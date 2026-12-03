@@ -35,10 +35,15 @@
 // rows; 1 for the words of a lesson; 2 for the grammar of a lesson. A grammar point's `prereqs`
 // are the conjugation ideas of the forms it uses, one per verb group.
 //
-// A probe is `scored` when an answer on it can count toward the four clears. A grammar
+// A probe is `scored` when an answer on it can count toward Mastered: a tick in Learning or a
+// surprise check (mastery_rule.dart). A grammar
 // point's examples are the Say-it sentences, which never count (D4), so they are probes for
 // lookup and practice but not scored; `templateCount`, `probeCount`, `hasProductionProbe` and
 // `modes` (type it, see it, say it: PIN-7) cover scored probes only.
+//
+// Every probe names its format, pick, hear, say or write (`ProbeDef.format`, plan 2026-11-30,
+// Task 2, from `AttemptTemplate.format` in attempt.dart), and an item names the formats of its
+// scored probes (`ItemDef.formats`).
 
 import '/quiet_room/lesson_catalog.dart';
 import 'attempt.dart';
@@ -51,6 +56,10 @@ const String kSayItTemplate = 'say';
 /// spoken answer scored by Azure that counts, unlike [kSayItTemplate]. Its attempts carry the
 /// session's source, never `Source.sayIt`.
 const String kSayCardTemplate = 'sayCard';
+
+/// The template of a hear card: audio only, then the meaning (plan 2026-11-30, Task 2). Its
+/// format is hear ([AttemptFormat.hear]). The catalog builds no hear card yet (Task 7).
+const String kHearTemplate = 'hear';
 
 /// The id of the say card that twins the probe [probeId] (`say.p0`); see `transferKeyOf`.
 String sayCardId(String probeId) => 'say.$probeId';
@@ -223,7 +232,7 @@ class ProbeDef {
   /// (PIN-13).
   final bool selfGraded;
 
-  /// Whether an answer on this probe can count toward the four clears.
+  /// Whether an answer on this probe can count toward Mastered: a tick or a check.
   final bool scored;
 
   /// A table cell whose reading is not the regular one (a sound change or a special reading).
@@ -232,6 +241,10 @@ class ProbeDef {
   /// The options of a choose card the catalog builds itself (a particle's); empty otherwise,
   /// where the host reads them from the lesson data.
   final List<String> options;
+
+  /// The format of [template] (pick, hear, say or write), or null for a template this build
+  /// does not know.
+  AttemptFormat? get format => formatOfTemplate(template);
 }
 
 /// The say card that twins [base]: it shows [base]'s text, never the answer (PIN-12), and
@@ -271,9 +284,9 @@ class ItemDef implements ItemDefLike {
   /// 0 particles, conjugation ideas, pairs and table rows; 1 words; 2 grammar.
   final int prereqLevel;
 
-  /// A level-0 item that every learner gets, whatever lessons they tick: everything at level 0
-  /// except a particle a Mari lesson teaches, which follows that lesson (operator ruling,
-  /// 2026-11-05).
+  /// A level-0 item that every learner gets, whatever lessons they tick, once any lesson is
+  /// ticked (seed.dart): everything at level 0 except a particle a Mari lesson teaches, which
+  /// follows that lesson (operator ruling, 2026-11-05).
   bool get isFoundation =>
       prereqLevel == 0 && !(kind == ItemKind.particle && lesson != null);
 
@@ -302,6 +315,14 @@ class ItemDef implements ItemDefLike {
   Set<ProbeMode> get modes => {
         for (final p in scoredProbes)
           if (modeOfTemplate(p.template) case final m?) m
+      };
+
+  /// The formats of the scored probes (plan 2026-11-30, Task 2): the Learning rule asks only
+  /// for the formats an item has.
+  @override
+  Set<AttemptFormat> get formats => {
+        for (final p in scoredProbes)
+          if (p.format case final f?) f
       };
 }
 

@@ -1,5 +1,9 @@
 // FSRS-6, vendored from dart-fsrs (D13).
 //
+// Its role (plan 2026-11-30, D9): FSRS spaces only Mastered items that resurface. Surprise
+// checks (check_scheduler.dart) decide when a waiting item comes back, and the Learning and
+// Mastery fold (mastery_rule.dart) decides its state. The algorithm below is unchanged.
+//
 // Source: https://github.com/open-spaced-repetition/dart-fsrs, pub.dev `fsrs` 2.0.1,
 // commit cd3df9cc5e3021be4940fa2c7b9aa46ce99a565b (2025-06-20), file lib/fsrs.dart.
 // dart-fsrs is a port of py-fsrs. test/fixtures/fsrs_golden.json holds py-fsrs 6.3.2 output

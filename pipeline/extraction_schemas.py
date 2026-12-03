@@ -466,14 +466,13 @@ class SeedEvent(BaseModel):
 
 
 class PlanSection(str, Enum):
-    REPAIR = "repair"
-    DUE = "due"
-    KEEP_SHARP = "keep_sharp"
     NEW = "new"
+    PRACTICE = "practice"
+    KEEP = "keep"
 
 
 class DayPlan(BaseModel):
-    """One day's queue (plan_builder.dart): a 15-minute target and a 20-minute ceiling."""
+    """One day's daily lesson (plan_builder.dart): 10 items, at most 2 new, parts new, practice and keep."""
 
     day: int
     sections: dict[PlanSection, list[str]] = Field(description="Item ids in order, per section.")

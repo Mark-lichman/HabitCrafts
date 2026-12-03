@@ -1,62 +1,62 @@
-// The daily plan builder (D5, D6, D9, D10, D11, D21, D26, D27). `buildPlan` reads the study
-// record and returns one local day's `DayPlan`: ordered `QueueEntry` rows in sections, plus the
-// offers the end card may show. It writes nothing; the caller serialises the plan into the
-// day's `DayRecord` (jp_store.dart).
+// The daily lesson builder (plan 2026-11-30, Task 6; docs/learning-and-mastery-pathways.md,
+// "Daily lesson"). `buildPlan` reads the study record and the learner's goals and returns one
+// local day's `DayPlan`: ordered `QueueEntry` rows in three parts. It writes nothing; the caller
+// serialises the plan into the day's `DayRecord` (jp_store.dart), so the record keeps the part
+// of each card ([DayRecordParts]).
 //
-// Sections, in the order the session shows them:
-//   * Warm-up (return mode only, PIN-9): 5 to 8 due stateful items that are level 0 or high
-//     reuse, with retrievability 0.6 to 0.85, most likely recalled first.
-//   * Repair (PIN-11): yesterday's wrongs. Today's wrongs come back at the end of the section
-//     they were answered in, through `DayPlan.afterWrong`, paid from the repair slot the
-//     budget holds back.
-//   * Due (D26): stateful items by ascending retrievability, ties by prerequisite level then
-//     lapses (most lapses first); then seeded items with no FSRS state by seed due day and
-//     lesson order; interleaved so no more than two in a row share a kind or a lesson.
-//   * Keep-sharp (PIN-10, D27): in the first session on or after the local day that is a
-//     Monday, the 10 Mastered items with the lowest retrievability that are not already due.
-//     A stored plan of the week counts only when its record shows an answer (operator ruling
-//     ASK-7), so an unanswered plan leaves keep-sharp to the next one. In return mode it
-//     waits until the backlog is under the gate.
-//   * New (PIN-6): 8 a day in lesson order with prerequisites (`newIntakeOrder`).
+// The parts, in the order the session shows them:
+//   * New: at most [kNewPerLesson] items the learner has not practiced. With a goal, they come
+//     from the goal's open small goals, nearest due date first, and an item not on a studied
+//     lesson opens with a teach card, then a pick ([QueueEntry.teach]). With no goal, they come
+//     from the studied lessons in lesson order (`newIntakeOrder`).
+//   * Practice: items in Learning. Goal items from studied lessons first, then goal items a
+//     lesson taught, with [kStudiedWordPlaces] places kept for studied words no goal uses,
+//     latest lesson first. When goal items run short, studied items fill the rest, then any
+//     other item in Learning. An untouched item on a studied lesson is new to Learning: it may
+//     fill a place too, it counts toward the day's cap of new items, and it pauses with New.
+//   * Keep: today's surprise checks, at most [kChecksPerDay] (check_scheduler.dart), and about
+//     1 day in [kResurfaceEvery] one Mastered item that FSRS says is due ([resurfacesByFsrs]).
 //
-// The budget (PIN-5, A2): a 15-minute target and a 20-minute ceiling, priced with per-kind
-// answer estimates. Entries fill in this order: warm-up, repairs, keep-sharp, due, then New;
-// nothing fills past the ceiling less the repair slot. Keep-sharp is priced before Due so a
-// large backlog cannot starve the weekly set (End state 4); the session still shows it after
-// Due. Every entry is one item, and each item appears once.
+// The size: [kLessonSize] items, fewer only when the pools run short. Keep fills first, so it
+// keeps its places when space is short; New comes next; Practice takes what is left, so
+// Practice shrinks before Keep does. New pauses when:
+//   * two or more days were missed (return mode, the Welcome back plan, D9);
+//   * Keep and Practice already pass the target, about 15 minutes ([kTargetSeconds]);
+//   * the day's cap of new items is spent: [kNewPerDay], or [kNewPerDayFinished] when the
+//     previous day's lesson was answered to its end. The cap counts every item first answered
+//     today, extra practice included, and at most [kTeachPerDay] of them may be new to the
+//     learner (not on a studied lesson).
 //
-// 🚨 NEW INTAKE IS "NO SrsState AND NO SEED", NEVER MasteryStatus.neu (see the hazard in
-// jp_store.dart): an early hinted answer can make an item Learning with no schedule.
+// Extra practice (`extra: true`): New and Practice only, never a surprise check, and each entry
+// lists only the formats the item has not earned a credit in today ([QueueEntry.formats]): a
+// format earns once a day. Its new items count toward the same daily cap.
 //
-// The day's mix (operator ask 2026-11-22): the Due and Keep-sharp sections are shuffled with a
-// generator seeded by the local day (`dayShuffle`), so each day reads in a fresh order and a
-// rebuild on the same day gives the same order. Which items make the cut does not change: the
-// budget still picks by retrievability first. Warm-up, Repairs and New keep their order, so New
-// still walks the lessons in order and the early lessons arrive the same way every time.
+// 🚨 A SURPRISE CHECK DAY IS NEVER SHOWN. A Keep entry is marked [QueueEntry.check] for the
+// session's own use; no screen may name it as a check or give its date.
 //
-// The gate is 1.5 times the target, measured on the backlog before the session (every due
-// item plus yesterday's wrongs). New is skipped when the backlog is above the gate, when two or
-// more days were missed, or when the target is already spent. `stretchOffer` and
-// `catchUpOffer` are the end card's two opt-in offers; neither adds anything on its own.
+// 🚨 NOTHING HERE RESETS AN ITEM. A break changes what the plan asks, never an item's state.
 
 import 'dart:convert';
-import 'dart:math' show Random;
 
+import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
+import 'check_scheduler.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'local_day.dart';
 import 'mastery_rule.dart';
 import 'scheduler.dart';
+import 'studied.dart';
 
-/// The daily target and ceiling, in seconds (D5, PIN-5).
+/// The daily target and ceiling, in seconds. New pauses once Keep and Practice pass the
+/// target; the session stops before an entry that would pass the ceiling.
 const int kTargetSeconds = 15 * 60;
 const int kCeilingSeconds = 20 * 60;
 
-/// The estimated seconds per answer by kind, verdict included (A2). Retuned by hand from the
-/// debug page's measured medians once 50 samples per kind exist.
+/// The estimated seconds per answer by kind, verdict included (A2). A teach card doubles its
+/// item's cost: the teach card, then the pick.
 const Map<ItemKind, int> kCostSeconds = {
   ItemKind.word: 10,
   ItemKind.conjugation: 12,
@@ -66,50 +66,41 @@ const Map<ItemKind, int> kCostSeconds = {
   ItemKind.particle: 25,
 };
 
-/// Seconds held back under the ceiling for today's wrongs, re-asked in the session (PIN-11).
-const int kRepairSlotSeconds = 90;
+/// The items in one daily lesson (Daily lesson rule 1).
+const int kLessonSize = 10;
 
-/// New items a day, and the opt-in stretch on top (D6, PIN-6).
+/// The most New items in one lesson.
+const int kNewPerLesson = 2;
+
+/// New items a day, and the cap when the previous day's lesson was answered to its end
+/// (Learning rule 9). Both kinds of new count: new to the learner and new to Learning.
 const int kNewPerDay = 8;
-const int kStretchNew = 4;
+const int kNewPerDayFinished = 12;
 
-/// The "Catch up: 10 more" block past the ceiling (D21, PIN-12).
-const int kCatchUpBlock = 10;
+/// The most items new to the learner (not on a studied lesson) a day (Daily lesson rule 5).
+const int kTeachPerDay = 2;
 
-/// The weekly keep-sharp set size (D10, PIN-10).
-const int kKeepSharpCount = 10;
+/// Practice places kept for studied words no goal uses (Daily lesson rule 4).
+const int kStudiedWordPlaces = 2;
 
-/// The gate: the backlog before the session, as a multiple of the target.
-const double kGateFactor = 1.5;
+/// A Mastered item resurfaces about 1 day in this many.
+const int kResurfaceEvery = 3;
 
-/// Missed days that put the plan in return mode (D9, PIN-9).
+/// Missed days that make the Welcome back plan, with New paused (D9).
 const int kReturnModeDaysMissed = 2;
 
-/// The return-mode warm-up: its size and its retrievability window (D9).
-const int kWarmUpMin = 5;
-const int kWarmUpMax = 8;
-const double kWarmUpLowR = 0.6;
-const double kWarmUpHighR = 0.85;
-
-/// In return mode, stateful items under this retrievability are capped at
-/// 1 / [kLowRCapDivisor] of the plan (D9, D26).
-const double kLowRetrievability = 0.5;
-const int kLowRCapDivisor = 3;
-
-/// Level-0 items (particles, forms, pairs, table rows) sprinkled first into a day's New.
+/// Level-0 items (particles, forms, pairs, table rows) first in the intake order.
 const int kFoundationNewPerDay = 2;
 
-/// An item named as a prerequisite by at least this many catalog items is "high reuse".
-const int kHighReusePrereqCount = 3;
-
-/// The budget one plan is built against. Tests and the simulator pass smaller ones.
+/// The numbers one lesson is built with. Tests and the simulator pass smaller ones.
 class PlanBudget {
   const PlanBudget({
     this.targetSeconds = kTargetSeconds,
     this.ceilingSeconds = kCeilingSeconds,
     this.costSeconds = kCostSeconds,
-    this.repairSlotSeconds = kRepairSlotSeconds,
+    this.lessonSize = kLessonSize,
     this.newPerDay = kNewPerDay,
+    this.newPerDayFinished = kNewPerDayFinished,
   });
 
   static const PlanBudget standard = PlanBudget();
@@ -117,25 +108,54 @@ class PlanBudget {
   final int targetSeconds;
   final int ceilingSeconds;
   final Map<ItemKind, int> costSeconds;
-  final int repairSlotSeconds;
+  final int lessonSize;
   final int newPerDay;
+  final int newPerDayFinished;
 
   int costOf(ItemKind kind) => costSeconds[kind] ?? 15;
-
-  /// The backlog above which New is skipped and the catch-up can be offered.
-  int get gateSeconds => (targetSeconds * kGateFactor).round();
-
-  /// The most a plan fills to: the ceiling less the repair slot.
-  int get fillSeconds => ceilingSeconds - repairSlotSeconds;
 }
 
-/// The plan's sections, in display order. `newItems` because `new` is a keyword.
-enum PlanSection { warmUp, repair, due, keepSharp, newItems }
+/// The parts of the daily lesson, in display order. `newItems` because `new` is a keyword.
+enum PlanSection {
+  newItems,
+  practice,
+  keep;
+
+  /// The part named [name]. A plan stored before the daily lesson names the old sections:
+  /// keep-sharp reads as Keep, New as New, and warm-up, repair and due as Practice. Any other
+  /// name reads as Practice, so a stored plan never throws.
+  static PlanSection fromName(Object? name) => switch (name) {
+        'newItems' => newItems,
+        'keep' || 'keepSharp' => keep,
+        _ => practice,
+      };
+
+  /// The old section name a Phase 0 build decodes this part as, with `values.byName`: Practice
+  /// writes as due and Keep as keep-sharp. [fromName] reads each back as this part.
+  String get legacyName => switch (this) {
+        newItems => 'newItems',
+        practice => 'due',
+        keep => 'keepSharp',
+      };
+}
 
 /// Why New is empty today.
-enum NewSkip { none, daysMissed, backlog, targetSpent }
+enum NewSkip {
+  none,
+  daysMissed,
+  targetSpent,
+  capReached;
 
-/// One row of the plan: one item, asked once (unless re-asked or requeued).
+  /// The reason named [name]; a name this build does not know reads as [none].
+  static NewSkip fromName(Object? name) =>
+      values.firstWhere((s) => s.name == name, orElse: () => none);
+
+  /// The reason a Phase 0 build decodes this one as, with `values.byName`. Phase 0 has no
+  /// [capReached]: it writes as targetSpent, the other reason New paused for the day.
+  String get legacyName => this == capReached ? targetSpent.name : name;
+}
+
+/// One row of the lesson: one item, asked once (unless re-asked or requeued).
 class QueueEntry {
   const QueueEntry({
     required this.itemId,
@@ -143,9 +163,11 @@ class QueueEntry {
     required this.section,
     required this.costSeconds,
     required this.wasDue,
-    this.seeded = false,
+    this.teach = false,
+    this.fresh = false,
+    this.check = false,
+    this.formats = const [],
     this.lesson,
-    this.retrievability,
     this.requeued = false,
     this.reask = false,
   });
@@ -155,115 +177,149 @@ class QueueEntry {
   final PlanSection section;
   final int costSeconds;
 
-  /// Whether an answer on this entry is written as due: the item's scheduled day had arrived
-  /// when the plan was built, or the entry is a New or stretch introduction, which is the
-  /// item's scheduled first day (operator ruling ASK-6), or false on a same-session re-ask,
-  /// which the wrong before it moved to tomorrow (D11). The session copies it onto the attempt.
+  /// Whether an answer on this entry is written as due. Every planned entry is: a New entry is
+  /// the item's introduction, a Practice entry is its turn, and a Keep entry is its surprise
+  /// check or its resurfacing. A same-session re-ask is not, so it is never a check.
   final bool wasDue;
 
-  /// A seeded item with no FSRS state yet (D26).
-  final bool seeded;
+  /// The item is new to the learner (not on a studied lesson): a teach card opens it, then a
+  /// pick. The teach card earns nothing.
+  final bool teach;
+
+  /// The item had no answer when the lesson was built: it counts toward the day's new cap.
+  final bool fresh;
+
+  /// A surprise check. Never shown as one, and never with a date.
+  final bool check;
+
+  /// The formats this entry may ask, in [AttemptFormat] order; empty asks any. A New entry
+  /// asks a pick, a check asks its seeded format, and extra practice asks only the formats
+  /// the item has not earned today.
+  final List<AttemptFormat> formats;
   final int? lesson;
 
-  /// The predicted recall when the plan was built; null with no FSRS state.
-  final double? retrievability;
-
-  /// Moved to the end of its section once after an unscored answer. Set on the entry that was
+  /// Moved to the end of its part once after an unscored answer. Set on the entry that was
   /// skipped, never on a copy of it: [DayPlan.afterWrong] clears it on the re-ask.
   final bool requeued;
 
-  /// A same-session re-ask of a wrong answer (PIN-11), at the end of its section.
+  /// A same-session re-ask of a wrong answer, at the end of its part.
   final bool reask;
 
-  /// The attempt source an answer on this entry is written with. A re-ask is a review even in
-  /// Keep-sharp, as it was when re-asks sat in Repair: the wrong before it was the keep-sharp
-  /// answer.
-  Source get source => section == PlanSection.keepSharp && !reask
-      ? Source.keepSharp
-      : Source.review;
+  /// The attempt source an answer on this entry is written with.
+  Source get source => Source.review;
 
   QueueEntry copyWith(
-          {PlanSection? section, bool? wasDue, bool? requeued, bool? reask}) =>
+          {PlanSection? section,
+          bool? wasDue,
+          bool? teach,
+          bool? check,
+          bool? requeued,
+          bool? reask}) =>
       QueueEntry(
         itemId: itemId,
         kind: kind,
         section: section ?? this.section,
         costSeconds: costSeconds,
         wasDue: wasDue ?? this.wasDue,
-        seeded: seeded,
+        teach: teach ?? this.teach,
+        fresh: fresh,
+        check: check ?? this.check,
+        formats: formats,
         lesson: lesson,
-        retrievability: retrievability,
         requeued: requeued ?? this.requeued,
         reask: reask ?? this.reask,
       );
 
+  /// The part writes twice: `part` holds it, and `section` holds the old section name a
+  /// Phase 0 build decodes ([PlanSection.legacyName]), because sync hands this plan to such a
+  /// build unchanged (operator ruling, 2026-12-02).
   Map<String, dynamic> toJson() => {
         'itemId': itemId,
         'kind': kind.name,
-        'section': section.name,
+        'part': section.name,
+        'section': section.legacyName,
         'costSeconds': costSeconds,
         'wasDue': wasDue,
-        'seeded': seeded,
+        'teach': teach,
+        'fresh': fresh,
+        'check': check,
+        'formats': [for (final f in formats) f.name],
         'lesson': lesson,
-        'retrievability': retrievability,
         'requeued': requeued,
         'reask': reask,
       };
 
+  /// Reads [toJson]'s form, `part` first, and an entry with no `part`: its section reads as
+  /// its part ([PlanSection.fromName]), a missing flag reads false, and a format name this
+  /// build does not know is left out.
   factory QueueEntry.fromJson(Map<String, dynamic> j) => QueueEntry(
         itemId: j['itemId'] as String,
         kind: ItemKind.values.byName(j['kind'] as String),
-        section: PlanSection.values.byName(j['section'] as String),
+        section: PlanSection.fromName(j['part'] ?? j['section']),
         costSeconds: j['costSeconds'] as int,
         wasDue: j['wasDue'] as bool,
-        seeded: (j['seeded'] as bool?) ?? false,
+        teach: (j['teach'] as bool?) ?? false,
+        fresh: (j['fresh'] as bool?) ?? false,
+        check: (j['check'] as bool?) ?? false,
+        formats: [
+          for (final name in (j['formats'] as List? ?? const []))
+            for (final f in AttemptFormat.values)
+              if (f.name == name) f
+        ],
         lesson: j['lesson'] as int?,
-        retrievability: (j['retrievability'] as num?)?.toDouble(),
         requeued: (j['requeued'] as bool?) ?? false,
         reask: (j['reask'] as bool?) ?? false,
       );
 
   @override
-  bool operator ==(Object other) =>
-      other is QueueEntry &&
-      other.itemId == itemId &&
-      other.kind == kind &&
-      other.section == section &&
-      other.costSeconds == costSeconds &&
-      other.wasDue == wasDue &&
-      other.seeded == seeded &&
-      other.lesson == lesson &&
-      other.retrievability == retrievability &&
-      other.requeued == requeued &&
-      other.reask == reask;
+  bool operator ==(Object other) {
+    if (other is! QueueEntry) return false;
+    if (other.formats.length != formats.length) return false;
+    for (var i = 0; i < formats.length; i++) {
+      if (other.formats[i] != formats[i]) return false;
+    }
+    return other.itemId == itemId &&
+        other.kind == kind &&
+        other.section == section &&
+        other.costSeconds == costSeconds &&
+        other.wasDue == wasDue &&
+        other.teach == teach &&
+        other.fresh == fresh &&
+        other.check == check &&
+        other.lesson == lesson &&
+        other.requeued == requeued &&
+        other.reask == reask;
+  }
 
   @override
   int get hashCode => Object.hash(itemId, kind, section, costSeconds, wasDue,
-      seeded, lesson, retrievability, requeued, reask);
+      teach, fresh, check, Object.hashAll(formats), lesson, requeued, reask);
 
   @override
   String toString() => 'QueueEntry($itemId ${section.name}'
-      '${retrievability == null ? '' : ' R ${retrievability!.toStringAsFixed(2)}'})';
+      '${teach ? ' teach' : ''}${reask ? ' reask' : ''})';
 }
 
-/// One local day's plan.
+/// The Phase 0 gate factor and repair slot, written only as placeholders a Phase 0 build
+/// requires ([DayPlan.toJson]). This build plans by neither.
+const double _kLegacyGateFactor = 1.5;
+const int _kLegacyRepairSlotSeconds = 90;
+
+/// One local day's lesson, or one extra practice.
 class DayPlan {
   const DayPlan({
     required this.day,
     required this.builtAtUtc,
     required this.entries,
     required this.daysMissed,
-    required this.backlogSeconds,
     required this.targetSeconds,
     required this.ceilingSeconds,
-    required this.gateSeconds,
-    required this.repairSlotSeconds,
     required this.newSkip,
-    required this.keepSharpRan,
-    required this.dueLeft,
-    required this.stretchOffer,
+    this.newCap = kNewPerDay,
+    this.extra = false,
+    this.stretchOffer = false,
     this.stretchEntries = const [],
-    required this.catchUpOffer,
+    this.catchUpOffer = false,
     this.catchUpEntries = const [],
   });
 
@@ -273,33 +329,25 @@ class DayPlan {
   /// The session's rows, in order.
   final List<QueueEntry> entries;
   final int daysMissed;
-
-  /// The estimated cost of every due item and yesterday's wrongs before the session.
-  final int backlogSeconds;
   final int targetSeconds;
   final int ceilingSeconds;
-  final int gateSeconds;
-  final int repairSlotSeconds;
   final NewSkip newSkip;
 
-  /// Whether this plan ran the weekly keep-sharp step (D27).
-  final bool keepSharpRan;
+  /// The day's cap of new items this plan was built under.
+  final int newCap;
 
-  /// Due items and repairs left out of the plan, due again tomorrow.
-  final int dueLeft;
+  /// Extra practice: New and Practice only, no surprise check.
+  final bool extra;
 
-  /// The "4 more new" offer (PIN-6) and the items it would add.
+  /// The old end card's offers. The daily lesson never makes one: extra practice replaces
+  /// them (plan 2026-11-30, Task 11 shows it). Kept so a stored plan and the session still
+  /// read them.
   final bool stretchOffer;
   final List<QueueEntry> stretchEntries;
-
-  /// The "Catch up: 10 more" offer past the ceiling (PIN-12) and the due items it would add.
   final bool catchUpOffer;
   final List<QueueEntry> catchUpEntries;
 
   bool get returnMode => daysMissed >= kReturnModeDaysMissed;
-
-  /// Whether the backlog before the session was at or under the gate.
-  bool get gateHeld => backlogSeconds <= gateSeconds;
 
   /// The estimated cost of the planned entries.
   int get plannedSeconds => entries.fold(0, (sum, e) => sum + e.costSeconds);
@@ -309,7 +357,10 @@ class DayPlan {
           if (e.section == s) e
       ];
 
-  /// Entries per section, for the Today screen's counts (D20).
+  /// The part of each entry, in order.
+  List<PlanSection> get parts => [for (final e in entries) e.section];
+
+  /// Entries per part, for the Today screen's counts.
   Map<PlanSection, int> get counts => {
         for (final s in PlanSection.values) s: section(s).length,
       };
@@ -319,14 +370,11 @@ class DayPlan {
         builtAtUtc: builtAtUtc,
         entries: List.unmodifiable(next),
         daysMissed: daysMissed,
-        backlogSeconds: backlogSeconds,
         targetSeconds: targetSeconds,
         ceilingSeconds: ceilingSeconds,
-        gateSeconds: gateSeconds,
-        repairSlotSeconds: repairSlotSeconds,
         newSkip: newSkip,
-        keepSharpRan: keepSharpRan,
-        dueLeft: dueLeft,
+        newCap: newCap,
+        extra: extra,
         stretchOffer: stretchOffer,
         stretchEntries: stretchEntries,
         catchUpOffer: catchUpOffer,
@@ -341,7 +389,7 @@ class DayPlan {
   }
 
   /// The plan after the entry at [index] was answered unscored: the entry moves to the end of
-  /// its section, after any re-ask there, once. An entry already requeued stays where it is.
+  /// its part, after any re-ask there, once. An entry already requeued stays where it is.
   DayPlan afterUnscored(int index) {
     final entry = entries[index];
     if (entry.requeued) return this;
@@ -352,34 +400,45 @@ class DayPlan {
   }
 
   /// The plan after the entry at [index] was answered wrong: a re-ask of the item goes to the
-  /// end of the section it was answered in (Repair, Due, Keep-sharp, New), after every entry
-  /// and re-ask already there (operator ruling 2026-11-05, PIN-11). The re-ask is not due:
-  /// the wrong scheduled the item Again for tomorrow at the earliest, so its clear starts no
-  /// run of counting clears (End state 2). A re-ask is not re-asked again. The re-ask starts
-  /// unrequeued, whatever its source: `requeued` means the entry itself was skipped once, and
-  /// the session's resume estimate counts each such entry's skip on that.
+  /// end of the part it was answered in, after every entry and re-ask already there. The
+  /// re-ask is not due and not a check, so it is never a surprise check. It opens with no
+  /// teach card: the teach card opens an item once. A re-ask is not re-asked again. The
+  /// re-ask starts unrequeued: `requeued` means the entry itself was skipped once.
   DayPlan afterWrong(int index) {
     final entry = entries[index];
     if (entry.reask) return this;
     final next = [...entries]..insert(
         _sectionEnd(entries, entry.section, index + 1),
-        entry.copyWith(wasDue: false, requeued: false, reask: true));
+        entry.copyWith(
+            wasDue: false,
+            teach: false,
+            check: false,
+            requeued: false,
+            reask: true));
     return _withEntries(next);
   }
 
+  /// Also writes the fields a Phase 0 build's `DayPlan.fromJson` requires, because sync hands
+  /// this plan to such a build unchanged (operator ruling, 2026-12-02): `newSkip` holds the
+  /// reason it knows ([NewSkip.legacyName]) and `newSkipReason` this build's, and
+  /// backlogSeconds, gateSeconds, repairSlotSeconds, keepSharpRan and dueLeft hold placeholders
+  /// this build never reads. A zero backlog under the gate reads as a held gate there.
   Map<String, dynamic> toJson() => {
         'day': day,
         'builtAtUtc': builtAtUtc.toUtc().toIso8601String(),
         'entries': [for (final e in entries) e.toJson()],
         'daysMissed': daysMissed,
-        'backlogSeconds': backlogSeconds,
         'targetSeconds': targetSeconds,
         'ceilingSeconds': ceilingSeconds,
-        'gateSeconds': gateSeconds,
-        'repairSlotSeconds': repairSlotSeconds,
-        'newSkip': newSkip.name,
-        'keepSharpRan': keepSharpRan,
-        'dueLeft': dueLeft,
+        'newSkipReason': newSkip.name,
+        'newSkip': newSkip.legacyName,
+        'backlogSeconds': 0,
+        'gateSeconds': (targetSeconds * _kLegacyGateFactor).round(),
+        'repairSlotSeconds': _kLegacyRepairSlotSeconds,
+        'keepSharpRan': false,
+        'dueLeft': 0,
+        'newCap': newCap,
+        'extra': extra,
         'stretchOffer': stretchOffer,
         'stretchEntries': [for (final e in stretchEntries) e.toJson()],
         'catchUpOffer': catchUpOffer,
@@ -391,22 +450,22 @@ class DayPlan {
           QueueEntry.fromJson(Map<String, dynamic>.from(e as Map)),
       ];
 
+  /// Reads [toJson]'s form, `newSkipReason` before `newSkip`. A plan stored before the daily
+  /// lesson reads too: its sections read as parts, its old fields are ignored, and a missing
+  /// new field takes its default.
   factory DayPlan.fromJson(Map<String, dynamic> j) => DayPlan(
         day: j['day'] as int,
         builtAtUtc: DateTime.parse(j['builtAtUtc'] as String).toUtc(),
         entries: List.unmodifiable(_entries(j['entries'])),
         daysMissed: j['daysMissed'] as int,
-        backlogSeconds: j['backlogSeconds'] as int,
         targetSeconds: j['targetSeconds'] as int,
         ceilingSeconds: j['ceilingSeconds'] as int,
-        gateSeconds: j['gateSeconds'] as int,
-        repairSlotSeconds: j['repairSlotSeconds'] as int,
-        newSkip: NewSkip.values.byName(j['newSkip'] as String),
-        keepSharpRan: j['keepSharpRan'] as bool,
-        dueLeft: j['dueLeft'] as int,
-        stretchOffer: j['stretchOffer'] as bool,
+        newSkip: NewSkip.fromName(j['newSkipReason'] ?? j['newSkip']),
+        newCap: (j['newCap'] as int?) ?? kNewPerDay,
+        extra: (j['extra'] as bool?) ?? false,
+        stretchOffer: (j['stretchOffer'] as bool?) ?? false,
         stretchEntries: _entries(j['stretchEntries']),
-        catchUpOffer: j['catchUpOffer'] as bool,
+        catchUpOffer: (j['catchUpOffer'] as bool?) ?? false,
         catchUpEntries: _entries(j['catchUpEntries']),
       );
 
@@ -417,59 +476,36 @@ class DayPlan {
       DayPlan.fromJson(json.decode(plan) as Map<String, dynamic>);
 }
 
-/// The local day of the Monday that starts [day]'s week.
-int weekStartDay(int day) => day - (dateOfDay(day).weekday - DateTime.monday);
-
-/// Whether a plan built on a day from this week's Monday up to the day before [day] ran
-/// keep-sharp (D27). A plan counts only when its record shows an answer (operator ruling
-/// ASK-7, the ASK-5 test): an unanswered plan leaves keep-sharp to the next plan that week.
-/// A record that does not decode as a plan is reported and then skipped.
-Future<bool> keepSharpRanThisWeek(JpStore store, int day) async {
-  for (var d = weekStartDay(day); d < day; d++) {
-    final record = await store.day(d);
-    if (record == null || !record.answered) continue;
+/// The part of each card a `DayRecord` holds, through its stored plan.
+extension DayRecordParts on DayRecord {
+  /// The part of each entry of the stored plan, in order. A plan that does not decode is
+  /// reported and reads as no parts (S4).
+  List<PlanSection> get parts {
     try {
-      if (DayPlan.decode(record.plan).keepSharpRan) return true;
+      return DayPlan.decode(plan).parts;
     } on Object catch (e, s) {
-      reportCaught(e, s, reason: 'while reading the plan of day $d');
-      continue;
+      reportCaught(e, s, reason: 'while reading the parts of day $day');
+      return const [];
     }
   }
-  return false;
+
+  /// Whether the stored plan was answered to its end: every entry, re-asks included.
+  bool get finished {
+    try {
+      final p = DayPlan.decode(plan);
+      return completed && position >= p.entries.length;
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: 'while reading the plan of day $day');
+      return false;
+    }
+  }
 }
 
-/// [entries] in a shuffled order seeded by the local [day] (and [salt], so two sections of
-/// one day differ). Pure: the same day gives the same order on every rebuild.
-List<T> dayShuffle<T>(List<T> entries, int day, {int salt = 0}) =>
-    [...entries]..shuffle(Random(day * 31 + salt));
-
-/// Keeps [ordered] in order where it can while no more than two entries in a row share a
-/// kind, or a lesson where the lesson is known. When every remaining entry would make a third
-/// in a row, the first one goes next.
-List<QueueEntry> interleaveRuns(List<QueueEntry> ordered) {
-  final pending = [...ordered];
-  final out = <QueueEntry>[];
-  bool breaksRun(QueueEntry e) {
-    if (out.length < 2) return false;
-    final a = out[out.length - 1], b = out[out.length - 2];
-    if (a.kind == e.kind && b.kind == e.kind) return true;
-    final lesson = e.lesson;
-    return lesson != null && a.lesson == lesson && b.lesson == lesson;
-  }
-
-  while (pending.isNotEmpty) {
-    var pick = pending.indexWhere((e) => !breaksRun(e));
-    if (pick < 0) pick = 0;
-    out.add(pending.removeAt(pick));
-  }
-  return out;
-}
-
-/// The next new items in intake order (PIN-6): up to [kFoundationNewPerDay] foundation items
-/// first (`ItemDef.isFoundation`, in catalog order), then lessons in ascending order, each
-/// lesson's words before its grammar points and the particles it teaches, and each grammar
-/// point after the conjugation ideas it uses; then the rest of the foundation items. [introduced] holds every
-/// item with an FSRS state or a seed. Returns at most [limit] items.
+/// The next new items in intake order: up to [kFoundationNewPerDay] foundation items first
+/// (`ItemDef.isFoundation`, in catalog order), then lessons in ascending order, each lesson's
+/// words before its grammar points and the particles it teaches, and each grammar point after
+/// the conjugation ideas it uses; then the rest of the foundation items. [introduced] holds
+/// every item to leave out. Returns at most [limit] items.
 List<ItemDef> newIntakeOrder(
     ItemCatalog catalog, Set<String> introduced, int limit) {
   final taken = {...introduced};
@@ -519,321 +555,299 @@ List<ItemDef> newIntakeOrder(
   return out;
 }
 
-/// Builds [day]'s plan from the record (Task 14). [day] defaults to [clock]'s today.
-/// [daysMissed] is the number of local days with no session since the last one; two or more
-/// is return mode (D9).
+/// Whether a Mastered item resurfaces on [day]: about 1 day in [kResurfaceEvery], seeded by
+/// the day so every device agrees.
+bool resurfaceDay(int day) =>
+    checkSeed('resurface', day, 'keep') % kResurfaceEvery == 0;
+
+/// The formats [item] has not earned a credit in on [day], in [AttemptFormat] order.
+List<AttemptFormat> formatsNotEarned(
+    ItemDef item, MasteryState? state, int day) {
+  final earned = {
+    for (final c in state?.credits ?? const <ClearRef>[])
+      if (c.day == day) c.format
+  };
+  return [
+    for (final f in AttemptFormat.values)
+      if (item.formats.contains(f) && !earned.contains(f)) f
+  ];
+}
+
+/// Builds [day]'s daily lesson from the record and [goals] (see the file comment), or with
+/// [extra] an extra practice. [day] defaults to [clock]'s today. [daysMissed] is the number of
+/// local days with no session since the last one; two or more pauses New (D9).
 Future<DayPlan> buildPlan({
   int? day,
   PlanBudget budget = PlanBudget.standard,
   int daysMissed = 0,
   required JpStore store,
   required ItemCatalog catalog,
+  GoalSnapshot goals = GoalSnapshot.empty,
+  bool extra = false,
   Clock clock = const SystemClock(),
   Scheduler scheduler = const FsrsScheduler(),
 }) async {
   final today = day ?? clock.today();
   final returnMode = daysMissed >= kReturnModeDaysMissed;
+  final states = await store.allMastery();
   final srs = await store.allSrs();
-  final mastery = await store.allMastery();
-  final dueRows = await store.dueOnOrBefore(today);
-  final seededIds = {for (final s in await store.seeds()) s.itemId};
-  final attempts = await store.attempts();
+  final attempts = canonicalAttempts(await store.attempts());
+  final met = metItems(catalog.items, await studiedLessons(store));
+  final items = <String, ItemDef>{for (final i in catalog.items) i.id: i};
 
-  final order = <String, int>{
-    for (var i = 0; i < catalog.items.length; i++) catalog.items[i].id: i,
-  };
-  double? rOf(String id) {
-    final s = srs[id];
-    return s == null ? null : scheduler.retrievability(s, today);
+  MasteryStatus statusOf(String id) => states[id]?.status ?? MasteryStatus.neu;
+  bool untouched(String id) => statusOf(id) == MasteryStatus.neu;
+  bool learning(String id) => statusOf(id) == MasteryStatus.learning;
+  bool askable(String id) => items[id]?.scoredProbes.isNotEmpty ?? false;
+
+  // The day's new items so far: each item's first answer, and whether it was on a sheet. A
+  // later build's grade, source or template (D3) moves nothing, so it is no first answer.
+  final firstDay = <String, int>{};
+  for (final a in attempts) {
+    if (a.hasUnknownValue) continue;
+    firstDay.putIfAbsent(a.itemId, () => a.localDay);
   }
+  final newToday = [
+    for (final e in firstDay.entries)
+      if (e.value == today) e.key
+  ];
+  final teachToday = newToday.where((id) => !met.contains(id)).length;
+  final yesterday = await store.day(today - 1);
+  final cap = yesterday != null && yesterday.finished
+      ? budget.newPerDayFinished
+      : budget.newPerDay;
+  var newLeft = cap - newToday.length;
+  var teachLeft = kTeachPerDay - teachToday;
 
-  final dueById = <String, DueItem>{
-    for (final d in dueRows)
-      if (catalog.byId(d.itemId) != null) d.itemId: d,
-  };
+  List<AttemptFormat> formatsFor(ItemDef item) =>
+      extra ? formatsNotEarned(item, states[item.id], today) : const [];
+  // Extra practice asks only formats not earned today, so an item with none left is out.
+  bool fits(ItemDef item) => !extra || formatsFor(item).isNotEmpty;
 
-  // A New or stretch entry is the item's scheduled introduction, so its answer is due and a
-  // clear on it is the first of the four (operator ruling ASK-6).
-  QueueEntry entryFor(ItemDef item, PlanSection section) {
-    final due = dueById[item.id];
-    return QueueEntry(
-      itemId: item.id,
-      kind: item.kind,
-      section: section,
-      costSeconds: budget.costOf(item.kind),
-      wasDue: due != null || section == PlanSection.newItems,
-      seeded:
-          due?.seeded ?? (srs[item.id] == null && seededIds.contains(item.id)),
-      lesson: item.lesson,
-      retrievability: rOf(item.id),
-    );
-  }
-
-  // Yesterday's wrongs, in the order they were first answered wrong. The store returns row
-  // order, and a sync appends pulled attempts after local ones, so the fold sorts with
-  // [canonicalAttempts] first. A later build's grade, source or template (D3) is no wrong
-  // here, as it moves neither the schedule nor mastery (#259).
-  final repairIds = <String>{
-    for (final a in canonicalAttempts(attempts))
-      if (!a.hasUnknownValue &&
-          a.localDay == today - 1 &&
-          a.grade == Grade.wrong &&
-          a.source != Source.sayIt &&
-          catalog.byId(a.itemId) != null)
-        a.itemId,
-  };
-
-  final backlogIds = {...dueById.keys, ...repairIds};
-  final backlogSeconds = backlogIds.fold<int>(
-      0, (sum, id) => sum + budget.costOf(catalog.byId(id)!.kind));
-  final gateHeld = backlogSeconds <= budget.gateSeconds;
+  QueueEntry entryFor(ItemDef item, PlanSection section,
+          {bool teach = false,
+          bool check = false,
+          List<AttemptFormat>? formats}) =>
+      QueueEntry(
+        itemId: item.id,
+        kind: item.kind,
+        section: section,
+        costSeconds: budget.costOf(item.kind) * (teach ? 2 : 1),
+        wasDue: true,
+        teach: teach,
+        fresh: untouched(item.id),
+        check: check,
+        formats: formats ?? formatsFor(item),
+        lesson: item.lesson,
+      );
 
   final planned = <String>{};
-  var cost = 0;
-  var stoppedForBudget = false;
-  bool fits(ItemDef item) =>
-      cost + budget.costOf(item.kind) <= budget.fillSeconds;
-  QueueEntry take(ItemDef item, PlanSection section) {
-    planned.add(item.id);
-    cost += budget.costOf(item.kind);
-    return entryFor(item, section);
+
+  // Keep: today's surprise checks (capped per day by the scheduler), then a resurfacing
+  // Mastered item about 1 day in 3. Extra practice has none. A check already answered today
+  // keeps its place, so a second build of today adds none past the cap.
+  final keep = <QueueEntry>[];
+  if (!extra) {
+    final days = checkDays(states, items,
+        fromDay: today,
+        asked: checksAskedByDay(attempts, items, fromDay: today));
+    final ids = [
+      for (final e in days.entries)
+        if (e.value == today && askable(e.key)) e.key
+    ]..sort();
+    for (final id in ids) {
+      final item = items[id]!;
+      final next = nextCheck(states[id]!, item);
+      keep.add(entryFor(item, PlanSection.keep,
+          check: true,
+          formats: next?.format == null ? const [] : [next!.format!]));
+    }
+    if (resurfaceDay(today)) {
+      final due = [
+        for (final s in states.values)
+          if (resurfacesByFsrs(s) &&
+              askable(s.itemId) &&
+              (srs[s.itemId]?.dueDay ?? today + 1) <= today)
+            s.itemId
+      ]..sort((a, b) {
+          final byDay = srs[a]!.dueDay.compareTo(srs[b]!.dueDay);
+          return byDay != 0 ? byDay : a.compareTo(b);
+        });
+      if (due.isNotEmpty)
+        keep.add(entryFor(items[due.first]!, PlanSection.keep));
+    }
+  }
+  final keepTaken = keep.take(budget.lessonSize).toList();
+  planned.addAll(keepTaken.map((e) => e.itemId));
+
+  // The open goals' items, nearest due date first. A closed small goal (paused, dropped,
+  // locked or done) uses none, so its studied items stay in the studied pool.
+  final goalIds = [
+    for (final id in goals.goalItemIds())
+      if (items.containsKey(id)) id
+  ];
+  final hasGoals = goalIds.isNotEmpty;
+  final anyGoal = goalIds.toSet();
+
+  // Practice candidates, in tiers. An untouched item may join only when it is on a sheet.
+  bool practiceable(String id) =>
+      askable(id) && (learning(id) || (untouched(id) && met.contains(id)));
+  final goalTier = [
+    for (final id in goalIds)
+      if (met.contains(id) && practiceable(id)) id,
+    for (final id in goalIds)
+      if (!met.contains(id) && learning(id) && askable(id)) id,
+  ];
+  int latestFirst(ItemDef a, ItemDef b) {
+    final byLearning =
+        (learning(a.id) ? 0 : 1).compareTo(learning(b.id) ? 0 : 1);
+    if (byLearning != 0) return byLearning;
+    return (b.lesson ?? -1).compareTo(a.lesson ?? -1);
   }
 
-  // Warm-up (return mode): foundational items still likely recalled, most likely first.
-  final warmUp = <QueueEntry>[];
-  if (returnMode) {
-    final reuse = <String, int>{};
-    for (final i in catalog.items) {
-      for (final p in i.prereqs) {
-        reuse[p] = (reuse[p] ?? 0) + 1;
+  final studied = [
+    for (final i in catalog.items)
+      if (met.contains(i.id) && !anyGoal.contains(i.id) && practiceable(i.id)) i
+  ];
+  _stableSort(studied, latestFirst);
+  final studiedWords = [
+    for (final i in studied)
+      if (i.kind == ItemKind.word) i.id
+  ];
+  final otherLearning = [
+    for (final i in catalog.items)
+      if (learning(i.id) && askable(i.id)) i.id
+  ];
+
+  // Practice for [room] places, under [freshLeft] new items.
+  List<String> practiceFor(int room, int freshLeft) {
+    final out = <String>[];
+    final taken = {...planned};
+    var fresh = freshLeft;
+    bool take(String id) {
+      if (out.length >= room || taken.contains(id)) return false;
+      final item = items[id]!;
+      if (!fits(item)) return false;
+      if (untouched(id)) {
+        if (fresh <= 0) return false;
+        fresh--;
       }
+      taken.add(id);
+      out.add(id);
+      return true;
     }
-    final candidates = [
-      for (final d in dueById.values)
-        if (!d.seeded && !repairIds.contains(d.itemId)) catalog.byId(d.itemId)!
-    ].where((i) {
-      final r = rOf(i.id);
-      final foundational =
-          i.prereqLevel == 0 || (reuse[i.id] ?? 0) >= kHighReusePrereqCount;
-      return foundational && r != null && r >= kWarmUpLowR && r <= kWarmUpHighR;
-    }).toList()
-      ..sort((a, b) {
-        final byR = rOf(b.id)!.compareTo(rOf(a.id)!);
-        return byR != 0 ? byR : order[a.id]!.compareTo(order[b.id]!);
-      });
-    for (final item in candidates.take(kWarmUpMax)) {
-      if (!fits(item)) break;
-      warmUp.add(take(item, PlanSection.warmUp));
+
+    final places = [kStudiedWordPlaces, studiedWords.length, room]
+        .reduce((a, b) => a < b ? a : b);
+    for (final id in goalTier) {
+      if (out.length >= room - places) break;
+      take(id);
     }
+    var kept = 0;
+    for (final id in studiedWords) {
+      if (kept >= places) break;
+      if (take(id)) kept++;
+    }
+    for (final id in [
+      ...goalTier,
+      for (final i in studied) i.id,
+      ...otherLearning,
+    ]) {
+      if (out.length >= room) break;
+      take(id);
+    }
+    return out;
   }
 
-  // Repairs: yesterday's wrongs first, whatever the budget left for the rest.
-  final repairs = <QueueEntry>[];
-  var repairsLeft = 0;
-  for (final id in repairIds) {
-    if (planned.contains(id)) continue;
-    final item = catalog.byId(id)!;
-    if (!fits(item)) {
-      repairsLeft++;
-      stoppedForBudget = true;
-      continue;
-    }
-    repairs.add(take(item, PlanSection.repair));
-  }
+  final room = budget.lessonSize - keepTaken.length;
+  final keepCost = keepTaken.fold<int>(0, (s, e) => s + e.costSeconds);
+  // The reviews: Keep and the items already in Learning, with no new item.
+  final reviews = practiceFor(room, 0);
+  final reviewSeconds = keepCost +
+      reviews.fold<int>(0, (s, id) => s + budget.costOf(items[id]!.kind));
 
-  // Keep-sharp (D27): the first session of the week; in return mode only under the gate.
-  final keepSharp = <QueueEntry>[];
-  final keepSharpRan =
-      (!returnMode || gateHeld) && !await keepSharpRanThisWeek(store, today);
-  if (keepSharpRan) {
-    final candidates = [
-      for (final m in mastery.values)
-        if (m.status == MasteryStatus.mastered &&
-            srs[m.itemId] != null &&
-            srs[m.itemId]!.dueDay > today &&
-            !planned.contains(m.itemId) &&
-            catalog.byId(m.itemId) != null)
-          catalog.byId(m.itemId)!
-    ]..sort((a, b) {
-        final byR = rOf(a.id)!.compareTo(rOf(b.id)!);
-        return byR != 0 ? byR : order[a.id]!.compareTo(order[b.id]!);
-      });
-    for (final item in candidates.take(kKeepSharpCount)) {
-      if (!fits(item)) break;
-      keepSharp.add(take(item, PlanSection.keepSharp));
-    }
-  }
-
-  // Due (D26): stateful by ascending retrievability, then seeded by seed day and lesson.
-  final ordered = orderDue(
-    [
-      for (final d in dueById.values)
-        if (!planned.contains(d.itemId)) d
-    ],
-    catalog: catalog,
-    srs: srs,
-    retrievability: rOf,
-  );
-  final lowQ = <ItemDef>[];
-  final restQ = <ItemDef>[];
-  for (final item in ordered) {
-    final r = rOf(item.id);
-    if (returnMode && r != null && r < kLowRetrievability) {
-      lowQ.add(item);
-    } else {
-      restQ.add(item);
-    }
-  }
-  final rank = {for (var i = 0; i < ordered.length; i++) ordered[i].id: i};
-  var low = 0;
-  var total = planned.length;
-  final dueChosen = <QueueEntry>[];
-  var li = 0, ri = 0;
-  while (li < lowQ.length || ri < restQ.length) {
-    final lowFirst = ri >= restQ.length ||
-        (li < lowQ.length && rank[lowQ[li].id]! < rank[restQ[ri].id]!);
-    final lowAllowed = kLowRCapDivisor * (low + 1) <= total + 1;
-    final ItemDef item;
-    var isLow = false;
-    if (lowFirst && lowAllowed) {
-      item = lowQ[li];
-      isLow = true;
-    } else if (ri < restQ.length) {
-      item = restQ[ri];
-    } else {
-      break; // only under-0.5 items remain, and the cap is reached
-    }
-    if (!fits(item)) {
-      stoppedForBudget = true;
-      break;
-    }
-    dueChosen.add(take(item, PlanSection.due));
-    total++;
-    if (isLow) {
-      low++;
-      li++;
-    } else {
-      ri++;
-    }
-  }
-  final due = interleaveRuns(dayShuffle(dueChosen, today));
-  final leftover = interleaveRuns([
-    for (final item in ordered)
-      if (!planned.contains(item.id)) entryFor(item, PlanSection.due)
-  ]);
-  final dueLeft = leftover.length + repairsLeft;
-
-  // New (PIN-6): skipped on a return, above the gate, or once the target is spent.
+  // New: paused on a return, past the target, or with the cap spent. A pause holds both kinds
+  // of new, so Practice then takes no untouched item either.
   final NewSkip newSkip;
   if (returnMode) {
     newSkip = NewSkip.daysMissed;
-  } else if (!gateHeld) {
-    newSkip = NewSkip.backlog;
-  } else if (cost >= budget.targetSeconds) {
+  } else if (reviewSeconds >= budget.targetSeconds) {
     newSkip = NewSkip.targetSpent;
+  } else if (newLeft <= 0) {
+    newSkip = NewSkip.capReached;
   } else {
     newSkip = NewSkip.none;
   }
   final newEntries = <QueueEntry>[];
-  final stretchEntries = <QueueEntry>[];
-  var newCut = false;
-  if (newSkip == NewSkip.none) {
-    final introduced = {...srs.keys, ...seededIds, ...planned};
-    final intake =
-        newIntakeOrder(catalog, introduced, budget.newPerDay + kStretchNew);
-    for (final item in intake.take(budget.newPerDay)) {
-      if (!fits(item)) {
-        newCut = true;
-        break;
-      }
-      newEntries.add(take(item, PlanSection.newItems));
+  if (newSkip == NewSkip.none && room > 0) {
+    final most = [kNewPerLesson, room, newLeft].reduce((a, b) => a < b ? a : b);
+    final Iterable<ItemDef> candidates;
+    if (hasGoals) {
+      // The goal's open small goals, nearest due date first: items not on a sheet, taught.
+      candidates = [
+        for (final id in goalIds)
+          if (untouched(id) && !met.contains(id) && askable(id)) items[id]!
+      ];
+    } else {
+      // No goal: the studied lessons' untouched items, in lesson order.
+      candidates = newIntakeOrder(
+          catalog,
+          {
+            for (final i in catalog.items)
+              if (!met.contains(i.id) || !untouched(i.id) || !askable(i.id))
+                i.id
+          },
+          budget.lessonSize * 4);
     }
-    if (!newCut) {
-      for (final item in intake.skip(budget.newPerDay)) {
-        stretchEntries.add(entryFor(item, PlanSection.newItems));
+    for (final item in candidates) {
+      if (newEntries.length >= most) break;
+      if (planned.contains(item.id) || !fits(item)) continue;
+      final teach = !met.contains(item.id);
+      if (teach) {
+        if (teachLeft <= 0) continue;
+        teachLeft--;
       }
+      planned.add(item.id);
+      newLeft--;
+      final pick = item.formats.contains(AttemptFormat.pick) &&
+              (!extra || formatsFor(item).contains(AttemptFormat.pick))
+          ? const [AttemptFormat.pick]
+          : null;
+      newEntries.add(
+          entryFor(item, PlanSection.newItems, teach: teach, formats: pick));
     }
   }
 
-  final stretchSeconds =
-      stretchEntries.fold<int>(0, (sum, e) => sum + e.costSeconds);
-  final stretchOffer = newSkip == NewSkip.none &&
-      !newCut &&
-      dueLeft == 0 &&
-      gateHeld &&
-      daysMissed == 0 &&
-      stretchEntries.isNotEmpty &&
-      cost + stretchSeconds <= budget.fillSeconds;
-
-  final leftoverSeconds =
-      leftover.fold<int>(0, (sum, e) => sum + e.costSeconds);
-  final catchUp = leftover.take(kCatchUpBlock).toList();
-  final catchUpOffer = stoppedForBudget &&
-      leftoverSeconds > budget.gateSeconds &&
-      catchUp.isNotEmpty;
+  final practice = newSkip == NewSkip.none
+      ? practiceFor(room - newEntries.length, newLeft)
+      : reviews;
 
   return DayPlan(
     day: today,
     builtAtUtc: clock.now().toUtc(),
     entries: List.unmodifiable([
-      ...warmUp,
-      ...repairs,
-      ...due,
-      ...dayShuffle(keepSharp, today, salt: 1),
-      ...newEntries
+      ...newEntries,
+      for (final id in practice) entryFor(items[id]!, PlanSection.practice),
+      ...keepTaken,
     ]),
     daysMissed: daysMissed,
-    backlogSeconds: backlogSeconds,
     targetSeconds: budget.targetSeconds,
     ceilingSeconds: budget.ceilingSeconds,
-    gateSeconds: budget.gateSeconds,
-    repairSlotSeconds: budget.repairSlotSeconds,
     newSkip: newSkip,
-    keepSharpRan: keepSharpRan,
-    dueLeft: dueLeft,
-    stretchOffer: stretchOffer,
-    stretchEntries: stretchOffer ? stretchEntries : const [],
-    catchUpOffer: catchUpOffer,
-    catchUpEntries: catchUpOffer ? catchUp : const [],
+    newCap: cap,
+    extra: extra,
   );
 }
 
-/// The Due order before interleaving (D26): stateful items by ascending retrievability, ties
-/// by prerequisite level, then most lapses first, then catalog order; then seeded items by
-/// seed due day, lesson (lesson-free kinds first) and catalog order.
-List<ItemDef> orderDue(
-  List<DueItem> due, {
-  required ItemCatalog catalog,
-  required Map<String, SrsState> srs,
-  required double? Function(String id) retrievability,
-}) {
-  final order = <String, int>{
-    for (var i = 0; i < catalog.items.length; i++) catalog.items[i].id: i,
-  };
-  final stateful = [
-    for (final d in due)
-      if (srs[d.itemId] != null && catalog.byId(d.itemId) != null)
-        catalog.byId(d.itemId)!
-  ]..sort((a, b) {
-      final byR = retrievability(a.id)!.compareTo(retrievability(b.id)!);
-      if (byR != 0) return byR;
-      final byLevel = a.prereqLevel.compareTo(b.prereqLevel);
-      if (byLevel != 0) return byLevel;
-      final byLapses = srs[b.id]!.lapses.compareTo(srs[a.id]!.lapses);
-      if (byLapses != 0) return byLapses;
-      return order[a.id]!.compareTo(order[b.id]!);
-    });
-  final seedDay = {for (final d in due) d.itemId: d.dueDay};
-  final seeded = [
-    for (final d in due)
-      if (srs[d.itemId] == null && catalog.byId(d.itemId) != null)
-        catalog.byId(d.itemId)!
-  ]..sort((a, b) {
-      final byDay = seedDay[a.id]!.compareTo(seedDay[b.id]!);
-      if (byDay != 0) return byDay;
-      final byLesson = (a.lesson ?? 0).compareTo(b.lesson ?? 0);
-      if (byLesson != 0) return byLesson;
-      return order[a.id]!.compareTo(order[b.id]!);
-    });
-  return [...stateful, ...seeded];
+/// A stable sort: [list] in [compare] order, ties kept in their order.
+void _stableSort<T>(List<T> list, int Function(T a, T b) compare) {
+  if (list.length < 2) return;
+  final indexed = [for (var i = 0; i < list.length; i++) (i, list[i])];
+  indexed.sort((a, b) {
+    final c = compare(a.$2, b.$2);
+    return c != 0 ? c : a.$1.compareTo(b.$1);
+  });
+  for (var i = 0; i < list.length; i++) {
+    list[i] = indexed[i].$2;
+  }
 }

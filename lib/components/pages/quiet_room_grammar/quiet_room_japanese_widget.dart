@@ -72,9 +72,10 @@ const kLaunchFailureReason = "resolving today's launch";
 /// build's import-cycle load error. test/discuss_test.dart pins the two names equal.
 const kSignInRouteName = 'quietRoomLogin';
 
-/// The Today card's queue line: each non-empty section with its count, in session order,
-/// then the stretch when the plan offers it, "Repair 3 · Due 42 · Keep-sharp 10 · New 8 ·
-/// +4 stretch". Empty when the plan holds nothing.
+/// The Today card's queue line: each non-empty part of the daily lesson with its count, in
+/// session order, "New 2 · Practice 5 · Keep 3" (plan 2026-11-30, Task 6), then a stretch
+/// when a stored plan from before the daily lesson offers one. Empty when the plan holds
+/// nothing.
 String todaySectionsLine(DayPlan plan) {
   final counts = plan.counts;
   return [
@@ -121,9 +122,10 @@ class KeptRate {
 /// that hold the same attempts show the same rate.
 ///
 /// Each item's attempts are replayed through the mastery rule (`masteryAfter`), so an attempt
-/// counts exactly as the rule counts a kept review: a scored answer, not Say it and not early
-/// practice, on an item that was Mastered before it (a maintenance or keep-sharp review). It
-/// is kept when it is clear. An item [lookup] does not know is skipped.
+/// counts exactly as the rule counts a kept review: a scored due or keep-sharp answer, not
+/// Say it and not early practice, on an item that was Mastered before it (a maintenance or
+/// keep-sharp review). It is kept when it earns a credit: right, with no help. An item [lookup] does not
+/// know is skipped.
 KeptRate keptRateOf(List<Attempt> attempts, ItemLookup lookup, int today,
     {int days = kKeptRateDays}) {
   final states = <String, MasteryState>{};

@@ -729,22 +729,34 @@ void main() {
       }
     });
 
-    test('a third sentence, with one of them a say card, is Mastered', () {
+    test(
+        'three sentences, one a say card, tick their formats and stay Learning '
+        '(plan 2026-11-30, Task 3)', () {
+      // The old rule mastered these four clears (D4 clause 5). Under the Learning rule each
+      // right answer ticks its card's format once a day, and Mastered needs 3 surprise
+      // checks after Learning, so four clears never master an item.
       for (final item in grammar) {
         expect(probe(item, 'p0').template, 'fill', reason: item.id);
         expect([
           for (final id in ['p1', 'p2']) probe(item, id).template
         ], contains('choose'),
             reason: '${item.id}: p0 to p2 clear type it and see it');
-        expect(replay(item, ['p0', 'say.p0', 'p1', 'p2']).status,
-            MasteryStatus.mastered,
-            reason: item.id);
-        // The say card alone as the third sentence counts as that sentence too. The second
-        // clear is a choose card other than p2 (p1, else p3 where p1 is a fill), so the
-        // recognition mode is cleared on a sentence the say card does not ask.
+        final s = replay(item, ['p0', 'say.p0', 'p1', 'p2']);
+        expect(s.status, MasteryStatus.learning, reason: item.id);
+        expect(s.credits.length, 4,
+            reason: '${item.id}: four days, four ticks');
+        expect(s.ticks(AttemptFormat.say), 1,
+            reason: '${item.id}: the say card ticks say');
         final see = chooseOtherThan(item, 'p2');
-        expect(replay(item, ['p0', see, 'say.p2', 'p0']).status,
-            MasteryStatus.mastered,
+        final t = replay(item, ['p0', see, 'say.p2', 'p0']);
+        expect(t.status, MasteryStatus.learning, reason: item.id);
+        expect(
+            t.ticksByFormat,
+            {
+              AttemptFormat.pick: 1,
+              AttemptFormat.say: 1,
+              AttemptFormat.write: 2,
+            },
             reason: item.id);
       }
     });
@@ -764,7 +776,7 @@ void main() {
       MasteryState learning(List<ClearRef> clears) =>
           MasteryState.initial(item.id).copyWith(
               status: MasteryStatus.learning,
-              clears: clears,
+              credits: clears,
               lastScoredDay: clears.last.day);
 
       const twoMore = 'clears on 2 more different sentences';
@@ -860,8 +872,9 @@ void main() {
             clear(item, probeIds[i], days[i]),
         ]);
 
-    test('the real particles replay: one sentence stays Learning, two master',
-        () {
+    test(
+        'the real particles replay: the item page names the missing sentence, and '
+        'four clears never master under the Learning rule', () {
       for (final item in particles) {
         expect(item.probes.any((p) => p.id == kParticleChooseId), isTrue,
             reason: '${item.id}: the fixture clears see it on the choose card');
@@ -880,14 +893,23 @@ void main() {
         expect(remainingFor(item, one),
             contains('clears on 1 more different sentence'),
             reason: '${item.id}: the item page names the missing sentence');
-        // The fourth clear on a second sentence masters it.
+        // The old rule mastered it on a fourth clear on a second sentence. The Learning
+        // rule (plan 2026-11-30, Task 3) needs 3 ticks in write and say first.
         final two = replay(item, [
           kParticleClozeId,
           kParticleChooseId,
           sayCardId(kParticleClozeId),
           particleClozeId(1),
         ]);
-        expect(two.status, MasteryStatus.mastered, reason: item.id);
+        expect(two.status, MasteryStatus.learning, reason: item.id);
+        expect(
+            two.ticksByFormat,
+            {
+              AttemptFormat.pick: 1,
+              AttemptFormat.say: 1,
+              AttemptFormat.write: 2,
+            },
+            reason: item.id);
       }
     });
   });

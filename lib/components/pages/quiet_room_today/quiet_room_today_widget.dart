@@ -18,6 +18,11 @@
 // The DAILY LESSON card ([DailyLessonCard]) opens the Japanese Review session
 // (`openReviewSession`, plan 2026-11-02, Task 27, D20). The signed-in shell gains no Japanese
 // entry of its own, and the card no longer opens a fixed vocabulary lesson.
+//
+// Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
+// the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
+// signed out, so without them a signed-in user had no route to those screens. The card and
+// the links also show while the habits load or after the habits fail to load.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -28,12 +33,23 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/index.dart';
 import '/components/pages/create_habit_page/create_habit_page_widget.dart';
+import '/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
+    show QuietRoomDrillsWidget;
+import '/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussListWidget, kDiscussWithMari;
+import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
+    show MasteryDebugWidget;
 import '/components/pages/quiet_room_mastery/review_page.dart'
     show openReviewSession;
 import 'streak.dart';
 
 class QuietRoomTodayWidget extends StatefulWidget {
-  const QuietRoomTodayWidget({super.key});
+  const QuietRoomTodayWidget({super.key, this.habits});
+
+  /// The habits to show in place of the Firestore query. Tests only: a widget test cannot
+  /// open Firestore. Null reads the signed-in user's open habits.
+  @visibleForTesting
+  final Stream<List<HabitsRecord>>? habits;
 
   static String routeName = 'quietRoomToday';
   static String routePath = '/quietRoomToday';
@@ -58,7 +74,9 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
     _habits = _habitsStream();
   }
 
-  Stream<List<HabitsRecord>> _habitsStream() => queryHabitsRecord(
+  Stream<List<HabitsRecord>> _habitsStream() =>
+      widget.habits ??
+      queryHabitsRecord(
         queryBuilder: (h) => h
             .where('user', isEqualTo: currentUserReference)
             .where('is_finished', isEqualTo: false),
@@ -79,8 +97,25 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         child: StreamBuilder<List<HabitsRecord>>(
           stream: _habits,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return _shell(t, [_problem(t)]);
-            if (!snapshot.hasData) return _shell(t, [_spinner(t)]);
+            // The Daily lesson card and the quiet links do not depend on the habits, so
+            // they show in every state. Offline the habits may never load, and the review
+            // session and the links must still be reachable.
+            if (snapshot.hasError) {
+              return _shell(t, [
+                _problem(t),
+                const DailyLessonCard(),
+                const SizedBox(height: 4),
+                const JapaneseQuietLinks(),
+              ]);
+            }
+            if (!snapshot.hasData) {
+              return _shell(t, [
+                _spinner(t),
+                const DailyLessonCard(),
+                const SizedBox(height: 4),
+                const JapaneseQuietLinks(),
+              ]);
+            }
 
             final habits = snapshot.data!;
             final today = DateTime.now();
@@ -96,7 +131,9 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
               _addHabit(t, first: habits.isEmpty),
               const SizedBox(height: 9),
               const DailyLessonCard(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 4),
+              const JapaneseQuietLinks(),
+              const SizedBox(height: 14),
               _dayDots(t, habits),
               const SizedBox(height: 22),
             ]);
@@ -656,6 +693,38 @@ class DailyLessonCard extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The Japanese home's quiet links for the signed-in Today (#265): the three drills, the
+/// Discuss with Mari list and the Study record, as plain text links under the Daily lesson
+/// card in every habits state (loading, failed or loaded). The home's Sign in to sync link
+/// stays off: this screen is signed in already.
+class JapaneseQuietLinks extends StatelessWidget {
+  const JapaneseQuietLinks({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    Widget link(String label, String route,
+            [Map<String, dynamic> params = const {}]) =>
+        TextButton(
+          onPressed: () => context.pushNamed(route, queryParameters: params),
+          child: Text(label,
+              style: GoogleFonts.schibstedGrotesk(
+                  fontSize: 12.5, color: t.inkSubtle)),
+        );
+    return Center(
+      child: Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
+        link('Conjugation', QuietRoomDrillsWidget.routeName,
+            {'mode': 'conjugation'}),
+        link('Verb pairs', QuietRoomDrillsWidget.routeName, {'mode': 'pairs'}),
+        link('Numbers and counters', QuietRoomDrillsWidget.routeName,
+            {'mode': 'reference'}),
+        link(kDiscussWithMari, DiscussListWidget.routeName),
+        link('Study record', MasteryDebugWidget.routeName),
+      ]),
     );
   }
 }

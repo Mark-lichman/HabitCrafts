@@ -85,7 +85,9 @@ is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and eac
 The Lessons and Topics screens, the lesson page, the topic page and the item page also have
 their own routes in `nav.dart`, so a deep link or a refresh lands on the same page. The
 signed-in Today screen's daily lesson card and the Library's Japanese vocabulary card open the
-Review session.
+Review session. The signed-in Today screen carries the same quiet links as the Japanese home
+(`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because `nav.dart` serves the
+Japanese home only signed out. `test/quiet_room_today_links_test.dart` holds that.
 
 The constants named below live in the files the table names. Every count (items per state,
 items due, the coming days' load, answer times, session lengths) is on the Study record page.
@@ -424,17 +426,20 @@ run from `kSeedFirstWordLesson` to `kSeedLastWordLesson` for words and from
 `kSeedFirstGrammarLesson` to `kSeedLastGrammarLesson` for grammar (`seed.dart`). The grammar
 ticks extend to the last grammar lesson opened when it is past `kSeedLastGrammarLesson`
 (`defaultSeedLessons` in `seed_confirm_widget.dart`); it never unticks one. Any lesson can
-be unticked to skip it for now: its items stay New and arrive through the daily intake.
+be unticked: its items stay New and out of the daily lesson until the lesson is ticked or a
+goal uses them. With no goal, the daily lesson draws New from the studied lessons only
+(`metItems` in `studied.dart`).
 
 `seedFromLessons` gives every word and grammar point of the ticked lessons, every particle a
 ticked grammar lesson teaches (its first `taught_in` lesson), and every foundation item
 (`ItemDef.isFoundation`: conjugation ideas, verb pairs, table rows and the particles no Mari
 lesson names), a due day spread over `kSeedSpreadDays` days in lesson order. An unticked
-lesson's particle arrives through the daily intake with that lesson.
+lesson's particle stays out with that lesson.
 
-**Clear all starts from the first lesson.** When no lesson is ticked, the seed writes nothing,
-not even the foundation items. The first plan is New only and opens on the first word lesson,
-and the foundation items arrive a few a day through the intake (`kFoundationNewPerDay`).
+**Clear all seeds nothing.** When no lesson is ticked, the seed writes nothing, not even the
+foundation items, and it stores no studied lesson. With no goal, the daily lesson then stays
+empty. A foundation item counts as met once any lesson is ticked, so the foundation items
+arrive only after that, or through a goal that uses them.
 
 **The day's mix.** The plan shuffles its Due and Keep-sharp sections with a generator seeded
 by the local day (`dayShuffle` in `plan_builder.dart`). Each day reads in a fresh order, and a
