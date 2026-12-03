@@ -454,3 +454,46 @@ def test_opm_label_scan_catches_a_bare_label():
     assert _bare_plan_labels("(see above) D11, then (plan 2026-11-06, ASK-1)") == ["D11"]
     assert _bare_plan_labels("no count (plan 2026-10-24, PIN-13) and (PIN-10, plan "
                              "2026-11-06, ASK-2) and SD5 and D-day") == []
+
+
+PLAN_BUILDER = REPO / "lib/components/pages/quiet_room_mastery/plan_builder.dart"
+
+
+def _plan_parts() -> list[str]:
+    """The `PlanSection` values in plan_builder.dart, as the OPM names them.
+
+    `newItems` is spelled `new` in the OPM, because `new` is a Dart keyword only."""
+    body = re.search(r"enum PlanSection \{(.*?);", PLAN_BUILDER.read_text(encoding="utf-8"),
+                     flags=re.S)
+    assert body, "enum PlanSection not found in plan_builder.dart"
+    names = [n.strip() for n in body.group(1).split(",") if n.strip()]
+    assert names, "PlanSection holds no value"
+    return ["new" if n == "newItems" else n for n in names]
+
+
+def _dart_int(name: str) -> int:
+    m = re.search(rf"const int {name} = (\d+);", PLAN_BUILDER.read_text(encoding="utf-8"))
+    assert m, f"{name} not found in plan_builder.dart"
+    return int(m.group(1))
+
+
+def test_opm_sd5_day_plan_states_are_the_daily_lesson_parts(drawio_text):
+    # The Day Plan state boxes on SD5 are the parts of the daily lesson, in order. The oracle
+    # is the Dart enum, so a retired section (repair, due, keep-sharp) cannot stay drawn.
+    page = _diagram(drawio_text, "SD5")
+    drawn = [re.sub(r"<[^>]+>", "", html.unescape(cell.get("value", "")))
+             for cell in ET.fromstring(page).iter("mxCell")
+             if re.fullmatch(r"PL\d+", cell.get("id") or "")]
+    assert drawn == _plan_parts(), f"SD5 draws Day Plan states {drawn}"
+
+
+def test_opm_sd5_opl_names_the_daily_lesson_parts_and_caps():
+    sd5 = _opl_section(OPL.read_text(encoding="utf-8"), "SD5 — Studying")
+    sentences = re.split(r"\n(?=\d+\. )", sd5)
+    day_plan = next(s for s in sentences if re.match(r"\d+\. \*\*Day Plan\*\* can be", s))
+    named = re.findall(r"\*\*([\w-]+)\*\*", day_plan.split("can be", 1)[1])
+    assert named == _plan_parts(), f"SD5's Day Plan sentence names {named}"
+    planning = _one_line(next(s for s in sentences if "**Planning**" in s))
+    assert f"{_dart_int('kLessonSize')} items" in planning, "Planning names no lesson size"
+    assert f"at most {_dart_int('kNewPerLesson')} new" in planning, \
+        "Planning names no new-item cap"
