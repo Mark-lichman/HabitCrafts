@@ -56,6 +56,7 @@ class DrillAnswer {
     this.answerShown = false,
     this.atUtc,
     this.spokenClose = false,
+    this.lookedAtLesson = false,
   });
 
   final String itemId;
@@ -82,6 +83,11 @@ class DrillAnswer {
   /// A hinted spoken answer whose only help was an Azure `close` score (PIN-10): logged as
   /// [Attempt.spokenClose], neutral for the two-hinted reset.
   final bool spokenClose;
+
+  /// The learner opened the item's lesson ("Look at the sheet") before answering: logged as
+  /// [Attempt.lookedAtLesson], help that earns nothing and is never a miss (plan 2026-11-30,
+  /// Task 8).
+  final bool lookedAtLesson;
 }
 
 class AttemptRecorder {
@@ -166,6 +172,7 @@ class AttemptRecorder {
                 : Source.early,
         sessionId: sessionId,
         spokenClose: a.spokenClose,
+        lookedAtLesson: a.lookedAtLesson,
       ),
       item: lookup(a.itemId),
       scheduler: scheduler,

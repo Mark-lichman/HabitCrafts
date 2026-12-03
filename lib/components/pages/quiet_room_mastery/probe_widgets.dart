@@ -25,7 +25,10 @@
 // Every grade comes from `gradeAnswer` (attempt.dart), so the rules hold the same on every
 // screen (D17):
 //   * 🚨 a hinted answer is hinted, never clear, and earns no credit (PIN-3);
-//   * the word hint ladder's last rung shows the answer, so any answer after it is wrong;
+//   * the hint ladder runs partial hint, then full answer (the word card's first hiragana,
+//     a fill-in's grammar hint, then Show answer). The last rung logs any answer after it
+//     wrong, but a hint or a reveal is help: it earns nothing and is never a miss (plan
+//     2026-11-30, Task 8, `creditOf`), and the card says so ([kAnswerShownVerdict]);
 //   * on a self-graded probe (conjugation, pair, table cell, word card) Got it or Knew it
 //     after the reveal is clear and Missed it or Not yet is wrong (PIN-13); a hint taken
 //     before the reveal makes Got it hinted;
@@ -58,7 +61,9 @@
 // compare, the ladder's last rung); the session moves straight on after such a wrong. After
 // any other wrong (a typed or spoken miss, a wrong pick, Show answer) the widget shows the
 // full answer, a fill-in as the whole sentence with the missing part filled in and marked,
-// and the learner's own answer when there is one, and the session adds one Next.
+// and the learner's own answer when there is one, and the session adds one Next. The Review
+// session gives a first wrong (not revealed, answer not on screen) one more try on a fresh
+// card before any answer shows (plan 2026-11-30, Task 8, Learning rule 5; session_widget.dart).
 //
 // Every widget shows the item's state pill with its n of 4 clears ([ProbeStatePill]).
 //
@@ -76,12 +81,13 @@
 //   * a Say-it sentence's typed answer is unscored, as Skip: the Say-it track never counts.
 // Say it waits, disabled, until the browser has answered. The phone is always `works`.
 //
-// Review the lesson (plan 2026-11-06, Task 2, D21, PIN-5): the hosts (the Review session and
-// Practice now) put a [ReviewLessonLink] under every unanswered card. It names the lesson, and
-// the idea only where the title is not a card's answer, a conjugation or a table row in the
-// catalog ([reviewLessonDetail]), and shows "Lesson reviewed" once opened. A probe never sees
-// the review: the host passes each draft through [afterLessonReview], which makes a clear
-// hinted. Show English stays free.
+// Look at the sheet (plan 2026-11-06, Task 2, D21; plan 2026-11-30, Task 8): the hosts (the
+// Review session and Practice now) put a [ReviewLessonLink] under every unanswered card. It
+// names the lesson, and the idea only where the title is not a card's answer, a conjugation
+// or a table row in the catalog ([reviewLessonDetail]), and shows "Lesson reviewed" once
+// opened. A probe never sees the look: the host passes each draft through
+// [afterLessonReview], which marks it `lookedAtLesson`, help that earns nothing and is never a
+// miss, wrong included. Show English stays free in write and say.
 
 import 'dart:async';
 
@@ -327,10 +333,22 @@ Widget _quiet(QuietRoomTokens t, String text) => Padding(
       child: Text(text, style: qrText(t, size: 13.5, color: t.inkMuted)),
     );
 
-Widget _verdict(QuietRoomTokens t, Grade g, {bool spokenClose = false}) =>
+/// The verdict line after the learner asked for the answer (the hint ladder's last rung, or
+/// Show answer on a machine-checked card): help, so no credit and no miss (plan 2026-11-30,
+/// Task 8, Learning rule 4).
+const String kAnswerShownVerdict = 'Answer shown. No credit, and not a miss.';
+
+/// [shown] marks a wrong grade that only logs a reveal ([kAnswerShownVerdict]).
+Widget _verdict(QuietRoomTokens t, Grade g,
+        {bool spokenClose = false, bool shown = false}) =>
     Padding(
       padding: const EdgeInsets.only(top: 10),
-      child: Text(spokenClose ? kSpokenCloseVerdict : _verdictText(g),
+      child: Text(
+          spokenClose
+              ? kSpokenCloseVerdict
+              : shown && g == Grade.wrong
+                  ? kAnswerShownVerdict
+                  : _verdictText(g),
           style: qrText(t,
               size: 14,
               weight: FontWeight.w600,
@@ -560,12 +578,16 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
   /// What the learner typed, shown beside the answer after a wrong.
   String? _given;
 
+  /// The learner tapped Show answer: help, never a miss.
+  bool _revealed = false;
+
   /// [answerShown] is true only after the compare: the answer was on screen before the mark.
   void _report(Grade grade,
       {bool revealed = false, bool answerShown = false, String? given}) {
     setState(() {
       _grade = grade;
       _given = given;
+      _revealed = revealed;
       _showAnswer = true;
       _empty = false;
     });
@@ -657,7 +679,7 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
         _quiet(t, 'This could not be checked. Compare it with the answer.'),
         _marks(t, miss: 'Missed it', got: 'Got it', onMark: _mark),
       ],
-      if (_grade != null) _verdict(t, _grade!),
+      if (_grade != null) _verdict(t, _grade!, shown: _revealed),
     ]);
   }
 }
@@ -958,7 +980,10 @@ class _WordRecallProbeState extends State<WordRecallProbe>
       ]);
     }
     if (_grade != null) {
-      children.add(_verdict(t, _grade!, spokenClose: _spokenClose));
+      // The ladder's last rung showed the answer: help, never a miss. A card's own reveal is
+      // its design, so Not yet there stays a plain wrong.
+      children.add(_verdict(t, _grade!,
+          spokenClose: _spokenClose, shown: !_card && _revealedByHint));
     }
     return _ProbeFrame(state: widget.state, children: children);
   }
@@ -1901,10 +1926,11 @@ class _HearProbeState extends State<HearProbe> {
   }
 }
 
-// --- Review the lesson (plan 2026-11-06, Task 2, D21, PIN-5) ---------------------------------
+// --- Look at the sheet (plan 2026-11-06, Task 2, D21; plan 2026-11-30, Task 8) -------------
 
-/// The quiet link on every unanswered card in the Review session and in Practice now.
-const String kReviewTheLesson = 'Review the lesson';
+/// The quiet link on every unanswered card in the Review session and in Practice now. It
+/// opens the item's lesson sheet with the item marked; Back returns to the same card.
+const String kReviewTheLesson = 'Look at the sheet';
 
 /// The mark a card carries once its lesson was opened before the answer.
 const String kLessonReviewed = 'Lesson reviewed';
@@ -1944,30 +1970,29 @@ String reviewLessonDetail(ItemDef item) {
   return reviewLessonTitleIsAnAnswer(item) ? name : '$name · ${item.title}';
 }
 
-/// The draft [d] after a lesson review before the answer (PIN-5): a clear becomes hinted at
-/// hint level 1 or more, so a choose card (no hint of its own) is covered and a grammar hint
-/// taken as well is not counted twice. A spoken close loses its close mark the same way: the
-/// review was a hint, so it counts toward the two-hinted reset like any hinted answer
-/// (PIN-10). Wrong, other hinted, self and unscored come back unchanged. The host applies it
-/// in its answer handler; a review after the answer never reaches it.
-DrillAnswer afterLessonReview(DrillAnswer d) {
-  if (d.grade != Grade.clear && !d.spokenClose) return d;
-  return DrillAnswer(
-    itemId: d.itemId,
-    probeId: d.probeId,
-    template: d.template,
-    grade: Grade.hinted,
-    production: d.production,
-    selfGraded: d.selfGraded,
-    hintLevel: d.hintLevel < 1 ? 1 : d.hintLevel,
-    revealed: d.revealed,
-    sayIt: d.sayIt,
-    answerShown: d.answerShown,
-    atUtc: d.atUtc,
-  );
-}
+/// The draft [d] after "Look at the sheet" before the answer (plan 2026-11-30, Task 8,
+/// Learning rule 4): every grade is marked [DrillAnswer.lookedAtLesson], which is help, so the
+/// answer earns nothing and is never a miss (`creditOf`): a wrong after the look is no miss.
+/// A clear is written hinted, so its card says "Right with help" rather than Clear; the hint
+/// level stays the ladder's own, because the look is its own mark, not a hint rung. A spoken
+/// close loses its close mark: the look was help too. Every other field is kept. The host
+/// applies it in its answer handler; a look after the answer never reaches it.
+DrillAnswer afterLessonReview(DrillAnswer d) => DrillAnswer(
+      itemId: d.itemId,
+      probeId: d.probeId,
+      template: d.template,
+      grade: d.grade == Grade.clear ? Grade.hinted : d.grade,
+      production: d.production,
+      selfGraded: d.selfGraded,
+      hintLevel: d.hintLevel,
+      revealed: d.revealed,
+      sayIt: d.sayIt,
+      answerShown: d.answerShown,
+      atUtc: d.atUtc,
+      lookedAtLesson: true,
+    );
 
-/// "Review the lesson" over the lesson name ([reviewLessonDetail]), quiet under the card, and
+/// "Look at the sheet" over the lesson name ([reviewLessonDetail]), quiet under the card, and
 /// the "Lesson reviewed" mark once [reviewed]. The tap opens the lesson; the host owns the
 /// navigation.
 class ReviewLessonLink extends StatelessWidget {

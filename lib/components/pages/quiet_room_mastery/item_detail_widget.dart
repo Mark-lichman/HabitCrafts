@@ -33,8 +33,10 @@
 // 2026-11-05, ASK-9): a wrong shows no result card. When the answer was already on screen
 // (`DrillAnswer.answerShown`), practice moves straight on; else the probe stays, showing the
 // answer, under one Next. The topic page (Task 23) runs it over a topic's items. Every
-// unanswered card carries "Review the lesson" under the session's rule (plan 2026-11-06,
-// Task 2, PIN-5): a clear after a review is written hinted. Every card also carries the
+// unanswered card carries "Look at the sheet" under the session's rule (plan 2026-11-06,
+// Task 2; plan 2026-11-30, Task 8): an answer after a look is written `lookedAtLesson`, help
+// that earns nothing and is never a miss, and a clear after it is written hinted. Practice
+// asks each item once, so it gives no second try and no return. Every card also carries the
 // Discuss toggle, as the Review session's cards do; a mark leaves the grade as it was (PIN-6).
 // A spoken answer scores through Azure as in the Review session (plan 2026-11-06, Task 5,
 // PIN-2): practice hands one [PronunciationService] to the probe builder, built with
@@ -568,7 +570,7 @@ class PracticeSessionWidget extends StatefulWidget {
   /// Called by Done; null pops the route.
   final VoidCallback? onClose;
 
-  /// Opens a card's lesson for "Review the lesson"; null uses `lessonOpenerFor`.
+  /// Opens a card's lesson for "Look at the sheet"; null uses `lessonOpenerFor`.
   final LessonOpener? openLesson;
 
   /// Scores the spoken answers of [standardProbeBuilder] (PIN-2). The caller owns an injected
@@ -597,7 +599,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
   /// (plan 2026-11-06, ASK-5). The due rule is the recorder's (D23).
   bool _rotate = false;
 
-  /// The presentation whose lesson was opened before its answer (PIN-5): its clear is hinted.
+  /// The presentation whose lesson was opened before its answer: its draft is help
+  /// (`afterLessonReview`), so it earns nothing and is never a miss.
   int? _reviewedPresentation;
 
   // The verdict on screen. A spoken close is `_written.spokenClose` (PIN-10).
@@ -688,7 +691,7 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
 
   Future<void> _onAnswer(DrillAnswer answer) async {
     if (_phase != _PracticePhase.asking) return;
-    // A lesson review before the answer makes a clear hinted (PIN-5).
+    // A look at the sheet before the answer is help: no credit, never a miss.
     final d = _reviewedPresentation == _presentation
         ? afterLessonReview(answer)
         : answer;

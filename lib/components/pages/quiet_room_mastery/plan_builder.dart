@@ -402,11 +402,16 @@ class DayPlan {
   /// The plan after the entry at [index] was answered wrong: a re-ask of the item goes to the
   /// end of the part it was answered in, after every entry and re-ask already there. The
   /// re-ask is not due and not a check, so it is never a surprise check. It opens with no
-  /// teach card: the teach card opens an item once. A re-ask is not re-asked again. The
-  /// re-ask starts unrequeued: `requeued` means the entry itself was skipped once.
-  DayPlan afterWrong(int index) {
+  /// teach card: the teach card opens an item once. An item returns at most [maxReturns]
+  /// times in one plan: once the plan holds that many re-asks of it, a wrong adds none. The
+  /// default 1 means a re-ask is not re-asked again; the Review session passes
+  /// `kMaxReturns` (2, Learning rule 5, plan 2026-11-30 Task 8). The re-ask starts
+  /// unrequeued: `requeued` means the entry itself was skipped once.
+  DayPlan afterWrong(int index, {int maxReturns = 1}) {
     final entry = entries[index];
-    if (entry.reask) return this;
+    final returns =
+        entries.where((e) => e.reask && e.itemId == entry.itemId).length;
+    if (returns >= maxReturns) return this;
     final next = [...entries]..insert(
         _sectionEnd(entries, entry.section, index + 1),
         entry.copyWith(

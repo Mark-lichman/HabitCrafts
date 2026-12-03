@@ -223,12 +223,17 @@ void main() {
       final store = JpStoreMemory();
       final item = words.first;
       await pumpSession(tester, store, [item]);
+      // The first wrong asks one more try (plan 2026-11-30, Task 8); the second holds.
+      await tapText(tester, 'answer wrong');
       await tapText(tester, 'answer wrong');
       expect(find.text('Next'), findsOneWidget, reason: 'the probe is held');
       await tapText(tester, kDiscussWithMari);
       expect(await store.discuss(item.id), isNotNull);
-      expect((await store.attempts(itemId: item.id)).single.grade, Grade.wrong,
-          reason: 'the mark adds no attempt to the wrong');
+      final grades = [
+        for (final a in await store.attempts(itemId: item.id)) a.grade
+      ];
+      expect(grades, [Grade.wrong, Grade.wrong],
+          reason: 'the mark adds no attempt to the two wrongs');
     });
   });
 
