@@ -27,7 +27,11 @@ STAGES: dict[str, tuple[str, ...]] = {
     "conjugate.py": ("ValidatingSources",),
     "catalog.py": ("Cataloging",),
     # check_draft() is the deterministic Validating gate for the LM drafts. It also runs
-    # the kanji twin checks (check_twin, ruby_errors) on every draft field.
+    # the kanji twin checks (check_twin, ruby_errors) on every draft field, and checks
+    # each spoken sentence's speech-only kanji form (check_speech). draft_speech() writes
+    # that form with any kanji from the vocabulary's spellings, its reading checked against
+    # the hiragana (plan 2026-11-30, Task 9). It calls no LM, so it is Kanji Validating's
+    # deterministic half, not Kanji Drafting.
     "publish.py": ("Validating", "KanjiValidating", "PublishingApp"),
     # Applies the reviewed findings of the judge pass to the drafts.
     "review/apply_judge_fixes.py": ("Judging",),

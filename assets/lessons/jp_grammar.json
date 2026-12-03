@@ -6764,12 +6764,14 @@
       {
        "jp": "あたまが いたいんです。",
        "jp_ruby": "あたまが いたいんです。",
-       "en": "I have a headache, you see."
+       "en": "I have a headache, you see.",
+       "jp_speech": "頭{あたま}が いたいんです。"
       },
       {
        "jp": "でんしゃが おくれたんです。",
        "jp_ruby": "電車{でんしゃ}が おくれたんです。",
-       "en": "The train was late, you see."
+       "en": "The train was late, you see.",
+       "jp_speech": "電車{でんしゃ}が おくれたんです。"
       }
      ],
      "practice": [
@@ -6782,7 +6784,8 @@
        "answer_ruby": "なんです",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "A noun needs な before んです"
+       "hint": "A noun needs な before んです",
+       "sentence_speech": "今日{きょう}は 仕事{しごと}が 休{やす}みなんです。"
       },
       {
        "kind": "choose",
@@ -6803,7 +6806,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Plain form before んです"
+       "hint": "Plain form before んです",
+       "sentence_speech": "明日{あした} テストが あるんです。"
       },
       {
        "kind": "choose",
@@ -6828,7 +6832,8 @@
        "why_wrong": {
         "しずかだ": "だ cannot come right before んです; it changes to な.",
         "しずか": "A な-adjective needs な before んです."
-       }
+       },
+       "sentence_speech": "この 部屋{へや}は しずかなんです。"
       },
       {
        "kind": "choose",
@@ -6853,7 +6858,8 @@
        "why_wrong": {
         "やすみました": "The polite ました form cannot come before んです.",
         "やすんで": "The てForm cannot come before んです."
-       }
+       },
+       "sentence_speech": "かぜを ひいて、きのう 学校{がっこう}を 休{やす}んだんです。"
       }
      ]
     },
@@ -6877,12 +6883,14 @@
       {
        "jp": "にもつが おおいんですが、てつだって いただけませんか。",
        "jp_ruby": "にもつが 多{おお}いんですが、てつだって いただけませんか。",
-       "en": "I have a lot of bags. Could you help me?"
+       "en": "I have a lot of bags. Could you help me?",
+       "jp_speech": "荷物{にもつ}が 多{おお}いんですが、てつだって いただけませんか。"
       },
       {
        "jp": "じが わからないんですが、よんで いただけませんか。",
        "jp_ruby": "字{じ}が 分{わ}からないんですが、読{よ}んで いただけませんか。",
-       "en": "I don't know these characters. Could you read them for me?"
+       "en": "I don't know these characters. Could you read them for me?",
+       "jp_speech": "字{じ}が 分{わ}からないんですが、読{よ}んで いただけませんか。"
       }
      ],
      "practice": [
@@ -6895,7 +6903,8 @@
        "answer_ruby": "貸{か}して",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm of かします"
+       "hint": "てForm of かします",
+       "sentence_speech": "ペンが ないんですが、貸{か}して いただけませんか。"
       },
       {
        "kind": "choose",
@@ -6916,7 +6925,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Plain form before んですが"
+       "hint": "Plain form before んですが",
+       "sentence_speech": "道{みち}が 分{わ}からないんですが、教{おし}えて いただけませんか。"
       },
       {
        "kind": "choose",
@@ -6941,7 +6951,8 @@
        "why_wrong": {
         "かきました": "The polite ました form cannot come before んですが.",
         "かきます": "The polite ます form cannot come before んですが."
-       }
+       },
+       "sentence_speech": "日本語{にほんご}で 手紙{てがみ}を 書{か}いたんですが、見{み}て いただけませんか。"
       },
       {
        "kind": "choose",
@@ -6966,7 +6977,8 @@
        "why_wrong": {
         "いただきませんか": "This is not the potential form, so it does not make a request.",
         "いただきましょうか": "This offers 'shall I receive it?', not a request for help."
-       }
+       },
+       "sentence_speech": "電気{でんき}が つかないんですが、見{み}て いただけませんか。"
       }
      ]
     },
@@ -6994,7 +7006,8 @@
       {
        "jp": "ふじさんに のぼりたいんですが、どう いったら いいですか。",
        "jp_ruby": "ふじさんに のぼりたいんですが、どう 行{い}ったら いいですか。",
-       "en": "I want to climb Mt. Fuji. How should I get there?"
+       "en": "I want to climb Mt. Fuji. How should I get there?",
+       "jp_speech": "ふじさんに のぼりたいんですが、どう 行{い}ったら いいですか。"
       }
      ],
      "practice": [
@@ -7011,7 +7024,8 @@
        "accepted_ruby": [
         "行{い}けば"
        ],
-       "hint": "たら form of いきます"
+       "hint": "たら form of いきます",
+       "sentence_speech": "駅{えき}へ 行{い}きたいんですが、どう 行{い}ったら いいですか。"
       },
       {
        "kind": "choose",
@@ -7032,7 +7046,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "たら form of かいます"
+       "hint": "たら form of かいます",
+       "sentence_speech": "英語{えいご}の 本{ほん}を 買{か}いたいんですが、どこで 買{か}ったら いいですか。"
       },
       {
        "kind": "choose",
@@ -7057,7 +7072,8 @@
        "why_wrong": {
         "ききたら": "たら comes from the たForm きいた, not the ますStem きき.",
         "きくたら": "たら does not attach to the dictionary form; use きいた + ら."
-       }
+       },
+       "sentence_speech": "パスポートを なくしたんですが、だれに 聞{き}いたら いいですか。"
       },
       {
        "kind": "choose",
@@ -7082,7 +7098,8 @@
        "why_wrong": {
         "べんきょうするたら": "たら attaches to the たForm した, not to する.",
         "べんきょうしたり": "たり lists actions; it cannot ask for advice with いいですか."
-       }
+       },
+       "sentence_speech": "漢字{かんじ}を おぼえたいんですが、どう 勉強{べんきょう}したら いいですか。"
       }
      ]
     }
@@ -7112,12 +7129,14 @@
       {
        "jp": "わたしは かんじが よめます。",
        "jp_ruby": "私{わたし}は 漢字{かんじ}が 読{よ}めます。",
-       "en": "I can read kanji."
+       "en": "I can read kanji.",
+       "jp_speech": "私{わたし}は 漢字{かんじ}が 読{よ}めます。"
       },
       {
        "jp": "ミラーさんは さしみが たべられます。",
        "jp_ruby": "ミラーさんは さしみが 食{た}べられます。",
-       "en": "Mr. Miller can eat sashimi."
+       "en": "Mr. Miller can eat sashimi.",
+       "jp_speech": "ミラーさんは さしみが 食{た}べられます。"
       }
      ],
      "practice": [
@@ -7130,7 +7149,8 @@
        "answer_ruby": "ひけます",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Potential form of ひきます"
+       "hint": "Potential form of ひきます",
+       "sentence_speech": "私{わたし}は ピアノが ひけます。"
       },
       {
        "kind": "choose",
@@ -7151,7 +7171,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Group 1 potential form"
+       "hint": "Group 1 potential form",
+       "sentence_speech": "日本語{にほんご}が 少{すこ}し 話{はな}せます。"
       },
       {
        "kind": "choose",
@@ -7176,7 +7197,8 @@
        "why_wrong": {
         "のります": "This is the plain ます form: 'I ride', not 'I can ride'.",
         "のられます": "Group 1 verbs do not add られ for the potential; it is のれます."
-       }
+       },
+       "sentence_speech": "私{わたし}は 自転車{じてんしゃ}に のれます。"
       },
       {
        "kind": "choose",
@@ -7201,7 +7223,8 @@
        "why_wrong": {
         "きられます": "The potential of くる starts with こ, not き: こられます.",
         "くられます": "The potential of くる starts with こ, not く: こられます."
-       }
+       },
+       "sentence_speech": "明日{あした}の パーティーに 来{こ}られますか。"
       }
      ]
     },
@@ -7221,12 +7244,14 @@
       {
        "jp": "ここから ふじさんが みえます。",
        "jp_ruby": "ここから ふじさんが 見{み}えます。",
-       "en": "You can see Mt. Fuji from here."
+       "en": "You can see Mt. Fuji from here.",
+       "jp_speech": "ここから ふじさんが 見{み}えます。"
       },
       {
        "jp": "とりの こえが きこえます。",
        "jp_ruby": "鳥{とり}の こえが 聞{き}こえます。",
-       "en": "I can hear birds singing."
+       "en": "I can hear birds singing.",
+       "jp_speech": "鳥{とり}の こえが 聞{き}こえます。"
       }
      ],
      "practice": [
@@ -7239,7 +7264,8 @@
        "answer_ruby": "見{み}えます",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Verb for naturally seeing"
+       "hint": "Verb for naturally seeing",
+       "sentence_speech": "まどから 海{うみ}が 見{み}えます。"
       },
       {
        "kind": "choose",
@@ -7260,7 +7286,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "A chosen action needs the potential form"
+       "hint": "A chosen action needs the potential form",
+       "sentence_speech": "インターネットで 映画{えいが}が 見{み}られます。"
       },
       {
        "kind": "choose",
@@ -7285,7 +7312,8 @@
        "why_wrong": {
         "ききます": "ききます is listening on purpose and takes を, not が.",
         "みえます": "みえます is for seeing, but a sound is heard."
-       }
+       },
+       "sentence_speech": "となりの 部屋{へや}から ピアノの 音{おと}が 聞{き}こえます。"
       },
       {
        "kind": "choose",
@@ -7310,7 +7338,8 @@
        "why_wrong": {
         "みえます": "みえます is for things that come into view naturally, not watching a movie.",
         "みえられます": "みえます is already 'can be seen'; do not add られ to it."
-       }
+       },
+       "sentence_speech": "その 映画{えいが}は どこで 見{み}られますか。"
       }
      ]
     },
@@ -7330,7 +7359,8 @@
       {
        "jp": "にほんごが できます。",
        "jp_ruby": "日本語{にほんご}が できます。",
-       "en": "I can speak Japanese."
+       "en": "I can speak Japanese.",
+       "jp_speech": "日本語{にほんご}が できます。"
       },
       {
        "jp": "サッカーが できますか。",
@@ -7348,7 +7378,8 @@
        "answer_ruby": "できます",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Verb meaning 'can do'"
+       "hint": "Verb meaning 'can do'",
+       "sentence_speech": "私{わたし}は スキーが できます。"
       },
       {
        "kind": "choose",
@@ -7369,7 +7400,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Particle used with できます"
+       "hint": "Particle used with できます",
+       "sentence_speech": "マリアさんは 料理{りょうり}が できます。"
       },
       {
        "kind": "choose",
@@ -7394,7 +7426,8 @@
        "why_wrong": {
         "します": "します means 'do', not 'can do', and it takes を, not が.",
         "できられます": "できます is already the potential; do not add られ."
-       }
+       },
+       "sentence_speech": "私{わたし}は ゴルフが できます。"
       },
       {
        "kind": "choose",
@@ -7419,7 +7452,8 @@
        "why_wrong": {
         "うんてんする": "A verb needs こと before が: うんてんする ことが できます.",
         "うんてんして": "The てForm cannot take が before できます."
-       }
+       },
+       "sentence_speech": "私{わたし}は 運転{うんてん}が できます。"
       }
      ]
     },
@@ -7439,12 +7473,14 @@
       {
        "jp": "100えんしか ありません。",
        "jp_ruby": "100円{えん}しか ありません。",
-       "en": "I only have 100 yen."
+       "en": "I only have 100 yen.",
+       "jp_speech": "100円{えん}しか ありません。"
       },
       {
        "jp": "きのうは さんじかんしか ねませんでした。",
        "jp_ruby": "きのうは 三時間{さんじかん}しか ねませんでした。",
-       "en": "I only slept three hours yesterday."
+       "en": "I only slept three hours yesterday.",
+       "jp_speech": "きのうは 三時間{さんじかん}しか ねませんでした。"
       }
      ],
      "practice": [
@@ -7457,7 +7493,8 @@
        "answer_ruby": "しか",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Word for 'only' with a negative verb"
+       "hint": "Word for 'only' with a negative verb",
+       "sentence_speech": "さいふに 千円{せんえん}しか ありません。"
       },
       {
        "kind": "choose",
@@ -7478,7 +7515,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "しか needs a negative verb"
+       "hint": "しか needs a negative verb",
+       "sentence_speech": "ひらがなしか 読{よ}めません。"
       },
       {
        "kind": "choose",
@@ -7503,7 +7541,8 @@
        "why_wrong": {
         "のみます": "しか cannot go with a positive verb; use だけ for that.",
         "のんで います": "This is a positive verb, but しか needs a negative one."
-       }
+       },
+       "sentence_speech": "朝{あさ}は コーヒーしか 飲{の}みません。"
       },
       {
        "kind": "choose",
@@ -7528,7 +7567,8 @@
        "why_wrong": {
         "だけ": "With ありません, だけ means only that part is missing. To say 'only', use しか.",
         "まで": "まで means 'until', not 'only'."
-       }
+       },
+       "sentence_speech": "夏休{なつやす}みは 三日{みっか}しか ありません。"
       }
      ]
     },
@@ -7548,12 +7588,14 @@
       {
        "jp": "にくは たべますが、さかなは たべません。",
        "jp_ruby": "肉{にく}は 食{た}べますが、魚{さかな}は 食{た}べません。",
-       "en": "I eat meat, but I don't eat fish."
+       "en": "I eat meat, but I don't eat fish.",
+       "jp_speech": "肉{にく}は 食{た}べますが、魚{さかな}は 食{た}べません。"
       },
       {
        "jp": "ひらがなは かけますが、かんじは かけません。",
        "jp_ruby": "ひらがなは 書{か}けますが、漢字{かんじ}は 書{か}けません。",
-       "en": "I can write hiragana, but I can't write kanji."
+       "en": "I can write hiragana, but I can't write kanji.",
+       "jp_speech": "ひらがなは 書{か}けますが、漢字{かんじ}は 書{か}けません。"
       }
      ],
      "practice": [
@@ -7578,7 +7620,8 @@
         "すきじゃありません",
         "すきではありません"
        ],
-       "hint": "Negative of すきです"
+       "hint": "Negative of すきです",
+       "sentence_speech": "野菜{やさい}は すきですが、くだものは すきじゃ ありません。"
       },
       {
        "kind": "choose",
@@ -7624,7 +7667,8 @@
        "why_wrong": {
         "のみます": "This says you drink wine too, so there is no contrast.",
         "のみませんか": "This is an invitation, 'won't you drink?', not a contrast."
-       }
+       },
+       "sentence_speech": "ビールは 飲{の}みますが、ワインは 飲{の}みません。"
       },
       {
        "kind": "choose",
@@ -7649,7 +7693,8 @@
        "why_wrong": {
         "いきました": "This says you went, but the contrast needs 'didn't go'.",
         "いきません": "This is present 'don't go', but the trip already happened."
-       }
+       },
+       "sentence_speech": "山{やま}へは 行{い}きましたが、海{うみ}へは 行{い}きませんでした。"
       }
      ]
     },
@@ -7669,12 +7714,14 @@
       {
        "jp": "とうきょうには ともだちが います。",
        "jp_ruby": "東京{とうきょう}には ともだちが います。",
-       "en": "I have friends in Tokyo."
+       "en": "I have friends in Tokyo.",
+       "jp_speech": "東京{とうきょう}には ともだちが います。"
       },
       {
        "jp": "この みせでは カードが つかえません。",
        "jp_ruby": "この 店{みせ}では カードが 使{つか}えません。",
-       "en": "You can't use cards at this store."
+       "en": "You can't use cards at this store.",
+       "jp_speech": "この 店{みせ}では カードが 使{つか}えません。"
       }
      ],
      "practice": [
@@ -7687,7 +7734,8 @@
        "answer_ruby": "は",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Topic particle added after で"
+       "hint": "Topic particle added after で",
+       "sentence_speech": "この 図書館{としょかん}では パソコンが 使{つか}えます。"
       },
       {
        "kind": "choose",
@@ -7708,7 +7756,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Place particle + topic particle"
+       "hint": "Place particle + topic particle",
+       "sentence_speech": "私{わたし}の 町{まち}には 映画館{えいがかん}が ありません。"
       },
       {
        "kind": "choose",
@@ -7733,7 +7782,8 @@
        "why_wrong": {
         "をは": "を is replaced by は, never combined with it.",
         "がは": "が is replaced by は, never combined with it."
-       }
+       },
+       "sentence_speech": "この こうえんでは 野球{やきゅう}が できません。"
       },
       {
        "kind": "choose",
@@ -7758,7 +7808,8 @@
        "why_wrong": {
         "をは": "を is replaced by は, never combined with it.",
         "へは": "へ shows the direction of movement; talking with someone uses と."
-       }
+       },
+       "sentence_speech": "あの 人{ひと}とは 話{はな}した ことが ありません。"
       }
      ]
     }
@@ -7788,12 +7839,14 @@
       {
        "jp": "おんがくを ききながら、べんきょうします。",
        "jp_ruby": "音楽{おんがく}を 聞{き}きながら、勉強{べんきょう}します。",
-       "en": "I study while listening to music."
+       "en": "I study while listening to music.",
+       "jp_speech": "音楽{おんがく}を 聞{き}きながら、勉強{べんきょう}します。"
       },
       {
        "jp": "テレビを みながら ごはんを たべます。",
        "jp_ruby": "テレビを 見{み}ながら ご飯{はん}を 食{た}べます。",
-       "en": "I eat while watching TV."
+       "en": "I eat while watching TV.",
+       "jp_speech": "テレビを 見{み}ながら ご飯{はん}を 食{た}べます。"
       }
      ],
      "practice": [
@@ -7806,7 +7859,8 @@
        "answer_ruby": "歌{うた}いながら",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ながら form of うたいます"
+       "hint": "ながら form of うたいます",
+       "sentence_speech": "歌{うた}を 歌{うた}いながら シャワーを あびます。"
       },
       {
        "kind": "choose",
@@ -7827,7 +7881,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ますForm + ながら"
+       "hint": "ますForm + ながら",
+       "sentence_speech": "コーヒーを 飲{の}みながら 新聞{しんぶん}を 読{よ}みます。"
       },
       {
        "kind": "choose",
@@ -7852,7 +7907,8 @@
        "why_wrong": {
         "きくながら": "ながら does not attach to the dictionary form; drop ます from ききます.",
         "きいたながら": "ながら does not attach to the たForm; drop ます from ききます."
-       }
+       },
+       "sentence_speech": "ラジオを 聞{き}きながら 料理{りょうり}を します。"
       },
       {
        "kind": "choose",
@@ -7877,7 +7933,8 @@
        "why_wrong": {
         "とったり": "たり lists actions and needs another たり plus します; it does not mean 'while'.",
         "とって ながら": "ながら does not follow the てForm; drop ます from とります."
-       }
+       },
+       "sentence_speech": "メモを とりながら 先生{せんせい}の 話{はなし}を 聞{き}きます。"
       }
      ]
     },
@@ -7899,12 +7956,14 @@
       {
        "jp": "まいあさ ジョギングを しています。",
        "jp_ruby": "毎朝{まいあさ} ジョギングを しています。",
-       "en": "I go jogging every morning."
+       "en": "I go jogging every morning.",
+       "jp_speech": "毎朝{まいあさ} ジョギングを しています。"
       },
       {
        "jp": "まいばん にほんごを べんきょうして います。",
        "jp_ruby": "まいばん 日本語{にほんご}を 勉強{べんきょう}して います。",
-       "en": "I study Japanese every night."
+       "en": "I study Japanese every night.",
+       "jp_speech": "まいばん 日本語{にほんご}を 勉強{べんきょう}して います。"
       }
      ],
      "practice": [
@@ -7938,7 +7997,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm + います for a regular activity"
+       "hint": "てForm + います for a regular activity",
+       "sentence_speech": "兄{あに}は 銀行{ぎんこう}で はたらいて います。"
       },
       {
        "kind": "choose",
@@ -7963,7 +8023,8 @@
        "why_wrong": {
         "いって あります": "てあります needs a transitive verb, and いきます is not one.",
         "いって おきます": "ておきます means doing something in advance, not a daily habit."
-       }
+       },
+       "sentence_speech": "毎日{まいにち} 自転車{じてんしゃ}で 会社{かいしゃ}へ 行{い}って います。"
       },
       {
        "kind": "choose",
@@ -7988,7 +8049,8 @@
        "why_wrong": {
         "おしえる います": "います follows the てForm, not the dictionary form.",
         "おしえながら": "ながら needs a main verb after it, so the sentence is unfinished."
-       }
+       },
+       "sentence_speech": "父{ちち}は 大学{だいがく}で 英語{えいご}を 教{おし}えて います。"
       }
      ]
     },
@@ -8008,12 +8070,14 @@
       {
        "jp": "この まちは べんりだし、にぎやかです。",
        "jp_ruby": "この 町{まち}は べんりだし、にぎやかです。",
-       "en": "This town is convenient, and it's lively too."
+       "en": "This town is convenient, and it's lively too.",
+       "jp_speech": "この 町{まち}は べんりだし、にぎやかです。"
       },
       {
        "jp": "この みせは やすいし、おいしいし、よく きます。",
        "jp_ruby": "この 店{みせ}は 安{やす}いし、おいしいし、よく 来{き}ます。",
-       "en": "This restaurant is cheap and tasty, so I come here often."
+       "en": "This restaurant is cheap and tasty, so I come here often.",
+       "jp_speech": "この 店{みせ}は 安{やす}いし、おいしいし、よく 来{き}ます。"
       }
      ],
      "practice": [
@@ -8026,7 +8090,8 @@
        "answer_ruby": "しずかだ",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Plain form of a な-adjective"
+       "hint": "Plain form of a な-adjective",
+       "sentence_speech": "部屋{へや}は 広{ひろ}いし、しずかだし、いい アパートです。"
       },
       {
        "kind": "choose",
@@ -8047,7 +8112,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "い-adjectives add し directly"
+       "hint": "い-adjectives add し directly",
+       "sentence_speech": "今日{きょう}は さむいし、雨{あめ}だし、出{で}かけません。"
       },
       {
        "kind": "choose",
@@ -8072,7 +8138,8 @@
        "why_wrong": {
         "やすみ": "A noun needs だ before し.",
         "やすみな": "な links a な-adjective to a noun; a noun takes だ before し."
-       }
+       },
+       "sentence_speech": "明日{あした}は 休{やす}みだし、天気{てんき}も いいし、出{で}かけましょう。"
       },
       {
        "kind": "choose",
@@ -8097,7 +8164,8 @@
        "why_wrong": {
         "あって": "The てForm cannot come before し.",
         "あり": "The ますStem cannot come before し."
-       }
+       },
+       "sentence_speech": "きのうは 熱{ねつ}が あったし、学校{がっこう}を 休{やす}みました。"
       }
      ]
     }
@@ -8126,7 +8194,8 @@
       {
        "jp": "まどが あいて います。",
        "jp_ruby": "まどが 開{あ}いて います。",
-       "en": "The window is open."
+       "en": "The window is open.",
+       "jp_speech": "まどが 開{あ}いて います。"
       },
       {
        "jp": "コップが われて います。",
@@ -8165,7 +8234,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Intransitive verb in てForm"
+       "hint": "Intransitive verb in てForm",
+       "sentence_speech": "電気{でんき}が きえて います。"
       },
       {
        "kind": "choose",
@@ -8190,7 +8260,8 @@
        "why_wrong": {
         "おとして": "おとします is transitive; a state with が needs intransitive おちて.",
         "おちる": "います follows the てForm, not the dictionary form."
-       }
+       },
+       "sentence_speech": "ほら、道{みち}に さいふが おちて いますよ。"
       },
       {
        "kind": "choose",
@@ -8215,7 +8286,8 @@
        "why_wrong": {
         "とめて": "とめます is transitive; a state with が needs intransitive とまって.",
         "とまり": "います follows the てForm, not the ますStem."
-       }
+       },
+       "sentence_speech": "駅{えき}の 前{まえ}に 車{くるま}が 止{と}まって います。"
       }
      ]
     },
@@ -8237,12 +8309,14 @@
       {
        "jp": "でんきは ついて います。",
        "jp_ruby": "電気{でんき}は ついて います。",
-       "en": "The light is on."
+       "en": "The light is on.",
+       "jp_speech": "電気{でんき}は ついて います。"
       },
       {
        "jp": "まどは しまって いますが、ドアは あいて います。",
        "jp_ruby": "まどは しまって いますが、ドアは 開{あ}いて います。",
-       "en": "The window is closed, but the door is open."
+       "en": "The window is closed, but the door is open.",
+       "jp_speech": "まどは しまって いますが、ドアは 開{あ}いて います。"
       }
      ],
      "practice": [
@@ -8276,7 +8350,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Intransitive verb in てForm"
+       "hint": "Intransitive verb in てForm",
+       "sentence_speech": "この 店{みせ}は もう しまって います。"
       },
       {
        "kind": "choose",
@@ -8301,7 +8376,8 @@
        "why_wrong": {
         "あいて あります": "てあります needs a transitive verb, and あきます is intransitive.",
         "あいた います": "います follows the てForm あいて, not the たForm."
-       }
+       },
+       "sentence_speech": "まどは しまって いますか。いいえ、開{あ}いて います。"
       },
       {
        "kind": "choose",
@@ -8348,12 +8424,14 @@
       {
        "jp": "レポートを かいて しまいました。",
        "jp_ruby": "レポートを 書{か}いて しまいました。",
-       "en": "I finished writing the report."
+       "en": "I finished writing the report.",
+       "jp_speech": "レポートを 書{か}いて しまいました。"
       },
       {
        "jp": "その ほんは もう よんで しまいました。",
        "jp_ruby": "その 本{ほん}は もう 読{よ}んで しまいました。",
-       "en": "I've already finished reading that book."
+       "en": "I've already finished reading that book.",
+       "jp_speech": "その 本{ほん}は もう 読{よ}んで しまいました。"
       }
      ],
      "practice": [
@@ -8366,7 +8444,8 @@
        "answer_ruby": "しまいました",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Completion helper verb, past tense"
+       "hint": "Completion helper verb, past tense",
+       "sentence_speech": "ケーキを ぜんぶ 食{た}べて しまいました。"
       },
       {
        "kind": "choose",
@@ -8387,7 +8466,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm before しまいます"
+       "hint": "てForm before しまいます",
+       "sentence_speech": "明日{あした}までに 仕事{しごと}を して しまいます。"
       },
       {
        "kind": "choose",
@@ -8412,7 +8492,8 @@
        "why_wrong": {
         "よむ": "しまいます follows the てForm, not the dictionary form.",
         "よみ": "しまいます follows the てForm, not the ますStem."
-       }
+       },
+       "sentence_speech": "この 本{ほん}は 今日{きょう} ぜんぶ 読{よ}んで しまいます。"
       },
       {
        "kind": "choose",
@@ -8459,12 +8540,14 @@
       {
        "jp": "だいじな しゃしんを なくして しまいました。",
        "jp_ruby": "大事{だいじ}な 写真{しゃしん}を なくして しまいました。",
-       "en": "I lost an important photo."
+       "en": "I lost an important photo.",
+       "jp_speech": "大事{だいじ}な 写真{しゃしん}を なくして しまいました。"
       },
       {
        "jp": "でんしゃに かさを わすれて しまいました。",
        "jp_ruby": "電車{でんしゃ}に かさを わすれて しまいました。",
-       "en": "I left my umbrella on the train."
+       "en": "I left my umbrella on the train.",
+       "jp_speech": "電車{でんしゃ}に かさを わすれて しまいました。"
       }
      ],
      "practice": [
@@ -8523,7 +8606,8 @@
        "why_wrong": {
         "ねた": "しまいました follows the てForm, not the たForm.",
         "ねって": "ねます is Group 2, so its てForm is ねて."
-       }
+       },
+       "sentence_speech": "電車{でんしゃ}の 中{なか}で ねて しまいました。"
       },
       {
        "kind": "choose",
@@ -8548,7 +8632,8 @@
        "why_wrong": {
         "まちがえった": "まちがえます is Group 2, so its てForm is まちがえて.",
         "まちがえた": "しまいました follows the てForm, not the たForm."
-       }
+       },
+       "sentence_speech": "道{みち}を まちがえて しまいました。"
       }
      ]
     }
@@ -8577,12 +8662,14 @@
       {
        "jp": "かべに ポスターが はって あります。",
        "jp_ruby": "かべに ポスターが はって あります。",
-       "en": "A poster has been put up on the wall."
+       "en": "A poster has been put up on the wall.",
+       "jp_speech": "壁{かべ}に ポスターが はって あります。"
       },
       {
        "jp": "つくえの うえに メモが おいて あります。",
        "jp_ruby": "つくえの 上{うえ}に メモが おいて あります。",
-       "en": "A memo has been left on the desk."
+       "en": "A memo has been left on the desk.",
+       "jp_speech": "つくえの 上{うえ}に メモが おいて あります。"
       }
      ],
      "practice": [
@@ -8595,7 +8682,8 @@
        "answer_ruby": "書{か}いて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm of a transitive verb"
+       "hint": "てForm of a transitive verb",
+       "sentence_speech": "カレンダーに よていが 書{か}いて あります。"
       },
       {
        "kind": "choose",
@@ -8616,7 +8704,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Transitive verb in てForm"
+       "hint": "Transitive verb in てForm",
+       "sentence_speech": "れいぞうこに ビールが 入{い}れて あります。"
       },
       {
        "kind": "choose",
@@ -8641,7 +8730,8 @@
        "why_wrong": {
         "かかって": "かかります is intransitive; it pairs with います, not あります.",
         "かける": "あります follows the てForm, not the dictionary form."
-       }
+       },
+       "sentence_speech": "壁{かべ}に 地図{ちず}が かけて あります。"
       },
       {
        "kind": "choose",
@@ -8666,7 +8756,8 @@
        "why_wrong": {
         "とめて います": "With が, transitive + います would mean the bicycle is parking something.",
         "とまって あります": "とまります is intransitive, but てあります needs a transitive verb."
-       }
+       },
+       "sentence_speech": "家{いえ}の 前{まえ}に 自転車{じてんしゃ}が 止{と}めて あります。"
       }
      ]
     },
@@ -8688,12 +8779,14 @@
       {
        "jp": "パーティーの まえに りょうりを つくって おきます。",
        "jp_ruby": "パーティーの 前{まえ}に 料理{りょうり}を 作{つく}って おきます。",
-       "en": "I'll make the food before the party."
+       "en": "I'll make the food before the party.",
+       "jp_speech": "パーティーの 前{まえ}に 料理{りょうり}を 作{つく}って おきます。"
       },
       {
        "jp": "りょこうの まえに ホテルを よやくして おきます。",
        "jp_ruby": "旅行{りょこう}の 前{まえ}に ホテルを よやくして おきます。",
-       "en": "I'll book a hotel before the trip."
+       "en": "I'll book a hotel before the trip.",
+       "jp_speech": "旅行{りょこう}の 前{まえ}に ホテルを よやくして おきます。"
       }
      ],
      "practice": [
@@ -8706,7 +8799,8 @@
        "answer_ruby": "おぼえて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm of おぼえます"
+       "hint": "てForm of おぼえます",
+       "sentence_speech": "テストの 前{まえ}に 漢字{かんじ}を おぼえて おきます。"
       },
       {
        "kind": "choose",
@@ -8727,7 +8821,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm before おきます"
+       "hint": "てForm before おきます",
+       "sentence_speech": "おきゃくさんが 来{き}ますから、ビールを 買{か}って おきます。"
       },
       {
        "kind": "choose",
@@ -8752,7 +8847,8 @@
        "why_wrong": {
         "よまない": "おきます follows the てForm; a ないForm cannot connect to it directly.",
         "よんだ": "おきます follows the てForm, not the たForm."
-       }
+       },
+       "sentence_speech": "授業{じゅぎょう}の 前{まえ}に きょうかしょを 読{よ}んで おきます。"
       },
       {
        "kind": "choose",
@@ -8777,7 +8873,8 @@
        "why_wrong": {
         "きた": "まえに never follows the たForm, even for past events.",
         "きて": "まえに never follows the てForm."
-       }
+       },
+       "sentence_speech": "おきゃくさんが 来{く}る 前{まえ}に、部屋{へや}を そうじして おきます。"
       }
      ]
     },
@@ -8800,12 +8897,14 @@
       {
        "jp": "つかれたので、そうじは あした して おきます。",
        "jp_ruby": "つかれたので、そうじは 明日{あした} して おきます。",
-       "en": "I'm tired, so I'll leave the cleaning for tomorrow."
+       "en": "I'm tired, so I'll leave the cleaning for tomorrow.",
+       "jp_speech": "つかれたので、そうじは 明日{あした} して おきます。"
       },
       {
        "jp": "まどを あけて おいて ください。",
        "jp_ruby": "まどを 開{あ}けて おいて ください。",
-       "en": "Please leave the window open."
+       "en": "Please leave the window open.",
+       "jp_speech": "まどを 開{あ}けて おいて ください。"
       }
      ],
      "practice": [
@@ -8818,7 +8917,8 @@
        "answer_ruby": "つけて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm of つけます"
+       "hint": "てForm of つけます",
+       "sentence_speech": "後{あと}で 見{み}ますから、テレビは つけて おいて ください。"
       },
       {
        "kind": "choose",
@@ -8864,7 +8964,8 @@
        "why_wrong": {
         "あいて": "あきます is intransitive and cannot take を.",
         "あける": "おいて ください follows the てForm, not the dictionary form."
-       }
+       },
+       "sentence_speech": "あついですから、ドアを 開{あ}けて おいて ください。"
       },
       {
        "kind": "choose",
@@ -8889,7 +8990,8 @@
        "why_wrong": {
         "して あって": "てあります describes a state; it cannot make a request with ください.",
         "して おきて": "The てForm of おきます (to leave) is おいて, not おきて."
-       }
+       },
+       "sentence_speech": "後{あと}で かたづけますから、そのままに して おいて ください。"
       }
      ]
     }
@@ -8919,12 +9021,14 @@
       {
        "jp": "いこう／たべよう／しよう／こよう",
        "jp_ruby": "行{い}こう／食{た}べよう／しよう／来{こ}よう",
-       "en": "let's go / let's eat / let's do it / let's come"
+       "en": "let's go / let's eat / let's do it / let's come",
+       "jp_speech": "行{い}こう／食{た}べよう／しよう／来{こ}よう"
       },
       {
        "jp": "いっしょに かえろう。",
        "jp_ruby": "いっしょに 帰{かえ}ろう。",
-       "en": "Let's go home together."
+       "en": "Let's go home together.",
+       "jp_speech": "いっしょに 帰{かえ}ろう。"
       }
      ],
      "practice": [
@@ -8937,7 +9041,8 @@
        "answer_ruby": "休{やす}もう",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Volitional form of やすみます"
+       "hint": "Volitional form of やすみます",
+       "sentence_speech": "つかれたね。ちょっと 休{やす}もう。"
       },
       {
        "kind": "choose",
@@ -8958,7 +9063,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Volitional form of くる"
+       "hint": "Volitional form of くる",
+       "sentence_speech": "明日{あした} また 来{こ}よう。"
       },
       {
        "kind": "choose",
@@ -8983,7 +9089,8 @@
        "why_wrong": {
         "たべろう": "Group 2 verbs add よう, not ろう.",
         "たべおう": "Group 2 verbs add よう; the -ou change is only for Group 1."
-       }
+       },
+       "sentence_speech": "おなかが すいたね。何{なに}か 食{た}べよう。"
       },
       {
        "kind": "choose",
@@ -9008,7 +9115,8 @@
        "why_wrong": {
         "とりよう": "よう is for Group 2; Group 1 とる changes to とろう.",
         "とおう": "The る becomes ろう, so the form is とろう."
-       }
+       },
+       "sentence_speech": "みんなで 写真{しゃしん}を とろう。"
       }
      ]
     },
@@ -9030,12 +9138,14 @@
       {
        "jp": "らいねん りゅうがくしようと おもっています。",
        "jp_ruby": "来年{らいねん} りゅうがくしようと 思{おも}っています。",
-       "en": "I'm thinking of studying abroad next year."
+       "en": "I'm thinking of studying abroad next year.",
+       "jp_speech": "来年{らいねん} りゅうがくしようと 思{おも}っています。"
       },
       {
        "jp": "なつやすみに うみへ いこうと おもって います。",
        "jp_ruby": "夏休{なつやす}みに 海{うみ}へ 行{い}こうと 思{おも}って います。",
-       "en": "I'm thinking of going to the beach during summer vacation."
+       "en": "I'm thinking of going to the beach during summer vacation.",
+       "jp_speech": "夏休{なつやす}みに 海{うみ}へ 行{い}こうと 思{おも}って います。"
       }
      ],
      "practice": [
@@ -9048,7 +9158,8 @@
        "answer_ruby": "買{か}おう",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Volitional form of かいます"
+       "hint": "Volitional form of かいます",
+       "sentence_speech": "来月{らいげつ} 新{あたら}しい パソコンを 買{か}おうと 思{おも}って います。"
       },
       {
        "kind": "choose",
@@ -9069,7 +9180,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Plain volitional form"
+       "hint": "Plain volitional form",
+       "sentence_speech": "しゅうまつは 部屋{へや}を そうじしようと 思{おも}って います。"
       },
       {
        "kind": "choose",
@@ -9094,7 +9206,8 @@
        "why_wrong": {
         "いきよう": "よう is for Group 2; Group 1 いく changes to いこう.",
         "いけよう": "This mixes the potential stem with よう; the volitional is いこう."
-       }
+       },
+       "sentence_speech": "来年{らいねん} 日本{にほん}へ 行{い}こうと 思{おも}って います。"
       },
       {
        "kind": "choose",
@@ -9119,7 +9232,8 @@
        "why_wrong": {
         "やめましょう": "Use the plain volitional, not ましょう, before と おもって います.",
         "やめろう": "Group 2 verbs add よう, not ろう: やめよう."
-       }
+       },
+       "sentence_speech": "仕事{しごと}を やめようと 思{おも}って います。"
       }
      ]
     },
@@ -9146,7 +9260,8 @@
       {
        "jp": "しゅくだいは まだ おわって いません。",
        "jp_ruby": "しゅくだいは まだ 終{お}わって いません。",
-       "en": "My homework isn't finished yet."
+       "en": "My homework isn't finished yet.",
+       "jp_speech": "しゅくだいは まだ 終{お}わって いません。"
       }
      ],
      "practice": [
@@ -9159,7 +9274,8 @@
        "answer_ruby": "食{た}べて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm of たべます"
+       "hint": "てForm of たべます",
+       "sentence_speech": "もう 昼{ひる}ご飯{はん}を 食{た}べましたか。いいえ、まだ 食{た}べて いません。"
       },
       {
        "kind": "choose",
@@ -9180,7 +9296,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "まだ + てForm + いません"
+       "hint": "まだ + てForm + いません",
+       "sentence_speech": "手紙{てがみ}は まだ 来{き}て いません。"
       },
       {
        "kind": "choose",
@@ -9205,7 +9322,8 @@
        "why_wrong": {
         "だしませんでした": "This means you did not turn it in; 'not yet' needs まだ 〜て いません.",
         "だして いました": "This is positive, but the answer means 'not yet'."
-       }
+       },
+       "sentence_speech": "レポートは もう 出{だ}しましたか。いいえ、まだ 出{だ}して いません。"
       },
       {
        "kind": "choose",
@@ -9230,7 +9348,8 @@
        "why_wrong": {
         "もう": "もう with a negative means 'no longer', not 'not yet'.",
         "よく": "よく means 'often' or 'well', not 'yet'."
-       }
+       },
+       "sentence_speech": "田中{たなか}さんから まだ メールが 来{き}て いません。"
       }
      ]
     },
@@ -9252,7 +9371,8 @@
       {
        "jp": "らいねん けっこんする つもりです。",
        "jp_ruby": "来年{らいねん} けっこんする つもりです。",
-       "en": "I plan to get married next year."
+       "en": "I plan to get married next year.",
+       "jp_speech": "来年{らいねん} けっこんする つもりです。"
       },
       {
        "jp": "もう たばこは すわない つもりです。",
@@ -9270,7 +9390,8 @@
        "answer_ruby": "帰{かえ}る",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Dictionary form of かえります"
+       "hint": "Dictionary form of かえります",
+       "sentence_speech": "夏休{なつやす}みは 国{くに}へ 帰{かえ}る つもりです。"
       },
       {
        "kind": "choose",
@@ -9291,7 +9412,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ないForm before つもり"
+       "hint": "ないForm before つもり",
+       "sentence_speech": "今日{きょう}は おさけを 飲{の}まない つもりです。"
       },
       {
        "kind": "choose",
@@ -9316,7 +9438,8 @@
        "why_wrong": {
         "はいろう": "The volitional form cannot come before つもり.",
         "はいります": "The polite ます form cannot come before つもり."
-       }
+       },
+       "sentence_speech": "来年{らいねん} 大学{だいがく}に 入{はい}る つもりです。"
       },
       {
        "kind": "choose",
@@ -9341,7 +9464,8 @@
        "why_wrong": {
         "いかないで": "つもり follows the ないForm itself, not ないで.",
         "いきません": "The polite form cannot come before つもり."
-       }
+       },
+       "sentence_speech": "もう あの 店{みせ}には 行{い}かない つもりです。"
       }
      ]
     },
@@ -9361,12 +9485,14 @@
       {
        "jp": "らいしゅう しゅっちょうする よていです。",
        "jp_ruby": "来週{らいしゅう} しゅっちょうする よていです。",
-       "en": "I'm scheduled to go on a business trip next week."
+       "en": "I'm scheduled to go on a business trip next week.",
+       "jp_speech": "来週{らいしゅう} しゅっちょうする よていです。"
       },
       {
        "jp": "ひこうきは さんじに つく よていです。",
        "jp_ruby": "ひこうきは 三時{さんじ}に 着{つ}く よていです。",
-       "en": "The plane is scheduled to arrive at three."
+       "en": "The plane is scheduled to arrive at three.",
+       "jp_speech": "飛行機{ひこうき}は 三時{さんじ}に 着{つ}く よていです。"
       }
      ],
      "practice": [
@@ -9379,7 +9505,8 @@
        "answer_ruby": "始{はじ}まる",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Dictionary form of はじまります"
+       "hint": "Dictionary form of はじまります",
+       "sentence_speech": "かいぎは 午後{ごご} 二時{にじ}に 始{はじ}まる よていです。"
       },
       {
        "kind": "choose",
@@ -9400,7 +9527,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Particle joining a noun to よてい"
+       "hint": "Particle joining a noun to よてい",
+       "sentence_speech": "明日{あした}は テストの よていです。"
       },
       {
        "kind": "choose",
@@ -9425,7 +9553,8 @@
        "why_wrong": {
         "でた": "A plan that has not happened yet uses the dictionary form, not the たForm.",
         "でます": "The polite form cannot come before よてい."
-       }
+       },
+       "sentence_speech": "しんかんせんは 五時{ごじ}に 東京{とうきょう}を 出{で}る よていです。"
       },
       {
        "kind": "choose",
@@ -9450,7 +9579,8 @@
        "why_wrong": {
         "かえって": "The てForm cannot come before よてい.",
         "かえろう": "The volitional form cannot come before よてい."
-       }
+       },
+       "sentence_speech": "つまは 来月{らいげつ} 国{くに}へ 帰{かえ}る よていです。"
       }
      ]
     }
@@ -9480,12 +9610,14 @@
       {
        "jp": "はやく びょういんへ いった ほうが いいです。",
        "jp_ruby": "早{はや}く 病院{びょういん}へ 行{い}った ほうが いいです。",
-       "en": "You should go to the hospital soon."
+       "en": "You should go to the hospital soon.",
+       "jp_speech": "早{はや}く 病院{びょういん}へ 行{い}った ほうが いいです。"
       },
       {
        "jp": "あまり おさけを のまない ほうが いいです。",
        "jp_ruby": "あまり おさけを 飲{の}まない ほうが いいです。",
-       "en": "You shouldn't drink too much."
+       "en": "You shouldn't drink too much.",
+       "jp_speech": "あまり おさけを 飲{の}まない ほうが いいです。"
       }
      ],
      "practice": [
@@ -9498,7 +9630,8 @@
        "answer_ruby": "ねた",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "たForm of ねます"
+       "hint": "たForm of ねます",
+       "sentence_speech": "かぜの 時{とき}は、早{はや}く ねた ほうが いいです。"
       },
       {
        "kind": "choose",
@@ -9519,7 +9652,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ないForm for negative advice"
+       "hint": "ないForm for negative advice",
+       "sentence_speech": "夜{よる} おそく コーヒーを 飲{の}まない ほうが いいです。"
       },
       {
        "kind": "choose",
@@ -9544,7 +9678,8 @@
        "why_wrong": {
         "やすみた": "The たForm of やすみます is やすんだ.",
         "やすんで": "The てForm cannot come before ほう."
-       }
+       },
+       "sentence_speech": "つかれたら、少{すこ}し 休{やす}んだ ほうが いいですよ。"
       },
       {
        "kind": "choose",
@@ -9569,7 +9704,8 @@
        "why_wrong": {
         "でかけた": "This advises going out, the opposite of the meaning.",
         "でかけません": "The polite form cannot come before ほう."
-       }
+       },
+       "sentence_speech": "あぶないですから、夜{よる} 一人{ひとり}で 出{で}かけない ほうが いいです。"
       }
      ]
     },
@@ -9592,12 +9728,14 @@
       {
        "jp": "あしたは はれるでしょう。",
        "jp_ruby": "明日{あした}は はれるでしょう。",
-       "en": "It will probably be sunny tomorrow."
+       "en": "It will probably be sunny tomorrow.",
+       "jp_speech": "明日{あした}は はれるでしょう。"
       },
       {
        "jp": "やまださんは きょう こないでしょう。",
        "jp_ruby": "山田{やまだ}さんは 今日{きょう} 来{こ}ないでしょう。",
-       "en": "Mr. Yamada probably won't come today."
+       "en": "Mr. Yamada probably won't come today.",
+       "jp_speech": "山田{やまだ}さんは 今日{きょう} 来{こ}ないでしょう。"
       }
      ],
      "practice": [
@@ -9610,7 +9748,8 @@
        "answer_ruby": "でしょう",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Word for a confident guess"
+       "hint": "Word for a confident guess",
+       "sentence_speech": "試験{しけん}は むずかしいでしょう。"
       },
       {
        "kind": "choose",
@@ -9631,7 +9770,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Nouns drop だ before でしょう"
+       "hint": "Nouns drop だ before でしょう",
+       "sentence_speech": "明日{あした}の 夜{よる}は ゆきでしょう。"
       },
       {
        "kind": "choose",
@@ -9656,7 +9796,8 @@
        "why_wrong": {
         "にぎやかだ": "だ is dropped before でしょう.",
         "にぎやかな": "な is only used before a noun, not before でしょう."
-       }
+       },
+       "sentence_speech": "日曜日{にちようび}の こうえんは にぎやかでしょう。"
       },
       {
        "kind": "choose",
@@ -9681,7 +9822,8 @@
        "why_wrong": {
         "かえりました": "The polite ました form cannot come before でしょう.",
         "かえって": "The てForm cannot come before でしょう."
-       }
+       },
+       "sentence_speech": "田中{たなか}さんは もう 帰{かえ}ったでしょう。"
       }
      ]
     },
@@ -9704,12 +9846,14 @@
       {
        "jp": "あした あめが ふるかもしれません。",
        "jp_ruby": "明日{あした} 雨{あめ}が ふるかもしれません。",
-       "en": "It might rain tomorrow."
+       "en": "It might rain tomorrow.",
+       "jp_speech": "明日{あした} 雨{あめ}が ふるかもしれません。"
       },
       {
        "jp": "みちが こんで いるかもしれません。",
        "jp_ruby": "道{みち}が こんで いるかもしれません。",
-       "en": "The roads might be crowded."
+       "en": "The roads might be crowded.",
+       "jp_speech": "道{みち}が こんで いるかもしれません。"
       }
      ],
      "practice": [
@@ -9722,7 +9866,8 @@
        "answer_ruby": "まにあわない",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ないForm of まにあいます"
+       "hint": "ないForm of まにあいます",
+       "sentence_speech": "やくそくの 時間{じかん}に まにあわないかもしれません。"
       },
       {
        "kind": "choose",
@@ -9743,7 +9888,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Nouns drop だ before かもしれません"
+       "hint": "Nouns drop だ before かもしれません",
+       "sentence_speech": "あの 人{ひと}は 先生{せんせい}かもしれません。"
       },
       {
        "kind": "choose",
@@ -9768,7 +9914,8 @@
        "why_wrong": {
         "きない": "The ないForm of くる starts with こ: こない.",
         "くない": "The ないForm of くる starts with こ: こない."
-       }
+       },
+       "sentence_speech": "ミラーさんは パーティーに 来{こ}ないかもしれません。"
       },
       {
        "kind": "choose",
@@ -9793,7 +9940,8 @@
        "why_wrong": {
         "かんたんな": "な is only used before a noun, not before かもしれません.",
         "かんたんだ": "だ is dropped before かもしれません."
-       }
+       },
+       "sentence_speech": "明日{あした}の テストは かんたんかもしれません。"
       }
      ]
     }
@@ -9824,7 +9972,8 @@
       {
        "jp": "とまれ！／はいるな！",
        "jp_ruby": "止{と}まれ！／入{はい}るな！",
-       "en": "Stop! / Don't enter!"
+       "en": "Stop! / Don't enter!",
+       "jp_speech": "止{と}まれ！／入{はい}るな！"
       },
       {
        "jp": "がんばれ！",
@@ -9863,7 +10012,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Imperative form of くる"
+       "hint": "Imperative form of くる",
+       "sentence_speech": "早{はや}く 来{こ}い！"
       },
       {
        "kind": "choose",
@@ -9888,7 +10038,8 @@
        "why_wrong": {
         "にげるな": "Dictionary form + な means 'don't run away', the opposite.",
         "にげれろ": "Group 2 just adds ろ to the stem: にげろ."
-       }
+       },
+       "sentence_speech": "あぶない！ 早{はや}く にげろ！"
       },
       {
        "kind": "choose",
@@ -9933,12 +10084,14 @@
       {
        "jp": "かんばんに「きんえん」と かいて あります。",
        "jp_ruby": "かんばんに「きんえん」と 書{か}いて あります。",
-       "en": "The sign says 'No Smoking.'"
+       "en": "The sign says 'No Smoking.'",
+       "jp_speech": "かんばんに「きんえん」と 書{か}いて あります。"
       },
       {
        "jp": "この かんじは「やま」と よみます。",
        "jp_ruby": "この 漢字{かんじ}は「やま」と 読{よ}みます。",
-       "en": "This kanji is read as yama."
+       "en": "This kanji is read as yama.",
+       "jp_speech": "この 漢字{かんじ}は「山{やま}」と 読{よ}みます。"
       }
      ],
      "practice": [
@@ -9951,7 +10104,8 @@
        "answer_ruby": "書{か}いて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm of かきます"
+       "hint": "てForm of かきます",
+       "sentence_speech": "ドアに「おす」と 書{か}いて あります。"
       },
       {
        "kind": "choose",
@@ -9972,7 +10126,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Polite form of the verb 'to read'"
+       "hint": "Polite form of the verb 'to read'",
+       "sentence_speech": "この 名前{なまえ}は 何{なん}と 読{よ}みますか。"
       },
       {
        "kind": "choose",
@@ -9997,7 +10152,8 @@
        "why_wrong": {
         "かいて しまいます": "てしまいます means finishing or regret, not what is written.",
         "かいて おきます": "ておきます means writing in advance, not what a sign says."
-       }
+       },
+       "sentence_speech": "あの かんばんには 何{なん}と 書{か}いて ありますか。"
       },
       {
        "kind": "choose",
@@ -10022,7 +10178,8 @@
        "why_wrong": {
         "を": "The reading is a quote, so it takes と, not を.",
         "が": "が does not mark a quoted reading; use と."
-       }
+       },
+       "sentence_speech": "この 漢字{かんじ}は「みず」と 読{よ}みます。"
       }
      ]
     },
@@ -10042,12 +10199,14 @@
       {
        "jp": "「たちいりきんし」は はいっては いけないという いみです。",
        "jp_ruby": "「たちいりきんし」は 入{はい}っては いけないという 意味{いみ}です。",
-       "en": "'たちいりきんし' (no entry) means you must not go in."
+       "en": "'たちいりきんし' (no entry) means you must not go in.",
+       "jp_speech": "「たちいりきんし」は 入{はい}っては 池{いけ}ないという 意味{いみ}です。"
       },
       {
        "jp": "「きんえん」は たばこを すっては いけないという いみです。",
        "jp_ruby": "「きんえん」は たばこを すっては いけないという 意味{いみ}です。",
-       "en": "'きんえん' means you must not smoke."
+       "en": "'きんえん' means you must not smoke.",
+       "jp_speech": "「きんえん」は たばこを すっては 池{いけ}ないという 意味{いみ}です。"
       }
      ],
      "practice": [
@@ -10060,7 +10219,8 @@
        "answer_ruby": "という",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Quoting phrase before いみ"
+       "hint": "Quoting phrase before いみ",
+       "sentence_speech": "「出口{でぐち}」は 外{そと}へ 出{で}る ところという 意味{いみ}です。"
       },
       {
        "kind": "choose",
@@ -10081,7 +10241,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Plain form before という"
+       "hint": "Plain form before という",
+       "sentence_speech": "「ちゅうしゃきんし」は 車{くるま}を 止{と}めては 池{いけ}ないという 意味{いみ}です。"
       },
       {
        "kind": "choose",
@@ -10106,7 +10267,8 @@
        "why_wrong": {
         "の": "A quoted phrase needs という before いみ, not の.",
         "が": "が cannot link the phrase to いみ; use という."
-       }
+       },
+       "sentence_speech": "「注意{ちゅうい}」は 気{き}を つけろという 意味{いみ}です。"
       },
       {
        "kind": "choose",
@@ -10131,7 +10293,8 @@
        "why_wrong": {
         "しめて いる": "しめます is transitive; a state with が needs intransitive しまって いる.",
         "しまって ある": "てある needs a transitive verb, and しまります is intransitive."
-       }
+       },
+       "sentence_speech": "「休{やす}み」は 店{みせ}が しまって いるという 意味{いみ}です。"
       }
      ]
     },
@@ -10152,7 +10315,8 @@
       {
        "jp": "たなかさんは あした やすむと いって いました。",
        "jp_ruby": "田中{たなか}さんは 明日{あした} 休{やす}むと 言{い}って いました。",
-       "en": "Mr. Tanaka said he'll be off tomorrow."
+       "en": "Mr. Tanaka said he'll be off tomorrow.",
+       "jp_speech": "田中{たなか}さんは 明日{あした} 休{やす}むと 言{い}って いました。"
       },
       {
        "jp": "かいぎに おくれると つたえて いただけませんか。",
@@ -10176,7 +10340,8 @@
         "言{い}っていました",
         "言{い}いました"
        ],
-       "hint": "てForm of いいます + いました"
+       "hint": "てForm of いいます + いました",
+       "sentence_speech": "山田{やまだ}さんは 後{あと}で 電話{でんわ}すると 言{い}って いました。"
       },
       {
        "kind": "choose",
@@ -10197,7 +10362,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm of つたえます"
+       "hint": "てForm of つたえます",
+       "sentence_speech": "明日{あした} 行{い}けないと つたえて いただけませんか。"
       },
       {
        "kind": "choose",
@@ -10222,7 +10388,8 @@
        "why_wrong": {
         "いいて いました": "The てForm of いいます is いって, not いいて.",
         "いって あります": "てあります describes an arranged state, not reporting what someone said."
-       }
+       },
+       "sentence_speech": "山田{やまだ}さんは かいぎに おくれると 言{い}って いました。"
       },
       {
        "kind": "choose",
@@ -10247,7 +10414,8 @@
        "why_wrong": {
         "やすむの": "No の is needed; the plain form goes right before と.",
         "やすんで": "The てForm cannot come before the quoting と."
-       }
+       },
+       "sentence_speech": "ミラーさんに 明日{あした} 休{やす}むと つたえて いただけませんか。"
       }
      ]
     }
@@ -10276,12 +10444,14 @@
       {
        "jp": "せんせいの いう とおりに かいて ください。",
        "jp_ruby": "先生{せんせい}の 言{い}う とおりに 書{か}いて ください。",
-       "en": "Please write it just as the teacher says."
+       "en": "Please write it just as the teacher says.",
+       "jp_speech": "先生{せんせい}の 言{い}う とおりに 書{か}いて ください。"
       },
       {
        "jp": "わたしが やった とおりに、やって ください。",
        "jp_ruby": "私{わたし}が やった とおりに、やって ください。",
-       "en": "Please do it just the way I did."
+       "en": "Please do it just the way I did.",
+       "jp_speech": "私{わたし}が やった とおりに、やって ください。"
       }
      ],
      "practice": [
@@ -10298,7 +10468,8 @@
        "accepted_ruby": [
         "ように"
        ],
-       "hint": "the phrase meaning 'just as'"
+       "hint": "the phrase meaning 'just as'",
+       "sentence_speech": "先生{せんせい}が 言{い}った とおりに 書{か}いて ください。"
       },
       {
        "kind": "choose",
@@ -10344,7 +10515,8 @@
        "why_wrong": {
         "つくって": "The て form cannot come right before とおりに.",
         "つくったの": "Only nouns take の before とおりに; verbs connect directly."
-       }
+       },
+       "sentence_speech": "私{わたし}が 作{つく}った とおりに、作{つく}って ください。"
       },
       {
        "kind": "choose",
@@ -10391,12 +10563,14 @@
       {
        "jp": "しごとが おわった あとで、のみに いきます。",
        "jp_ruby": "仕事{しごと}が 終{お}わった 後{あと}で、飲{の}みに 行{い}きます。",
-       "en": "After work is over, I'll go out for drinks."
+       "en": "After work is over, I'll go out for drinks.",
+       "jp_speech": "仕事{しごと}が 終{お}わった 後{あと}で、飲{の}みに 行{い}きます。"
       },
       {
        "jp": "しょくじの あとで、さんぽします。",
        "jp_ruby": "食事{しょくじ}の 後{あと}で、さんぽします。",
-       "en": "After the meal, I take a walk."
+       "en": "After the meal, I take a walk.",
+       "jp_speech": "食事{しょくじ}の 後{あと}で、さんぽします。"
       }
      ],
      "practice": [
@@ -10409,7 +10583,8 @@
        "answer_ruby": "した",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "た form of します"
+       "hint": "た form of します",
+       "sentence_speech": "しゅくだいを した 後{あと}で、テレビを 見{み}ます。"
       },
       {
        "kind": "choose",
@@ -10430,7 +10605,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "a noun needs a linking particle before あとで"
+       "hint": "a noun needs a linking particle before あとで",
+       "sentence_speech": "かいぎの 後{あと}で、電話{でんわ}します。"
       },
       {
        "kind": "choose",
@@ -10455,7 +10631,8 @@
        "why_wrong": {
         "はいる": "The dictionary form goes with まえに, not あとで.",
         "はいって": "The て form cannot come right before あとで."
-       }
+       },
+       "sentence_speech": "おふろに 入{はい}った 後{あと}で、ビールを 飲{の}みます。"
       },
       {
        "kind": "choose",
@@ -10480,7 +10657,8 @@
        "why_wrong": {
         "まえに": "まえに means 'before' and needs the dictionary form, not the た form.",
         "ながら": "ながら means 'while' and attaches to the ます stem, not the た form."
-       }
+       },
+       "sentence_speech": "はを みがいた 後{あと}で、何{なに}も 食{た}べません。"
       }
      ]
     },
@@ -10503,12 +10681,14 @@
       {
        "jp": "たって テレビを みます。／なにも たべないで がっこうへ いきます。",
        "jp_ruby": "立{た}って テレビを 見{み}ます。／何{なに}も 食{た}べないで 学校{がっこう}へ 行{い}きます。",
-       "en": "I watch TV standing up. / I go to school without eating anything."
+       "en": "I watch TV standing up. / I go to school without eating anything.",
+       "jp_speech": "立{た}って テレビを 見{み}ます。／何{なに}も 食{た}べないで 学校{がっこう}へ 行{い}きます。"
       },
       {
        "jp": "かさを もって でかけます。",
        "jp_ruby": "かさを 持{も}って 出{で}かけます。",
-       "en": "I go out with an umbrella."
+       "en": "I go out with an umbrella.",
+       "jp_speech": "かさを 持{も}って 出{で}かけます。"
       }
      ],
      "practice": [
@@ -10521,7 +10701,8 @@
        "answer_ruby": "かけて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "て form of かけます"
+       "hint": "て form of かけます",
+       "sentence_speech": "眼鏡{めがね}を かけて 新聞{しんぶん}を 読{よ}みます。"
       },
       {
        "kind": "choose",
@@ -10542,7 +10723,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ないで form"
+       "hint": "ないで form",
+       "sentence_speech": "朝{あさ}ご飯{はん}を 食{た}べないで 会社{かいしゃ}へ 行{い}きました。"
       },
       {
        "kind": "choose",
@@ -10567,7 +10749,8 @@
        "why_wrong": {
         "かぶります": "A ます form ends a sentence; it cannot link to another verb.",
         "かぶるて": "て attaches to the て form, not the dictionary form: かぶって."
-       }
+       },
+       "sentence_speech": "ぼうしを かぶって 外{そと}へ 出{で}ました。"
       },
       {
        "kind": "choose",
@@ -10592,7 +10775,8 @@
        "why_wrong": {
         "もって": "This means 'carrying an umbrella,' so getting wet makes no sense.",
         "もたなくて": "なくて gives a reason; it cannot describe how you went out."
-       }
+       },
+       "sentence_speech": "かさを 持{も}たないで 出{で}かけたので、ぬれました。"
       }
      ]
     },
@@ -10614,12 +10798,14 @@
       {
        "jp": "じしょを つかわないで、よんで ください。",
        "jp_ruby": "じしょを 使{つか}わないで、読{よ}んで ください。",
-       "en": "Please read it without using a dictionary."
+       "en": "Please read it without using a dictionary.",
+       "jp_speech": "じしょを 使{つか}わないで、読{よ}んで ください。"
       },
       {
        "jp": "にちようびは どこも いかないで、うちで やすみます。",
        "jp_ruby": "日曜日{にちようび}は どこも 行{い}かないで、うちで 休{やす}みます。",
-       "en": "On Sundays I don't go anywhere; I rest at home."
+       "en": "On Sundays I don't go anywhere; I rest at home.",
+       "jp_speech": "日曜日{にちようび}は どこも 行{い}かないで、うちで 休{やす}みます。"
       }
      ],
      "practice": [
@@ -10632,7 +10818,8 @@
        "answer_ruby": "入{い}れないで",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ないで form of いれます"
+       "hint": "ないで form of いれます",
+       "sentence_speech": "さとうを 入{い}れないで コーヒーを 飲{の}みます。"
       },
       {
        "kind": "fill",
@@ -10643,7 +10830,8 @@
        "answer_ruby": "けさないで",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ないで form of けします"
+       "hint": "ないで form of けします",
+       "sentence_speech": "電気{でんき}を けさないで ねて しまいました。"
       },
       {
        "kind": "choose",
@@ -10668,7 +10856,8 @@
        "why_wrong": {
         "みなくて": "なくて gives a reason and cannot lead into a request.",
         "みらないで": "みます is Group II: drop ます and add ない, so みない."
-       }
+       },
+       "sentence_speech": "テキストを 見{み}ないで 答{こた}えて ください。"
       },
       {
        "kind": "choose",
@@ -10693,7 +10882,8 @@
        "why_wrong": {
         "のりないで": "のります is Group I: the ない form is のらない.",
         "のらない": "Without で, the ない form cannot link to the next verb."
-       }
+       },
+       "sentence_speech": "電車{でんしゃ}に のらないで、歩{ある}いて 帰{かえ}りました。"
       }
      ]
     }
@@ -10723,12 +10913,14 @@
       {
        "jp": "はやく おきれば、まにあいます。",
        "jp_ruby": "早{はや}く 起{お}きれば、まにあいます。",
-       "en": "If you get up early, you'll make it in time."
+       "en": "If you get up early, you'll make it in time.",
+       "jp_speech": "早{はや}く 起{お}きれば、まにあいます。"
       },
       {
        "jp": "ボタンを おせば、きっぷが でます。",
        "jp_ruby": "ボタンを おせば、きっぷが 出{で}ます。",
-       "en": "If you press the button, the ticket comes out."
+       "en": "If you press the button, the ticket comes out.",
+       "jp_speech": "ボタンを おせば、きっぷが 出{で}ます。"
       }
      ],
      "practice": [
@@ -10741,7 +10933,8 @@
        "answer_ruby": "飲{の}めば",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ば form of のみます"
+       "hint": "ば form of のみます",
+       "sentence_speech": "この 薬{くすり}を 飲{の}めば、すぐ なおります。"
       },
       {
        "kind": "choose",
@@ -10762,7 +10955,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ば form of あります"
+       "hint": "ば form of あります",
+       "sentence_speech": "時間{じかん}が あれば、行{い}きます。"
       },
       {
        "kind": "choose",
@@ -10787,7 +10981,8 @@
        "why_wrong": {
         "いくば": "ば does not attach to the dictionary form; く changes to け.",
         "いきば": "ば does not attach to the ます stem; use the え row: いけば."
-       }
+       },
+       "sentence_speech": "まっすぐ 行{い}けば、郵便局{ゆうびんきょく}が あります。"
       },
       {
        "kind": "choose",
@@ -10812,7 +11007,8 @@
        "why_wrong": {
         "でれば": "This means 'if you leave,' the opposite of what is needed.",
         "でないば": "ない becomes なければ; ば never attaches directly to ない."
-       }
+       },
+       "sentence_speech": "今{いま} 出{で}なければ、まにあいません。"
       }
      ]
     },
@@ -10832,12 +11028,14 @@
       {
        "jp": "やすければ、かいます。",
        "jp_ruby": "安{やす}ければ、買{か}います。",
-       "en": "If it's cheap, I'll buy it."
+       "en": "If it's cheap, I'll buy it.",
+       "jp_speech": "安{やす}ければ、買{か}います。"
       },
       {
        "jp": "てんきが よければ、さんぽします。",
        "jp_ruby": "天気{てんき}が よければ、さんぽします。",
-       "en": "If the weather is good, I'll take a walk."
+       "en": "If the weather is good, I'll take a walk.",
+       "jp_speech": "天気{てんき}が よければ、さんぽします。"
       }
      ],
      "practice": [
@@ -10861,7 +11059,8 @@
        "answer_ruby": "高{たか}ければ",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ければ form of たかい"
+       "hint": "ければ form of たかい",
+       "sentence_speech": "その かばんは 高{たか}ければ、買{か}いません。"
       },
       {
        "kind": "choose",
@@ -10886,7 +11085,8 @@
        "why_wrong": {
         "いいければ": "Drop the final い before ければ; and いい uses よ: よければ.",
         "いければ": "いい changes to よ before ければ, so it is よければ."
-       }
+       },
+       "sentence_speech": "つごうが よければ、来{き}て ください。"
       },
       {
        "kind": "choose",
@@ -10911,7 +11111,8 @@
        "why_wrong": {
         "とおいば": "い adjectives take ければ, not ば.",
         "とおいければ": "The final い must be dropped before ければ."
-       }
+       },
+       "sentence_speech": "駅{えき}が 遠{とお}ければ、タクシーで 行{い}きます。"
       }
      ]
     },
@@ -10936,7 +11137,8 @@
       {
        "jp": "あした ひまなら、いっしょに えいがを みませんか。",
        "jp_ruby": "明日{あした} ひまなら、いっしょに 映画{えいが}を 見{み}ませんか。",
-       "en": "If you're free tomorrow, would you like to see a movie together?"
+       "en": "If you're free tomorrow, would you like to see a movie together?",
+       "jp_speech": "明日{あした} ひまなら、いっしょに 映画{えいが}を 見{み}ませんか。"
       }
      ],
      "practice": [
@@ -10953,7 +11155,8 @@
        "accepted_ruby": [
         "だったら"
        ],
-       "hint": "the conditional word that follows な adjectives"
+       "hint": "the conditional word that follows な adjectives",
+       "sentence_speech": "しずかなら、ここで 勉強{べんきょう}します。"
       },
       {
        "kind": "choose",
@@ -10974,7 +11177,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "きらい is a な adjective"
+       "hint": "きらい is a な adjective",
+       "sentence_speech": "きらいなら、食{た}べなくても いいです。"
       },
       {
        "kind": "choose",
@@ -10999,7 +11203,8 @@
        "why_wrong": {
         "げんきければ": "ければ is only for い adjectives; げんき is a な adjective.",
         "げんきななら": "Do not add な before なら."
-       }
+       },
+       "sentence_speech": "体{からだ}が 元気{げんき}なら、何{なん}でも できます。"
       },
       {
        "kind": "choose",
@@ -11024,7 +11229,8 @@
        "why_wrong": {
         "ななら": "Nouns never take な before なら.",
         "だなら": "Do not put だ before なら."
-       }
+       },
+       "sentence_speech": "雨{あめ}なら、しあいは ありません。"
       }
      ]
     },
@@ -11047,12 +11253,14 @@
       {
        "jp": "どこで きっぷを かえば いいですか。",
        "jp_ruby": "どこで きっぷを 買{か}えば いいですか。",
-       "en": "Where should I buy a ticket?"
+       "en": "Where should I buy a ticket?",
+       "jp_speech": "どこで きっぷを 買{か}えば いいですか。"
       },
       {
        "jp": "なんじに くれば いいですか。",
        "jp_ruby": "何時{なんじ}に 来{く}れば いいですか。",
-       "en": "What time should I come?"
+       "en": "What time should I come?",
+       "jp_speech": "何時{なんじ}に 来{く}れば いいですか。"
       }
      ],
      "practice": [
@@ -11069,7 +11277,8 @@
        "accepted_ruby": [
         "出{だ}したら"
        ],
-       "hint": "ば form of だします"
+       "hint": "ば form of だします",
+       "sentence_speech": "この 紙{かみ}は どこに 出{だ}せば いいですか。"
       },
       {
        "kind": "choose",
@@ -11090,7 +11299,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ば form of ききます"
+       "hint": "ば form of ききます",
+       "sentence_speech": "だれに 聞{き}けば いいですか。"
       },
       {
        "kind": "choose",
@@ -11140,7 +11350,8 @@
        "why_wrong": {
         "するば": "ば does not attach to the dictionary form; する becomes すれば.",
         "しれば": "The ば form of します is すれば, not しれば."
-       }
+       },
+       "sentence_speech": "パーティーの じゅんびは 何{なに}を すれば いいですか。"
       }
      ]
     },
@@ -11160,12 +11371,14 @@
       {
        "jp": "すしなら、あの みせが おいしいです。",
        "jp_ruby": "すしなら、あの 店{みせ}が おいしいです。",
-       "en": "If it's sushi you want, that restaurant is good."
+       "en": "If it's sushi you want, that restaurant is good.",
+       "jp_speech": "すしなら、あの 店{みせ}が おいしいです。"
       },
       {
        "jp": "えいごなら、ミラーさんに きいて ください。",
        "jp_ruby": "英語{えいご}なら、ミラーさんに 聞{き}いて ください。",
-       "en": "If it's about English, please ask Mr. Miller."
+       "en": "If it's about English, please ask Mr. Miller.",
+       "jp_speech": "英語{えいご}なら、ミラーさんに 聞{き}いて ください。"
       }
      ],
      "practice": [
@@ -11182,7 +11395,8 @@
        "accepted_ruby": [
         "だったら"
        ],
-       "hint": "the word that picks up a topic"
+       "hint": "the word that picks up a topic",
+       "sentence_speech": "カメラなら、この 店{みせ}が 安{やす}いですよ。"
       },
       {
        "kind": "choose",
@@ -11203,7 +11417,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "the word that picks up a topic"
+       "hint": "the word that picks up a topic",
+       "sentence_speech": "旅行{りょこう}なら、きょうとが いいですよ。"
       },
       {
        "kind": "choose",
@@ -11253,7 +11468,8 @@
        "why_wrong": {
         "ので": "ので gives a reason, and after a noun it needs な: なので.",
         "ければ": "ければ is only for い adjectives, not nouns."
-       }
+       },
+       "sentence_speech": "テニスなら、私{わたし}も できますよ。"
       }
      ]
     }
@@ -11282,12 +11498,14 @@
       {
        "jp": "よく きこえるように、おおきい こえで はなして ください。",
        "jp_ruby": "よく 聞{き}こえるように、大{おお}きい こえで 話{はな}して ください。",
-       "en": "Please speak loudly so that everyone can hear well."
+       "en": "Please speak loudly so that everyone can hear well.",
+       "jp_speech": "よく 聞{き}こえるように、大{おお}きい こえで 話{はな}して ください。"
       },
       {
        "jp": "かぜを ひかないように、セーターを きます。",
        "jp_ruby": "かぜを ひかないように、セーターを 着{き}ます。",
-       "en": "I wear a sweater so that I won't catch a cold."
+       "en": "I wear a sweater so that I won't catch a cold.",
+       "jp_speech": "かぜを ひかないように、セーターを 着{き}ます。"
       }
      ],
      "practice": [
@@ -11311,7 +11529,8 @@
        "answer_ruby": "およげる",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "potential form of およぎます"
+       "hint": "potential form of およぎます",
+       "sentence_speech": "はやく およげる ように、毎日{まいにち} れんしゅうします。"
       },
       {
        "kind": "choose",
@@ -11336,7 +11555,8 @@
        "why_wrong": {
         "みる": "みる is looking on purpose; letters cannot look. Use みえる, 'can be seen.'",
         "みます": "ように needs a plain form, not a ます form."
-       }
+       },
+       "sentence_speech": "字{じ}が よく 見{み}える ように、大{おお}きく 書{か}きます。"
       },
       {
        "kind": "choose",
@@ -11361,7 +11581,8 @@
        "why_wrong": {
         "おくれる": "This means 'so that I'll miss the train,' the opposite.",
         "おくれなくて": "ように follows the plain ない form, not the なくて form."
-       }
+       },
+       "sentence_speech": "電車{でんしゃ}に おくれない ように、早{はや}く 出{で}ます。"
       }
      ]
     },
@@ -11383,12 +11604,14 @@
       {
        "jp": "ひらがなが よめるように なりました。",
        "jp_ruby": "ひらがなが 読{よ}めるように なりました。",
-       "en": "I became able to read hiragana."
+       "en": "I became able to read hiragana.",
+       "jp_speech": "ひらがなが 読{よ}めるように なりました。"
       },
       {
        "jp": "さいきん テレビを みなく なりました。",
        "jp_ruby": "さいきん テレビを 見{み}なく なりました。",
-       "en": "Lately I've stopped watching TV."
+       "en": "Lately I've stopped watching TV.",
+       "jp_speech": "さいきん テレビを 見{み}なく なりました。"
       }
      ],
      "practice": [
@@ -11401,7 +11624,8 @@
        "answer_ruby": "話{はな}せる",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "potential form of はなします"
+       "hint": "potential form of はなします",
+       "sentence_speech": "日本語{にほんご}が 話{はな}せる ように なりました。"
       },
       {
        "kind": "choose",
@@ -11422,7 +11646,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ない changes to なく before なります"
+       "hint": "ない changes to なく before なります",
+       "sentence_speech": "おさけを 飲{の}まなく なりました。"
       },
       {
        "kind": "choose",
@@ -11447,7 +11672,8 @@
        "why_wrong": {
         "のられる": "This is the passive form, not the potential. のります becomes のれる.",
         "のれます": "ように needs a plain form, not a ます form."
-       }
+       },
+       "sentence_speech": "やっと 自転車{じてんしゃ}に のれる ように なりました。"
       },
       {
        "kind": "choose",
@@ -11472,7 +11698,8 @@
        "why_wrong": {
         "よめない": "ない must change to なく before なります.",
         "よめなくて": "Use なく, not なくて, directly before なります."
-       }
+       },
+       "sentence_speech": "目{め}が 悪{わる}く なって、小{ちい}さい 字{じ}が 読{よ}めなく なりました。"
       }
      ]
     },
@@ -11495,12 +11722,14 @@
       {
        "jp": "まいにち うんどうする ように します。",
        "jp_ruby": "毎日{まいにち} 運動{うんどう}する ように します。",
-       "en": "I'll make a point of exercising every day."
+       "en": "I'll make a point of exercising every day.",
+       "jp_speech": "毎日{まいにち} 運動{うんどう}する ように します。"
       },
       {
        "jp": "あまい ものを たべないように して います。",
        "jp_ruby": "あまい ものを 食{た}べないように して います。",
-       "en": "I try not to eat sweets."
+       "en": "I try not to eat sweets.",
+       "jp_speech": "甘{あま}い ものを 食{た}べないように して います。"
       }
      ],
      "practice": [
@@ -11513,7 +11742,8 @@
        "answer_ruby": "食{た}べる",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "dictionary form of たべます"
+       "hint": "dictionary form of たべます",
+       "sentence_speech": "毎日{まいにち} 野菜{やさい}を 食{た}べる ように して います。"
       },
       {
        "kind": "fill",
@@ -11524,7 +11754,8 @@
        "answer_ruby": "おくれない",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ない form of おくれます"
+       "hint": "ない form of おくれます",
+       "sentence_speech": "時間{じかん}に おくれない ように して ください。"
       },
       {
        "kind": "choose",
@@ -11549,7 +11780,8 @@
        "why_wrong": {
         "のまないで": "ように follows the plain ない form, not ないで.",
         "のみません": "ように needs a plain form, not a ます form."
-       }
+       },
+       "sentence_speech": "ねる 前{まえ}に コーヒーを 飲{の}まない ように して います。"
       },
       {
        "kind": "choose",
@@ -11574,7 +11806,8 @@
        "why_wrong": {
         "つかって": "ように follows the dictionary form, not the て form.",
         "つかいます": "ように needs a plain form, not a ます form."
-       }
+       },
+       "sentence_speech": "かいだんを 使{つか}う ように して います。"
       }
      ]
     }
@@ -11603,12 +11836,14 @@
       {
        "jp": "よまれる／たべられる／される／こられる",
        "jp_ruby": "読{よ}まれる／食{た}べられる／される／来{こ}られる",
-       "en": "passive of よむ, たべる, する, くる"
+       "en": "passive of よむ, たべる, する, くる",
+       "jp_speech": "読{よ}まれる／食{た}べられる／される／来{こ}られる"
       },
       {
        "jp": "いわれる／しかられる／ほめられる",
        "jp_ruby": "言{い}われる／しかられる／ほめられる",
-       "en": "passive of いう, しかる, ほめる"
+       "en": "passive of いう, しかる, ほめる",
+       "jp_speech": "言{い}われる／しかられる／ほめられる"
       }
      ],
      "practice": [
@@ -11625,7 +11860,8 @@
        "accepted_ruby": [
         "おこられました"
        ],
-       "hint": "passive of しかります, polite past"
+       "hint": "passive of しかります, polite past",
+       "sentence_speech": "先生{せんせい}に しかられました。"
       },
       {
        "kind": "choose",
@@ -11671,7 +11907,8 @@
        "why_wrong": {
         "さそいれました": "Group I passive uses the あ row; for う that sound is わ.",
         "さそられました": "The う ending changes to わ, not ら: さそわれました."
-       }
+       },
+       "sentence_speech": "私{わたし}は ともだちに 映画{えいが}に さそわれました。"
       },
       {
        "kind": "choose",
@@ -11696,7 +11933,8 @@
        "why_wrong": {
         "すられて": "する does not follow the Group I pattern; its passive is される.",
         "されれて": "There is only one れ: される becomes されて."
-       }
+       },
+       "sentence_speech": "この スポーツは 世界中{せかいじゅう}で されて います。"
       }
      ]
     },
@@ -11718,12 +11956,14 @@
       {
        "jp": "わたしは あにに おかしを たべられました。",
        "jp_ruby": "私{わたし}は 兄{あに}に おかしを 食{た}べられました。",
-       "en": "My older brother ate my sweets (and I was upset)."
+       "en": "My older brother ate my sweets (and I was upset).",
+       "jp_speech": "私{わたし}は 兄{あに}に おかしを 食{た}べられました。"
       },
       {
        "jp": "わたしは せんせいに ほめられました。",
        "jp_ruby": "私{わたし}は 先生{せんせい}に ほめられました。",
-       "en": "I was praised by my teacher."
+       "en": "I was praised by my teacher.",
+       "jp_speech": "私{わたし}は 先生{せんせい}に ほめられました。"
       }
      ],
      "practice": [
@@ -11740,7 +11980,8 @@
        "accepted_ruby": [
         "から"
        ],
-       "hint": "the particle that marks the doer"
+       "hint": "the particle that marks the doer",
+       "sentence_speech": "私{わたし}は ぶちょうに よばれました。"
       },
       {
        "kind": "choose",
@@ -11761,7 +12002,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "passive of おこします, polite past"
+       "hint": "passive of おこします, polite past",
+       "sentence_speech": "私{わたし}は 朝{あさ} 早{はや}く 弟{おとうと}に 起{お}こされました。"
       },
       {
        "kind": "choose",
@@ -11786,7 +12028,8 @@
        "why_wrong": {
         "きむらさんが": "わたしは is the subject; the doer of a passive takes に, not が.",
         "きむらさんを": "を marks an object; the doer of a passive takes に."
-       }
+       },
+       "sentence_speech": "私{わたし}は きむらさんに けっこんしきに しょうたいされました。"
       },
       {
        "kind": "choose",
@@ -11811,7 +12054,8 @@
        "why_wrong": {
         "ちゅういしられました": "します becomes される in the passive, not しられる.",
         "ちゅういされれました": "There is only one れ: ちゅういされました."
-       }
+       },
+       "sentence_speech": "私{わたし}は ぶちょうに 注意{ちゅうい}されました。"
       }
      ]
     },
@@ -11833,12 +12077,14 @@
       {
        "jp": "わたしは でんしゃで あしを ふまれました。",
        "jp_ruby": "私{わたし}は 電車{でんしゃ}で 足{あし}を ふまれました。",
-       "en": "Someone stepped on my foot on the train."
+       "en": "Someone stepped on my foot on the train.",
+       "jp_speech": "私{わたし}は 電車{でんしゃ}で 足{あし}を ふまれました。"
       },
       {
        "jp": "わたしは おとうとに パソコンを こわされました。",
        "jp_ruby": "私{わたし}は 弟{おとうと}に パソコンを こわされました。",
-       "en": "My little brother broke my computer."
+       "en": "My little brother broke my computer.",
+       "jp_speech": "私{わたし}は 弟{おとうと}に パソコンを こわされました。"
       }
      ],
      "practice": [
@@ -11855,7 +12101,8 @@
        "accepted_ruby": [
         "ぬすまれました"
        ],
-       "hint": "passive of とります, polite past"
+       "hint": "passive of とります, polite past",
+       "sentence_speech": "私{わたし}は だれかに さいふを とられました。"
       },
       {
        "kind": "choose",
@@ -11876,7 +12123,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "passive of よみます, polite past"
+       "hint": "passive of よみます, polite past",
+       "sentence_speech": "私{わたし}は 妹{いもうと}に にっきを 読{よ}まれました。"
       },
       {
        "kind": "choose",
@@ -11901,7 +12149,8 @@
        "why_wrong": {
         "が": "わたしは is the subject; the affected thing keeps を.",
         "に": "に already marks the cat, the doer; the cup takes を."
-       }
+       },
+       "sentence_speech": "私{わたし}は 猫{ねこ}に カップを こわされました。"
       },
       {
        "kind": "choose",
@@ -11926,7 +12175,8 @@
        "why_wrong": {
         "よごしました": "This is active: it says I got them dirty, but the child did.",
         "よごしられました": "Group I passive uses the あ row: よごさ＋れる, so よごされる."
-       }
+       },
+       "sentence_speech": "私{わたし}は こどもに 服{ふく}を よごされました。"
       }
      ]
     },
@@ -11948,12 +12198,14 @@
       {
        "jp": "この おてらは 1400ねんに たてられました。",
        "jp_ruby": "この おてらは 1400年{ねん}に 建{た}てられました。",
-       "en": "This temple was built in 1400."
+       "en": "This temple was built in 1400.",
+       "jp_speech": "この おてらは 1400年{ねん}に 建{た}てられました。"
       },
       {
        "jp": "ワインは ぶどうから つくられます。",
        "jp_ruby": "ワインは ぶどうから 作{つく}られます。",
-       "en": "Wine is made from grapes."
+       "en": "Wine is made from grapes.",
+       "jp_speech": "ワインは ぶどうから 作{つく}られます。"
       }
      ],
      "practice": [
@@ -11966,7 +12218,8 @@
        "answer_ruby": "読{よ}まれて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "passive て form of よみます"
+       "hint": "passive て form of よみます",
+       "sentence_speech": "この 本{ほん}は 世界中{せかいじゅう}で 読{よ}まれて います。"
       },
       {
        "kind": "choose",
@@ -11987,7 +12240,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "passive of ひらきます"
+       "hint": "passive of ひらきます",
+       "sentence_speech": "来月{らいげつ} ここで かいぎが 開{ひら}かれます。"
       },
       {
        "kind": "choose",
@@ -12012,7 +12266,8 @@
        "why_wrong": {
         "つくらられました": "Group I verbs add れる, not られる: つくられる.",
         "つくりられました": "Use the あ row, not the ます stem: つくら＋れる."
-       }
+       },
+       "sentence_speech": "この カメラは 日本{にほん}で 作{つく}られました。"
       },
       {
        "kind": "choose",
@@ -12064,12 +12319,14 @@
       {
        "jp": "にほんごを はなすのは たのしいです。",
        "jp_ruby": "日本語{にほんご}を 話{はな}すのは 楽{たの}しいです。",
-       "en": "Speaking Japanese is fun."
+       "en": "Speaking Japanese is fun.",
+       "jp_speech": "日本語{にほんご}を 話{はな}すのは 楽{たの}しいです。"
       },
       {
        "jp": "ひとりで よる あるくのは あぶないです。",
        "jp_ruby": "一人{ひとり}で 夜{よる} 歩{ある}くのは あぶないです。",
-       "en": "Walking alone at night is dangerous."
+       "en": "Walking alone at night is dangerous.",
+       "jp_speech": "一人{ひとり}で 夜{よる} 歩{ある}くのは あぶないです。"
       }
      ],
      "practice": [
@@ -12082,7 +12339,8 @@
        "answer_ruby": "かく",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "dictionary form of かきます"
+       "hint": "dictionary form of かきます",
+       "sentence_speech": "えを かく のは 楽{たの}しいです。"
       },
       {
        "kind": "choose",
@@ -12103,7 +12361,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "dictionary form ＋ のは"
+       "hint": "dictionary form ＋ のは",
+       "sentence_speech": "朝{あさ} 早{はや}く 起{お}きるのは 気持{きも}ちが いいです。"
       },
       {
        "kind": "choose",
@@ -12128,7 +12387,8 @@
        "why_wrong": {
         "たべるのを": "を marks an object, but いいです needs a topic marked with は.",
         "たべますのは": "Only the end of the sentence is polite; use the dictionary form before の."
-       }
+       },
+       "sentence_speech": "野菜{やさい}を 食{た}べるのは 体{からだ}に いいです。"
       },
       {
        "kind": "choose",
@@ -12153,7 +12413,8 @@
        "why_wrong": {
         "すんでのは": "の attaches to the dictionary form, not the て form.",
         "すみますのは": "Only the end of the sentence is polite; use すむ before の."
-       }
+       },
+       "sentence_speech": "一人{ひとり}で 住{す}むのは さびしいです。"
       }
      ]
     },
@@ -12173,12 +12434,14 @@
       {
        "jp": "かんじを おぼえるのが たいへんです。",
        "jp_ruby": "漢字{かんじ}を おぼえるのが たいへんです。",
-       "en": "Memorizing kanji is hard work."
+       "en": "Memorizing kanji is hard work.",
+       "jp_speech": "漢字{かんじ}を おぼえるのが たいへんです。"
       },
       {
        "jp": "わたしは りょうりを つくるのが すきです。",
        "jp_ruby": "私{わたし}は 料理{りょうり}を 作{つく}るのが すきです。",
-       "en": "I like cooking."
+       "en": "I like cooking.",
+       "jp_speech": "私{わたし}は 料理{りょうり}を 作{つく}るのが すきです。"
       }
      ],
      "practice": [
@@ -12191,7 +12454,8 @@
        "answer_ruby": "歌{うた}うのが",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "dictionary form ＋ のが"
+       "hint": "dictionary form ＋ のが",
+       "sentence_speech": "私{わたし}は 歌{うた}を 歌{うた}うのが 下手{へた}です。"
       },
       {
        "kind": "choose",
@@ -12212,7 +12476,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "the particle used with はやい"
+       "hint": "the particle used with はやい",
+       "sentence_speech": "母{はは}は 歩{ある}くのが はやいです。"
       },
       {
        "kind": "choose",
@@ -12237,7 +12502,8 @@
        "why_wrong": {
         "みるが": "A verb needs の to become a noun before が.",
         "みますのが": "Use the dictionary form before の, not the ます form."
-       }
+       },
+       "sentence_speech": "私{わたし}は 映画{えいが}を 見{み}るのが すきです。"
       },
       {
        "kind": "choose",
@@ -12262,7 +12528,8 @@
        "why_wrong": {
         "およいでのが": "の attaches to the dictionary form, not the て form.",
         "およぎますのが": "Use the dictionary form before の, not the ます form."
-       }
+       },
+       "sentence_speech": "サントスさんは およぐのが 上手{じょうず}です。"
       }
      ]
     },
@@ -12287,7 +12554,8 @@
       {
        "jp": "メールを おくるのを わすれました。",
        "jp_ruby": "メールを 送{おく}るのを わすれました。",
-       "en": "I forgot to send the email."
+       "en": "I forgot to send the email.",
+       "jp_speech": "メールを 送{おく}るのを わすれました。"
       }
      ],
      "practice": [
@@ -12300,7 +12568,8 @@
        "answer_ruby": "けすのを",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "dictionary form of けします ＋ のを"
+       "hint": "dictionary form of けします ＋ のを",
+       "sentence_speech": "電気{でんき}を けすのを わすれました。"
       },
       {
        "kind": "choose",
@@ -12321,7 +12590,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "わすれます takes を"
+       "hint": "わすれます takes を",
+       "sentence_speech": "しゅくだいを 出{だ}すのを わすれました。"
       },
       {
        "kind": "choose",
@@ -12371,7 +12641,8 @@
        "why_wrong": {
         "のむを": "を cannot attach directly to a verb; add の first.",
         "のみますのを": "Use the dictionary form before の, not the ます form."
-       }
+       },
+       "sentence_speech": "薬{くすり}を 飲{の}むのを わすれないで ください。"
       }
      ]
     },
@@ -12394,12 +12665,14 @@
       {
        "jp": "たなかさんが けっこんするのを しって います。",
        "jp_ruby": "田中{たなか}さんが けっこんするのを 知{し}って います。",
-       "en": "I know that Mr. Tanaka is getting married."
+       "en": "I know that Mr. Tanaka is getting married.",
+       "jp_speech": "田中{たなか}さんが けっこんするのを 知{し}って います。"
       },
       {
        "jp": "らいしゅう テストが あるのを しって いますか。",
        "jp_ruby": "来週{らいしゅう} テストが あるのを 知{し}って いますか。",
-       "en": "Do you know there's a test next week?"
+       "en": "Do you know there's a test next week?",
+       "jp_speech": "来週{らいしゅう} テストが あるのを 知{し}って いますか。"
       }
      ],
      "practice": [
@@ -12412,7 +12685,8 @@
        "answer_ruby": "のを",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "turns the clause into the object of しって います"
+       "hint": "turns the clause into the object of しって います",
+       "sentence_speech": "きむらさんが 会社{かいしゃ}を やめたのを 知{し}って いますか。"
       },
       {
        "kind": "choose",
@@ -12433,7 +12707,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "the negative of しって います is special"
+       "hint": "the negative of しって います is special",
+       "sentence_speech": "ミラーさんが 帰{かえ}るのを 知{し}って いますか。 いいえ、知{し}りません。"
       },
       {
        "kind": "choose",
@@ -12458,7 +12733,8 @@
        "why_wrong": {
         "のが": "しって います takes its object with を, not が.",
         "のに": "のに means 'although'; here the clause is what you know."
-       }
+       },
+       "sentence_speech": "山田{やまだ}さんが けがを したのを 知{し}って いますか。"
       },
       {
        "kind": "choose",
@@ -12483,7 +12759,8 @@
        "why_wrong": {
         "びょうきだ": "だ changes to な before の.",
         "びょうき": "A noun needs な before this の."
-       }
+       },
+       "sentence_speech": "ミラーさんが 病気{びょうき}な のを 知{し}って いますか。"
       }
      ]
     },
@@ -12506,12 +12783,14 @@
       {
        "jp": "わたしが すきなのは なつです。",
        "jp_ruby": "私{わたし}が すきなのは 夏{なつ}です。",
-       "en": "What I like is summer."
+       "en": "What I like is summer.",
+       "jp_speech": "私{わたし}が すきなのは 夏{なつ}です。"
       },
       {
        "jp": "わたしが うまれたのは おおさかです。",
        "jp_ruby": "私{わたし}が 生{う}まれたのは おおさかです。",
-       "en": "The place where I was born is Osaka."
+       "en": "The place where I was born is Osaka.",
+       "jp_speech": "私{わたし}が 生{う}まれたのは おおさかです。"
       }
      ],
      "practice": [
@@ -12524,7 +12803,8 @@
        "answer_ruby": "来{き}た",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "た form of きます"
+       "hint": "た form of きます",
+       "sentence_speech": "きのう 来{き}た のは 兄{あに}です。"
       },
       {
        "kind": "choose",
@@ -12545,7 +12825,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "it marks the topic before です"
+       "hint": "it marks the topic before です",
+       "sentence_speech": "私{わたし}が いちばん ほしいのは 時間{じかん}です。"
       },
       {
        "kind": "choose",
@@ -12570,7 +12851,8 @@
        "why_wrong": {
         "いきたいな": "たい acts like an い adjective; な is only for な adjectives.",
         "いきたいだ": "Do not put だ before の."
-       }
+       },
+       "sentence_speech": "私{わたし}が いちばん 行{い}きたい のは きょうとです。"
       },
       {
        "kind": "choose",
@@ -12595,7 +12877,8 @@
        "why_wrong": {
         "きらい": "きらい is a な adjective, so it needs な before の.",
         "きらいだ": "だ changes to な before の."
-       }
+       },
+       "sentence_speech": "私{わたし}が きらいな のは 魚{さかな}です。"
       }
      ]
     }
@@ -12624,12 +12907,14 @@
       {
        "jp": "かぜを ひいて、がっこうを やすみました。",
        "jp_ruby": "かぜを ひいて、学校{がっこう}を 休{やす}みました。",
-       "en": "I caught a cold, so I missed school."
+       "en": "I caught a cold, so I missed school.",
+       "jp_speech": "かぜを ひいて、学校{がっこう}を 休{やす}みました。"
       },
       {
        "jp": "ニュースを きいて、びっくりしました。",
        "jp_ruby": "ニュースを 聞{き}いて、びっくりしました。",
-       "en": "I was surprised to hear the news."
+       "en": "I was surprised to hear the news.",
+       "jp_speech": "ニュースを 聞{き}いて、びっくりしました。"
       }
      ],
      "practice": [
@@ -12642,7 +12927,8 @@
        "answer_ruby": "読{よ}んで",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "て form of よみます"
+       "hint": "て form of よみます",
+       "sentence_speech": "手紙{てがみ}を 読{よ}んで、安心{あんしん}しました。"
       },
       {
        "kind": "choose",
@@ -12663,7 +12949,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "て form of あります"
+       "hint": "て form of あります",
+       "sentence_speech": "じこが あって、電車{でんしゃ}が おくれました。"
       },
       {
        "kind": "choose",
@@ -12733,12 +13020,14 @@
       {
        "jp": "からくて たべられませんでした。",
        "jp_ruby": "からくて 食{た}べられませんでした。",
-       "en": "It was so spicy that I couldn't eat it."
+       "en": "It was so spicy that I couldn't eat it.",
+       "jp_speech": "からくて 食{た}べられませんでした。"
       },
       {
        "jp": "ふくざつで、よく わかりません。",
        "jp_ruby": "ふくざつで、よく 分{わ}かりません。",
-       "en": "It's complicated, so I don't really understand it."
+       "en": "It's complicated, so I don't really understand it.",
+       "jp_speech": "ふくざつで、よく 分{わ}かりません。"
       }
      ],
      "practice": [
@@ -12751,7 +13040,8 @@
        "answer_ruby": "むずかしくて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "くて form of むずかしい"
+       "hint": "くて form of むずかしい",
+       "sentence_speech": "この 問題{もんだい}は むずかしくて、分{わ}かりません。"
       },
       {
        "kind": "choose",
@@ -12772,7 +13062,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "しんぱい is a な adjective"
+       "hint": "しんぱい is a な adjective",
+       "sentence_speech": "家族{かぞく}の ことが しんぱいで、ねられません。"
       },
       {
        "kind": "choose",
@@ -12797,7 +13088,8 @@
        "why_wrong": {
         "せまいくて": "Drop the final い before くて.",
         "せまいで": "で is for な adjectives; い adjectives use くて."
-       }
+       },
+       "sentence_speech": "部屋{へや}が せまくて、ベッドが 入{はい}りません。"
       },
       {
        "kind": "choose",
@@ -12822,7 +13114,8 @@
        "why_wrong": {
         "たいへんなで": "Do not keep な before で.",
         "たいへんくて": "くて is for い adjectives; たいへん is a な adjective."
-       }
+       },
+       "sentence_speech": "仕事{しごと}が たいへんで、ねる 時間{じかん}が ありません。"
       }
      ]
     },
@@ -12842,7 +13135,8 @@
       {
        "jp": "びょうきで、かいしゃを やすみました。",
        "jp_ruby": "病気{びょうき}で、会社{かいしゃ}を 休{やす}みました。",
-       "en": "I was sick, so I took the day off work."
+       "en": "I was sick, so I took the day off work.",
+       "jp_speech": "病気{びょうき}で、会社{かいしゃ}を 休{やす}みました。"
       },
       {
        "jp": "じしんで ビルが たおれました。",
@@ -12860,7 +13154,8 @@
        "answer_ruby": "で",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "the particle that marks a cause"
+       "hint": "the particle that marks a cause",
+       "sentence_speech": "じこで 地下鉄{ちかてつ}が 止{と}まりました。"
       },
       {
        "kind": "choose",
@@ -12881,7 +13176,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "the particle that marks a cause"
+       "hint": "the particle that marks a cause",
+       "sentence_speech": "台風{たいふう}で 学校{がっこう}が 休{やす}みに なりました。"
       },
       {
        "kind": "choose",
@@ -12906,7 +13202,8 @@
        "why_wrong": {
         "を": "を marks an object; たおれます has no object.",
         "が": "The tree already takes が; the cause takes で."
-       }
+       },
+       "sentence_speech": "強{つよ}い 風{かぜ}で 木{き}が たおれました。"
       },
       {
        "kind": "choose",
@@ -12931,7 +13228,8 @@
        "why_wrong": {
         "けがを": "を marks an object, not a cause.",
         "けがくて": "くて is only for い adjectives; けが is a noun."
-       }
+       },
+       "sentence_speech": "足{あし}の けがで、走{はし}れません。"
       }
      ]
     },
@@ -12954,12 +13252,14 @@
       {
        "jp": "あめが ふって いるので、でかけません。",
        "jp_ruby": "雨{あめ}が ふって いるので、出{で}かけません。",
-       "en": "It's raining, so I won't go out."
+       "en": "It's raining, so I won't go out.",
+       "jp_speech": "雨{あめ}が ふって いるので、出{で}かけません。"
       },
       {
        "jp": "ようじが あるので、さきに かえっても いいですか。",
        "jp_ruby": "用事{ようじ}が あるので、先{さき}に 帰{かえ}っても いいですか。",
-       "en": "I have something to take care of, so may I leave first?"
+       "en": "I have something to take care of, so may I leave first?",
+       "jp_speech": "用事{ようじ}が あるので、先{さき}に 帰{かえ}っても いいですか。"
       }
      ],
      "practice": [
@@ -12972,7 +13272,8 @@
        "answer_ruby": "いたい",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "plain form of いたいです"
+       "hint": "plain form of いたいです",
+       "sentence_speech": "頭{あたま}が いたい ので、早{はや}く 帰{かえ}ります。"
       },
       {
        "kind": "choose",
@@ -12993,7 +13294,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "やすみ is a noun"
+       "hint": "やすみ is a noun",
+       "sentence_speech": "明日{あした}は 休{やす}みなので、どこかへ 行{い}きたいです。"
       },
       {
        "kind": "choose",
@@ -13018,7 +13320,8 @@
        "why_wrong": {
         "のに": "のに means 'although,' which does not fit a reason.",
         "なので": "なので is for nouns and な adjectives; verbs take ので directly."
-       }
+       },
+       "sentence_speech": "熱{ねつ}が あるので、今日{きょう}は 休{やす}んでも いいですか。"
       },
       {
        "kind": "choose",
@@ -13070,12 +13373,14 @@
       {
        "jp": "どこで うって いるか、しりません。",
        "jp_ruby": "どこで 売{う}って いるか、知{し}りません。",
-       "en": "I don't know where they sell it."
+       "en": "I don't know where they sell it.",
+       "jp_speech": "どこで 売{う}って いるか、知{し}りません。"
       },
       {
        "jp": "パーティーに だれが くるか、わかりません。",
        "jp_ruby": "パーティーに だれが 来{く}るか、分{わ}かりません。",
-       "en": "I don't know who is coming to the party."
+       "en": "I don't know who is coming to the party.",
+       "jp_speech": "パーティーに だれが 来{く}るか、分{わ}かりません。"
       }
      ],
      "practice": [
@@ -13092,7 +13397,8 @@
        "accepted_ruby": [
         "何時{なんじ}から"
        ],
-       "hint": "the question word for 'what time'"
+       "hint": "the question word for 'what time'",
+       "sentence_speech": "かいぎは 何時{なんじ}に 始{はじ}まるか、教{おし}えて ください。"
       },
       {
        "kind": "choose",
@@ -13117,7 +13423,8 @@
        "why_wrong": {
         "かどうか": "かどうか is for yes or no questions. どういう already asks what.",
         "を": "The clause needs か to embed the question."
-       }
+       },
+       "sentence_speech": "この ことばは どういう 意味{いみ}か、しらべます。"
       },
       {
        "kind": "choose",
@@ -13167,7 +13474,8 @@
        "why_wrong": {
         "だれが": "An embedded question must end with か.",
         "だれかどうか": "かどうか is never used with a question word like だれ."
-       }
+       },
+       "sentence_speech": "あの 人{ひと}が だれか、知{し}って いますか。"
       }
      ]
     },
@@ -13187,7 +13495,8 @@
       {
        "jp": "あした ひまかどうか、おしえて ください。",
        "jp_ruby": "明日{あした} ひまかどうか、教{おし}えて ください。",
-       "en": "Please let me know whether you're free tomorrow."
+       "en": "Please let me know whether you're free tomorrow.",
+       "jp_speech": "明日{あした} ひまかどうか、教{おし}えて ください。"
       },
       {
        "jp": "まちがいが ないかどうか、しらべて ください。",
@@ -13209,7 +13518,8 @@
        "accepted_ruby": [
         "か"
        ],
-       "hint": "the phrase meaning 'whether or not'"
+       "hint": "the phrase meaning 'whether or not'",
+       "sentence_speech": "彼{かれ}が 来{く}るかどうか、分{わ}かりません。"
       },
       {
        "kind": "choose",
@@ -13230,7 +13540,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "the phrase meaning 'whether or not'"
+       "hint": "the phrase meaning 'whether or not'",
+       "sentence_speech": "この 店{みせ}が 安{やす}いかどうか、ともだちに 聞{き}きます。"
       },
       {
        "kind": "choose",
@@ -13255,7 +13566,8 @@
        "why_wrong": {
         "のめますかどうか": "Use the plain form before かどうか, not the ます form.",
         "のめるどうか": "The か is missing; the phrase is かどうか."
-       }
+       },
+       "sentence_speech": "この 水{みず}は 飲{の}めるかどうか、分{わ}かりません。"
       },
       {
        "kind": "choose",
@@ -13280,7 +13592,8 @@
        "why_wrong": {
         "あめだかどうか": "Drop だ after a noun before かどうか.",
         "あめなかどうか": "A noun takes かどうか directly, with no な."
-       }
+       },
+       "sentence_speech": "明日{あした} 雨{あめ}かどうか、インターネットで しらべます。"
       }
      ]
     },
@@ -13302,12 +13615,14 @@
       {
        "jp": "この りょうりを たべて みて ください。",
        "jp_ruby": "この 料理{りょうり}を 食{た}べて みて ください。",
-       "en": "Please try this dish."
+       "en": "Please try this dish.",
+       "jp_speech": "この 料理{りょうり}を 食{た}べて みて ください。"
       },
       {
        "jp": "いちど ふじさんに のぼって みたいです。",
        "jp_ruby": "一度{いちど} ふじさんに のぼって みたいです。",
-       "en": "I'd like to try climbing Mt. Fuji someday."
+       "en": "I'd like to try climbing Mt. Fuji someday.",
+       "jp_speech": "一度{いちど} ふじさんに のぼって みたいです。"
       }
      ],
      "practice": [
@@ -13341,7 +13656,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "て form of しらべます"
+       "hint": "て form of しらべます",
+       "sentence_speech": "分{わ}からない ことばは じしょで しらべて みます。"
       },
       {
        "kind": "choose",
@@ -13366,7 +13682,8 @@
        "why_wrong": {
         "いく": "みます follows the て form, not the dictionary form.",
         "いきて": "いきます is an exception: its て form is いって."
-       }
+       },
+       "sentence_speech": "新{あたら}しい レストランへ 行{い}って みたいです。"
       },
       {
        "kind": "choose",
@@ -13391,7 +13708,8 @@
        "why_wrong": {
         "かきて": "かきます is Group I: き becomes いて, so かいて.",
         "かく": "みます follows the て form, not the dictionary form."
-       }
+       },
+       "sentence_speech": "この ペンで 書{か}いて みて ください。"
       }
      ]
     }
@@ -13419,12 +13737,14 @@
       {
        "jp": "せんせいから ほんを いただきました。",
        "jp_ruby": "先生{せんせい}から 本{ほん}を いただきました。",
-       "en": "I received a book from my teacher."
+       "en": "I received a book from my teacher.",
+       "jp_speech": "先生{せんせい}から 本{ほん}を いただきました。"
       },
       {
        "jp": "しゃちょうが わたしに おみやげを くださいました。",
        "jp_ruby": "社長{しゃちょう}が 私{わたし}に おみやげを くださいました。",
-       "en": "The company president gave me a souvenir."
+       "en": "The company president gave me a souvenir.",
+       "jp_speech": "社長{しゃちょう}が 私{わたし}に おみやげを くださいました。"
       }
      ],
      "practice": [
@@ -13441,7 +13761,8 @@
        "accepted_ruby": [
         "あげます"
        ],
-       "hint": "the 'give' verb used for animals"
+       "hint": "the 'give' verb used for animals",
+       "sentence_speech": "毎日{まいにち} 犬{いぬ}に えさを やります。"
       },
       {
        "kind": "choose",
@@ -13462,7 +13783,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "a superior gives to me"
+       "hint": "a superior gives to me",
+       "sentence_speech": "ぶちょうの 奥{おく}さんが 私{わたし}に ネクタイを くださいました。"
       },
       {
        "kind": "choose",
@@ -13487,7 +13809,8 @@
        "why_wrong": {
         "やりました": "やります is giving to juniors or animals, not receiving.",
         "くださいました": "With くださいます the giver is the subject; here わたしは is."
-       }
+       },
+       "sentence_speech": "私{わたし}は 社長{しゃちょう}に 時計{とけい}を いただきました。"
       },
       {
        "kind": "choose",
@@ -13512,7 +13835,8 @@
        "why_wrong": {
         "くださりました": "The ます form is irregular: くださいます, not くださります.",
         "いただきました": "いただきます is for the receiver; here the teacher is the giver."
-       }
+       },
+       "sentence_speech": "先生{せんせい}が 私{わたし}に じしょを くださいました。"
       }
      ]
     },
@@ -13535,12 +13859,14 @@
       {
        "jp": "せんせいに さくぶんを なおして いただきました。",
        "jp_ruby": "先生{せんせい}に 作文{さくぶん}を なおして いただきました。",
-       "en": "My teacher kindly corrected my composition."
+       "en": "My teacher kindly corrected my composition.",
+       "jp_speech": "先生{せんせい}に 作文{さくぶん}を なおして いただきました。"
       },
       {
        "jp": "ぶちょうが えきまで おくって くださいました。",
        "jp_ruby": "ぶちょうが 駅{えき}まで 送{おく}って くださいました。",
-       "en": "The department manager kindly took me to the station."
+       "en": "The department manager kindly took me to the station.",
+       "jp_speech": "ぶちょうが 駅{えき}まで 送{おく}って くださいました。"
       }
      ],
      "practice": [
@@ -13553,7 +13879,8 @@
        "answer_ruby": "教{おし}えて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "て form of おしえます"
+       "hint": "て form of おしえます",
+       "sentence_speech": "先生{せんせい}に 道{みち}を 教{おし}えて いただきました。"
       },
       {
        "kind": "choose",
@@ -13574,7 +13901,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "I do a favor for a junior"
+       "hint": "I do a favor for a junior",
+       "sentence_speech": "むすこに 自転車{じてんしゃ}を なおして やりました。"
       },
       {
        "kind": "choose",
@@ -13599,7 +13927,8 @@
        "why_wrong": {
         "ぶちょうが": "が goes with て くださいます; て いただきます takes に.",
         "ぶちょうを": "を marks an object; the favor doer takes に."
-       }
+       },
+       "sentence_speech": "ぶちょうに 荷物{にもつ}を 持{も}って いただきました。"
       },
       {
        "kind": "choose",
@@ -13624,7 +13953,8 @@
        "why_wrong": {
         "いただきました": "With が on the favor doer, use くださいます, not いただきます.",
         "やりました": "て やります is a favor I do for a junior, not one done for me."
-       }
+       },
+       "sentence_speech": "知{し}らない 方{かた}が かさを 貸{か}して くださいました。"
       }
      ]
     },
@@ -13647,12 +13977,14 @@
       {
        "jp": "もういちど せつめいして くださいませんか。",
        "jp_ruby": "もう一度{いちど} せつめいして くださいませんか。",
-       "en": "Could you please explain it once more?"
+       "en": "Could you please explain it once more?",
+       "jp_speech": "もう一度{いちど} せつめいして くださいませんか。"
       },
       {
        "jp": "この ことばの いみを おしえて くださいませんか。",
        "jp_ruby": "この ことばの 意味{いみ}を 教{おし}えて くださいませんか。",
-       "en": "Could you please tell me what this word means?"
+       "en": "Could you please tell me what this word means?",
+       "jp_speech": "この ことばの 意味{いみ}を 教{おし}えて くださいませんか。"
       }
      ],
      "practice": [
@@ -13665,7 +13997,8 @@
        "answer_ruby": "とって",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "て form of とります"
+       "hint": "て form of とります",
+       "sentence_speech": "すみませんが、写真{しゃしん}を とって くださいませんか。"
       },
       {
        "kind": "choose",
@@ -13686,7 +14019,8 @@
        ],
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "て form of まちます"
+       "hint": "て form of まちます",
+       "sentence_speech": "ちょっと 待{ま}って くださいませんか。"
       },
       {
        "kind": "choose",
@@ -13711,7 +14045,8 @@
        "why_wrong": {
         "もちて": "もちます is Group I: ち becomes って, so もって.",
         "もつ": "くださいませんか follows the て form, not the dictionary form."
-       }
+       },
+       "sentence_speech": "この 荷物{にもつ}を 持{も}って くださいませんか。"
       },
       {
        "kind": "choose",
@@ -13736,7 +14071,8 @@
        "why_wrong": {
         "くださりませんか": "The ます form is irregular: くださいませんか.",
         "いただきませんか": "The request form is いただけませんか; いただきませんか is not one."
-       }
+       },
+       "sentence_speech": "まどを 開{あ}けて くださいませんか。"
       }
      ]
     }
@@ -13763,12 +14099,14 @@
       {
        "jp": "けんこうの ために、まいあさ はしって います。",
        "jp_ruby": "けんこうの ために、毎朝{まいあさ} 走{はし}って います。",
-       "en": "I run every morning for my health."
+       "en": "I run every morning for my health.",
+       "jp_speech": "けんこうの ために、毎朝{まいあさ} 走{はし}って います。"
       },
       {
        "jp": "くるまを かう ために、ちょきんして います。",
        "jp_ruby": "車{くるま}を 買{か}う ために、ちょきんして います。",
-       "en": "I'm saving money to buy a car."
+       "en": "I'm saving money to buy a car.",
+       "jp_speech": "車{くるま}を 買{か}う ために、ちょきんして います。"
       }
      ],
      "practice": [
@@ -13785,7 +14123,8 @@
        "accepted_ruby": [
         "ため"
        ],
-       "hint": "Purpose word after a dictionary-form verb"
+       "hint": "Purpose word after a dictionary-form verb",
+       "sentence_speech": "日本語{にほんご}を 勉強{べんきょう}する ために、日本{にほん}へ 行{い}きます。"
       },
       {
        "kind": "choose",
@@ -13806,7 +14145,8 @@
         "ために",
         "のに",
         "ので"
-       ]
+       ],
+       "sentence_speech": "家族{かぞく}の ために、毎日{まいにち} はたらいて います。"
       },
       {
        "kind": "choose",
@@ -13831,7 +14171,8 @@
        "why_wrong": {
         "に": "に cannot link a noun to ために; nouns take の here.",
         "な": "な is for な-adjectives; しけん is a noun, so it takes の."
-       }
+       },
+       "sentence_speech": "試験{しけん}の ために、まいばん 勉強{べんきょう}して います。"
       },
       {
        "kind": "choose",
@@ -13856,7 +14197,8 @@
        "why_wrong": {
         "はいれる": "Potential verbs are not volitional, so they take ように, not ために.",
         "はいって": "ために follows the dictionary form, not the てForm."
-       }
+       },
+       "sentence_speech": "大学{だいがく}に 入{はい}る ために、勉強{べんきょう}して います。"
       }
      ]
     },
@@ -13876,12 +14218,14 @@
       {
        "jp": "この はさみは かみを きるのに つかいます。",
        "jp_ruby": "この はさみは 紙{かみ}を 切{き}るのに 使{つか}います。",
-       "en": "I use these scissors to cut paper."
+       "en": "I use these scissors to cut paper.",
+       "jp_speech": "この はさみは 紙{かみ}を 切{き}るのに 使{つか}います。"
       },
       {
        "jp": "この かばんは りょこうに べんりです。",
        "jp_ruby": "この かばんは 旅行{りょこう}に べんりです。",
-       "en": "This bag is handy for traveling."
+       "en": "This bag is handy for traveling.",
+       "jp_speech": "この かばんは 旅行{りょこう}に べんりです。"
       }
      ],
      "practice": [
@@ -13894,7 +14238,8 @@
        "answer_ruby": "のに",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "What follows a dictionary-form verb to show use"
+       "hint": "What follows a dictionary-form verb to show use",
+       "sentence_speech": "この ナイフは パンを 切{き}るのに 使{つか}います。"
       },
       {
        "kind": "choose",
@@ -13915,7 +14260,8 @@
         "に",
         "を",
         "が"
-       ]
+       ],
+       "sentence_speech": "この ノートは 仕事{しごと}に 使{つか}って います。"
       },
       {
        "kind": "choose",
@@ -13940,7 +14286,8 @@
        "why_wrong": {
         "のを": "The box is what you use; the action is the purpose, so it takes のに.",
         "のが": "が cannot mark a purpose with つかいます; use のに."
-       }
+       },
+       "sentence_speech": "この はこは 写真{しゃしん}を 入{い}れるのに 使{つか}って います。"
       },
       {
        "kind": "choose",
@@ -13965,7 +14312,8 @@
        "why_wrong": {
         "の": "の cannot link a noun to べんりです; a noun of use takes に.",
         "を": "べんりです is an adjective and takes no を object."
-       }
+       },
+       "sentence_speech": "この 自転車{じてんしゃ}は 買{か}い物{もの}に べんりです。"
       }
      ]
     },
@@ -13985,12 +14333,14 @@
       {
        "jp": "この しごとに みっかも かかりました。",
        "jp_ruby": "この 仕事{しごと}に 三日{みっか}も かかりました。",
-       "en": "This job took as long as three days."
+       "en": "This job took as long as three days.",
+       "jp_speech": "この 仕事{しごと}に 三日{みっか}も かかりました。"
       },
       {
        "jp": "えきまで にじかんも かかりました。",
        "jp_ruby": "駅{えき}まで 二時間{にじかん}も かかりました。",
-       "en": "It took as long as two hours to get to the station."
+       "en": "It took as long as two hours to get to the station.",
+       "jp_speech": "駅{えき}まで 二時間{にじかん}も かかりました。"
       }
      ],
      "practice": [
@@ -14003,7 +14353,8 @@
        "answer_ruby": "も",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Particle that stresses a large amount"
+       "hint": "Particle that stresses a large amount",
+       "sentence_speech": "きのう ビールを 五本{ごほん}も 飲{の}みました。"
       },
       {
        "kind": "fill",
@@ -14014,7 +14365,8 @@
        "answer_ruby": "は",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Particle for a minimum estimate"
+       "hint": "Particle for a minimum estimate",
+       "sentence_speech": "この 本{ほん}を 読{よ}むのに 三日{みっか}は かかります。"
       },
       {
        "kind": "choose",
@@ -14039,7 +14391,8 @@
        "why_wrong": {
         "は": "は after an amount means 'at least', not surprise at a big amount.",
         "を": "An amount with しました takes no を; use も to stress it."
-       }
+       },
+       "sentence_speech": "この かばんは 五万円{ごまんえん}も しました。"
       },
       {
        "kind": "choose",
@@ -14064,7 +14417,8 @@
        "why_wrong": {
         "で": "で does not attach to an amount with かかります.",
         "も": "も means 'as long as', stressing a lot, not 'at least'."
-       }
+       },
+       "sentence_speech": "くうこうまで 一時間{いちじかん}は かかります。"
       }
      ]
     }
@@ -14094,7 +14448,8 @@
       {
        "jp": "この ケーキは おいしそうです。／あめが ふりそうです。",
        "jp_ruby": "この ケーキは おいしそうです。／雨{あめ}が ふりそうです。",
-       "en": "This cake looks delicious. It looks like it's going to rain."
+       "en": "This cake looks delicious. It looks like it's going to rain.",
+       "jp_speech": "この ケーキは おいしそうです。／雨{あめ}が ふりそうです。"
       },
       {
        "jp": "ミラーさんは うれしそうです。",
@@ -14112,7 +14467,8 @@
        "answer_ruby": "おち",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ます stem of おちます"
+       "hint": "ます stem of おちます",
+       "sentence_speech": "荷物{にもつ}が おちそうです。"
       },
       {
        "kind": "choose",
@@ -14133,7 +14489,8 @@
         "からそう",
         "からいそう",
         "からいだそう"
-       ]
+       ],
+       "sentence_speech": "この 料理{りょうり}は からそうです。"
       },
       {
        "kind": "choose",
@@ -14158,7 +14515,8 @@
        "why_wrong": {
         "しんせつなそう": "Do not add な before the 'looks like' そう.",
         "しんせつだそう": "だ + そう is hearsay, 'I hear he is kind', not 'looks kind'."
-       }
+       },
+       "sentence_speech": "あの 人{ひと}は 親切{しんせつ}そうです。"
       },
       {
        "kind": "choose",
@@ -14205,12 +14563,14 @@
       {
        "jp": "あめが ふって きました。／ちょっと コンビニへ いって きます。",
        "jp_ruby": "雨{あめ}が ふって きました。／ちょっと コンビニへ 行{い}って きます。",
-       "en": "It has started to rain. I'm just going to the convenience store; I'll be right back."
+       "en": "It has started to rain. I'm just going to the convenience store; I'll be right back.",
+       "jp_speech": "雨{あめ}が ふって きました。／ちょっと コンビニへ 行{い}って きます。"
       },
       {
        "jp": "ちょっと きってを かって きます。",
        "jp_ruby": "ちょっと 切手{きって}を 買{か}って きます。",
-       "en": "I'll just go buy some stamps and come back."
+       "en": "I'll just go buy some stamps and come back.",
+       "jp_speech": "ちょっと 切手{きって}を 買{か}って きます。"
       }
      ],
      "practice": [
@@ -14223,7 +14583,8 @@
        "answer_ruby": "買{か}って",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "てForm of かいます"
+       "hint": "てForm of かいます",
+       "sentence_speech": "ちょっと コーヒーを 買{か}って きます。"
       },
       {
        "kind": "choose",
@@ -14269,7 +14630,8 @@
        "why_wrong": {
         "かりる": "The dictionary form cannot link to きます; use the てForm.",
         "かり": "The ます stem cannot link to きます; use the てForm."
-       }
+       },
+       "sentence_speech": "図書館{としょかん}で 本{ほん}を 借{か}りて きます。"
       },
       {
        "kind": "choose",
@@ -14294,7 +14656,8 @@
        "why_wrong": {
         "なれる": "The dictionary form cannot link to きました; use the てForm.",
         "なれ": "The ます stem cannot link to きました; use the てForm."
-       }
+       },
+       "sentence_speech": "日本{にほん}の せいかつに なれて きました。"
       }
      ]
     }
@@ -14325,12 +14688,14 @@
       {
        "jp": "ゆうべ たべすぎました。",
        "jp_ruby": "ゆうべ 食{た}べすぎました。",
-       "en": "I ate too much last night."
+       "en": "I ate too much last night.",
+       "jp_speech": "ゆうべ 食{た}べすぎました。"
       },
       {
        "jp": "この くつは おおきすぎます。",
        "jp_ruby": "この くつは 大{おお}きすぎます。",
-       "en": "These shoes are too big."
+       "en": "These shoes are too big.",
+       "jp_speech": "この くつは 大{おお}きすぎます。"
       }
      ],
      "practice": [
@@ -14343,7 +14708,8 @@
        "answer_ruby": "飲{の}み",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ます stem of のみます"
+       "hint": "ます stem of のみます",
+       "sentence_speech": "おさけを 飲{の}みすぎて、頭{あたま}が いたいです。"
       },
       {
        "kind": "choose",
@@ -14364,7 +14730,8 @@
         "ふくざつ",
         "ふくざつな",
         "ふくざつに"
-       ]
+       ],
+       "sentence_speech": "この 問題{もんだい}は ふくざつすぎます。"
       },
       {
        "kind": "choose",
@@ -14414,7 +14781,8 @@
        "why_wrong": {
         "する": "The dictionary form cannot join すぎます; use the ます stem.",
         "して": "The てForm cannot join すぎます; use the ます stem."
-       }
+       },
+       "sentence_speech": "ゲームを しすぎて、目{め}が いたいです。"
       }
      ]
     },
@@ -14436,12 +14804,14 @@
       {
        "jp": "この じは よみやすいです。／この かんじは おぼえにくいです。",
        "jp_ruby": "この 字{じ}は 読{よ}みやすいです。／この 漢字{かんじ}は おぼえにくいです。",
-       "en": "These letters are easy to read. This kanji is hard to remember."
+       "en": "These letters are easy to read. This kanji is hard to remember.",
+       "jp_speech": "この 字{じ}は 読{よ}みやすいです。／この 漢字{かんじ}は おぼえにくいです。"
       },
       {
        "jp": "この まちは すみやすいです。",
        "jp_ruby": "この 町{まち}は 住{す}みやすいです。",
-       "en": "This town is easy to live in."
+       "en": "This town is easy to live in.",
+       "jp_speech": "この 町{まち}は 住{す}みやすいです。"
       }
      ],
      "practice": [
@@ -14454,7 +14824,8 @@
        "answer_ruby": "飲{の}み",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ます stem of のみます"
+       "hint": "ます stem of のみます",
+       "sentence_speech": "この 薬{くすり}は 大{おお}きくて、飲{の}みにくいです。"
       },
       {
        "kind": "choose",
@@ -14475,7 +14846,8 @@
         "書{か}き",
         "書{か}く",
         "書{か}いて"
-       ]
+       ],
+       "sentence_speech": "この ペンは 書{か}きやすいです。"
       },
       {
        "kind": "choose",
@@ -14500,7 +14872,8 @@
        "why_wrong": {
         "あるく": "The dictionary form cannot join にくい; use the ます stem.",
         "あるいて": "The てForm cannot join にくい; use the ます stem."
-       }
+       },
+       "sentence_speech": "この くつは 歩{ある}きにくいです。"
       },
       {
        "kind": "choose",
@@ -14525,7 +14898,8 @@
        "why_wrong": {
         "わかりにくい": "にくい means hard to understand, the opposite meaning.",
         "わかるやすい": "やすい joins the ます stem わかり, not the dictionary form."
-       }
+       },
+       "sentence_speech": "先生{せんせい}の せつめいは 分{わ}かりやすいです。"
       }
      ]
     },
@@ -14545,12 +14919,14 @@
       {
        "jp": "へやを きれいに しました。",
        "jp_ruby": "へやを きれいに しました。",
-       "en": "I cleaned up the room."
+       "en": "I cleaned up the room.",
+       "jp_speech": "部屋{へや}を きれいに しました。"
       },
       {
        "jp": "おとを ちいさく して ください。",
        "jp_ruby": "音{おと}を 小{ちい}さく して ください。",
-       "en": "Please turn the volume down."
+       "en": "Please turn the volume down.",
+       "jp_speech": "音{おと}を 小{ちい}さく して ください。"
       }
      ],
      "practice": [
@@ -14563,7 +14939,8 @@
        "answer_ruby": "大{おお}きく",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "い-adjective in its く form"
+       "hint": "い-adjective in its く form",
+       "sentence_speech": "テレビの 音{おと}を 大{おお}きく して ください。"
       },
       {
        "kind": "choose",
@@ -14634,7 +15011,8 @@
        "why_wrong": {
         "なりました": "なります is a change that just happens and cannot take へやを.",
         "ありました": "あります does not follow the く form to show a change."
-       }
+       },
+       "sentence_speech": "エアコンで 部屋{へや}を すずしく しました。"
       }
      ]
     },
@@ -14654,12 +15032,14 @@
       {
        "jp": "じを おおきく かきます。",
        "jp_ruby": "字{じ}を 大{おお}きく 書{か}きます。",
-       "en": "I write the letters large."
+       "en": "I write the letters large.",
+       "jp_speech": "字{じ}を 大{おお}きく 書{か}きます。"
       },
       {
        "jp": "しずかに あるいて ください。",
        "jp_ruby": "しずかに 歩{ある}いて ください。",
-       "en": "Please walk quietly."
+       "en": "Please walk quietly.",
+       "jp_speech": "しずかに 歩{ある}いて ください。"
       }
      ],
      "practice": [
@@ -14676,7 +15056,8 @@
        "accepted_ruby": [
         "ていねいに"
        ],
-       "hint": "な-adjective + に"
+       "hint": "な-adjective + に",
+       "sentence_speech": "字{じ}を きれいに 書{か}いて ください。"
       },
       {
        "kind": "choose",
@@ -14697,7 +15078,8 @@
         "早{はや}く",
         "早{はや}い",
         "早{はや}に"
-       ]
+       ],
+       "sentence_speech": "朝{あさ} 早{はや}く 起{お}きました。"
       },
       {
        "kind": "choose",
@@ -14782,7 +15164,8 @@
       {
        "jp": "かじの ばあいは、エレベーターを つかわないで ください。",
        "jp_ruby": "火事{かじ}の ばあいは、エレベーターを 使{つか}わないで ください。",
-       "en": "In case of fire, please don't use the elevator."
+       "en": "In case of fire, please don't use the elevator.",
+       "jp_speech": "火事{かじ}の ばあいは、エレベーターを 使{つか}わないで ください。"
       }
      ],
      "practice": [
@@ -14795,7 +15178,8 @@
        "answer_ruby": "ばあい",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Word meaning 'case'"
+       "hint": "Word meaning 'case'",
+       "sentence_speech": "かぜを ひいた ばあいは、休{やす}んで ください。"
       },
       {
        "kind": "choose",
@@ -14816,7 +15200,8 @@
         "まにあわない",
         "まにあわなくて",
         "まにあいません"
-       ]
+       ],
+       "sentence_speech": "バスに まにあわない ばあいは、タクシーで 来{き}て ください。"
       },
       {
        "kind": "choose",
@@ -14841,7 +15226,8 @@
        "why_wrong": {
         "な": "な is for な-adjectives; じしん is a noun, so it takes の.",
         "で": "で cannot link a noun to ばあい; use の."
-       }
+       },
+       "sentence_speech": "じしんの ばあいは、外{そと}へ 出{で}ないで ください。"
       },
       {
        "kind": "choose",
@@ -14866,7 +15252,8 @@
        "why_wrong": {
         "なくして": "The てForm cannot go before ばあい; use a plain form.",
         "なくします": "The polite ます form cannot go before ばあい; use a plain form."
-       }
+       },
+       "sentence_speech": "かぎを なくした ばあいは、うけつけに 行{い}って ください。"
       }
      ]
     },
@@ -14890,12 +15277,14 @@
       {
        "jp": "いっしょうけんめい べんきょうしたのに、おちて しまいました。",
        "jp_ruby": "いっしょうけんめい 勉強{べんきょう}したのに、おちて しまいました。",
-       "en": "Even though I studied very hard, I failed."
+       "en": "Even though I studied very hard, I failed.",
+       "jp_speech": "いっしょうけんめい 勉強{べんきょう}したのに、おちて しまいました。"
       },
       {
        "jp": "やくそくを したのに、かれは きませんでした。",
        "jp_ruby": "やくそくを したのに、かれは 来{き}ませんでした。",
-       "en": "Even though he promised, he didn't come."
+       "en": "Even though he promised, he didn't come.",
+       "jp_speech": "やくそくを したのに、彼{かれ}は 来{き}ませんでした。"
       }
      ],
      "practice": [
@@ -14908,7 +15297,8 @@
        "answer_ruby": "なのに",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Noun + な + paradox word"
+       "hint": "Noun + な + paradox word",
+       "sentence_speech": "日曜日{にちようび}なのに、会社{かいしゃ}へ 行{い}かなければ なりません。"
       },
       {
        "kind": "choose",
@@ -14929,7 +15319,8 @@
         "飲{の}んだ",
         "飲{の}み",
         "飲{の}んで"
-       ]
+       ],
+       "sentence_speech": "薬{くすり}を 飲{の}んだのに、まだ 熱{ねつ}が あります。"
       },
       {
        "kind": "choose",
@@ -14954,7 +15345,8 @@
        "why_wrong": {
         "ので": "ので means 'because', and cold is no reason to skip a coat.",
         "ために": "ために gives a purpose or cause. It cannot show an unexpected result."
-       }
+       },
+       "sentence_speech": "さむいのに、彼{かれ}は コートを 着{き}ないで 出{で}かけました。"
       },
       {
        "kind": "choose",
@@ -14979,7 +15371,8 @@
        "why_wrong": {
         "しめて": "The てForm cannot go before のに; use a plain form.",
         "しめ": "The ます stem cannot go before のに; use a plain form."
-       }
+       },
+       "sentence_speech": "まどを しめたのに、部屋{へや}が さむいです。"
       }
      ]
     }
@@ -15008,12 +15401,14 @@
       {
        "jp": "いま でかける ところです。／いま しょくじを して いる ところです。／いま かえった ところです。",
        "jp_ruby": "今{いま} 出{で}かける ところです。／今{いま} 食事{しょくじ}を して いる ところです。／今{いま} 帰{かえ}った ところです。",
-       "en": "I'm just about to go out. I'm in the middle of eating now. I just got home."
+       "en": "I'm just about to go out. I'm in the middle of eating now. I just got home.",
+       "jp_speech": "今{いま} 出{で}かける ところです。／今{いま} 食事{しょくじ}を して いる ところです。／今{いま} 帰{かえ}った ところです。"
       },
       {
        "jp": "これから ばんごはんを たべる ところです。",
        "jp_ruby": "これから ばんごはんを 食{た}べる ところです。",
-       "en": "I'm just about to eat dinner."
+       "en": "I'm just about to eat dinner.",
+       "jp_speech": "これから ばんごはんを 食{た}べる ところです。"
       }
      ],
      "practice": [
@@ -15026,7 +15421,8 @@
        "answer_ruby": "書{か}いて いる",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "ている form of かきます"
+       "hint": "ている form of かきます",
+       "sentence_speech": "今{いま} レポートを 書{か}いて いる ところです。"
       },
       {
        "kind": "choose",
@@ -15047,7 +15443,8 @@
         "着{つ}いた",
         "着{つ}く",
         "着{つ}いて"
-       ]
+       ],
+       "sentence_speech": "たった今{いま} 駅{えき}に 着{つ}いた ところです。"
       },
       {
        "kind": "choose",
@@ -15072,7 +15469,8 @@
        "why_wrong": {
         "はじまった": "た form + ところ means it just started, which clashes with これから.",
         "はじまって": "The てForm alone cannot go before ところ."
-       }
+       },
+       "sentence_speech": "これから かいぎが 始{はじ}まる ところです。"
       },
       {
        "kind": "choose",
@@ -15097,7 +15495,8 @@
        "why_wrong": {
         "はいる": "Dictionary form + ところ means about to get in, not in the middle.",
         "はいって": "The てForm alone cannot go before ところ; it needs いる."
-       }
+       },
+       "sentence_speech": "今{いま} おふろに 入{はい}って いる ところです。"
       }
      ]
     },
@@ -15120,12 +15519,14 @@
       {
        "jp": "さっき たべたばかりです。",
        "jp_ruby": "さっき 食{た}べたばかりです。",
-       "en": "I just ate a little while ago."
+       "en": "I just ate a little while ago.",
+       "jp_speech": "さっき 食{た}べたばかりです。"
       },
       {
        "jp": "せんげつ にほんへ きたばかりです。",
        "jp_ruby": "先月{せんげつ} 日本{にほん}へ 来{き}たばかりです。",
-       "en": "I only came to Japan last month."
+       "en": "I only came to Japan last month.",
+       "jp_speech": "先月{せんげつ} 日本{にほん}へ 来{き}たばかりです。"
       }
      ],
      "practice": [
@@ -15138,7 +15539,8 @@
        "answer_ruby": "ばかり",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Word meaning 'just did' after た Form"
+       "hint": "Word meaning 'just did' after た Form",
+       "sentence_speech": "この パソコンは 買{か}ったばかりなのに、もう こわれました。"
       },
       {
        "kind": "choose",
@@ -15159,7 +15561,8 @@
         "始{はじ}めた",
         "始{はじ}める",
         "始{はじ}めて"
-       ]
+       ],
+       "sentence_speech": "日本語{にほんご}の 勉強{べんきょう}を 始{はじ}めたばかりです。"
       },
       {
        "kind": "choose",
@@ -15184,7 +15587,8 @@
        "why_wrong": {
         "はいる": "ばかり in this meaning needs the た form, not the dictionary form.",
         "はいって": "The てForm cannot go before ばかり here; use the た form."
-       }
+       },
+       "sentence_speech": "会社{かいしゃ}に 入{はい}ったばかりなので、仕事{しごと}が よく 分{わ}かりません。"
       },
       {
        "kind": "choose",
@@ -15209,7 +15613,8 @@
        "why_wrong": {
         "ところ": "た form + ところ is only for the moment right after, not last month.",
         "ながら": "ながら means 'while' and joins the ます stem, not the た form."
-       }
+       },
+       "sentence_speech": "先月{せんげつ} けっこんしたばかりです。"
       }
      ]
     },
@@ -15233,12 +15638,14 @@
       {
        "jp": "たなかさんは くる はずです。",
        "jp_ruby": "田中{たなか}さんは 来{く}る はずです。",
-       "en": "Mr. Tanaka should be coming."
+       "en": "Mr. Tanaka should be coming.",
+       "jp_speech": "田中{たなか}さんは 来{く}る はずです。"
       },
       {
        "jp": "かいぎは さんじに おわる はずです。",
        "jp_ruby": "かいぎは 三時{さんじ}に 終{お}わる はずです。",
-       "en": "The meeting should end at three."
+       "en": "The meeting should end at three.",
+       "jp_speech": "かいぎは 三時{さんじ}に 終{お}わる はずです。"
       }
      ],
      "practice": [
@@ -15255,7 +15662,8 @@
        "accepted_ruby": [
         "とどく"
        ],
-       "hint": "Dictionary form of つきます"
+       "hint": "Dictionary form of つきます",
+       "sentence_speech": "きのう 出{だ}したから、手紙{てがみ}は 明日{あした} 着{つ}く はずです。"
       },
       {
        "kind": "choose",
@@ -15276,7 +15684,8 @@
         "休{やす}みの",
         "休{やす}みな",
         "休{やす}みだ"
-       ]
+       ],
+       "sentence_speech": "今日{きょう}は 日曜日{にちようび}だから、銀行{ぎんこう}は 休{やす}みの はずです。"
       },
       {
        "kind": "choose",
@@ -15301,7 +15710,8 @@
        "why_wrong": {
         "つもり": "つもり is a plan you choose; できる is an ability, not a plan.",
         "ところ": "ところ marks the stage of an action; できる has no such stage."
-       }
+       },
+       "sentence_speech": "田中{たなか}さんは 英語{えいご}の 先生{せんせい}だから、英語{えいご}が できるはずです。"
       },
       {
        "kind": "choose",
@@ -15326,7 +15736,8 @@
        "why_wrong": {
         "しずかの": "の is for nouns; しずか is a な-adjective, so it takes な.",
         "しずかだ": "だ cannot go before はず; a な-adjective takes な."
-       }
+       },
+       "sentence_speech": "この こうえんは 夜{よる} しずかな はずです。"
       }
      ]
     }
@@ -15356,12 +15767,14 @@
       {
        "jp": "てんきよほうに よると、あした ゆきが ふるそうです。",
        "jp_ruby": "てんきよほうに よると、明日{あした} ゆきが ふるそうです。",
-       "en": "According to the weather forecast, it will snow tomorrow."
+       "en": "According to the weather forecast, it will snow tomorrow.",
+       "jp_speech": "てんきよほうに よると、明日{あした} ゆきが ふるそうです。"
       },
       {
        "jp": "ミラーさんは らいげつ けっこんするそうです。",
        "jp_ruby": "ミラーさんは 来月{らいげつ} けっこんするそうです。",
-       "en": "I hear Mr. Miller is getting married next month."
+       "en": "I hear Mr. Miller is getting married next month.",
+       "jp_speech": "ミラーさんは 来月{らいげつ} けっこんするそうです。"
       }
      ],
      "practice": [
@@ -15395,7 +15808,8 @@
         "雨{あめ}だ",
         "雨{あめ}",
         "雨{あめ}な"
-       ]
+       ],
+       "sentence_speech": "てんきよほうに よると、明日{あした}は 雨{あめ}だそうです。"
       },
       {
        "kind": "choose",
@@ -15420,7 +15834,8 @@
        "why_wrong": {
         "たか": "たかそう means 'looks expensive', not something you heard.",
         "たかいだ": "い-adjectives never take だ before hearsay そうです."
-       }
+       },
+       "sentence_speech": "ともだちの 話{はなし}に よると、あの 店{みせ}は 高{たか}いそうです。"
       },
       {
        "kind": "choose",
@@ -15445,7 +15860,8 @@
        "why_wrong": {
         "しずかな": "な cannot go before hearsay そうです; use だ.",
         "しずか": "しずかそう means 'looks quiet', not something you heard."
-       }
+       },
+       "sentence_speech": "田中{たなか}さんに よると、あの こうえんは しずかだそうです。"
       }
      ]
     },
@@ -15474,7 +15890,8 @@
       {
        "jp": "ひとが おおぜい あつまって いますね。じこの ようです。",
        "jp_ruby": "人{ひと}が おおぜい 集{あつ}まって いますね。じこの ようです。",
-       "en": "A lot of people have gathered. It seems there was an accident."
+       "en": "A lot of people have gathered. It seems there was an accident.",
+       "jp_speech": "人{ひと}が おおぜい 集{あつ}まって いますね。じこの ようです。"
       }
      ],
      "practice": [
@@ -15487,7 +15904,8 @@
        "answer_ruby": "ひいた",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Plain past of ひきます"
+       "hint": "Plain past of ひきます",
+       "sentence_speech": "せきも 熱{ねつ}も あります。かぜを ひいたようです。"
       },
       {
        "kind": "choose",
@@ -15508,7 +15926,8 @@
         "るすの",
         "るすな",
         "るすだ"
-       ]
+       ],
+       "sentence_speech": "部屋{へや}が くらいですね。田中{たなか}さんは るすのようです。"
       },
       {
        "kind": "choose",
@@ -15533,7 +15952,8 @@
        "why_wrong": {
         "きて": "The てForm cannot go before ようです; use a plain form.",
         "き": "The ます stem cannot go before ようです; use a plain form."
-       }
+       },
+       "sentence_speech": "げんかんに くつが あります。だれか 来{き}たようです。"
       },
       {
        "kind": "choose",
@@ -15558,7 +15978,8 @@
        "why_wrong": {
         "すきの": "の is for nouns; すき is a な-adjective, so it takes な.",
         "すきだ": "だ cannot go before ようです; a な-adjective takes な."
-       }
+       },
+       "sentence_speech": "彼{かれ}は いつも ゲームを して いますね。ゲームが すきなようです。"
       }
      ]
     }
@@ -15587,12 +16008,14 @@
       {
        "jp": "いかせる／たべさせる／させる／こさせる",
        "jp_ruby": "行{い}かせる／食{た}べさせる／させる／来{こ}させる",
-       "en": "to make go, to make eat, to make do, to make come"
+       "en": "to make go, to make eat, to make do, to make come",
+       "jp_speech": "行{い}かせる／食{た}べさせる／させる／来{こ}させる"
       },
       {
        "jp": "むすめに パンを かわせました。",
        "jp_ruby": "むすめに パンを 買{か}わせました。",
-       "en": "I had my daughter buy bread."
+       "en": "I had my daughter buy bread.",
+       "jp_speech": "娘{むすめ}に パンを 買{か}わせました。"
       }
      ],
      "practice": [
@@ -15605,7 +16028,8 @@
        "answer_ruby": "待{ま}たせて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Causative of まちます, in てForm"
+       "hint": "Causative of まちます, in てForm",
+       "sentence_speech": "ともだちを 長{なが}く 待{ま}たせて しまいました。"
       },
       {
        "kind": "choose",
@@ -15626,7 +16050,8 @@
         "書{か}かせました",
         "書{か}きさせました",
         "書{か}くさせました"
-       ]
+       ],
+       "sentence_speech": "先生{せんせい}は 学生{がくせい}に 作文{さくぶん}を 書{か}かせました。"
       },
       {
        "kind": "choose",
@@ -15651,7 +16076,8 @@
        "why_wrong": {
         "たべられました": "られる is the passive, 'was eaten', not 'made someone eat'.",
         "たべせました": "Group 2 verbs need させる, not just せる."
-       }
+       },
+       "sentence_speech": "母{はは}は こどもに 野菜{やさい}を 食{た}べさせました。"
       },
       {
        "kind": "choose",
@@ -15676,7 +16102,8 @@
        "why_wrong": {
         "きさせました": "くる changes to こ, not き, in the causative.",
         "こせました": "The causative of くる needs させる: こさせる."
-       }
+       },
+       "sentence_speech": "ぶちょうは 朝{あさ} 早{はや}く 私{わたし}を 会社{かいしゃ}に 来{こ}させました。"
       }
      ]
     },
@@ -15698,7 +16125,8 @@
       {
        "jp": "せんせいは がくせいを たたせました。",
        "jp_ruby": "先生{せんせい}は 学生{がくせい}を 立{た}たせました。",
-       "en": "The teacher made the student stand up."
+       "en": "The teacher made the student stand up.",
+       "jp_speech": "先生{せんせい}は 学生{がくせい}を 立{た}たせました。"
       },
       {
        "jp": "こどもを こうえんで あそばせます。",
@@ -15737,7 +16165,8 @@
         "わらわせました",
         "わらいさせました",
         "わらわれました"
-       ]
+       ],
+       "sentence_speech": "面白{おもしろ}い 話{はなし}で みんなを わらわせました。"
       },
       {
        "kind": "choose",
@@ -15787,7 +16216,8 @@
        "why_wrong": {
         "なかれて": "なかれる is the passive, which does not fit いもうとを here.",
         "なきさせて": "Group 1 verbs use the あ row + せる, not ます stem + させる."
-       }
+       },
+       "sentence_speech": "妹{いもうと}を なかせて しまいました。"
       }
      ]
     },
@@ -15809,12 +16239,14 @@
       {
        "jp": "ははは わたしに へやを そうじさせました。",
        "jp_ruby": "母{はは}は 私{わたし}に へやを そうじさせました。",
-       "en": "My mother made me clean my room."
+       "en": "My mother made me clean my room.",
+       "jp_speech": "母{はは}は 私{わたし}に 部屋{へや}を そうじさせました。"
       },
       {
        "jp": "こどもに すきな ほんを よませます。",
        "jp_ruby": "こどもに すきな 本{ほん}を 読{よ}ませます。",
-       "en": "I let my children read books they like."
+       "en": "I let my children read books they like.",
+       "jp_speech": "こどもに すきな 本{ほん}を 読{よ}ませます。"
       }
      ],
      "practice": [
@@ -15827,7 +16259,8 @@
        "answer_ruby": "に",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Particle for the person when there is already a を object"
+       "hint": "Particle for the person when there is already a を object",
+       "sentence_speech": "ぶちょうは 私{わたし}に しりょうを コピーさせました。"
       },
       {
        "kind": "choose",
@@ -15848,7 +16281,8 @@
         "おぼえさせました",
         "おぼえせました",
         "おぼえさせりました"
-       ]
+       ],
+       "sentence_speech": "先生{せんせい}は 学生{がくせい}に 漢字{かんじ}を おぼえさせました。"
       },
       {
        "kind": "choose",
@@ -15873,7 +16307,8 @@
        "why_wrong": {
         "を": "かばん already has を; two を in one causative sentence is wrong.",
         "で": "で marks a place or means, not the person you make act."
-       }
+       },
+       "sentence_speech": "こどもに かばんを 持{も}たせました。"
       },
       {
        "kind": "choose",
@@ -15898,7 +16333,8 @@
        "why_wrong": {
         "ならいさせました": "Group 1 verbs use the あ row + せる, not ます stem + させる.",
         "ならさせました": "う changes to わ before せる: ならわせる."
-       }
+       },
+       "sentence_speech": "母{はは}は 私{わたし}に ピアノを 習{なら}わせました。"
       }
      ]
     },
@@ -15921,12 +16357,14 @@
       {
        "jp": "すこし やすませて いただけませんか。",
        "jp_ruby": "少{すこ}し 休{やす}ませて いただけませんか。",
-       "en": "Could you let me rest a little?"
+       "en": "Could you let me rest a little?",
+       "jp_speech": "少{すこ}し 休{やす}ませて いただけませんか。"
       },
       {
        "jp": "この でんわを つかわせて いただけませんか。",
        "jp_ruby": "この 電話{でんわ}を 使{つか}わせて いただけませんか。",
-       "en": "Could you let me use this phone?"
+       "en": "Could you let me use this phone?",
+       "jp_speech": "この 電話{でんわ}を 使{つか}わせて いただけませんか。"
       }
      ],
      "practice": [
@@ -15939,7 +16377,8 @@
        "answer_ruby": "帰{かえ}らせて",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Causative てForm of かえります"
+       "hint": "Causative てForm of かえります",
+       "sentence_speech": "今日{きょう}は 早{はや}く 帰{かえ}らせて いただけませんか。"
       },
       {
        "kind": "choose",
@@ -15960,7 +16399,8 @@
         "させて",
         "させって",
         "されせて"
-       ]
+       ],
+       "sentence_speech": "その 仕事{しごと}を 私{わたし}に させて いただけませんか。"
       },
       {
        "kind": "choose",
@@ -15985,7 +16425,8 @@
        "why_wrong": {
         "とって": "とって いただけませんか asks the listener to take the photo.",
         "とられて": "とられる is the passive, not 'let me take'."
-       }
+       },
+       "sentence_speech": "ここで 写真{しゃしん}を とらせて いただけませんか。"
       },
       {
        "kind": "choose",
@@ -16010,7 +16451,8 @@
        "why_wrong": {
         "かんがえて": "かんがえて いただけませんか asks the listener to think.",
         "かんがえせて": "Group 2 verbs need させる, not just せる."
-       }
+       },
+       "sentence_speech": "少{すこ}し 考{かんが}えさせて いただけませんか。"
       }
      ]
     }
@@ -16037,12 +16479,14 @@
       {
        "jp": "しゃちょうは もう かえられました。",
        "jp_ruby": "社長{しゃちょう}は もう 帰{かえ}られました。",
-       "en": "The company president has already gone home."
+       "en": "The company president has already gone home.",
+       "jp_speech": "社長{しゃちょう}は もう 帰{かえ}られました。"
       },
       {
        "jp": "ぶちょうは あした おおさかへ いかれます。",
        "jp_ruby": "ぶちょうは 明日{あした} おおさかへ 行{い}かれます。",
-       "en": "The department manager will go to Osaka tomorrow."
+       "en": "The department manager will go to Osaka tomorrow.",
+       "jp_speech": "ぶちょうは 明日{あした} おおさかへ 行{い}かれます。"
       }
      ],
      "practice": [
@@ -16055,7 +16499,8 @@
        "answer_ruby": "読{よ}まれます",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Respectful passive form of よみます"
+       "hint": "Respectful passive form of よみます",
+       "sentence_speech": "先生{せんせい}は 毎朝{まいあさ} 新聞{しんぶん}を 読{よ}まれますか。"
       },
       {
        "kind": "choose",
@@ -16076,7 +16521,8 @@
         "出{で}かけられました",
         "出{で}かけられせました",
         "出{で}かけされました"
-       ]
+       ],
+       "sentence_speech": "社長{しゃちょう}は さっき 出{で}かけられました。"
       },
       {
        "kind": "choose",
@@ -16101,7 +16547,8 @@
        "why_wrong": {
         "きられます": "くる changes to こ, not き: こられます.",
         "まいります": "まいります is humble, for your own coming, never the teacher's."
-       }
+       },
+       "sentence_speech": "先生{せんせい}は 何時{なんじ}に 来{こ}られますか。"
       },
       {
        "kind": "choose",
@@ -16126,7 +16573,8 @@
        "why_wrong": {
         "させます": "させる is causative, 'make someone go', not respect.",
         "いたします": "いたします is humble, for your own actions, not the president's."
-       }
+       },
+       "sentence_speech": "社長{しゃちょう}は 来週{らいしゅう} アメリカへ しゅっちょうされます。"
       }
      ]
     },
@@ -16148,12 +16596,14 @@
       {
        "jp": "しゃちょうは もう おかえりに なりました。",
        "jp_ruby": "社長{しゃちょう}は もう お帰{かえ}りに なりました。",
-       "en": "The company president has already gone home."
+       "en": "The company president has already gone home.",
+       "jp_speech": "社長{しゃちょう}は もう お帰{かえ}りに なりました。"
       },
       {
        "jp": "ぶちょうは もう この しりょうを およみに なりましたか。",
        "jp_ruby": "ぶちょうは もう この しりょうを お読{よ}みに なりましたか。",
-       "en": "Has the manager already read these documents?"
+       "en": "Has the manager already read these documents?",
+       "jp_speech": "ぶちょうは もう この しりょうを お読{よ}みに なりましたか。"
       }
      ],
      "practice": [
@@ -16166,7 +16616,8 @@
        "answer_ruby": "お出{で}かけに",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "お + ます stem of でかけます + に"
+       "hint": "お + ます stem of でかけます + に",
+       "sentence_speech": "社長{しゃちょう}は もう お出{で}かけに なりましたか。"
       },
       {
        "kind": "choose",
@@ -16187,7 +16638,8 @@
         "お買{か}いに",
         "お買{か}うに",
         "買{か}いに"
-       ]
+       ],
+       "sentence_speech": "先生{せんせい}は どの 本{ほん}を お買{か}いに なりましたか。"
       },
       {
        "kind": "choose",
@@ -16212,7 +16664,8 @@
        "why_wrong": {
         "おかきしました": "お + stem + します is humble, for your own actions only.",
         "おかきに しました": "The respectful pattern ends in なります, not します."
-       }
+       },
+       "sentence_speech": "先生{せんせい}が この 本{ほん}を お書{か}きに なりましたか。"
       },
       {
        "kind": "choose",
@@ -16237,7 +16690,8 @@
        "why_wrong": {
         "おやすむに": "Use the ます stem やすみ, not the dictionary form やすむ.",
         "おやすみで": "The pattern needs に before なります, not で."
-       }
+       },
+       "sentence_speech": "社長{しゃちょう}は もう お休{やす}みに なりました。"
       }
      ]
     },
@@ -16257,12 +16711,14 @@
       {
        "jp": "せんせいは もう めしあがりましたか。",
        "jp_ruby": "先生{せんせい}は もう めしあがりましたか。",
-       "en": "Have you already eaten, sensei?"
+       "en": "Have you already eaten, sensei?",
+       "jp_speech": "先生{せんせい}は もう めしあがりましたか。"
       },
       {
        "jp": "しゃちょうは いま かいぎしつに いらっしゃいます。",
        "jp_ruby": "社長{しゃちょう}は 今{いま} かいぎしつに いらっしゃいます。",
-       "en": "The company president is in the meeting room now."
+       "en": "The company president is in the meeting room now.",
+       "jp_speech": "社長{しゃちょう}は 今{いま} 会議室{かいぎしつ}に いらっしゃいます。"
       }
      ],
      "practice": [
@@ -16285,7 +16741,8 @@
         "見{み}えます",
         "お見{み}えに なります"
        ],
-       "hint": "Special respectful verb for きます"
+       "hint": "Special respectful verb for きます",
+       "sentence_speech": "先生{せんせい}、明日{あした} パーティーに いらっしゃいますか。"
       },
       {
        "kind": "choose",
@@ -16331,7 +16788,8 @@
        "why_wrong": {
         "いただきます": "いただきます is humble, for your own eating, not the teacher's.",
         "おのみします": "お + stem + します is humble, never for the listener's actions."
-       }
+       },
+       "sentence_speech": "先生{せんせい}、何{なに}を めしあがりますか。"
       },
       {
        "kind": "choose",
@@ -16356,7 +16814,8 @@
        "why_wrong": {
         "おります": "おります is humble, for yourself or your group, not the president.",
         "まいります": "まいります is humble 'go or come', not 'be', and only for yourself."
-       }
+       },
+       "sentence_speech": "社長{しゃちょう}は 今{いま} どちらに いらっしゃいますか。"
       }
      ]
     },
@@ -16384,7 +16843,8 @@
       {
        "jp": "こちらで おまちください。",
        "jp_ruby": "こちらで お待{ま}ちください。",
-       "en": "Please wait here."
+       "en": "Please wait here.",
+       "jp_speech": "こちらで お待{ま}ちください。"
       }
      ],
      "practice": [
@@ -16397,7 +16857,8 @@
        "answer_ruby": "お書{か}き",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "お + ます stem of かきます"
+       "hint": "お + ます stem of かきます",
+       "sentence_speech": "ここに 名前{なまえ}を お書{か}きください。"
       },
       {
        "kind": "choose",
@@ -16443,7 +16904,8 @@
        "why_wrong": {
         "おはいって": "お joins the ます stem はいり, not the てForm.",
         "はいり": "Without お, the ます stem cannot go before ください."
-       }
+       },
+       "sentence_speech": "どうぞ 中{なか}へ お入{はい}りください。"
       },
       {
        "kind": "choose",
@@ -16468,7 +16930,8 @@
        "why_wrong": {
         "おつかいします": "お + stem + します is humble: 'I will use it', not a request.",
         "つかいください": "The ます stem needs お in front before ください."
-       }
+       },
+       "sentence_speech": "どうぞ この ペンを お使{つか}いください。"
       }
      ]
     }
@@ -16497,12 +16960,14 @@
       {
        "jp": "にもつを おもちします。",
        "jp_ruby": "にもつを お持{も}ちします。",
-       "en": "I'll carry your bags for you."
+       "en": "I'll carry your bags for you.",
+       "jp_speech": "荷物{にもつ}を お持{も}ちします。"
       },
       {
        "jp": "しりょうを おおくりします。",
        "jp_ruby": "しりょうを お送{おく}りします。",
-       "en": "I will send you the materials."
+       "en": "I will send you the materials.",
+       "jp_speech": "しりょうを お送{おく}りします。"
       }
      ],
      "practice": [
@@ -16515,7 +16980,8 @@
        "answer_ruby": "お貸{か}し",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "お + ます stem of かします"
+       "hint": "お + ます stem of かします",
+       "sentence_speech": "かさを お貸{か}ししましょうか。"
       },
       {
        "kind": "choose",
@@ -16536,7 +17002,8 @@
         "ごあんない",
         "おあんない",
         "あんないに"
-       ]
+       ],
+       "sentence_speech": "私{わたし}が 工場{こうじょう}を ごあんないします。"
       },
       {
        "kind": "choose",
@@ -16561,7 +17028,8 @@
        "why_wrong": {
         "ごてつだい": "ご is for する-verb nouns like あんない; てつだう takes お.",
         "おてつだって": "お joins the ます stem てつだい, not the てForm."
-       }
+       },
+       "sentence_speech": "私{わたし}が おてつだいしましょうか。"
       },
       {
        "kind": "choose",
@@ -16586,7 +17054,8 @@
        "why_wrong": {
         "ごせつめいに なります": "に なります is respectful, for others' actions, never your own.",
         "ごせつめいください": "ください asks someone else to explain, not you."
-       }
+       },
+       "sentence_speech": "この きかいの 使{つか}い方{かた}は 私{わたし}が ごせつめいします。"
       }
      ]
     },
@@ -16606,12 +17075,14 @@
       {
        "jp": "わたしは たなかと もうします。",
        "jp_ruby": "私{わたし}は 田中{たなか}と もうします。",
-       "en": "My name is Tanaka."
+       "en": "My name is Tanaka.",
+       "jp_speech": "私{わたし}は 田中{たなか}と もうします。"
       },
       {
        "jp": "あした そちらへ まいります。",
        "jp_ruby": "明日{あした} そちらへ まいります。",
-       "en": "I will come to your office tomorrow."
+       "en": "I will come to your office tomorrow.",
+       "jp_speech": "明日{あした} そちらへ まいります。"
       }
      ],
      "practice": [
@@ -16624,7 +17095,8 @@
        "answer_ruby": "おります",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Special humble verb for います"
+       "hint": "Special humble verb for います",
+       "sentence_speech": "午前中{ごぜんちゅう}は じむしょに おります。"
       },
       {
        "kind": "choose",
@@ -16645,7 +17117,8 @@
         "いただきました",
         "めしあがりました",
         "お食{た}べしました"
-       ]
+       ],
+       "sentence_speech": "きのう 先生{せんせい}の おたくで ばんごはんを いただきました。"
       },
       {
        "kind": "choose",
@@ -16670,7 +17143,8 @@
        "why_wrong": {
         "いらっしゃいます": "いらっしゃいます is respectful, for others, never for yourself.",
         "おいきします": "いきます has no お + stem + します form; use まいります."
-       }
+       },
+       "sentence_speech": "私{わたし}は 来週{らいしゅう} アメリカへ まいります。"
       },
       {
        "kind": "choose",
@@ -16695,7 +17169,8 @@
        "why_wrong": {
         "ございます": "ございます is for things, not people.",
         "いらっしゃいます": "Do not use respectful verbs for your own family to outsiders."
-       }
+       },
+       "sentence_speech": "父{ちち}は 今{いま} うちに おります。"
       }
      ]
     },
@@ -16733,7 +17208,8 @@
        "answer_ruby": "ございます",
        "accepted": [],
        "accepted_ruby": [],
-       "hint": "Very polite form of あります"
+       "hint": "Very polite form of あります",
+       "sentence_speech": "はい、赤{あか}い かさも ございます。"
       },
       {
        "kind": "choose",
@@ -16754,7 +17230,8 @@
         "でございます",
         "でいらっしゃいます",
         "でおります"
-       ]
+       ],
+       "sentence_speech": "こちらは 小{ちい}さい サイズでございます。"
       },
       {
        "kind": "choose",
@@ -16804,7 +17281,8 @@
        "why_wrong": {
         "にございます": "に ございます means 'is located at'; for 'is', use でございます.",
         "でいらっしゃいます": "でいらっしゃいます shows respect for a person, not a price."
-       }
+       },
+       "sentence_speech": "こちらは 五千円{ごせんえん}でございます。"
       }
      ]
     }

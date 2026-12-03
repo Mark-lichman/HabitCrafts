@@ -253,6 +253,10 @@ const String kSpokenCloseVerdict = 'Close. No credit this time.';
 const String kSpokenUnscoredLine =
     'This could not be scored, so it does not count.';
 
+/// The button that plays a say card's recording back (plan 2026-11-30, Task 9, Learning
+/// rule 6). It shows once the card is answered and the check kept a recording.
+const String kPlayRecordingLabel = 'Hear my recording';
+
 /// The line an answered probe leaves behind.
 String _verdictText(Grade g) => switch (g) {
       Grade.clear => 'Clear.',
@@ -1189,10 +1193,13 @@ String sayCardInstruction(ItemDef item, ProbeDef probe) => switch (item.kind) {
 /// number and counter. The learner says the answer, and [PronunciationService] scores it by
 /// sound against the probe's hiragana (PIN-2). The grade comes from [gradeSpokenAnswer]:
 /// correct is clear, close is hinted and marked `spokenClose` (PIN-10), wrong is wrong, and an
-/// unverified check is unscored at once, with no Got it or Missed it (D10). Skip is unscored.
-/// The answer shows only after a scored answer, so an unscored card that comes back later in
-/// the section still hides it. The draft is never on the Say-it track: the host writes the
-/// session's source.
+/// unverified check is unscored at once, with no Got it or Missed it (D10): a failed Azure
+/// call, a failed sign-in or silence earns nothing and is never a miss, and the Review
+/// session asks the item again in another format the same day (plan 2026-11-30, Task 9).
+/// Skip is unscored. The answer shows only after a scored answer, so an unscored card that
+/// comes back later in the section still hides it. Once answered, a check that kept a
+/// recording offers [kPlayRecordingLabel], so the learner hears themselves (Learning rule 6).
+/// The draft is never on the Say-it track: the host writes the session's source.
 ///
 /// Where the browser cannot record (plan 2026-11-19, Task 9, PIN-6) the card shows the
 /// type-it form instead, and its answer goes on [sayCardTypedProbe], never on the say card.
@@ -1245,6 +1252,9 @@ class _SayCardProbeState extends State<SayCardProbe>
   Grade? _grade;
   bool _spokenClose = false;
   bool _notScored = false;
+
+  /// The check kept a recording the learner can play back (Learning rule 6).
+  bool _recorded = false;
 
   // The type-it form, where the browser cannot record.
   final TextEditingController _typed = TextEditingController();
@@ -1354,6 +1364,7 @@ class _SayCardProbeState extends State<SayCardProbe>
       setState(() => _checking = false);
       final g = gradeSpokenAnswer(r.verdict);
       _notScored = g.grade == Grade.unscored;
+      _recorded = widget.pronunciation.lastRecording != null;
       _report(g.grade, spokenClose: g.spokenClose);
     } catch (e, s) {
       // As the word card: the failure goes the recorder's way (S4), and no draft is written.
@@ -1404,6 +1415,9 @@ class _SayCardProbeState extends State<SayCardProbe>
       if (_notScored) _quiet(t, kSpokenUnscoredLine),
       if (scored) _answerLine(t, widget.probe.answer),
       if (g != null) _verdict(t, g, spokenClose: _spokenClose),
+      if (g != null && _recorded)
+        _quietButton(t, kPlayRecordingLabel,
+            () => unawaited(widget.pronunciation.playRecording())),
     ]);
   }
 

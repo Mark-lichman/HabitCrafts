@@ -16,13 +16,24 @@
 //
 // 🚨 SECOND PROBLEM, handled in `judge()`: Android ASR returns kanji (貼ります) while the expected
 // answer is hiragana (はります). There is no reading dictionary bundled, so the caller passes the
-// answer's own kanji spellings as `kanjiForms`: EDICT2 spellings for a vocabulary word, and the
-// sentence's kanji version (its `_ruby` twin with the readings dropped) in the grammar speaking
-// drill. A transcript that equals one of them is correct, and one that overlaps it is close.
+// answer's own kanji spellings as `kanjiForms`: EDICT2 spellings for a vocabulary word, and a
+// sentence's speech-only kanji form (plan 2026-11-30, Task 9). The `_ruby` twin keeps to the
+// N5/N4 kanji list, so 頭が痛いんです never matched あたまが いたいんです (#88). Extraction drafts
+// the speech-only form with any kanji, its reading checked against the hiragana
+// (pipeline/jp/publish.py), and the lesson file carries it (`GrammarExample.speechForms`).
+// A form may keep its `{reading}` brackets: judge() drops them. A transcript that equals one
+// of the forms is correct, and one that overlaps it is close.
 // A kanji transcript that matches no kanji form still CANNOT be compared to the hiragana. Rather
 // than call that wrong -- which would punish a correct answer -- `judge()` returns `unverified`
 // and the UI shows what was heard so the learner decides. Being unable to check is not the same
 // as being wrong, and conflating them teaches nothing.
+//
+// 🚨 A LISTEN ENDS AFTER A SILENCE THAT FOLLOWS SPEECH, NEVER BEFORE SPEECH (#88). The
+// plugin's own pause rule started its clock when the microphone opened, so a learner who
+// paused before speaking was cut off. [listenOnce] owns the rule instead: the recognizer's
+// partial results are the speech signal, [SpeechService.silenceAfterSpeech] after the newest
+// one the listen ends, and [SpeechService.listenCap] bounds it. A no-speech error before any
+// speech opens the recognizer again.
 //
 // 🚨 ONE LISTEN AT A TIME, AND A STOP IS AN ANSWER. `cancel()` completes the pending
 // `listenOnce` future at once with an empty, unverified result, so a Stop never leaves a listen
@@ -124,9 +135,12 @@ abstract class SttEngine {
   /// Starts the recogniser. [onError] receives the platform's raw error code.
   Future<bool> initialize({required void Function(String code) onError});
 
-  /// Listens once. [onFinal] receives every hypothesis of the final result.
+  /// Listens once, for at most [listenFor], with no pause rule of its own: [SpeechService]
+  /// decides when a pause ends the listen. [onPartial] receives every hypothesis of each
+  /// result so far, and [onFinal] every hypothesis of the final result.
   Future<void> listen({
     required Duration listenFor,
+    required void Function(List<String> alternates) onPartial,
     required void Function(List<String> alternates) onFinal,
     required void Function(double raw) onLevel,
   });
@@ -165,6 +179,7 @@ class _PluginStt implements SttEngine {
   @override
   Future<void> listen({
     required Duration listenFor,
+    required void Function(List<String> alternates) onPartial,
     required void Function(List<String> alternates) onFinal,
     required void Function(double raw) onLevel,
   }) =>
@@ -174,15 +189,18 @@ class _PluginStt implements SttEngine {
           // Keep EVERY hypothesis, not just the top one. The recogniser often ranks a kanji
           // spelling first and a kana spelling second; the kana one is the surest hypothesis
           // to compare, but a kanji one that equals a kanji form also judges correct.
-          if (r.finalResult) {
-            onFinal(r.alternates.map((a) => a.recognizedWords).toList());
-          }
+          final alternates =
+              r.alternates.map((a) => a.recognizedWords).toList();
+          r.finalResult ? onFinal(alternates) : onPartial(alternates);
         },
+        // 🚨 No `pauseFor`. The plugin starts its pause clock when the listen opens, so a
+        // learner who takes 3 s to begin was cut off before speaking (#88). The service
+        // ends the listen on a silence after speech instead. Partial results are the speech
+        // signal, and on the web they also keep the browser listening across a pause.
         listenOptions: stt.SpeechListenOptions(
           localeId: 'ja_JP',
           listenFor: listenFor,
-          pauseFor: const Duration(seconds: 3),
-          partialResults: false,
+          partialResults: true,
           cancelOnError: true,
         ),
       );
@@ -571,13 +589,41 @@ class SpeechService {
     if (p != null && !p.isCompleted) p.complete(heard);
   }
 
-  /// With `cancelOnError` the recogniser has stopped, so the listen ends now with nothing
-  /// heard rather than waiting out its timeout.
+  /// The pending listen's restart, set while it has heard no speech. It opens the recogniser
+  /// again and returns true, or returns false when that listen is over or has heard speech.
+  bool Function()? _restartBeforeSpeech;
+
+  /// A no-speech error ([isNoSpeech]) before any speech opens the recogniser again, so the
+  /// listen never ends before the learner speaks (#88). With `cancelOnError` the recogniser
+  /// has stopped on any other error, so the listen ends now with nothing heard rather than
+  /// waiting out its cap.
   void _onSttError(String code) {
+    final restart = _restartBeforeSpeech;
+    if (restart != null && isNoSpeech(code) && restart()) return;
     lastError = describeError(code);
     if (isLanguageUnsupported(code)) _downgrade(SpeechSupport.noJapanese);
     _finishListen(const []);
   }
+
+  /// Whether the recognizer's raw error [code] says it heard no speech, on the phone or the
+  /// web. Before speech this only means the learner has not started yet.
+  static bool isNoSpeech(String code) => const {
+        'error_speech_timeout',
+        'error_no_match',
+        'no-speech',
+      }.contains(code.trim().toLowerCase());
+
+  /// How long a quiet stretch after speech lasts before the listen ends (#88). The wait
+  /// starts at the newest words heard, never when the microphone opens, so a learner who
+  /// takes a moment to begin is not cut off. Three seconds, as a say card waits.
+  static const Duration silenceAfterSpeech = Duration(seconds: 3);
+
+  /// The longest one listen runs, speech or not. Twenty seconds, as a say card's cap.
+  static const Duration listenCap = Duration(seconds: 20);
+
+  /// How long a listen waits for the final result after it asks the recognizer to stop.
+  /// Past it, the words heard so far are the answer.
+  static const Duration finalGrace = Duration(seconds: 2);
 
   /// Whether the recognizer's raw error [code] says it cannot take Japanese.
   static bool isLanguageUnsupported(String code) => const {
@@ -588,10 +634,15 @@ class SpeechService {
 
   /// Listens once and judges against [expectedKana]. Always reports what was heard. A [cancel]
   /// while it listens ends it at once with an empty, unverified result.
+  ///
+  /// 🚨 THE END RULE (#88): the listen ends [silenceAfterSpeech] after the newest words
+  /// heard, or at [limit], never on silence before speech. A no-speech error before speech
+  /// opens the recognizer again. To end, the service asks the recognizer to stop, which hands
+  /// over its final result; with none after [finalGrace], the words heard so far are judged.
   Future<SpeechResult> listenOnce({
     required String expectedKana,
     List<String> kanjiForms = const [],
-    Duration limit = const Duration(seconds: 6),
+    Duration limit = listenCap,
   }) async {
     const nothing = SpeechResult('', Judgement.unverified);
     final token = ++_listenToken;
@@ -604,26 +655,87 @@ class SpeechService {
     final done = _pending = Completer<List<String>>();
     level.value = 0;
 
+    bool current() => identical(_pending, done);
+    List<String> spoken(List<String> alternates) => [
+          for (final a in alternates)
+            if (a.trim().isNotEmpty) a
+        ];
+
+    // The newest words heard so far, empty until the learner speaks.
+    var said = const <String>[];
+    var ending = false;
+    var stopped = false;
+    Timer? silence;
+    Timer? grace;
+
+    // Ends the listen on what it heard: nothing yet ends it at once, else the recognizer is
+    // asked for its final result, and the words so far stand in if none comes.
+    void end() {
+      if (ending || !current()) return;
+      ending = true;
+      silence?.cancel();
+      if (said.isEmpty) {
+        _finishListen(const []);
+        return;
+      }
+      grace = Timer(finalGrace, () {
+        if (current()) _finishListen(said);
+      });
+      stopped = true;
+      unawaited(_stt.stop().catchError((Object e, StackTrace st) {
+        reportCaught(e, st, reason: 'asking the speech recogniser to finish');
+      }));
+    }
+
+    final cap = Timer(limit, end);
+
+    Future<void> open() => _stt.listen(
+          listenFor: limit,
+          onLevel: _onLevel,
+          onPartial: (alternates) {
+            final words = spoken(alternates);
+            if (!current() || ending || words.isEmpty) return;
+            said = words;
+            silence?.cancel();
+            silence = Timer(silenceAfterSpeech, end);
+          },
+          onFinal: (alternates) {
+            final words = spoken(alternates);
+            if (current()) _finishListen(words.isEmpty ? said : words);
+          },
+        );
+
+    bool restart() {
+      if (!current() || ending || said.isNotEmpty || !cap.isActive) {
+        return false;
+      }
+      unawaited(open().catchError((Object e, StackTrace st) {
+        reportCaught(e, st, reason: 'reopening the speech recogniser');
+        if (current()) _finishListen(const []);
+      }));
+      return true;
+    }
+
+    _restartBeforeSpeech = restart;
+
     final List<String> heard;
     try {
       // Off the web this returns false immediately and the recogniser's own callback is the
       // only source. Failure is not worth surfacing: the indicator just stays still.
       await _levelTap.start(_onLevel);
-      if (token == _listenToken) {
-        await _stt.listen(
-          listenFor: limit,
-          onLevel: _onLevel,
-          onFinal: (alternates) {
-            if (identical(_pending, done)) _finishListen(alternates);
-          },
-        );
-      }
-      heard = await done.future.timeout(limit + const Duration(seconds: 2),
-          onTimeout: () => const <String>[]);
+      if (token == _listenToken) await open();
+      // The cap and the grace end the listen first. This bound is only a backstop.
+      heard = await done.future.timeout(
+          limit + finalGrace + const Duration(seconds: 1),
+          onTimeout: () => said);
       // 🚨 The attempt token: after a cancel the recogniser may already belong to a newer
       // listen, and stopping it here would end that one instead.
-      if (token == _listenToken) await _stt.stop();
+      if (token == _listenToken && !stopped) await _stt.stop();
     } finally {
+      cap.cancel();
+      silence?.cancel();
+      grace?.cancel();
+      if (identical(_restartBeforeSpeech, restart)) _restartBeforeSpeech = null;
       if (identical(_pending, done)) _pending = null;
       // 🚨 In a finally because the tap holds a live getUserMedia track. If `listen` throws,
       // an early return would leave it polling and the browser's recording light on with no
@@ -715,6 +827,9 @@ class SpeechService {
   static final RegExp _kanji = RegExp(r'[一-鿿]');
   static final RegExp _noise = RegExp(r'[\s、。・「」！？,.!?]');
 
+  /// One `{reading}` bracket of a kanji form written with its readings.
+  static final RegExp _reading = RegExp(r'\{[^{}]*\}');
+
   /// Katakana to hiragana, punctuation and spacing removed, long marks folded. Enough to compare
   /// two kana spellings of the same word; NOT a reading conversion.
   static String normalise(String s) {
@@ -753,10 +868,11 @@ class SpeechService {
     //
     // Both sides go through normalise() first, so a sentence's spaces and 。 (the grammar
     // kanji versions carry both, the recogniser returns neither) do not turn an exact
-    // match into a partial one.
+    // match into a partial one. A form written with its readings (`頭{あたま}が`, a
+    // sentence's speech-only kanji form) drops them first: the recogniser prints no reading.
     final heardForm = normalise(heard);
     for (final raw in kanjiForms) {
-      final k = normalise(raw);
+      final k = normalise(raw.replaceAll(_reading, ''));
       if (k.isEmpty || heardForm.isEmpty) continue;
       if (heardForm == k) return Judgement.correct;
       if (heardForm.contains(k) || k.contains(heardForm)) {

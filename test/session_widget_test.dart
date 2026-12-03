@@ -74,6 +74,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1081,6 +1082,8 @@ void main() {
             clock: FixedClock(at(today)),
             catalog: catalog,
             probeBuilder: spokenProbe(pron),
+            // The service that scored the card, so the verdict card can play it back.
+            pronunciation: pron,
             openLesson: openLesson,
           ),
         ),
@@ -1175,6 +1178,35 @@ void main() {
       final stored = DayPlan.decode((await h.store.day(today))!.plan);
       expect(stored.section(PlanSection.practice).last.itemId, word.id,
           reason: 'unscored moves the entry to the end of its section');
+    });
+
+    testWidgets(
+        'an unscored spoken answer comes back in another format, and its recording '
+        'plays back (plan 2026-11-30, Task 9)', (tester) async {
+      final (h, pron) = await pumpSpoken(tester);
+      pron.recording = Uint8List.fromList([1, 2, 3]);
+      await say(h, pron, Judgement.unverified);
+      expect((await written(h)).grade, Grade.unscored);
+      final moved = DayPlan.decode((await h.store.day(today))!.plan)
+          .section(PlanSection.practice)
+          .last;
+      expect(moved.itemId, word.id);
+      expect(moved.formats, isNotEmpty);
+      expect(moved.formats, isNot(contains(AttemptFormat.say)),
+          reason: 'a say card Azure could not score asks another format');
+      expect(h.shows(kPlayRecordingLabel), isTrue);
+      await h.tap(kPlayRecordingLabel);
+      expect(pron.plays, 1);
+      expect(h.shows('Not counted'), isTrue,
+          reason: 'playing back leaves the verdict card up');
+    });
+
+    testWidgets('a verdict with no kept recording offers no play-back',
+        (tester) async {
+      final (h, pron) = await pumpSpoken(tester);
+      await say(h, pron, Judgement.correct);
+      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kPlayRecordingLabel), isFalse);
     });
 
     testWidgets(

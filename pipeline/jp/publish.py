@@ -25,6 +25,16 @@ ideas (`conj.<form>`) its pattern uses, from the checklist's `requires_forms`.
 Each particle also carries `sentences`: that cloze first, then two AI-drafted sentences
 from particle_sentences.json, each with its English and a `reviewed` flag. The drafted
 ones carry that file's flag, false until Mark reviews them (PIN-4).
+
+Each spoken sentence also gets a speech-only kanji form (plan 2026-11-30, Task 9, #88):
+an example's `jp_speech`, and a practice item's `sentence_speech` for its prompt with the
+answer filled in. The `_ruby` twin keeps to kanji_n5_n4.json, so a recognizer that writes
+頭が痛いんです never matched あたまが いたいんです. The speech form takes any kanji: it starts
+from the twin and writes each vocabulary word that opens a phrase in its kanji spelling,
+where the word has exactly one (`speech_dictionary`, `draft_speech`). Its reading must
+give the hiragana sentence exactly, as a twin's does (`check_speech`), and a draft may
+carry its own, which is checked the same way. No screen prints it: only the speech judge
+reads it.
 """
 
 from __future__ import annotations
@@ -36,7 +46,7 @@ from pathlib import Path
 from common import OUT_DIR, is_kana
 from catalog import build as build_catalog
 from conjugate import conjugate, group
-from ruby import plain_of, ruby_errors
+from ruby import HAS_KANJI, KANJI, plain_of, ruby_errors
 
 HERE = Path(__file__).parent
 ASSET = HERE.parents[1] / "assets" / "lessons" / "jp_grammar.json"
@@ -112,6 +122,150 @@ def check_twin(owner: str, obj: dict, field: str) -> list[str]:
     return [f"{owner}: {twin} {e}" for r, k in pairs_ for e in ruby_errors(r, k)]
 
 
+# ───────────── speech-only kanji forms (plan 2026-11-30, Task 9) ─────────────
+
+# A speech form's fields: an example's sentence, and a practice item's whole sentence.
+EXAMPLE_SPEECH = "jp_speech"
+PRACTICE_SPEECH = "sentence_speech"
+# What may follow an い-adjective's stem: 痛{いた}くない, 痛{いた}かった, 痛{いた}ければ, 痛{いた}そう.
+ADJ_ENDINGS = ("く", "かっ", "けれ", "さ", "そう")
+# A phrase starts at the sentence start or after one of these.
+PHRASE_BREAK = set(" 　、。！？「」／・（）()")
+SPEECH_UNIT = re.compile(rf"[{KANJI}]+\{{[^{{}}]+\}}|.", re.S)
+KANJI_RUN = re.compile(rf"[{KANJI}]+")
+# One letter a vocabulary word may be written with: hiragana, katakana or the long mark.
+KANA_CHAR = re.compile(r"[ぁ-ゖァ-ヺー]")
+HIRAGANA_WORD = re.compile(r"[ぁ-ゖ]+")
+
+
+def practice_sentence(q: dict) -> tuple[str, str]:
+    """A practice item's whole sentence, the prompt with its answer filled in: its hiragana
+    and its kanji twin, as the speaking drill builds them."""
+    def text(key: str, default: str) -> str:
+        # A malformed field is check_twin's to report; here it reads as its hiragana.
+        v = q.get(key, default)
+        return v if isinstance(v, str) else default
+
+    answer, prompt = text("answer", ""), text("prompt", "")
+    ruby = text("prompt_ruby", prompt).replace(BLANK, text("answer_ruby", answer))
+    return prompt.replace(BLANK, answer), ruby
+
+
+def spelling_ruby(spelling: str, kana: str) -> str | None:
+    """A word's kanji spelling written with its readings, `痛{いた}い` for 痛い read いたい,
+    or None when the spelling's kana do not line up with the reading."""
+    if not HAS_KANJI.search(spelling):
+        return None
+    parts = re.split(rf"([{KANJI}]+)", spelling)
+    pattern = "".join("(.+?)" if KANJI_RUN.fullmatch(p) else re.escape(p)
+                      for p in parts if p)
+    m = re.fullmatch(pattern, kana)
+    if m is None:
+        return None
+    readings = iter(m.groups())
+    out = "".join(f"{p}{{{next(readings)}}}" if KANJI_RUN.fullmatch(p) else p
+                  for p in parts if p)
+    return out if not ruby_errors(out, kana) else None
+
+
+def speech_dictionary(words: list[dict]) -> list[tuple[str, str, tuple[str, ...]]]:
+    """(kana, kanji form with readings, endings) for every vocabulary word with one kanji
+    spelling, longest kana first. A word's `kanji` list holds every dictionary spelling of
+    its kana, homophones included (かさ: 笠, 傘, ...), and nothing says which one the word
+    is, so a word with more than one is left out. So is a kana two words spell differently.
+    An い-adjective adds its stem, which only matches before an ending in ADJ_ENDINGS. Words
+    under two kana are left out: one kana opens too many phrases (て, は)."""
+    found: dict[str, set[str]] = {}
+    for w in words:
+        kana = w.get("kana", "")
+        spellings = {s for s in w.get("kanji") or [] if isinstance(s, str)}
+        # A katakana word's kanji (珈琲 for コーヒー) is one no recognizer writes.
+        if len(kana) < 2 or len(spellings) != 1 or not HIRAGANA_WORD.fullmatch(kana):
+            continue
+        form = spelling_ruby(next(iter(spellings)), kana)
+        if form is not None:
+            found.setdefault(kana, set()).add(form)
+    entries: list[tuple[str, str, tuple[str, ...]]] = []
+    for kana, forms in found.items():
+        if len(forms) != 1:
+            continue
+        form = next(iter(forms))
+        entries.append((kana, form, ()))
+        if kana.endswith("い") and form.endswith("}い") and len(kana) >= 3:
+            entries.append((kana[:-1], form[:-1], ADJ_ENDINGS))
+    # A stem that is also a whole word (a kana with its own entry) is left to that word.
+    whole = {e[0] for e in entries if not e[2]}
+    entries = [e for e in entries if not e[2] or e[0] not in whole]
+    return sorted(entries, key=lambda e: (-len(e[0]), e[0]))
+
+
+def draft_speech(kana: str, ruby: str,
+                 dictionary: list[tuple[str, str, tuple[str, ...]]]) -> str | None:
+    """The speech-only kanji form of one sentence: its twin [ruby], with every vocabulary
+    word from [dictionary] that opens a phrase written in kanji, any kanji. None when the
+    form holds no kanji (a recognizer writes such a sentence in kana, which the judge
+    compares already), or when its reading is not the hiragana [kana]."""
+    units = SPEECH_UNIT.findall(ruby)
+    out: list[str] = []
+    i, at_break = 0, True
+    while i < len(units):
+        unit = units[i]
+        if at_break and KANA_CHAR.fullmatch(unit):
+            run = ""
+            for u in units[i:]:
+                if not KANA_CHAR.fullmatch(u):
+                    break
+                run += u
+            hit = next((e for e in dictionary if run.startswith(e[0])
+                        and (not e[2] or run[len(e[0]):].startswith(e[2]))), None)
+            if hit is not None:
+                out.append(hit[1])
+                i += len(hit[0])
+                at_break = False
+                continue
+        out.append(unit)
+        at_break = unit in PHRASE_BREAK
+        i += 1
+    form = "".join(out)
+    if not HAS_KANJI.search(form) or ruby_errors(form, kana):
+        return None
+    return form
+
+
+def check_speech(owner: str, obj: dict, field: str, kana: str) -> list[str]:
+    """Check a speech-only kanji form [field] of [obj] against the hiragana sentence [kana].
+    Any kanji may appear, but each needs its reading and the reading must be the sentence."""
+    if field not in obj:
+        return []
+    form = obj[field]
+    if not isinstance(form, str):
+        return [f"{owner}: {field} must be a string"]
+    return [f"{owner}: {field} {e}" for e in ruby_errors(form, kana)]
+
+
+def add_speech(lesson: dict, dictionary: list[tuple[str, str, tuple[str, ...]]]) -> int:
+    """Drafts the speech-only kanji form of every spoken sentence of a checked [lesson]
+    draft that carries none: each example and each practice item's whole sentence. A form
+    the draft already carries stays, since check_draft has checked it. Returns how many it
+    drafted."""
+    drafted = 0
+    for p in lesson.get("points", []):
+        for e in p.get("examples", []):
+            if EXAMPLE_SPEECH not in e:
+                form = draft_speech(e.get("jp", ""), e.get("jp_ruby", e.get("jp", "")),
+                                    dictionary)
+                if form is not None:
+                    e[EXAMPLE_SPEECH] = form
+                    drafted += 1
+        for q in p.get("practice", []):
+            if PRACTICE_SPEECH not in q:
+                form = draft_speech(*practice_sentence(q), dictionary)
+                if form is not None:
+                    q[PRACTICE_SPEECH] = form
+                    drafted += 1
+    return drafted
+
+
 def check_draft(d: dict, mari: dict) -> list[str]:
     errs = []
     for p in d.get("points", []):
@@ -132,10 +286,12 @@ def check_draft(d: dict, mari: dict) -> list[str]:
             if not kana_ok(e.get("jp", "")):
                 errs.append(f"{pid}: example not kana: {e.get('jp')!r}")
             errs += check_twin(pid, e, "jp")
+            errs += check_speech(pid, e, EXAMPLE_SPEECH, e.get("jp", ""))
         for q in pr:
             for field in ("prompt", "answer", "accepted",
                           *(("options",) if "options" in q or "options_ruby" in q else ())):
                 errs += check_twin(pid, q, field)
+            errs += check_speech(pid, q, PRACTICE_SPEECH, practice_sentence(q)[0])
             ans, prompt = q.get("answer", ""), q.get("prompt", "")
             if "＿＿" not in prompt:
                 errs.append(f"{pid}: prompt has no blank")
@@ -351,6 +507,8 @@ def run(out: Path = ASSET) -> tuple[dict, list[str]]:
 
     s04 = bundles["s04_mari_checklist"]
     mari = {p["id"]: p for p in s04["items"]}
+    vocab = json.loads((ASSET.parent / "jp_lessons.json").read_text(encoding="utf-8"))
+    dictionary = speech_dictionary([w for l in vocab["lessons"] for w in l["items"]])
     lessons, skipped = {}, []
     for f in sorted(DRAFTS.glob("L*.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
@@ -358,6 +516,7 @@ def run(out: Path = ASSET) -> tuple[dict, list[str]]:
         if errs:
             skipped += [f"{f.name}: {e}" for e in errs]
             continue
+        add_speech(d, dictionary)
         lessons[d["lesson"]] = d
     # Cataloging runs before Publishing: every item's type and uses come from it, so the
     # app's search and sort read the same catalog the pipeline checked.

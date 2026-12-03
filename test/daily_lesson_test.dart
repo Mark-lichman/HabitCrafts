@@ -794,6 +794,66 @@ void main() {
     });
 
     test(
+        'an unscored say card returns the same day in another format '
+        '(plan 2026-11-30, Task 9)', () async {
+      final p = await mixed();
+      final start =
+          p.entries.indexWhere((e) => e.section == PlanSection.practice);
+      final entry = p.entries[start];
+      final item = catalog.byId(entry.itemId)!;
+      expect(item.formats, contains(AttemptFormat.say));
+      final formats = formatsAfterUnscoredSay(item, entry)!;
+      expect(formats, isNotEmpty);
+      expect(formats, isNot(contains(AttemptFormat.say)));
+      expect(formats.every(item.formats.contains), isTrue);
+
+      final once = p.afterUnscored(start, formats: formats);
+      final end =
+          once.entries.lastIndexWhere((e) => e.section == PlanSection.practice);
+      expect(once.entries[end].itemId, entry.itemId);
+      expect(once.entries[end].requeued, isTrue);
+      expect(once.entries[end].formats, formats);
+      expect(DayPlan.decode(once.encode()).entries[end].formats, formats,
+          reason: 'a relaunch asks the other format too');
+      // Without formats the entry keeps its own, as every other unscored answer does.
+      expect(p.afterUnscored(start).entries[end].formats, entry.formats);
+    });
+
+    test('the format after an unscored say card', () {
+      final item = catalog.ofKind(ItemKind.word).firstWhere((i) => i.formats
+          .containsAll(
+              {AttemptFormat.pick, AttemptFormat.say, AttemptFormat.write}));
+      QueueEntry entry(
+              {List<AttemptFormat> formats = const [], bool check = false}) =>
+          QueueEntry(
+              itemId: item.id,
+              kind: item.kind,
+              section: check ? PlanSection.keep : PlanSection.practice,
+              costSeconds: 30,
+              wasDue: true,
+              check: check,
+              formats: formats);
+      // No formats named: every other format the item has.
+      expect(formatsAfterUnscoredSay(item, entry()), [
+        for (final f in AttemptFormat.values)
+          if (f != AttemptFormat.say && item.formats.contains(f)) f
+      ]);
+      // The entry's own formats without say.
+      expect(
+          formatsAfterUnscoredSay(
+              item, entry(formats: [AttemptFormat.pick, AttemptFormat.say])),
+          [AttemptFormat.pick]);
+      // Only say named: the item's other formats.
+      expect(formatsAfterUnscoredSay(item, entry(formats: [AttemptFormat.say])),
+          isNot(contains(AttemptFormat.say)));
+      // A surprise check stays a production check: write.
+      expect(
+          formatsAfterUnscoredSay(
+              item, entry(formats: [AttemptFormat.say], check: true)),
+          [AttemptFormat.write]);
+    });
+
+    test(
         'intake: words of a lesson before its grammar, a point after the forms '
         'it uses', () {
       final lessons = [26, 27, 28, 29, 30];

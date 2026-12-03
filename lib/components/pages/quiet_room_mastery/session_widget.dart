@@ -15,6 +15,13 @@
 // | wrong                  | no card (operator ruling 2026-11-05), see below        |
 // | unscored               | Not counted; the entry moves to the end of its section |
 //
+// An unscored say card (a failed Azure call, a failed sign-in, silence) moves in another
+// format (`formatsAfterUnscoredSay`, plan 2026-11-30, Task 9), so the item comes back the
+// same day in a format that can be scored.
+//
+// A say card's verdict card offers [kPlayRecordingLabel] when its check kept a recording, so
+// the learner hears themselves (plan 2026-11-30, Task 9, Learning rule 6).
+//
 // A wrong shows no card. A first wrong whose answer was not on screen and not asked for (a
 // typed wrong, a wrong pick, a spoken wrong: [earnsSecondTry]) gets one more try (plan
 // 2026-11-30, Task 8, Learning rule 5): the wrong is written, the item's return is queued,
@@ -645,6 +652,10 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   /// The answer on screen was a spoken close (PIN-10).
   bool _spokenClose = false;
+
+  /// The answer on screen was said aloud and its recording kept, so the verdict card offers
+  /// to play it back (plan 2026-11-30, Task 9, Learning rule 6).
+  bool _playable = false;
   bool _lost = false;
   bool _justMastered = false;
 
@@ -911,6 +922,8 @@ class _SessionWidgetState extends State<SessionWidget> {
     }
 
     final grade = d.grade;
+    // A spoken answer on a say card (not a typed fallback, which goes on its twin).
+    final spoken = formatOfTemplate(d.template) == AttemptFormat.say;
     if (retry && outcome != null) return _askAgain(attempt);
     final line = sectionPosition(_plan, _index);
     var next = _plan;
@@ -922,7 +935,10 @@ class _SessionWidgetState extends State<SessionWidget> {
           next = _plan.afterWrong(_index, maxReturns: kMaxReturns);
         }
       } else if (grade == Grade.unscored) {
-        next = _plan.afterUnscored(_index);
+        // A say card Azure could not score comes back in another format (plan 2026-11-30,
+        // Task 9); every other unscored answer comes back as it was.
+        next = _plan.afterUnscored(_index,
+            formats: spoken ? formatsAfterUnscoredSay(item, entry) : null);
         // A moved entry leaves the next one at this index.
         if (!identical(next, _plan)) nextIndex = _index;
       }
@@ -946,6 +962,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     setState(() {
       _grade = grade;
       _spokenClose = d.spokenClose;
+      _playable = spoken && _pronunciation?.lastRecording != null;
       _lost = outcome == null;
       _justMastered = justMastered;
       _regained = justMastered && before.status == MasteryStatus.shaky;
@@ -1306,11 +1323,18 @@ class _SessionWidgetState extends State<SessionWidget> {
           ],
       };
     }
+    final pron = _pronunciation;
     return _card(t, [
       ...lines,
+      if (_playable && pron != null)
+        _action(t, kPlayRecordingLabel, () => unawaited(pron.playRecording())),
       _action(t, 'Next', () => _keepGoing(_Phase.verdict), primary: true),
     ]);
   }
+
+  /// The service that scored the spoken answers: the injected one, else the session's own.
+  PronunciationService? get _pronunciation =>
+      widget.pronunciation ?? _ownPronunciation;
 
   Widget _softStopCard(QuietRoomTokens t) => _card(t, [
         _title(t, 'About ${_plan.targetSeconds ~/ 60} minutes'),

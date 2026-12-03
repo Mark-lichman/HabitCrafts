@@ -9,6 +9,9 @@
 //     PIN-2, D10): `PronunciationService.counting` signs in through `ensureCaller` only after a
 //     recording, and no microphone, a failed sign-in or no connection is unverified, never
 //     wrong, so the card writes it unscored.
+//   * plan 2026-11-30, Task 9: a say card whose Azure call fails, whose sign-in fails or that
+//     hears only silence grades unscored (`gradeSpokenAnswer`), and the learner can play back
+//     the recording of any check that heard speech, scored or not (Learning rule 6).
 //
 // Every seam is faked: no microphone, no network, no Firebase.
 
@@ -20,6 +23,10 @@ import 'dart:typed_data';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
+    show Grade;
+import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
+    show gradeSpokenAnswer;
 import 'package:habit_craft/components/pages/quiet_room_practice/anon_caller.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
@@ -140,6 +147,27 @@ class _FakeRecorder implements PronRecorder {
 
 Future<void> _flush() => pumpEventQueue();
 
+/// A speaker the test reads back: what it played, and how often it was stopped.
+class _FakePlayer implements RecordingPlayer {
+  _FakePlayer({this.playError});
+  final Object? playError;
+  final List<Uint8List> played = [];
+  int stops = 0;
+  int disposes = 0;
+
+  @override
+  Future<void> play(Uint8List wav) async {
+    if (playError != null) throw playError!;
+    played.add(wav);
+  }
+
+  @override
+  Future<void> stop() async => stops++;
+
+  @override
+  Future<void> dispose() async => disposes++;
+}
+
 /// Firebase auth as `ensureCaller` sees it.
 class _FakeCallerAuth implements CallerAuth {
   _FakeCallerAuth({this.hasUser = false, this.error});
@@ -166,13 +194,16 @@ class _Rig {
     this.error,
     this.signInError,
     this.signInGate,
-  }) : recorder = _FakeRecorder(
+    Object? playError,
+  })  : recorder = _FakeRecorder(
             available: micAvailable,
             startGate: startGate,
-            throws: recorderThrows) {
+            throws: recorderThrows),
+        player = _FakePlayer(playError: playError) {
     service = PronunciationService(
       recorder: recorder,
       clock: clock,
+      player: player,
       signIn: () async {
         events.add('signIn');
         if (signInError != null) throw signInError!;
@@ -188,6 +219,7 @@ class _Rig {
   }
 
   final _FakeRecorder recorder;
+  final _FakePlayer player;
   final _FakeClock clock = _FakeClock();
   final Object? reply;
   final Object? error;
@@ -918,6 +950,133 @@ void main() {
 
   // Every catch in the service reports through reportCaught (standards S4), and the
   // answer the caller sees does not change: still unverified, still no throw.
+  group(
+      'a say card that cannot be scored is unscored (plan 2026-11-30, Task 9)',
+      () {
+    // The say card grades Azure's verdict through gradeSpokenAnswer (probe_widgets.dart).
+    Future<Grade> sayCardGrade(_Rig rig, {bool speak = true}) async {
+      final f = rig.service.check(_sentence);
+      await _flush();
+      if (speak) await rig.feed(_loud, 800);
+      await rig.feed(
+          _quiet,
+          speak
+              ? _endsListenMs
+              : PronunciationService.listenCap.inMilliseconds + 500);
+      return gradeSpokenAnswer((await f).verdict).grade;
+    }
+
+    test('a failed Azure call', () async {
+      expect(await sayCardGrade(_Rig(error: const SocketException('offline'))),
+          Grade.unscored);
+      expect(
+          await sayCardGrade(_Rig(
+              error: FirebaseFunctionsException(
+                  code: 'internal', message: 'azure 500'))),
+          Grade.unscored);
+    });
+
+    test('a failed sign-in', () async {
+      expect(
+          await sayCardGrade(_Rig(
+              reply: _fixture(_goodFixture),
+              signInError: StateError('no auth'))),
+          Grade.unscored);
+    });
+
+    test('silence', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      expect(await sayCardGrade(rig, speak: false), Grade.unscored);
+      expect(rig.events, isEmpty, reason: 'silence spends no call');
+    });
+
+    test('a scored answer still grades by the verdict', () async {
+      expect(
+          await sayCardGrade(_Rig(reply: _fixture(_goodFixture))), Grade.clear);
+      expect(
+          await sayCardGrade(_Rig(reply: _fixture(_badFixture))), Grade.wrong);
+    });
+  });
+
+  group('playing the recording back (Learning rule 6)', () {
+    Future<PronunciationResult> spoken(_Rig rig) async {
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_loud, 800);
+      await rig.feed(_quiet, _endsListenMs);
+      return f;
+    }
+
+    test('a scored sentence keeps the WAV it sent, and plays it', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      expect(rig.service.lastRecording, isNull);
+      await spoken(rig);
+      final sent = base64Decode(rig.sent!['audio']! as String);
+      expect(rig.service.lastRecording, sent);
+      expect(await rig.service.playRecording(), isTrue);
+      expect(rig.player.played, [sent]);
+    });
+
+    test('a sentence Azure could not score can still be heard', () async {
+      final rig = _Rig(error: const SocketException('offline'));
+      expect((await spoken(rig)).verdict, Judgement.unverified);
+      expect(rig.service.lastRecording, isNotNull);
+      expect(await rig.service.playRecording(), isTrue);
+      expect(rig.player.played, hasLength(1));
+    });
+
+    test('a failed sign-in keeps the recording too', () async {
+      final rig = _Rig(
+          reply: _fixture(_goodFixture), signInError: StateError('no auth'));
+      await spoken(rig);
+      expect(rig.service.lastRecording, isNotNull);
+    });
+
+    test('silence keeps nothing, and there is nothing to play', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(
+          _quiet, PronunciationService.listenCap.inMilliseconds + 500);
+      await f;
+      expect(rig.service.lastRecording, isNull);
+      expect(await rig.service.playRecording(), isFalse);
+      expect(rig.player.played, isEmpty);
+    });
+
+    test('a new check drops the old recording and stops the playback first',
+        () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      await spoken(rig);
+      expect(rig.service.lastRecording, isNotNull);
+      final stopsBefore = rig.player.stops;
+      final f = rig.service.check(_sentence);
+      await _flush();
+      expect(rig.player.stops, stopsBefore + 1,
+          reason: 'the microphone must not record the playback');
+      expect(rig.service.lastRecording, isNull);
+      await rig.service.cancel();
+      await f;
+      expect(rig.service.lastRecording, isNull,
+          reason: 'a cancelled check keeps nothing');
+    });
+
+    test('a player that fails says so and never throws', () async {
+      final rig = _Rig(
+          reply: _fixture(_goodFixture), playError: StateError('no speaker'));
+      await spoken(rig);
+      expect(await rig.service.playRecording(), isFalse);
+    });
+
+    test('dispose() releases the player', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      await spoken(rig);
+      await rig.service.dispose();
+      expect(rig.player.disposes, 1);
+      expect(rig.service.lastRecording, isNull);
+    });
+  });
+
   group('caught errors reach reportCaught (S4)', () {
     late List<String> reasons;
     late List<bool> fatals;

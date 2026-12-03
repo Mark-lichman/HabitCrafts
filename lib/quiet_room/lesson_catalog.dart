@@ -354,6 +354,7 @@ class PracticeItem {
     required this.accepted,
     required this.answerRuby,
     required this.acceptedRuby,
+    this.speech,
   });
 
   factory PracticeItem.fromJson(Map<String, Object?> json) => PracticeItem(
@@ -364,7 +365,15 @@ class PracticeItem {
         accepted: _strings(json, 'accepted'),
         answerRuby: _nullString(json, 'answer_ruby'),
         acceptedRuby: _strings(json, 'accepted_ruby'),
+        speech: _nullString(json, 'sentence_speech'),
       );
+
+  /// The speech-only kanji form of the whole sentence, the prompt with its answer filled
+  /// in, or null when the file has none (see [GrammarExample.speech]).
+  final String? speech;
+
+  /// [speech] as the speech judge takes it ([speechKanjiForms]).
+  List<String> get speechForms => speechKanjiForms(speech);
 
   final Map<String, Object?> raw;
 
@@ -383,14 +392,40 @@ class PracticeItem {
 
 /// One example sentence of a grammar point.
 class GrammarExample {
-  const GrammarExample({required this.jp, required this.en});
+  const GrammarExample({required this.jp, required this.en, this.speech});
 
-  factory GrammarExample.fromJson(Map<String, Object?> json) =>
-      GrammarExample(jp: _optString(json, 'jp'), en: _optString(json, 'en'));
+  factory GrammarExample.fromJson(Map<String, Object?> json) => GrammarExample(
+        jp: _optString(json, 'jp'),
+        en: _optString(json, 'en'),
+        speech: _nullString(json, 'jp_speech'),
+      );
 
   final String jp;
   final String en;
+
+  /// The sentence's speech-only kanji form, `頭{あたま}が 痛{いた}いんです。`, or null when the
+  /// file has none (plan 2026-11-30, Task 9). Unlike the `_ruby` twin it is not kept to the
+  /// N5/N4 kanji list, and no screen prints it: it is how a recognizer may write the sentence.
+  final String? speech;
+
+  /// [speech] as the speech judge takes it: one plain kanji surface per form.
+  List<String> get speechForms => speechKanjiForms(speech);
 }
+
+/// The plain kanji surfaces of a speech-only kanji form (plan 2026-11-30, Task 9), for
+/// `SpeechService.judge`'s `kanjiForms`: each `{reading}` dropped, and one form per sentence
+/// where the form joins several with ／, as the speaking drill splits them. Null or blank
+/// gives none.
+List<String> speechKanjiForms(String? speech) {
+  if (speech == null) return const [];
+  return List.unmodifiable([
+    for (final part in speech.split('／'))
+      if (part.replaceAll(_readingBracket, '').trim().isNotEmpty)
+        part.replaceAll(_readingBracket, '').trim(),
+  ]);
+}
+
+final RegExp _readingBracket = RegExp(r'\{[^{}]*\}');
 
 /// One particle.
 class GrammarParticle {

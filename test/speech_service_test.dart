@@ -15,6 +15,11 @@
 //     tap-stop half of that finally guard (`_pending == null`) has no fixture: MicLevelTap is
 //     built inside the service and its non-web stub is a no-op.
 //   * A recogniser error ends the listen at once and reads as a plain sentence, never a raw code.
+//   * The end rule (#88, plan 2026-11-30 Task 9): a listen ends a silence after speech, never
+//     on silence before it, and at the cap. A no-speech error before speech opens the
+//     recogniser again. With no final result after the stop, the words so far are judged.
+//   * The speech-only kanji form: 頭が痛いんです matches あたまが いたいんです through the lesson
+//     file's `jp_speech`, and is only close without it.
 //
 // The service runs on fake engines (SpeechService.withEngines), so no platform channel is used.
 
@@ -24,6 +29,7 @@ import 'dart:io';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
 
 const _servicePath =
@@ -63,15 +69,24 @@ class FakeStt implements SttEngine {
     return initialised;
   }
 
+  /// Every listen's partial-result callback, oldest first.
+  final List<void Function(List<String>)> _onPartials = [];
+
+  /// The newest listen's cap, as the service passed it.
+  Duration? listenFor;
+
   @override
   Future<void> listen({
     required Duration listenFor,
+    required void Function(List<String> alternates) onPartial,
     required void Function(List<String> alternates) onFinal,
     required void Function(double raw) onLevel,
   }) async {
     onListen?.call();
     listens++;
     _listening = true;
+    this.listenFor = listenFor;
+    _onPartials.add(onPartial);
     _onFinals.add(onFinal);
     this.onLevel = onLevel;
     final g = listenGate;
@@ -98,6 +113,11 @@ class FakeStt implements SttEngine {
   /// The recogniser's final result for the newest listen, as it arrives from the platform.
   void hear(List<String> alternates) {
     if (_onFinals.isNotEmpty) _onFinals.last(alternates);
+  }
+
+  /// A partial result for the newest listen: the words heard so far, which is speech.
+  void partial(List<String> alternates) {
+    if (_onPartials.isNotEmpty) _onPartials.last(alternates);
   }
 
   /// The final result of the listen at [index] (0 is the first listen this engine saw),
@@ -510,13 +530,15 @@ void main() {
       expect(r.heard, 'じしょ');
     });
 
+    // A no-speech code before speech opens the recogniser again (see 'the end of a
+    // listen'), so this pins the rule on an error that is no pause.
     test('a recogniser error ends the listen at once with a plain sentence',
         () async {
       final stt = FakeStt();
       final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
       final f = s.listenOnce(expectedKana: 'ほん');
       await settle();
-      stt.fail('error_no_match');
+      stt.fail('error_network');
       final r = await f.timeout(const Duration(seconds: 1));
       expect(r.judgement, Judgement.unverified);
       expect(s.lastError, isNotNull);
@@ -531,6 +553,204 @@ void main() {
       expect(r.judgement, Judgement.unverified);
       expect(s.lastError, contains('Microphone permission'));
       expect(stt.listens, 0);
+    });
+  });
+
+  group('the end of a listen (#88, plan 2026-11-30 Task 9)', () {
+    const kana = 'あたまが いたいんです';
+
+    /// Starts a listen under [async] and returns a reader for its result, null while it runs.
+    SpeechResult? Function() start(FakeAsync async, SpeechService s,
+        {List<String> kanjiForms = const []}) {
+      SpeechResult? result;
+      s
+          .listenOnce(expectedKana: kana, kanjiForms: kanjiForms)
+          .then((r) => result = r);
+      async.flushMicrotasks();
+      return () => result;
+    }
+
+    test('the recogniser gets the cap and no pause rule of its own', () {
+      expect(SpeechService.silenceAfterSpeech, const Duration(seconds: 3));
+      expect(SpeechService.listenCap, const Duration(seconds: 20));
+      final src = File(_servicePath).readAsStringSync();
+      expect(src.contains('pauseFor:'), isFalse,
+          reason: 'the plugin pause clock starts before speech');
+      fakeAsync((async) {
+        final stt = FakeStt();
+        final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+        start(async, s);
+        expect(stt.listenFor, SpeechService.listenCap);
+      });
+    });
+
+    test('silence before speech never ends the listen', () {
+      fakeAsync((async) {
+        final stt = FakeStt();
+        final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+        final result = start(async, s);
+        async.elapse(const Duration(seconds: 15));
+        expect(result(), isNull, reason: 'no speech yet, so still listening');
+        expect(stt.stops, 0);
+
+        stt.partial(['あたまが']);
+        async.elapse(const Duration(seconds: 2));
+        stt.partial(['あたまがいたいんです']);
+        async.elapse(SpeechService.silenceAfterSpeech -
+            const Duration(milliseconds: 100));
+        expect(stt.stops, 0, reason: 'each new word restarts the wait');
+
+        async.elapse(const Duration(milliseconds: 200));
+        expect(stt.stops, 1, reason: 'a silence after speech ends it');
+        stt.hear(['あたまがいたいんです']);
+        async.flushMicrotasks();
+        expect(result()!.judgement, Judgement.correct);
+        expect(stt.stops, 1, reason: 'one stop asks for the final result');
+      });
+    });
+
+    test('with no final result after the stop, the words so far are judged',
+        () {
+      fakeAsync((async) {
+        final stt = FakeStt();
+        final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+        final result = start(async, s);
+        stt.partial(['あたまがいたいんです']);
+        async.elapse(SpeechService.silenceAfterSpeech);
+        expect(stt.stops, 1);
+        expect(result(), isNull);
+        async.elapse(SpeechService.finalGrace);
+        expect(result()!.heard, 'あたまがいたいんです');
+        expect(result()!.judgement, Judgement.correct);
+      });
+    });
+
+    test('a no-speech error before speech opens the recogniser again', () {
+      for (final code in [
+        'error_speech_timeout',
+        'error_no_match',
+        'no-speech'
+      ]) {
+        fakeAsync((async) {
+          final stt = FakeStt();
+          final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+          final result = start(async, s);
+          async.elapse(const Duration(seconds: 5));
+          stt.fail(code);
+          async.flushMicrotasks();
+          expect(result(), isNull, reason: code);
+          expect(stt.listens, 2, reason: code);
+          expect(s.lastError, isNull, reason: code);
+
+          stt.partial(['あたまが いたいんです']);
+          stt.hear(['あたまが いたいんです']);
+          async.flushMicrotasks();
+          expect(result()!.judgement, Judgement.correct, reason: code);
+        });
+      }
+    });
+
+    test('a no-speech error after speech ends the listen', () {
+      fakeAsync((async) {
+        final stt = FakeStt();
+        final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+        final result = start(async, s);
+        stt.partial(['あたま']);
+        stt.fail('error_no_match');
+        async.flushMicrotasks();
+        expect(result()!.judgement, Judgement.unverified);
+        expect(stt.listens, 1);
+        expect(s.lastError, isNotNull);
+      });
+    });
+
+    test('the cap ends a listen that heard nothing, unverified', () {
+      fakeAsync((async) {
+        final stt = FakeStt();
+        final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+        final result = start(async, s);
+        async.elapse(
+            SpeechService.listenCap - const Duration(milliseconds: 100));
+        expect(result(), isNull);
+        async.elapse(const Duration(milliseconds: 200));
+        expect(result()!.judgement, Judgement.unverified);
+        expect(result()!.heard, '');
+        expect(stt.stops, 1, reason: 'the microphone closes');
+      });
+    });
+
+    test('the cap ends a listen mid-speech on its words', () {
+      fakeAsync((async) {
+        final stt = FakeStt();
+        final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+        final result = start(async, s);
+        for (var i = 0; i < 25 && stt.stops == 0; i++) {
+          stt.partial(['あたまが' * (i + 1)]);
+          async.elapse(const Duration(seconds: 1));
+        }
+        expect(stt.stops, 1);
+        expect(async.elapsed, SpeechService.listenCap);
+        async.elapse(SpeechService.finalGrace);
+        expect(result()!.heard, startsWith('あたまが'));
+      });
+    });
+  });
+
+  group('the speech-only kanji form (#88, plan 2026-11-30 Task 9)', () {
+    // A made-up lesson row, as jp_grammar.json carries it (pipeline/jp/publish.py).
+    final example = GrammarExample.fromJson(const {
+      'jp': 'あたまが いたいんです。',
+      'en': 'I have a headache.',
+      'jp_ruby': 'あたまが いたいんです。',
+      'jp_speech': '頭{あたま}が 痛{いた}いんです。',
+    });
+
+    test('頭が痛いんです matches あたまが いたいんです through it', () {
+      expect(example.speechForms, ['頭が 痛いんです。']);
+      expect(
+          SpeechService.judge('頭が痛いんです', example.jp,
+              kanjiForms: example.speechForms),
+          Judgement.correct);
+    });
+
+    test('without it the same transcript is only close', () {
+      expect(SpeechService.judge('頭が痛いんです', example.jp), Judgement.close);
+    });
+
+    test('judge() reads a form that keeps its readings', () {
+      expect(
+          SpeechService.judge('頭が痛いんです', example.jp,
+              kanjiForms: [example.speech!]),
+          Judgement.correct);
+    });
+
+    test('a listen judges the kanji transcript correct with it', () async {
+      final stt = FakeStt();
+      final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+      final f = s.listenOnce(
+          expectedKana: example.jp, kanjiForms: example.speechForms);
+      await settle();
+      stt.hear(['頭が痛いんです']);
+      final r = await f;
+      expect(r.heard, '頭が痛いんです');
+      expect(r.judgement, Judgement.correct);
+    });
+
+    test('a practice item carries the form of its whole sentence', () {
+      final item = PracticeItem.fromJson(const {
+        'kind': 'fill',
+        'prompt': 'あたまが ＿＿んです。',
+        'answer': 'いたい',
+        'sentence_speech': '頭{あたま}が 痛{いた}いんです。',
+      });
+      expect(item.speechForms, ['頭が 痛いんです。']);
+    });
+
+    test('forms joined with ／ split, and none gives none', () {
+      expect(speechKanjiForms('頭{あたま}が いたい／歯{は}が いたい'), ['頭が いたい', '歯が いたい']);
+      expect(speechKanjiForms(null), isEmpty);
+      expect(speechKanjiForms(' '), isEmpty);
+      expect(GrammarExample.fromJson(const {'jp': 'ほん'}).speechForms, isEmpty);
     });
   });
 
