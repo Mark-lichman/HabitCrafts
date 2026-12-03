@@ -14,8 +14,8 @@
 // writes only the lessons Mark changed (`recordStudiedSet`, studied.dart).
 //
 // Any lesson can be unticked: its items stay New, and they arrive only through a goal. With
-// no goal the daily lesson draws New and Practice from studied lessons only (plan 2026-11-30,
-// D14, `buildPlan` in plan_builder.dart). Beside each section heading a toggle reads Select
+// no goal the daily lesson draws New from studied lessons only, and Practice takes studied
+// lessons first (plan 2026-11-30, D14, `buildPlan` in plan_builder.dart). Beside each section heading a toggle reads Select
 // all, or Clear all once every lesson of that section is ticked; the ticked count and Confirm
 // follow it. Confirm with no lesson ticked is allowed: it seeds nothing, not even the
 // foundation items, and the daily lesson stays empty until a lesson is ticked or a goal is
