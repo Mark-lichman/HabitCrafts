@@ -147,8 +147,8 @@ void main() {
   }
 
   testWidgets(
-      'Confirm with no lesson ticked is allowed and seeds nothing, so study starts from '
-      'the first lesson', (tester) async {
+      'Confirm with no lesson ticked is allowed and seeds nothing, so no lesson item '
+      'reaches the daily lesson without a goal', (tester) async {
     final p = await pumpConfirm(tester);
     for (final key in ['word', 'grammar']) {
       if (p.toggleLabel(key) == kSeedSelectAll) await p.tapToggle(key);
@@ -166,5 +166,25 @@ void main() {
     expect(p.seeded, 1);
     expect(await p.store.seeds(), isEmpty);
     expect(await p.store.attempts(), isEmpty, reason: 'PIN-7');
+  });
+
+  testWidgets(
+      'the copy says an unticked lesson stays out of the daily lesson until it is ticked '
+      'or a goal uses it', (tester) async {
+    // buildPlan draws New and untouched Practice items from met items only (plan
+    // 2026-11-30, D14), so an unticked lesson's items never arrive on their own.
+    await pumpConfirm(tester);
+    expect(
+        find.text(
+            'Untick a lesson you have not studied. Its items stay out of your '
+            'daily lesson until you tick the lesson or a goal uses them.'),
+        findsOneWidget);
+    final shown = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .join('\n');
+    expect(shown, isNot(contains('arrive later')));
+    expect(shown, isNot(contains('a few new ones a day')));
+    expect(shown, isNot(contains('start from the first lesson')));
   });
 }
