@@ -78,8 +78,9 @@
 //
 // The attempt copies the entry's `wasDue` (plan_builder.dart): every planned entry is due, and a
 // re-ask is not, so a re-ask is never a surprise check. A second try is not due either: the
-// session writes it not due, and `_askAgain` stores its entry not due, so a relaunch or an
-// unscored move re-asks it as a not-due entry. The source is the entry's (review); a Say-it
+// session writes it not due, and `_askAgain` stores its entry not due with the second-try mark
+// (`QueueEntry.secondTry`), so a relaunch or an unscored move re-asks it as the second try,
+// not due. The source is the entry's (review); a Say-it
 // draft is written as `sayIt`.
 //
 // The budget (PIN-5, PIN-11): the running estimate is the sum of the per-kind estimates of the
@@ -101,7 +102,8 @@
 // soft stop and the ceiling fall where they would have without the relaunch. A catch-up block
 // found in the stored plan was taken: its ceiling lift and its end come back too, over the
 // entries the tap inserted (a re-ask of a block item is not one). The end card's counts come
-// from the day's review-session attempts in the store, and the mastered-today list from the
+// from the day's review-session attempts in the store, a wrong with help counted with help and
+// never as missed (`_count`), and the mastered-today list from the
 // mastery states dated today, so a resume shows the day, not the sitting. An offer whose
 // entries are already in the plan was taken, so it never shows twice.
 //
@@ -769,13 +771,21 @@ class _SessionWidgetState extends State<SessionWidget> {
     for (final a in await widget.store.attempts()) {
       if (a.localDay != day) continue;
       if (!a.sessionId.startsWith(kReviewSessionPrefix)) continue;
-      _counts[a.grade] = (_counts[a.grade] ?? 0) + 1;
+      _count(a);
     }
     for (final m in (await widget.store.allMastery()).values) {
       if (m.masteredOn != day) continue;
       final item = widget.catalog.byId(m.itemId);
       if (item != null) _noteMastered(item);
     }
+  }
+
+  /// Counts [a] for the end card: a wrong with help ([Attempt.usedHelp]) counts with help,
+  /// because help is never a miss (Learning rule 4).
+  void _count(Attempt a) {
+    final bucket =
+        a.grade == Grade.wrong && a.usedHelp ? Grade.hinted : a.grade;
+    _counts[bucket] = (_counts[bucket] ?? 0) + 1;
   }
 
   /// Lists [item] on the end card once, by id.
@@ -819,7 +829,8 @@ class _SessionWidgetState extends State<SessionWidget> {
       _presentation++;
       _shownAt = widget.clock.now();
       _grade = null;
-      _secondTry = false;
+      // The stored mark, so a relaunch or an unscored move keeps the second try.
+      _secondTry = _entry.secondTry;
       _phase = teach ? _Phase.teach : _Phase.asking;
     });
   }
@@ -868,29 +879,30 @@ class _SessionWidgetState extends State<SessionWidget> {
     setState(() => _phase = retry ? _Phase.loading : _Phase.saving);
     final now = widget.clock.now();
     final shown = _shownAt ?? now;
+    final attempt = Attempt(
+      itemId: item.id,
+      probeId: d.probeId,
+      template: d.template,
+      production: d.production,
+      selfGraded: d.selfGraded,
+      atUtc: now.toUtc(),
+      localDay: localDay(now),
+      grade: d.grade,
+      rating: fsrsRatingFor(d.grade),
+      hintLevel: d.hintLevel,
+      revealed: d.revealed,
+      // A second try is a same-card re-ask: never due, so never a surprise check.
+      wasDue: entry.wasDue && !secondTry,
+      source: d.sayIt ? Source.sayIt : entry.source,
+      durationMs: now.difference(shown).inMilliseconds.clamp(0, 1 << 31),
+      sessionId: _sessionId,
+      spokenClose: d.spokenClose,
+      lookedAtLesson: d.lookedAtLesson,
+    );
     AnswerOutcome? outcome;
     try {
       outcome = await widget.store.recordAnswer(
-        Attempt(
-          itemId: item.id,
-          probeId: d.probeId,
-          template: d.template,
-          production: d.production,
-          selfGraded: d.selfGraded,
-          atUtc: now.toUtc(),
-          localDay: localDay(now),
-          grade: d.grade,
-          rating: fsrsRatingFor(d.grade),
-          hintLevel: d.hintLevel,
-          revealed: d.revealed,
-          // A second try is a same-card re-ask: never due, so never a surprise check.
-          wasDue: entry.wasDue && !secondTry,
-          source: d.sayIt ? Source.sayIt : entry.source,
-          durationMs: now.difference(shown).inMilliseconds.clamp(0, 1 << 31),
-          sessionId: _sessionId,
-          spokenClose: d.spokenClose,
-          lookedAtLesson: d.lookedAtLesson,
-        ),
+        attempt,
         item: item,
         scheduler: widget.scheduler,
       );
@@ -899,7 +911,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     }
 
     final grade = d.grade;
-    if (retry && outcome != null) return _askAgain(d);
+    if (retry && outcome != null) return _askAgain(attempt);
     final line = sectionPosition(_plan, _index);
     var next = _plan;
     var nextIndex = _index + 1;
@@ -914,7 +926,7 @@ class _SessionWidgetState extends State<SessionWidget> {
         // A moved entry leaves the next one at this index.
         if (!identical(next, _plan)) nextIndex = _index;
       }
-      _counts[grade] = (_counts[grade] ?? 0) + 1;
+      _count(attempt);
     }
     final mastery = outcome?.mastery;
     final justMastered = mastery != null &&
@@ -953,16 +965,17 @@ class _SessionWidgetState extends State<SessionWidget> {
     if (moveOn) await _next();
   }
 
-  /// After a first wrong [d] that was saved (Learning rule 5): the item's return goes to the
+  /// After a first wrong [a] that was saved (Learning rule 5): the item's return goes to the
   /// end of its part (`afterWrong`, at most [kMaxReturns] a session), and the same entry is
   /// asked once more on a fresh card under [kOneMoreTry], with the answer still hidden. The
   /// card keeps the state, attempt count, rotate marker and formats it was asked with, so the
   /// builder picks the same probe, and a look at the sheet before the wrong carries over. The
   /// day record keeps this entry's position, and the budget is charged once, on the second
-  /// try's answer, as a resume rebuilds it. The stored entry turns not due
-  /// (`DayPlan.asSecondTry`), so a relaunch or an unscored move never asks the check twice.
-  Future<void> _askAgain(DrillAnswer d) async {
-    _counts[d.grade] = (_counts[d.grade] ?? 0) + 1;
+  /// try's answer, as a resume rebuilds it. The stored entry turns not due and carries the
+  /// second-try mark (`DayPlan.asSecondTry`), so a relaunch or an unscored move never asks the
+  /// check twice and asks the entry as its second try again.
+  Future<void> _askAgain(Attempt a) async {
+    _count(a);
     _plan =
         _plan.afterWrong(_index, maxReturns: kMaxReturns).asSecondTry(_index);
     await _saveDay(_index);

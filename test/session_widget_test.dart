@@ -673,6 +673,7 @@ void main() {
           reason: 'the first try wrote the due one');
       expect(resumed.check, isFalse);
       expect(resumed.teach, isFalse);
+      expect(resumed.secondTry, isTrue, reason: 'the second try is stored');
       await h.answer(Grade.unscored);
       expect(h.onScreen, words[1].id, reason: 'the unscored second try moved');
       await h.answer(Grade.clear);
@@ -686,6 +687,77 @@ void main() {
       expect(onItem.first.wasDue, isTrue);
       expect(onItem.skip(1).where((a) => a.wasDue), isEmpty,
           reason: 'only the first try on the item is due');
+    });
+
+    testWidgets(
+        'an unscored second try comes back as the second try: a right answer earns '
+        'nothing', (tester) async {
+      final h = await pumpSession(
+          tester,
+          planOf([
+            entryOf(words[0], PlanSection.practice),
+            entryOf(words[1], PlanSection.practice),
+          ]));
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isTrue);
+      await h.answer(Grade.unscored);
+      expect(h.onScreen, words[1].id);
+      await h.answer(Grade.clear);
+      // The return queued by the first wrong is a fresh first try; a hinted answer keeps
+      // the credits empty, so only the moved second try can earn one.
+      expect(h.onScreen, words[0].id);
+      final record = (await h.store.day(today))!;
+      expect(record.position, 1);
+      final stored = DayPlan.decode(record.plan);
+      expect([for (final e in stored.entries) e.itemId],
+          [words[1].id, words[0].id, words[0].id]);
+      expect(stored.entries[1].reask, isTrue);
+      expect(stored.entries[1].secondTry, isFalse);
+      expect(stored.entries[2].secondTry, isTrue);
+      expect(stored.entries[2].requeued, isTrue);
+      await h.answer(Grade.hinted);
+      expect(h.onScreen, words[0].id, reason: 'the moved second try');
+      await h.tap('answer clear');
+      expect(h.shows(kSecondTryRight), isTrue);
+      expect(h.shows('No credit this time.'), isTrue);
+      final last = (await h.store.attempts(itemId: words[0].id)).last;
+      expect(last.grade, Grade.hinted);
+      expect(last.wasDue, isFalse);
+      expect(creditOf(last), AnswerCredit.none);
+      expect((await h.store.mastery(words[0].id))!.credits, isEmpty);
+    });
+
+    testWidgets(
+        'a relaunch on a stored second try asks it as the second try: a wrong adds '
+        'no return', (tester) async {
+      final plan = planOf([
+        entryOf(words[0], PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
+      ]).asSecondTry(0);
+      final h = await pumpSession(tester, plan);
+      expect(h.onScreen, words[0].id);
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isFalse, reason: 'no third try');
+      expect(h.shows('Next'), isTrue, reason: 'the card holds the answer');
+      final stored = DayPlan.decode((await h.store.day(today))!.plan);
+      expect(stored.entries.where((e) => e.reask), isEmpty,
+          reason: 'the first wrong queued the return before the relaunch');
+    });
+
+    testWidgets(
+        'control: a not-due entry with no second-try mark (a Phase 0 Keep sharp entry) '
+        'is a first try', (tester) async {
+      final h = await pumpSession(
+          tester,
+          planOf([
+            entryOf(words[0], PlanSection.keep, wasDue: false),
+            entryOf(words[1], PlanSection.keep),
+          ]));
+      await h.tap('answer clear');
+      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kSecondTryRight), isFalse);
+      expect((await h.store.attempts(itemId: words[0].id)).single.grade,
+          Grade.clear);
     });
 
     testWidgets('an item returns at most twice in one session', (tester) async {
@@ -720,6 +792,13 @@ void main() {
       final after = (await h.store.mastery(particle.id))!;
       expect(after.status, MasteryStatus.learning);
       expect(after.checks, 0);
+      // Both unaided wrongs on the card are misses on the end card.
+      await h.tap('answer wrong');
+      await h.tap('Next');
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('4 answered · 2 clear · 0 with help · 2 missed'), isTrue);
     });
 
     testWidgets(
@@ -741,6 +820,12 @@ void main() {
       expect(stored.entries.where((e) => e.reask && e.itemId == particle.id),
           hasLength(1),
           reason: 'the item stays in review: it returns later');
+      await h.tap('Next');
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('3 answered · 2 clear · 1 with help · 0 missed'), isTrue,
+          reason: 'Show answer is help, never a miss on the end card');
     });
 
     testWidgets(
@@ -757,6 +842,11 @@ void main() {
       final after = (await h.store.mastery(particle.id))!;
       expect(after.status, MasteryStatus.waiting, reason: 'not a miss');
       expect(after.checks, 2);
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('3 answered · 2 clear · 1 with help · 0 missed'), isTrue,
+          reason: 'an answer after the ladder is help, never a miss');
     });
 
     testWidgets(
@@ -779,6 +869,13 @@ void main() {
       final after = (await h.store.mastery(particle.id))!;
       expect(after.status, MasteryStatus.waiting, reason: 'not a miss');
       expect(after.checks, 2);
+      // The second try keeps the look, so its wrong is help too.
+      await h.tap('answer wrong');
+      await h.tap('Next');
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('4 answered · 2 clear · 2 with help · 0 missed'), isTrue);
     });
 
     testWidgets('a right answer after Look at the sheet earns nothing',
@@ -1610,12 +1707,29 @@ void main() {
           entryOf(w, PlanSection.practice, cost: 60)
       ];
       final store = JpStoreMemory();
-      // Nine review answers today before the relaunch, one from a drill screen today and
-      // one review answer yesterday: only the nine count.
+      // Review answers today before the relaunch, one from a drill screen today and one
+      // review answer yesterday: only today's review answers count.
       for (var i = 0; i < 9; i++) {
         await store.appendAttempt(attemptOf(words[i], today,
             i == 7 ? Grade.hinted : (i == 8 ? Grade.wrong : Grade.clear)));
       }
+      // A wrong after a look at the sheet today is help: it counts with help, never missed.
+      final helped = attemptOf(words[22], today, Grade.wrong);
+      await store.appendAttempt(Attempt(
+        itemId: helped.itemId,
+        probeId: helped.probeId,
+        template: helped.template,
+        production: helped.production,
+        selfGraded: helped.selfGraded,
+        atUtc: helped.atUtc,
+        localDay: helped.localDay,
+        grade: helped.grade,
+        rating: helped.rating,
+        wasDue: helped.wasDue,
+        source: helped.source,
+        sessionId: helped.sessionId,
+        lookedAtLesson: true,
+      ));
       await store.appendAttempt(
           attemptOf(words[20], today, Grade.clear, sessionId: 'drill-1'));
       await store.appendAttempt(attemptOf(words[21], today - 1, Grade.clear));
@@ -1632,7 +1746,7 @@ void main() {
       expect(h.onScreen, entries[9].itemId);
       await h.answer(Grade.clear);
       expect(h.shows('Done for today'), isTrue);
-      expect(h.shows('10 answered · 8 clear · 1 with help · 1 missed'), isTrue);
+      expect(h.shows('11 answered · 8 clear · 2 with help · 1 missed'), isTrue);
       expect(h.shows('Mastered today'), isTrue);
       expect(h.shows(words[30].title), isTrue);
       expect(h.shows(words[31].title), isFalse);
