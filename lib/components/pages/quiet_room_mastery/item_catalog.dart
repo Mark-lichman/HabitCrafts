@@ -10,7 +10,7 @@
 // |-------------|----------------------------|----------------------------------------------|
 // | grammar     | `mari.L31.3`               | its practice items, a say card per item, then its examples (Say-it) |
 // | particle    | `mari.particle.14`         | its cloze, a choose card over it, a say card over it, then a cloze per drafted sentence |
-// | word        | image stem, `L30_02`       | card recall, spoken recall, reading typed, a say card |
+// | word        | image stem, `L30_02`       | card recall, spoken recall, reading typed, a say card, a hear card |
 // | conjugation | `conj.<form>.g<group>`     | the verbs of that group that have the form, a say card per verb |
 // | pair        | the catalog id             | both directions, a say card per direction    |
 // | tableRow    | `ref.<table>.<row>`        | the cells of the row, irregular ones flagged, a say card per cell |
@@ -44,6 +44,10 @@
 // Every probe names its format, pick, hear, say or write (`ProbeDef.format`, plan 2026-11-30,
 // Task 2, from `AttemptTemplate.format` in attempt.dart), and an item names the formats of its
 // scored probes (`ItemDef.formats`).
+//
+// The hear card (plan 2026-11-30, Task 7) is a word's: the card plays the word's hiragana and
+// shows only English meanings to pick from ([wordHearOptions]). Its `text` is what it plays,
+// never what it shows. A word whose file has too few different meanings gets none.
 
 import '/quiet_room/lesson_catalog.dart';
 import 'attempt.dart';
@@ -58,8 +62,39 @@ const String kSayItTemplate = 'say';
 const String kSayCardTemplate = 'sayCard';
 
 /// The template of a hear card: audio only, then the meaning (plan 2026-11-30, Task 2). Its
-/// format is hear ([AttemptFormat.hear]). The catalog builds no hear card yet (Task 7).
+/// format is hear ([AttemptFormat.hear]). A word has one ([kWordHearId], Task 7).
 const String kHearTemplate = 'hear';
+
+/// The id of a word's one hear card (plan 2026-11-30, Task 7).
+const String kWordHearId = 'hear';
+
+/// The meanings a word's hear card offers: 3, the right one once among them.
+const int kHearOptions = 3;
+
+/// Hiragana, katakana (full and half width) and kanji: text a hear card must never show.
+final RegExp kJapaneseText = RegExp('[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ]');
+
+/// The options of the hear card for the word at [index] in [glosses] (every word's meaning,
+/// in word-file order), or null when fewer than [kHearOptions] different meanings exist or
+/// the word's own meaning holds Japanese. The wrong meanings are the next words' in file
+/// order (the same lesson first, so they are words the learner meets together), skipping an
+/// empty one, one with Japanese in it, one equal to the answer and a repeat. The answer's
+/// place moves with [index], so the same data always builds the same card.
+List<String>? wordHearOptions(int index, List<String> glosses) {
+  final answer = glosses[index].trim();
+  if (answer.isEmpty || kJapaneseText.hasMatch(answer)) return null;
+  final seen = {answer.toLowerCase()};
+  final wrong = <String>[];
+  for (var k = 1; k < glosses.length && wrong.length < kHearOptions - 1; k++) {
+    final g = glosses[(index + k) % glosses.length].trim();
+    if (g.isEmpty || kJapaneseText.hasMatch(g)) continue;
+    if (!seen.add(g.toLowerCase())) continue;
+    wrong.add(g);
+  }
+  if (wrong.length < kHearOptions - 1) return null;
+  final at = index % kHearOptions;
+  return [...wrong.take(at), answer, ...wrong.skip(at)];
+}
 
 /// The id of the say card that twins the probe [probeId] (`say.p0`); see `transferKeyOf`.
 String sayCardId(String probeId) => 'say.$probeId';
@@ -508,44 +543,62 @@ int? _firstLesson(Object? taughtIn) {
 /// One word of the word file with the number of the lesson that lists it.
 typedef _LessonWord = ({int? lesson, JpWord word});
 
-List<ItemDef> _words(List<_LessonWord> words) => [
-      for (final (:lesson, word: w) in words)
-        ItemDef(
-          id: w.itemId,
-          kind: ItemKind.word,
-          title: w.kana,
-          lesson: lesson,
-          prereqLevel: 1,
-          probes: [
-            // The picture and meaning, then the learner reveals and grades (PIN-13).
-            ProbeDef(
-                id: 'card',
-                template: 'card',
-                text: w.gloss,
-                answer: w.kana,
-                selfGraded: true),
-            ProbeDef(
-                id: 'spoken',
-                template: 'spoken',
-                text: w.gloss,
-                answer: w.kana,
-                production: true),
-            ProbeDef(
-                id: 'typed',
-                template: 'typed',
-                text: w.gloss,
-                answer: w.kana,
-                production: true),
-            // Say the word from its picture and meaning.
-            ProbeDef(
-                id: kWordSayCardId,
-                template: kSayCardTemplate,
-                text: w.gloss,
-                answer: w.kana,
-                production: true),
-          ],
-        ),
-    ];
+List<ItemDef> _words(List<_LessonWord> words) {
+  final glosses = [for (final x in words) x.word.gloss];
+  return [
+    for (var i = 0; i < words.length; i++)
+      _word(words[i], wordHearOptions(i, glosses)),
+  ];
+}
+
+/// One word's item. [hearOptions] null builds no hear card.
+ItemDef _word(_LessonWord lw, List<String>? hearOptions) {
+  final (:lesson, word: w) = lw;
+  return ItemDef(
+    id: w.itemId,
+    kind: ItemKind.word,
+    title: w.kana,
+    lesson: lesson,
+    prereqLevel: 1,
+    probes: [
+      // The picture and meaning, then the learner reveals and grades (PIN-13).
+      ProbeDef(
+          id: 'card',
+          template: 'card',
+          text: w.gloss,
+          answer: w.kana,
+          selfGraded: true),
+      ProbeDef(
+          id: 'spoken',
+          template: 'spoken',
+          text: w.gloss,
+          answer: w.kana,
+          production: true),
+      ProbeDef(
+          id: 'typed',
+          template: 'typed',
+          text: w.gloss,
+          answer: w.kana,
+          production: true),
+      // Say the word from its picture and meaning.
+      ProbeDef(
+          id: kWordSayCardId,
+          template: kSayCardTemplate,
+          text: w.gloss,
+          answer: w.kana,
+          production: true),
+      // Hear the word, then pick its meaning (plan 2026-11-30, Task 7). The text is what
+      // the card plays, never what it shows: a hear card shows no Japanese.
+      if (hearOptions != null && w.kana.isNotEmpty)
+        ProbeDef(
+            id: kWordHearId,
+            template: kHearTemplate,
+            text: w.kana,
+            answer: w.gloss.trim(),
+            options: hearOptions),
+    ],
+  );
+}
 
 List<ItemDef> _conjugationIdeas(
     List<String> forms, List<Map<String, dynamic>> verbs) {

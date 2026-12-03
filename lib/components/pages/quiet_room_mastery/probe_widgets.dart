@@ -15,6 +15,12 @@
 // | [TableCellProbe]   | a cell of a table row         | the learner after the reveal        |
 // | [SayCardProbe]     | the say card of any kind (`sayCard`) | `PronunciationService` (Azure), counted |
 // | [SayItProbe]       | one form of a grammar example (Say-it) | `PronunciationService`     |
+// | [HearProbe]        | a word's hear card (`hear`): audio only | the picked English meaning |
+//
+// The teach card ([TeachCard], plan 2026-11-30, Task 7) is no probe: it opens an item not on
+// a studied lesson with the item on its own ([teachContentOf]: picture, meaning, Play, one
+// example sentence, a pattern's grammar point) and a Speak button that never grades. It hands
+// on no draft, so it earns nothing and is never a miss; its Continue lets the host ask a pick.
 //
 // Every grade comes from `gradeAnswer` (attempt.dart), so the rules hold the same on every
 // screen (D17):
@@ -1568,6 +1574,329 @@ class _SayItProbeState extends State<SayItProbe> with _SpeechGate<SayItProbe> {
         _marks(t, miss: 'Missed it', got: 'Got it', onMark: _mark),
       ],
       if (_grade != null) _verdict(t, _grade!),
+    ]);
+  }
+}
+
+// --- teach card and hear card (plan 2026-11-30, Task 7) -----------------------------------------
+
+/// Says Japanese text aloud; returns null on success or a message saying why not. The app
+/// passes `SpeechService.instance.speak`; a test passes a fake.
+typedef SpeakText = Future<String?> Function(String text);
+
+/// The teach card's controls and lines.
+const String kTeachLabel = 'New to you';
+const String kTeachPlay = 'Play';
+const String kTeachSpeak = 'Speak';
+const String kTeachSpeakLine = 'Say it aloud. This card is never scored.';
+const String kTeachContinue = 'Continue';
+
+/// The hear card's controls.
+const String kHearLabel = 'Listen, then choose the meaning';
+const String kHearPlay = 'Play';
+
+/// What a teach card shows (plan 2026-11-30, Task 7): the item, its picture (a word's), its
+/// meaning, what Play says, one example sentence and, for a grammar pattern, its grammar
+/// point (the form and what it means). A field the lesson data lacks is null and not shown.
+class TeachContent {
+  const TeachContent({
+    required this.title,
+    required this.audio,
+    this.meaning,
+    this.imageAsset,
+    this.exampleJp,
+    this.exampleEn,
+    this.grammarForm,
+    this.grammarExplain,
+  });
+
+  /// The item: a word's hiragana, a pattern, a particle, a form, a pair or a table row.
+  final String title;
+
+  /// What Play says: the item, or for a pattern or a particle its example sentence.
+  final String audio;
+  final String? meaning;
+  final String? imageAsset;
+  final String? exampleJp;
+  final String? exampleEn;
+  final String? grammarForm;
+  final String? grammarExplain;
+}
+
+List<Map<String, dynamic>> _mapsOf(Object? list) => [
+      for (final x in (list as List? ?? const []))
+        if (x is Map) Map<String, dynamic>.from(x)
+    ];
+
+String? _textOf(Object? v) {
+  final s = v is String ? v.trim() : null;
+  return s == null || s.isEmpty ? null : s;
+}
+
+/// The first example in [grammar] (a grammar example, then a particle example) with a
+/// phrase that starts with [kana], so the sentence holds the word, not a longer word that
+/// contains it by chance. A word of one hiragana gets none: too many phrases start with it.
+(String, String?)? _wordExample(String kana, Map<String, dynamic> grammar) {
+  if (kana.characters.length < 2) return null;
+  bool holds(String jp) =>
+      jp.split(RegExp(r'[\s　、。]+')).any((phrase) => phrase.startsWith(kana));
+  for (final lesson in _mapsOf(grammar['grammar'])) {
+    for (final point in _mapsOf(lesson['points'])) {
+      for (final ex in _mapsOf(point['examples'])) {
+        final jp = _textOf(ex['jp']);
+        if (jp != null && holds(jp)) return (jp, _textOf(ex['en']));
+      }
+    }
+  }
+  for (final p in _mapsOf(grammar['particles'])) {
+    final jp = _textOf(p['example']);
+    if (jp != null && holds(jp)) return (jp, _textOf(p['example_en']));
+  }
+  return null;
+}
+
+/// The teach card of [item] over the decoded `jp_grammar.json` [grammar]. An empty
+/// [grammar] still gives the item, its meaning where the catalog holds it, and what Play
+/// says.
+TeachContent teachContentOf(ItemDef item, Map<String, dynamic> grammar) {
+  final first = item.scoredProbes.firstOrNull;
+  switch (item.kind) {
+    case ItemKind.word:
+      final meaning =
+          item.probes.where((p) => p.template == 'card').firstOrNull?.text;
+      final ex = _wordExample(item.title, grammar);
+      return TeachContent(
+        title: item.title,
+        audio: item.title,
+        meaning: _textOf(meaning),
+        imageAsset: wordImageAsset(item.id),
+        exampleJp: ex?.$1,
+        exampleEn: ex?.$2,
+      );
+    case ItemKind.grammar:
+      Map<String, dynamic>? point;
+      for (final lesson in _mapsOf(grammar['grammar'])) {
+        for (final p in _mapsOf(lesson['points'])) {
+          if (p['id'] == item.id) point = p;
+        }
+      }
+      final ex = _mapsOf(point?['examples']).firstOrNull;
+      final jp = _textOf(ex?['jp']) ?? _textOf(point?['example']);
+      return TeachContent(
+        title: item.title,
+        audio: jp ?? item.title,
+        meaning: _textOf(point?['goal']),
+        exampleJp: jp,
+        exampleEn: _textOf(ex?['en']),
+        grammarForm: _textOf(point?['form']),
+        grammarExplain: _textOf(point?['explain']),
+      );
+    case ItemKind.particle:
+      final p = _mapsOf(grammar['particles'])
+          .where((x) => x['id'] == item.id)
+          .firstOrNull;
+      final jp = _textOf(p?['example']);
+      return TeachContent(
+        title: item.title,
+        audio: jp ?? item.title,
+        meaning: _textOf(p?['meaning']),
+        exampleJp: jp,
+        exampleEn: _textOf(p?['example_en']),
+      );
+    case ItemKind.conjugation:
+      return TeachContent(
+        title: conjugationFormLabel(_conjugationForm(item)),
+        audio: first?.answer ?? item.title,
+        exampleJp: first == null ? null : '${first.text} → ${first.answer}',
+      );
+    case ItemKind.pair:
+      return TeachContent(
+        title: item.title,
+        audio: item.title.replaceAll(' / ', '、'),
+        meaning: 'A verb pair: intransitive / transitive',
+      );
+    case ItemKind.tableRow:
+      return TeachContent(
+        title: item.title,
+        audio: first?.answer ?? item.title,
+        exampleJp: first == null ? null : '${first.text} → ${first.answer}',
+      );
+  }
+}
+
+/// The teach card (plan 2026-11-30, Task 7): the first card of an item not on a studied
+/// lesson. It shows [content] on its own, with no question, and Play says it. Speak asks the
+/// learner to say it aloud and never grades. The card has no answer to hand on: it earns
+/// nothing and is never a miss. Continue hands on to the host once, which then asks a pick.
+class TeachCard extends StatefulWidget {
+  const TeachCard({
+    super.key,
+    required this.item,
+    required this.content,
+    required this.onDone,
+    this.speak,
+  });
+
+  final ItemDef item;
+  final TeachContent content;
+  final VoidCallback onDone;
+
+  /// Says the audio; null uses `SpeechService.instance.speak`.
+  final SpeakText? speak;
+
+  @override
+  State<TeachCard> createState() => _TeachCardState();
+}
+
+class _TeachCardState extends State<TeachCard> {
+  bool _spoke = false;
+  bool _done = false;
+  String? _audioError;
+
+  Future<void> _play() async {
+    final speak = widget.speak ?? SpeechService.instance.speak;
+    final err = await speak(widget.content.audio.replaceAll('／', '、'));
+    if (mounted) setState(() => _audioError = err);
+  }
+
+  void _continue() {
+    if (_done) return;
+    _done = true;
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    final c = widget.content;
+    return Padding(
+      padding: const EdgeInsets.all(QuietRoomMetrics.space16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _label(t, kTeachLabel),
+          if (c.imageAsset != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Image.asset(c.imageAsset!,
+                  height: 160,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
+          _prompt(t, c.title),
+          if (c.meaning != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(c.meaning!, style: qrText(t, size: 17, color: t.ink)),
+            ),
+          if (c.grammarForm != null || c.grammarExplain != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (c.grammarForm != null)
+                    Text(c.grammarForm!,
+                        style: qrText(t,
+                            size: 15,
+                            weight: FontWeight.w600,
+                            color: t.inkStrong)),
+                  if (c.grammarExplain != null)
+                    Text(c.grammarExplain!,
+                        style: qrText(t, size: 14.5, color: t.ink)),
+                ],
+              ),
+            ),
+          if (c.exampleJp != null) ...[
+            Text(c.exampleJp!, style: qrText(t, size: 16, color: t.inkStrong)),
+            if (c.exampleEn != null) _quiet(t, c.exampleEn!),
+          ],
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 8, children: [
+            _button(t, kTeachPlay, _play),
+            _button(t, kTeachSpeak, () => setState(() => _spoke = true)),
+          ]),
+          if (_spoke) _quiet(t, kTeachSpeakLine),
+          if (_audioError != null) _quiet(t, _audioError!),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: _button(t, kTeachContinue, _continue, primary: true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The hear card ([kHearTemplate], plan 2026-11-30, Task 7): Play says the word, and the
+/// learner picks its meaning from the probe's English options. 🚨 The card shows no
+/// Japanese text, before or after the answer: the probe's `text` is only what Play says. The
+/// right meaning is clear and any other is wrong; after a wrong the card shows the pick and
+/// the right meaning, in English.
+class HearProbe extends StatefulWidget {
+  const HearProbe({
+    super.key,
+    required this.item,
+    required this.probe,
+    required this.state,
+    required this.onAnswer,
+    this.speak,
+  });
+
+  final ItemDef item;
+  final ProbeDef probe;
+  final MasteryState state;
+  final ProbeAnswered onAnswer;
+
+  /// Says the word; null uses `SpeechService.instance.speak`.
+  final SpeakText? speak;
+
+  @override
+  State<HearProbe> createState() => _HearProbeState();
+}
+
+class _HearProbeState extends State<HearProbe> {
+  String? _picked;
+  Grade? _grade;
+  String? _audioError;
+
+  Future<void> _play() async {
+    final speak = widget.speak ?? SpeechService.instance.speak;
+    final err = await speak(widget.probe.text);
+    if (mounted) setState(() => _audioError = err);
+  }
+
+  void _pick(String option) {
+    if (_picked != null) return;
+    final grade = gradeAnswer(
+        outcome: option == widget.probe.answer ? Outcome.right : Outcome.wrong,
+        selfGraded: false);
+    setState(() {
+      _picked = option;
+      _grade = grade;
+    });
+    widget.onAnswer(_draft(widget.item, widget.probe, grade));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return _ProbeFrame(state: widget.state, children: [
+      _label(t, kHearLabel),
+      _button(t, kHearPlay, _play, primary: _picked == null),
+      if (_audioError != null) _quiet(t, _audioError!),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final o in widget.probe.options)
+          _button(t, o, _picked == null ? () => _pick(o) : null,
+              primary: _picked != null && o == widget.probe.answer),
+      ]),
+      if (_grade != null) _verdict(t, _grade!),
+      if (_grade == Grade.wrong) ...[
+        _quiet(t, 'Your answer: ${_picked!}'),
+        _quiet(t, 'It means: ${widget.probe.answer}'),
+      ],
     ]);
   }
 }
