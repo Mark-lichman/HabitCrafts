@@ -614,17 +614,27 @@ class SpeechService {
   /// again and returns true, or returns false when that listen is over or has heard speech.
   bool Function()? _restartBeforeSpeech;
 
+  /// The pending listen's words heard so far, empty before speech. Null when no listen waits.
+  List<String> Function()? _heardSoFar;
+
   /// A no-speech error ([isNoSpeech]) before any speech opens the recogniser again, so the
   /// listen never ends before the learner speaks (#88). Any other error ends the listen now
-  /// with nothing heard rather than waiting out its cap. The plugin does not cancel on an
-  /// error (`cancelOnError` is false), so [listenOnce] stops the recogniser when the listen
-  /// ends here.
+  /// rather than waiting out its cap. The words heard before the error are its answer, as
+  /// when no final result comes after a stop, so an error that answers the stop (such as
+  /// error_no_match) loses no speech. A language error drops them: the recogniser cannot
+  /// take Japanese. [lastError] is set only when the listen ends with nothing heard. The
+  /// plugin does not cancel on an error (`cancelOnError` is false), so [listenOnce] stops
+  /// the recogniser when the listen ends here.
   void _onSttError(String code) {
     final restart = _restartBeforeSpeech;
     if (restart != null && isNoSpeech(code) && restart()) return;
-    lastError = describeError(code);
-    if (isLanguageUnsupported(code)) _downgrade(SpeechSupport.noJapanese);
-    _finishListen(const []);
+    final unsupported = isLanguageUnsupported(code);
+    final heard = unsupported
+        ? const <String>[]
+        : _heardSoFar?.call() ?? const <String>[];
+    if (heard.isEmpty) lastError = describeError(code);
+    if (unsupported) _downgrade(SpeechSupport.noJapanese);
+    _finishListen(heard);
   }
 
   /// Whether the recognizer's raw error [code] says it heard no speech, on the phone or the
@@ -738,7 +748,10 @@ class SpeechService {
       return true;
     }
 
+    List<String> heardSoFar() => said;
+
     _restartBeforeSpeech = restart;
+    _heardSoFar = heardSoFar;
 
     final List<String> heard;
     try {
@@ -759,6 +772,7 @@ class SpeechService {
       silence?.cancel();
       grace?.cancel();
       if (identical(_restartBeforeSpeech, restart)) _restartBeforeSpeech = null;
+      if (identical(_heardSoFar, heardSoFar)) _heardSoFar = null;
       if (identical(_pending, done)) _pending = null;
       // 🚨 In a finally because the tap holds a live getUserMedia track. If `listen` throws,
       // an early return would leave it polling and the browser's recording light on with no

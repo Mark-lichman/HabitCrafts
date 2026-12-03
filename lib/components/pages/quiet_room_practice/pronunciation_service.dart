@@ -415,8 +415,11 @@ class PronunciationService {
 
   /// The WAV of the newest check that heard speech, kept whether or not Azure could score
   /// it, so the learner can hear themselves (Learning rule 6). Null before a check, during
-  /// one, and after a check that heard no speech or was cancelled.
+  /// one, after a check that heard no speech or was cancelled, and after [forgetRecording].
   Uint8List? get lastRecording => _lastRecording;
+
+  /// Drops [lastRecording], so a host that shows a new card never offers the old card's WAV.
+  void forgetRecording() => _lastRecording = null;
 
   /// Plays [lastRecording] back. Returns false when there is none or the player fails; a
   /// failure is reported, never thrown.

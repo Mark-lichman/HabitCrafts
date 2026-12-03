@@ -62,6 +62,10 @@ class FakePronunciation extends PronunciationService {
   @override
   Uint8List? get lastRecording => recording;
 
+  /// Drops [recording], as the real service drops its WAV.
+  @override
+  void forgetRecording() => recording = null;
+
   @override
   Future<bool> playRecording() async {
     if (recording == null) return false;

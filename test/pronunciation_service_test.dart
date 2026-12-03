@@ -1061,6 +1061,16 @@ void main() {
           reason: 'a cancelled check keeps nothing');
     });
 
+    test('forgetRecording() drops the recording, so nothing plays', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      await spoken(rig);
+      expect(rig.service.lastRecording, isNotNull);
+      rig.service.forgetRecording();
+      expect(rig.service.lastRecording, isNull);
+      expect(await rig.service.playRecording(), isFalse);
+      expect(rig.player.played, isEmpty);
+    });
+
     test('a player that fails says so and never throws', () async {
       final rig = _Rig(
           reply: _fixture(_goodFixture), playError: StateError('no speaker'));

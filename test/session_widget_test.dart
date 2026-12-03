@@ -1201,6 +1201,39 @@ void main() {
           reason: 'playing back leaves the verdict card up');
     });
 
+    testWidgets(
+        "a Skip on the next say card never offers the last card's recording "
+        '(Learning rule 6)', (tester) async {
+      final (h, pron) = await pumpSpoken(tester);
+      pron.recording = Uint8List.fromList([1, 2, 3]);
+      await say(h, pron, Judgement.correct);
+      expect(h.shows(kPlayRecordingLabel), isTrue,
+          reason: 'the checked card keeps its recording');
+      await h.tap('Next');
+      expect(h.shows('Say it'), isTrue, reason: 'the next spoken card');
+      await h.tap('Skip');
+      final a = (await h.store.attempts(itemId: words[1].id)).last;
+      expect(a.template, 'spoken');
+      expect(a.grade, Grade.unscored);
+      expect(h.shows('Not counted'), isTrue);
+      expect(h.shows(kPlayRecordingLabel), isFalse,
+          reason: 'the Skip recorded nothing');
+      expect(pron.plays, 0);
+    });
+
+    testWidgets("a Skip on a second try never offers the first try's recording",
+        (tester) async {
+      final (h, pron) = await pumpSpoken(tester);
+      pron.recording = Uint8List.fromList([1, 2, 3]);
+      await say(h, pron, Judgement.wrong);
+      expect(h.shows(kOneMoreTry), isTrue);
+      await h.tap('Skip');
+      expect((await written(h)).grade, Grade.unscored);
+      expect(h.shows('Not counted'), isTrue);
+      expect(h.shows(kPlayRecordingLabel), isFalse,
+          reason: 'the Skip recorded nothing');
+    });
+
     testWidgets('a verdict with no kept recording offers no play-back',
         (tester) async {
       final (h, pron) = await pumpSpoken(tester);

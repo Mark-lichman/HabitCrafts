@@ -726,7 +726,8 @@ void main() {
       }
     });
 
-    test('a no-speech error after speech ends the listen', () {
+    test('a no-speech error after speech ends the listen on the words heard',
+        () {
       fakeAsync((async) {
         final stt = FakeStt();
         final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
@@ -734,9 +735,66 @@ void main() {
         stt.partial(['あたま']);
         stt.fail('error_no_match');
         async.flushMicrotasks();
-        expect(result()!.judgement, Judgement.unverified);
+        expect(result()!.heard, 'あたま');
+        expect(result()!.judgement, Judgement.close);
         expect(stt.listens, 1);
-        expect(s.lastError, isNotNull);
+        expect(s.lastError, isNull, reason: 'the words were judged');
+      });
+    });
+
+    // The end() promise: an error in place of the final result keeps the partial words.
+    group('an error after speech keeps the words heard so far', () {
+      SpeechResult? Function() listen(FakeAsync async, SpeechService s) {
+        SpeechResult? result;
+        s.listenOnce(expectedKana: 'たべます').then((r) => result = r);
+        async.flushMicrotasks();
+        return () => result;
+      }
+
+      for (final code in ['error_no_match', 'error_network']) {
+        test('$code while listening', () {
+          fakeAsync((async) {
+            final stt = FakeStt();
+            final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+            final result = listen(async, s);
+            stt.partial(['たべます']);
+            stt.fail(code);
+            async.flushMicrotasks();
+            expect(result()!.heard, 'たべます');
+            expect(result()!.judgement, Judgement.correct);
+            expect(s.lastError, isNull);
+          });
+        });
+
+        test('$code in answer to the stop, inside the final grace', () {
+          fakeAsync((async) {
+            final stt = FakeStt();
+            final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+            final result = listen(async, s);
+            stt.partial(['たべます']);
+            async.elapse(SpeechService.silenceAfterSpeech);
+            expect(stt.stops, 1);
+            expect(result(), isNull);
+            stt.fail(code);
+            async.flushMicrotasks();
+            expect(result()!.heard, 'たべます');
+            expect(result()!.judgement, Judgement.correct);
+          });
+        });
+      }
+
+      test('a language error drops them and reports the error', () {
+        fakeAsync((async) {
+          final stt = FakeStt();
+          final s = SpeechService.withEngines(stt: stt, tts: FakeTts());
+          final result = listen(async, s);
+          stt.partial(['たべます']);
+          stt.fail('error_language_not_supported');
+          async.flushMicrotasks();
+          expect(result()!.heard, '');
+          expect(result()!.judgement, Judgement.unverified);
+          expect(s.lastError, isNotNull);
+        });
       });
     });
 
@@ -873,7 +931,8 @@ void main() {
           platform.partial('あたま');
           platform.error('error_no_match');
           async.flushMicrotasks();
-          expect(result()!.judgement, Judgement.unverified);
+          expect(result()!.heard, 'あたま');
+          expect(result()!.judgement, Judgement.close);
           expect(platform.calls, ['listen', 'stop']);
           expect(s.isListening, isFalse);
         });

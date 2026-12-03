@@ -832,6 +832,8 @@ class _SessionWidgetState extends State<SessionWidget> {
     // A teach entry opens with its teach card, once per item in a session; a re-ask never
     // carries the mark (`DayPlan.afterWrong`).
     final teach = _entry.teach && !_entry.reask && !_taught.contains(item.id);
+    // The service serves every card, so a Skip here must not offer the last card's WAV.
+    _pronunciation?.forgetRecording();
     setState(() {
       _state = state;
       _answered = answered;
@@ -998,6 +1000,8 @@ class _SessionWidgetState extends State<SessionWidget> {
     await _saveDay(_index);
     if (!mounted) return;
     final looked = _reviewedPresentation == _presentation;
+    // A second try's Skip must not offer the first try's WAV.
+    _pronunciation?.forgetRecording();
     setState(() {
       _presentation++;
       if (looked) _reviewedPresentation = _presentation;
