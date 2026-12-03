@@ -497,3 +497,18 @@ def test_opm_sd5_opl_names_the_daily_lesson_parts_and_caps():
     assert f"{_dart_int('kLessonSize')} items" in planning, "Planning names no lesson size"
     assert f"at most {_dart_int('kNewPerLesson')} new" in planning, \
         "Planning names no new-item cap"
+
+
+def test_opm_schema_mirror_names_the_daily_lesson_parts_and_caps():
+    # extraction_schemas.py is the typed mirror of the OPM objects. Its Day Plan must name the
+    # parts the Dart enum holds, in order, and the caps plan_builder.dart sets. The oracle is
+    # the Dart source, so a retired section or the retired minute budget cannot stay.
+    assert [m.value for m in xs.PlanSection] == _plan_parts(), \
+        f"PlanSection mirrors {[m.value for m in xs.PlanSection]}"
+    doc = _one_line(xs.DayPlan.__doc__ or "")
+    assert f"{_dart_int('kLessonSize')} items" in doc, "DayPlan names no lesson size"
+    assert f"at most {_dart_int('kNewPerLesson')} new" in doc, "DayPlan names no new-item cap"
+    parts = _plan_parts()
+    assert f"parts {', '.join(parts[:-1])} and {parts[-1]}" in doc, \
+        "DayPlan names parts the Dart enum does not hold"
+    assert not re.search(r"\d+-minute", doc), "DayPlan still names a minute budget"
