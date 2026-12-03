@@ -524,6 +524,36 @@ void main() {
       expect(studied.grammarLessons, {newGrammar});
     });
 
+    test(
+        'with no lesson ticked the seed writes nothing, and a held lesson the '
+        'catalog lacks stays studied', () async {
+      final store = JpStoreMemory();
+      final newWord = catalogLessons(catalog, ItemKind.word).last + 10;
+      await store.appendRemoteEvents([
+        JpEvent(
+            eventId: 'remote-held',
+            deviceId: 'web',
+            atUtc: nowUtc.subtract(const Duration(days: 1)),
+            kind: JpEventKind.studied,
+            body: studiedBody(StudiedKind.words, newWord, true)),
+      ]);
+      const none = SeedLessons(wordLessons: {}, grammarLessons: {});
+      expect(none.isEmpty, isTrue);
+
+      final report = await seedDefault(store, lessons: none);
+
+      expect(report.seeded, 0);
+      expect(await store.seeds(), isEmpty);
+      expect([
+        for (final e in await store.eventsOfKind(JpEventKind.studied))
+          if (e.deviceId != 'web') e
+      ], isEmpty);
+      // An empty tick set does not mean no lesson is studied (seed.dart, isEmpty).
+      final studied = await studiedLessons(store);
+      expect(studied.wordLessons, {newWord});
+      expect(studied.isEmpty, isFalse);
+    });
+
     test('a confirmation still unticks a synced lesson the screen showed',
         () async {
       final store = JpStoreMemory();
