@@ -41,6 +41,6 @@ Verify before acting: Grep `jsonEncode(extra)` in `lib/components/pages/quiet_ro
 A hit on the first grep means the key order hazard is still open. A hit on the second grep means the export line type fix is still in place.
 Correction at Phase 1 seed-14: `test/study_export_test.dart` runs only the second grep, on `study_export.dart`. A moved export literal fails the suite.
 The first grep is not pinned, because a later fix may remove the key order hazard. A moved `jsonEncode(extra)` literal in `attempt.dart` does not fail any test.
-An earlier version of this line said the test runs both greps. That was wrong after seed-14.
+An earlier version of this line said the test pins both greps. That was wrong after seed-14.
 
 Related: [[attempt-round-trip-drops-unknown-body-fields-of-a-known-kind]].
