@@ -87,7 +87,8 @@ their own routes in `nav.dart`, so a deep link or a refresh lands on the same pa
 signed-in Today screen's daily lesson card and the Library's Japanese vocabulary card open the
 Review session. The signed-in Today screen carries the same quiet links as the Japanese home
 (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because `nav.dart` serves the
-Japanese home only signed out. `test/quiet_room_today_links_test.dart` holds that.
+Japanese home at `/` and `/homePage` only signed out. `test/quiet_room_today_links_test.dart`
+holds that.
 
 The constants named below live in the files the table names. Every count (items per state,
 items due, the coming days' load, answer times, session lengths) is on the Study record page.
