@@ -43,7 +43,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
     show dueLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
-    show MasteryStatus;
+    show MasteryState, MasteryStatus;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart';
@@ -354,6 +354,45 @@ void main() {
           reason: 'a topic is not related to itself');
       expect(find.text(kPracticeThisTopic), findsOneWidget,
           reason: 'one loud action');
+    });
+
+    testWidgets(
+        'a Waiting row shows no next review, and a Learning row still does (End state 11)',
+        (tester) async {
+      // Both items hold a due day. The Waiting one's day is its next surprise check.
+      final store = JpStoreMemory();
+      final learning = catalog.byId(teIds[0])!;
+      final waiting = catalog.byId(teIds[1])!;
+      await record(store, answer(learning, today - 2, Grade.clear));
+      await record(store, answer(waiting, today - 2, Grade.clear));
+      expect((await store.srs(waiting.id))!.dueDay, isNotNull);
+      await store.putMastery(MasteryState(
+        itemId: waiting.id,
+        status: MasteryStatus.waiting,
+        leftLearningOn: today - 2,
+        checks: 0,
+        checkFrom: today - 2,
+        lastScoredDay: today - 2,
+      ));
+      await pumpTopic(tester, store, 'form.te');
+
+      final learningRow = find.byKey(ValueKey('item-${learning.id}'));
+      final due = (await store.srs(learning.id))!.dueDay;
+      expect(
+          find.descendant(
+              of: learningRow,
+              matching: find.text('Next review: ${dueLabel(due, today)}')),
+          findsOneWidget);
+      final waitingRow = find.byKey(ValueKey('item-${waiting.id}'));
+      expect(waitingRow, findsOneWidget);
+      expect(
+          find.descendant(
+              of: waitingRow, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(
+          find.descendant(of: waitingRow, matching: find.text(kNotQueuedShort)),
+          findsNothing,
+          reason: 'a Waiting item is queued: never say it is not');
     });
 
     testWidgets('a related topic opens its own page', (tester) async {

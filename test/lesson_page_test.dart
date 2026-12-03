@@ -46,7 +46,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart'
-    show TopicPageWidget;
+    show TopicPageWidget, kNotQueuedShort;
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -321,6 +321,46 @@ void main() {
       expect(find.text(kReviewThese), findsOneWidget,
           reason: 'one loud action');
       expect(shows(kReadWholeLesson), isTrue);
+    });
+
+    testWidgets(
+        'a Waiting row shows no next review, and a Learning row still does (End state 11)',
+        (tester) async {
+      // Both items hold a due day. The Waiting one's day is its next surprise check.
+      final store = JpStoreMemory();
+      final g = grammarOf(30);
+      final learning = g[0];
+      final waiting = g[1];
+      await record(store, answer(learning, today - 2, Grade.clear));
+      await record(store, answer(waiting, today - 2, Grade.clear));
+      expect((await store.srs(waiting.id))!.dueDay, isNotNull);
+      await store.putMastery(MasteryState(
+        itemId: waiting.id,
+        status: MasteryStatus.waiting,
+        leftLearningOn: today - 2,
+        checks: 0,
+        checkFrom: today - 2,
+        lastScoredDay: today - 2,
+      ));
+      await pumpLesson(tester, store, 30);
+
+      final learningRow = find.byKey(ValueKey('item-${learning.id}'));
+      final due = (await store.srs(learning.id))!.dueDay;
+      expect(
+          find.descendant(
+              of: learningRow,
+              matching: find.text('Next review: ${dueLabel(due, today)}')),
+          findsOneWidget);
+      final waitingRow = find.byKey(ValueKey('item-${waiting.id}'));
+      expect(waitingRow, findsOneWidget);
+      expect(
+          find.descendant(
+              of: waitingRow, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(
+          find.descendant(of: waitingRow, matching: find.text(kNotQueuedShort)),
+          findsNothing,
+          reason: 'a Waiting item is queued: never say it is not');
     });
 
     testWidgets('a lesson with no word sheet says so plainly', (tester) async {
