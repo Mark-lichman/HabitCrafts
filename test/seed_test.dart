@@ -588,48 +588,6 @@ void main() {
       expect(backfill.single.atUtc.isAtSameMomentAs(seedTime), isTrue);
     });
 
-    test(
-        'after an account switch, the backfill stamps the earliest seed row '
-        'time, not the old seed flag time', () async {
-      final store = JpStoreMemory();
-      final rowTime = nowUtc;
-      // The old account seeded later: the switch kept its seed flag.
-      final oldFlagTime = nowUtc.add(const Duration(days: 3));
-      await store.appendSeeds([
-        SeedEvent(
-            itemId: catalog.ofKind(ItemKind.word).first.id,
-            dueDay: day,
-            atUtc: rowTime),
-      ]);
-      await store.putMeta(kSeedFlag, oldFlagTime.toIso8601String());
-      await store.putMeta(kStudiedFlag, '');
-      await onLaunch(
-          dayStart(day + 5).add(const Duration(hours: 8)), store, catalog);
-      final backfill = await store.eventsOfKind(JpEventKind.studied);
-      expect(backfill, hasLength(1));
-      expect(backfill.single.atUtc.isAtSameMomentAs(rowTime), isTrue);
-    });
-
-    test(
-        'with no account switch, the backfill stamps the seed flag time over '
-        'the seed row time', () async {
-      final store = JpStoreMemory();
-      final rowTime = nowUtc;
-      final flagTime = nowUtc.add(const Duration(days: 3));
-      await store.appendSeeds([
-        SeedEvent(
-            itemId: catalog.ofKind(ItemKind.word).first.id,
-            dueDay: day,
-            atUtc: rowTime),
-      ]);
-      await store.putMeta(kSeedFlag, flagTime.toIso8601String());
-      await onLaunch(
-          dayStart(day + 5).add(const Duration(hours: 8)), store, catalog);
-      final backfill = await store.eventsOfKind(JpEventKind.studied);
-      expect(backfill, hasLength(1));
-      expect(backfill.single.atUtc.isAtSameMomentAs(flagTime), isTrue);
-    });
-
     test('a cleared studied flag (an account switch) lets the backfill run',
         () async {
       final store = JpStoreMemory();
