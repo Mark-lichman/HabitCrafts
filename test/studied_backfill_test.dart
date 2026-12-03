@@ -148,6 +148,31 @@ void main() {
       expect((await studiedLessons(store)).wordLessons, {1});
     });
 
+    test(
+        'a never-switched store with no seed row and no SRS state writes the '
+        'flag once', () async {
+      final store = await _seededStore();
+      expect(await store.meta(kStudiedFlag), isNull);
+
+      expect(await backfillStudied(store, catalog, nowUtc: t0), isFalse);
+      expect(await store.meta(kStudiedFlag), t0.toIso8601String());
+
+      // A later SRS state does not reopen the backfill.
+      await store.putSrs('w1a', known);
+      expect(await backfillStudied(store, catalog, nowUtc: t0), isFalse);
+      expect((await studiedLessons(store)).wordLessons, isEmpty);
+    });
+
+    test(
+        'a switched store (empty flag) with no seed row and no SRS state keeps '
+        'the flag empty', () async {
+      final store = await _seededStore();
+      await store.putMeta(kStudiedFlag, '');
+
+      expect(await backfillStudied(store, catalog, nowUtc: t0), isFalse);
+      expect(await store.meta(kStudiedFlag), '');
+    });
+
     test('an unseeded store takes no backfill', () async {
       final store = JpStoreMemory();
       await store.putSrs('w1a', known);

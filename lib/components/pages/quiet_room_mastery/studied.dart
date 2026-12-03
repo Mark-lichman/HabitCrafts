@@ -31,7 +31,8 @@ import 'seed.dart' show SeedLessons, kSeedFlag;
 
 /// The store flag set once the studied lessons are recorded on this store: by the first-launch
 /// seed or by [backfillStudied]. An account switch clears it to an empty value
-/// (jp_sync_host_service.dart), and an empty value reads as not set.
+/// (jp_sync_host_service.dart). An empty value reads as not set, and [backfillStudied] reads it
+/// as the account switch marker.
 const String kStudiedFlag = 'studied.v1';
 
 /// The two kinds of lesson a `studied` event names.
@@ -126,10 +127,14 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> itemIds) {
 /// (one synced from another device) takes no backfill. Returns whether it wrote any event.
 ///
 /// The events carry the old seed's time, not [nowUtc]: the time in the [kSeedFlag] value, else
-/// the earliest seed event's, else [nowUtc]. The backfill only rebuilds the seed's choice, so a
-/// real studied change made since, on any device, stays newer and wins (last write wins).
-/// [kStudiedFlag] still records [nowUtc]. A store with no seed row and no SRS state (an
-/// account switch before its first pull) writes nothing and leaves [kStudiedFlag] unset.
+/// the earliest seed event's, else [nowUtc]. After an account switch ([kStudiedFlag] empty) the
+/// earliest seed event's time comes first, because the switch keeps [kSeedFlag] and its value
+/// is the old account's seed time. The backfill only rebuilds the seed's choice, so a real
+/// studied change made since, on any device, stays newer and wins (last write wins).
+/// [kStudiedFlag] still records [nowUtc]. After an account switch, a store with no seed row and
+/// no SRS state (the switch before its first pull) writes nothing and leaves [kStudiedFlag]
+/// empty, so the next launch retries. A store with no [kStudiedFlag] at all (never switched)
+/// runs once and writes the flag, even with nothing to rebuild.
 ///
 /// The lessons come from the seeded item ids and the item ids that hold an SRS state. The seed
 /// writes no seed row for an item that already holds a state, so the seed rows alone miss a
@@ -140,15 +145,18 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
     {required DateTime nowUtc}) async {
   final seedFlag = await store.meta(kSeedFlag);
   if (seedFlag == null) return false;
-  if ((await store.meta(kStudiedFlag) ?? '').isNotEmpty) return false;
+  final studiedFlag = await store.meta(kStudiedFlag);
+  if ((studiedFlag ?? '').isNotEmpty) return false;
+  // The empty value is the account switch marker (`_empty`, jp_sync_host_service.dart).
+  final switched = studiedFlag == '';
   final at = nowUtc.toUtc();
   var wrote = false;
   if ((await store.eventsOfKind(JpEventKind.studied)).isEmpty) {
     final seeds = await store.seeds();
     final srsIds = (await store.allSrs()).keys;
-    // Nothing to rebuild yet (an account switch before its first pull): leave the flag unset,
-    // so each launch retries until the pull lands (operator ruling, 2026-12-02).
-    if (seeds.isEmpty && srsIds.isEmpty) return false;
+    // Nothing to rebuild yet after an account switch (before its first pull): leave the flag
+    // empty, so each launch retries until the pull lands (operator ruling, 2026-12-02).
+    if (switched && seeds.isEmpty && srsIds.isEmpty) return false;
     final lessons = lessonsOfItems(catalog, {
       for (final s in seeds) s.itemId,
       ...srsIds,
@@ -159,8 +167,13 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
         earliestSeed = s.atUtc;
       }
     }
-    final seededAt =
-        (DateTime.tryParse(seedFlag) ?? earliestSeed ?? at).toUtc();
+    // After a switch, [kSeedFlag] still holds the old account's seed time: the new account's
+    // own seed rows come first.
+    final flagTime = DateTime.tryParse(seedFlag);
+    final seededAt = (switched
+            ? (earliestSeed ?? flagTime ?? at)
+            : (flagTime ?? earliestSeed ?? at))
+        .toUtc();
     wrote =
         (await recordStudiedSet(store, lessons, atUtc: seededAt)).isNotEmpty;
   }
