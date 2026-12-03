@@ -255,6 +255,9 @@ void main() {
           reason: 'the grep names the fix, not the line the hazard also had');
       expect(lesson, isNot(contains("writes `{'type': 'attempt'")),
           reason: 'the lesson no longer states the hazard as open');
+      expect(lesson, isNot(contains('runs both greps')),
+          reason: 'this test runs the export grep only, so the lesson must '
+              'not promise that a moved attempt.dart literal fails the suite');
     });
   });
 }

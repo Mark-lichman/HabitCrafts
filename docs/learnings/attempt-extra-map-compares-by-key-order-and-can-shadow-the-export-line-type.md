@@ -38,6 +38,7 @@ Grounding: read at the refinery worktree rung, HEAD equal to the landed tip `65d
 Item 2 was read again at the Phase 1 integrated tip `de0a86a803a04fa2df5e12bbedb66f8f3c87f9e0`.
 Verify before acting: Grep `jsonEncode(extra)` in `lib/components/pages/quiet_room_mastery/attempt.dart` and `..['type'] = 'attempt'` in `lib/components/pages/quiet_room_mastery/study_export.dart`.
 A hit on the first grep means the key order hazard is still open. A hit on the second grep means the export line type fix is still in place.
-`test/study_export_test.dart` runs both greps from this line, so a moved literal fails the suite.
+`test/study_export_test.dart` runs the second grep from this line, so a moved export literal fails the suite.
+The first grep is not pinned, so a fix of the key order hazard may remove it.
 
 Related: [[attempt-round-trip-drops-unknown-body-fields-of-a-known-kind]].
