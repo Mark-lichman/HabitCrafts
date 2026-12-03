@@ -477,6 +477,13 @@ def _dart_int(name: str) -> int:
     return int(m.group(1))
 
 
+def _dart_minutes(name: str) -> int:
+    """A `const int <name> = <minutes> * 60;` budget in plan_builder.dart, in minutes."""
+    m = re.search(rf"const int {name} = (\d+) \* 60;", PLAN_BUILDER.read_text(encoding="utf-8"))
+    assert m, f"{name} not found in plan_builder.dart as minutes * 60"
+    return int(m.group(1))
+
+
 def test_opm_sd5_day_plan_states_are_the_daily_lesson_parts(drawio_text):
     # The Day Plan state boxes on SD5 are the parts of the daily lesson, in order. The oracle
     # is the Dart enum, so a retired section (repair, due, keep-sharp) cannot stay drawn.
@@ -497,12 +504,19 @@ def test_opm_sd5_opl_names_the_daily_lesson_parts_and_caps():
     assert f"{_dart_int('kLessonSize')} items" in planning, "Planning names no lesson size"
     assert f"at most {_dart_int('kNewPerLesson')} new" in planning, \
         "Planning names no new-item cap"
+    # The minute budget is live in plan_builder.dart, so the sentence must restate its values.
+    budget = re.search(r"aims at (\d+) minutes and stops at (\d+)\b", planning)
+    assert budget, "Planning names no minute budget"
+    assert [int(n) for n in budget.groups()] == \
+        [_dart_minutes("kTargetSeconds"), _dart_minutes("kCeilingSeconds")], \
+        f"Planning names the minute budget {budget.groups()}"
 
 
 def test_opm_schema_mirror_names_the_daily_lesson_parts_and_caps():
     # extraction_schemas.py is the typed mirror of the OPM objects. Its Day Plan must name the
     # parts the Dart enum holds, in order, and the caps plan_builder.dart sets. The oracle is
-    # the Dart source, so a retired section or the retired minute budget cannot stay.
+    # the Dart source, so a retired section cannot stay. plan_builder.dart still holds the minute
+    # budget (kTargetSeconds, kCeilingSeconds), so a minute figure must be one of those values.
     assert [m.value for m in xs.PlanSection] == _plan_parts(), \
         f"PlanSection mirrors {[m.value for m in xs.PlanSection]}"
     doc = _one_line(xs.DayPlan.__doc__ or "")
@@ -511,4 +525,6 @@ def test_opm_schema_mirror_names_the_daily_lesson_parts_and_caps():
     parts = _plan_parts()
     assert f"parts {', '.join(parts[:-1])} and {parts[-1]}" in doc, \
         "DayPlan names parts the Dart enum does not hold"
-    assert not re.search(r"\d+-minute", doc), "DayPlan still names a minute budget"
+    minutes = {int(n) for n in re.findall(r"(\d+)[- ]minute", doc)}
+    assert minutes <= {_dart_minutes("kTargetSeconds"), _dart_minutes("kCeilingSeconds")}, \
+        f"DayPlan names a minute figure plan_builder.dart does not hold: {sorted(minutes)}"
