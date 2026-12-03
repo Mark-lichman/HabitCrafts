@@ -147,9 +147,8 @@ void main() {
     });
   }
 
-  testWidgets(
-      'Confirm with no lesson ticked is allowed and seeds nothing, so no lesson item '
-      'reaches the daily lesson without a goal', (tester) async {
+  testWidgets('Confirm with no lesson ticked is allowed and seeds nothing',
+      (tester) async {
     final p = await pumpConfirm(tester);
     for (final key in ['word', 'grammar']) {
       if (p.toggleLabel(key) == kSeedSelectAll) await p.tapToggle(key);

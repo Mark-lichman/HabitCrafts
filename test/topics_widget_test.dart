@@ -241,6 +241,35 @@ void main() {
       expect(find.byKey(const ValueKey('topic-use.condition')), findsOneWidget);
     });
 
+    testWidgets(
+        'a Waiting search result row shows no next review and never says not queued',
+        (tester) async {
+      final store = JpStoreMemory();
+      final book = catalog.byId('L02_00')!;
+      await record(store, answer(book, today - 2, Grade.clear));
+      expect((await store.srs(book.id))!.dueDay, isNotNull);
+      await store.putMastery(MasteryState(
+        itemId: book.id,
+        status: MasteryStatus.waiting,
+        leftLearningOn: today - 2,
+        checks: 0,
+        checkFrom: today - 2,
+        lastScoredDay: today - 2,
+      ));
+      await pumpTopics(tester, store);
+
+      await tester.enterText(find.byType(TextField), 'book');
+      await settle(tester);
+      final row = find.byKey(const ValueKey('item-L02_00'));
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(
+              of: row, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(find.descendant(of: row, matching: find.text(kNotQueuedShort)),
+          findsNothing);
+    });
+
     testWidgets('a New result with no schedule says it is not in the queue',
         (tester) async {
       await pumpTopics(tester, JpStoreMemory());

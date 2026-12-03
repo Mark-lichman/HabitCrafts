@@ -284,7 +284,8 @@ class ItemDef implements ItemDefLike {
   /// 0 particles, conjugation ideas, pairs and table rows; 1 words; 2 grammar.
   final int prereqLevel;
 
-  /// A level-0 item that every learner gets, whatever lessons they tick: everything at level 0
+  /// A level-0 item that every learner gets, whatever lessons they tick, once any lesson is
+  /// ticked (seed.dart): everything at level 0
   /// except a particle a Mari lesson teaches, which follows that lesson (operator ruling,
   /// 2026-11-05).
   bool get isFoundation =>

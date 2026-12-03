@@ -25,9 +25,9 @@
 // browser's read of it are the same bytes (operator ruling, Checkpoint 2026-11-20).
 // Replay, rebuild and import apply the log in one canonical order, event time then event id
 // (`replayLog`), whatever order the rows were appended in. A note, a Discuss
-// mark, a say-it score and the last lesson are side events: each change is a timestamped
-// `JpEvent`, and the note, the mark and the last lesson shown are the latest event by event time
-// (last write wins, PIN-12, PIN-16). A local change always lands after the subject's latest
+// mark, a say-it score, the last lesson and a studied lesson are side events: each change is a
+// timestamped `JpEvent`, and the note, the mark, the last lesson shown and each lesson's studied
+// state are the latest event by event time (last write wins, PIN-12, PIN-16). A local change always lands after the subject's latest
 // event, so a clock behind an earlier event never hides the change just made. Every event starts
 // unpushed; `unpushedEvents`, `markPushed` and `appendRemoteEvents` are the sync seam. A remote
 // event is appended once, by id; the caller rebuilds after appending attempts or seeds. Day
@@ -387,9 +387,9 @@ class DayRecord {
 /// Everything export writes and import reads: the two event logs, the notes, the Discuss marks
 /// and the side events behind them. The replay reads only the two logs.
 ///
-/// [events] holds every side event: note, Discuss, say-it score and last-lesson changes, and
-/// any event of a kind a later build writes (kept opaque, D3), oldest
-/// first. [notes] and [discuss] are what those events resolve to. A log from before event ids
+/// [events] holds every side event: note, Discuss, say-it score, last-lesson and studied-lesson
+/// changes, and any event of a kind a later build writes (kept opaque, D3), oldest first.
+/// [notes] and [discuss] are what those events resolve to. A log from before event ids
 /// (an old export, or one built by hand) has notes and marks with no event; the store gives
 /// each one an event when it imports the log ([JpStore.prepareLog]).
 class StudyLog {
@@ -858,7 +858,7 @@ abstract class JpStore {
 
   /// Every item due on or before [day]: stateful items by their FSRS due day, and seeded
   /// items with no FSRS state by their seeded due day (D26). Sorted by due day, stateful
-  /// before seeded, then by item id. The plan builder orders them for the session.
+  /// before seeded, then by item id.
   Future<List<DueItem>> dueOnOrBefore(int day);
 
   /// Local day to the number of items due on it, by the same rule as [dueOnOrBefore].
@@ -902,9 +902,8 @@ abstract class JpStore {
 
   // --- side events and sync ----------------------------------------------------
 
-  /// Every side event (note, Discuss, say-it score, last lesson, and an unknown kind kept
-  /// opaque, D3), oldest first by
-  /// [compareEvents].
+  /// Every side event (note, Discuss, say-it score, last lesson, studied lesson, and an unknown
+  /// kind kept opaque, D3), oldest first by [compareEvents].
   Future<List<JpEvent>> sideEvents();
 
   /// The side events of [kind] alone, oldest first by [compareEvents]: empty for an attempt or
@@ -917,8 +916,9 @@ abstract class JpStore {
   Future<void> writeSideEvent(JpEvent event);
 
   /// Appends a side event of [kind] written on this device, at [atUtc] or the [clock]'s time.
-  /// An event that replaces (a note, a mark, the last lesson) lands at least [kLocalTieBump]
-  /// after its subject's latest event, so a change made here always shows here. Returns it.
+  /// An event that replaces (a note, a mark, the last lesson, a studied lesson) lands at least
+  /// [kLocalTieBump] after its subject's latest event, so a change made here always shows here.
+  /// Returns it.
   Future<JpEvent> appendLocalEvent(JpEventKind kind, Map<String, dynamic> body,
       {DateTime? atUtc}) async {
     var at = (atUtc ?? _nowUtc()).toUtc();

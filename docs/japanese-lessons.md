@@ -85,7 +85,9 @@ is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and eac
 The Lessons and Topics screens, the lesson page, the topic page and the item page also have
 their own routes in `nav.dart`, so a deep link or a refresh lands on the same page. The
 signed-in Today screen's daily lesson card and the Library's Japanese vocabulary card open the
-Review session.
+Review session. The signed-in Today screen carries the same quiet links as the Japanese home
+(`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because `nav.dart` serves the
+Japanese home only signed out. `test/quiet_room_today_links_test.dart` holds that.
 
 The constants named below live in the files the table names. Every count (items per state,
 items due, the coming days' load, answer times, session lengths) is on the Study record page.

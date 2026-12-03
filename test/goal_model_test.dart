@@ -356,6 +356,18 @@ void main() {
       expect(pts.map((p) => p.unit), ['w:ramen']);
     });
 
+    test(
+        'an item Mastered before the goal began is neither waiting nor counted',
+        () {
+      final s = _small();
+      final big = _big(startDay: 300);
+      const masteredOn = {'w:sushi': 299};
+      expect(waitingUnits(big, [s], masteredOn: masteredOn),
+          isNot(contains('w:sushi')));
+      expect(pointsForGoal(big, [s], masteredOn: masteredOn).map((p) => p.unit),
+          isNot(contains('w:sushi')));
+    });
+
     test('an item in two small goals of one goal counts once', () {
       final a = _small(id: 'a', itemIds: const ['w:sushi']);
       final b = _small(id: 'b', itemIds: const ['w:sushi']);

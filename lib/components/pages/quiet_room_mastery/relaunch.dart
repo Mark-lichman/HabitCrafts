@@ -27,8 +27,9 @@
 //
 // One more write, once per store (plan 2026-11-30, Task 5, D10): a store an older build seeded
 // kept no record of its studied lessons, so its first launch on this build writes `studied`
-// events for the lessons its seeded items belong to (`backfillStudied`, studied.dart). A store
-// that already holds a `studied` event, or was seeded by this build, writes none.
+// events for the lessons its seeded items and its items with an SRS state belong to
+// (`backfillStudied`, studied.dart). A store that already holds a `studied` event, or was
+// seeded by this build, writes none.
 
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/report_caught.dart';

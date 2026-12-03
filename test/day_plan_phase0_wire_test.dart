@@ -201,6 +201,9 @@ void main() {
       expect(
           _P0Plan.decode(_plan(newSkip: NewSkip.targetSpent).encode()).newSkip,
           _P0NewSkip.targetSpent);
+      expect(
+          _P0Plan.decode(_plan(newSkip: NewSkip.capReached).encode()).newSkip,
+          _P0NewSkip.targetSpent);
     });
 
     test('an extra practice plan decodes', () {

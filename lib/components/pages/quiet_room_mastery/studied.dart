@@ -14,7 +14,8 @@
 //     confirmation, the default set unless the learner changed it ([recordStudiedSet]);
 //   * a store seeded by a build before this one, which kept no such fact: its first launch on
 //     this build records the lessons its seeded items and its items with an SRS state belong
-//     to ([backfillStudied]);
+//     to ([backfillStudied]), and, after an account switch empties the record, the first
+//     launch after the new account's first pull (kSyncFirstPullPendingMetaKey);
 //   * a change on the sheets ([setStudied]).
 //
 // "Met" ([metItems]): an item on a studied lesson. A word is also met when a word on a studied
@@ -137,7 +138,7 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> itemIds) {
 ///
 /// After an account switch, the backfill waits until the new account's first pull completes
 /// ([kSyncFirstPullPendingMetaKey] is `1` until then): it writes nothing and leaves
-/// [kStudiedFlag] unset, so each launch retries (operator ruling, 2026-12-02). The first launch
+/// [kStudiedFlag] empty, so each launch retries (operator ruling, 2026-12-02). The first launch
 /// after that pull writes [kStudiedFlag], even with nothing to rebuild, so SRS states from
 /// later learning never trigger the backfill.
 ///
@@ -154,7 +155,7 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
   if ((studiedFlag ?? '').isNotEmpty) return false;
   // Never set (null) is a store an older build seeded. Empty is an account switch.
   final switched = studiedFlag != null;
-  // An account switch waits for the new account's first pull: leave the flag unset, so each
+  // An account switch waits for the new account's first pull: leave the flag empty, so each
   // launch retries until the pull lands (operator ruling, 2026-12-02).
   if (await store.meta(kSyncFirstPullPendingMetaKey) == '1') return false;
   final at = nowUtc.toUtc();

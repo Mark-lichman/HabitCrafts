@@ -137,6 +137,18 @@ void main() {
       expect(studied.grammarLessons, isEmpty);
     });
 
+    test(
+        'a seeded store with no seed row and no SRS state writes the flag and no event',
+        () async {
+      final store = await _seededStore();
+
+      expect(await backfillStudied(store, catalog, nowUtc: t0), isFalse);
+
+      expect(await store.meta(kStudiedFlag), isNotNull);
+      expect(await store.meta(kStudiedFlag), isNotEmpty);
+      expect((await studiedLessons(store)).wordLessons, isEmpty);
+    });
+
     test('runs once: a second call writes nothing', () async {
       final store = await _seededStore();
       await store.putSrs('w1a', known);
