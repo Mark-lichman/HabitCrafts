@@ -25,7 +25,8 @@
 //
 // Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
 // the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
-// signed out, so without them a signed-in user had no route to those screens. The card and
+// signed out, so without them a signed-in user had no route to those screens. When a link's
+// screen returns, the card reads the record again, as the Japanese home does. The card and
 // the links also show while the habits load or after the habits fail to load.
 
 import 'package:flutter/material.dart';
@@ -49,7 +50,7 @@ import '/components/pages/quiet_room_mastery/jp_store.dart' show JpStore;
 import '/components/pages/quiet_room_mastery/local_day.dart'
     show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/tonight_card.dart'
-    show TonightPanel;
+    show TonightPanel, TonightPanelState;
 import '/quiet_room/goals/goal_source.dart' show EmptyGoalSource, GoalSource;
 import 'streak.dart';
 
@@ -95,6 +96,9 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
   /// call, so building it inside `build` resubscribed to Firestore on every setState.
   late Stream<List<HabitsRecord>> _habits;
 
+  /// The Daily lesson card's panel, read again when a quiet link's screen returns.
+  final _lesson = GlobalKey<TonightPanelState>();
+
   @override
   void initState() {
     super.initState();
@@ -114,6 +118,12 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
 
   void _retry() => setState(() => _habits = _habitsStream());
 
+  /// A drill writes attempts, and the Study record's Import replaces them, so the done
+  /// card's moved line reads them again when the link's screen returns.
+  void _refreshLesson() => _lesson.currentState?.refresh();
+
+  Widget _links() => JapaneseQuietLinks(onReturn: _refreshLesson);
+
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
@@ -132,7 +142,7 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
                 _problem(t),
                 _dailyLesson(),
                 const SizedBox(height: 4),
-                const JapaneseQuietLinks(),
+                _links(),
               ]);
             }
             if (!snapshot.hasData) {
@@ -140,7 +150,7 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
                 _spinner(t),
                 _dailyLesson(),
                 const SizedBox(height: 4),
-                const JapaneseQuietLinks(),
+                _links(),
               ]);
             }
 
@@ -159,7 +169,7 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
               const SizedBox(height: 9),
               _dailyLesson(),
               const SizedBox(height: 4),
-              const JapaneseQuietLinks(),
+              _links(),
               const SizedBox(height: 14),
               _dayDots(t, habits),
               const SizedBox(height: 22),
@@ -178,6 +188,7 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         catalog: widget.catalog,
         clock: widget.clock,
         goals: widget.goals,
+        panelKey: _lesson,
       );
 
   /// The frame every state shares: wordmark on top, nav pinned at the bottom.
@@ -673,6 +684,7 @@ class DailyLessonCard extends StatelessWidget {
     this.catalog,
     this.clock = const SystemClock(),
     this.goals = const EmptyGoalSource(),
+    this.panelKey,
   });
 
   static const String label = 'DAILY LESSON';
@@ -686,8 +698,12 @@ class DailyLessonCard extends StatelessWidget {
   /// The learner's goals, as on the Japanese home.
   final GoalSource goals;
 
+  /// The panel's key, so the screen can call [TonightPanelState.refresh].
+  final GlobalKey<TonightPanelState>? panelKey;
+
   @override
   Widget build(BuildContext context) => TonightPanel(
+        key: panelKey,
         store: store,
         catalog: catalog,
         clock: clock,
@@ -697,12 +713,16 @@ class DailyLessonCard extends StatelessWidget {
       );
 }
 
-/// The Japanese home's quiet links for the signed-in Today (#265): the three drills, the
-/// Discuss with Mari list and the Study record, as plain text links under the Daily lesson
+/// The Japanese home's quiet links for the signed-in Today (#265): the Conjugation, Verb pairs
+/// and Numbers and counters drills, the Discuss with Mari list and the Study record, as plain
+/// text links under the Daily lesson
 /// card in every habits state (loading, failed or loaded). The home's Sign in to sync link
 /// stays off: this screen is signed in already.
 class JapaneseQuietLinks extends StatelessWidget {
-  const JapaneseQuietLinks({super.key});
+  const JapaneseQuietLinks({super.key, this.onReturn});
+
+  /// Runs when a link's screen returns, as the Japanese home reads Today again then.
+  final VoidCallback? onReturn;
 
   @override
   Widget build(BuildContext context) {
@@ -710,7 +730,11 @@ class JapaneseQuietLinks extends StatelessWidget {
     Widget link(String label, String route,
             [Map<String, dynamic> params = const {}]) =>
         TextButton(
-          onPressed: () => context.pushNamed(route, queryParameters: params),
+          onPressed: () async {
+            await context.pushNamed(route, queryParameters: params);
+            if (!context.mounted) return;
+            onReturn?.call();
+          },
           child: Text(label,
               style: GoogleFonts.schibstedGrotesk(
                   fontSize: 12.5, color: t.inkSubtle)),

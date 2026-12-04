@@ -88,10 +88,11 @@ signed-in Today screen's daily lesson card is the Japanese home's Tonight card (
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
 session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
 practice card. `test/quiet_room_today_tonight_test.dart` holds that. The Library's Japanese
-vocabulary card opens the Review session. The signed-in Today screen carries the same quiet links as the Japanese home
-(`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because `nav.dart` serves the
-Japanese home at `/` and `/homePage` only signed out. `test/quiet_room_today_links_test.dart`
-holds that.
+vocabulary card opens the Review session. The signed-in Today screen carries the same quiet
+links as the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
+`nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
+`test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
+Today card reads the record again, as the Japanese home does.
 
 The constants named below live in the files the table names. Every count (items per state,
 items due, the coming days' load, answer times, session lengths) is on the Study record page.

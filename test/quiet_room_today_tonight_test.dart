@@ -2,8 +2,9 @@
 // in, nav.dart serves QuietRoomTodayWidget at `/` and `/homePage`, not the Japanese home, so the
 // Daily lesson card on Today must carry the same Tonight card: one card count and its parts,
 // Start or Resume, "Done. Close the app." with what the lesson moved, and the Extra practice
-// card. Both screens build the one shared widget (tonight_card.dart), and the last group pins
-// that the two show the same card for the same store.
+// card. A quiet link's screen that returns makes the card read the record again, as on the
+// Japanese home. Both screens build the one shared widget (tonight_card.dart), and the group
+// 'one shared card on both screens' pins that the two show the same card for the same store.
 //
 // Today reads its habits from Firestore, which a widget test cannot open, so each test hands
 // the screen a habits stream of its own, and a memory store, the shipped catalog and a fixed
@@ -15,15 +16,22 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:habit_craft/backend/backend.dart' show HabitsRecord;
+import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
+    show QuietRoomDrillsWidget;
 import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussListWidget, kDiscussWithMari;
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
+    show MasteryDebugWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
@@ -394,6 +402,71 @@ void main() {
       expect(find.text(todaySectionsLine(plan)), findsOneWidget);
       expect(find.text('Start'), findsOneWidget);
     });
+  });
+
+  group('a quiet link reads the card again when its screen returns', () {
+    for (final label in [
+      'Conjugation',
+      'Verb pairs',
+      'Numbers and counters',
+      kDiscussWithMari,
+      'Study record',
+    ]) {
+      testWidgets(
+          '$label: an item that leaves Learning while it is up moves the done card',
+          (tester) async {
+        final store = JpStoreMemory();
+        final item = catalog.ofKind(ItemKind.word).first;
+        for (final d in [day0 - 2, day0 - 1]) {
+          for (final p in item.scoredProbes) {
+            await record(store, answer(item, d, Grade.clear, probe: p));
+          }
+        }
+        await doneStore(into: store);
+
+        GoRoute stub(String name, String path) => GoRoute(
+            name: name, path: path, builder: (_, __) => Text('opened $name'));
+        final router = GoRouter(routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, __) => QuietRoomTodayWidget(
+              habits: Stream<List<HabitsRecord>>.value(const []),
+              store: store,
+              catalog: catalog,
+              clock: FixedClock(at(day0)),
+            ),
+          ),
+          stub(MasteryDebugWidget.routeName, MasteryDebugWidget.routePath),
+          stub(DiscussListWidget.routeName, DiscussListWidget.routePath),
+          stub(
+              QuietRoomDrillsWidget.routeName, QuietRoomDrillsWidget.routePath),
+        ]);
+        addTearDown(router.dispose);
+        await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
+        await settle(tester);
+        const before = 'Nothing left Learning today.';
+        expect(movedLine(const LessonMoved()), before);
+        expect(find.text(before), findsOneWidget);
+
+        final link = find.widgetWithText(TextButton, label);
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('opened '), findsOneWidget);
+
+        for (final p in item.scoredProbes) {
+          await record(store, answer(item, day0, Grade.clear, probe: p));
+        }
+        router.pop();
+        await tester.pumpAndSettle();
+        await settle(tester);
+
+        const after = 'Today: 1 left Learning';
+        expect(movedLine(const LessonMoved(leftLearning: 1)), after);
+        expect(find.text(after), findsOneWidget);
+        expect(find.text(before), findsNothing);
+      });
+    }
   });
 
   group('one shared card on both screens', () {

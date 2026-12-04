@@ -419,7 +419,8 @@ class _Loaded extends GoalSource {
 /// resolves today's launch (`onLaunch`, which writes only today's `DayRecord`), reads what
 /// the lesson moved, opens the Review session for Start and the extra practice for its card,
 /// and reads both again when they close. A warm app resumed on a later local day resolves the
-/// launch again, so the card never keeps yesterday's done state.
+/// launch again, so the card never keeps yesterday's done state. A screen that pushes another
+/// screen that writes attempts calls [TonightPanelState.refresh] when that screen returns.
 class TonightPanel extends StatefulWidget {
   const TonightPanel({
     super.key,
@@ -447,10 +448,11 @@ class TonightPanel extends StatefulWidget {
   final String? title;
 
   @override
-  State<TonightPanel> createState() => _TonightPanelState();
+  State<TonightPanel> createState() => TonightPanelState();
 }
 
-class _TonightPanelState extends State<TonightPanel>
+/// Public so a screen can hold it in a `GlobalKey` and call [refresh].
+class TonightPanelState extends State<TonightPanel>
     with WidgetsBindingObserver {
   JpStore? _store;
   ItemCatalog? _catalog;
@@ -515,6 +517,10 @@ class _TonightPanelState extends State<TonightPanel>
       if (mounted && run == _run) setState(() => _error = e);
     }
   }
+
+  /// Resolves the launch and reads what the lesson moved again, as after Start. The quiet
+  /// links on Today call it when a drill, the Discuss list or the Study record returns.
+  Future<void> refresh() => _resolve();
 
   /// The learner's goals, or none when they fail to load. The failure is reported (S4), and
   /// the card still shows the lesson.

@@ -4,14 +4,15 @@
 // resolves again when a warm app meets a new local day, the card count and its parts read from
 // a memory store, the done state ("Done. Close the app.", what the lesson moved on the goal,
 // and the Extra practice card), all drawn by the Tonight card it shares with the signed-in
-// Today (tonight_card.dart, Task 25; quiet_room_today_tonight_test.dart), the mastered count, the kept rate and the study nights line
-// (no session dots, D6), the core skills (Task 12: Words and Grammar as Mastered and studied
-// out of everything on the sheets, Listening and Conversation at a named level),
-// the quiet links, the bottom nav of Today, Lessons and Topics (a tab tap under the router is
-// a `go` on the route the home is on, so the State and a dismissed Welcome back survive it,
-// a tap on the errorBuilder home lands on `/`, and nav.dart's `/` route reads the tab like the
-// named one), and the absence of the old hub's hero, rows, number strip, search and use strip
-// (search and By use live in Topics, topics_widget_test.dart).
+// Today (tonight_card.dart, Task 25; quiet_room_today_tonight_test.dart), the mastered count,
+// the kept rate and the study nights line (no session dots, D6), the core skills (Task 12:
+// Words and Grammar as Mastered and studied out of everything on the sheets, Listening and
+// Conversation at a named level), the quiet links, the bottom nav of Today, Lessons and Topics
+// (a tab tap under the router is a `go` on the route the home is on, so the State and a
+// dismissed Welcome back survive it, a tap on the errorBuilder home lands on `/`, and
+// nav.dart's `/` route reads the tab like the named one), and the absence of the old hub's
+// hero, rows, number strip, search and use strip (search and By use live in Topics,
+// topics_widget_test.dart).
 
 import 'dart:convert';
 import 'dart:io';
