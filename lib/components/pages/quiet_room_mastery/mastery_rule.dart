@@ -59,16 +59,6 @@ const List<CheckWindow> kCheckWindows = [
   (min: 12, max: 21),
 ];
 
-/// The old rule's clears needed for Mastered.
-@Deprecated(
-    'The Learning and Mastery rule has no clear count; Task 10 removes this shim')
-const int kClearsToMaster = 4;
-
-/// The old rule's minimum days from the previous scored review to the completing clear.
-@Deprecated(
-    'The Learning and Mastery rule has no final gap; Task 10 removes this shim')
-const int kFinalGapDays = 21;
-
 /// Hinted answers in a row that reset the old rule's count. The new rule never resets on a
 /// hint: a help earns nothing and is never a miss.
 const int kHintedInARowReset = 2;
@@ -271,10 +261,6 @@ class MasteryState {
   /// ticks per format through [ticks] and [ticksByFormat].
   final List<ClearRef> credits;
 
-  /// The old rule's clears: now the credits of the current Learning run ([credits]).
-  @Deprecated('Read credits, ticks or ticksByFormat; Task 10 removes this shim')
-  List<ClearRef> get clears => credits;
-
   /// The local day of the last scored review: clear, hinted, self or wrong. Unscored is excluded.
   final int? lastScoredDay;
 
@@ -311,14 +297,14 @@ class MasteryState {
           if (ticks(f) > 0) f: ticks(f)
       };
 
-  /// The old rule's "n of 4": 4 when Mastered, else the credits so far, at most 4.
-  @Deprecated(
-      'The Learning and Mastery rule shows ticks and checks; Task 10 removes this shim')
-  int get clearCount {
-    const most = 4;
-    if (status == MasteryStatus.mastered) return most;
-    return credits.length < most ? credits.length : most;
-  }
+  /// Whether the item waits for a surprise check: Waiting, or Mastered (an old-rule Shaky
+  /// included) after a miss reset its checks. Its next review day is then never shown: a check
+  /// date is a surprise.
+  bool get waitsForCheck =>
+      (status == MasteryStatus.waiting ||
+          status == MasteryStatus.mastered ||
+          status == MasteryStatus.shaky) &&
+      checks < kChecksToMaster;
 
   /// A copy with the given fields. A nullable day is passed as a function so it can be set to
   /// null.

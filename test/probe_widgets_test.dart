@@ -3,7 +3,8 @@
 // Each probe kind is driven to each grade it can report, with a fake pronunciation service,
 // and the test reads the `DrillAnswer` draft the widget hands on: the grade, the
 // template, the hint level, the revealed flag, the Say-it flag and whether the answer was
-// already on screen. Every widget shows the item's state pill as "n of 4 clears".
+// already on screen. Every widget shows the item's state pill: ticks per format while
+// Learning, then checks while it waits, never a date (plan 2026-11-30, Task 10, End state 11).
 //
 // The rules under test: a hinted answer is hinted, never clear (PIN-3); a hint ladder's
 // revealing rung grades any answer wrong (D17); on a self-graded probe Got it after the
@@ -197,6 +198,21 @@ MasteryState _learning(String id, int n) => MasteryState(
       ],
     );
 
+/// A Learning state with [ticks] credits on each template, each on its own day.
+MasteryState _ticked(String id, Map<String, int> ticks) => MasteryState(
+      itemId: id,
+      status: MasteryStatus.learning,
+      credits: [
+        for (final e in ticks.entries)
+          for (var i = 0; i < e.value; i++)
+            ClearRef(
+                day: i,
+                template: e.key,
+                production: false,
+                probeId: '${e.key}$i'),
+      ],
+    );
+
 // --- harness -----------------------------------------------------------------
 
 /// The drafts a widget handed on, in order.
@@ -256,26 +272,57 @@ void _expectDraft(
 
 void main() {
   group('state pill', () {
+    const all = {
+      AttemptFormat.pick,
+      AttemptFormat.hear,
+      AttemptFormat.say,
+      AttemptFormat.write
+    };
+
     test(
-        'New and Learning show only the n of 4 clears; Mastered and Shaky keep their '
-        'marker (operator ruling 2026-11-05)', () {
-      expect(probeStateLabel(const MasteryState.initial('x')), '0 of 4 clears');
-      expect(probeStateLabel(_learning('x', 2)), '2 of 4 clears');
+        'New and Learning show ticks per format, only the formats the item has, and no '
+        'state word (plan 2026-11-30, Task 10; operator ruling 2026-11-05)',
+        () {
+      expect(probeStateLabel(const MasteryState.initial('x'), formats: all),
+          'Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○');
       expect(
-          probeStateLabel(const MasteryState(
-              itemId: 'x', status: MasteryStatus.mastered, masteredOn: 40)),
-          'Mastered · 4 of 4');
+          probeStateLabel(_ticked('x', {'card': 1, 'typed': 2, 'spoken': 3}),
+              formats: all),
+          'Pick ✓ · Hear ○○○ · Say ✓✓✓ · Write ✓✓○');
+      // A format the item does not have is not shown.
       expect(
-          probeStateLabel(const MasteryState(
-              itemId: 'x',
-              status: MasteryStatus.shaky,
-              credits: [
-                ClearRef(day: 3, template: 't', production: false, probeId: 'p')
-              ])),
-          'Shaky · 1 clear toward regaining');
+          probeStateLabel(_ticked('x', {'typed': 1}),
+              formats: {AttemptFormat.say, AttemptFormat.write}),
+          'Say ○○○ · Write ✓○○');
+      // A credit on a template this build does not know ticks no format.
+      expect(probeStateLabel(_learning('x', 2), formats: {AttemptFormat.pick}),
+          'Pick ○');
+      expect(probeStateLabel(_ticked('x', {'card': 1}), formats: const {}),
+          kLearningLabel,
+          reason: 'an item with no format shows its state word');
+      expect(
+          probeStateLabel(const MasteryState.initial('x'), formats: const {}),
+          kNewLabel);
+      for (final s in [
+        const MasteryState.initial('x'),
+        _ticked('x', {'card': 1, 'typed': 2}),
+      ]) {
+        expect(probeStateLabel(s, formats: all), isNot(contains(' of 4')),
+            reason: 'the old rule\'s n of 4 clears is gone');
+      }
     });
 
-    test('a Waiting item shows its waiting label, with no count or date', () {
+    test('formatTicks: earned ticks first, then open ones, never past the need',
+        () {
+      expect(formatTicks(0, 3), '○○○');
+      expect(formatTicks(2, 3), '✓✓○');
+      expect(formatTicks(5, 3), '✓✓✓');
+      expect(formatTicks(1, 1), '✓');
+    });
+
+    test(
+        'a Waiting item shows its checks and never a date (plan 2026-11-30, Task 10)',
+        () {
       const waiting = MasteryState(
           itemId: 'x',
           status: MasteryStatus.waiting,
@@ -286,12 +333,68 @@ void main() {
             ClearRef(day: 30, template: 't', production: false, probeId: 'p')
           ]);
       expect(kWaitingLabel, 'Waiting for a surprise check');
-      expect(probeStateLabel(waiting), 'Waiting for a surprise check');
-      expect(probeStateLabel(waiting), isNot(matches(RegExp(r'\d'))));
+      expect(probeStateLabel(waiting, formats: all),
+          'Waiting for a surprise check · 2 of 3 checks');
+      expect(probeStateLabel(waiting.copyWith(checks: 0), formats: all),
+          'Waiting for a surprise check · 0 of 3 checks');
+      // The only digits are the check count: no day, no date.
+      expect(
+          probeStateLabel(waiting, formats: all).replaceAll(checksLabel(2), ''),
+          isNot(matches(RegExp(r'\d'))));
     });
 
-    testWidgets('every probe widget shows the pill', (tester) async {
-      final state = _learning('any', 3);
+    test(
+        'a Mastered item says Mastered, with its checks while a miss has reset them; a '
+        'cached Shaky item reads as Mastered', () {
+      const mastered = MasteryState(
+          itemId: 'x',
+          status: MasteryStatus.mastered,
+          masteredOn: 40,
+          checks: 3,
+          leftLearningOn: 20,
+          checkFrom: 40);
+      expect(probeStateLabel(mastered, formats: all), 'Mastered');
+      expect(probeStateLabel(mastered.copyWith(checks: 0), formats: all),
+          'Mastered · 0 of 3 checks');
+      expect(
+          probeStateLabel(
+              const MasteryState(
+                  itemId: 'x',
+                  status: MasteryStatus.shaky,
+                  credits: [
+                    ClearRef(
+                        day: 3, template: 't', production: false, probeId: 'p')
+                  ]),
+              formats: all),
+          'Mastered · 0 of 3 checks');
+      for (final s in MasteryStatus.values) {
+        expect(
+            probeStateLabel(const MasteryState.initial('x').copyWith(status: s),
+                formats: all),
+            isNot(contains('Shaky')),
+            reason: '$s: the old rule\'s labels are gone');
+      }
+    });
+
+    test(
+        'itemStateLabel: Mastered, waiting for a surprise check, Learning or New',
+        () {
+      MasteryState of(MasteryStatus s, {int checks = 0}) =>
+          const MasteryState.initial('x').copyWith(status: s, checks: checks);
+      expect(itemStateLabel(of(MasteryStatus.mastered, checks: 3)), 'Mastered');
+      expect(itemStateLabel(of(MasteryStatus.mastered)), 'Mastered',
+          reason: 'a miss after Mastered keeps the label');
+      expect(itemStateLabel(of(MasteryStatus.shaky)), 'Mastered');
+      expect(itemStateLabel(of(MasteryStatus.waiting, checks: 1)),
+          'Waiting for a surprise check');
+      expect(itemStateLabel(of(MasteryStatus.learning)), 'Learning');
+      expect(itemStateLabel(of(MasteryStatus.neu)), 'New');
+    });
+
+    testWidgets('every probe widget shows the pill with the ticks of its item',
+        (tester) async {
+      // One pick tick and two write ticks.
+      final state = _ticked('any', {'card': 1, 'typed': 2});
       final pron = FakePronunciation();
       final widgets = <Widget>[
         ChooseProbe(
@@ -340,16 +443,38 @@ void main() {
             pronunciation: pron,
             onAnswer: (_) {}),
       ];
-      for (final w in widgets) {
+      final items = [
+        _grammar,
+        _grammar,
+        _word,
+        _conj,
+        _pair,
+        _row,
+        _grammar,
+        _word
+      ];
+      expect(items, hasLength(widgets.length));
+      for (final (i, w) in widgets.indexed) {
         await _pump(tester, w);
-        expect(find.text('3 of 4 clears'), findsOneWidget,
+        final label = probeStateLabel(state, formats: items[i].formats);
+        expect(label, contains(kTickDone),
+            reason: '${w.runtimeType}: the fixture item has a ticked format');
+        expect(find.text(label), findsOneWidget,
             reason: '${w.runtimeType} shows the pill');
+        expect(find.textContaining('of 4'), findsNothing,
+            reason: '${w.runtimeType}: the old n of 4 is gone');
         expect(find.textContaining('Learning'), findsNothing,
             reason: '${w.runtimeType}: no state word beside the section line');
       }
+      // The literal oracle on the word fixture, which has no hear card: no Hear ticks.
+      expect(_word.formats,
+          {AttemptFormat.pick, AttemptFormat.say, AttemptFormat.write});
+      await _pump(tester, widgets[2]);
+      expect(find.text('Pick ✓ · Say ○○○ · Write ✓✓○'), findsOneWidget);
     });
 
-    testWidgets('a new item reads 0 of 4 clears', (tester) async {
+    testWidgets('a new item reads its open ticks and no state word',
+        (tester) async {
       await _pump(
           tester,
           ConjugationProbe(
@@ -357,8 +482,29 @@ void main() {
               probe: _conj.probes.single,
               state: const MasteryState.initial('conj.te.g1'),
               onAnswer: (_) {}));
-      expect(find.text('0 of 4 clears'), findsOneWidget);
+      expect(
+          find.text(probeStateLabel(const MasteryState.initial('conj.te.g1'),
+              formats: _conj.formats)),
+          findsOneWidget);
+      expect(find.textContaining(kTickOpen), findsOneWidget);
       expect(find.textContaining('New'), findsNothing);
+    });
+
+    testWidgets('a Waiting item shows its checks and no date', (tester) async {
+      await _pump(
+          tester,
+          ConjugationProbe(
+              item: _conj,
+              probe: _conj.probes.single,
+              state: const MasteryState(
+                  itemId: 'conj.te.g1',
+                  status: MasteryStatus.waiting,
+                  checks: 1,
+                  leftLearningOn: 30,
+                  checkFrom: 34),
+              onAnswer: (_) {}));
+      expect(find.text('Waiting for a surprise check · 1 of 3 checks'),
+          findsOneWidget);
     });
   });
 

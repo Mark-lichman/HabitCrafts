@@ -352,7 +352,7 @@ void main() {
     expect(h.shows('No credit this time.'), isTrue);
     expect(h.shows('Clear'), isFalse);
     final hinted = await h.store.mastery(words[0].id);
-    expect(hinted!.clearCount, 0);
+    expect(hinted!.credits.length, 0);
     expect((await h.store.attempts()).single.grade, Grade.hinted);
     await h.tap('Next');
 
@@ -363,7 +363,7 @@ void main() {
         h.shows(
             'Next review in ${srs!.dueDay - today == 1 ? '1 day' : '${srs.dueDay - today} days'}.'),
         isTrue);
-    expect((await h.store.mastery(words[1].id))!.clearCount, 1);
+    expect((await h.store.mastery(words[1].id))!.credits.length, 1);
   });
 
   testWidgets(
@@ -447,6 +447,44 @@ void main() {
       expect(after.status, MasteryStatus.waiting);
       expect(after.checks, 1, reason: 'the answer was a right surprise check');
       expect(nextReview, findsNothing);
+    });
+
+    testWidgets(
+        'a right answer on a Mastered item whose checks a miss reset shows no next '
+        'review: it waits for a surprise check', (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+            itemId: item.id,
+            status: MasteryStatus.mastered,
+            leftLearningOn: today - 40,
+            checks: 0,
+            checkFrom: today - 3,
+            lastScoredDay: today - 3,
+          ));
+      final after = (await h.store.mastery(item.id))!;
+      expect(after.status, MasteryStatus.mastered, reason: 'keeps the label');
+      expect(after.checks, lessThan(3));
+      expect(nextReview, findsNothing);
+    });
+
+    testWidgets(
+        'a right answer on a Mastered item with all its checks still shows its '
+        'next review', (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+            itemId: item.id,
+            status: MasteryStatus.mastered,
+            leftLearningOn: today - 40,
+            checks: 3,
+            lastScoredDay: today - 10,
+          ));
+      final after = (await h.store.mastery(item.id))!;
+      expect([after.status, after.checks], [MasteryStatus.mastered, 3]);
+      final due = (await h.store.srs(item.id))!.dueDay - today;
+      expect(h.shows('Next review in ${due == 1 ? '1 day' : '$due days'}.'),
+          isTrue);
     });
 
     testWidgets(
@@ -1042,7 +1080,7 @@ void main() {
     /// One counting clear on the word's card, in the log and in the mastery state, so a
     /// widget's own standardProbeBuilder lands on `spoken` under the mode-aware pick
     /// (`nextProbe`, D19: the first scored probe whose mode has no counting clear, which reads
-    /// MasteryState.clears). The pick reads the probes in order, so the say card after them
+    /// MasteryState.credits). The pick reads the probes in order, so the say card after them
     /// (Task 6) never comes first.
     Future<JpStoreMemory> storeWithCardClear() async {
       final s = JpStoreMemory();
@@ -1054,7 +1092,7 @@ void main() {
       await s.appendAttempt(seed,
           mastery: masteryAfter(MasteryState.initial(word.id), seed, word));
       final stored = await s.mastery(word.id);
-      expect(stored?.clears.map((c) => c.template).toList(), ['card'],
+      expect(stored?.credits.map((c) => c.template).toList(), ['card'],
           reason: 'the store holds the seed as a counting card clear');
       return s;
     }
@@ -1388,7 +1426,7 @@ void main() {
       expect(h.shows('5 answered · 4 clear · 0 with help · 0 missed'), isTrue);
       final onItem = await h.store.attempts(itemId: words[0].id);
       expect([for (final a in onItem) a.grade], [Grade.unscored, Grade.clear]);
-      expect((await h.store.mastery(words[0].id))!.clearCount, 1);
+      expect((await h.store.mastery(words[0].id))!.credits.length, 1);
     });
 
     testWidgets('a second skip on the same entry moves on', (tester) async {
@@ -2649,7 +2687,7 @@ void main() {
       expect(a.source, Source.review, reason: "the entry's source (D18)");
       expect(a.production, isTrue);
       final m = await h.store.mastery(particle.id);
-      expect(m!.clears.map((c) => c.template).toList(),
+      expect(m!.credits.map((c) => c.template).toList(),
           ['cloze', 'choose', kSayCardTemplate],
           reason: 'a say card clear counts toward Mastered');
     });

@@ -716,14 +716,40 @@ void main() {
           reason: 'an unknown status never throws');
     });
 
-    test('the deprecated shims still answer', () {
-      final s = replay(learnAll(word), word);
-      // ignore: deprecated_member_use_from_same_package
-      expect(s.clears, s.credits);
-      // ignore: deprecated_member_use_from_same_package
-      expect(s.clearCount, 4);
-      // ignore: deprecated_member_use_from_same_package
-      expect([kClearsToMaster, kFinalGapDays], [4, 21]);
+    test(
+        'waitsForCheck: Waiting, or Mastered after a miss reset its checks '
+        '(plan 2026-11-30, Task 10)', () {
+      const s = MasteryState.initial('w');
+      expect(s.waitsForCheck, isFalse, reason: 'New');
+      expect(s.copyWith(status: MasteryStatus.learning).waitsForCheck, isFalse);
+      for (final checks in [0, 1, 2]) {
+        expect(
+            s
+                .copyWith(status: MasteryStatus.waiting, checks: checks)
+                .waitsForCheck,
+            isTrue);
+        expect(
+            s
+                .copyWith(status: MasteryStatus.mastered, checks: checks)
+                .waitsForCheck,
+            isTrue,
+            reason: 'a miss after Mastered resets the checks');
+        expect(
+            s
+                .copyWith(status: MasteryStatus.shaky, checks: checks)
+                .waitsForCheck,
+            isTrue,
+            reason: 'an old-rule Shaky item folds as Mastered');
+      }
+      expect(
+          s
+              .copyWith(status: MasteryStatus.mastered, checks: kChecksToMaster)
+              .waitsForCheck,
+          isFalse,
+          reason: 'all its checks: FSRS spaces it');
+      final waiting = replay(learnAll(word), word);
+      expect(waiting.status, MasteryStatus.waiting);
+      expect(waiting.waitsForCheck, isTrue);
     });
   });
 

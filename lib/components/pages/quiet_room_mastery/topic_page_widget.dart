@@ -122,10 +122,11 @@ List<Topic> relatedTopics(TopicIndex index, Topic topic,
   return [for (final id in ids.take(max)) first[id]!];
 }
 
-/// The next-review line of a row, or null for a Waiting item: its next review is a surprise
-/// check, and its day is never shown.
-String? nextReviewLine(int? due, int today, MasteryStatus status) =>
-    status == MasteryStatus.waiting
+/// The next-review line of a row, or null for an item that waits for a surprise check
+/// (`MasteryState.waitsForCheck`: Waiting, or Mastered after a miss reset its checks). Its next
+/// review is a surprise check, and its day is never shown.
+String? nextReviewLine(int? due, int today, MasteryState state) =>
+    state.waitsForCheck
         ? null
         : due == null
             ? kNotQueuedShort
@@ -310,7 +311,9 @@ class TopicListRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          pill,
+          // Flexible: a pill with the ticks of four formats, or a waiting pill with its
+          // checks, can be wider than half a phone row; its text wraps instead.
+          Flexible(child: pill),
         ]),
       ),
     );
@@ -523,8 +526,9 @@ class _TopicPageWidgetState extends State<TopicPageWidget> {
               key: ValueKey('item-$id'),
               title: catalog.byId(id)!.title,
               line: nextReviewLine(
-                  index.nextDue(id), index.today, index.statusOf(id)),
-              pill: ProbeStatePill(state: index.stateOf(id)),
+                  index.nextDue(id), index.today, index.stateOf(id)),
+              pill: ProbeStatePill(
+                  state: index.stateOf(id), formats: catalog.byId(id)!.formats),
               onTap: () => _openItem(id),
             ),
       if (_related.isNotEmpty)
