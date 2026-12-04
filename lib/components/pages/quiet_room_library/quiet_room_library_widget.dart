@@ -18,7 +18,7 @@
 //
 // The Sheets tab lists every Japanese word list and grammar lesson, each with its Studied
 // toggle (`StudiedSheetsList`, plan 2026-11-30, Task 13, D10). A toggle says what it moved.
-// The search box filters the sheets by title.
+// The search box filters the sheets by title or item count line.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
