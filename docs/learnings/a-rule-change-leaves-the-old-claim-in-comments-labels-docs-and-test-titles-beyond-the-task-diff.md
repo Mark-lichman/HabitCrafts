@@ -2,6 +2,7 @@
 name: a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff
 description: After New moved to studied lessons only, the old intake wording stayed in several places
 metadata:
+  promoted: dev/2026-11-30-learning-mastery@phase-1
   type: project
   keywords: [daily intake, starts from the first lesson, kNotQueuedLine, stale copy, comment lag, SeedLessons.isEmpty, seed confirm copy, japanese-lessons.md, straggler, phase-close sweep, old rule wording, side-event kind list, studied lesson comment]
   provenance: code-verified
@@ -19,6 +20,10 @@ State at the landed tip `822e214`:
 - Fixed by late-fix tasks: `kNotQueuedLine` now says "Not in your daily lesson yet. It joins once its lesson is studied or a goal uses it." The seed-section lines in `docs/japanese-lessons.md` and the seed confirm copy match the rule. The `SeedLessons.isEmpty` doc is true.
 - Still live: `lib/components/pages/quiet_room_mastery/drill_recorder.dart` line 10 names "the daily intake". Six lines in `docs/japanese-lessons.md` still name Keep-sharp, Warm-up or `kNewPerDay`. The plan gives those to the doc rewrite task, so no Phase 1 task owns them.
 - Also noted, not changed: `kNotQueuedShort` on the topic page still says "queue". It promises no arrival.
+
+Phase 2 recurrence (landed tip `4406a0d`): the Learning rule became 3 credits in write, say and hear and 1 in pick. The phase-close polish task swept four phrases but never grepped the old count, "four clears".
+- Still live: `lib/components/pages/quiet_room_mastery/attempt.dart` line 245 ("Whether a grade can count toward the four clears") and `lib/components/pages/quiet_room_grammar/quiet_room_speak_widget.dart` line 49. Task 22 lists the speak widget comments. Its Done-when grep excludes `attempt.dart`, so no later check catches that file.
+- Sweep by the old number and the old constant name too, not only by phrases. Verify still present before acting: Grep `four clears` under `lib`.
 
 Why the plan missed it: the doc rewrite task greps only old-rule terms, and its terms did not match these phrases. Each task slice listed files, not phrases.
 Rule: when a task changes a rule, grep the old claim by its distinctive phrases across `lib`, `test` and `docs`, then list every hit in the slice or the phase-close sweep.
