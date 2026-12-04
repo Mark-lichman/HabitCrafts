@@ -156,8 +156,8 @@ class _BarsPainter extends CustomPainter {
   final Color colour;
   final Color idle;
 
-  /// The resting dot: the same small mark as the 14 dots of the Today day row, so silence
-  /// reads as a familiar quiet row rather than as a dead meter.
+  /// The resting dot: a small quiet mark, so silence reads as a calm row rather than as a dead
+  /// meter.
   static const _minHeight = 3.0;
 
   static const _maxBarWidth = 5.0;
