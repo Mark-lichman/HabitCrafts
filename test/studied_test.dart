@@ -10,6 +10,7 @@
 // untouched items whose "met" changed, never an item already in Learning. Grammar headings
 // show plain English names for terms such as ふつうForm.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -144,6 +145,14 @@ class BrokenGoals extends GoalSource {
   const BrokenGoals();
   @override
   Future<GoalSnapshot> load() async => throw StateError('no goals');
+}
+
+/// A goal source whose load waits on [held], so a test holds a studied save in flight.
+class HeldGoals extends GoalSource {
+  HeldGoals(this.held);
+  final Completer<GoalSnapshot> held;
+  @override
+  Future<GoalSnapshot> load() => held.future;
 }
 
 /// Lets the store and asset futures land, pumping between real event-loop turns.
@@ -489,6 +498,22 @@ void main() {
       expect(m.goalItems, isEmpty);
       expect((await studiedLessons(store)).wordLessons, {2, 3});
     });
+
+    // Grammar lesson 999 holds no item, so a change to it moves nothing and leaves the met set
+    // the same size. The empty notice must follow the switch, not the set sizes.
+    test('an empty move reads the way the switch went, each way', () async {
+      final store = JpStoreMemory();
+      await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
+      final on =
+          await changeStudied(store, shipped, StudiedKind.grammar, 999, true);
+      expect(on.isEmpty, isTrue);
+      expect(studiedMoveNotice(on), 'Nothing moves from new to practice.');
+      final off =
+          await changeStudied(store, shipped, StudiedKind.grammar, 999, false);
+      expect(off.isEmpty, isTrue);
+      expect(studiedMoveNotice(off), 'Nothing moves from practice to new.');
+      expect((await studiedLessons(store)).grammarLessons, isEmpty);
+    });
   });
 
   group('the Studied toggle (widget)', () {
@@ -609,6 +634,86 @@ void main() {
       await settle(tester);
       expect(find.text('${moving.length} words move from new to practice.'),
           findsOneWidget);
+      final set = await tester.runAsync(() => studiedLessons(store));
+      expect(set!.wordLessons, {2, 3});
+    });
+
+    testWidgets(
+        'a sheet that a search hides and shows again keeps its saved state, '
+        'each way', (tester) async {
+      final store = JpStoreMemory();
+      await tester.runAsync(
+          () => setStudied(store, StudiedKind.words, 3, true, atUtc: t0));
+      var query = '';
+      late StateSetter setQuery;
+      await pumpStudyScreen(tester,
+          Scaffold(body: StatefulBuilder(builder: (context, set) {
+        setQuery = set;
+        return StudiedSheetsList(store: store, catalog: shipped, query: query);
+      })));
+      await settle(tester);
+      final key = studiedSwitchKey(StudiedKind.words, 2);
+      bool value() => tester.widget<Switch>(find.byKey(key)).value;
+      Future<void> hideAndShow() async {
+        setQuery(() => query = 'grammar');
+        await settle(tester);
+        expect(find.byKey(key), findsNothing);
+        setQuery(() => query = '');
+        await settle(tester);
+      }
+
+      await tester.tap(find.byKey(key));
+      await settle(tester);
+      expect(value(), isTrue);
+      await hideAndShow();
+      expect(value(), isTrue);
+
+      await tester.tap(find.byKey(key));
+      await settle(tester);
+      expect(value(), isFalse);
+      expect(find.text('${moving.length} words move from practice to new.'),
+          findsOneWidget);
+      await hideAndShow();
+      expect(value(), isFalse);
+      final set = await tester.runAsync(() => studiedLessons(store));
+      expect(set!.wordLessons, {3});
+    });
+
+    testWidgets(
+        'an unkeyed toggle whose lesson changes during a save shows the new '
+        "lesson's state, not the old save", (tester) async {
+      final store = JpStoreMemory();
+      await tester.runAsync(
+          () => setStudied(store, StudiedKind.words, 3, true, atUtc: t0));
+      final held = Completer<GoalSnapshot>();
+      final goals = HeldGoals(held);
+      var lesson = 2;
+      late StateSetter setLesson;
+      await pumpStudyScreen(tester,
+          Scaffold(body: StatefulBuilder(builder: (context, set) {
+        setLesson = set;
+        return StudiedLessonToggle(
+            kind: StudiedKind.words,
+            lesson: lesson,
+            store: store,
+            catalog: shipped,
+            goals: goals);
+      })));
+      await settle(tester);
+      await tester.tap(find.byKey(studiedSwitchKey(StudiedKind.words, 2)));
+      await settle(tester);
+
+      setLesson(() => lesson = 5);
+      await settle(tester);
+      held.complete(GoalSnapshot.empty);
+      await settle(tester);
+
+      final key5 = studiedSwitchKey(StudiedKind.words, 5);
+      final sw = tester.widget<Switch>(find.byKey(key5));
+      expect(sw.value, isFalse);
+      expect(sw.onChanged, isNotNull, reason: 'the save ended, so not busy');
+      expect(
+          find.byKey(const ValueKey('studied-notice-words-5')), findsNothing);
       final set = await tester.runAsync(() => studiedLessons(store));
       expect(set!.wordLessons, {2, 3});
     });

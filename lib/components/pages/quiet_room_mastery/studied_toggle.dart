@@ -132,7 +132,8 @@ Future<Set<String>> _goalIds(GoalSource goals) async {
 }
 
 /// Marks [lesson] of [kind] studied ([on]) or not in [store], and returns what moved. A lesson
-/// already in that state writes no event and moves nothing.
+/// already in that state writes no event and moves nothing. An empty move takes its direction
+/// from [on], so an off-switch never reads "from new to practice".
 Future<StudiedMove> changeStudied(
   JpStore store,
   ItemCatalog catalog,
@@ -149,13 +150,14 @@ Future<StudiedMove> changeStudied(
   await setStudied(store, kind, lesson, on);
   final after = await studiedLessons(store);
   final mastery = await store.allMastery();
-  return studiedMove(
+  final move = studiedMove(
     items: catalog.items,
     before: before,
     after: after,
     statuses: {for (final e in mastery.entries) e.key: e.value.status},
     goalIds: await _goalIds(goals),
   );
+  return move.isEmpty ? StudiedMove(toPractice: on) : move;
 }
 
 /// The Studied toggle of one lesson, with the notice of its last change.
@@ -170,10 +172,15 @@ class StudiedLessonToggle extends StatefulWidget {
     this.store,
     this.catalog,
     this.goals = const EmptyGoalSource(),
+    this.onChanged,
   });
 
   final StudiedKind kind;
   final int lesson;
+
+  /// Called with the new state after a change saves, so a caller that holds the studied set
+  /// (the Sheets list) keeps it current.
+  final ValueChanged<bool>? onChanged;
 
   /// Shown before the switch; null shows only [kStudiedLabel].
   final String? title;
@@ -241,12 +248,16 @@ class _StudiedLessonToggleState extends State<StudiedLessonToggle> {
   Future<void> _change(bool on) async {
     if (_busy) return;
     setState(() => _busy = true);
+    // The lesson this change saves. An unkeyed toggle (the grammar screen) keeps its State when
+    // the lesson changes, so the result lands only if the toggle still shows this lesson.
+    final kind = widget.kind, lesson = widget.lesson;
+    final onChanged = widget.onChanged;
     String notice;
     var saved = false;
     try {
       final catalog = widget.catalog ?? await ItemCatalog.load();
       final move = await changeStudied(
-          await _store(), catalog, widget.kind, widget.lesson, on,
+          await _store(), catalog, kind, lesson, on,
           goals: widget.goals);
       notice = studiedMoveNotice(move);
       saved = true;
@@ -254,9 +265,12 @@ class _StudiedLessonToggleState extends State<StudiedLessonToggle> {
       reportCaught(e, s, reason: 'while saving a studied change');
       notice = kStudiedNotSaved;
     }
+    if (saved) onChanged?.call(on);
     if (!mounted) return;
+    final same = kind == widget.kind && lesson == widget.lesson;
     setState(() {
       _busy = false;
+      if (!same) return;
       if (saved) _on = on;
       _notice = notice;
     });
@@ -367,7 +381,7 @@ String studiedSheetLine(StudiedSheet sheet) {
 }
 
 /// The Sheets list: every word list and grammar lesson with its Studied toggle. It reads the
-/// catalog and the studied set once.
+/// catalog and the studied set once, and each saved toggle change updates its studied set.
 class StudiedSheetsList extends StatefulWidget {
   const StudiedSheetsList({
     super.key,
@@ -421,6 +435,20 @@ class _StudiedSheetsListState extends State<StudiedSheetsList> {
     }
   }
 
+  /// Keeps [_studied] current after a toggle saves, so a toggle that a search hides and shows
+  /// again starts from the stored state, not the load-time one.
+  void _changed(StudiedKind kind, int lesson, bool on) {
+    final s = _studied;
+    if (s == null || !mounted) return;
+    Set<int> moved(Set<int> held) =>
+        on ? {...held, lesson} : ({...held}..remove(lesson));
+    final words = kind == StudiedKind.words;
+    setState(() => _studied = SeedLessons(
+          wordLessons: words ? moved(s.wordLessons) : s.wordLessons,
+          grammarLessons: words ? s.grammarLessons : moved(s.grammarLessons),
+        ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
@@ -464,6 +492,7 @@ class _StudiedSheetsListState extends State<StudiedSheetsList> {
                 store: widget.store,
                 catalog: catalog,
                 goals: widget.goals,
+                onChanged: (on) => _changed(s.kind, s.lesson, on),
               ),
             ),
           ),
