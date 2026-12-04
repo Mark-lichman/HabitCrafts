@@ -133,7 +133,8 @@ Future<Set<String>> _goalIds(GoalSource goals) async {
 
 /// Marks [lesson] of [kind] studied ([on]) or not in [store], and returns what moved. A lesson
 /// already in that state writes no event and moves nothing. An empty move takes its direction
-/// from [on], so an off-switch never reads "from new to practice".
+/// from [on], so an off-switch never reads "from new to practice". A read after the write that
+/// fails is reported and returns an empty move: the event is stored, so the change reads as saved.
 Future<StudiedMove> changeStudied(
   JpStore store,
   ItemCatalog catalog,
@@ -148,16 +149,22 @@ Future<StudiedMove> changeStudied(
           .contains(lesson);
   if (held == on) return StudiedMove(toPractice: on);
   await setStudied(store, kind, lesson, on);
-  final after = await studiedLessons(store);
-  final mastery = await store.allMastery();
-  final move = studiedMove(
-    items: catalog.items,
-    before: before,
-    after: after,
-    statuses: {for (final e in mastery.entries) e.key: e.value.status},
-    goalIds: await _goalIds(goals),
-  );
-  return move.isEmpty ? StudiedMove(toPractice: on) : move;
+  try {
+    final after = await studiedLessons(store);
+    final mastery = await store.allMastery();
+    final move = studiedMove(
+      items: catalog.items,
+      before: before,
+      after: after,
+      statuses: {for (final e in mastery.entries) e.key: e.value.status},
+      goalIds: await _goalIds(goals),
+    );
+    return move.isEmpty ? StudiedMove(toPractice: on) : move;
+  } on Object catch (e, s) {
+    reportCaught(e, s,
+        reason: 'while reading what a saved studied change moved');
+    return StudiedMove(toPractice: on);
+  }
 }
 
 /// The Studied toggle of one lesson, with the notice of its last change.
