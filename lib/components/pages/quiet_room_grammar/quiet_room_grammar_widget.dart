@@ -38,6 +38,11 @@
 // and scrolls its card to the top, and [QuietRoomGrammarWidget.fromCard] shows the "Back to
 // practice" bar. An open at a point leaves the remembered lesson alone: the learner did not
 // choose it. The plain entry, with neither set, is unchanged.
+//
+// Each lesson shown by lesson has a Studied toggle (plan 2026-11-30, Task 13,
+// `StudiedLessonToggle`): it writes a `studied` event and says what it moved. Each point's
+// heading names its verb-form terms in plain English ([plainGrammarHeading]): "ふつうForm"
+// shows as "plain form (ふつう)".
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
@@ -54,7 +59,11 @@ import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/scheduler.dart';
 import '/components/pages/quiet_room_mastery/speak_lesson_events.dart'
     show rememberLastGrammarLesson;
+import '/components/pages/quiet_room_mastery/studied.dart' show StudiedKind;
+import '/components/pages/quiet_room_mastery/studied_toggle.dart'
+    show StudiedLessonToggle;
 import '/components/pages/quiet_room_practice/speech_service.dart';
+import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 import 'quiet_room_speak_widget.dart';
@@ -65,6 +74,44 @@ const List<Locale> jpKeyboard = [Locale('ja', 'JP')];
 /// [ruby]'s kanji surface when [kanji] is on, else [kana]. A missing twin shows [kana].
 String jpShown(bool kanji, String kana, Object? ruby) =>
     kanji && ruby is String ? rubySurface(ruby) : kana;
+
+/// The plain English name of each verb-form term a grammar heading uses, with the Japanese
+/// kept in brackets (plan 2026-11-30, Task 13). `ふつうFrom` is a typo in Mari's checklist.
+const Map<String, String> kGrammarFormNames = {
+  'ふつうForm': 'plain form (ふつう)',
+  'ふつうFrom': 'plain form (ふつう)',
+  'じしょForm': 'dictionary form (じしょ)',
+  'ますForm': 'masu stem (ます)',
+  'ないForm': 'negative form (ない)',
+  'てForm': 'te form (て)',
+  'たForm': 'past form (た)',
+};
+
+/// The けい terms a heading names, each replaced only where the heading gives no English
+/// for it right after, as in `いこうけい (Volitional form)`.
+const Map<String, String> kGrammarKeiNames = {
+  'ますけい': 'masu stem (ますけい)',
+  'いこうけい': 'volitional form (いこうけい)',
+  'じょうけんけい': 'conditional form (じょうけんけい)',
+  'うけみけい': 'passive form (うけみけい)',
+  'しえきけい': 'causative form (しえきけい)',
+};
+
+final RegExp _formTerm = RegExp(kGrammarFormNames.keys.join('|'));
+final RegExp _keiTerm =
+    RegExp('(${kGrammarKeiNames.keys.join('|')})(?!\\s*[（(][A-Za-z])');
+
+/// [pattern] as a grammar heading shows it: each verb-form term by its plain English name,
+/// "ふつうForm＋んです" as "plain form (ふつう)＋んです". Pure.
+String plainGrammarHeading(String pattern) => pattern
+    .replaceAllMapped(_formTerm, (m) => kGrammarFormNames[m[0]]!)
+    .replaceAllMapped(_keiTerm, (m) => kGrammarKeiNames[m[1]]!);
+
+/// The heading a screen shows for [item]: a grammar point through [plainGrammarHeading], any
+/// other kind by its own title. Every screen that names an item reads this mapping. Pure.
+String itemHeading(ItemDef item) => item.kind == ItemKind.grammar
+    ? plainGrammarHeading(item.title)
+    : item.title;
 
 /// What the learner did on one practice item, for the attempt writer to grade.
 ///
@@ -272,9 +319,13 @@ class QuietRoomGrammarWidget extends StatefulWidget {
       this.store,
       this.itemLookup,
       this.clock = const SystemClock(),
-      this.scheduler = const FsrsScheduler()});
+      this.scheduler = const FsrsScheduler(),
+      this.goals = const EmptyGoalSource()});
 
   final int? initialLesson;
+
+  /// The goals whose items the Studied toggle's notice names as goal items.
+  final GoalSource goals;
 
   /// Where the answers are written. Null uses the app's shared store (`sharedJpStore`).
   final JpStore? store;
@@ -396,6 +447,7 @@ class _QuietRoomGrammarWidgetState extends State<QuietRoomGrammarWidget> {
     final q = _query.toLowerCase();
     final hay = <String>[
       p['pattern'] as String? ?? '',
+      plainGrammarHeading(p['pattern'] as String? ?? ''),
       p['goal'] as String? ?? '',
       p['explain'] as String? ?? '',
       p['form'] as String? ?? '',
@@ -563,6 +615,13 @@ class _QuietRoomGrammarWidgetState extends State<QuietRoomGrammarWidget> {
                     ),
                   ),
                 ),
+                // The lesson's Studied toggle (Task 13): it says what it moved.
+                StudiedLessonToggle(
+                  kind: StudiedKind.grammar,
+                  lesson: lesson['lesson'] as int,
+                  store: widget.store,
+                  goals: widget.goals,
+                ),
               ],
               const SizedBox(height: 14),
             ],
@@ -683,7 +742,7 @@ class _PointCardState extends State<_PointCard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(p['pattern'] as String,
+          Text(plainGrammarHeading(p['pattern'] as String),
               style: qrText(t,
                   size: 16,
                   weight: FontWeight.w600,

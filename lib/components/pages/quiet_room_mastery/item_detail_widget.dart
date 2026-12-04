@@ -59,6 +59,7 @@ import 'package:intl/intl.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/pronunciation_service.dart';
 import 'attempt.dart';
 import 'discuss_list_widget.dart' show DiscussToggle;
@@ -410,7 +411,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
-          Text(item.title, style: qrTitle(t, size: 28)),
+          Text(itemHeading(item), style: qrTitle(t, size: 28)),
           if (item.lesson != null) ...[
             const SizedBox(height: 4),
             Text('第${item.lesson}課',

@@ -168,7 +168,7 @@ void main() {
     final choose = item.probes.where((p) => p.template == 'choose');
     expect(fill.every((p) => p.production), isTrue);
     expect(choose.every((p) => !p.production), isTrue);
-    // Examples are the Say-it sentences: they never count toward the four clears (D4).
+    // Examples are the Say-it sentences: they never earn Learning or Mastery credit (D4).
     final say = item.probes.where((p) => p.template == kSayItTemplate);
     expect(say.length, examples.length);
     expect(say.every((p) => !p.scored), isTrue);

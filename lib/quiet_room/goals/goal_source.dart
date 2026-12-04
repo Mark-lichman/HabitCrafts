@@ -4,6 +4,11 @@
 // The lesson builder stays pure: it takes a [GoalSnapshot], and a [GoalSource] loads one. Until
 // goals are stored on the account (Task 14), the app uses [EmptyGoalSource], and the daily
 // lesson draws only from studied lessons.
+//
+// Every consumer defaults to [EmptyGoalSource] until Task 14: the daily lesson (relaunch.dart)
+// and the Studied toggles (LessonPageWidget, QuietRoomGrammarWidget, and StudiedSheetsList
+// through StudiedLessonToggle and changeStudied). Task 14 passes its store to each, or the
+// "goal words move" notice never shows in the app.
 
 import 'goal_model.dart';
 

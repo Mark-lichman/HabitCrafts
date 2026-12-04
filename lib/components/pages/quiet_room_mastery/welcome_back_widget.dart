@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
@@ -57,7 +58,7 @@ Future<WelcomeBackSummary> welcomeBackSummary(
     newPaused: plan.section(PlanSection.newItems).isEmpty,
     shaky: [
       for (final i in catalog.items)
-        if (mastery[i.id]?.status == MasteryStatus.shaky) i.title
+        if (mastery[i.id]?.status == MasteryStatus.shaky) itemHeading(i)
     ],
   );
 }

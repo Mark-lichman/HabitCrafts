@@ -498,6 +498,34 @@ void main() {
     });
 
     testWidgets(
+        'a grammar row is named in plain English, and a word row by its own '
+        'title (plan 2026-11-30, Task 13)', (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      await tester.runAsync(() async {
+        await store.putMastery(const MasteryState(
+            itemId: 'mari.L26.1', status: MasteryStatus.learning));
+        await store.putMastery(
+            MasteryState(itemId: word.id, status: MasteryStatus.learning));
+      });
+      await pumpDebug(tester, store);
+
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('record-item-mari.L26.1')),
+              matching: find.text('plain form (ふつう)＋んです（explanation）')),
+          findsOneWidget);
+      expect(find.textContaining('ふつうForm'), findsNothing,
+          reason: 'no row shows the raw term');
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey('record-item-${word.id}')),
+              matching: find.text(word.title)),
+          findsOneWidget,
+          reason: 'a word keeps its own title');
+    });
+
+    testWidgets(
         'a cached old-rule Shaky row shows its checks, as Mastered does, and no regain '
         'clears (plan 2026-11-30, Task 10)', (tester) async {
       final store = JpStoreMemory();
@@ -765,11 +793,11 @@ void main() {
 
       final link = find.text('Study record');
       expect(link, findsOneWidget);
-      // At the bottom: below the session card and the 14 dots.
+      // At the bottom: below the lesson card and the study nights line.
       expect(
           tester.getTopLeft(link).dy,
           greaterThan(
-              tester.getTopLeft(find.byKey(const ValueKey('home-dots'))).dy));
+              tester.getTopLeft(find.byKey(const ValueKey('home-nights'))).dy));
 
       await tester.tap(link);
       await tester.pumpAndSettle();

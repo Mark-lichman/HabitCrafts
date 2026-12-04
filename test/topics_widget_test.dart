@@ -300,6 +300,35 @@ void main() {
           findsNothing);
     });
 
+    testWidgets(
+        'a grammar search result is titled by its plain English name, and a '
+        'word result by its own title (plan 2026-11-30, Task 13)',
+        (tester) async {
+      await pumpTopics(tester, JpStoreMemory());
+
+      await tester.enterText(
+          find.byType(TextField), 'Explain a reason or circumstance');
+      await settle(tester);
+      final row = find.byKey(const ValueKey('item-mari.L26.1'));
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('plain form (ふつう)＋んです（explanation）')),
+          findsOneWidget);
+      expect(find.textContaining('ふつうForm'), findsNothing,
+          reason: 'no result shows the raw term');
+
+      await tester.enterText(find.byType(TextField), 'book');
+      await settle(tester);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('item-L02_00')),
+              matching: find.text(catalog.byId('L02_00')!.title)),
+          findsOneWidget,
+          reason: 'a word keeps its own title');
+    });
+
     testWidgets('a New result with no schedule says it is not in the queue',
         (tester) async {
       await pumpTopics(tester, JpStoreMemory());
@@ -476,6 +505,32 @@ void main() {
               (w) => w is TopicPageWidget && w.topicId == 'group.1',
               skipOffstage: false),
           findsOneWidget);
+    });
+
+    testWidgets(
+        'a grammar item row is titled by its plain English name, and a '
+        'conjugation row by its own title (plan 2026-11-30, Task 13)',
+        (tester) async {
+      await pumpTopic(tester, JpStoreMemory(), 'use.reason');
+      final row = find.byKey(const ValueKey('item-mari.L26.1'));
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('plain form (ふつう)＋んです（explanation）')),
+          findsOneWidget);
+      expect(find.textContaining('ふつうForm'), findsNothing,
+          reason: 'no row shows the raw term');
+      expect(find.textContaining('ふつうFrom'), findsNothing,
+          reason: 'nor the sheet\'s misspelling of it');
+
+      await pumpTopic(tester, JpStoreMemory(), 'form.te');
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey('item-${teIds[0]}')),
+              matching: find.text(catalog.byId(teIds[0])!.title)),
+          findsOneWidget,
+          reason: 'a conjugation idea keeps its own title');
     });
 
     testWidgets('an item row opens the item page', (tester) async {
