@@ -329,6 +329,28 @@ void main() {
           reason: 'a word keeps its own title');
     });
 
+    testWidgets(
+        'a search for the plain English grammar heading finds the row it titles',
+        (tester) async {
+      await pumpTopics(tester, JpStoreMemory());
+
+      await tester.enterText(find.byType(TextField), 'plain form');
+      await settle(tester);
+      final row = find.byKey(const ValueKey('item-mari.L26.1'));
+      expect(row, findsOneWidget,
+          reason: 'the search terms hold the heading the learner sees');
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('plain form (ふつう)＋んです（explanation）')),
+          findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'ふつうForm＋んです');
+      await settle(tester);
+      expect(find.byKey(const ValueKey('item-mari.L26.1')), findsOneWidget,
+          reason: 'the raw term stays searchable');
+    });
+
     testWidgets('a New result with no schedule says it is not in the queue',
         (tester) async {
       await pumpTopics(tester, JpStoreMemory());
