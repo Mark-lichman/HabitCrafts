@@ -2,6 +2,7 @@
 name: studied-set-writes-must-not-turn-off-lessons-the-screen-never-showed-and-backfill-must-use-the-old-seed-time
 description: Studied events resolve by last write wins, so a seed or backfill can undo another device
 metadata:
+  promoted: dev/2026-11-30-learning-mastery@phase-1
   type: project
   keywords: [recordStudiedSet, seedFromLessons, backfillStudied, kStudiedFlag, kSeedFlag, studied lessons, last write wins, resolveStudied, defaultSeedLessons, off event, account switch, _empty, JpSyncHost, backfill before pull, kSyncFirstPullPendingMetaKey, write order race]
   provenance: code-verified
@@ -25,6 +26,10 @@ Landed state, read at the tip:
 Residual, still true at the tip:
 - A web switch never reaches the backfill, because `JpStoreMemory.clearRecord` drops the seed flag and the pending marker.
 - A backfill that read both keys before `_empty` began could still write `kStudiedFlag` after `_empty` clears it. The late-fix pass named it and left it, because the fix needs the store write chain or a re-check in `studied.dart`. I did not re-verify this at the tip.
+
+Phase 3 hypothesis (agent-unverified, not traced): Task 13 added the first UI writer of studied events, the Sheets toggle (`changeStudied` then `setStudied`). `backfillStudied` rebuilds only when the store holds no studied event (`studied.dart` line 163).
+If a learner toggles one sheet after an account switch but before that account's first pull lands, and the server holds no studied events, the later backfill sees one event and skips the rebuild. His seeded and SRS lessons then read as not studied.
+The audit did not trace whether the Sheets screen is reachable while the pull is pending, or whether a legacy account's pull brings studied events. The operator question is open: should the backfill ignore studied events this device wrote after the switch?
 
 Plan mismatch worth keeping: late-fix slices for seed-7 asked for an early return when seeds and SRS keys are both empty. The later operator ruling replaced that rule with the first-pull marker. Auditors rightly refused the slice literal, because it would let later SRS states trigger the backfill. When a slice literal and a dated operator ruling disagree, the later ruling rules.
 
