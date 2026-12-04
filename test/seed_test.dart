@@ -391,6 +391,28 @@ void main() {
     expect(words.where((e) => e.lesson == firstWordLesson), isNotEmpty);
   });
 
+  test(
+      'Clear all with no goal on a store with an item in Learning draws no New '
+      'item, but Practice still takes that item (seed.dart, isEmpty)',
+      () async {
+    final store = JpStoreMemory();
+    final word = catalog.ofKind(ItemKind.word).first;
+    await store.putMastery(
+        MasteryState(itemId: word.id, status: MasteryStatus.learning));
+    const none = SeedLessons(wordLessons: {}, grammarLessons: {});
+    expect(none.isEmpty, isTrue);
+    await seedDefault(store, lessons: none);
+    expect(await store.seeds(), isEmpty);
+    final plan = await buildPlan(
+        day: day,
+        store: store,
+        catalog: catalog,
+        clock: FixedClock(dayStart(day).add(const Duration(hours: 6))));
+    expect(plan.section(PlanSection.newItems), isEmpty);
+    expect([for (final e in plan.section(PlanSection.practice)) e.itemId],
+        contains(word.id));
+  });
+
   group('the studied lessons stay a stored fact (plan 2026-11-30, Task 5, D10)',
       () {
     test(
