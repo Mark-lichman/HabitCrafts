@@ -765,11 +765,11 @@ void main() {
 
       final link = find.text('Study record');
       expect(link, findsOneWidget);
-      // At the bottom: below the session card and the 14 dots.
+      // At the bottom: below the lesson card and the study nights line.
       expect(
           tester.getTopLeft(link).dy,
           greaterThan(
-              tester.getTopLeft(find.byKey(const ValueKey('home-dots'))).dy));
+              tester.getTopLeft(find.byKey(const ValueKey('home-nights'))).dy));
 
       await tester.tap(link);
       await tester.pumpAndSettle();

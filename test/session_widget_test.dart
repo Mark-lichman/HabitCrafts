@@ -12,7 +12,7 @@
 // section once, the soft stop at the target with Stop and Keep going, the end at the ceiling
 // with the rest left due (PIN-5), One more (10) inside the ceiling, the catch-up only when the
 // plan offers it and only on a tap (PIN-12), the stretch only under its conditions (PIN-6),
-// the 14 dots over the days whose session completed, the end card listing two mastered items
+// an end card with no session dots (D6), the end card listing two mastered items
 // that share a title (PIN-16), a resume (`position`) that carries the estimate (skips
 // included, a skipped re-ask among them), the day's counts, the mastered-today list and a
 // taken offer on instead of restarting them, and a double tap on a card's button that runs
@@ -281,6 +281,51 @@ void main() {
   // The plumbing cases run under `runAsync`, where a Google Fonts fetch would otherwise land
   // its failure in whichever test is running then.
   setUpAll(holdHttpRequests);
+
+  testWidgets(
+      "an extra practice writes its answers but never the day's record: the daily "
+      'lesson stays finished (plan 2026-11-30, Task 11)', (tester) async {
+    final daily = planOf([entryOf(words[0], PlanSection.practice)]);
+    final store = JpStoreMemory();
+    await store.putDay(DayRecord(
+        day: today, plan: daily.encode(), position: 1, completed: true));
+    final before = (await store.day(today))!;
+    final extra = DayPlan.fromJson({
+      ...planOf([
+        entryOf(words[1], PlanSection.practice),
+        entryOf(words[2], PlanSection.practice),
+      ]).toJson(),
+      'extra': true,
+    });
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SessionWidget(
+          plan: extra,
+          store: store,
+          clock: FixedClock(at(today)),
+          catalog: catalog,
+          probeBuilder: fakeProbe,
+        ),
+      ),
+    ));
+    final h = Harness(tester, store);
+    await h.settle();
+
+    await h.answer(Grade.clear);
+    expect((await store.day(today))!.plan, before.plan);
+    await h.answer(Grade.clear);
+    expect(h.shows('Done for today'), isTrue);
+
+    final after = (await store.day(today))!;
+    expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+    expect(after.position, 1);
+    expect(after.completed, isTrue);
+    expect([for (final a in await store.attempts()) a.itemId],
+        [words[1].id, words[2].id]);
+  });
 
   testWidgets(
       'walks the parts in plan order with the part line, and writes each answer '
@@ -1697,21 +1742,28 @@ void main() {
   });
 
   testWidgets(
-      'the end card draws 14 dots over the days whose session completed',
-      (tester) async {
+      'the end card draws no session dots and no day count, even over finished days '
+      '(D6, no streaks)', (tester) async {
     final store = JpStoreMemory();
     for (final d in [today - 1, today - 2, today - 5, today - 20]) {
       await store.putDay(DayRecord(day: d, plan: '{}', completed: true));
     }
-    // A day planned and not finished is no dot.
     await store
         .putDay(const DayRecord(day: today - 3, plan: '{}', position: 4));
     final h = await pumpSession(
         tester, planOf([entryOf(words[0], PlanSection.practice)]),
         store: store);
     await h.answer(Grade.clear);
-    // Today, yesterday, two and five days ago; twenty days ago is outside the 14.
-    expect(h.shows('4 of 14 days'), isTrue);
+    expect(h.shows('Done for today'), isTrue);
+    expect(find.textContaining(RegExp(r'of \d+ days')), findsNothing,
+        reason: 'no streak-like day count');
+    expect(
+        find.byWidgetPredicate((w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle),
+        findsNothing,
+        reason: 'no dots');
   });
 
   group('a resume carries the day on (PIN-5)', () {
