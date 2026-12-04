@@ -263,7 +263,7 @@ class TopicIndex {
         case MasteryStatus.neu:
           neu++;
         // A Waiting item is past Learning but not yet Mastered: it counts as not mastered,
-        // under learning, until the labels change (plan 2026-11-30, Task 10).
+        // under learning, in the topic counts.
         case MasteryStatus.learning:
         case MasteryStatus.waiting:
           learning++;

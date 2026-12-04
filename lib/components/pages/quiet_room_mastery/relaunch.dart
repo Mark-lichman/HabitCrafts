@@ -102,7 +102,8 @@ Future<Launch> onLaunch(
   if (await store.meta(kSeedFlag) == null) {
     return Launch(decision: LaunchDecision.firstLaunch, day: today);
   }
-  // A store an older build seeded records its studied lessons once (studied.dart).
+  // A store an older build seeded, or an account switch emptied, records its studied lessons
+  // once per record (studied.dart).
   await backfillStudied(store, catalog, nowUtc: now.toUtc());
 
   final record = await store.day(today);

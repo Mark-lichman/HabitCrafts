@@ -247,7 +247,7 @@ void main() {
         expect(out.srs, isNotNull);
         expect(await store.srs(g.id), out.srs);
         expect(out.mastery!.status, MasteryStatus.learning);
-        expect(out.mastery!.clearCount, 1);
+        expect(out.mastery!.credits.length, 1);
         expect(await store.mastery(g.id), out.mastery);
       });
 
@@ -262,7 +262,7 @@ void main() {
         final outs = await Future.wait([first, second]);
         expect(outs[1].srs!.reps, 2,
             reason: 'the second answer reviews the first one\'s schedule');
-        expect(outs[1].mastery!.clearCount, 2);
+        expect(outs[1].mastery!.credits.length, 2);
         final srs = await store.allSrs();
         final mastery = await store.allMastery();
         final result = await store.rebuild(catalog.byId, scheduler);
@@ -327,10 +327,10 @@ void main() {
         await store.appendSeed(g.id, 4, atUtc: at(0, 2));
         expect((await store.item(g.id))!.seedDueDay, 4);
         expect((await store.seeds()).length, 3);
-        // A first real clear on a seeded item is clear one of four.
+        // A first real clear on a seeded item is its first credit.
         final out = await store.recordAnswer(answer(g, 4, Grade.clear),
             item: g, scheduler: scheduler);
-        expect(out.mastery!.clearCount, 1);
+        expect(out.mastery!.credits.length, 1);
         expect(out.mastery!.status, MasteryStatus.learning);
       });
 
@@ -510,6 +510,58 @@ void main() {
         expect(await store.rebuildForMasteryRule(lookup, scheduler), isFalse);
         expect(await store.mastery(w.id), MasteryState.initial(w.id));
         expect(lookups, 1);
+      });
+
+      test(
+          'a store flagged learning-mastery-1 rebuilds a word cached as Waiting without '
+          'its hear credits (plan 2026-11-30, Task 7)', () async {
+        // The flag the build before the word hear card wrote, as a literal: the test must
+        // not read it from the constant it checks.
+        const before = 'learning-mastery-1';
+        final w = firstOf(ItemKind.word);
+        expect(w.formats, contains(AttemptFormat.hear));
+        // A right answer in every format but hear, on separate days: all the credits the
+        // word needed before it had a hear card.
+        final others = [
+          for (var i = 0; i < w.scoredProbes.length; i++)
+            if (w.scoredProbes.elementAt(i).format != AttemptFormat.hear) i
+        ];
+        expect(others, isNotEmpty);
+        var day = 0;
+        for (var round = 0; round < 3; round++) {
+          for (final probe in others) {
+            await store.recordAnswer(
+                answer(w, day++, Grade.clear, probe: probe),
+                item: w,
+                scheduler: scheduler);
+          }
+        }
+        final live = await store.mastery(w.id);
+        expect(live!.status, MasteryStatus.learning,
+            reason: 'the word still needs its hear credits');
+        // The cached state that build left: Waiting, with one check counted.
+        final stale = MasteryState(
+            itemId: w.id,
+            status: MasteryStatus.waiting,
+            leftLearningOn: day - 1,
+            checks: 1,
+            checkFrom: day - 1);
+        await store.putMastery(stale);
+        await store.putMeta(kMasteryRuleMetaKey, before);
+
+        expect(
+            await store.rebuildForMasteryRule(
+                () async => catalog.byId, scheduler),
+            isTrue);
+        expect(await store.mastery(w.id), live);
+        expect(await store.meta(kMasteryRuleMetaKey), isNot(before));
+        // The mirror: the flag this build writes leaves the same cached state alone.
+        await store.putMastery(stale);
+        expect(
+            await store.rebuildForMasteryRule(
+                () async => catalog.byId, scheduler),
+            isFalse);
+        expect(await store.mastery(w.id), stale);
       });
 
       test(
@@ -937,7 +989,7 @@ void main() {
         expect(jsonEncode(out.toFirestore()), jsonEncode(sent.toFirestore()));
         // The fold still credits the answer as a known one.
         final rebuilt = await store.rebuild(catalog.byId, scheduler);
-        expect(rebuilt.mastery[g.id]!.clears, hasLength(1));
+        expect(rebuilt.mastery[g.id]!.credits, hasLength(1));
         // Export, then import into every store: the field rides along.
         final text = await exportStudy(store, exportedAt: at(10));
         expect(text, contains('"futureField":"kept"'));

@@ -34,8 +34,14 @@ import 'attempt.dart';
 
 /// The rule the cached mastery states were built under. A store whose cache names another
 /// rebuilds from the log on first open (`JpStore.rebuildForMasteryRule`). Change it whenever
-/// the fold changes what it derives.
-const String kMasteryRuleVersion = 'learning-mastery-1';
+/// the fold changes what it derives, and whenever an item gains or loses a format
+/// ([ItemDefLike.formats]): the fold reads the formats, so the same log then folds to another
+/// state.
+///
+/// `learning-mastery-2`: a word gains a hear format (item_catalog.dart, wordHearOptions)
+/// (plan 2026-11-30, Task 7), so a word
+/// cached as Waiting or Mastered without its hear credits rebuilds as Learning.
+const String kMasteryRuleVersion = 'learning-mastery-2';
 
 /// The 3 surprise checks that make an item Mastered.
 const int kChecksToMaster = 3;
@@ -52,16 +58,6 @@ const List<CheckWindow> kCheckWindows = [
   (min: 5, max: 12),
   (min: 12, max: 21),
 ];
-
-/// The old rule's clears needed for Mastered.
-@Deprecated(
-    'The Learning and Mastery rule has no clear count; Task 10 removes this shim')
-const int kClearsToMaster = 4;
-
-/// The old rule's minimum days from the previous scored review to the completing clear.
-@Deprecated(
-    'The Learning and Mastery rule has no final gap; Task 10 removes this shim')
-const int kFinalGapDays = 21;
 
 /// Hinted answers in a row that reset the old rule's count. The new rule never resets on a
 /// hint: a help earns nothing and is never a miss.
@@ -265,10 +261,6 @@ class MasteryState {
   /// ticks per format through [ticks] and [ticksByFormat].
   final List<ClearRef> credits;
 
-  /// The old rule's clears: now the credits of the current Learning run ([credits]).
-  @Deprecated('Read credits, ticks or ticksByFormat; Task 10 removes this shim')
-  List<ClearRef> get clears => credits;
-
   /// The local day of the last scored review: clear, hinted, self or wrong. Unscored is excluded.
   final int? lastScoredDay;
 
@@ -305,14 +297,14 @@ class MasteryState {
           if (ticks(f) > 0) f: ticks(f)
       };
 
-  /// The old rule's "n of 4": 4 when Mastered, else the credits so far, at most 4.
-  @Deprecated(
-      'The Learning and Mastery rule shows ticks and checks; Task 10 removes this shim')
-  int get clearCount {
-    const most = 4;
-    if (status == MasteryStatus.mastered) return most;
-    return credits.length < most ? credits.length : most;
-  }
+  /// Whether the item waits for a surprise check: Waiting, or Mastered (an old-rule Shaky
+  /// included) after a miss reset its checks. Its next review day is then never shown: a check
+  /// date is a surprise.
+  bool get waitsForCheck =>
+      (status == MasteryStatus.waiting ||
+          status == MasteryStatus.mastered ||
+          status == MasteryStatus.shaky) &&
+      checks < kChecksToMaster;
 
   /// A copy with the given fields. A nullable day is passed as a function so it can be set to
   /// null.

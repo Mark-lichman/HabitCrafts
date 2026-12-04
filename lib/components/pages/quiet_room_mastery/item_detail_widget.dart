@@ -2,14 +2,16 @@
 //
 // The item page (plan 2026-11-02, Task 24, End state 9). One mastery item, read from its own
 // attempts only (PIN-1):
-//   * the state pill, "<n> of 4 clears" (D16, probe_widgets.dart `probeStateLabel`), and the
-//     next review day (the FSRS due day, else the seeded one; an item with neither is not in
-//     the queue yet; none for a Waiting item, whose next review is a surprise check);
+//   * the state word, Mastered, waiting for a surprise check, Learning or New
+//     (probe_widgets.dart `itemStateLabel`, plan 2026-11-30, Task 10), and the state pill: the
+//     ticks per format while Learning, then the checks while it waits (`probeStateLabel`);
+//   * the next review day (the FSRS due day, else the seeded one; an item with neither is not
+//     in the queue yet). None while the item waits for a surprise check
+//     (`MasteryState.waitsForCheck`): a check date is never shown;
 //   * the probes seen clear: the scored probes with at least one clear answer;
-//   * what remains to Mastered (the four clears, the 21-day final gap, the second question kind,
-//     the production clear, each mode still missing a clear ([kModeLines], plan 2026-11-06,
-//     Task 7, PIN-7) and the transfer clause, as mastery_rule.dart counts them), or to regain a
-//     Shaky item, or, for a Waiting item, the right surprise checks left, with no date;
+//   * what remains: for an item in Learning, the right answers still needed in each format it
+//     has, each on its own day, then the 3 surprise checks; for an item that waits, the right
+//     surprise checks left, with no date; for a Mastered item with all its checks, nothing;
 //   * the Say-it counts on a grammar point, which never count toward Mastered (D4); on a word,
 //     the practice screen's listens sit under their own heading, "Practice listens, not
 //     counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4);
@@ -33,8 +35,10 @@
 // 2026-11-05, ASK-9): a wrong shows no result card. When the answer was already on screen
 // (`DrillAnswer.answerShown`), practice moves straight on; else the probe stays, showing the
 // answer, under one Next. The topic page (Task 23) runs it over a topic's items. Every
-// unanswered card carries "Review the lesson" under the session's rule (plan 2026-11-06,
-// Task 2, PIN-5): a clear after a review is written hinted. Every card also carries the
+// unanswered card carries "Look at the sheet" under the session's rule (plan 2026-11-06,
+// Task 2; plan 2026-11-30, Task 8): an answer after a look is written `lookedAtLesson`, help
+// that earns nothing and is never a miss, and a clear after it is written hinted. Practice
+// asks each item once, so it gives no second try and no return. Every card also carries the
 // Discuss toggle, as the Review session's cards do; a mark leaves the grade as it was (PIN-6).
 // A spoken answer scores through Azure as in the Review session (plan 2026-11-06, Task 5,
 // PIN-2): practice hands one [PronunciationService] to the probe builder, built with
@@ -96,18 +100,9 @@ const String kNoAnswersLine = 'No answers yet.';
 const String kMasteredRemains =
     'Nothing. It still comes back to keep it sharp.';
 
-/// The template and production clauses of what remains (D4 clause 4).
-const String kNeedSecondKindLine = 'a clear on a second question kind';
-const String kNeedProductionLine =
-    'a clear where you produce the answer (typed or spoken)';
-
-/// The line for each mode the item still needs a clear in (plan 2026-11-06, Task 7, PIN-7,
-/// D18), named the way the cards ask: type it, see it, say it.
-const Map<ProbeMode, String> kModeLines = {
-  ProbeMode.typed: 'a clear where you type it',
-  ProbeMode.recognition: 'a clear where you see it and pick or recall it',
-  ProbeMode.spoken: 'a clear where you say it',
-};
+/// What follows Learning, under the format lines of what remains. No date.
+const String kThenChecksLine =
+    'then $kChecksToMaster right surprise checks, on days the app picks';
 
 /// Under the Say-it counts, on a grammar point only.
 const String kSayItNeverCounts = 'Saying it never counts toward mastered.';
@@ -162,59 +157,40 @@ class ItemDetail {
 String _n(int n, String one, [String? many]) =>
     '$n ${n == 1 ? one : (many ?? '${one}s')}';
 
-/// The probe word of [kind] for the transfer clause.
-String _probeWord(ItemKind kind) => switch (kind) {
-      ItemKind.grammar || ItemKind.particle => 'sentence',
-      ItemKind.conjugation => 'verb',
-      ItemKind.pair => 'direction',
-      ItemKind.tableRow => 'cell',
-      _ => 'question',
-    };
+/// The surprise checks [state] still needs, with no date.
+String _checksLeftLine(MasteryState state) {
+  final left = kChecksToMaster - state.checks;
+  return '${_n(left < 1 ? 1 : left, 'more right surprise check')}, on days the app picks';
+}
 
-/// What [item] still needs, given its [state] (D4, D16). Pure.
+/// The line of one format still short in Learning: "2 more right answers in say, each on its
+/// own day".
+String formatLeftLine(AttemptFormat format, int left) =>
+    '${_n(left, 'more right answer')} in ${kFormatNames[format]!.toLowerCase()}'
+    '${left > 1 ? ', each on its own day' : ''}';
+
+/// What [item] still needs, given its [state] (plan 2026-11-30, Task 10). Pure. No line names
+/// a date: a check date is a surprise.
 List<String> remainingFor(ItemDef item, MasteryState state) {
   switch (state.status) {
     case MasteryStatus.mastered:
-      return const [kMasteredRemains];
-    case MasteryStatus.waiting:
-      // Past Learning (plan 2026-11-30, Task 3). The check days are a surprise: no date.
-      final left = kChecksToMaster - state.checks;
-      return [
-        '${_n(left < 1 ? 1 : left, 'more right surprise check')}, on days the app picks'
-      ];
     case MasteryStatus.shaky:
-      final left = kRegainClears - state.clears.length;
-      final n = left < 1 ? 1 : left;
-      return [
-        '${_n(n, 'more clear')} while due, at least $kRegainGapDays days after the first'
-      ];
+      // A cached old-rule Shaky item folds as Mastered. A miss after Mastered keeps the label
+      // and resets the checks, so it waits for them again.
+      return state.waitsForCheck
+          ? [_checksLeftLine(state)]
+          : const [kMasteredRemains];
+    case MasteryStatus.waiting:
+      return [_checksLeftLine(state)];
     case MasteryStatus.neu:
     case MasteryStatus.learning:
-      final clears = state.clears;
-      final left = kClearsToMaster - clears.length;
-      final out = <String>[
-        if (left > 0)
-          '${_n(left, 'more clear')} while due, each on a different day',
-        'the last at least $kFinalGapDays days after the review before it',
+      final short = formatsShort(item, state);
+      if (short.isEmpty) return const [];
+      return [
+        for (final f in short)
+          formatLeftLine(f, kFormatCreditsNeeded[f]! - state.ticks(f)),
+        kThenChecksLine,
       ];
-      if (item.templateCount >= kTemplatesNeeded) {
-        if ({for (final c in clears) c.template}.length < kTemplatesNeeded) {
-          out.add(kNeedSecondKindLine);
-        }
-        if (item.hasProductionProbe && !clears.any((c) => c.production)) {
-          out.add(kNeedProductionLine);
-        }
-      }
-      for (final mode in missingModes(item, clears)) {
-        out.add(kModeLines[mode]!);
-      }
-      final need = transferProbesNeeded(item);
-      final have = {for (final c in clears) transferKeyOf(c.probeId)}.length;
-      if (have < need) {
-        out.add(
-            'clears on ${_n(need - have, 'more different ${_probeWord(item.kind)}')}');
-      }
-      return out;
   }
 }
 
@@ -441,12 +417,17 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
                 style: qrText(t, size: 13, color: t.inkMuted)),
           ],
           const SizedBox(height: 12),
+          Text(itemStateLabel(d.state),
+              key: const ValueKey('item-state'),
+              style: qrText(t,
+                  size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+          const SizedBox(height: 6),
           Align(
               alignment: Alignment.centerLeft,
-              child: ProbeStatePill(state: d.state)),
+              child: ProbeStatePill(state: d.state, formats: item.formats)),
           const SizedBox(height: 10),
-          // A Waiting item's next review is a surprise check: its day is never shown.
-          if (d.state.status != MasteryStatus.waiting)
+          // While the item waits for a surprise check, its day is never shown.
+          if (!d.state.waitsForCheck)
             Text(
                 d.dueDay == null
                     ? kNotQueuedLine
@@ -512,6 +493,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       // verdict card.
       a.spokenClose ? 'Close' : gradeLabel(a.grade),
       if (a.hintLevel > 0) 'hint ${a.hintLevel}',
+      if (a.lookedAtLesson) 'looked at the sheet',
       if (a.source == Source.early) 'early',
       if (a.source == Source.sayIt) 'say it',
       probeLabel(item, a.probeId),
@@ -568,7 +550,7 @@ class PracticeSessionWidget extends StatefulWidget {
   /// Called by Done; null pops the route.
   final VoidCallback? onClose;
 
-  /// Opens a card's lesson for "Review the lesson"; null uses `lessonOpenerFor`.
+  /// Opens a card's lesson for "Look at the sheet"; null uses `lessonOpenerFor`.
   final LessonOpener? openLesson;
 
   /// Scores the spoken answers of [standardProbeBuilder] (PIN-2). The caller owns an injected
@@ -597,7 +579,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
   /// (plan 2026-11-06, ASK-5). The due rule is the recorder's (D23).
   bool _rotate = false;
 
-  /// The presentation whose lesson was opened before its answer (PIN-5): its clear is hinted.
+  /// The presentation whose lesson was opened before its answer: its draft is help
+  /// (`afterLessonReview`), so it earns nothing and is never a miss.
   int? _reviewedPresentation;
 
   // The verdict on screen. A spoken close is `_written.spokenClose` (PIN-10).
@@ -688,7 +671,7 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
 
   Future<void> _onAnswer(DrillAnswer answer) async {
     if (_phase != _PracticePhase.asking) return;
-    // A lesson review before the answer makes a clear hinted (PIN-5).
+    // A look at the sheet before the answer is help: no credit, never a miss.
     final d = _reviewedPresentation == _presentation
         ? afterLessonReview(answer)
         : answer;
@@ -701,10 +684,10 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     if (written != null) {
       after = await widget.store.mastery(item.id);
       final srs = await widget.store.srs(item.id);
-      // A Waiting item's next review is a surprise check: its day is never shown.
+      // While the item waits for a surprise check, its next review day is never shown.
       if (srs != null &&
           written.source != Source.early &&
-          after?.status != MasteryStatus.waiting) {
+          !(after?.waitsForCheck ?? false)) {
         interval = srs.dueDay - written.localDay;
       }
     }

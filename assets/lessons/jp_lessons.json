@@ -449,7 +449,10 @@
      "id": "L04_04",
      "kana": "べんきょうします",
      "gloss": "study",
-     "image": "assets/lessons/img/L04_04.webp"
+     "image": "assets/lessons/img/L04_04.webp",
+     "speech": [
+      "勉強{べんきょう}します"
+     ]
     },
     {
      "id": "L04_05",
@@ -1164,7 +1167,10 @@
      "kana": "かけます",
      "context": "でんわを",
      "gloss": "make (a phone call)",
-     "image": "assets/lessons/img/L07_08.webp"
+     "image": "assets/lessons/img/L07_08.webp",
+     "speech": [
+      "電話{でんわ}を かけます"
+     ]
     },
     {
      "id": "L07_09",
@@ -1959,7 +1965,10 @@
      "kana": "いろいろ",
      "context": "な",
      "gloss": "various",
-     "image": "assets/lessons/img/L10_02.webp"
+     "image": "assets/lessons/img/L10_02.webp",
+     "speech": [
+      "色々{いろいろ}"
+     ]
     },
     {
      "id": "L10_03",
@@ -2878,7 +2887,10 @@
      "kana": "だします",
      "context": "てがみを",
      "gloss": "send [a letter]",
-     "image": "assets/lessons/img/L13_04.webp"
+     "image": "assets/lessons/img/L13_04.webp",
+     "speech": [
+      "手紙{てがみ}を だします"
+     ]
     },
     {
      "id": "L13_05",
@@ -3037,13 +3049,19 @@
      "id": "L13_22",
      "kana": "おなかがすきました。",
      "gloss": "I'm hungry.",
-     "image": "assets/lessons/img/L13_22.webp"
+     "image": "assets/lessons/img/L13_22.webp",
+     "speech": [
+      "お腹{なか}がすきました。"
+     ]
     },
     {
      "id": "L13_23",
      "kana": "おなかがいっぱいです。",
      "gloss": "I'm full.",
-     "image": "assets/lessons/img/L13_23.webp"
+     "image": "assets/lessons/img/L13_23.webp",
+     "speech": [
+      "お腹{なか}がいっぱいです。"
+     ]
     },
     {
      "id": "L13_24",
@@ -3112,7 +3130,10 @@
      "kana": "まがります",
      "context": "みぎへ",
      "gloss": "turn[to the right]",
-     "image": "assets/lessons/img/L14_08.webp"
+     "image": "assets/lessons/img/L14_08.webp",
+     "speech": [
+      "右{みぎ}へ まがります"
+     ]
     },
     {
      "id": "L14_09",
@@ -3729,7 +3750,10 @@
      "kana": "のみます",
      "context": "くすりを",
      "gloss": "take [medicine]",
-     "image": "assets/lessons/img/L17_13.webp"
+     "image": "assets/lessons/img/L17_13.webp",
+     "speech": [
+      "薬{くすり}を のみます"
+     ]
     },
     {
      "id": "L17_14",
@@ -3867,14 +3891,22 @@
      "kana": "いたいです",
      "context": "おなかが",
      "gloss": "stomachache",
-     "image": "assets/lessons/img/L17_28.webp"
+     "image": "assets/lessons/img/L17_28.webp",
+     "speech": [
+      "お腹{なか}が 痛{いた}いです",
+      "痛{いた}いです"
+     ]
     },
     {
      "id": "L17_29",
      "kana": "いたいです",
      "context": "あたまが",
      "gloss": "headache",
-     "image": "assets/lessons/img/L17_29.webp"
+     "image": "assets/lessons/img/L17_29.webp",
+     "speech": [
+      "頭{あたま}が 痛{いた}いです",
+      "痛{いた}いです"
+     ]
     }
    ]
   },
@@ -3908,7 +3940,10 @@
      "kana": "かけます",
      "context": "めがねを",
      "gloss": "put on [glasses]",
-     "image": "assets/lessons/img/L22_03.webp"
+     "image": "assets/lessons/img/L22_03.webp",
+     "speech": [
+      "眼鏡{めがね}を かけます"
+     ]
     },
     {
      "id": "L22_04",
@@ -4530,7 +4565,10 @@
      "kana": "かたづきます",
      "context": "にもつが",
      "gloss": "[boxes] be put in order",
-     "image": "assets/lessons/img/L26_16.webp"
+     "image": "assets/lessons/img/L26_16.webp",
+     "speech": [
+      "荷物{にもつ}が かたづきます"
+     ]
     },
     {
      "id": "L26_17",
@@ -4646,7 +4684,10 @@
      "kana": "みえます",
      "context": "やまが",
      "gloss": "[a mountain] can be seen",
-     "image": "assets/lessons/img/L27_04.webp"
+     "image": "assets/lessons/img/L27_04.webp",
+     "speech": [
+      "山{やま}が みえます"
+     ]
     },
     {
      "id": "L27_05",
@@ -5789,7 +5830,10 @@
      "kana": "つづきます",
      "context": "ねつが",
      "gloss": "[high temperature] continue",
-     "image": "assets/lessons/img/L32_12.webp"
+     "image": "assets/lessons/img/L32_12.webp",
+     "speech": [
+      "熱{ねつ}が つづきます"
+     ]
     },
     {
      "id": "L32_13",

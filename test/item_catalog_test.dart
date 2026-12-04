@@ -21,7 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart'
-    show remainingFor;
+    show formatLeftLine, kThenChecksLine, remainingFor;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 
 Map<String, dynamic> _read(String path) =>
@@ -186,7 +186,7 @@ void main() {
     }
     final word = catalog.ofKind(ItemKind.word).first;
     expect(word.probes.map((p) => p.template).toList(),
-        ['card', 'spoken', 'typed', kSayCardTemplate]);
+        ['card', 'spoken', 'typed', kSayCardTemplate, kHearTemplate]);
     expect(word.hasProductionProbe, isTrue);
     expect(
         word.probes.firstWhere((p) => p.template == 'card').selfGraded, isTrue);
@@ -462,9 +462,17 @@ void main() {
         expect(modeOfTemplate(e.key), e.value, reason: e.key);
       }
       // Every scored probe the catalog builds lands in a mode, so the session's pick never
-      // leaves a counting card to the rotation fallback (D19).
+      // leaves a counting card to the rotation fallback (D19). The one exception is a word's
+      // hear card (plan 2026-11-30, Task 7): it has no mode, and the pick needs its format
+      // instead (`nextProbe`, tested in session_widget_test.dart), so it needs a format.
       for (final item in catalog.items) {
         for (final p in item.scoredProbes) {
+          if (p.template == kHearTemplate) {
+            expect(modeOfTemplate(p.template), isNull);
+            expect(p.format, AttemptFormat.hear,
+                reason: '${item.id} ${p.id} needs its format');
+            continue;
+          }
           expect(modeOfTemplate(p.template), isNotNull,
               reason: '${item.id} ${p.id} (${p.template}) has no mode');
         }
@@ -706,10 +714,11 @@ void main() {
         ], unorderedEquals(['fill', kSayCardTemplate]),
             reason: '${item.id}: no choose card twins p0');
         final s = replay(item, ['p0', 'say.p0', 'p0', 'say.p0']);
-        expect(missingModes(item, s.clears), [ProbeMode.recognition],
+        expect(missingModes(item, s.credits), [ProbeMode.recognition],
             reason: '${item.id}: one sentence clears typed and spoken only');
         expect(s.status, MasteryStatus.learning, reason: item.id);
-        expect(s.clears.length, 4, reason: '${item.id}: all four clears count');
+        expect(s.credits.length, 4,
+            reason: '${item.id}: all four clears count');
       }
     });
 
@@ -722,10 +731,11 @@ void main() {
       for (final item in grammar) {
         final see = chooseOtherThan(item, 'p0');
         final s = replay(item, ['p0', 'say.p0', see, sayCardId(see)]);
-        expect(missingModes(item, s.clears), isEmpty,
+        expect(missingModes(item, s.credits), isEmpty,
             reason: '${item.id}: only the transfer clause may block');
         expect(s.status, MasteryStatus.learning, reason: item.id);
-        expect(s.clears.length, 4, reason: '${item.id}: all four clears count');
+        expect(s.credits.length, 4,
+            reason: '${item.id}: all four clears count');
       }
     });
 
@@ -761,8 +771,9 @@ void main() {
       }
     });
 
-    test('what remains after a say card on the same sentence does not move',
-        () {
+    test(
+        'what remains after a say card on the same sentence moves only say (plan '
+        '2026-11-30, Task 10)', () {
       final item = grammar.first;
       ClearRef ref(String id, int day) {
         final p = probe(item, id);
@@ -779,17 +790,25 @@ void main() {
               credits: clears,
               lastScoredDay: clears.last.day);
 
-      const twoMore = 'clears on 2 more different sentences';
+      // p0 is a fill (write); say.p0 is its say card (say).
+      expect(probe(item, 'p0').template, 'fill');
+      expect(probe(item, 'say.p0').template, kSayCardTemplate);
+      final writeTwoMore = formatLeftLine(AttemptFormat.write, 2);
+      final sayThree = formatLeftLine(AttemptFormat.say, 3);
+      expect(
+          writeTwoMore, '2 more right answers in write, each on its own day');
       final afterP0 = remainingFor(item, learning([ref('p0', 0)]));
-      expect(afterP0, contains(twoMore));
+      expect(afterP0, containsAll([writeTwoMore, sayThree]));
       final afterTwin =
           remainingFor(item, learning([ref('p0', 0), ref('say.p0', 2)]));
-      expect(afterTwin, contains(twoMore),
-          reason: 'say.p0 is the sentence p0 already cleared');
-      final afterSecond =
-          remainingFor(item, learning([ref('p0', 0), ref('p1', 2)]));
-      expect(afterSecond, contains('clears on 1 more different sentence'));
-      expect(afterSecond, isNot(contains(twoMore)));
+      expect(afterTwin, contains(writeTwoMore),
+          reason: 'the say card earns no write tick');
+      expect(afterTwin, contains(formatLeftLine(AttemptFormat.say, 2)));
+      expect(afterTwin, isNot(contains(sayThree)));
+      for (final l in [...afterP0, ...afterTwin]) {
+        expect(l, isNot(contains('sentence')),
+            reason: 'sentence variety is deferred (D16, #146)');
+      }
     });
   });
 
@@ -873,7 +892,7 @@ void main() {
         ]);
 
     test(
-        'the real particles replay: the item page names the missing sentence, and '
+        'the real particles replay: the item page names the formats still short, and '
         'four clears never master under the Learning rule', () {
       for (final item in particles) {
         expect(item.probes.any((p) => p.id == kParticleChooseId), isTrue,
@@ -885,14 +904,27 @@ void main() {
           sayCardId(kParticleClozeId),
           kParticleClozeId,
         ]);
-        expect(missingModes(item, one.clears), isEmpty, reason: item.id);
-        expect(one.clears.length, 4, reason: '${item.id}: all four count');
+        expect(missingModes(item, one.credits), isEmpty, reason: item.id);
+        expect(one.credits.length, 4, reason: '${item.id}: all four count');
         expect(one.status, MasteryStatus.learning,
             reason:
                 '${item.id}: one sentence asked three ways is one sentence');
-        expect(remainingFor(item, one),
-            contains('clears on 1 more different sentence'),
-            reason: '${item.id}: the item page names the missing sentence');
+        // The item page names the formats still short, then the checks (plan 2026-11-30,
+        // Task 10). Sentence variety is deferred (D16, #146), so it names no sentence.
+        expect(
+            remainingFor(item, one),
+            [
+              for (final f in formatsShort(item, one))
+                formatLeftLine(f, kFormatCreditsNeeded[f]! - one.ticks(f)),
+              kThenChecksLine,
+            ],
+            reason: item.id);
+        expect(
+            remainingFor(item, one).any((l) => l.contains('in pick')), isFalse,
+            reason: '${item.id}: the choose card filled pick');
+        expect(
+            remainingFor(item, one).any((l) => l.contains('sentence')), isFalse,
+            reason: item.id);
         // The old rule mastered it on a fourth clear on a second sentence. The Learning
         // rule (plan 2026-11-30, Task 3) needs 3 ticks in write and say first.
         final two = replay(item, [

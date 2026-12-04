@@ -2,17 +2,20 @@
 //
 // The page reads one item's own attempts from a memory store over the shipped catalog, with an
 // injected clock. The cases: the pure `itemDetailOf` (the state from the item's own attempts,
-// PIN-1; the probes seen clear; what remains to Mastered or to regain, a missing mode named
-// (plan 2026-11-06, Task 7, PIN-7); the Say-it counts; the
-// history newest first with whether each answer counted), the page's pill and n of 4, next
+// PIN-1; the probes seen clear; what remains: the right answers still needed per format, then
+// the surprise checks, with no date (plan 2026-11-30, Task 10); the Say-it counts; the
+// history newest first with whether each answer counted), the page's state word (Mastered,
+// waiting for a surprise check, Learning or New) and its pill with ticks per format while
+// Learning, then checks while it waits, never a check date (plan 2026-11-30, Task 10), next
 // review, history rows, a word's practice listens under their own heading and a grammar
 // point's Say-it counts with the never-counts line (plan 2026-11-06, ASK-4), the two notes
 // from `itemNotesOf` on synthetic items, neither the "no production probe yet" line (A8) nor
 // the "one question kind only" line (PIN-15) on a shipped item since every kind has a say card
 // (plan 2026-11-06, Task 6), and Practice now, a one-item
 // session written as early practice when the item is not due (PIN-14: a clear changes nothing,
-// a wrong counts) and as a review when it is, with Review the lesson on a practice card (Back
-// returns to the same card marked reviewed and a clear after it is hinted; an opener that
+// a wrong counts) and as a review when it is, with Look at the sheet on a practice card (Back
+// returns to the same card marked reviewed and a clear after it is hinted and marked
+// `lookedAtLesson`, plan 2026-11-30 Task 8; an opener that
 // fails leaves the card unreviewed, so a clear after it stays clear, and a failure after an
 // earlier open of the same card keeps that mark). A fake probe builder stands in for the
 // probe widgets, as in session_widget_test.dart. The page is reached from a list: a row of
@@ -157,6 +160,11 @@ Future<void> pumpItem(WidgetTester tester, JpStore store, ItemDef item) async {
   await settle(tester);
 }
 
+/// The pill of a word, which has every format, with no tick yet and with the one pick tick of
+/// its first scored probe, the card (plan 2026-11-30, Task 10).
+const String kNoTicks = 'Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○';
+const String kOnePickTick = 'Pick ✓ · Hear ○○○ · Say ○○○ · Write ○○○';
+
 bool shows(String text) => find.text(text).evaluate().isNotEmpty;
 bool showsPart(String text) => find.textContaining(text).evaluate().isNotEmpty;
 
@@ -174,7 +182,7 @@ void main() {
       final d = itemDetailOf(word, attempts, dueDay: today + 3);
       expect(d.state, masteryFromAttempts(word, attempts));
       expect(d.state.status, MasteryStatus.learning);
-      expect(d.state.clearCount, 2);
+      expect(d.state.credits, hasLength(2));
       expect(d.dueDay, today + 3);
     });
 
@@ -191,7 +199,7 @@ void main() {
       expect(d.seenClear, {scored[0].id});
     });
 
-    test('counts the Say-it tries and clears apart from the four clears', () {
+    test('counts the Say-it tries and clears apart from the credits', () {
       final g = grammarWithSayIt();
       final sayIt = g.probes.firstWhere((p) => p.template == kSayItTemplate);
       final d = itemDetailOf(g, [
@@ -380,83 +388,71 @@ void main() {
           ['1 more right surprise check, on days the app picks']);
     });
 
-    test('says what remains to Mastered', () {
-      final word = firstOf(ItemKind.word);
-      final d = itemDetailOf(word, [answer(word, today - 4, Grade.clear)]);
-      expect(d.remaining,
-          contains('3 more clears while due, each on a different day'));
-      expect(d.remaining.any((l) => l.contains('$kFinalGapDays days')), isTrue);
-      expect(d.remaining, contains(kNeedSecondKindLine));
-      expect(d.remaining, contains(kNeedProductionLine),
-          reason: 'the first clear was the card, which is not production');
-    });
-
     test(
-        'names each mode still missing a clear (plan 2026-11-06, Task 7, PIN-7)',
-        () {
+        'names the right answers still needed in each format the item has, then the '
+        'checks, with no date (plan 2026-11-30, Task 10)', () {
       final word = firstOf(ItemKind.word);
       ProbeDef of(String template) =>
           word.scoredProbes.firstWhere((p) => p.template == template);
-      expect(kModeLines.keys.toSet(), ProbeMode.values.toSet());
-      // The literal oracle: a swap of two lines in the widget would otherwise pass every
-      // assertion below, since they all read the wording through kModeLines.
-      expect(kModeLines, {
-        ProbeMode.typed: 'a clear where you type it',
-        ProbeMode.recognition: 'a clear where you see it and pick or recall it',
-        ProbeMode.spoken: 'a clear where you say it',
-      });
-      // Nothing yet: all three, in the order type it, see it, say it.
-      final none = itemDetailOf(word, const []);
-      expect(
-          none.remaining.where((l) => kModeLines.values.contains(l)).toList(), [
-        kModeLines[ProbeMode.typed],
-        kModeLines[ProbeMode.recognition],
-        kModeLines[ProbeMode.spoken],
+      // Nothing yet: every format, in pick, hear, say, write order.
+      expect(itemDetailOf(word, const []).remaining, [
+        '1 more right answer in pick',
+        '3 more right answers in hear, each on its own day',
+        '3 more right answers in say, each on its own day',
+        '3 more right answers in write, each on its own day',
+        'then 3 right surprise checks, on days the app picks',
       ]);
-      // The card (see it) and the typed reading (type it): say it is left.
+      expect(kThenChecksLine,
+          'then 3 right surprise checks, on days the app picks');
+      // The card (pick) and two typed readings on two days (write): pick is done.
       final d = itemDetailOf(word, [
         answer(word, today - 9, Grade.clear, probe: of('card')),
         answer(word, today - 6, Grade.clear, probe: of('typed')),
+        answer(word, today - 5, Grade.clear, probe: of('typed')),
       ]);
-      expect(d.remaining, contains(kModeLines[ProbeMode.spoken]));
-      expect(d.remaining, isNot(contains(kModeLines[ProbeMode.typed])));
-      expect(d.remaining, isNot(contains(kModeLines[ProbeMode.recognition])));
-      // A say card clear fills say it.
-      final all = itemDetailOf(word, [
-        answer(word, today - 9, Grade.clear, probe: of('card')),
-        answer(word, today - 6, Grade.clear, probe: of('typed')),
-        answer(word, today - 3, Grade.clear, probe: of(kSayCardTemplate)),
+      expect(d.remaining, [
+        '3 more right answers in hear, each on its own day',
+        '3 more right answers in say, each on its own day',
+        '1 more right answer in write',
+        kThenChecksLine,
       ]);
-      for (final line in kModeLines.values) {
-        expect(all.remaining, isNot(contains(line)));
-      }
-      // A conjugation idea has no recognition card, so the page never asks for one.
+      // A conjugation idea has no pick card, so the page never asks for one.
       final conj = firstOf(ItemKind.conjugation);
-      final c = itemDetailOf(conj, const []);
-      expect(c.remaining, contains(kModeLines[ProbeMode.typed]));
-      expect(c.remaining, contains(kModeLines[ProbeMode.spoken]));
-      expect(c.remaining, isNot(contains(kModeLines[ProbeMode.recognition])));
+      final c = itemDetailOf(conj, const []).remaining;
+      expect(c.any((l) => l.contains('in pick')), isFalse);
+      expect(c.length, conj.formats.length + 1);
+      // The old rule's lines are gone.
+      for (final l in [...d.remaining, ...c]) {
+        for (final stale in [
+          'clear',
+          'days after',
+          'question kind',
+          'sentence'
+        ]) {
+          expect(l, isNot(contains(stale)), reason: l);
+        }
+      }
     });
 
-    test('says how many more different sentences a grammar point still needs',
-        () {
-      final g = grammarWithSayIt();
-      final d = itemDetailOf(g, [answer(g, today - 4, Grade.clear)]);
-      expect(d.remaining, contains('clears on 2 more different sentences'));
-    });
-
-    test('says what remains to regain a Shaky item, and nothing for Mastered',
-        () {
+    test(
+        'a Mastered item needs nothing; after a miss reset its checks, it names the '
+        'checks left; a cached Shaky item reads as Mastered', () {
       final word = firstOf(ItemKind.word);
+      final mastered = MasteryState.initial(word.id).copyWith(
+          status: MasteryStatus.mastered,
+          checks: 3,
+          masteredOn: today - 4,
+          leftLearningOn: () => today - 40,
+          checkFrom: () => today - 4);
+      expect(remainingFor(word, mastered), [kMasteredRemains]);
+      expect(remainingFor(word, mastered.copyWith(checks: 0)),
+          ['3 more right surprise checks, on days the app picks']);
       final shaky = MasteryState.initial(word.id)
           .copyWith(status: MasteryStatus.shaky, credits: const [
         ClearRef(day: 1, template: 'card', production: false, probeId: 'card')
       ]);
-      expect(remainingFor(word, shaky).first,
-          '1 more clear while due, at least $kRegainGapDays days after the first');
-      final mastered = MasteryState.initial(word.id)
-          .copyWith(status: MasteryStatus.mastered);
-      expect(remainingFor(word, mastered), [kMasteredRemains]);
+      expect(remainingFor(word, shaky),
+          ['3 more right surprise checks, on days the app picks']);
     });
   });
 
@@ -549,7 +545,8 @@ void main() {
           reason: 'the spoken card is still unseen');
     });
 
-    testWidgets('Still to do names the mode still missing a clear (Task 7)',
+    testWidgets(
+        'Still to do names the formats still short (plan 2026-11-30, Task 10)',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
@@ -562,13 +559,17 @@ void main() {
       await pumpItem(tester, store, word);
 
       expect(shows('Still to do'), isTrue);
-      expect(shows(kModeLines[ProbeMode.spoken]!), isTrue);
-      expect(shows(kModeLines[ProbeMode.typed]!), isFalse);
-      expect(shows(kModeLines[ProbeMode.recognition]!), isFalse);
+      expect(
+          shows('2 more right answers in write, each on its own day'), isTrue);
+      expect(shows('3 more right answers in say, each on its own day'), isTrue);
+      expect(find.textContaining('in pick'), findsNothing,
+          reason: 'pick needs 1 and has it');
+      expect(shows(kThenChecksLine), isTrue);
     });
 
     testWidgets(
-        'shows the pill with n of 4, the next review, the probes seen clear and the history',
+        'shows the state word, the pill with ticks per format, the next review, the '
+        'probes seen clear and the history (plan 2026-11-30, Task 10)',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
@@ -579,7 +580,9 @@ void main() {
       await pumpItem(tester, store, word);
 
       expect(shows(word.title), isTrue);
-      expect(shows('2 of 4 clears'), isTrue);
+      expect(shows('Learning'), isTrue);
+      expect(shows('Pick ✓ · Hear ○○○ · Say ○○○ · Write ✓○○'), isTrue);
+      expect(find.textContaining(' of 4'), findsNothing);
       final due = (await store.srs(word.id))!.dueDay;
       expect(shows('Next review: ${dueLabel(due, today)}'), isTrue);
       expect(shows('Seen clear: 2 of ${word.probeCount}'), isTrue);
@@ -620,7 +623,8 @@ void main() {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
       await pumpItem(tester, store, word);
-      expect(shows('0 of 4 clears'), isTrue);
+      expect(shows('New'), isTrue);
+      expect(shows(kNoTicks), isTrue);
       // The literal, not the constant: the screen must name the two ways in (a studied
       // lesson, a goal), so a reworded constant cannot pass by matching itself.
       expect(
@@ -656,9 +660,68 @@ void main() {
           reason: 'a due day exists, so only the Waiting guard hides it');
       await pumpItem(tester, store, word);
 
-      expect(shows('Waiting for a surprise check'), isTrue);
+      expect(shows('Waiting for a surprise check'), isTrue,
+          reason: 'the state word');
+      expect(shows('Waiting for a surprise check · 0 of 3 checks'), isTrue,
+          reason: 'the pill shows the checks');
       expect(find.textContaining('Next review'), findsNothing);
       expect(shows(kNotQueuedLine), isFalse);
+      expect(
+          shows('3 more right surprise checks, on days the app picks'), isTrue);
+    });
+
+    /// The log of [word] up to Mastered: Learning ends on [from] + 2, then 3 due right write
+    /// answers, 2, 5 and 12 days after the step before.
+    Future<void> masterFrom(JpStore store, ItemDef word, int from) async {
+      for (final a in learnAllOf(word, from)) {
+        await record(store, a);
+      }
+      final write = probeIn(word, AttemptFormat.write);
+      for (final day in [from + 4, from + 9, from + 21]) {
+        await record(store, answer(word, day, Grade.clear, probe: write));
+      }
+      final m = (await store.mastery(word.id))!;
+      expect([m.status, m.checks], [MasteryStatus.mastered, 3],
+          reason: 'the fixture must reach Mastered');
+    }
+
+    String stateWord(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const ValueKey('item-state'))).data!;
+
+    testWidgets(
+        'a Mastered item says Mastered and nothing left (plan 2026-11-30, Task 10)',
+        (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      await masterFrom(store, word, today - 60);
+      await pumpItem(tester, store, word);
+
+      expect(stateWord(tester), 'Mastered');
+      expect(shows(kMasteredRemains), isTrue);
+      expect(find.textContaining('checks'), findsNothing,
+          reason: 'all its checks: no count to show');
+    });
+
+    testWidgets(
+        'a Mastered item whose checks a miss reset keeps Mastered, shows its checks and '
+        'no next-review date (plan 2026-11-30, Task 10)', (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      await masterFrom(store, word, today - 60);
+      await record(
+          store,
+          answer(word, today - 2, Grade.wrong,
+              probe: probeIn(word, AttemptFormat.write)));
+      final m = (await store.mastery(word.id))!;
+      expect([m.status, m.checks], [MasteryStatus.mastered, 0],
+          reason: 'a miss after Mastered resets the checks');
+      expect(await store.srs(word.id), isNotNull,
+          reason: 'a due day exists, so only the check guard hides it');
+      await pumpItem(tester, store, word);
+
+      expect(stateWord(tester), 'Mastered');
+      expect(shows('Mastered · 0 of 3 checks'), isTrue);
+      expect(find.textContaining('Next review'), findsNothing);
       expect(
           shows('3 more right surprise checks, on days the app picks'), isTrue);
     });
@@ -694,15 +757,20 @@ void main() {
     });
 
     testWidgets(
-        'a conjugation idea has its say card as a second kind and still lists more '
-        'different verbs', (tester) async {
+        'a conjugation idea has its say card as a second kind and lists what each of its '
+        'formats still needs (plan 2026-11-30, Task 10)', (tester) async {
       final conj = catalog
           .ofKind(ItemKind.conjugation)
           .firstWhere((i) => i.probeCount >= 2);
       expect(conj.templateCount, 2);
       await pumpItem(tester, JpStoreMemory(), conj);
       expect(shows(kOneTemplateLine), isFalse);
-      expect(showsPart('more different verb'), isTrue);
+      for (final f in conj.formats) {
+        expect(shows(formatLeftLine(f, kFormatCreditsNeeded[f]!)), isTrue,
+            reason: f.name);
+      }
+      expect(showsPart('more different verb'), isFalse,
+          reason: 'the old rule\'s transfer clause is gone');
     });
 
     testWidgets('a grammar point shows its Say-it counts', (tester) async {
@@ -772,7 +840,7 @@ void main() {
 
       await tapText(tester, 'Done');
       expect(shows(kPracticeNow), isTrue, reason: 'back on the item page');
-      expect(shows('1 of 4 clears'), isTrue);
+      expect(shows(kOnePickTick), isTrue);
       expect(find.textContaining('not counted'), findsOneWidget);
     });
 
@@ -807,7 +875,7 @@ void main() {
 
       await tapText(tester, 'Next');
       await tapText(tester, 'Done');
-      expect(shows('1 of 4 clears'), isTrue);
+      expect(shows(kOnePickTick), isTrue);
       // The history labels a wrong answer Missed (ASK-9).
       expect(showsPart('Missed · early · Recall card'), isTrue);
       expect(find.textContaining('Wrong'), findsNothing);
@@ -881,7 +949,7 @@ void main() {
           (await store.attempts(itemId: word.id)).single.source, Source.early);
       expect(await store.srs(word.id), isNull);
       await tapText(tester, 'Done');
-      expect(shows('0 of 4 clears'), isTrue);
+      expect(shows(kNoTicks), isTrue);
       expect(shows(kNotQueuedLine), isTrue);
     });
 
@@ -899,7 +967,7 @@ void main() {
       expect(written.source, Source.review);
       expect(written.wasDue, isTrue);
       await tapText(tester, 'Done');
-      expect(shows('1 of 4 clears'), isTrue);
+      expect(shows(kOnePickTick), isTrue);
     });
 
     testWidgets(
@@ -986,7 +1054,9 @@ void main() {
       expect(shows(kReviewTheLesson), isFalse);
       final first = (await store.attempts(itemId: words[0].id)).single;
       expect(first.grade, Grade.hinted);
-      expect(first.hintLevel, 1);
+      // The look is its own mark, help that earns nothing (plan 2026-11-30, Task 8).
+      expect(first.hintLevel, 0);
+      expect(first.lookedAtLesson, isTrue);
 
       await tapText(tester, 'Next');
       expect(shows('probe ${words[1].id}'), isTrue);
@@ -1072,7 +1142,7 @@ void main() {
       expect(shows('Right with a hint'), isTrue);
       final written = (await store.attempts(itemId: word.id)).single;
       expect(written.grade, Grade.hinted);
-      expect(written.hintLevel, 1);
+      expect(written.lookedAtLesson, isTrue);
     });
 
     testWidgets('a hinted answer is right with no credit (PIN-3)',
@@ -1086,7 +1156,7 @@ void main() {
       expect(shows('Right with a hint'), isTrue);
       expect(shows('No credit this time.'), isTrue);
       await tapText(tester, 'Done');
-      expect(shows('0 of 4 clears'), isTrue);
+      expect(shows(kNoTicks), isTrue);
     });
   });
 
@@ -1107,6 +1177,6 @@ void main() {
     await settle(tester);
     await settle(tester);
     expect(find.byType(ItemDetailWidget), findsOneWidget);
-    expect(shows('1 of 4 clears'), isTrue);
+    expect(shows(kOnePickTick), isTrue);
   });
 }

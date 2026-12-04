@@ -1,11 +1,12 @@
 // Tests for the signed-in Today screen's Japanese quiet links (#265). Signed in, nav.dart
-// serves QuietRoomTodayWidget, not the Japanese home, so Today itself must carry the drills,
-// the Discuss with Mari list and the Study record.
+// serves QuietRoomTodayWidget at `/` and `/homePage`, not the Japanese home, so Today itself
+// must carry the drills, the Discuss with Mari list and the Study record.
 //
 // Today reads its habits from Firestore, which a widget test cannot open, so each test hands
 // the screen a habits stream of its own.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,5 +152,22 @@ void main() {
     expect(find.text('Your habits did not load.'), findsOneWidget);
     expect(find.text(DailyLessonCard.title), findsOneWidget);
     expect(find.byType(DailyLessonCard), findsOneWidget);
+  });
+
+  // nav.dart's named QuietRoomJapaneseWidget route builds the home with no loggedIn check,
+  // so the doc must scope "only signed out" to `/` and `/homePage`.
+  test(
+      'docs/japanese-lessons.md says nav.dart serves the Japanese home at / and '
+      '/homePage only signed out', () {
+    // Line breaks are folded, so a rewrap of the prose does not move the assertions.
+    final doc = File('docs/japanese-lessons.md')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    expect(
+        doc,
+        contains('because `nav.dart` serves the Japanese home at `/` and '
+            '`/homePage` only signed out'));
+    expect(doc,
+        isNot(contains('`nav.dart` serves the Japanese home only signed out')));
   });
 }

@@ -7,7 +7,8 @@
 // schedule keeping it, the v2 keys coming in through the migration, and a rebuild restoring
 // the seeded due days. The ticked lessons stay stored as `studied` events (plan 2026-11-30,
 // Task 5): the default set on a first launch, only the changed ticks over a synced set, and a
-// one-time backfill for a store an older build seeded.
+// backfill for a store an older build seeded, or an account switch emptied, that waits for the
+// new account's first pull.
 
 import 'dart:convert';
 import 'dart:io';
@@ -133,7 +134,7 @@ void main() {
     for (final s in await store.seeds()) {
       final m = await store.mastery(s.itemId) ?? MasteryState.initial(s.itemId);
       expect(m.status, isNot(MasteryStatus.mastered));
-      expect(m.clears, isEmpty);
+      expect(m.credits, isEmpty);
     }
     // The same holds after a rebuild from the log.
     final replay = await store.rebuild(catalog.byId, scheduler);
@@ -231,8 +232,7 @@ void main() {
     final outcome = await store.recordAnswer(clearOn(word, day),
         item: word, scheduler: scheduler);
     expect(outcome.mastery!.status, MasteryStatus.learning);
-    expect(outcome.mastery!.clears.length, 1);
-    expect(kClearsToMaster, 4);
+    expect(outcome.mastery!.credits.length, 1);
     // The answer is FSRS review one: the item now has a state, first reviewed today.
     expect(outcome.srs, isNotNull);
     expect(outcome.srs!.lastReviewDay, day);
@@ -522,6 +522,36 @@ void main() {
       final studied = await studiedLessons(store);
       expect(studied.wordLessons, {2, newWord});
       expect(studied.grammarLessons, {newGrammar});
+    });
+
+    test(
+        'with no lesson ticked the seed writes nothing, and a held lesson the '
+        'catalog lacks stays studied', () async {
+      final store = JpStoreMemory();
+      final newWord = catalogLessons(catalog, ItemKind.word).last + 10;
+      await store.appendRemoteEvents([
+        JpEvent(
+            eventId: 'remote-held',
+            deviceId: 'web',
+            atUtc: nowUtc.subtract(const Duration(days: 1)),
+            kind: JpEventKind.studied,
+            body: studiedBody(StudiedKind.words, newWord, true)),
+      ]);
+      const none = SeedLessons(wordLessons: {}, grammarLessons: {});
+      expect(none.isEmpty, isTrue);
+
+      final report = await seedDefault(store, lessons: none);
+
+      expect(report.seeded, 0);
+      expect(await store.seeds(), isEmpty);
+      expect([
+        for (final e in await store.eventsOfKind(JpEventKind.studied))
+          if (e.deviceId != 'web') e
+      ], isEmpty);
+      // An empty tick set does not mean no lesson is studied (seed.dart, isEmpty).
+      final studied = await studiedLessons(store);
+      expect(studied.wordLessons, {newWord});
+      expect(studied.isEmpty, isFalse);
     });
 
     test('a confirmation still unticks a synced lesson the screen showed',

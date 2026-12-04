@@ -87,7 +87,8 @@ their own routes in `nav.dart`, so a deep link or a refresh lands on the same pa
 signed-in Today screen's daily lesson card and the Library's Japanese vocabulary card open the
 Review session. The signed-in Today screen carries the same quiet links as the Japanese home
 (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because `nav.dart` serves the
-Japanese home only signed out. `test/quiet_room_today_links_test.dart` holds that.
+Japanese home at `/` and `/homePage` only signed out. `test/quiet_room_today_links_test.dart`
+holds that.
 
 The constants named below live in the files the table names. Every count (items per state,
 items due, the coming days' load, answer times, session lengths) is on the Study record page.
@@ -621,6 +622,16 @@ is hiragana (`はります`). The phone has no reading dictionary, so the vocabu
 hands `judge()` in `speech_service.dart` a word's kanji spellings from EDICT2 to compare with. The
 grammar speaking drill no longer goes through `judge()`: Azure scores the sound against the
 hiragana, so a kanji transcript never arises there.
+
+A card can also carry speech-only kanji forms, in the `speech` list of its word in
+`jp_lessons.json`. Each form is written with its readings, and it may use any kanji. The headache
+card reads `いたいです` with the context `あたまが` and has no kanji spelling, so its forms are
+`頭{あたま}が 痛{いた}いです` and `痛{いた}いです`. `pipeline/jp/publish.py` drafts the forms
+(`publish_word_speech`) from the word file's single spellings and from
+`pipeline/jp/speech_spellings.json`, which holds the spelling of a word the word file gives none.
+The screen passes the forms to `judge()` with the kanji spellings. `judge()` takes each kanji word
+of such a form in its kanji or in its reading, so `頭がいたいです` matches too. No screen prints a
+speech-only form.
 
 `judge()` runs both sides through `normalise()` first, so spacing and 。 in a kanji version do not
 turn an exact match into a partial one.

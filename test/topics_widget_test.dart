@@ -44,6 +44,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_wi
     show dueLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
     show MasteryState, MasteryStatus;
+import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
+    show probeStateLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart';
@@ -174,19 +176,43 @@ void main() {
   setUpAll(holdHttpRequests);
 
   group('nextReviewLine (End state 11)', () {
+    const base = MasteryState.initial('w');
+    MasteryState of(MasteryStatus s, {int checks = 0}) =>
+        base.copyWith(status: s, checks: checks);
+
     test('a Waiting row has no line: its next review is a surprise check', () {
-      expect(nextReviewLine(today + 3, today, MasteryStatus.waiting), isNull);
-      expect(nextReviewLine(null, today, MasteryStatus.waiting), isNull);
+      expect(
+          nextReviewLine(today + 3, today, of(MasteryStatus.waiting)), isNull);
+      expect(nextReviewLine(null, today, of(MasteryStatus.waiting)), isNull);
     });
 
-    test('every other status names its next review, or says it is not queued',
+    test(
+        'a Mastered or Shaky row whose checks a miss reset has no line: it waits '
+        'for a surprise check', () {
+      for (final s in [MasteryStatus.mastered, MasteryStatus.shaky]) {
+        for (var checks = 0; checks < 3; checks++) {
+          expect(
+              nextReviewLine(today + 3, today, of(s, checks: checks)), isNull,
+              reason: '${s.name} checks $checks');
+          expect(nextReviewLine(null, today, of(s, checks: checks)), isNull,
+              reason: '${s.name} checks $checks');
+        }
+      }
+    });
+
+    test('every other state names its next review, or says it is not queued',
         () {
-      for (final s in MasteryStatus.values) {
-        if (s == MasteryStatus.waiting) continue;
+      final others = [
+        of(MasteryStatus.neu),
+        of(MasteryStatus.learning),
+        of(MasteryStatus.mastered, checks: 3),
+        of(MasteryStatus.shaky, checks: 3),
+      ];
+      for (final s in others) {
         expect(nextReviewLine(today + 1, today, s), 'Next review: tomorrow',
-            reason: s.name);
+            reason: '$s');
         expect(nextReviewLine(null, today, s), 'Not in the queue yet',
-            reason: s.name);
+            reason: '$s');
       }
     });
   });
@@ -225,7 +251,11 @@ void main() {
       await settle(tester);
       final row = find.byKey(const ValueKey('item-L02_00'));
       expect(row, findsOneWidget);
-      expect(find.descendant(of: row, matching: find.text('1 of 4 clears')),
+      // One pick tick from the card (plan 2026-11-30, Task 10).
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('Pick ✓ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       final due = (await store.srs(book.id))!.dueDay;
       expect(
@@ -276,7 +306,10 @@ void main() {
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
       final row = find.byKey(const ValueKey('item-L02_00'));
-      expect(find.descendant(of: row, matching: find.text('0 of 4 clears')),
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       expect(find.descendant(of: row, matching: find.text(kNotQueuedShort)),
           findsOneWidget);
@@ -364,8 +397,16 @@ void main() {
         expect(find.byKey(ValueKey('item-$id')), findsOneWidget, reason: id);
       }
       final row1 = find.byKey(ValueKey('item-${teIds[0]}'));
-      expect(find.descendant(of: row1, matching: find.text('1 of 4 clears')),
+      expect(
+          find.descendant(
+              of: row1,
+              matching: find.text(probeStateLabel(
+                  (await store.mastery(teIds[0]))!,
+                  formats: g1.formats))),
           findsOneWidget);
+      expect(find.descendant(of: row1, matching: find.textContaining('✓')),
+          findsOneWidget,
+          reason: 'the answer earned a tick');
       final due1 = (await store.srs(teIds[0]))!.dueDay;
       expect(
           find.descendant(

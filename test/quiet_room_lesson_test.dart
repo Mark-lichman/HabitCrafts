@@ -164,7 +164,7 @@ void main() {
     expect(await store.srs(id), isNotNull);
     final m = await store.mastery(id);
     expect(m!.status, MasteryStatus.learning);
-    expect(m.clears, hasLength(1));
+    expect(m.credits, hasLength(1));
     // One grade per reveal: the pills stop taking taps.
     await tester.tap(notYet);
     await tester.pumpAndSettle();
@@ -244,7 +244,7 @@ void main() {
     );
     final srsBefore = (await store.srs(id))!;
     expect(srsBefore.dueDay, today + 1);
-    final clearsBefore = (await store.mastery(id))!.clears;
+    final clearsBefore = (await store.mastery(id))!.credits;
 
     await pumpLesson(tester, screen(lesson: 30, store: store));
     await reveal(tester, word['kana'] as String);
@@ -259,7 +259,7 @@ void main() {
     expect(a.source, Source.early);
     // PIN-14: the early clear moved neither the schedule nor the clears.
     expect((await store.srs(id))!.dueDay, srsBefore.dueDay);
-    expect((await store.mastery(id))!.clears, clearsBefore);
+    expect((await store.mastery(id))!.credits, clearsBefore);
   });
 
   testWidgets(

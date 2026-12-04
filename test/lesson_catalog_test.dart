@@ -103,6 +103,7 @@ void main() {
         expect(w.id, r['id']);
         expect(w.image, r['image']);
         expect(w.kanji, (r['kanji'] as List? ?? const []).cast<String>());
+        expect(w.speech, (r['speech'] as List? ?? const []).cast<String>());
         expect(w.context, r['context']);
         expect(w.verbGroup, r['verbGroup']);
         expect(w.groupUncertain, r['groupUncertain']);
@@ -115,6 +116,7 @@ void main() {
       // The optional fields are not all absent: each parser has data to read.
       expect(words.where((w) => w.image != null), isNotEmpty);
       expect(words.where((w) => w.kanji.isNotEmpty), isNotEmpty);
+      expect(words.where((w) => w.speech.isNotEmpty), isNotEmpty);
       expect(words.where((w) => w.verbGroup != null), isNotEmpty);
       expect(words.where((w) => w.context != null), isNotEmpty);
     });
@@ -139,6 +141,7 @@ void main() {
         'gloss',
         'image',
         'kanji',
+        'speech',
         'context',
         'verbGroup',
         'groupUncertain',

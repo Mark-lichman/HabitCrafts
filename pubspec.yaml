@@ -127,6 +127,9 @@ dependencies:
   infinite_scroll_pagination: 4.0.0
   intl: 0.20.2
   json_path: 0.7.2
+  # Plays a say card's recording back to the learner (plan 2026-11-30, Task 9). The
+  # version is the override below; the html widget already brings it in.
+  just_audio: 0.10.4
   mime_type: 1.0.0
   package_info_plus: ^8.0.0
   page_transition: 2.2.2

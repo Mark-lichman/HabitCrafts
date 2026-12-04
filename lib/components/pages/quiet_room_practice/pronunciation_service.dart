@@ -20,13 +20,17 @@
 //     self-check; a counting spoken card writes it unscored, with no self-mark (plan
 //     2026-11-06, Task 5, D10), or wrong after the revealing hint rung (plan 2026-11-06,
 //     ASK-3).
+//   * The learner can hear themselves (plan 2026-11-30, Task 9, Learning rule 6): a check that
+//     heard speech keeps its WAV as [PronunciationService.lastRecording], scored or not, and
+//     [PronunciationService.playRecording] plays it through the [RecordingPlayer] seam. A new
+//     check stops the playback first, so the microphone never records it.
 //
 // The counting spoken cards of the Review session and Practice now score only through this
 // service (plan 2026-11-06, Task 5, PIN-2). Their hosts build it with
 // [PronunciationService.counting], whose sign-in seam is `ensureCaller` (anon_caller.dart).
 //
-// The recorder, the clock, the caller sign-in and the function call are injectable seams, so
-// tests need no microphone, no network and no Firebase.
+// The recorder, the clock, the caller sign-in, the function call and the player are injectable
+// seams, so tests need no microphone, no speaker, no network and no Firebase.
 
 import 'dart:async';
 import 'dart:convert';
@@ -37,6 +41,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:habit_craft/quiet_room/report_caught.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:record/record.dart';
 
 import 'anon_caller.dart';
@@ -54,6 +59,41 @@ abstract class PronRecorder {
 
   /// Releases the native recorder. The recorder cannot start again afterwards.
   Future<void> dispose();
+}
+
+/// Plays the learner's own recording back (plan 2026-11-30, Task 9, Learning rule 6).
+abstract class RecordingPlayer {
+  /// Plays [wav], a 16 kHz mono WAV ([PronunciationService.wav]). Completes when it ends.
+  Future<void> play(Uint8List wav);
+  Future<void> stop();
+
+  /// Releases the native player. The player cannot play again afterwards.
+  Future<void> dispose();
+}
+
+/// The real player, through just_audio. The WAV goes in as a `data:` URI, which the Android
+/// player and the browser both read, so no file is written. The native player is made on the
+/// first play, so a service that never plays touches no platform channel.
+class JustAudioRecordingPlayer implements RecordingPlayer {
+  AudioPlayer? _player;
+
+  @override
+  Future<void> play(Uint8List wav) async {
+    final p = _player ??= AudioPlayer();
+    await p.setAudioSource(
+        AudioSource.uri(Uri.dataFromBytes(wav, mimeType: 'audio/wav')));
+    await p.play();
+  }
+
+  @override
+  Future<void> stop() async => _player?.stop();
+
+  @override
+  Future<void> dispose() async {
+    final p = _player;
+    _player = null;
+    await p?.dispose();
+  }
 }
 
 /// Time, so the silence and cap rules can be tested without waiting.
@@ -339,10 +379,12 @@ class PronunciationService {
     PronClock? clock,
     CallerSignIn? signIn,
     ScoreCall? score,
+    RecordingPlayer? player,
   })  : _recorder = recorder ?? RecordPackageRecorder(),
         _clock = clock ?? const SystemPronClock(),
         _signIn = signIn ?? _firebaseSignIn,
-        _score = score ?? _callFunction;
+        _score = score ?? _callFunction,
+        _player = player ?? JustAudioRecordingPlayer();
 
   /// The service a counting spoken card scores through (plan 2026-11-06, Task 5, PIN-2). Its
   /// sign-in seam is [ensureCaller] over [auth], so the hidden anonymous caller is made only
@@ -353,18 +395,54 @@ class PronunciationService {
     PronRecorder? recorder,
     PronClock? clock,
     ScoreCall? score,
+    RecordingPlayer? player,
   }) =>
       PronunciationService(
         recorder: recorder,
         clock: clock,
         signIn: () => ensureCaller(auth: auth),
         score: score,
+        player: player,
       );
 
   final PronRecorder _recorder;
   final PronClock _clock;
   final CallerSignIn _signIn;
   final ScoreCall _score;
+  final RecordingPlayer _player;
+
+  Uint8List? _lastRecording;
+
+  /// The WAV of the newest check that heard speech, kept whether or not Azure could score
+  /// it, so the learner can hear themselves (Learning rule 6). Null before a check, during
+  /// one, after a check that heard no speech or was cancelled, and after [forgetRecording].
+  Uint8List? get lastRecording => _lastRecording;
+
+  /// Drops [lastRecording], so a host that shows a new card never offers the old card's WAV.
+  void forgetRecording() => _lastRecording = null;
+
+  /// Plays [lastRecording] back. Returns false when there is none or the player fails; a
+  /// failure is reported, never thrown.
+  Future<bool> playRecording() async {
+    final wav = _lastRecording;
+    if (wav == null) return false;
+    try {
+      await _player.play(wav);
+      return true;
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'playing the learner’s recording back');
+      return false;
+    }
+  }
+
+  /// Stops a playback in progress, so the microphone never records it.
+  Future<void> _stopPlayback() async {
+    try {
+      await _player.stop();
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'stopping the recording playback');
+    }
+  }
 
   /// PronScore at or above this is correct (PIN-4). Tune from the drill's Recent scores.
   static const double correctCutoff = 80;
@@ -436,9 +514,13 @@ class PronunciationService {
     // a sign-in that resolves after callTimeout does not spend a function call on a result
     // nobody will read.
     var abandoned = false;
+    _lastRecording = null;
     try {
+      await _stopPlayback();
       final audio = await _record();
       if (audio == null) return const PronunciationResult.unverified();
+      // Kept before the call, so a sentence Azure cannot score can still be heard.
+      _lastRecording = audio;
       // One bound covers the sign-in and the call, so a black-holed network cannot hold the
       // check past callTimeout.
       final reply = await () async {
@@ -506,6 +588,12 @@ class PronunciationService {
       // The recorder seam owns its native handle; the service has nothing more to free.
       reportCaught(e, st, reason: 'releasing the pronunciation recorder');
     }
+    try {
+      await _player.dispose();
+    } catch (e, st) {
+      reportCaught(e, st, reason: 'releasing the recording player');
+    }
+    _lastRecording = null;
     await _levels.close();
   }
 
