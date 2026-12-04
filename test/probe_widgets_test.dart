@@ -2284,7 +2284,10 @@ void main() {
         "a pattern's teach card shows its grammar point and one example "
         'sentence, and plays the sentence', (tester) async {
       final r = await pumpTeach(tester, point);
-      expect(find.text(point.title), findsOneWidget);
+      expect(find.text('plain form (ふつう)＋んです（explanation）'), findsOneWidget,
+          reason: 'the heading names the form in plain English');
+      expect(find.text(point.title), findsNothing,
+          reason: 'the raw pattern is never the heading');
       expect(find.text('Explain a reason or circumstance'), findsOneWidget,
           reason: 'what the pattern is for');
       expect(find.text('ふつうForm + んです'), findsOneWidget,

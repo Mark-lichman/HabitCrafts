@@ -137,6 +137,7 @@ import 'package:go_router/go_router.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/pronunciation_service.dart';
 import 'attempt.dart';
 import 'discuss_list_widget.dart' show DiscussToggle;
@@ -799,7 +800,7 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   /// Lists [item] on the end card once, by id.
   void _noteMastered(ItemDef item) {
-    if (_masteredIds.add(item.id)) _masteredToday.add(item.title);
+    if (_masteredIds.add(item.id)) _masteredToday.add(itemHeading(item));
   }
 
   /// Shows the entry at [_index], the soft stop, or the end.

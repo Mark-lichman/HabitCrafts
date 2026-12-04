@@ -939,5 +939,21 @@ void main() {
         }
       }
     });
+
+    test(
+        'an item heading renames the terms of a grammar point only: every '
+        'other kind keeps its own title', () {
+      ItemDef titled(ItemKind kind) => ItemDef(
+          id: 'x.${kind.name}',
+          kind: kind,
+          title: 'てForm＋います',
+          prereqLevel: 0,
+          probes: const []);
+      for (final kind in ItemKind.values) {
+        expect(itemHeading(titled(kind)),
+            kind == ItemKind.grammar ? 'te form (て)＋います' : 'てForm＋います',
+            reason: kind.name);
+      }
+    });
   });
 }

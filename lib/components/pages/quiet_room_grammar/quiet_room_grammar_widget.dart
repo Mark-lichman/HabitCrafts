@@ -107,6 +107,12 @@ String plainGrammarHeading(String pattern) => pattern
     .replaceAllMapped(_formTerm, (m) => kGrammarFormNames[m[0]]!)
     .replaceAllMapped(_keiTerm, (m) => kGrammarKeiNames[m[1]]!);
 
+/// The heading a screen shows for [item]: a grammar point through [plainGrammarHeading], any
+/// other kind by its own title. Every screen that names an item reads this mapping. Pure.
+String itemHeading(ItemDef item) => item.kind == ItemKind.grammar
+    ? plainGrammarHeading(item.title)
+    : item.title;
+
 /// What the learner did on one practice item, for the attempt writer to grade.
 ///
 /// The item is [index] in the practice list of the point [pointId]. [picked] is the

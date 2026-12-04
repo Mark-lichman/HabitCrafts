@@ -339,6 +339,36 @@ void main() {
     }
 
     testWidgets(
+        'a marked grammar point is listed by its plain English name, and a word '
+        'by its own title (plan 2026-11-30, Task 13)', (tester) async {
+      final store = JpStoreMemory();
+      await store.setDiscuss('mari.L26.1', atUtc: at(today - 1));
+      await store.setDiscuss(words[3].id, atUtc: at(today));
+      await pumpStudyScreen(
+          tester,
+          MaterialApp(
+              home: DiscussListWidget(
+                  store: store,
+                  catalog: catalog,
+                  clock: FixedClock(at(today)))));
+      await settle(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('discuss-row-mari.L26.1')),
+              matching: find.text('plain form (ふつう)＋んです（explanation）')),
+          findsOneWidget);
+      expect(find.textContaining('ふつうForm'), findsNothing,
+          reason: 'no row shows the raw term');
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey('discuss-row-${words[3].id}')),
+              matching: find.text(words[3].title)),
+          findsOneWidget,
+          reason: 'a word keeps its own title');
+    });
+
+    testWidgets(
         'the quiet link counts the marks and opens the list; a row opens its '
         'item and Discussed clears it', (tester) async {
       final store = await seeded();

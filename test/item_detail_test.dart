@@ -794,6 +794,20 @@ void main() {
     });
 
     testWidgets(
+        'a grammar point is headed by its plain English name, and a word by '
+        'its own title (plan 2026-11-30, Task 13)', (tester) async {
+      await pumpItem(tester, JpStoreMemory(), catalog.byId('mari.L26.1')!);
+      expect(shows('plain form (ふつう)＋んです（explanation）'), isTrue);
+      expect(showsPart('ふつうForm'), isFalse,
+          reason: 'the raw term is never the heading');
+
+      final word = catalog.byId('L02_00')!;
+      expect(word.kind, ItemKind.word);
+      await pumpItem(tester, JpStoreMemory(), word);
+      expect(shows(word.title), isTrue, reason: 'a word keeps its own title');
+    });
+
+    testWidgets(
         "a word's practice listens show under their own heading, never Say it "
         '(plan 2026-11-06, ASK-4)', (tester) async {
       final store = JpStoreMemory();

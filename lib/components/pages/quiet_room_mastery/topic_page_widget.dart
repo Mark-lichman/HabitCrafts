@@ -32,6 +32,7 @@ import 'package:go_router/go_router.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'item_catalog.dart';
 import 'item_detail_widget.dart';
 import 'jp_store.dart';
@@ -524,7 +525,7 @@ class _TopicPageWidgetState extends State<TopicPageWidget> {
       for (final id in topic.itemIds)
         () => TopicListRow(
               key: ValueKey('item-$id'),
-              title: catalog.byId(id)!.title,
+              title: itemHeading(catalog.byId(id)!),
               line: nextReviewLine(
                   index.nextDue(id), index.today, index.stateOf(id)),
               pill: ProbeStatePill(

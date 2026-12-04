@@ -29,6 +29,7 @@ import 'package:intl/intl.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'attempt.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -549,7 +550,7 @@ class _MasteryDebugWidgetState extends State<MasteryDebugWidget> {
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-              child: Text(row.item.title,
+              child: Text(itemHeading(row.item),
                   style: qrText(t, size: 13, color: t.inkStrong))),
           // Flexible: the ticks of four formats can be wider than half a narrow row.
           if (detail.isNotEmpty)

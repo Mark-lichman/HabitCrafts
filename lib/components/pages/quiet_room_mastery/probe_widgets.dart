@@ -99,6 +99,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/listening_bars.dart';
 import '../quiet_room_practice/pronunciation_service.dart';
 import '../quiet_room_practice/speech_service.dart'
@@ -1779,7 +1780,7 @@ TeachContent teachContentOf(ItemDef item, Map<String, dynamic> grammar) {
       final ex = _mapsOf(point?['examples']).firstOrNull;
       final jp = _textOf(ex?['jp']) ?? _textOf(point?['example']);
       return TeachContent(
-        title: item.title,
+        title: itemHeading(item),
         audio: jp ?? item.title,
         meaning: _textOf(point?['goal']),
         exampleJp: jp,

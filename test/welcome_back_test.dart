@@ -265,4 +265,20 @@ void main() {
     expect(after.attempts.length, log.attempts.length);
     expect(after.seeds.length, log.seeds.length);
   });
+
+  test(
+      'a Shaky grammar point is named in plain English, and a particle by its own '
+      'title (plan 2026-11-30, Task 13)', () async {
+    final store = await awayStore();
+    await store.putMastery(
+        const MasteryState(itemId: 'mari.L26.1', status: MasteryStatus.shaky));
+    final launch = await onLaunch(at(back), store, catalog);
+
+    final s = await welcomeBackSummary(launch, store, catalog);
+    expect(s.shaky, hasLength(2));
+    expect(s.shaky, contains('plain form (ふつう)＋んです（explanation）'));
+    expect(s.shaky.where((t) => t.contains('ふつうForm')), isEmpty,
+        reason: 'the raw term is never a badge');
+    expect(s.shaky, contains(shakyItem.title));
+  });
 }

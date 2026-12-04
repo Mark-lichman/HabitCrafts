@@ -1896,6 +1896,11 @@ void main() {
           itemId: words[31].id,
           status: MasteryStatus.mastered,
           masteredOn: today - 1));
+      // A grammar point mastered today is listed by its plain English name.
+      await store.putMastery(const MasteryState(
+          itemId: 'mari.L26.1',
+          status: MasteryStatus.mastered,
+          masteredOn: today));
       final h =
           await pumpSession(tester, planOf(entries), store: store, position: 9);
       expect(h.onScreen, entries[9].itemId);
@@ -1905,6 +1910,9 @@ void main() {
       expect(h.shows('Mastered today'), isTrue);
       expect(h.shows(words[30].title), isTrue);
       expect(h.shows(words[31].title), isFalse);
+      expect(h.shows('plain form (ふつう)＋んです（explanation）'), isTrue);
+      expect(find.textContaining('ふつうForm'), findsNothing,
+          reason: 'the raw term is never on the end card');
     });
 
     testWidgets('a stretch already in the stored plan is not offered again',
