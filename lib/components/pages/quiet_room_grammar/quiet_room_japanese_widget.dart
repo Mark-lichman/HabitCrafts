@@ -316,9 +316,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    // Behind a pushed screen the home waits: `_open`, `_openDiscuss`, `_openRecord` and
-    // `_startSession` resolve the launch again when that screen returns, after the
-    // session's answers are in.
+    // Behind a pushed screen the home waits: `_open`, `_openDiscuss` and `_openRecord` read
+    // Today again, and `_startSession` resolves the launch again, when that screen returns,
+    // after its answers are in.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     _relaunchIfNewDay();
   }
@@ -429,11 +429,13 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     super.dispose();
   }
 
+  /// Opens a quiet link's screen (a drill or Sign in), then reads Today again: the day may
+  /// have moved while that screen was up, and a drill writes attempts the moved line counts.
   Future<void> _open(String route,
       [Map<String, dynamic> params = const {}]) async {
     await context.pushNamed(route, queryParameters: params);
     if (!mounted) return;
-    _relaunchIfNewDay(); // the day may have moved while that screen was up
+    _refreshToday();
   }
 
   /// Opens the Discuss with Mari list, then reads Today again, so the link's count shows
@@ -446,8 +448,6 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
 
   /// Opens the study record page, then reads Today again: its item pages set and clear
   /// Discuss marks, and its Import replaces them, so the link's count would lag otherwise.
-  /// Not through `_open`: `_refreshToday` already resolves a moved day, and a second
-  /// resolution behind it would run `onLaunch` twice for the new day.
   Future<void> _openRecord() async {
     await context.pushNamed(MasteryDebugWidget.routeName);
     if (!mounted) return;
