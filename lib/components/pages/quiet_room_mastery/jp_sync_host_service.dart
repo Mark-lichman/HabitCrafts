@@ -514,7 +514,9 @@ class JpSyncHost with WidgetsBindingObserver {
   /// events and the derived states go, and the sync cursor with them. The day plans go too
   /// (operator ruling b, Checkpoint 2026-11-21), so the new account receives no old plan. The
   /// replay flag is cleared, so the next sync pulls the whole record and replays only what it
-  /// pulls. The first pull is marked pending ([kSyncFirstPullPendingMetaKey]), so the backfill
+  /// pulls. The switch time is kept ([kSyncSwitchedAtMetaKey]), so the backfill ignores the
+  /// studied toggles this device makes from then on. The first pull is marked pending
+  /// ([kSyncFirstPullPendingMetaKey]), so the backfill
   /// (`backfillStudied`, studied.dart) waits until the new account's record has landed. The
   /// studied flag is cleared after that mark: the import drops the old record's studied
   /// events, and a new record from an older build (seeds, no studied event) needs the
@@ -524,6 +526,8 @@ class JpSyncHost with WidgetsBindingObserver {
   Future<void> _empty(JpStore store) async {
     await store.importLog(const StudyLog(), await _loadLookup(), scheduler);
     await store.clearDays();
+    await store.putMeta(
+        kSyncSwitchedAtMetaKey, store.clock().toUtc().toIso8601String());
     await store.putMeta(kSyncFirstPullPendingMetaKey, '1');
     await store.putMeta(kStudiedFlag, '');
     await store.putMeta(kSyncReplayPendingMetaKey, '0');
