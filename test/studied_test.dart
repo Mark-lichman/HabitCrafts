@@ -23,8 +23,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/lesson_page_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
-    show MasteryStatus;
+    show MasteryState, MasteryStatus;
 import 'package:habit_craft/components/pages/quiet_room_mastery/studied_toggle.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart'
+    show debugCrashRecorderOverride;
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests, pumpStudyScreen;
@@ -153,6 +155,36 @@ class HeldGoals extends GoalSource {
   final Completer<GoalSnapshot> held;
   @override
   Future<GoalSnapshot> load() => held.future;
+}
+
+/// A store whose mastery read fails, so a studied change fails after its write.
+class MasteryReadFails extends JpStoreMemory {
+  @override
+  Future<Map<String, MasteryState>> allMastery() async =>
+      throw StateError('no mastery');
+}
+
+/// A store whose studied reads fail once [writes] studied events are stored, so the read after
+/// a change's write fails and the read before it does not.
+class StudiedReadFailsAfterWrite extends JpStoreMemory {
+  StudiedReadFailsAfterWrite(this.writes);
+  final int writes;
+  @override
+  Future<List<JpEvent>> eventsOfKind(JpEventKind kind) async {
+    final events = await super.eventsOfKind(kind);
+    if (kind == JpEventKind.studied && events.length >= writes) {
+      throw StateError('no studied read');
+    }
+    return events;
+  }
+}
+
+/// A store whose event write fails, so a studied change stores nothing.
+class StudiedWriteFails extends JpStoreMemory {
+  @override
+  Future<JpEvent> appendLocalEvent(JpEventKind kind, Map<String, dynamic> body,
+          {DateTime? atUtc}) async =>
+      throw StateError('no write');
 }
 
 /// Lets the store and asset futures land, pumping between real event-loop turns.
@@ -514,6 +546,58 @@ void main() {
       expect(studiedMoveNotice(off), 'Nothing moves from practice to new.');
       expect((await studiedLessons(store)).grammarLessons, isEmpty);
     });
+
+    group('a read after the write that fails', () {
+      final reasons = <String>[];
+      setUp(() {
+        reasons.clear();
+        debugCrashRecorderOverride =
+            (error, stack, {required reason, required fatal}) async {
+          reasons.add(reason);
+        };
+      });
+      tearDown(() => debugCrashRecorderOverride = null);
+      const reason = 'while reading what a saved studied change moved';
+
+      test('mastery: reports it and reads as saved, with an empty move',
+          () async {
+        final store = MasteryReadFails();
+        await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
+        final m =
+            await changeStudied(store, shipped, StudiedKind.words, 2, true);
+        expect(m.isEmpty, isTrue);
+        expect(m.toPractice, isTrue);
+        expect(reasons, [reason]);
+        expect(await store.eventsOfKind(JpEventKind.studied), hasLength(2));
+      });
+
+      test('the studied set, each way: the direction follows the switch',
+          () async {
+        final on = StudiedReadFailsAfterWrite(2);
+        await setStudied(on, StudiedKind.words, 3, true, atUtc: t0);
+        final m = await changeStudied(on, shipped, StudiedKind.words, 2, true);
+        expect(m.isEmpty, isTrue);
+        expect(m.toPractice, isTrue);
+
+        final off = StudiedReadFailsAfterWrite(3);
+        await setStudied(off, StudiedKind.words, 2, true, atUtc: t0);
+        await setStudied(off, StudiedKind.words, 3, true, atUtc: t0);
+        final n =
+            await changeStudied(off, shipped, StudiedKind.words, 2, false);
+        expect(n.isEmpty, isTrue);
+        expect(n.toPractice, isFalse);
+        expect(reasons, [reason, reason]);
+      });
+
+      test('a write that fails still throws, so the switch reads not saved',
+          () async {
+        final store = StudiedWriteFails();
+        await expectLater(
+            changeStudied(store, shipped, StudiedKind.words, 2, true),
+            throwsStateError);
+        expect(reasons, isEmpty);
+      });
+    });
   });
 
   group('the Studied toggle (widget)', () {
@@ -590,6 +674,36 @@ void main() {
           find.text('3 goal words and ${moving.length - 3} other words move '
               'from new to practice.'),
           findsOneWidget);
+    });
+
+    testWidgets(
+        'a stored change whose later read fails reads as saved and calls '
+        'onChanged', (tester) async {
+      debugCrashRecorderOverride =
+          (error, stack, {required reason, required fatal}) async {};
+      addTearDown(() => debugCrashRecorderOverride = null);
+      final store = MasteryReadFails();
+      final changed = <bool>[];
+      await tester.runAsync(
+          () => setStudied(store, StudiedKind.words, 3, true, atUtc: t0));
+      await pumpStudyScreen(
+          tester,
+          Scaffold(
+            body: StudiedLessonToggle(
+                kind: StudiedKind.words,
+                lesson: 2,
+                store: store,
+                catalog: shipped,
+                onChanged: changed.add),
+          ));
+      await settle(tester);
+      final key = studiedSwitchKey(StudiedKind.words, 2);
+      await tester.tap(find.byKey(key));
+      await settle(tester);
+      expect(tester.widget<Switch>(find.byKey(key)).value, isTrue);
+      expect(find.text(kStudiedNotSaved), findsNothing);
+      expect(find.text('Nothing moves from new to practice.'), findsOneWidget);
+      expect(changed, [true]);
     });
 
     testWidgets(
