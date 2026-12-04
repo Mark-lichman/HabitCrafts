@@ -518,6 +518,7 @@ void main() {
       final again =
           await changeStudied(store, shipped, StudiedKind.words, 2, true);
       expect(again.isEmpty, isTrue);
+      expect(again.known, isTrue);
       expect(await store.eventsOfKind(JpEventKind.studied), hasLength(2));
     });
 
@@ -539,10 +540,12 @@ void main() {
       final on =
           await changeStudied(store, shipped, StudiedKind.grammar, 999, true);
       expect(on.isEmpty, isTrue);
+      expect(on.known, isTrue);
       expect(studiedMoveNotice(on), 'Nothing moves from new to practice.');
       final off =
           await changeStudied(store, shipped, StudiedKind.grammar, 999, false);
       expect(off.isEmpty, isTrue);
+      expect(off.known, isTrue);
       expect(studiedMoveNotice(off), 'Nothing moves from practice to new.');
       expect((await studiedLessons(store)).grammarLessons, isEmpty);
     });
@@ -559,14 +562,18 @@ void main() {
       tearDown(() => debugCrashRecorderOverride = null);
       const reason = 'while reading what a saved studied change moved';
 
-      test('mastery: reports it and reads as saved, with an empty move',
+      const unknownNotice = 'Saved. Open the lesson to see what moved.';
+
+      test('mastery: reports it and reads as saved, with an unknown move',
           () async {
         final store = MasteryReadFails();
         await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
         final m =
             await changeStudied(store, shipped, StudiedKind.words, 2, true);
         expect(m.isEmpty, isTrue);
+        expect(m.known, isFalse);
         expect(m.toPractice, isTrue);
+        expect(studiedMoveNotice(m), unknownNotice);
         expect(reasons, [reason]);
         expect(await store.eventsOfKind(JpEventKind.studied), hasLength(2));
       });
@@ -577,7 +584,9 @@ void main() {
         await setStudied(on, StudiedKind.words, 3, true, atUtc: t0);
         final m = await changeStudied(on, shipped, StudiedKind.words, 2, true);
         expect(m.isEmpty, isTrue);
+        expect(m.known, isFalse);
         expect(m.toPractice, isTrue);
+        expect(studiedMoveNotice(m), unknownNotice);
 
         final off = StudiedReadFailsAfterWrite(3);
         await setStudied(off, StudiedKind.words, 2, true, atUtc: t0);
@@ -585,7 +594,9 @@ void main() {
         final n =
             await changeStudied(off, shipped, StudiedKind.words, 2, false);
         expect(n.isEmpty, isTrue);
+        expect(n.known, isFalse);
         expect(n.toPractice, isFalse);
+        expect(studiedMoveNotice(n), unknownNotice);
         expect(reasons, [reason, reason]);
       });
 
@@ -702,7 +713,10 @@ void main() {
       await settle(tester);
       expect(tester.widget<Switch>(find.byKey(key)).value, isTrue);
       expect(find.text(kStudiedNotSaved), findsNothing);
-      expect(find.text('Nothing moves from new to practice.'), findsOneWidget);
+      // The move is unknown, so the notice claims no count, not "Nothing moves".
+      expect(find.text('Saved. Open the lesson to see what moved.'),
+          findsOneWidget);
+      expect(find.textContaining('Nothing moves'), findsNothing);
       expect(changed, [true]);
     });
 
