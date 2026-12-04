@@ -36,6 +36,10 @@ const String kStudiedLabel = 'Studied';
 /// The notice after a change that did not save.
 const String kStudiedNotSaved = 'That change was not saved.';
 
+/// The notice after a change that saved, when the read of what it moved failed.
+const String kStudiedSavedMoveUnknown =
+    'Saved. Open the lesson to see what moved.';
+
 /// The key of the switch of [lesson] of [kind]: `studied-words-12`, `studied-grammar-26`.
 ValueKey<String> studiedSwitchKey(StudiedKind kind, int lesson) =>
     ValueKey('studied-${kind.wire}-$lesson');
@@ -46,10 +50,15 @@ class StudiedMove {
     required this.toPractice,
     this.goalItems = const [],
     this.otherItems = const [],
+    this.known = true,
   });
 
   /// True: from new to practice (marked studied). False: from practice to new.
   final bool toPractice;
+
+  /// False when the change saved but the read of what it moved failed: the move is unknown, so
+  /// [goalItems] and [otherItems] are empty without meaning that nothing moved.
+  final bool known;
 
   /// The moved items an open small goal uses, in catalog order.
   final List<ItemDef> goalItems;
@@ -106,8 +115,10 @@ String _noun(List<ItemDef> items) {
 
 /// The notice a toggle shows: "3 goal words move from new to practice.", "3 goal words and
 /// 9 other words move from new to practice.", "12 words move from practice to new.", or
-/// "Nothing moves from new to practice." when nothing moved. Pure.
+/// "Nothing moves from new to practice." when nothing moved, or [kStudiedSavedMoveUnknown] when
+/// the move is unknown ([StudiedMove.known]). Pure.
 String studiedMoveNotice(StudiedMove m) {
+  if (!m.known) return kStudiedSavedMoveUnknown;
   final way = m.toPractice ? 'from new to practice' : 'from practice to new';
   final goal = m.goalItems, other = m.otherItems;
   if (goal.isEmpty && other.isEmpty) return 'Nothing moves $way.';
@@ -134,7 +145,8 @@ Future<Set<String>> _goalIds(GoalSource goals) async {
 /// Marks [lesson] of [kind] studied ([on]) or not in [store], and returns what moved. A lesson
 /// already in that state writes no event and moves nothing. An empty move takes its direction
 /// from [on], so an off-switch never reads "from new to practice". A read after the write that
-/// fails is reported and returns an empty move: the event is stored, so the change reads as saved.
+/// fails is reported and returns an unknown move ([StudiedMove.known] false): the event is
+/// stored, so the change reads as saved, but the notice claims no count.
 Future<StudiedMove> changeStudied(
   JpStore store,
   ItemCatalog catalog,
@@ -163,7 +175,7 @@ Future<StudiedMove> changeStudied(
   } on Object catch (e, s) {
     reportCaught(e, s,
         reason: 'while reading what a saved studied change moved');
-    return StudiedMove(toPractice: on);
+    return StudiedMove(toPractice: on, known: false);
   }
 }
 
