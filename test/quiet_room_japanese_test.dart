@@ -4,12 +4,13 @@
 // resolves again when a warm app meets a new local day, the card count and its parts read from
 // a memory store, the done state ("Done. Close the app.", what the lesson moved on the goal,
 // and the Extra practice card), the mastered count, the kept rate and the study nights line
-// (no session dots, D6), the quiet links, the bottom nav of Today,
-// Lessons and Topics (a tab tap under the router is a `go` on the route the home is on, so
-// the State and a dismissed Welcome back survive it, a tap on the errorBuilder home lands on
-// `/`, and nav.dart's `/` route reads the tab like the named one), and the absence of the
-// old hub's hero, rows, number strip, search and use strip (search and By use live in
-// Topics, topics_widget_test.dart).
+// (no session dots, D6), the core skills (Task 12: Words and Grammar as Mastered and studied
+// out of everything on the sheets, Listening and Conversation at a named level),
+// the quiet links, the bottom nav of Today, Lessons and Topics (a tab tap under the router is
+// a `go` on the route the home is on, so the State and a dismissed Welcome back survive it,
+// a tap on the errorBuilder home lands on `/`, and nav.dart's `/` route reads the tab like the
+// named one), and the absence of the old hub's hero, rows, number strip, search and use strip
+// (search and By use live in Topics, topics_widget_test.dart).
 
 import 'dart:convert';
 import 'dart:io';
@@ -23,7 +24,9 @@ import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drill
 import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/core_skills.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/lessons_path_widget.dart';
@@ -34,6 +37,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
+    show StudiedKind, metItems, setStudied;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show kV2CanUseIt, kV2SelfCheckPrefix;
 import 'package:habit_craft/components/pages/quiet_room_mastery/topics_widget.dart';
@@ -105,6 +110,18 @@ class _DayReadFailsStore extends JpStoreMemory {
   Future<DayRecord?> day(int day) => failing
       ? Future.error(StateError('jp store: database is locked'))
       : super.day(day);
+}
+
+/// A memory store whose read of the `studied` events fails once [failing] is set, so the core
+/// skills cannot load.
+class _StudiedReadFailsStore extends JpStoreMemory {
+  bool failing = false;
+
+  @override
+  Future<List<JpEvent>> eventsOfKind(JpEventKind kind) =>
+      failing && kind == JpEventKind.studied
+          ? Future.error(StateError('jp store: database is locked'))
+          : super.eventsOfKind(kind);
 }
 
 /// Pumps the hub on [store] at [day], and lets the launch resolve. A test that moves the day
@@ -855,6 +872,106 @@ void main() {
       expect(studyNightsLine(0), 'No study nights yet');
       expect(studyNightsLine(1), '1 study night');
       expect(studyNightsLine(12), '12 study nights');
+    });
+
+    testWidgets(
+        'shows Words and Grammar as Mastered and studied out of everything on the '
+        'sheets, and Listening and Conversation at a named level (Task 12)',
+        (tester) async {
+      final store = JpStoreMemory();
+      final item = catalog.ofKind(ItemKind.word).first;
+      expect(item.formats, contains(AttemptFormat.hear));
+      final probes = item.scoredProbes.toList();
+      // Learning ends on day0 - 58, and 3 right surprise checks master the word on day0 - 39.
+      for (final d in [day0 - 60, day0 - 59, day0 - 58]) {
+        for (final p in probes) {
+          await record(store, answer(item, d, Grade.clear, probe: p));
+        }
+      }
+      for (final d in [day0 - 56, day0 - 51, day0 - 39]) {
+        await record(store, answer(item, d, Grade.clear, probe: probes.first));
+      }
+      expect((await store.mastery(item.id))!.status, MasteryStatus.mastered);
+      await seededStore(into: store);
+      // One small goal marked done: its can-do is one Conversation point.
+      final goal = goalOver([item.id]);
+      final done = GoalSnapshot(
+          bigGoals: goal.bigGoals,
+          smallGoals: [goal.smallGoals.single.copyWith(doneDay: day0 - 1)]);
+      await pumpHub(tester, store, goals: _FixedGoals(done));
+
+      // Counted here from the catalog and the default studied set, not through core_skills.
+      final wordSheet = [
+        for (final i in catalog.items)
+          if (i.kind == ItemKind.word && i.lesson != null) i
+      ];
+      final grammarSheet = [
+        for (final i in catalog.items)
+          if ((i.kind == ItemKind.grammar || i.kind == ItemKind.particle) &&
+              i.lesson != null)
+            i
+      ];
+      final met = metItems(catalog.items, SeedLessons.standard());
+      final wordsStudied = wordSheet.where((i) => met.contains(i.id)).length;
+      final grammarStudied =
+          grammarSheet.where((i) => met.contains(i.id)).length;
+      expect(wordsStudied, greaterThan(0));
+      expect(wordsStudied, lessThan(wordSheet.length));
+
+      String text(String key) =>
+          tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+      expect(
+          text('core-words'),
+          'Words: 1 Mastered. Studied: $wordsStudied of the '
+          '${wordSheet.length} words on your sheets.');
+      expect(
+          text('core-grammar'),
+          'Grammar: 0 Mastered. Studied: $grammarStudied of the '
+          '${grammarSheet.length} patterns on your sheets.');
+      expect(text('core-listening'), 'Listening 1 / 10: a first word');
+      expect(
+          text('core-conversation'), 'Conversation 1 / 10: a first exchange');
+    });
+
+    testWidgets('studying one more word sheet raises studied and adds no point',
+        (tester) async {
+      final store = await seededStore();
+      final before = await loadCoreSkills(store, catalog);
+      final unstudied = catalog.items
+          .where((i) =>
+              i.kind == ItemKind.word &&
+              i.lesson != null &&
+              !SeedLessons.standard().wordLessons.contains(i.lesson))
+          .first
+          .lesson!;
+      await setStudied(store, StudiedKind.words, unstudied, true,
+          atUtc: at(day0).toUtc());
+      await pumpHub(tester, store);
+      final after = await loadCoreSkills(store, catalog);
+
+      expect(after.words.studied, greaterThan(before.words.studied));
+      expect(after.words.total, before.words.total);
+      expect(after.words.mastered, 0);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('core-words'))).data,
+          wordsLine(after.words));
+    });
+
+    testWidgets(
+        'a core skills read that fails is reported and Tonight still shows',
+        (tester) async {
+      final store = _StudiedReadFailsStore();
+      await seededStore(into: store);
+      // Today's plan is stored, so the launch reads no studied event: only the core skills do.
+      await onLaunch(at(day0), store, catalog);
+      store.failing = true;
+      final capture = CaughtCapture();
+      await pumpHub(tester, store);
+      capture.stop();
+
+      expect(capture.reasons,
+          contains('while loading the core skills for Tonight'));
+      expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('core-skills')), findsNothing);
     });
 
     testWidgets('a quiet link opens its screen over Today', (tester) async {

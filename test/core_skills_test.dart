@@ -1,0 +1,324 @@
+// Tests for the core skill counts (plan 2026-11-30, Task 12, End state 15; spec
+// docs/learning-and-mastery-pathways.md, "Points"): Words and Grammar show Mastered (the points)
+// and studied, out of everything on the sheets, and more sheets raise the totals. Listening and
+// Conversation run to a named level. The points come from the goal model's rules (Task 23): a
+// unit counts once, on the day it reached Mastered, and a can-do on the day its skill is done.
+//
+// The items are a small made-up course (D4): no lesson file is read.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
+    show ItemKind;
+import 'package:habit_craft/components/pages/quiet_room_mastery/core_skills.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
+    show SeedLessons;
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+
+import 'jp_screen_harness.dart' show holdHttpRequests;
+
+/// No lesson studied.
+const none = SeedLessons(wordLessons: {}, grammarLessons: {});
+
+/// A made-up word on word lesson [lesson], with a hear card when [hear] is set.
+ItemDef word(String id, int? lesson, {bool hear = true}) => ItemDef(
+      id: id,
+      kind: ItemKind.word,
+      title: id,
+      lesson: lesson,
+      prereqLevel: 1,
+      probes: [
+        ProbeDef(id: 'typed', template: 'typed', text: id, answer: id),
+        if (hear)
+          ProbeDef(
+              id: kWordHearId,
+              template: kHearTemplate,
+              text: id,
+              answer: 'gloss $id'),
+      ],
+    );
+
+/// A made-up grammar point on grammar lesson [lesson].
+ItemDef pattern(String id, int lesson) => ItemDef(
+      id: id,
+      kind: ItemKind.grammar,
+      title: id,
+      lesson: lesson,
+      prereqLevel: 2,
+      probes: [ProbeDef(id: 'fill', template: 'fill', text: id, answer: id)],
+    );
+
+/// A made-up particle a grammar lesson teaches.
+ItemDef particle(String id, int lesson) => ItemDef(
+      id: id,
+      kind: ItemKind.particle,
+      title: id,
+      lesson: lesson,
+      prereqLevel: 0,
+      probes: [ProbeDef(id: 'fill', template: 'fill', text: id, answer: id)],
+    );
+
+/// A made-up table row: on no sheet.
+ItemDef tableRow(String id) => ItemDef(
+      id: id,
+      kind: ItemKind.tableRow,
+      title: id,
+      prereqLevel: 0,
+      probes: [ProbeDef(id: 'cell', template: 'cell', text: id, answer: id)],
+    );
+
+/// A state Mastered on [day].
+MasteryState masteredOn(String id, int day) => MasteryState(
+    itemId: id,
+    status: MasteryStatus.mastered,
+    masteredOn: day,
+    leftLearningOn: day - 20,
+    checks: 3);
+
+/// A state Mastered on [day] whose checks a later miss reset: it keeps its label and its point.
+MasteryState resetAfterMastered(String id, int day) => MasteryState(
+    itemId: id,
+    status: MasteryStatus.mastered,
+    masteredOn: day,
+    leftLearningOn: day - 20,
+    checkFrom: day + 5,
+    checks: 0);
+
+MasteryState waiting(String id) => MasteryState(
+    itemId: id, status: MasteryStatus.waiting, leftLearningOn: 10, checks: 1);
+
+/// Sheets one and two: 4 words, 2 grammar points and 1 particle, and a table row.
+final sheets = [
+  word('w1', 1),
+  word('w2', 1),
+  word('w3', 2),
+  word('w4', 2, hear: false),
+  pattern('g1', 1),
+  pattern('g2', 2),
+  particle('p1', 2),
+  tableRow('t1'),
+];
+
+/// A third sheet: 2 more words and 1 more grammar point.
+final sheetThree = [word('w5', 3), word('w6', 3), pattern('g3', 3)];
+
+SmallGoal small(String id, {int? doneDay, String big = 'b'}) => SmallGoal(
+      id: id,
+      bigGoalId: big,
+      canDo: 'I can $id.',
+      itemIds: const ['w1'],
+      startDay: 10,
+      endDay: 50,
+      milestoneDay: 48,
+      keyPhrase: 'こんにちは',
+      successQuestions: const ['One?', 'Two?', 'Three?'],
+      doneDay: doneDay,
+    );
+
+BigGoal big(String id) => BigGoal(
+      id: id,
+      why: 'To talk.',
+      endState: 'A chat.',
+      startDay: 10,
+      dueDay: 100,
+      checkInWeekday: DateTime.sunday,
+      ifThen: const IfThen(cue: 'I am tired', action: 'do the lesson'),
+    );
+
+void main() {
+  setUpAll(holdHttpRequests);
+
+  group('Words and Grammar', () {
+    test('count Mastered and studied out of the items on the sheets', () {
+      final skills = coreSkillsOf(
+        items: sheets,
+        mastery: {
+          'w1': masteredOn('w1', 40),
+          'w3': waiting('w3'),
+          'g2': masteredOn('g2', 41),
+          // A table row is on no sheet: its Mastered is no word and no pattern.
+          't1': masteredOn('t1', 42),
+        },
+        studied: const SeedLessons(wordLessons: {1}, grammarLessons: {2}),
+      );
+
+      expect(skills.words.mastered, 1);
+      expect(skills.words.studied, 2);
+      expect(skills.words.total, 4);
+      expect(skills.grammar.mastered, 1);
+      expect(skills.grammar.studied, 2, reason: 'g2 and the particle p1');
+      expect(skills.grammar.total, 3);
+    });
+
+    test('a Mastered item whose checks a miss reset keeps its point', () {
+      final skills = coreSkillsOf(
+        items: sheets,
+        mastery: {'w1': resetAfterMastered('w1', 40)},
+        studied: none,
+      );
+      expect(skills.words.mastered, 1);
+    });
+
+    test('waiting and learning items earn no point', () {
+      final skills = coreSkillsOf(
+        items: sheets,
+        mastery: {
+          'w1': waiting('w1'),
+          'w2':
+              const MasteryState(itemId: 'w2', status: MasteryStatus.learning),
+        },
+        studied: none,
+      );
+      expect(skills.words.mastered, 0);
+    });
+
+    test('studying a lesson adds to studied and never adds a point', () {
+      final before =
+          coreSkillsOf(items: sheets, mastery: const {}, studied: none);
+      final after = coreSkillsOf(
+          items: sheets,
+          mastery: const {},
+          studied: const SeedLessons(wordLessons: {1, 2}, grammarLessons: {1}));
+
+      expect(before.words.studied, 0);
+      expect(after.words.studied, 4);
+      expect(after.grammar.studied, 1);
+      expect(after.words.mastered, 0);
+      expect(after.grammar.mastered, 0);
+    });
+
+    test('more sheets raise the totals', () {
+      final two = coreSkillsOf(items: sheets, mastery: const {}, studied: none);
+      final three = coreSkillsOf(
+          items: [...sheets, ...sheetThree], mastery: const {}, studied: none);
+
+      expect(two.words.total, 4);
+      expect(three.words.total, 6);
+      expect(two.grammar.total, 3);
+      expect(three.grammar.total, 4);
+    });
+
+    test('the lines read as the spec example', () {
+      expect(wordsLine(const SheetCount(mastered: 4, studied: 547, total: 632)),
+          'Words: 4 Mastered. Studied: 547 of the 632 words on your sheets.');
+      expect(grammarLine(const SheetCount(mastered: 1, studied: 30, total: 80)),
+          'Grammar: 1 Mastered. Studied: 30 of the 80 patterns on your sheets.');
+    });
+  });
+
+  group('points', () {
+    test('each Mastered item is one point, on the day it reached Mastered', () {
+      final points = masteredPoints({
+        'w1': masteredOn('w1', 40),
+        'w2': resetAfterMastered('w2', 33),
+        'w3': waiting('w3'),
+      });
+      expect(points.toSet(), {
+        const Point(unit: 'w1', day: 40, kind: PointKind.item),
+        const Point(unit: 'w2', day: 33, kind: PointKind.item),
+      });
+    });
+  });
+
+  group('Listening and Conversation', () {
+    test('run to a named level out of 10', () {
+      expect(kLevelTop, 10);
+      expect(kListeningLevels, hasLength(kLevelTop));
+      expect(kConversationLevels, hasLength(kLevelTop));
+      // The spec's own example names level 6 of Listening.
+      expect(kListeningLevels[5].name, 'slow, clear talk');
+    });
+
+    test('Listening counts Mastered items that have a hear card', () {
+      final skills = coreSkillsOf(
+        items: sheets,
+        mastery: {
+          'w1': masteredOn('w1', 40),
+          // w4 has no hear card: its Mastered proves no listening.
+          'w4': masteredOn('w4', 40),
+          'g1': masteredOn('g1', 40),
+        },
+        studied: none,
+      );
+      expect(skills.listening.units, 1);
+      expect(skills.listening.level, 1);
+    });
+
+    test('a level is the highest whose threshold the units reach', () {
+      expect(levelOf(0, kListeningLevels).level, 0);
+      expect(levelOf(0, kListeningLevels).name, kNotStarted);
+      for (var i = 0; i < kLevelTop; i++) {
+        final at = kListeningLevels[i].units;
+        expect(levelOf(at, kListeningLevels).level, i + 1);
+        expect(levelOf(at, kListeningLevels).name, kListeningLevels[i].name);
+        if (at > 1) expect(levelOf(at - 1, kListeningLevels).level, i);
+      }
+      expect(levelOf(1 << 20, kListeningLevels).level, kLevelTop);
+    });
+
+    test('the thresholds rise level by level', () {
+      for (final ladder in [kListeningLevels, kConversationLevels]) {
+        for (var i = 1; i < ladder.length; i++) {
+          expect(ladder[i].units, greaterThan(ladder[i - 1].units));
+        }
+        expect(ladder.first.units, 1);
+      }
+    });
+
+    test('Conversation counts each done can-do once, never one not done', () {
+      final goals = GoalSnapshot(bigGoals: [
+        big('b'),
+        big('c'),
+      ], smallGoals: [
+        small('greet', doneDay: 30),
+        small('order', doneDay: 31),
+        small('ask'),
+        small('chat', doneDay: 32, big: 'c'),
+      ]);
+      final skills = coreSkillsOf(
+          items: sheets, mastery: const {}, studied: none, goals: goals);
+      expect(skills.conversation.units, 3);
+      expect(skills.conversation.level, 2);
+    });
+
+    test('the level line names the level', () {
+      expect(
+          levelLine('Listening',
+              const SkillLevel(units: 210, level: 6, name: 'slow, clear talk')),
+          'Listening 6 / 10: slow, clear talk');
+      expect(
+          levelLine('Conversation',
+              const SkillLevel(units: 0, level: 0, name: kNotStarted)),
+          'Conversation 0 / 10: $kNotStarted');
+    });
+  });
+
+  group('the panel', () {
+    testWidgets('shows the four core skill lines', (tester) async {
+      const skills = CoreSkills(
+        words: SheetCount(mastered: 4, studied: 547, total: 632),
+        grammar: SheetCount(mastered: 1, studied: 30, total: 80),
+        listening: SkillLevel(units: 210, level: 6, name: 'slow, clear talk'),
+        conversation: SkillLevel(units: 0, level: 0, name: kNotStarted),
+      );
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: CoreSkillsPanel(skills: skills)),
+      ));
+
+      expect(
+          find.text(
+              'Words: 4 Mastered. Studied: 547 of the 632 words on your sheets.'),
+          findsOneWidget);
+      expect(
+          find.text(
+              'Grammar: 1 Mastered. Studied: 30 of the 80 patterns on your sheets.'),
+          findsOneWidget);
+      expect(find.text('Listening 6 / 10: slow, clear talk'), findsOneWidget);
+      expect(find.text('Conversation 0 / 10: $kNotStarted'), findsOneWidget);
+    });
+  });
+}

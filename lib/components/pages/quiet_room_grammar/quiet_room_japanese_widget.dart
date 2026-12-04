@@ -16,6 +16,9 @@
 //   * the mastered count, the kept rate over the last [kKeptRateDays] days, and the habit line:
 //     the study nights, counted from finished lessons. No session dots (D6): they worked like
 //     a streak;
+//   * the core skills (core_skills.dart, plan 2026-11-30, Task 12): Words and Grammar as
+//     Mastered and studied out of everything on the sheets, and Listening and Conversation at
+//     a named level;
 //   * quiet links: the conjugation, verb pair and number drills, the Discuss with Mari list
 //     (discuss_list_widget.dart, plan 2026-11-06, Task 4, PIN-6) with its count, the
 //     study record page, and Sign in to sync (the only way into sign-in from this
@@ -46,6 +49,7 @@ import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/quiet_room_mastery/attempt.dart';
+import '/components/pages/quiet_room_mastery/core_skills.dart';
 import '/components/pages/quiet_room_mastery/discuss_list_widget.dart';
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
@@ -420,6 +424,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   Launch? _launch;
   Object? _launchError;
   HomeRecord? _record;
+
+  /// The core skills, or null when they failed to load (the failure is reported).
+  CoreSkills? _skills;
   GoalSnapshot _goals = GoalSnapshot.empty;
   late HomeTab _tab = widget.tab;
 
@@ -487,10 +494,12 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           LaunchSettings(goals: _Loaded(goals)));
       final record =
           await loadHomeRecord(store, catalog.byId, launch.day, goals: goals);
+      final skills = await _loadSkills(store, catalog, goals);
       if (mounted && run == _launchRun) {
         setState(() {
           _launch = launch;
           _record = record;
+          _skills = skills;
           _goals = goals;
           _extraEmpty = false;
           _launchError = null;
@@ -511,6 +520,18 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     } on Object catch (e, s) {
       reportCaught(e, s, reason: 'while loading the goals for Tonight');
       return GoalSnapshot.empty;
+    }
+  }
+
+  /// The core skills, or null when they fail to load. The failure is reported (S4), and
+  /// Tonight still shows the lesson.
+  Future<CoreSkills?> _loadSkills(
+      JpStore store, ItemCatalog catalog, GoalSnapshot goals) async {
+    try {
+      return await loadCoreSkills(store, catalog, goals: goals);
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the core skills for Tonight');
+      return null;
     }
   }
 
@@ -702,6 +723,10 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           ],
           const SizedBox(height: 18),
           if (_record != null) ..._recordLines(t, _record!),
+          if (_skills != null) ...[
+            const SizedBox(height: 14),
+            CoreSkillsPanel(skills: _skills!),
+          ],
           const SizedBox(height: 18),
           _quietLinks(t),
         ],
