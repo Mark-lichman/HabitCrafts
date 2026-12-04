@@ -19,8 +19,8 @@
 // | unscored | nothing heard, an error, a cancel, before any reveal           | none        |
 // | self     | the learner overrides a machine check (Got it on unverified)   | Hard        |
 //
-// 🚨 A HINTED ANSWER EARNS ZERO MASTERY CREDIT (PIN-3). Only `clear` counts toward the four
-// clears; see [earnsMasteryCredit] and mastery_rule.dart.
+// 🚨 A HINTED ANSWER EARNS ZERO MASTERY CREDIT (PIN-3). Only `clear` earns Learning or Mastery
+// credit; see [earnsMasteryCredit], the per-format credit below and mastery_rule.dart.
 //
 // Unknown values (plan 2026-11-30, Task 1, D3): a grade, source or template a later build
 // writes reads as an `unknown` member ([Grade.unknown], [Source.unknown],
@@ -242,7 +242,7 @@ int? fsrsRatingFor(Grade grade) {
   }
 }
 
-/// Whether a grade can count toward the four clears. Hinted, self and unknown never do (PIN-3).
+/// Whether a grade can earn Learning or Mastery credit. Hinted, self and unknown never do (PIN-3).
 bool earnsMasteryCredit(Grade grade) => grade == Grade.clear;
 
 /// Grades one answer (D17, D22, PIN-3, PIN-13).
