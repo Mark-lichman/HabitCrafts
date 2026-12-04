@@ -119,8 +119,8 @@ shows the first emoji while the stored value is whatever was last selected (#20)
 
 **Assertions:**
 1. `habits.is_finished` becomes true and `finished` is timestamped.
-2. The habit leaves the active list. No screen lists finished habits since the Lifestyle tab
-   left the progress page (D12).
+2. The habit leaves the active list. The progress page no longer lists finished habits
+   (D12). The profile 'Your habits' panel still lists the habit with the user's other habits.
 3. An attached reminder is deleted, and no further notifications fire for it.
 4. The habit stays finished across a restart.
 
