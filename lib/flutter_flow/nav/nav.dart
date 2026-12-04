@@ -432,10 +432,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               'existingHabit',
               ParamType.Document,
             ),
-            prefillGoal: params.getParam(
-              'prefillGoal',
-              ParamType.String,
-            ),
             prefillWhy: params.getParam(
               'prefillWhy',
               ParamType.String,
@@ -451,12 +447,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
             prefillCelebration: params.getParam(
               'prefillCelebration',
               ParamType.String,
-            ),
-            prefillGoalIcon: params.getParam(
-              'prefillGoalIcon',
-              ParamType.DocumentReference,
-              isList: false,
-              collectionNamePath: ['icons'],
             ),
           ),
         )

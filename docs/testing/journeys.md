@@ -71,20 +71,21 @@ session redirects to `/initialPage` and returns to the intended destination afte
 **Actor:** signed-in user · **Status:** UNVERIFIED
 
 **Steps:** `/homePage` → Create Habit (or `/exploreHabitsPage` → pick a suggestion) →
-`/createHabitPage` → set behaviour, why, celebration, goal, icon, category → optionally set a
+`/createHabitPage` → set behaviour, why, celebration, icon, category → optionally set a
 reminder → save.
 
 **Assertions:**
 1. Saving creates one `habits` document with `user` set to the caller's `users/{uid}` **reference**,
    not a uid string.
 2. `behavior`, `why`, `celebration`, `created_time` persist as entered.
-3. `goal`, `icon`, `category` are stored as DocumentReferences that resolve.
+3. `icon`, `category` are stored as DocumentReferences that resolve. No `goal` field is written,
+   and nothing is read from or written to the retired `goals` collection.
 4. `is_finished` is false on creation.
 5. Setting a reminder creates one `reminders` document with `hour_local` and `minute_local` — the
    fields the scheduler queries — and links it via `habits.reminder`.
 6. The new habit appears in the home list without a manual refresh.
 
-**Data:** `habits`, `goals`, `reminders`, `user_activity`
+**Data:** `habits`, `reminders`, `user_activity`
 
 ---
 
@@ -118,12 +119,13 @@ shows the first emoji while the stored value is whatever was last selected (#20)
 
 **Assertions:**
 1. `habits.is_finished` becomes true and `finished` is timestamped.
-2. The habit leaves the active list and appears under finished habits.
+2. The habit leaves the active list. No screen lists finished habits since the Lifestyle tab
+   left the progress page (D12).
 3. An attached reminder is deleted, and no further notifications fire for it.
 4. The habit stays finished across a restart.
 
 **Currently fails for any habit with a reminder.** The reminders rule in `firestore.rules` denies
-reminder deletes, and the unguarded delete at `goal_habit_list_item_model.dart:68` aborts the
+reminder deletes, and the unguarded delete at `goal_habit_list_item_model.dart:60` aborts the
 action block before `is_finished` is ever written — so the habit reappears every session (#14).
 
 **Data:** `habits`, `reminders`

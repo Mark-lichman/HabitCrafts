@@ -60,131 +60,29 @@ class _SingleUnactiveHabitListItemWidgetState
       highlightColor: Colors.transparent,
       onTap: () async {
         logFirebaseEvent('SINGLE_UNACTIVE_HABIT_LIST_ITEM_Containe');
-        if (widget!.habit!.hasGoal() && (widget!.habit?.goal?.id != '0')) {
-          logFirebaseEvent('Container_backend_call');
-          _model.goal = await GoalsRecord.getDocumentOnce(widget!.habit!.goal!);
-          if (widget!.habit!.hasCategory()) {
-            logFirebaseEvent('Container_backend_call');
-            _model.category = await CategoriesRecord.getDocumentOnce(
-                widget!.habit!.category!);
-            logFirebaseEvent('Container_navigate_to');
+        logFirebaseEvent('Container_navigate_to');
 
-            context.pushNamed(
-              CreateHabitPageWidget.routeName,
-              queryParameters: {
-                'prefillGoal': serializeParam(
-                  _model.goal?.name,
-                  ParamType.String,
-                ),
-                'prefillWhy': serializeParam(
-                  widget!.habit?.why,
-                  ParamType.String,
-                ),
-                'prefillPrompt': serializeParam(
-                  widget!.habit?.prompt,
-                  ParamType.String,
-                ),
-                'prefillBehavior': serializeParam(
-                  widget!.habit?.behavior,
-                  ParamType.String,
-                ),
-                'prefillCelebration': serializeParam(
-                  widget!.habit?.celebration,
-                  ParamType.String,
-                ),
-                'prefillGoalIcon': serializeParam(
-                  _model.category?.icon,
-                  ParamType.DocumentReference,
-                ),
-              }.withoutNulls,
-            );
-          } else {
-            logFirebaseEvent('Container_navigate_to');
-
-            context.pushNamed(
-              CreateHabitPageWidget.routeName,
-              queryParameters: {
-                'prefillGoal': serializeParam(
-                  _model.goal?.name,
-                  ParamType.String,
-                ),
-                'prefillWhy': serializeParam(
-                  widget!.habit?.why,
-                  ParamType.String,
-                ),
-                'prefillPrompt': serializeParam(
-                  widget!.habit?.prompt,
-                  ParamType.String,
-                ),
-                'prefillBehavior': serializeParam(
-                  widget!.habit?.behavior,
-                  ParamType.String,
-                ),
-                'prefillCelebration': serializeParam(
-                  widget!.habit?.celebration,
-                  ParamType.String,
-                ),
-              }.withoutNulls,
-            );
-          }
-        } else {
-          if (widget!.habit!.hasCategory()) {
-            logFirebaseEvent('Container_backend_call');
-            _model.category1 = await CategoriesRecord.getDocumentOnce(
-                widget!.habit!.category!);
-            logFirebaseEvent('Container_navigate_to');
-
-            context.pushNamed(
-              CreateHabitPageWidget.routeName,
-              queryParameters: {
-                'prefillWhy': serializeParam(
-                  widget!.habit?.why,
-                  ParamType.String,
-                ),
-                'prefillPrompt': serializeParam(
-                  widget!.habit?.prompt,
-                  ParamType.String,
-                ),
-                'prefillBehavior': serializeParam(
-                  widget!.habit?.behavior,
-                  ParamType.String,
-                ),
-                'prefillCelebration': serializeParam(
-                  widget!.habit?.celebration,
-                  ParamType.String,
-                ),
-                'prefillGoalIcon': serializeParam(
-                  _model.category1?.icon,
-                  ParamType.DocumentReference,
-                ),
-              }.withoutNulls,
-            );
-          } else {
-            logFirebaseEvent('Container_navigate_to');
-
-            context.pushNamed(
-              CreateHabitPageWidget.routeName,
-              queryParameters: {
-                'prefillWhy': serializeParam(
-                  widget!.habit?.why,
-                  ParamType.String,
-                ),
-                'prefillPrompt': serializeParam(
-                  widget!.habit?.prompt,
-                  ParamType.String,
-                ),
-                'prefillBehavior': serializeParam(
-                  widget!.habit?.behavior,
-                  ParamType.String,
-                ),
-                'prefillCelebration': serializeParam(
-                  widget!.habit?.celebration,
-                  ParamType.String,
-                ),
-              }.withoutNulls,
-            );
-          }
-        }
+        context.pushNamed(
+          CreateHabitPageWidget.routeName,
+          queryParameters: {
+            'prefillWhy': serializeParam(
+              widget!.habit?.why,
+              ParamType.String,
+            ),
+            'prefillPrompt': serializeParam(
+              widget!.habit?.prompt,
+              ParamType.String,
+            ),
+            'prefillBehavior': serializeParam(
+              widget!.habit?.behavior,
+              ParamType.String,
+            ),
+            'prefillCelebration': serializeParam(
+              widget!.habit?.celebration,
+              ParamType.String,
+            ),
+          }.withoutNulls,
+        );
 
         safeSetState(() {});
       },

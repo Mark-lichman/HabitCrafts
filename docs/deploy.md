@@ -140,6 +140,34 @@ every row — the first caller would wipe the entire `user_group_search` collect
 
 It needs deleting or securing. Not repairing.
 
+## Retiring the old `goals` collection
+
+The habit screens no longer read or write the top-level `goals` collection, and the rules
+close it to every client (plan 2026-11-30, Task 18). The Japanese goals live in
+`users/{uid}/jp_goals` and are not part of this.
+
+Do these steps in order, and only once the release without `goals` is on every device. An
+older build still reads `goals` on the home and profile screens, so the closed rules show
+it a spinner where its habits used to be.
+
+1. Deploy the rules (see **Rules** above).
+2. Export the old documents first. Admin access skips the rules:
+
+   ```sh
+   gcloud firestore export gs://tiny-habits-jf61nl.appspot.com/exports/goals-$(date +%F) \
+     --collection-ids=goals --project tiny-habits-jf61nl
+   ```
+
+3. Check that the export folder exists in Cloud Storage and is not empty.
+4. Delete the collection:
+
+   ```sh
+   firebase firestore:delete goals --recursive --project tiny-habits-jf61nl
+   ```
+
+`deleteAllUserData` still deletes a user's `goals` documents, so an account deleted before
+step 4 leaves nothing behind there.
+
 ## Rollback
 
 * **Rules:** console → Firestore → Rules → History → pick the previous version → Publish.

@@ -56,11 +56,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Retired (plan 2026-11-30, Task 18). No screen reads or writes the old
+    // habit goals. The operator exports and clears them with admin access.
     match /goals/{document} {
-      allow create: if true;
-      allow read: if signedIn();
-      allow write: if signedIn();
-      allow delete: if false;
+      allow read, write: if false;
     }
 
     match /group_member_state/{document} {

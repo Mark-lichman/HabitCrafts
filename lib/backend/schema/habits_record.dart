@@ -37,11 +37,6 @@ class HabitsRecord extends FirestoreRecord {
   DateTime? get finished => _finished;
   bool hasFinished() => _finished != null;
 
-  // "goal" field.
-  DocumentReference? _goal;
-  DocumentReference? get goal => _goal;
-  bool hasGoal() => _goal != null;
-
   // "prompt" field.
   String? _prompt;
   String get prompt => _prompt ?? '';
@@ -97,7 +92,6 @@ class HabitsRecord extends FirestoreRecord {
     _celebration = snapshotData['celebration'] as String?;
     _complete = getDataList(snapshotData['complete']);
     _finished = snapshotData['finished'] as DateTime?;
-    _goal = snapshotData['goal'] as DocumentReference?;
     _prompt = snapshotData['prompt'] as String?;
     _promptRemind = snapshotData['prompt_remind'] as bool?;
     _user = snapshotData['user'] as DocumentReference?;
@@ -147,7 +141,6 @@ Map<String, dynamic> createHabitsRecordData({
   String? behavior,
   String? celebration,
   DateTime? finished,
-  DocumentReference? goal,
   String? prompt,
   bool? promptRemind,
   DocumentReference? user,
@@ -164,7 +157,6 @@ Map<String, dynamic> createHabitsRecordData({
       'behavior': behavior,
       'celebration': celebration,
       'finished': finished,
-      'goal': goal,
       'prompt': prompt,
       'prompt_remind': promptRemind,
       'user': user,
@@ -191,7 +183,6 @@ class HabitsRecordDocumentEquality implements Equality<HabitsRecord> {
         e1?.celebration == e2?.celebration &&
         listEquality.equals(e1?.complete, e2?.complete) &&
         e1?.finished == e2?.finished &&
-        e1?.goal == e2?.goal &&
         e1?.prompt == e2?.prompt &&
         e1?.promptRemind == e2?.promptRemind &&
         e1?.user == e2?.user &&
@@ -210,7 +201,6 @@ class HabitsRecordDocumentEquality implements Equality<HabitsRecord> {
         e?.celebration,
         e?.complete,
         e?.finished,
-        e?.goal,
         e?.prompt,
         e?.promptRemind,
         e?.user,

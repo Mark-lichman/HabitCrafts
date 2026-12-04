@@ -1,3 +1,4 @@
+import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/components/habit_components/active_habit_list_item/active_habit_list_item_widget.dart';
 import '/components/habit_components/habit_preview_component/habit_preview_component_widget.dart';
@@ -12,13 +13,12 @@ import 'package:provider/provider.dart';
 import 'profile_goal_habit_list_item_model.dart';
 export 'profile_goal_habit_list_item_model.dart';
 
+/// The signed-in user's habits, in one panel that opens to a row per habit.
+///
+/// Habits used to be grouped under a `goals` document each. That record is
+/// retired, so the panel holds every habit of the user.
 class ProfileGoalHabitListItemWidget extends StatefulWidget {
-  const ProfileGoalHabitListItemWidget({
-    super.key,
-    required this.goal,
-  });
-
-  final GoalsRecord? goal;
+  const ProfileGoalHabitListItemWidget({super.key});
 
   @override
   State<ProfileGoalHabitListItemWidget> createState() =>
@@ -58,8 +58,8 @@ class _ProfileGoalHabitListItemWidgetState
     return StreamBuilder<List<HabitsRecord>>(
       stream: queryHabitsRecord(
         queryBuilder: (habitsRecord) => habitsRecord.where(
-          'goal',
-          isEqualTo: widget!.goal?.reference,
+          'user',
+          isEqualTo: currentUserReference,
         ),
       ),
       builder: (context, snapshot) {
@@ -122,10 +122,7 @@ class _ProfileGoalHabitListItemWidgetState
                               Align(
                                 alignment: AlignmentDirectional(-1.0, 0.0),
                                 child: Text(
-                                  valueOrDefault<String>(
-                                    widget!.goal?.name,
-                                    'No Goal',
-                                  ),
+                                  'Your habits',
                                   style: FlutterFlowTheme.of(context)
                                       .bodySmall
                                       .override(

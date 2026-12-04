@@ -167,14 +167,11 @@ final parametersBuilderMap =
         allParams: {
           'existingHabit': await getDocumentParameter<HabitsRecord>(
               data, 'existingHabit', HabitsRecord.fromSnapshot),
-          'prefillGoal': getParameter<String>(data, 'prefillGoal'),
           'prefillWhy': getParameter<String>(data, 'prefillWhy'),
           'prefillPrompt': getParameter<String>(data, 'prefillPrompt'),
           'prefillBehavior': getParameter<String>(data, 'prefillBehavior'),
           'prefillCelebration':
               getParameter<String>(data, 'prefillCelebration'),
-          'prefillGoalIcon':
-              getParameter<DocumentReference>(data, 'prefillGoalIcon'),
         },
       ),
 };
