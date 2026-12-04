@@ -12,7 +12,7 @@
 // section once, the soft stop at the target with Stop and Keep going, the end at the ceiling
 // with the rest left due (PIN-5), One more (10) inside the ceiling, the catch-up only when the
 // plan offers it and only on a tap (PIN-12), the stretch only under its conditions (PIN-6),
-// the 14 dots over the days whose session completed, the end card listing two mastered items
+// an end card with no session dots (D6), the end card listing two mastered items
 // that share a title (PIN-16), a resume (`position`) that carries the estimate (skips
 // included, a skipped re-ask among them), the day's counts, the mastered-today list and a
 // taken offer on instead of restarting them, and a double tap on a card's button that runs
@@ -1742,21 +1742,28 @@ void main() {
   });
 
   testWidgets(
-      'the end card draws 14 dots over the days whose session completed',
-      (tester) async {
+      'the end card draws no session dots and no day count, even over finished days '
+      '(D6, no streaks)', (tester) async {
     final store = JpStoreMemory();
     for (final d in [today - 1, today - 2, today - 5, today - 20]) {
       await store.putDay(DayRecord(day: d, plan: '{}', completed: true));
     }
-    // A day planned and not finished is no dot.
     await store
         .putDay(const DayRecord(day: today - 3, plan: '{}', position: 4));
     final h = await pumpSession(
         tester, planOf([entryOf(words[0], PlanSection.practice)]),
         store: store);
     await h.answer(Grade.clear);
-    // Today, yesterday, two and five days ago; twenty days ago is outside the 14.
-    expect(h.shows('4 of 14 days'), isTrue);
+    expect(h.shows('Done for today'), isTrue);
+    expect(find.textContaining(RegExp(r'of \d+ days')), findsNothing,
+        reason: 'no streak-like day count');
+    expect(
+        find.byWidgetPredicate((w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle),
+        findsNothing,
+        reason: 'no dots');
   });
 
   group('a resume carries the day on (PIN-5)', () {

@@ -121,8 +121,8 @@
 // one store write runs the action once: a second Catch up never ends the block unasked, and a
 // second Next at the target never skips the soft stop.
 //
-// The end card is quiet: the day's counts, the items mastered today, the 14 dots over the days
-// whose session completed (`recentDays`), and up to three offers, each only on a tap:
+// The end card is quiet: the day's counts, the items mastered today, no session dots (D6, no
+// streaks anywhere), and up to three offers, each only on a tap:
 //   * One more (10): the next ten planned entries, while the ceiling leaves room;
 //   * Catch up: 10 more: the plan's catch-up block past the ceiling, only when the plan's
 //     `catchUpOffer` holds and the session reached the ceiling or finished the plan (PIN-12);
@@ -138,7 +138,6 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_practice/pronunciation_service.dart';
-import '../quiet_room_today/streak.dart';
 import 'attempt.dart';
 import 'discuss_list_widget.dart' show DiscussToggle;
 import 'drill_recorder.dart' show DrillAnswer, kAnswerNotSaved;
@@ -154,9 +153,6 @@ import 'scheduler.dart';
 
 /// Entries one tap of "One more" adds, inside the ceiling.
 const int kOneMoreBlock = 10;
-
-/// Days of dots on the end card.
-const int kEndCardDots = 14;
 
 /// The prefix of a session id the session makes for itself. A resume counts the day's
 /// attempts under this prefix on the end card.
@@ -677,7 +673,6 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// share a title (a word listed twice, PIN-16), so the end card lists each item.
   final Set<String> _masteredIds = {};
   final List<String> _masteredToday = [];
-  List<bool> _dots = const [];
 
   @override
   void dispose() {
@@ -1032,17 +1027,10 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   Future<void> _finish(SessionEnd end) async {
     await _saveDay(_index, completed: true);
-    final today = _plan.day;
-    final done = <DateTime>[];
-    for (var d = today - kEndCardDots + 1; d <= today; d++) {
-      final record = await widget.store.day(d);
-      if (record != null && record.completed) done.add(dateOfDay(d));
-    }
     if (!mounted) return;
     setState(() {
       _end = end;
       _stopAt = null;
-      _dots = recentDays(done, today: dateOfDay(today), length: kEndCardDots);
       _phase = _Phase.end;
     });
   }
@@ -1359,7 +1347,6 @@ class _SessionWidgetState extends State<SessionWidget> {
     final clear = _counts[Grade.clear] ?? 0;
     final hinted = (_counts[Grade.hinted] ?? 0) + (_counts[Grade.self] ?? 0);
     final wrong = _counts[Grade.wrong] ?? 0;
-    final kept = _dots.where((k) => k).length;
     final left = _plan.entries.length - _index;
     return _card(t, [
       _title(
@@ -1375,26 +1362,6 @@ class _SessionWidgetState extends State<SessionWidget> {
         _line(t, 'Mastered today'),
         for (final title in _masteredToday) _line(t, title),
       ],
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: QuietRoomMetrics.space8),
-        child: Row(children: [
-          for (final k in _dots)
-            Padding(
-              padding: const EdgeInsets.only(right: 5),
-              child: Container(
-                width: k ? 9 : 5,
-                height: k ? 9 : 5,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: k ? t.sage600 : t.border,
-                ),
-              ),
-            ),
-          const SizedBox(width: 6),
-          Text('$kept of $kEndCardDots days',
-              style: qrText(t, size: 12.5, color: t.inkMuted)),
-        ]),
-      ),
       if (_oneMoreFits) _action(t, 'One more (10)', _oneMore),
       if (_catchUpOffered) _action(t, 'Catch up: 10 more', _catchUp),
       if (_stretchOffered) _action(t, '4 more new', _stretch),

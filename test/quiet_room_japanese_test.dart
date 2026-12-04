@@ -429,8 +429,68 @@ void main() {
 
       expect(find.text('Resume'), findsOneWidget);
       expect(find.text('Start'), findsNothing);
-      expect(find.text('3 of ${launch.plan!.entries.length} answered'),
+      final cards = launch.plan!.entries.length +
+          launch.plan!.entries.where((e) => e.teach).length;
+      final before = launch.plan!.entries.take(3);
+      final answered = 3 + before.where((e) => e.teach).length;
+      expect(find.text('$answered of $cards answered'), findsOneWidget);
+    });
+
+    testWidgets(
+        'the resume line counts cards like the hero line: a teach entry passed is two',
+        (tester) async {
+      final store = await seededStore();
+      final launch = await onLaunch(at(day0), store, catalog);
+      final words =
+          catalog.items.where((i) => i.kind == ItemKind.word).toList();
+      final plan = DayPlan.fromJson({
+        ...emptyPlan().toJson(),
+        'entries': [
+          entryJson(words[0].id, PlanSection.newItems, teach: true),
+          entryJson(words[1].id, PlanSection.practice),
+          entryJson(words[2].id, PlanSection.keep),
+        ],
+      });
+      await store.putDay(launch.record!
+          .copyWith(plan: jsonEncode(plan.toJson()), position: 1));
+      await pumpHub(tester, store);
+
+      final card = find.byKey(const ValueKey('today-card'));
+      expect(
+          find.descendant(
+              of: card, matching: find.text(todaySectionsLine(plan))),
           findsOneWidget);
+      expect(todaySectionsLine(plan), startsWith('4 cards: '));
+      // The teach entry passed is its teach card and its pick: 2 of the 4 cards.
+      expect(
+          tester.widget<Text>(find.byKey(const ValueKey('home-answered'))).data,
+          '2 of 4 answered');
+      expect(find.text('1 of 3 answered'), findsNothing,
+          reason: 'entries are no unit on the card');
+      expect(find.text('Resume'), findsOneWidget);
+    });
+
+    test('the resume line counts the cards before the position', () {
+      DayPlan planOf(List<Map<String, dynamic>> entries) =>
+          DayPlan.fromJson({...emptyPlan().toJson(), 'entries': entries});
+      final teachFirst = planOf([
+        entryJson('a', PlanSection.newItems, teach: true),
+        entryJson('b', PlanSection.newItems),
+        entryJson('c', PlanSection.practice),
+      ]);
+      expect(answeredLine(teachFirst, 0), '0 of 4 answered');
+      expect(answeredLine(teachFirst, 1), '2 of 4 answered');
+      expect(answeredLine(teachFirst, 3), '4 of 4 answered');
+      final teachLast = planOf([
+        entryJson('a', PlanSection.newItems),
+        entryJson('b', PlanSection.newItems, teach: true),
+        entryJson('c', PlanSection.practice),
+      ]);
+      expect(answeredLine(teachLast, 1), '1 of 4 answered');
+      expect(answeredLine(teachLast, 2), '3 of 4 answered');
+      // A position past the end reads every card, never more.
+      expect(answeredLine(teachLast, 9), '4 of 4 answered');
+      expect(answeredLine(emptyPlan(), 0), '0 of 0 answered');
     });
 
     testWidgets(

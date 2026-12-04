@@ -103,7 +103,7 @@ String _cards(int n) => n == 1 ? '1 card' : '$n cards';
 String todaySectionsLine(DayPlan plan) {
   final fresh = plan.section(PlanSection.newItems);
   final newItems = {for (final e in fresh) e.itemId}.length;
-  final newCards = fresh.length + fresh.where((e) => e.teach).length;
+  final newCards = cardsOf(fresh);
   final practice = plan.section(PlanSection.practice).length;
   final keep = plan.section(PlanSection.keep).length;
   final total = newCards + practice + keep;
@@ -117,6 +117,15 @@ String todaySectionsLine(DayPlan plan) {
     if (keep > 0) keep == 1 ? '1 surprise check' : '$keep surprise checks',
   ].join(', ')}';
 }
+
+/// The cards [entries] show: one each, and one more for an entry that opens with a teach card.
+int cardsOf(Iterable<QueueEntry> entries) =>
+    entries.length + entries.where((e) => e.teach).length;
+
+/// The resume line under the hero line, in cards like it: the cards of the entries before
+/// [position] out of the cards of the whole plan, "3 of 12 answered".
+String answeredLine(DayPlan plan, int position) =>
+    '${cardsOf(plan.entries.take(position))} of ${cardsOf(plan.entries)} answered';
 
 /// The days the kept rate looks back over, today included.
 const int kKeptRateDays = 30;
@@ -745,7 +754,8 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           if (queue.isNotEmpty) ...[
             if (position > 0) ...[
               const SizedBox(height: 4),
-              Text('$position of ${plan.entries.length} answered',
+              Text(answeredLine(plan, position),
+                  key: const ValueKey('home-answered'),
                   style: qrText(t, size: 13, color: t.inkMuted)),
             ],
             const SizedBox(height: 12),
