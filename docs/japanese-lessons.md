@@ -84,8 +84,11 @@ The Japanese home is **Today**, with **Lessons** and **Topics** as its other two
 is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and each tab has a URL.
 The Lessons and Topics screens, the lesson page, the topic page and the item page also have
 their own routes in `nav.dart`, so a deep link or a refresh lands on the same page. The
-signed-in Today screen's daily lesson card and the Library's Japanese vocabulary card open the
-Review session. The signed-in Today screen carries the same quiet links as the Japanese home
+signed-in Today screen's daily lesson card is the Japanese home's Tonight card (`TonightCard`
+in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
+session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
+practice card. `test/quiet_room_today_tonight_test.dart` holds that. The Library's Japanese
+vocabulary card opens the Review session. The signed-in Today screen carries the same quiet links as the Japanese home
 (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because `nav.dart` serves the
 Japanese home at `/` and `/homePage` only signed out. `test/quiet_room_today_links_test.dart`
 holds that.
