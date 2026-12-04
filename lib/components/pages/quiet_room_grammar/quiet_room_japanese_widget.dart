@@ -35,6 +35,8 @@
 // that screen to return, so a session under way across the 04:00 day change keeps its plan
 // and tomorrow's is built after it.
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+import '/components/pages/extraction_lab/extraction_lab_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -569,6 +571,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
                 _open(QuietRoomDrillsWidget.routeName, {'mode': 'reference'})),
         link(discussLinkLabel(_record?.discuss ?? 0), _openDiscuss),
         link('Study record', _openRecord),
+        if (kDebugMode)
+          link('Extraction lab',
+              () => context.pushNamed(ExtractionLabWidget.routeName)),
         link(
             'Sign in to sync',
             () => _open(

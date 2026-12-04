@@ -99,3 +99,6 @@ serviceAccount*.json
 
 # Web build for Firebase Hosting (flutter build web --output firebase/public)
 firebase/public/
+
+# Playwright MCP snapshots (can hold secrets)
+.playwright-mcp/

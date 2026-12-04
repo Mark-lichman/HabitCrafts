@@ -32,6 +32,7 @@ import '/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart';
 import '/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import '/components/pages/quiet_room_grammar/quiet_room_speak_widget.dart';
 import '/components/pages/quiet_room_mastery/discuss_list_widget.dart';
+import '/components/pages/extraction_lab/extraction_lab_widget.dart';
 import '/components/pages/quiet_room_mastery/item_detail_widget.dart';
 import '/components/pages/quiet_room_mastery/lesson_page_widget.dart';
 import '/components/pages/quiet_room_mastery/lessons_path_widget.dart';
@@ -284,6 +285,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: DiscussListWidget.routeName,
           path: DiscussListWidget.routePath,
           builder: (context, params) => const DiscussListWidget(),
+        ),
+        // Experiment only (exp/extraction-lab): the extraction lab, never merged.
+        FFRoute(
+          name: ExtractionLabWidget.routeName,
+          path: ExtractionLabWidget.routePath,
+          builder: (context, params) => const ExtractionLabWidget(),
         ),
         // The lesson path and the lesson page (plan 2026-11-02, Task 26). Each reads the record
         // itself, so a deep link or a refresh lands on the same list or lesson.
