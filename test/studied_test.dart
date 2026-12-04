@@ -195,10 +195,10 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// Pumps until [done] holds, or until [maxTurns] real 10 ms waits pass. A save through the
-/// app's shared store does real I/O, and a slow CI runner can need more than [settle]'s six
-/// zero-length turns. The caller still asserts after this returns, so a save that never ends
-/// still fails the test.
+/// Pumps until [done] holds, or until [maxTurns] real 10 ms waits pass. A toggle with no
+/// catalog of its own loads the item catalog from assets before it saves. That asset read is
+/// real I/O, and a slow CI runner can need more than [settle]'s zero-length turns. The caller
+/// still asserts after this returns, so a save that never ends still fails the test.
 Future<void> settleUntil(WidgetTester tester, bool Function() done,
     {int maxTurns = 300}) async {
   for (var i = 0; i < maxTurns && !done(); i++) {
@@ -899,7 +899,8 @@ void main() {
       expect(tester.widget<Switch>(find.byKey(key)).value, isFalse);
 
       await tester.tap(find.byKey(key));
-      // This screen saves through the shared store, so wait for the write to end.
+      // This screen loads the item catalog from assets before it saves, so wait until the
+      // switch reads on.
       await settleUntil(
           tester, () => tester.widget<Switch>(find.byKey(key)).value);
       await settle(tester);
