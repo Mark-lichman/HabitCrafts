@@ -50,7 +50,9 @@ class LevelStep {
   final String name;
 }
 
-/// Listening, in Mastered items that have a hear card. Level 6 is the spec's own example.
+/// Listening, in Mastered items that have a hear card. Level 6 is the spec's own example. The top
+/// step sits at or below the shipped items with a hear card (681 when tuned), so the current
+/// course can reach level 10 (operator ruling 2026-12-04; core_skills_test checks it).
 const List<LevelStep> kListeningLevels = [
   LevelStep(1, 'a first word'),
   LevelStep(10, 'single words'),
@@ -58,10 +60,10 @@ const List<LevelStep> kListeningLevels = [
   LevelStep(50, 'set phrases'),
   LevelStep(100, 'short questions'),
   LevelStep(200, 'slow, clear talk'),
-  LevelStep(350, 'everyday talk, slowly'),
-  LevelStep(550, 'everyday talk'),
-  LevelStep(800, 'natural speed'),
-  LevelStep(1100, 'native speed'),
+  LevelStep(300, 'everyday talk, slowly'),
+  LevelStep(400, 'everyday talk'),
+  LevelStep(500, 'natural speed'),
+  LevelStep(650, 'native speed'),
 ];
 
 /// Conversation, in can-dos done.
