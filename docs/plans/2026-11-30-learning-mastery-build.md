@@ -253,6 +253,18 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Done when: `/c/src/flutter/bin/flutter test test/self_assessment_test.dart && /c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`
 - deps: [15, 16, 24]
 
+### Task 25: Tonight card on the signed-in Today screen
+- Files: `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart`, new `lib/components/pages/quiet_room_mastery/tonight_card.dart`, new `test/quiet_room_today_tonight_test.dart`, `test/quiet_room_japanese_test.dart`
+- Plan slice: a signed-in learner sees the Today screen, not the Japanese home. Move the Tonight hero card (one card count and its parts, "Done. Close the app." with what the lesson moved, and the Extra practice card) into one shared widget. The Japanese home and the signed-in Today Daily lesson card both use it, with the same behavior.
+- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_japanese_test.dart test/quiet_room_today_tonight_test.dart`
+- deps: []
+
+### Task 26: One shared goal source for every screen
+- Files: `lib/quiet_room/goals/goal_source.dart`, `lib/components/pages/quiet_room_mastery/relaunch.dart`, `lib/components/pages/quiet_room_mastery/studied_toggle.dart`, `lib/components/pages/quiet_room_mastery/lesson_page_widget.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart`, `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart`, `lib/components/pages/quiet_room_library/quiet_room_library_widget.dart`, new `test/goal_source_seam_test.dart`
+- Plan slice: one shared goal-source default in `goal_source.dart` (like `sharedJpStore`). It gives the Task 14 goal store when signed in, else `EmptyGoalSource`. Every screen that defaults to `EmptyGoalSource` reads it instead, so the daily lesson and the Studied notice name goal words. The `goal_source.dart` consumer list names every reader, the Japanese home included.
+- Done when: `/c/src/flutter/bin/flutter test test/goal_source_seam_test.dart test/studied_test.dart`
+- deps: [14, 25]
+
 ## Phase 5: Course material per account
 
 ### Task 19: Load course material from the account
@@ -295,6 +307,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Files written by more than one task: `probe_widgets.dart` (Tasks 7, 8, 9, 10, 19), `jp_event.dart` (Tasks 1, 5), `jp_store.dart` (Tasks 1, 3), `item_catalog.dart` (Tasks 1, 2, 7), `firestore.rules` (Tasks 14, 18, 19), `quiet_room_japanese_widget.dart` (Tasks 11, 12), `test/studied_test.dart` (Tasks 5, 13), `goal_checks.dart` (Tasks 16, 24), `test/web_routes_smoke_test.dart` (Tasks 15, 16, 17, 24), `lesson_catalog.dart` and `publish.py` (Tasks 9, 19), `mastery_rule.dart` (Tasks 1, 3), `session_widget.dart` (Tasks 3, 6, 7, 8), `quiet_room_japanese_widget.dart` (Tasks 3, 6, 11, 12), `plan_builder.dart` (Tasks 3, 6), `test/mastery_rule_test.dart` (Tasks 1, 3). Same-phase writers carry a `deps` edge.
 - Tasks 23 and 24 were added at red-team round 1, so their numbers run out of order.
 - Amended 2026-12-03 (operator look-ahead): Task 20 moved to Phase 6 so the Phase 5 checkpoint waits for the course upload (backstop 3). Phase 6 claims End state 12. Task 22 owns the old-rule constants and comments, and its check skips the D18 wire values. End state 20 is backstop 5.
+- Amended 2026-12-04 (Phase 3 operator rulings): Tasks 25 and 26 join Phase 4. Task 25 brings the Tonight card to the signed-in Today screen. Task 26 adds one shared goal source. `quiet_room_japanese_widget.dart` and `quiet_room_today_widget.dart` are written by Tasks 25 and 26, joined by a `deps` edge.
 - The prototype (`habitcrafts-prototype-study`, branch `study/students`) shows each screen. It stays local because it reads the course material from a git-ignored account file.
 
 ## Open decisions
