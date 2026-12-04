@@ -7,7 +7,8 @@
 // schedule keeping it, the v2 keys coming in through the migration, and a rebuild restoring
 // the seeded due days. The ticked lessons stay stored as `studied` events (plan 2026-11-30,
 // Task 5): the default set on a first launch, only the changed ticks over a synced set, and a
-// one-time backfill for a store an older build seeded.
+// backfill for a store an older build seeded, or an account switch emptied, that waits for the
+// new account's first pull.
 
 import 'dart:convert';
 import 'dart:io';
