@@ -176,19 +176,43 @@ void main() {
   setUpAll(holdHttpRequests);
 
   group('nextReviewLine (End state 11)', () {
+    const base = MasteryState.initial('w');
+    MasteryState of(MasteryStatus s, {int checks = 0}) =>
+        base.copyWith(status: s, checks: checks);
+
     test('a Waiting row has no line: its next review is a surprise check', () {
-      expect(nextReviewLine(today + 3, today, MasteryStatus.waiting), isNull);
-      expect(nextReviewLine(null, today, MasteryStatus.waiting), isNull);
+      expect(
+          nextReviewLine(today + 3, today, of(MasteryStatus.waiting)), isNull);
+      expect(nextReviewLine(null, today, of(MasteryStatus.waiting)), isNull);
     });
 
-    test('every other status names its next review, or says it is not queued',
+    test(
+        'a Mastered or Shaky row whose checks a miss reset has no line: it waits '
+        'for a surprise check', () {
+      for (final s in [MasteryStatus.mastered, MasteryStatus.shaky]) {
+        for (var checks = 0; checks < 3; checks++) {
+          expect(
+              nextReviewLine(today + 3, today, of(s, checks: checks)), isNull,
+              reason: '${s.name} checks $checks');
+          expect(nextReviewLine(null, today, of(s, checks: checks)), isNull,
+              reason: '${s.name} checks $checks');
+        }
+      }
+    });
+
+    test('every other state names its next review, or says it is not queued',
         () {
-      for (final s in MasteryStatus.values) {
-        if (s == MasteryStatus.waiting) continue;
+      final others = [
+        of(MasteryStatus.neu),
+        of(MasteryStatus.learning),
+        of(MasteryStatus.mastered, checks: 3),
+        of(MasteryStatus.shaky, checks: 3),
+      ];
+      for (final s in others) {
         expect(nextReviewLine(today + 1, today, s), 'Next review: tomorrow',
-            reason: s.name);
+            reason: '$s');
         expect(nextReviewLine(null, today, s), 'Not in the queue yet',
-            reason: s.name);
+            reason: '$s');
       }
     });
   });

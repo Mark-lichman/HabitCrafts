@@ -376,6 +376,34 @@ void main() {
           reason: 'a Waiting item is queued: never say it is not');
     });
 
+    testWidgets(
+        'a Mastered row whose checks a miss reset shows no next review (End state 11)',
+        (tester) async {
+      // Its SRS row holds a due day, but it waits for a surprise check.
+      final store = JpStoreMemory();
+      final reset = grammarOf(30)[2];
+      await record(store, answer(reset, today - 2, Grade.clear));
+      expect((await store.srs(reset.id))!.dueDay, isNotNull);
+      await store.putMastery(MasteryState(
+        itemId: reset.id,
+        status: MasteryStatus.mastered,
+        leftLearningOn: today - 40,
+        checks: 0,
+        checkFrom: today - 2,
+        lastScoredDay: today - 2,
+      ));
+      await pumpLesson(tester, store, 30);
+
+      final row = find.byKey(ValueKey('item-${reset.id}'));
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(
+              of: row, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(find.descendant(of: row, matching: find.text(kNotQueuedShort)),
+          findsNothing);
+    });
+
     testWidgets('a lesson with no word sheet says so plainly', (tester) async {
       await pumpLesson(tester, JpStoreMemory(), 31);
       expect(shows('第31課'), isTrue);

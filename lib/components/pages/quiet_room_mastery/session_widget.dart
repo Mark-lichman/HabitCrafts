@@ -968,8 +968,9 @@ class _SessionWidgetState extends State<SessionWidget> {
       _lost = outcome == null;
       _justMastered = justMastered;
       _regained = justMastered && before.status == MasteryStatus.shaky;
-      // A Waiting item's next review is a surprise check: its day is never shown.
-      _interval = srs == null || mastery?.status == MasteryStatus.waiting
+      // An item that waits for a surprise check (Waiting, or Mastered after a miss reset its
+      // checks): its next review is a surprise check, and its day is never shown.
+      _interval = srs == null || (mastery?.waitsForCheck ?? false)
           ? null
           : srs.dueDay - localDay(now);
       _index = nextIndex;

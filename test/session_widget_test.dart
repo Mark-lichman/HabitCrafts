@@ -450,6 +450,44 @@ void main() {
     });
 
     testWidgets(
+        'a right answer on a Mastered item whose checks a miss reset shows no next '
+        'review: it waits for a surprise check', (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+            itemId: item.id,
+            status: MasteryStatus.mastered,
+            leftLearningOn: today - 40,
+            checks: 0,
+            checkFrom: today - 3,
+            lastScoredDay: today - 3,
+          ));
+      final after = (await h.store.mastery(item.id))!;
+      expect(after.status, MasteryStatus.mastered, reason: 'keeps the label');
+      expect(after.checks, lessThan(3));
+      expect(nextReview, findsNothing);
+    });
+
+    testWidgets(
+        'a right answer on a Mastered item with all its checks still shows its '
+        'next review', (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+            itemId: item.id,
+            status: MasteryStatus.mastered,
+            leftLearningOn: today - 40,
+            checks: 3,
+            lastScoredDay: today - 10,
+          ));
+      final after = (await h.store.mastery(item.id))!;
+      expect([after.status, after.checks], [MasteryStatus.mastered, 3]);
+      final due = (await h.store.srs(item.id))!.dueDay - today;
+      expect(h.shows('Next review in ${due == 1 ? '1 day' : '$due days'}.'),
+          isTrue);
+    });
+
+    testWidgets(
         'the right answer that ends Learning shows no next review: the item is Waiting',
         (tester) async {
       final before = credits(short: true);

@@ -491,8 +491,8 @@ class _LessonPageWidgetState extends State<LessonPageWidget> {
     Widget itemRow(String id) => TopicListRow(
           key: ValueKey('item-$id'),
           title: catalog.byId(id)!.title,
-          line: nextReviewLine(
-              index.nextDue(id), index.today, index.statusOf(id)),
+          line:
+              nextReviewLine(index.nextDue(id), index.today, index.stateOf(id)),
           pill: ProbeStatePill(
               state: index.stateOf(id), formats: catalog.byId(id)!.formats),
           onTap: () => _openItem(id),
