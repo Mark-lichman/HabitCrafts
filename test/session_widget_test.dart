@@ -567,7 +567,7 @@ void main() {
   });
 
   testWidgets(
-      'the clear that regains a Shaky item shows Mastered without the four-clears line',
+      'the clear that regains a cached Shaky item shows Mastered without the three-checks line',
       (tester) async {
     final particle = catalog.ofKind(ItemKind.particle).first;
     final probe = particle.scoredProbes.first;
