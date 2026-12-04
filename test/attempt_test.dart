@@ -6,6 +6,8 @@
 // English" is free in write and say, and voids the credit in pick. The catalog here is a small
 // made-up course, never the shipped lesson files (D4).
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -299,6 +301,20 @@ void main() {
           creditOf(
               _a(template: 'spoken', source: Source.sayIt, grade: Grade.wrong)),
           AnswerCredit.none);
+    });
+
+    test('only clear earns Learning or Mastery credit (PIN-3)', () {
+      for (final g in Grade.values) {
+        expect(creditOf(_a(grade: g)) == AnswerCredit.earned,
+            earnsMasteryCredit(g),
+            reason: '$g');
+      }
+      expect(earnsMasteryCredit(Grade.clear), isTrue);
+      // The retired four-clears rule must not linger in the attempt.dart comments.
+      final src = File('lib/components/pages/quiet_room_mastery/attempt.dart')
+          .readAsStringSync();
+      expect(src.contains('four clears'), isFalse);
+      expect(src.contains('count toward the four'), isFalse);
     });
 
     test('legacy sources count as ordinary answers (D18)', () {
