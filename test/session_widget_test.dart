@@ -283,6 +283,51 @@ void main() {
   setUpAll(holdHttpRequests);
 
   testWidgets(
+      "an extra practice writes its answers but never the day's record: the daily "
+      'lesson stays finished (plan 2026-11-30, Task 11)', (tester) async {
+    final daily = planOf([entryOf(words[0], PlanSection.practice)]);
+    final store = JpStoreMemory();
+    await store.putDay(DayRecord(
+        day: today, plan: daily.encode(), position: 1, completed: true));
+    final before = (await store.day(today))!;
+    final extra = DayPlan.fromJson({
+      ...planOf([
+        entryOf(words[1], PlanSection.practice),
+        entryOf(words[2], PlanSection.practice),
+      ]).toJson(),
+      'extra': true,
+    });
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SessionWidget(
+          plan: extra,
+          store: store,
+          clock: FixedClock(at(today)),
+          catalog: catalog,
+          probeBuilder: fakeProbe,
+        ),
+      ),
+    ));
+    final h = Harness(tester, store);
+    await h.settle();
+
+    await h.answer(Grade.clear);
+    expect((await store.day(today))!.plan, before.plan);
+    await h.answer(Grade.clear);
+    expect(h.shows('Done for today'), isTrue);
+
+    final after = (await store.day(today))!;
+    expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+    expect(after.position, 1);
+    expect(after.completed, isTrue);
+    expect([for (final a in await store.attempts()) a.itemId],
+        [words[1].id, words[2].id]);
+  });
+
+  testWidgets(
       'walks the parts in plan order with the part line, and writes each answer '
       'with the entry wasDue and source (ASK-6, plan 2026-11-30 Task 6)',
       (tester) async {

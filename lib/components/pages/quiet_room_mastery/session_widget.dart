@@ -102,6 +102,9 @@
 // After every answer the day's `DayRecord` gets the plan (with its re-asks) and the position,
 // so a relaunch resumes where the session stopped (relaunch.dart); a position above 0 also
 // makes the day a session day for the days missed (ASK-5). The end marks the record completed.
+// An extra practice (`DayPlan.extra`, opened from the home's Extra practice card, plan
+// 2026-11-30, Task 11) writes its answers but no `DayRecord`: the day's record keeps the
+// daily lesson, its position and its completion.
 //
 // A resume carries the budget on, never restarts it (PIN-5): the running estimate is rebuilt
 // from the stored plan's entries before the position plus each entry skipped once, which
@@ -1014,6 +1017,8 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   Future<void> _saveDay(int position, {bool completed = false}) async {
     _completed = _completed || completed;
+    // An extra practice is no daily lesson: the day's record keeps the lesson it holds.
+    if (_plan.extra) return;
     try {
       await widget.store.putDay(DayRecord(
           day: _plan.day,
