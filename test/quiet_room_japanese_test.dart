@@ -3,7 +3,8 @@
 // confirmation on a first launch, the lesson card on today, resume and done), the launch it
 // resolves again when a warm app meets a new local day, the card count and its parts read from
 // a memory store, the done state ("Done. Close the app.", what the lesson moved on the goal,
-// and the Extra practice card), the mastered count, the kept rate and the study nights line
+// and the Extra practice card), all drawn by the Tonight card it shares with the signed-in
+// Today (tonight_card.dart, Task 25; quiet_room_today_tonight_test.dart), the mastered count, the kept rate and the study nights line
 // (no session dots, D6), the core skills (Task 12: Words and Grammar as Mastered and studied
 // out of everything on the sheets, Listening and Conversation at a named level),
 // the quiet links, the bottom nav of Today, Lessons and Topics (a tab tap under the router is
@@ -41,6 +42,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
     show StudiedKind, metItems, setStudied;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show kV2CanUseIt, kV2SelfCheckPrefix;
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show TonightCard, kTonightLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/topics_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
@@ -533,6 +536,22 @@ void main() {
           findsOneWidget);
       expect(find.text('Start'), findsNothing);
       expect(find.text('Resume'), findsNothing);
+    });
+
+    testWidgets(
+        'the lesson card and the Extra practice card are the shared Tonight card '
+        '(Task 25)', (tester) async {
+      await pumpHub(tester, await doneStore());
+      final tonight = find.byType(TonightCard);
+      expect(tonight, findsOneWidget);
+      for (final key in ['today-card', 'extra-card']) {
+        expect(
+            find.descendant(of: tonight, matching: find.byKey(ValueKey(key))),
+            findsOneWidget,
+            reason: key);
+      }
+      expect(find.descendant(of: tonight, matching: find.text(kTonightLabel)),
+          findsOneWidget);
     });
 
     testWidgets('a day under way shows no Extra practice card', (tester) async {
