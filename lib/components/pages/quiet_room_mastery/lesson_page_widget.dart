@@ -5,9 +5,12 @@
 //   * the counts over its items, "0 mastered · 3 learning · 2 new" ([lessonCountsLabel]): a
 //     count of each item's own state (PIN-1), never a percentage and never the lesson number;
 //   * its grammar points, each with its state pill (ticks per format while Learning, then
-//     checks while it waits, probe_widgets.dart `probeStateLabel`) and its next review;
+//     checks while it waits, probe_widgets.dart `probeStateLabel`) and its next review, each
+//     heading with its verb-form terms in plain English (`plainGrammarHeading`);
 //   * its words, each with its state, where the lesson has a word sheet, and a plain "no word
 //     sheet" line where it has none;
+//   * a Studied toggle over the grammar lesson and one over the word list (plan 2026-11-30,
+//     Task 13, `StudiedLessonToggle`), each saying what it moved;
 //   * the Say-it counts over its grammar points, which never count toward Mastered (D4);
 //   * Review these, the one loud action: a [PracticeSessionWidget] over the lesson's due items
 //     only, soonest due first. Each is due, so each answer is a review under the drills' due
@@ -35,6 +38,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_drills_widget.dart';
@@ -49,6 +53,8 @@ import 'local_day.dart';
 import 'probe_widgets.dart' show ProbeStatePill;
 import 'review_page.dart' show QrLoudButton, qrLoadingOr;
 import 'session_widget.dart' show SessionProbeBuilder;
+import 'studied.dart' show StudiedKind;
+import 'studied_toggle.dart' show StudiedLessonToggle;
 import 'topic_index.dart';
 import 'topic_page_widget.dart'
     show
@@ -282,7 +288,11 @@ class LessonPageWidget extends StatefulWidget {
     this.grammar,
     this.clock = const SystemClock(),
     this.probeBuilder,
+    this.goals = const EmptyGoalSource(),
   });
+
+  /// The goals whose items a Studied toggle's notice names as goal items.
+  final GoalSource goals;
 
   static String routeName = 'quietRoomLessonPage';
   static String routePath = '/quietRoomLessonPage';
@@ -490,12 +500,23 @@ class _LessonPageWidgetState extends State<LessonPageWidget> {
         );
     Widget itemRow(String id) => TopicListRow(
           key: ValueKey('item-$id'),
-          title: catalog.byId(id)!.title,
+          title: catalog.byId(id)!.kind == ItemKind.grammar
+              ? plainGrammarHeading(catalog.byId(id)!.title)
+              : catalog.byId(id)!.title,
           line:
               nextReviewLine(index.nextDue(id), index.today, index.stateOf(id)),
           pill: ProbeStatePill(
               state: index.stateOf(id), formats: catalog.byId(id)!.formats),
           onTap: () => _openItem(id),
+        );
+    // Keyed by lesson, so a toggle never keeps another lesson's notice.
+    Widget studiedToggle(StudiedKind kind) => StudiedLessonToggle(
+          key: ValueKey('studied-row-${kind.wire}-${page.lesson}'),
+          kind: kind,
+          lesson: page.lesson,
+          store: widget.store,
+          catalog: catalog,
+          goals: widget.goals,
         );
     final rows = <Widget Function()>[
       if (particle != null) () => ParticleBlock(particle: particle),
@@ -538,12 +559,14 @@ class _LessonPageWidgetState extends State<LessonPageWidget> {
       if (page.hasWordSheet) () => quietAction(kWordCards, _wordCards),
       if (page.hasGrammar) ...[
         () => heading(kGrammarHeading),
+        () => studiedToggle(StudiedKind.grammar),
         for (final id in page.grammarIds) () => itemRow(id),
         () => heading(sayItLine(page.sayItTries, page.sayItClear)),
         () => note(kSayItNeverCounts),
       ],
       () => heading(kWordsHeading),
       if (!page.hasWordSheet) () => note(kNoWordSheetLine),
+      if (page.hasWordSheet) () => studiedToggle(StudiedKind.words),
       for (final id in page.wordIds) () => itemRow(id),
     ];
     return QrStudyScaffold(

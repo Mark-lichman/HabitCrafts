@@ -92,12 +92,13 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // The heading names the use, and the screen lists each of its patterns.
+    // The heading names the use, and the screen lists each of its patterns, each heading
+    // with its verb-form terms in plain English (plan 2026-11-30, Task 13).
     expect(find.text(use['label'] as String), findsOneWidget);
     expect(find.textContaining('${patterns.length} patterns, from lessons'),
         findsOneWidget);
     for (final p in patterns) {
-      expect(find.text(p), findsOneWidget);
+      expect(find.text(plainGrammarHeading(p)), findsOneWidget);
     }
   });
 
