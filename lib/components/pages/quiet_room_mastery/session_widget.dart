@@ -8,7 +8,7 @@
 //
 // | grade                  | card                                                   |
 // |------------------------|--------------------------------------------------------|
-// | clear, the 4th that counts, or a Shaky item's regain | Mastered                 |
+// | clear, the item's third right surprise check, or a cached Shaky item's regain | Mastered |
 // | clear                  | Clear, with the new interval                           |
 // | hinted                 | Right with a hint, no credit (PIN-3); a spoken close shows Close, no credit (PIN-10) |
 // | self                   | Marked as got it, no credit (PIN-3)                    |
@@ -659,7 +659,8 @@ class _SessionWidgetState extends State<SessionWidget> {
   bool _lost = false;
   bool _justMastered = false;
 
-  /// The Mastered just shown is a Shaky item's regain, not the fourth clear.
+  /// The Mastered just shown is a cached old-rule Shaky item's regain, not the third right
+  /// surprise check.
   bool _regained = false;
   int? _interval;
 
