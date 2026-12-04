@@ -262,7 +262,10 @@ class TopicIndex {
       switch (s) {
         case MasteryStatus.neu:
           neu++;
+        // A Waiting item is past Learning but not yet Mastered: it counts as not mastered,
+        // under learning, in the topic counts.
         case MasteryStatus.learning:
+        case MasteryStatus.waiting:
           learning++;
         case MasteryStatus.mastered:
           mastered++;

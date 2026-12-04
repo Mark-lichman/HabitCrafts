@@ -9,10 +9,13 @@
 
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/components/pages/quiet_room_mastery/review_page.dart'
+    show QuietRoomReviewPage;
 import '/quiet_room/lesson_catalog.dart';
 
 /// The decoded grammar file as a map, for the screens that still read it by key.
@@ -75,8 +78,21 @@ const String kBackToPractice = 'Back to practice';
 /// value, or none, is the screen's plain entry.
 const String kFromCard = 'card';
 
+/// Closes the screen at [context] if a screen is below it. A screen loaded directly (a web
+/// reload or a link) is the only route, so under the app's router it goes to [fallback]
+/// instead (#266). With no router and nothing below, it does nothing.
+void popOrGo(BuildContext context, String fallback) {
+  final navigator = Navigator.of(context);
+  if (navigator.canPop()) {
+    navigator.maybePop();
+    return;
+  }
+  if (GoRouter.maybeOf(context) != null) context.go(fallback);
+}
+
 /// The bar over a lesson screen that a practice card opened (plan 2026-11-06, Task 1). One
-/// tap closes the screen, so the learner lands back on the same card.
+/// tap closes the screen, so the learner lands back on the same card. With no screen below,
+/// the tap goes to the practice session (`QuietRoomReviewPage`) instead (#266).
 class BackToPracticeBar extends StatelessWidget {
   const BackToPracticeBar({super.key});
 
@@ -91,7 +107,7 @@ class BackToPracticeBar extends StatelessWidget {
         child: InkWell(
           key: const ValueKey('back-to-practice'),
           borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusSm),
-          onTap: () => Navigator.of(context).maybePop(),
+          onTap: () => popOrGo(context, QuietRoomReviewPage.routePath),
           child: Container(
             constraints:
                 const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
@@ -111,7 +127,8 @@ class BackToPracticeBar extends StatelessWidget {
 }
 
 /// Canvas ground, a back arrow, and content held to the reading width. With [fromCard] the
-/// [BackToPracticeBar] sits over the content.
+/// [BackToPracticeBar] sits over the content. With no screen below, the back arrow goes to
+/// the Japanese home (`/`, #266).
 class QrStudyScaffold extends StatelessWidget {
   const QrStudyScaffold(
       {super.key,
@@ -138,7 +155,7 @@ class QrStudyScaffold extends StatelessWidget {
               scrolledUnderElevation: 0,
               leading: IconButton(
                 icon: Icon(Icons.arrow_back, color: t.ink, size: 22),
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: () => popOrGo(context, '/'),
                 tooltip: 'Back',
               ),
             )

@@ -1,7 +1,9 @@
-// The Welcome back screen (Task 20, D9, PIN-9). A store seeded and answered on day0, then
-// launched after a break: the hub opens on Welcome back with the days away, the items due, the
-// days to catch up at the target, New paused, the items now Shaky with the regain rule, and one
-// loud Start. The screen resets no item, Start opens the session, and Not now shows the hub.
+// The Welcome back screen (Task 20, D9, PIN-9; plan 2026-11-30, Task 6, End state 5). A store
+// seeded and answered on day0, then launched after a break: the hub opens on Welcome back with
+// the days away, the items in today's lesson, New paused for today, the items now Shaky with the
+// regain rule, and one loud Start. The Welcome back plan keeps its rule (2 or more missed days,
+// New paused) and has no warm-up wording. The screen resets no item, Start opens the session,
+// and Not now shows the hub.
 
 import 'dart:convert';
 import 'dart:io';
@@ -108,26 +110,29 @@ void main() {
 
   testWidgets(
       'after two or more missed days the hub opens on Welcome back with the days '
-      'away, the items due, the catch-up days, New paused and the Shaky badges',
+      'away, the lesson size, New paused and the Shaky badges, and no warm-up',
       (tester) async {
     final store = await awayStore();
     await pumpHub(tester, store, back);
 
     final plan = DayPlan.decode((await store.day(back))!.plan);
     expect(plan.returnMode, isTrue);
-    final due = (await store.dueOnOrBefore(back)).length;
-    final catchUp =
-        (plan.backlogSeconds + plan.targetSeconds - 1) ~/ plan.targetSeconds;
+    expect(plan.newSkip, NewSkip.daysMissed);
+    expect(plan.section(PlanSection.newItems), isEmpty);
+    expect(plan.entries, isNotEmpty);
 
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('You were away 3 days.'), findsOneWidget);
-    expect(find.text('$due items due.'), findsOneWidget);
     expect(
-        find.text('About ${catchUp < 2 ? '1 day' : '$catchUp days'} to catch '
-            'up at ${kTargetSeconds ~/ 60} minutes a day.'),
-        findsOneWidget);
-    expect(find.text('New items are paused until the backlog is down.'),
-        findsOneWidget);
+        find.text(welcomeBackLessonLine(plan.entries.length)), findsOneWidget);
+    expect(welcomeBackLessonLine(plan.entries.length),
+        "Today's lesson has ${plan.entries.length} items.");
+    expect(find.text(kWelcomeBackNewPaused), findsOneWidget);
+    expect(find.text(kWelcomeBackNothingReset), findsOneWidget);
+    // The old return plan's wording is gone: no warm-up, no backlog, no minutes.
+    expect(find.textContaining('warm-up'), findsNothing);
+    expect(find.textContaining('backlog'), findsNothing);
+    expect(find.textContaining('minutes'), findsNothing);
     expect(find.text('Now Shaky'), findsOneWidget);
     expect(find.text(shakyItem.title), findsOneWidget);
     expect(find.text(regainRuleLine()), findsOneWidget);
@@ -183,6 +188,9 @@ void main() {
     expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
     final plan = DayPlan.decode((await store.day(back))!.plan);
     expect(find.text(todaySectionsLine(plan)), findsOneWidget);
+    // The hero line names its parts in lower case ("12 cards: 5 practice, ..."): no new
+    // part while New is paused.
+    expect(todaySectionsLine(plan), isNot(contains(' new')));
     expect(todaySectionsLine(plan), isNot(contains('New')));
   });
 
@@ -192,7 +200,7 @@ void main() {
     final store = await awayStore();
     final clock = FixedClock(at(day0));
     await pumpHub(tester, store, day0, clock: clock);
-    expect(find.text('Done for today'), findsOneWidget);
+    expect(find.text(kDoneCloseApp), findsOneWidget);
     expect(find.text('Welcome back'), findsNothing);
 
     clock.set(at(back));
@@ -249,17 +257,28 @@ void main() {
 
     final s = await welcomeBackSummary(launch, store, catalog);
     expect(s.daysAway, 3);
-    expect(s.itemsDue, (await store.dueOnOrBefore(back)).length);
-    expect(s.catchUpDays, greaterThanOrEqualTo(1));
-    expect(
-        s.catchUpDays,
-        (launch.plan!.backlogSeconds + launch.plan!.targetSeconds - 1) ~/
-            launch.plan!.targetSeconds);
+    expect(s.items, launch.plan!.entries.length);
     expect(s.newPaused, isTrue);
     expect(s.shaky, [shakyItem.title]);
 
     final after = await store.exportLog();
     expect(after.attempts.length, log.attempts.length);
     expect(after.seeds.length, log.seeds.length);
+  });
+
+  test(
+      'a Shaky grammar point is named in plain English, and a particle by its own '
+      'title (plan 2026-11-30, Task 13)', () async {
+    final store = await awayStore();
+    await store.putMastery(
+        const MasteryState(itemId: 'mari.L26.1', status: MasteryStatus.shaky));
+    final launch = await onLaunch(at(back), store, catalog);
+
+    final s = await welcomeBackSummary(launch, store, catalog);
+    expect(s.shaky, hasLength(2));
+    expect(s.shaky, contains('plain form (ふつう)＋んです（explanation）'));
+    expect(s.shaky.where((t) => t.contains('ふつうForm')), isEmpty,
+        reason: 'the raw term is never a badge');
+    expect(s.shaky, contains(shakyItem.title));
   });
 }

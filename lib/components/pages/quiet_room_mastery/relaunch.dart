@@ -2,14 +2,19 @@
 //
 //   * firstLaunch: the seed has never run (no `kSeedFlag`). The caller shows the seed
 //     confirmation, runs `seedFromLessons` (seed.dart) and calls `onLaunch` again, which then
-//     builds today's plan: first launch seeds, then plans.
+//     builds today's daily lesson: first launch seeds, then plans.
 //   * done: today already has a plan and its session is complete; the end card.
 //   * resume: today already has a plan and its session is not complete.
 //   * today: the last session was yesterday, two days ago with one day missed, or never (a seed
-//     with no plan yet); today's plan is built and stored.
-//   * welcomeBack: two or more local days were missed since the last session; the return plan
-//     (warm-up, low-retrievability cap, New paused) is built and stored behind the Welcome back
-//     screen. Relaunched the same day before its first answer, it shows Welcome back again.
+//     with no plan yet); today's daily lesson is built and stored.
+//   * welcomeBack: two or more local days were missed since the last session; the Welcome back
+//     plan (the daily lesson with New paused, plan_builder.dart) is built and stored behind the
+//     Welcome back screen. Relaunched the same day before its first answer, it shows Welcome
+//     back again.
+//
+// The lesson reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):
+// the empty source until goals are stored. A source that fails to load is reported, and the
+// lesson is built with no goals, so a goal load never stops the day's lesson.
 //
 // "The last session" is the latest local day whose `DayRecord` shows an answer (position above
 // 0, or completed), and the days missed are the local days strictly between it and today
@@ -19,7 +24,15 @@
 // 🚨 NOTHING HERE RESETS AN ITEM. `onLaunch` reads the record and writes only today's
 // `DayRecord`: no attempt, no `SrsState`, no `MasteryState`, however long the break. A return
 // changes what the plan shows first, never an item's schedule or mastery (PIN-9).
+//
+// One more write, once per record, again after an account switch empties it and the new
+// account's first pull lands (plan 2026-11-30, Task 5, D10): a store an older build seeded
+// kept no record of its studied lessons, so its first launch on this build writes `studied`
+// events for the lessons its seeded items and its items with an SRS state belong to
+// (`backfillStudied`, studied.dart). A store that already holds a `studied` event, or was
+// seeded by this build, writes none.
 
+import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/report_caught.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -28,6 +41,7 @@ import 'local_day.dart';
 import 'plan_builder.dart';
 import 'scheduler.dart';
 import 'seed.dart';
+import 'studied.dart' show backfillStudied;
 
 /// What the app opens on (D9).
 enum LaunchDecision { firstLaunch, done, resume, today, welcomeBack }
@@ -37,10 +51,14 @@ class LaunchSettings {
   const LaunchSettings({
     this.budget = PlanBudget.standard,
     this.scheduler = const FsrsScheduler(),
+    this.goals = const EmptyGoalSource(),
   });
 
   final PlanBudget budget;
   final Scheduler scheduler;
+
+  /// The goals the daily lesson draws New and Practice from (D14).
+  final GoalSource goals;
 }
 
 /// The launch's decision and what the first screen needs.
@@ -71,8 +89,9 @@ class Launch {
   String toString() => 'Launch(${decision.name} on $day, missed $daysMissed)';
 }
 
-/// Decides what the app opens on at [now] (see the file comment). Writes only today's
-/// `DayRecord`, and only when it builds today's plan.
+/// Decides what the app opens on at [now] (see the file comment). Writes today's `DayRecord`,
+/// and only when it builds today's plan, plus the studied backfill of an older seed or a
+/// switched account.
 Future<Launch> onLaunch(
   DateTime now,
   JpStore store,
@@ -83,6 +102,9 @@ Future<Launch> onLaunch(
   if (await store.meta(kSeedFlag) == null) {
     return Launch(decision: LaunchDecision.firstLaunch, day: today);
   }
+  // A store an older build seeded, or an account switch emptied, records its studied lessons
+  // once per record (studied.dart).
+  await backfillStudied(store, catalog, nowUtc: now.toUtc());
 
   final record = await store.day(today);
   if (record != null) {
@@ -112,6 +134,7 @@ Future<Launch> onLaunch(
     daysMissed: daysMissed,
     store: store,
     catalog: catalog,
+    goals: await _goals(settings.goals),
     clock: FixedClock(now),
     scheduler: settings.scheduler,
   );
@@ -130,6 +153,17 @@ Future<Launch> onLaunch(
     record: written,
     daysMissed: daysMissed,
   );
+}
+
+/// The learner's goals from [source], or none when it fails to load. The failure is reported
+/// (S4), and the lesson still builds from the studied lessons.
+Future<GoalSnapshot> _goals(GoalSource source) async {
+  try {
+    return await source.load();
+  } on Object catch (e, s) {
+    reportCaught(e, s, reason: 'while loading the goals for the daily lesson');
+    return GoalSnapshot.empty;
+  }
 }
 
 /// Today's stored plan, or null when this build cannot read it. The failure is reported, so

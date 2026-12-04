@@ -2,7 +2,7 @@
 //
 // One page per 第N課, read from a `TopicIndex` over the shipped catalog and a memory store,
 // with an injected clock. The cases: the title and the counts over the lesson's items, each a
-// count of the items' own states (PIN-1); the grammar points with state and n of 4; the words
+// count of the items' own states (PIN-1); the grammar points with state and ticks; the words
 // with state where a sheet exists, and a plain "no word sheet" line where none does; the Say-it
 // counts over the lesson's grammar; Review these, which runs the session over the lesson's due
 // items only, as reviews, and is off when nothing is due; Read the whole lesson, which opens the
@@ -43,10 +43,12 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
     show dueLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
+    show probeStateLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart'
-    show TopicPageWidget;
+    show TopicPageWidget, kNotQueuedShort;
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -281,7 +283,7 @@ void main() {
 
   group('the lesson page', () {
     testWidgets(
-        'shows its title, its counts, its grammar with n of 4 and its words with state',
+        'shows its title, its counts, its grammar with ticks and its words with state',
         (tester) async {
       final store = JpStoreMemory();
       final g = grammarOf(30);
@@ -303,7 +305,15 @@ void main() {
             reason: i.id);
       }
       final row = find.byKey(ValueKey('item-${g.first.id}'));
-      expect(find.descendant(of: row, matching: find.text('1 of 4 clears')),
+      // Ticks per format (plan 2026-11-30, Task 10): the answer earned one.
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text(probeStateLabel(
+                  (await store.mastery(g.first.id))!,
+                  formats: g.first.formats))),
+          findsOneWidget);
+      expect(find.descendant(of: row, matching: find.textContaining('✓')),
           findsOneWidget);
       final due = (await store.srs(g.first.id))!.dueDay;
       expect(
@@ -312,7 +322,10 @@ void main() {
               matching: find.text('Next review: ${dueLabel(due, today)}')),
           findsOneWidget);
       final word = find.byKey(ValueKey('item-${w.first.id}'));
-      expect(find.descendant(of: word, matching: find.text('0 of 4 clears')),
+      expect(
+          find.descendant(
+              of: word,
+              matching: find.text('Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       expect(
           find.descendant(of: word, matching: find.text('Next review: today')),
@@ -321,6 +334,74 @@ void main() {
       expect(find.text(kReviewThese), findsOneWidget,
           reason: 'one loud action');
       expect(shows(kReadWholeLesson), isTrue);
+    });
+
+    testWidgets(
+        'a Waiting row shows no next review, and a Learning row still does (End state 11)',
+        (tester) async {
+      // Both items hold a due day. The Waiting one's day is its next surprise check.
+      final store = JpStoreMemory();
+      final g = grammarOf(30);
+      final learning = g[0];
+      final waiting = g[1];
+      await record(store, answer(learning, today - 2, Grade.clear));
+      await record(store, answer(waiting, today - 2, Grade.clear));
+      expect((await store.srs(waiting.id))!.dueDay, isNotNull);
+      await store.putMastery(MasteryState(
+        itemId: waiting.id,
+        status: MasteryStatus.waiting,
+        leftLearningOn: today - 2,
+        checks: 0,
+        checkFrom: today - 2,
+        lastScoredDay: today - 2,
+      ));
+      await pumpLesson(tester, store, 30);
+
+      final learningRow = find.byKey(ValueKey('item-${learning.id}'));
+      final due = (await store.srs(learning.id))!.dueDay;
+      expect(
+          find.descendant(
+              of: learningRow,
+              matching: find.text('Next review: ${dueLabel(due, today)}')),
+          findsOneWidget);
+      final waitingRow = find.byKey(ValueKey('item-${waiting.id}'));
+      expect(waitingRow, findsOneWidget);
+      expect(
+          find.descendant(
+              of: waitingRow, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(
+          find.descendant(of: waitingRow, matching: find.text(kNotQueuedShort)),
+          findsNothing,
+          reason: 'a Waiting item is queued: never say it is not');
+    });
+
+    testWidgets(
+        'a Mastered row whose checks a miss reset shows no next review (End state 11)',
+        (tester) async {
+      // Its SRS row holds a due day, but it waits for a surprise check.
+      final store = JpStoreMemory();
+      final reset = grammarOf(30)[2];
+      await record(store, answer(reset, today - 2, Grade.clear));
+      expect((await store.srs(reset.id))!.dueDay, isNotNull);
+      await store.putMastery(MasteryState(
+        itemId: reset.id,
+        status: MasteryStatus.mastered,
+        leftLearningOn: today - 40,
+        checks: 0,
+        checkFrom: today - 2,
+        lastScoredDay: today - 2,
+      ));
+      await pumpLesson(tester, store, 30);
+
+      final row = find.byKey(ValueKey('item-${reset.id}'));
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(
+              of: row, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(find.descendant(of: row, matching: find.text(kNotQueuedShort)),
+          findsNothing);
     });
 
     testWidgets('a lesson with no word sheet says so plainly', (tester) async {

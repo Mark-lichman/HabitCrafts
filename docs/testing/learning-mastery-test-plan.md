@@ -80,7 +80,7 @@ Each row is a test file. Every test states the rule it checks in its name.
 Run before each merge that changes the fold (Tasks 3, 4, 5, 6).
 
 1. Export the study record from the phone (the study record export, `study_export.dart`).
-2. Run `dart run tool/replay_report.dart <export.json>` (built in Task 3) on the old and the new build.
+2. Run `/c/src/flutter/bin/flutter test tool/replay_report.dart --dart-define=EXPORT=<path to the export file>` (built in Task 3) on the old and the new build.
 3. Pass when:
    - the event count is equal (nothing lost),
    - every item has a state (learning, waiting or Mastered),

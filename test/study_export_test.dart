@@ -7,6 +7,7 @@
 // round trips (every store, a reopen) are in test/jp_store_test.dart.
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
@@ -199,6 +200,64 @@ void main() {
       });
       expect(back.attempts[1].hasUnknownValue, isFalse);
       expect(encodeStudyExport(back, exportedAt: at(10)), text);
+    });
+
+    test(
+        'an attempt whose unknown fields hold a type field still exports and '
+        'imports as an attempt line', () {
+      final attempt = answer(2, raw: {'type': 'later', 'futureField': 'kept'});
+      expect(attempt.extra['type'], 'later',
+          reason: 'the attempt carries a body field named type');
+      expect(attempt.toJson()['type'], 'later',
+          reason: 'the store and sync body keeps it: only the export drops it');
+      final text =
+          encodeStudyExport(StudyLog(attempts: [attempt]), exportedAt: at(10));
+      final lines = linesOf(text).skip(1).toList();
+      expect(lines.single['type'], 'attempt',
+          reason: 'the line type wins over the body field');
+      expect(lines.single['futureField'], 'kept');
+      expect(const LineSplitter().convert(text)[1],
+          startsWith('{"type":"attempt",'),
+          reason: 'the line type keeps its first place in the line');
+      final back = decodeStudyExport(text);
+      expect(back.attempts.length, 1, reason: 'import keeps the attempt line');
+      final read = back.attempts.single;
+      expect(read.itemId, attempt.itemId);
+      expect(read.eventId, attempt.eventId);
+      expect(read.extra, {'futureField': 'kept'},
+          reason: 'the line type never joins the attempt');
+      expect(encodeStudyExport(back, exportedAt: at(10)), text);
+    });
+
+    test(
+        'the lesson on the export line type names greps that still hit the '
+        'source', () {
+      const lessonPath = 'docs/learnings/attempt-extra-map-compares-by-key-'
+          'order-and-can-shadow-the-export-line-type.md';
+      final lesson = File(lessonPath).readAsStringSync();
+      final verify = const LineSplitter()
+          .convert(lesson)
+          .where((line) => line.startsWith('Verify before acting:'))
+          .single;
+      final greps = {
+        for (final m in RegExp(r'`([^`]+)` in `([^`]+)`').allMatches(verify))
+          m.group(2)!: m.group(1)!
+      };
+      const exportPath =
+          'lib/components/pages/quiet_room_mastery/study_export.dart';
+      // Only the export grep is pinned: it names a fix that should persist. The lesson's
+      // other greps name the open key order hazard, which a later fix may remove.
+      expect(greps.keys, contains(exportPath));
+      expect(File(exportPath).readAsStringSync(), contains(greps[exportPath]),
+          reason:
+              'the lesson says to grep ${greps[exportPath]} in $exportPath');
+      expect(greps[exportPath], "..['type'] = 'attempt'",
+          reason: 'the grep names the fix, not the line the hazard also had');
+      expect(lesson, isNot(contains("writes `{'type': 'attempt'")),
+          reason: 'the lesson no longer states the hazard as open');
+      expect(lesson, isNot(contains('runs both greps')),
+          reason: 'this test runs the export grep only, so the lesson must '
+              'not promise that a moved attempt.dart literal fails the suite');
     });
   });
 }

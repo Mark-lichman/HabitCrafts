@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
@@ -218,9 +219,12 @@ class _QuietRoomTopicsWidgetState extends State<QuietRoomTopicsWidget> {
         else
           () => TopicListRow(
                 key: ValueKey('item-${h.itemId}'),
-                title: h.title,
-                line: nextReviewLine(index.nextDue(h.itemId!), index.today),
-                pill: ProbeStatePill(state: index.stateOf(h.itemId!)),
+                title: itemHeading(index.catalog.byId(h.itemId!)!),
+                line: nextReviewLine(index.nextDue(h.itemId!), index.today,
+                    index.stateOf(h.itemId!)),
+                pill: ProbeStatePill(
+                    state: index.stateOf(h.itemId!),
+                    formats: index.catalog.byId(h.itemId!)!.formats),
                 onTap: () => _openItem(h.itemId!),
               ),
       if (all.length > kSearchMax)

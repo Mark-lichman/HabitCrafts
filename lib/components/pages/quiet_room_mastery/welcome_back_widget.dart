@@ -1,9 +1,10 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The Welcome back screen (plan 2026-11-02, Task 20, D9, PIN-9). After two or more missed
-// local days, `onLaunch` builds the return plan and the app opens here before Today: the
-// days away, the items due, the days to catch up at the 15-minute target, New paused, the
-// items now Shaky with the rule that wins them back, and one loud Start.
+// The Welcome back screen (plan 2026-11-02, Task 20, D9, PIN-9; plan 2026-11-30, Task 6). After
+// two or more missed local days, `onLaunch` builds the Welcome back plan (the daily lesson with
+// New paused) and the app opens here before Today: the days away, the items in today's
+// lesson, New paused for today, the items now Shaky with the rule that wins them back, and one
+// loud Start.
 //
 // 🚨 IT READS, NEVER WRITES. The screen reads the stored return plan and the record; it writes
 // no attempt, no `SrsState` and no `MasteryState`. A break changes what the plan shows first,
@@ -14,6 +15,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
@@ -27,52 +29,51 @@ import 'review_page.dart';
 class WelcomeBackSummary {
   const WelcomeBackSummary({
     required this.daysAway,
-    required this.itemsDue,
-    required this.catchUpDays,
+    required this.items,
     required this.newPaused,
     required this.shaky,
-    required this.targetMinutes,
   });
 
   /// Local days with no session since the last one.
   final int daysAway;
 
-  /// Items due today or earlier.
-  final int itemsDue;
+  /// The items in today's lesson.
+  final int items;
 
-  /// Days of target-length sessions the backlog takes, at least 1.
-  final int catchUpDays;
-
-  /// The return plan holds no New entries.
+  /// The Welcome back plan holds no New entries.
   final bool newPaused;
 
   /// The titles of the items now Shaky, in catalog order.
   final List<String> shaky;
-
-  /// The plan's daily target, in minutes.
-  final int targetMinutes;
 }
 
-/// Reads [launch]'s return plan and the record into the screen's summary. Writes nothing.
+/// Reads [launch]'s Welcome back plan and the record into the screen's summary. Writes nothing.
 Future<WelcomeBackSummary> welcomeBackSummary(
     Launch launch, JpStore store, ItemCatalog catalog) async {
   final plan = launch.plan!;
-  final due = await store.dueOnOrBefore(launch.day);
   final mastery = await store.allMastery();
-  final target = plan.targetSeconds < 1 ? 1 : plan.targetSeconds;
-  final days = (plan.backlogSeconds + target - 1) ~/ target;
   return WelcomeBackSummary(
     daysAway: launch.daysMissed,
-    itemsDue: due.length,
-    catchUpDays: days < 1 ? 1 : days,
+    items: plan.entries.length,
     newPaused: plan.section(PlanSection.newItems).isEmpty,
     shaky: [
       for (final i in catalog.items)
-        if (mastery[i.id]?.status == MasteryStatus.shaky) i.title
+        if (mastery[i.id]?.status == MasteryStatus.shaky) itemHeading(i)
     ],
-    targetMinutes: plan.targetSeconds ~/ 60,
   );
 }
+
+/// The line under the days away: the size of today's lesson.
+String welcomeBackLessonLine(int items) => items == 0
+    ? 'Nothing to practice today.'
+    : "Today's lesson has ${_plural(items, 'item')}.";
+
+/// The line when New is paused: only for today, never until a backlog clears.
+const String kWelcomeBackNewPaused =
+    'New items are paused today, so you start with what you know.';
+
+/// The line that says the break changed no item.
+const String kWelcomeBackNothingReset = 'Nothing you learned was reset.';
 
 /// The regain rule in the learner's words, from the rule's constants (D16).
 String regainRuleLine() =>
@@ -175,16 +176,10 @@ class _WelcomeBackWidgetState extends State<WelcomeBackWidget> {
           Text('Welcome back', style: qrTitle(t, size: 30)),
           const SizedBox(height: 14),
           line('You were away ${_plural(s.daysAway, 'day')}.'),
-          line('${_plural(s.itemsDue, 'item')} due.'),
-          line('About ${_plural(s.catchUpDays, 'day')} to catch up at '
-              '${s.targetMinutes} minutes a day.'),
-          if (s.newPaused)
-            line('New items are paused until the backlog is down.'),
+          line(welcomeBackLessonLine(s.items)),
+          if (s.newPaused) line(kWelcomeBackNewPaused),
           const SizedBox(height: 4),
-          Text(
-              'Nothing you learned was reset. Today starts with a warm-up '
-              'of things you likely still know.',
-              style: qrText(t, color: t.inkMuted)),
+          Text(kWelcomeBackNothingReset, style: qrText(t, color: t.inkMuted)),
           if (s.shaky.isNotEmpty) ...[
             const SizedBox(height: 18),
             Text('Now Shaky',

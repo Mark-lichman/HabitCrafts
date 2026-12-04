@@ -1,6 +1,6 @@
 // The study record's local day (D15). A day runs from 04:00 to 04:00 local time, so a late
 // session at 01:00 still belongs to the evening it started in. The store, the daily plan and the
-// 14 dots all use this one function.
+// study nights count all use this one function.
 //
 // 🚨 STEP BY CALENDAR, NEVER BY DURATION. Across a DST change a local day is 23 or 25 hours long,
 // so counting 24-hour blocks drifts by an hour twice a year. The day number below is the calendar

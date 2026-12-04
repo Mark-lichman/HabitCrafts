@@ -53,7 +53,9 @@ Attempt answer(ItemDef item, int day, Grade grade,
     bool wasDue = true,
     int probe = 0,
     int minute = 0}) {
-  final p = item.scoredProbes.elementAt(probe % item.probeCount);
+  // Any scored card, say cards included, so a history can tick every format (plan
+  // 2026-11-30, Task 3).
+  final p = item.scoredProbes.elementAt(probe % item.scoredProbes.length);
   return Attempt(
     itemId: item.id,
     probeId: p.id,
@@ -245,7 +247,7 @@ void main() {
         expect(out.srs, isNotNull);
         expect(await store.srs(g.id), out.srs);
         expect(out.mastery!.status, MasteryStatus.learning);
-        expect(out.mastery!.clearCount, 1);
+        expect(out.mastery!.credits.length, 1);
         expect(await store.mastery(g.id), out.mastery);
       });
 
@@ -260,7 +262,7 @@ void main() {
         final outs = await Future.wait([first, second]);
         expect(outs[1].srs!.reps, 2,
             reason: 'the second answer reviews the first one\'s schedule');
-        expect(outs[1].mastery!.clearCount, 2);
+        expect(outs[1].mastery!.credits.length, 2);
         final srs = await store.allSrs();
         final mastery = await store.allMastery();
         final result = await store.rebuild(catalog.byId, scheduler);
@@ -297,7 +299,7 @@ void main() {
         const m = MasteryState(
             itemId: 'x',
             status: MasteryStatus.learning,
-            clears: [
+            credits: [
               ClearRef(
                   day: 3, template: 'fill', production: true, probeId: 'p0')
             ],
@@ -325,10 +327,10 @@ void main() {
         await store.appendSeed(g.id, 4, atUtc: at(0, 2));
         expect((await store.item(g.id))!.seedDueDay, 4);
         expect((await store.seeds()).length, 3);
-        // A first real clear on a seeded item is clear one of four.
+        // A first real clear on a seeded item is its first credit.
         final out = await store.recordAnswer(answer(g, 4, Grade.clear),
             item: g, scheduler: scheduler);
-        expect(out.mastery!.clearCount, 1);
+        expect(out.mastery!.credits.length, 1);
         expect(out.mastery!.status, MasteryStatus.learning);
       });
 
@@ -439,7 +441,8 @@ void main() {
             scheduler: scheduler);
         expect(wrong.srs!.dueDay, 12);
         expect(wrong.srs!.lapses, 1);
-        expect(wrong.mastery!.clearCount, 0);
+        // A miss in Learning keeps the ticks (plan 2026-11-30, Task 3).
+        expect(wrong.mastery!.ticksByFormat, first.mastery!.ticksByFormat);
         // An early wrong on an item with no schedule yet: due tomorrow all the same.
         expect(await store.srs(w.id), isNull);
         final fresh = await store.recordAnswer(
@@ -472,6 +475,121 @@ void main() {
       });
 
       test(
+          'the first open under a new mastery rule rebuilds the cached states once '
+          '(plan 2026-11-30, Task 3)', () async {
+        final w = firstOf(ItemKind.word);
+        for (final day in [0, 1]) {
+          await store.recordAnswer(answer(w, day, Grade.clear),
+              item: w, scheduler: scheduler);
+        }
+        final live = await store.mastery(w.id);
+        final liveSrs = await store.srs(w.id);
+        // A cached state the old rule wrote, Mastered with its old fields.
+        await store.putMastery(MasteryState.fromJson({
+          'itemId': w.id,
+          'status': 'mastered',
+          'clears': const [],
+          'hintStreak': 0,
+          'masteredOn': 1,
+        }));
+        expect((await store.mastery(w.id))!.status, MasteryStatus.mastered);
+        expect(await store.meta(kMasteryRuleMetaKey), isNull);
+        var lookups = 0;
+        Future<ItemLookup> lookup() async {
+          lookups++;
+          return catalog.byId;
+        }
+
+        expect(await store.rebuildForMasteryRule(lookup, scheduler), isTrue);
+        expect(await store.mastery(w.id), live);
+        expect(await store.srs(w.id), liveSrs);
+        expect(await store.meta(kMasteryRuleMetaKey), kMasteryRuleVersion);
+        expect(lookups, 1);
+        // Once the flag names this rule, the next open leaves the cache alone.
+        await store.putMastery(MasteryState.initial(w.id));
+        expect(await store.rebuildForMasteryRule(lookup, scheduler), isFalse);
+        expect(await store.mastery(w.id), MasteryState.initial(w.id));
+        expect(lookups, 1);
+      });
+
+      test(
+          'a store flagged learning-mastery-1 rebuilds a word cached as Waiting without '
+          'its hear credits (plan 2026-11-30, Task 7)', () async {
+        // The flag the build before the word hear card wrote, as a literal: the test must
+        // not read it from the constant it checks.
+        const before = 'learning-mastery-1';
+        final w = firstOf(ItemKind.word);
+        expect(w.formats, contains(AttemptFormat.hear));
+        // A right answer in every format but hear, on separate days: all the credits the
+        // word needed before it had a hear card.
+        final others = [
+          for (var i = 0; i < w.scoredProbes.length; i++)
+            if (w.scoredProbes.elementAt(i).format != AttemptFormat.hear) i
+        ];
+        expect(others, isNotEmpty);
+        var day = 0;
+        for (var round = 0; round < 3; round++) {
+          for (final probe in others) {
+            await store.recordAnswer(
+                answer(w, day++, Grade.clear, probe: probe),
+                item: w,
+                scheduler: scheduler);
+          }
+        }
+        final live = await store.mastery(w.id);
+        expect(live!.status, MasteryStatus.learning,
+            reason: 'the word still needs its hear credits');
+        // The cached state that build left: Waiting, with one check counted.
+        final stale = MasteryState(
+            itemId: w.id,
+            status: MasteryStatus.waiting,
+            leftLearningOn: day - 1,
+            checks: 1,
+            checkFrom: day - 1);
+        await store.putMastery(stale);
+        await store.putMeta(kMasteryRuleMetaKey, before);
+
+        expect(
+            await store.rebuildForMasteryRule(
+                () async => catalog.byId, scheduler),
+            isTrue);
+        expect(await store.mastery(w.id), live);
+        expect(await store.meta(kMasteryRuleMetaKey), isNot(before));
+        // The mirror: the flag this build writes leaves the same cached state alone.
+        await store.putMastery(stale);
+        expect(
+            await store.rebuildForMasteryRule(
+                () async => catalog.byId, scheduler),
+            isFalse);
+        expect(await store.mastery(w.id), stale);
+      });
+
+      test(
+          'a store with no attempt takes the mastery rule flag without loading the '
+          'catalog', () async {
+        expect(
+            await store.rebuildForMasteryRule(
+                () async => throw StateError('the catalog was loaded'),
+                scheduler),
+            isFalse);
+        expect(await store.meta(kMasteryRuleMetaKey), kMasteryRuleVersion);
+      });
+
+      test(
+          'a failed mastery rule rebuild is reported, opens the store, and runs again '
+          'on the next open', () async {
+        final w = firstOf(ItemKind.word);
+        await store.recordAnswer(answer(w, 0, Grade.clear),
+            item: w, scheduler: scheduler);
+        await upgradeMasteryRule(store,
+            lookup: () async => throw StateError('no catalog'));
+        expect(await store.meta(kMasteryRuleMetaKey), isNull,
+            reason: 'the flag waits for a rebuild that finished');
+        await upgradeMasteryRule(store, lookup: () async => catalog.byId);
+        expect(await store.meta(kMasteryRuleMetaKey), kMasteryRuleVersion);
+      });
+
+      test(
           'a rebuild from the log and the seed events lands on the live states',
           () async {
         // A 120-day learner over a slice of the catalog, answering whatever is due, with load
@@ -483,6 +601,20 @@ void main() {
           ...catalog.ofKind(ItemKind.particle).take(6),
           ...catalog.ofKind(ItemKind.conjugation).take(6),
         ];
+        // One word answered right on every card on days 0 to 2 ends Learning on day 2. A
+        // right answer on days 4, 9 and 21, one in each check window, masters it (plan
+        // 2026-11-30, Task 3), so the rebuild has every state to land on.
+        // A second word answered the same on days 0 to 2 only waits for its first check.
+        final steady = catalog.ofKind(ItemKind.word).elementAt(25);
+        final waiter = catalog.ofKind(ItemKind.word).elementAt(26);
+        const steadyDays = {
+          0: true,
+          1: true,
+          2: true,
+          4: false,
+          9: false,
+          21: false
+        };
         await store.appendSeeds([
           for (var i = 0; i < items.length; i++)
             SeedEvent(itemId: items[i].id, dueDay: i % 10, atUtc: at(-1)),
@@ -493,6 +625,18 @@ void main() {
         for (var day = 0; day < 120; day++) {
           final due = await store.dueOnOrBefore(day);
           var minute = 0;
+          final everyCard = steadyDays[day];
+          if (everyCard != null) {
+            for (final item in [steady, if (everyCard) waiter]) {
+              final cards = everyCard ? item.scoredProbes.length : 1;
+              for (var i = 0; i < cards; i++) {
+                await store.recordAnswer(
+                    answer(item, day, Grade.clear, probe: i, minute: minute++),
+                    item: item,
+                    scheduler: scheduler);
+              }
+            }
+          }
           for (final d in due) {
             final item = catalog.byId(d.itemId);
             if (item == null) continue;
@@ -549,8 +693,17 @@ void main() {
             isNot(srs),
             reason:
                 'the history reaches states where load spreading moves due days');
-        expect(mastery.values.any((m) => m.status == MasteryStatus.mastered),
-            isTrue);
+        // The history holds Learning, Waiting and Mastered states (plan 2026-11-30, Task 3).
+        final statuses = {for (final m in mastery.values) m.status};
+        expect(
+            statuses,
+            containsAll([
+              MasteryStatus.learning,
+              MasteryStatus.waiting,
+              MasteryStatus.mastered
+            ]));
+        expect(mastery[steady.id]!.masteredOn, 21);
+        expect(mastery[waiter.id]!.status, MasteryStatus.waiting);
 
         // Wreck the caches, then rebuild from the log.
         for (final id in srs.keys) {
@@ -836,7 +989,7 @@ void main() {
         expect(jsonEncode(out.toFirestore()), jsonEncode(sent.toFirestore()));
         // The fold still credits the answer as a known one.
         final rebuilt = await store.rebuild(catalog.byId, scheduler);
-        expect(rebuilt.mastery[g.id]!.clears, hasLength(1));
+        expect(rebuilt.mastery[g.id]!.credits, hasLength(1));
         // Export, then import into every store: the field rides along.
         final text = await exportStudy(store, exportedAt: at(10));
         expect(text, contains('"futureField":"kept"'));
@@ -1590,6 +1743,16 @@ void main() {
     expect([for (final e in await store.allEvents()) e.toFirestore()], sent);
     expect(sent, containsAll([unknown.toFirestore(), attempt.toFirestore()]));
     await store.close();
+  });
+
+  test(
+      'the shared store runs the mastery rule rebuild on its first open '
+      '(plan 2026-11-30, Task 3)', () async {
+    debugSetSharedJpStore(null);
+    addTearDown(() => debugSetSharedJpStore(null));
+    final store = JpStoreMemory();
+    expect(await sharedJpStore(open: () async => store), same(store));
+    expect(await store.meta(kMasteryRuleMetaKey), kMasteryRuleVersion);
   });
 
   group('JpStoreSqlite', () {

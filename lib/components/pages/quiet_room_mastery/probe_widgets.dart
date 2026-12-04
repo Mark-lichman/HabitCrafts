@@ -15,11 +15,20 @@
 // | [TableCellProbe]   | a cell of a table row         | the learner after the reveal        |
 // | [SayCardProbe]     | the say card of any kind (`sayCard`) | `PronunciationService` (Azure), counted |
 // | [SayItProbe]       | one form of a grammar example (Say-it) | `PronunciationService`     |
+// | [HearProbe]        | a word's hear card (`hear`): audio only | the picked English meaning |
+//
+// The teach card ([TeachCard], plan 2026-11-30, Task 7) is no probe: it opens an item not on
+// a studied lesson with the item on its own ([teachContentOf]: picture, meaning, Play, one
+// example sentence, a pattern's grammar point) and a Speak button that never grades. It hands
+// on no draft, so it earns nothing and is never a miss; its Continue lets the host ask a pick.
 //
 // Every grade comes from `gradeAnswer` (attempt.dart), so the rules hold the same on every
 // screen (D17):
 //   * 🚨 a hinted answer is hinted, never clear, and earns no credit (PIN-3);
-//   * the word hint ladder's last rung shows the answer, so any answer after it is wrong;
+//   * the hint ladder runs partial hint, then full answer (the word card's first hiragana,
+//     a fill-in's grammar hint, then Show answer). The last rung logs any answer after it
+//     wrong, but a hint or a reveal is help: it earns nothing and is never a miss (plan
+//     2026-11-30, Task 8, `creditOf`), and the card says so ([kAnswerShownVerdict]);
 //   * on a self-graded probe (conjugation, pair, table cell, word card) Got it or Knew it
 //     after the reveal is clear and Missed it or Not yet is wrong (PIN-13); a hint taken
 //     before the reveal makes Got it hinted;
@@ -47,14 +56,19 @@
 // it. A listen that throws frees the controls and goes to reportCaught, the route the
 // recorder's lost write takes (S4), so it is recorded as a handled error.
 //
-// A wrong answer never hides the answer (operator ruling 2026-11-05). A draft says whether
-// the answer was already on screen (`DrillAnswer.answerShown`: a self-graded reveal, a
-// compare, the ladder's last rung); the session moves straight on after such a wrong. After
+// A wrong answer the session holds never hides the answer (operator ruling 2026-11-05); a first
+// wrong that earns a second try moves to a fresh card first (plan 2026-11-30, Task 8). A draft
+// says whether the answer was already on screen (`DrillAnswer.answerShown`: a self-graded
+// reveal, a compare, the ladder's last rung); the session moves straight on after such a
+// wrong. After
 // any other wrong (a typed or spoken miss, a wrong pick, Show answer) the widget shows the
 // full answer, a fill-in as the whole sentence with the missing part filled in and marked,
-// and the learner's own answer when there is one, and the session adds one Next.
+// and the learner's own answer when there is one, and the session adds one Next. The Review
+// session gives a first wrong (not revealed, answer not on screen) one more try on a fresh
+// card before any answer shows (plan 2026-11-30, Task 8, Learning rule 5; session_widget.dart).
 //
-// Every widget shows the item's state pill with its n of 4 clears ([ProbeStatePill]).
+// Every widget shows the item's state pill: its ticks per format while Learning, then its
+// checks while it waits, never a date ([ProbeStatePill], plan 2026-11-30, Task 10).
 //
 // Type-it where the browser cannot record (plan 2026-11-19, Task 9, PIN-6; operator ruling
 // 2026-11-21). The three spoken cards ([WordRecallProbe], [SayCardProbe], [SayItProbe]) score a
@@ -70,12 +84,13 @@
 //   * a Say-it sentence's typed answer is unscored, as Skip: the Say-it track never counts.
 // Say it waits, disabled, until the browser has answered. The phone is always `works`.
 //
-// Review the lesson (plan 2026-11-06, Task 2, D21, PIN-5): the hosts (the Review session and
-// Practice now) put a [ReviewLessonLink] under every unanswered card. It names the lesson, and
-// the idea only where the title is not a card's answer, a conjugation or a table row in the
-// catalog ([reviewLessonDetail]), and shows "Lesson reviewed" once opened. A probe never sees
-// the review: the host passes each draft through [afterLessonReview], which makes a clear
-// hinted. Show English stays free.
+// Look at the sheet (plan 2026-11-06, Task 2, D21; plan 2026-11-30, Task 8): the hosts (the
+// Review session and Practice now) put a [ReviewLessonLink] under every unanswered card. It
+// names the lesson, and the idea only where the title is not a card's answer, a conjugation
+// or a table row in the catalog ([reviewLessonDetail]), and shows "Lesson reviewed" once
+// opened. A probe never sees the look: the host passes each draft through
+// [afterLessonReview], which marks it `lookedAtLesson`, help that earns nothing and is never a
+// miss, wrong included. Show English stays free in write and say.
 
 import 'dart:async';
 
@@ -84,6 +99,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/listening_bars.dart';
 import '../quiet_room_practice/pronunciation_service.dart';
 import '../quiet_room_practice/speech_service.dart'
@@ -96,41 +112,101 @@ import 'mastery_rule.dart';
 // `fillBlank` lives with the catalog, which builds a say card's whole sentence with it.
 export 'item_catalog.dart' show fillBlank;
 
+/// The state word of a Waiting item: past Learning, waiting for a surprise check. No date.
+const String kWaitingLabel = 'Waiting for a surprise check';
+
+/// The state word of a Mastered item. A miss after Mastered keeps it.
+const String kMasteredLabel = 'Mastered';
+
+/// The state word of an item in Learning, and of a New one.
+const String kLearningLabel = 'Learning';
+const String kNewLabel = 'New';
+
+/// The name of each format, as the labels show it (plan 2026-11-30, Task 10).
+const Map<AttemptFormat, String> kFormatNames = {
+  AttemptFormat.pick: 'Pick',
+  AttemptFormat.hear: 'Hear',
+  AttemptFormat.say: 'Say',
+  AttemptFormat.write: 'Write',
+};
+
+/// One earned tick, and one tick still to earn.
+const String kTickDone = '✓';
+const String kTickOpen = '○';
+
 /// Receives the one graded draft a probe widget hands on.
 typedef ProbeAnswered = void Function(DrillAnswer answer);
 
-/// The state pill's text: the n of 4 clears (D16), "0 of 4 clears". A New or Learning item
-/// shows no state word, so the chip never clashes with the session's section line (operator
-/// ruling 2026-11-05); the Mastered and Shaky markers stay. A Shaky item shows its regain
-/// clears as a bare count, because regaining also needs the [kRegainGapDays] gap, and a
-/// denominator would promise what the gap clause still blocks (as the study record page).
-String probeStateLabel(MasteryState s) {
-  final n = s.clearCount;
+/// The ticks of one format: an earned tick per credit, an open one per credit still needed.
+String formatTicks(int have, int need) {
+  final done = have < need ? have : need;
+  return kTickDone * done + kTickOpen * (need - done);
+}
+
+/// The check count while an item waits for its surprise checks: "1 of 3 checks". It never
+/// names a day: a check date is a surprise.
+String checksLabel(int checks) =>
+    '${checks < kChecksToMaster ? checks : kChecksToMaster} of $kChecksToMaster checks';
+
+/// The state pill's text (plan 2026-11-30, Task 10). A New or Learning item shows its ticks
+/// per format, one format at a time, for each of [formats] the item has, in [AttemptFormat]
+/// order: "Pick ✓ · Hear ✓○○ · Say ○○○ · Write ✓✓○". It shows no state word, so the chip never
+/// clashes with the session's section line (operator ruling 2026-11-05). A Waiting item shows
+/// its checks. A Mastered item shows Mastered, with its checks while a miss after Mastered has
+/// reset them. A cached old-rule Shaky item folds as Mastered (mastery_rule.dart), so it reads
+/// as Mastered. No label ever shows a date.
+String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
   switch (s.status) {
     case MasteryStatus.neu:
     case MasteryStatus.learning:
-      return '$n of $kClearsToMaster clears';
+      final parts = [
+        for (final f in AttemptFormat.values)
+          if (formats.contains(f))
+            '${kFormatNames[f]} ${formatTicks(s.ticks(f), kFormatCreditsNeeded[f]!)}'
+      ];
+      if (parts.isEmpty) {
+        return s.status == MasteryStatus.neu ? kNewLabel : kLearningLabel;
+      }
+      return parts.join(' · ');
+    case MasteryStatus.waiting:
+      return '$kWaitingLabel · ${checksLabel(s.checks)}';
     case MasteryStatus.mastered:
-      return 'Mastered · $kClearsToMaster of $kClearsToMaster';
     case MasteryStatus.shaky:
-      return 'Shaky · $n ${n == 1 ? 'clear' : 'clears'} toward regaining';
+      return s.checks >= kChecksToMaster
+          ? kMasteredLabel
+          : '$kMasteredLabel · ${checksLabel(s.checks)}';
   }
 }
 
-/// The item's state and its n of 4, shown at the top of every probe.
+/// The item's state word on its item page: Mastered, waiting for a surprise check, Learning
+/// or New. Never a date.
+String itemStateLabel(MasteryState s) => switch (s.status) {
+      MasteryStatus.mastered || MasteryStatus.shaky => kMasteredLabel,
+      MasteryStatus.waiting => kWaitingLabel,
+      MasteryStatus.learning => kLearningLabel,
+      MasteryStatus.neu => kNewLabel,
+    };
+
+/// The item's state with its ticks or checks ([probeStateLabel]), shown at the top of every
+/// probe and on every item list. [formats] are the formats the item has
+/// (`ItemDefLike.formats`).
 class ProbeStatePill extends StatelessWidget {
-  const ProbeStatePill({super.key, required this.state});
+  const ProbeStatePill({super.key, required this.state, required this.formats});
 
   final MasteryState state;
+  final Set<AttemptFormat> formats;
 
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final (fill, ink) = switch (state.status) {
       MasteryStatus.neu => (t.surface, t.inkMuted),
-      MasteryStatus.learning => (t.surfaceTinted, t.brand600),
-      MasteryStatus.mastered => (t.sage100, t.sage700),
-      MasteryStatus.shaky => (t.amberSurface, t.amber700),
+      MasteryStatus.learning || MasteryStatus.waiting => (
+          t.surfaceTinted,
+          t.brand600
+        ),
+      // A cached old-rule Shaky item folds as Mastered.
+      MasteryStatus.mastered || MasteryStatus.shaky => (t.sage100, t.sage700),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -139,7 +215,7 @@ class ProbeStatePill extends StatelessWidget {
         border: Border.all(color: t.border),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(probeStateLabel(state),
+      child: Text(probeStateLabel(state, formats: formats),
           style: qrText(t, size: 12.5, weight: FontWeight.w600, color: ink)),
     );
   }
@@ -229,6 +305,10 @@ const String kSpokenCloseVerdict = 'Close. No credit this time.';
 const String kSpokenUnscoredLine =
     'This could not be scored, so it does not count.';
 
+/// The button that plays a say card's recording back (plan 2026-11-30, Task 9, Learning
+/// rule 6). It shows once the card is answered and the check kept a recording.
+const String kPlayRecordingLabel = 'Hear my recording';
+
 /// The line an answered probe leaves behind.
 String _verdictText(Grade g) => switch (g) {
       Grade.clear => 'Clear.',
@@ -244,10 +324,13 @@ String _verdictText(Grade g) => switch (g) {
 /// The pill, the prompt and the body, the way every probe lays them out.
 class _ProbeFrame extends StatelessWidget {
   const _ProbeFrame({
+    required this.item,
     required this.state,
     required this.children,
   });
 
+  /// The item asked: the pill shows the ticks of its formats.
+  final ItemDefLike item;
   final MasteryState state;
   final List<Widget> children;
 
@@ -260,7 +343,7 @@ class _ProbeFrame extends StatelessWidget {
           children: [
             Align(
                 alignment: Alignment.centerLeft,
-                child: ProbeStatePill(state: state)),
+                child: ProbeStatePill(state: state, formats: item.formats)),
             const SizedBox(height: QuietRoomMetrics.space16),
             ...children,
           ],
@@ -311,10 +394,22 @@ Widget _quiet(QuietRoomTokens t, String text) => Padding(
       child: Text(text, style: qrText(t, size: 13.5, color: t.inkMuted)),
     );
 
-Widget _verdict(QuietRoomTokens t, Grade g, {bool spokenClose = false}) =>
+/// The verdict line after the learner asked for the answer (the hint ladder's last rung, or
+/// Show answer on a machine-checked card): help, so no credit and no miss (plan 2026-11-30,
+/// Task 8, Learning rule 4).
+const String kAnswerShownVerdict = 'Answer shown. No credit, and not a miss.';
+
+/// [shown] marks a wrong grade that only logs a reveal ([kAnswerShownVerdict]).
+Widget _verdict(QuietRoomTokens t, Grade g,
+        {bool spokenClose = false, bool shown = false}) =>
     Padding(
       padding: const EdgeInsets.only(top: 10),
-      child: Text(spokenClose ? kSpokenCloseVerdict : _verdictText(g),
+      child: Text(
+          spokenClose
+              ? kSpokenCloseVerdict
+              : shown && g == Grade.wrong
+                  ? kAnswerShownVerdict
+                  : _verdictText(g),
           style: qrText(t,
               size: 14,
               weight: FontWeight.w600,
@@ -462,7 +557,7 @@ class _ChooseProbeState extends State<ChooseProbe> {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, 'Choose the missing part'),
       _prompt(t, widget.probe.text),
       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -544,12 +639,16 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
   /// What the learner typed, shown beside the answer after a wrong.
   String? _given;
 
+  /// The learner tapped Show answer: help, never a miss.
+  bool _revealed = false;
+
   /// [answerShown] is true only after the compare: the answer was on screen before the mark.
   void _report(Grade grade,
       {bool revealed = false, bool answerShown = false, String? given}) {
     setState(() {
       _grade = grade;
       _given = given;
+      _revealed = revealed;
       _showAnswer = true;
       _empty = false;
     });
@@ -594,7 +693,7 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final open = _grade == null && !_selfCheck;
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, 'Fill in the missing part'),
       _prompt(t, widget.probe.text),
       TextField(
@@ -641,7 +740,7 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
         _quiet(t, 'This could not be checked. Compare it with the answer.'),
         _marks(t, miss: 'Missed it', got: 'Got it', onMark: _mark),
       ],
-      if (_grade != null) _verdict(t, _grade!),
+      if (_grade != null) _verdict(t, _grade!, shown: _revealed),
     ]);
   }
 }
@@ -942,9 +1041,13 @@ class _WordRecallProbeState extends State<WordRecallProbe>
       ]);
     }
     if (_grade != null) {
-      children.add(_verdict(t, _grade!, spokenClose: _spokenClose));
+      // The ladder's last rung showed the answer: help, never a miss. A card's own reveal is
+      // its design, so Not yet there stays a plain wrong.
+      children.add(_verdict(t, _grade!,
+          spokenClose: _spokenClose, shown: !_card && _revealedByHint));
     }
-    return _ProbeFrame(state: widget.state, children: children);
+    return _ProbeFrame(
+        item: widget.item, state: widget.state, children: children);
   }
 }
 
@@ -995,7 +1098,7 @@ class _RevealProbeState extends State<_RevealProbe> {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, widget.instruction),
       _prompt(t, widget.probe.text),
       if (widget.hint != null && !_hintTaken && !_revealed)
@@ -1146,10 +1249,13 @@ String sayCardInstruction(ItemDef item, ProbeDef probe) => switch (item.kind) {
 /// number and counter. The learner says the answer, and [PronunciationService] scores it by
 /// sound against the probe's hiragana (PIN-2). The grade comes from [gradeSpokenAnswer]:
 /// correct is clear, close is hinted and marked `spokenClose` (PIN-10), wrong is wrong, and an
-/// unverified check is unscored at once, with no Got it or Missed it (D10). Skip is unscored.
-/// The answer shows only after a scored answer, so an unscored card that comes back later in
-/// the section still hides it. The draft is never on the Say-it track: the host writes the
-/// session's source.
+/// unverified check is unscored at once, with no Got it or Missed it (D10): a failed Azure
+/// call, a failed sign-in or silence earns nothing and is never a miss, and the Review
+/// session asks the item again in another format the same day (plan 2026-11-30, Task 9).
+/// Skip is unscored. The answer shows only after a scored answer, so an unscored card that
+/// comes back later in the section still hides it. Once answered, a check that kept a
+/// recording offers [kPlayRecordingLabel], so the learner hears themselves (Learning rule 6).
+/// The draft is never on the Say-it track: the host writes the session's source.
 ///
 /// Where the browser cannot record (plan 2026-11-19, Task 9, PIN-6) the card shows the
 /// type-it form instead, and its answer goes on [sayCardTypedProbe], never on the say card.
@@ -1202,6 +1308,9 @@ class _SayCardProbeState extends State<SayCardProbe>
   Grade? _grade;
   bool _spokenClose = false;
   bool _notScored = false;
+
+  /// The check kept a recording the learner can play back (Learning rule 6).
+  bool _recorded = false;
 
   // The type-it form, where the browser cannot record.
   final TextEditingController _typed = TextEditingController();
@@ -1311,6 +1420,7 @@ class _SayCardProbeState extends State<SayCardProbe>
       setState(() => _checking = false);
       final g = gradeSpokenAnswer(r.verdict);
       _notScored = g.grade == Grade.unscored;
+      _recorded = widget.pronunciation.lastRecording != null;
       _report(g.grade, spokenClose: g.spokenClose);
     } catch (e, s) {
       // As the word card: the failure goes the recorder's way (S4), and no draft is written.
@@ -1328,7 +1438,7 @@ class _SayCardProbeState extends State<SayCardProbe>
     final t = QuietRoomTokens.of(context);
     final g = _grade;
     final scored = g != null && g != Grade.unscored;
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       if (widget.imageAsset != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -1361,6 +1471,9 @@ class _SayCardProbeState extends State<SayCardProbe>
       if (_notScored) _quiet(t, kSpokenUnscoredLine),
       if (scored) _answerLine(t, widget.probe.answer),
       if (g != null) _verdict(t, g, spokenClose: _spokenClose),
+      if (g != null && _recorded)
+        _quietButton(t, kPlayRecordingLabel,
+            () => unawaited(widget.pronunciation.playRecording())),
     ]);
   }
 
@@ -1400,7 +1513,7 @@ class _SayCardProbeState extends State<SayCardProbe>
 // --- the spoken sentence (Say-it) ----------------------------------------------
 
 /// A grammar example said aloud and scored by [PronunciationService], on the Say-it track: it
-/// is written with `sayIt`, so it never counts toward the four clears (D4). Correct is clear,
+/// is written with `sayIt`, so it never counts toward Mastered (D4). Correct is clear,
 /// close is hinted, wrong is wrong. An unverified check asks the learner: Got it is self,
 /// Missed it is unscored, because unverified is never wrong. Skip is unscored.
 ///
@@ -1515,7 +1628,7 @@ class _SayItProbeState extends State<SayItProbe> with _SpeechGate<SayItProbe> {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final open = _grade == null && !_unverified;
-    return _ProbeFrame(state: widget.state, children: [
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, typeOnly ? 'Type the sentence' : 'Say the sentence'),
       _prompt(t, widget.sentence ?? widget.probe.text),
       if (open && typeOnly) ...[
@@ -1562,10 +1675,334 @@ class _SayItProbeState extends State<SayItProbe> with _SpeechGate<SayItProbe> {
   }
 }
 
-// --- Review the lesson (plan 2026-11-06, Task 2, D21, PIN-5) ---------------------------------
+// --- teach card and hear card (plan 2026-11-30, Task 7) -----------------------------------------
 
-/// The quiet link on every unanswered card in the Review session and in Practice now.
-const String kReviewTheLesson = 'Review the lesson';
+/// Says Japanese text aloud; returns null on success or a message saying why not. The app
+/// passes `SpeechService.instance.speak`; a test passes a fake.
+typedef SpeakText = Future<String?> Function(String text);
+
+/// The teach card's controls and lines.
+const String kTeachLabel = 'New to you';
+const String kTeachPlay = 'Play';
+const String kTeachSpeak = 'Speak';
+const String kTeachSpeakLine = 'Say it aloud. This card is never scored.';
+const String kTeachContinue = 'Continue';
+
+/// The hear card's controls.
+const String kHearLabel = 'Listen, then choose the meaning';
+const String kHearPlay = 'Play';
+
+/// What a teach card shows (plan 2026-11-30, Task 7): the item, its picture (a word's), its
+/// meaning, what Play says, one example sentence and, for a grammar pattern, its grammar
+/// point (the form and what it means). A field the lesson data lacks is null and not shown.
+class TeachContent {
+  const TeachContent({
+    required this.title,
+    required this.audio,
+    this.meaning,
+    this.imageAsset,
+    this.exampleJp,
+    this.exampleEn,
+    this.grammarForm,
+    this.grammarExplain,
+  });
+
+  /// The item: a word's hiragana, a pattern, a particle, a form, a pair or a table row.
+  final String title;
+
+  /// What Play says: the item, or for a pattern or a particle its example sentence.
+  final String audio;
+  final String? meaning;
+  final String? imageAsset;
+  final String? exampleJp;
+  final String? exampleEn;
+  final String? grammarForm;
+  final String? grammarExplain;
+}
+
+List<Map<String, dynamic>> _mapsOf(Object? list) => [
+      for (final x in (list as List? ?? const []))
+        if (x is Map) Map<String, dynamic>.from(x)
+    ];
+
+String? _textOf(Object? v) {
+  final s = v is String ? v.trim() : null;
+  return s == null || s.isEmpty ? null : s;
+}
+
+/// The first example in [grammar] (a grammar example, then a particle example) with a
+/// phrase that starts with [kana], so the sentence holds the word, not a longer word that
+/// contains it by chance. A word of one hiragana gets none: too many phrases start with it.
+(String, String?)? _wordExample(String kana, Map<String, dynamic> grammar) {
+  if (kana.characters.length < 2) return null;
+  bool holds(String jp) =>
+      jp.split(RegExp(r'[\s　、。]+')).any((phrase) => phrase.startsWith(kana));
+  for (final lesson in _mapsOf(grammar['grammar'])) {
+    for (final point in _mapsOf(lesson['points'])) {
+      for (final ex in _mapsOf(point['examples'])) {
+        final jp = _textOf(ex['jp']);
+        if (jp != null && holds(jp)) return (jp, _textOf(ex['en']));
+      }
+    }
+  }
+  for (final p in _mapsOf(grammar['particles'])) {
+    final jp = _textOf(p['example']);
+    if (jp != null && holds(jp)) return (jp, _textOf(p['example_en']));
+  }
+  return null;
+}
+
+/// The teach card of [item] over the decoded `jp_grammar.json` [grammar]. An empty
+/// [grammar] still gives the item, its meaning where the catalog holds it, and what Play
+/// says.
+TeachContent teachContentOf(ItemDef item, Map<String, dynamic> grammar) {
+  final first = item.scoredProbes.firstOrNull;
+  switch (item.kind) {
+    case ItemKind.word:
+      final meaning =
+          item.probes.where((p) => p.template == 'card').firstOrNull?.text;
+      final ex = _wordExample(item.title, grammar);
+      return TeachContent(
+        title: item.title,
+        audio: item.title,
+        meaning: _textOf(meaning),
+        imageAsset: wordImageAsset(item.id),
+        exampleJp: ex?.$1,
+        exampleEn: ex?.$2,
+      );
+    case ItemKind.grammar:
+      Map<String, dynamic>? point;
+      for (final lesson in _mapsOf(grammar['grammar'])) {
+        for (final p in _mapsOf(lesson['points'])) {
+          if (p['id'] == item.id) point = p;
+        }
+      }
+      final ex = _mapsOf(point?['examples']).firstOrNull;
+      final jp = _textOf(ex?['jp']) ?? _textOf(point?['example']);
+      return TeachContent(
+        title: itemHeading(item),
+        audio: jp ?? item.title,
+        meaning: _textOf(point?['goal']),
+        exampleJp: jp,
+        exampleEn: _textOf(ex?['en']),
+        grammarForm: _textOf(point?['form']),
+        grammarExplain: _textOf(point?['explain']),
+      );
+    case ItemKind.particle:
+      final p = _mapsOf(grammar['particles'])
+          .where((x) => x['id'] == item.id)
+          .firstOrNull;
+      final jp = _textOf(p?['example']);
+      return TeachContent(
+        title: item.title,
+        audio: jp ?? item.title,
+        meaning: _textOf(p?['meaning']),
+        exampleJp: jp,
+        exampleEn: _textOf(p?['example_en']),
+      );
+    case ItemKind.conjugation:
+      return TeachContent(
+        title: conjugationFormLabel(_conjugationForm(item)),
+        audio: first?.answer ?? item.title,
+        exampleJp: first == null ? null : '${first.text} → ${first.answer}',
+      );
+    case ItemKind.pair:
+      return TeachContent(
+        title: item.title,
+        audio: item.title.replaceAll(' / ', '、'),
+        meaning: 'A verb pair: intransitive / transitive',
+      );
+    case ItemKind.tableRow:
+      return TeachContent(
+        title: item.title,
+        audio: first?.answer ?? item.title,
+        exampleJp: first == null ? null : '${first.text} → ${first.answer}',
+      );
+  }
+}
+
+/// The teach card (plan 2026-11-30, Task 7): the first card of an item not on a studied
+/// lesson. It shows [content] on its own, with no question, and Play says it. Speak asks the
+/// learner to say it aloud and never grades. The card has no answer to hand on: it earns
+/// nothing and is never a miss. Continue hands on to the host once, which then asks a pick.
+class TeachCard extends StatefulWidget {
+  const TeachCard({
+    super.key,
+    required this.item,
+    required this.content,
+    required this.onDone,
+    this.speak,
+  });
+
+  final ItemDef item;
+  final TeachContent content;
+  final VoidCallback onDone;
+
+  /// Says the audio; null uses `SpeechService.instance.speak`.
+  final SpeakText? speak;
+
+  @override
+  State<TeachCard> createState() => _TeachCardState();
+}
+
+class _TeachCardState extends State<TeachCard> {
+  bool _spoke = false;
+  bool _done = false;
+  String? _audioError;
+
+  Future<void> _play() async {
+    final speak = widget.speak ?? SpeechService.instance.speak;
+    final err = await speak(widget.content.audio.replaceAll('／', '、'));
+    if (mounted) setState(() => _audioError = err);
+  }
+
+  void _continue() {
+    if (_done) return;
+    _done = true;
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    final c = widget.content;
+    return Padding(
+      padding: const EdgeInsets.all(QuietRoomMetrics.space16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _label(t, kTeachLabel),
+          if (c.imageAsset != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Image.asset(c.imageAsset!,
+                  height: 160,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
+          _prompt(t, c.title),
+          if (c.meaning != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(c.meaning!, style: qrText(t, size: 17, color: t.ink)),
+            ),
+          if (c.grammarForm != null || c.grammarExplain != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (c.grammarForm != null)
+                    Text(c.grammarForm!,
+                        style: qrText(t,
+                            size: 15,
+                            weight: FontWeight.w600,
+                            color: t.inkStrong)),
+                  if (c.grammarExplain != null)
+                    Text(c.grammarExplain!,
+                        style: qrText(t, size: 14.5, color: t.ink)),
+                ],
+              ),
+            ),
+          if (c.exampleJp != null) ...[
+            Text(c.exampleJp!, style: qrText(t, size: 16, color: t.inkStrong)),
+            if (c.exampleEn != null) _quiet(t, c.exampleEn!),
+          ],
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 8, children: [
+            _button(t, kTeachPlay, _play),
+            _button(t, kTeachSpeak, () => setState(() => _spoke = true)),
+          ]),
+          if (_spoke) _quiet(t, kTeachSpeakLine),
+          if (_audioError != null) _quiet(t, _audioError!),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: _button(t, kTeachContinue, _continue, primary: true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The hear card ([kHearTemplate], plan 2026-11-30, Task 7): Play says the word, and the
+/// learner picks its meaning from the probe's English options. 🚨 The card shows no
+/// Japanese text, before or after the answer: the probe's `text` is only what Play says. The
+/// right meaning is clear and any other is wrong; after a wrong the card shows the pick and
+/// the right meaning, in English.
+class HearProbe extends StatefulWidget {
+  const HearProbe({
+    super.key,
+    required this.item,
+    required this.probe,
+    required this.state,
+    required this.onAnswer,
+    this.speak,
+  });
+
+  final ItemDef item;
+  final ProbeDef probe;
+  final MasteryState state;
+  final ProbeAnswered onAnswer;
+
+  /// Says the word; null uses `SpeechService.instance.speak`.
+  final SpeakText? speak;
+
+  @override
+  State<HearProbe> createState() => _HearProbeState();
+}
+
+class _HearProbeState extends State<HearProbe> {
+  String? _picked;
+  Grade? _grade;
+  String? _audioError;
+
+  Future<void> _play() async {
+    final speak = widget.speak ?? SpeechService.instance.speak;
+    final err = await speak(widget.probe.text);
+    if (mounted) setState(() => _audioError = err);
+  }
+
+  void _pick(String option) {
+    if (_picked != null) return;
+    final grade = gradeAnswer(
+        outcome: option == widget.probe.answer ? Outcome.right : Outcome.wrong,
+        selfGraded: false);
+    setState(() {
+      _picked = option;
+      _grade = grade;
+    });
+    widget.onAnswer(_draft(widget.item, widget.probe, grade));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return _ProbeFrame(item: widget.item, state: widget.state, children: [
+      _label(t, kHearLabel),
+      _button(t, kHearPlay, _play, primary: _picked == null),
+      if (_audioError != null) _quiet(t, _audioError!),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final o in widget.probe.options)
+          _button(t, o, _picked == null ? () => _pick(o) : null,
+              primary: _picked != null && o == widget.probe.answer),
+      ]),
+      if (_grade != null) _verdict(t, _grade!),
+      if (_grade == Grade.wrong) ...[
+        _quiet(t, 'Your answer: ${_picked!}'),
+        _quiet(t, 'It means: ${widget.probe.answer}'),
+      ],
+    ]);
+  }
+}
+
+// --- Look at the sheet (plan 2026-11-06, Task 2, D21; plan 2026-11-30, Task 8) -------------
+
+/// The quiet link on every unanswered card in the Review session and in Practice now. It
+/// opens the item's lesson sheet with the item marked; Back returns to the same card.
+const String kReviewTheLesson = 'Look at the sheet';
 
 /// The mark a card carries once its lesson was opened before the answer.
 const String kLessonReviewed = 'Lesson reviewed';
@@ -1605,30 +2042,29 @@ String reviewLessonDetail(ItemDef item) {
   return reviewLessonTitleIsAnAnswer(item) ? name : '$name · ${item.title}';
 }
 
-/// The draft [d] after a lesson review before the answer (PIN-5): a clear becomes hinted at
-/// hint level 1 or more, so a choose card (no hint of its own) is covered and a grammar hint
-/// taken as well is not counted twice. A spoken close loses its close mark the same way: the
-/// review was a hint, so it counts toward the two-hinted reset like any hinted answer
-/// (PIN-10). Wrong, other hinted, self and unscored come back unchanged. The host applies it
-/// in its answer handler; a review after the answer never reaches it.
-DrillAnswer afterLessonReview(DrillAnswer d) {
-  if (d.grade != Grade.clear && !d.spokenClose) return d;
-  return DrillAnswer(
-    itemId: d.itemId,
-    probeId: d.probeId,
-    template: d.template,
-    grade: Grade.hinted,
-    production: d.production,
-    selfGraded: d.selfGraded,
-    hintLevel: d.hintLevel < 1 ? 1 : d.hintLevel,
-    revealed: d.revealed,
-    sayIt: d.sayIt,
-    answerShown: d.answerShown,
-    atUtc: d.atUtc,
-  );
-}
+/// The draft [d] after "Look at the sheet" before the answer (plan 2026-11-30, Task 8,
+/// Learning rule 4): every grade is marked [DrillAnswer.lookedAtLesson], which is help, so the
+/// answer earns nothing and is never a miss (`creditOf`): a wrong after the look is no miss.
+/// A clear is written hinted, so its card says "Right with a hint" rather than Clear; the hint
+/// level stays the ladder's own, because the look is its own mark, not a hint rung. A spoken
+/// close loses its close mark: the look was help too. Every other field is kept. The host
+/// applies it in its answer handler; a look after the answer never reaches it.
+DrillAnswer afterLessonReview(DrillAnswer d) => DrillAnswer(
+      itemId: d.itemId,
+      probeId: d.probeId,
+      template: d.template,
+      grade: d.grade == Grade.clear ? Grade.hinted : d.grade,
+      production: d.production,
+      selfGraded: d.selfGraded,
+      hintLevel: d.hintLevel,
+      revealed: d.revealed,
+      sayIt: d.sayIt,
+      answerShown: d.answerShown,
+      atUtc: d.atUtc,
+      lookedAtLesson: true,
+    );
 
-/// "Review the lesson" over the lesson name ([reviewLessonDetail]), quiet under the card, and
+/// "Look at the sheet" over the lesson name ([reviewLessonDetail]), quiet under the card, and
 /// the "Lesson reviewed" mark once [reviewed]. The tap opens the lesson; the host owns the
 /// navigation.
 class ReviewLessonLink extends StatelessWidget {

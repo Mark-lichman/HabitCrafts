@@ -92,12 +92,13 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // The heading names the use, and the screen lists each of its patterns.
+    // The heading names the use, and the screen lists each of its patterns, each heading
+    // with its verb-form terms in plain English (plan 2026-11-30, Task 13).
     expect(find.text(use['label'] as String), findsOneWidget);
     expect(find.textContaining('${patterns.length} patterns, from lessons'),
         findsOneWidget);
     for (final p in patterns) {
-      expect(find.text(p), findsOneWidget);
+      expect(find.text(plainGrammarHeading(p)), findsOneWidget);
     }
   });
 
@@ -997,7 +998,7 @@ void main() {
       expect((await store.srs(openingPoint()))!.lastReviewDay, today);
       final m = (await store.mastery(openingPoint()))!;
       expect(m.status, MasteryStatus.learning);
-      expect(m.clears, hasLength(1));
+      expect(m.credits, hasLength(1));
     });
 
     testWidgets('a clear typed after Show hint writes a hinted',
@@ -1016,7 +1017,7 @@ void main() {
       expect(a.hintLevel, 1);
       expect(a.revealed, isFalse);
       // A hinted answer earns no clear (PIN-3).
-      expect((await store.mastery(openingPoint()))!.clears, isEmpty);
+      expect((await store.mastery(openingPoint()))!.credits, isEmpty);
     });
 
     testWidgets('Show answer writes a wrong with the revealed flag',
@@ -1120,7 +1121,7 @@ void main() {
       final grades = [for (final a in await store.attempts()) a.grade];
       expect(grades, [Grade.self, Grade.wrong]);
       // Self earns no clear (PIN-3).
-      expect((await store.mastery(openingPoint()))!.clears, isEmpty);
+      expect((await store.mastery(openingPoint()))!.credits, isEmpty);
     });
 
     testWidgets(
@@ -1136,7 +1137,7 @@ void main() {
       final grades = [for (final a in await store.attempts()) a.grade];
       expect(grades, [Grade.hinted]);
       // The answer was on screen, so it earns no clear (PIN-3).
-      expect((await store.mastery(openingPoint()))!.clears, isEmpty);
+      expect((await store.mastery(openingPoint()))!.credits, isEmpty);
     });
 
     testWidgets('the right answer retyped after Got it writes self then hinted',
@@ -1149,7 +1150,7 @@ void main() {
 
       final grades = [for (final a in await store.attempts()) a.grade];
       expect(grades, [Grade.self, Grade.hinted]);
-      expect((await store.mastery(openingPoint()))!.clears, isEmpty);
+      expect((await store.mastery(openingPoint()))!.credits, isEmpty);
     });
 
     testWidgets(
@@ -1165,7 +1166,7 @@ void main() {
       expect(await store.srs(openingPoint()), isNull);
       final m = await store.mastery(openingPoint());
       expect(m?.status ?? MasteryStatus.neu, MasteryStatus.neu);
-      expect(m?.clears ?? const [], isEmpty);
+      expect(m?.credits ?? const [], isEmpty);
     });
 
     testWidgets('an early wrong counts: the item is due tomorrow (PIN-14)',
