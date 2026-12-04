@@ -5,7 +5,8 @@
 // probe_widgets_test.dart): it shows four buttons that hand on a clear, a hinted, a wrong or an
 // unscored draft. The cases: the part order and the "Practice · 1 of 3" line, the attempt written
 // at answer time with the entry's `wasDue` and source (ASK-6), the no-credit card (PIN-3), the
-// Clear and Mastered cards (the fourth clear, and a Shaky item's regain), a wrong with no card
+// Clear and Mastered cards (the third right surprise check, and a cached old-rule Shaky item's
+// regain), a wrong with no card
 // (straight on when the answer was on screen, else the probe held under one Next, with the
 // real probes) and its re-ask as the last entry of its section, not due (PIN-11, operator
 // ruling 2026-11-05), the skip that moves an entry to the end of its
