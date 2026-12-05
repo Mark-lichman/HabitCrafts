@@ -87,6 +87,7 @@ def test_the_manifest_holds_a_hash_per_file_and_per_picture(course):
     assert manifest["pictures"] == {
         p.name: sha256(p.read_bytes()) for p in (course / "img").glob("*.webp")}
     assert manifest["publishedAt"] == NOW.isoformat()
+    assert set(manifest) - {"publishedAt"} == {"files", "pictures"}
 
 
 def test_item_ids_stay_the_picture_stems(course):
@@ -153,13 +154,35 @@ def test_course_paths_and_manifest_name_the_same_files(course):
     assert set(manifest["files"]) | {f"img/{p}" for p in manifest["pictures"]} == set(paths)
 
 
-def test_publish_writes_the_course_folder_never_the_repo():
+def test_the_manifest_keys_are_the_ones_the_app_reads(course):
+    # build_manifest writes the keys and CourseManifest.fromJson reads them by name. A
+    # rename on one side alone would load a manifest with no hashes on the phone.
+    keys = set(build_manifest(course_paths(course)))
+    assert keys == {"files", "pictures"}
+    reader = (JP.parents[1] / "lib" / "quiet_room" / "course_source.dart").read_text(
+        encoding="utf-8")
+    for key in keys:
+        assert f"json['{key}']" in reader, key
+
+
+def test_publish_writes_the_course_folder_never_the_repo(monkeypatch):
     # The default course folder is outside the repo, and publish reads and writes there.
     repo = JP.parents[1]
     assert publish.LESSONS.parent == publish.ASSET.parent
     assert course_upload.COURSE_DIR == publish.ASSET.parent
-    default = Path.home() / "habitcrafts-course"
-    assert repo not in default.parents
+    # conftest.py sets JP_COURSE_DIR, so read common.py's own default with it unset.
+    import importlib
+
+    import common
+    try:
+        monkeypatch.delenv("JP_COURSE_DIR")
+        importlib.reload(common)
+        assert repo not in common.COURSE_DIR.resolve().parents
+        assert common.COURSE_DIR == Path.home() / "habitcrafts-course"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(common)
+    assert common.COURSE_DIR == course_upload.COURSE_DIR
 
 
 def test_publish_word_speech_runs_on_the_made_up_course(course):

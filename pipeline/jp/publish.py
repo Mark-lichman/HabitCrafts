@@ -667,7 +667,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--upload", metavar="UID",
                     help="upload the course folder to this account after publishing")
-    ap.add_argument("--bucket", help="the Storage bucket (default: the project's own)")
+    ap.add_argument("--bucket", help="the Storage bucket (default: JP_COURSE_BUCKET)")
     args = ap.parse_args(argv)
     # The word file first: the grammar file's catalog reads it.
     publish_word_speech()
