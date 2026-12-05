@@ -1,0 +1,27 @@
+{
+ "course": "Made-up test course",
+ "note": "A small course written for the tests. It is not course material (plan 2026-11-30, D4).",
+ "lessonCount": 2,
+ "itemCount": 6,
+ "missingLessons": [1],
+ "lessons": [
+  {
+   "lesson": 2,
+   "source": "made-up",
+   "items": [
+    {"id": "L02_00", "kana": "ねこ", "gloss": "cat", "image": "assets/lessons/img/L02_00.webp", "kanji": ["猫"]},
+    {"id": "L02_01", "kana": "いぬ", "gloss": "dog", "image": "assets/lessons/img/L02_01.webp", "kanji": ["犬"]},
+    {"id": "L02_02", "kana": "いたいです", "gloss": "it hurts", "image": "assets/lessons/img/L02_02.webp", "speech": ["頭{あたま}が 痛{いた}いです", "痛{いた}いです"], "context": "あたまが"}
+   ]
+  },
+  {
+   "lesson": 3,
+   "source": "made-up",
+   "items": [
+    {"id": "L03_00", "kana": "のむ", "gloss": "to drink", "image": "assets/lessons/img/L03_00.webp", "kanji": ["飲む"], "verbGroup": 1, "dictionary": "のむ", "teForm": "のんで"},
+    {"id": "w.akeru", "kana": "あける", "gloss": "to open", "kanji": ["開ける"], "verbGroup": 2, "intransitive": "あく", "dictionary": "あける", "teForm": "あけて"},
+    {"id": "L03_02", "kana": "かえる", "gloss": "to go home", "image": "assets/lessons/img/L03_02.webp", "verbGroup": 1, "groupUncertain": true, "dictionary": "かえる", "teForm": "かえって"}
+   ]
+  }
+ ]
+}

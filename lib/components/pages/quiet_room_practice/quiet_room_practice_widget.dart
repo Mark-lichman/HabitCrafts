@@ -675,9 +675,11 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
                     aspectRatio: 265 / 200,
                     // 🚨 Labelled as the PROMPT, never with the word. The gloss here would
                     // read the answer aloud to exactly the learner being asked for it.
-                    child: Image.asset(card['image'] as String,
+                    child: Image(
+                        image: coursePicture(card['image'] as String),
                         fit: BoxFit.contain,
-                        semanticLabel: 'Picture prompt for this word'),
+                        semanticLabel: 'Picture prompt for this word',
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                   ),
                 ),
               ),

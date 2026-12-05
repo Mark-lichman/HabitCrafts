@@ -149,6 +149,7 @@ import 'lesson_page_widget.dart' show lessonTargetOf;
 import 'local_day.dart';
 import 'mastery_rule.dart';
 import 'plan_builder.dart';
+import '/quiet_room/lesson_catalog.dart' show wordPicture;
 import 'probe_widgets.dart';
 import 'scheduler.dart';
 
@@ -460,8 +461,7 @@ SessionProbeBuilder standardProbeBuilder({
             ItemKind.particle => particleEnglish(item, probe),
             _ => null,
           },
-          imageAsset:
-              item.kind == ItemKind.word ? wordImageAsset(item.id) : null,
+          picture: item.kind == ItemKind.word ? wordPicture(item.id) : null,
           onAnswer: r.onAnswer);
     }
     switch (item.kind) {
@@ -514,7 +514,7 @@ SessionProbeBuilder standardProbeBuilder({
             probe: probe,
             state: r.state,
             pronunciation: pronunciation,
-            imageAsset: wordImageAsset(item.id),
+            picture: wordPicture(item.id),
             onAnswer: r.onAnswer);
       case ItemKind.conjugation:
         return ConjugationProbe(

@@ -1,0 +1,122 @@
+{
+ "note": "A small grammar file written for the tests. It is not course material (plan 2026-11-30, D4).",
+ "reviewed": {"by": "test", "at": "2026-12-05", "corrections": []},
+ "types": [
+  {"id": "grammar_point", "label": "Grammar"},
+  {"id": "particle", "label": "Particle"},
+  {"id": "reference_table", "label": "Numbers and counters"},
+  {"id": "verb_pair", "label": "Verb pair"},
+  {"id": "conjugation", "label": "Conjugation"},
+  {"id": "vocabulary", "label": "Vocabulary"}
+ ],
+ "uses": [
+  {"id": "reason", "label": "Giving a reason"},
+  {"id": "request", "label": "Asking someone to do something"},
+  {"id": "topic", "label": "Saying what something is about"}
+ ],
+ "catalog": [
+  {"id": "test.L26.1", "type": "grammar_point", "source": "Test", "lesson": 26, "title": "ふつうForm＋んです", "summary": "Explain a reason", "uses": ["reason"], "search": ["ねこが すきなんです。"], "from": ["test"], "open": {"screen": "grammar", "lesson": 26, "point": "test.L26.1"}},
+  {"id": "test.L26.2", "type": "grammar_point", "source": "Test", "lesson": 26, "title": "てForm＋ください", "summary": "Ask someone to do something", "uses": ["request"], "search": ["まどを あけて ください。"], "from": ["test"], "open": {"screen": "grammar", "lesson": 26, "point": "test.L26.2"}},
+  {"id": "test.particle.1", "type": "particle", "source": "Test", "lesson": 26, "title": "について", "summary": "About", "uses": ["topic"], "search": ["ねこに ついて はなします。"], "from": ["test"], "open": {"screen": "grammar", "lesson": 26}},
+  {"id": "test.particle.2", "type": "particle", "source": "Test", "lesson": null, "title": "として", "summary": "As", "uses": ["topic"], "search": ["せんせいとして はたらきます。"], "from": ["test"], "open": {"screen": "grammar", "query": "として"}},
+  {"id": "test_pairs.1", "type": "verb_pair", "source": "Test", "title": "あく / あける", "summary": "open", "uses": [], "search": ["あく", "あける"], "from": ["test"], "open": {"screen": "pairs"}},
+  {"id": "ref.counters", "type": "reference_table", "source": "Test", "title": "Counters", "summary": "Counting things", "uses": [], "search": ["ひとつ"], "from": ["test"], "open": {"screen": "reference"}}
+ ],
+ "grammar": [
+  {
+   "lesson": 26,
+   "title": "Made-up lesson",
+   "status": "draft",
+   "points": [
+    {
+     "id": "test.L26.1",
+     "pattern": "ふつうForm＋んです",
+     "goal": "Explain a reason",
+     "uses": ["reason"],
+     "prereqs": ["conj.nai", "conj.ta"],
+     "example": "ねこが すきなんです。",
+     "explain": "んです after a plain form gives a reason.",
+     "examples": [
+      {"jp": "あたまが いたいんです。", "jp_ruby": "あたまが いたいんです。", "en": "I have a headache, you see.", "jp_speech": "頭{あたま}が 痛{いた}いんです。"},
+      {"jp": "いぬが すきなんです。", "jp_ruby": "犬{いぬ}が すきなんです。", "en": "I like dogs, you see."}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "いぬが すき＿＿。", "prompt_ruby": "犬{いぬ}が すき＿＿。", "en": "I like dogs, you see.", "answer": "なんです", "answer_ruby": "なんです", "accepted": ["なんですよ"], "accepted_ruby": ["なんですよ"], "hint": "A な-adjective needs な", "sentence_speech": "犬{いぬ}が 好{す}きなんです。"},
+      {"kind": "choose", "prompt": "みずを ＿＿んです。", "prompt_ruby": "水{みず}を ＿＿んです。", "en": "I drink water, you see.", "answer": "のむ", "answer_ruby": "飲{の}む", "options": ["のむ", "のみます", "のんで"], "accepted": [], "accepted_ruby": [], "hint": "Plain form before んです"}
+     ]
+    },
+    {
+     "id": "test.L26.2",
+     "pattern": "てForm＋ください",
+     "goal": "Ask someone to do something",
+     "uses": ["request"],
+     "prereqs": ["conj.te"],
+     "example": "まどを あけて ください。",
+     "examples": [
+      {"jp": "まどを あけて ください。", "jp_ruby": "窓{まど}を 開{あ}けて ください。", "en": "Please open the window."}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "みずを ＿＿ ください。", "en": "Please drink some water.", "answer": "のんで", "accepted": [], "accepted_ruby": []}
+     ]
+    }
+   ]
+  }
+ ],
+ "words": [
+  {"id": "L02_00", "reading": "ねこ", "gloss": "cat", "lesson": 2, "verbGroup": null},
+  {"id": "L03_00", "reading": "のむ", "gloss": "to drink", "lesson": 3, "verbGroup": 1}
+ ],
+ "particles": [
+  {
+   "id": "test.particle.1",
+   "expression": "について",
+   "meaning": "About",
+   "example": "ねこに ついて はなします。",
+   "taught_in": [26],
+   "example_en": "I talk about cats.",
+   "example_en_reviewed": false,
+   "cloze": {"prompt": "ねこ＿＿ はなします。", "answer": "について", "accepted": ["に ついて"], "from": "particle_clozes.json"},
+   "sentences": [
+    {"prompt": "ねこ＿＿ はなします。", "answer": "について", "accepted": ["に ついて"], "from": "particle_clozes.json", "english": "I talk about cats.", "reviewed": false},
+    {"prompt": "いぬ＿＿ かきます。", "answer": "について", "accepted": ["に ついて"], "from": "particle_sentences.json", "english": "I write about dogs.", "reviewed": false}
+   ]
+  },
+  {
+   "id": "test.particle.2",
+   "expression": "として",
+   "meaning": "As",
+   "example": "せんせいとして はたらきます。",
+   "taught_in": [],
+   "example_en": "I work as a teacher.",
+   "example_en_reviewed": false,
+   "cloze": {"prompt": "せんせい＿＿ はたらきます。", "answer": "として", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "せんせい＿＿ はたらきます。", "answer": "として", "accepted": [], "from": "example", "english": "I work as a teacher.", "reviewed": false}
+   ]
+  }
+ ],
+ "reference": [
+  {
+   "id": "counters",
+   "title": "Counters",
+   "columns": [{"written": "つ", "kana": "ひとつ…", "gloss": "general things"}, {"written": "本", "kana": "ほん", "gloss": "long things"}],
+   "rows": ["1", "2"],
+   "cells": [
+    {"row": "1", "col": "つ", "reading": "ひとつ", "alt": [], "mark": "special"},
+    {"row": "2", "col": "つ", "reading": "ふたつ", "alt": [], "mark": "special"},
+    {"row": "1", "col": "本", "reading": "いっぽん", "alt": [], "mark": "sound_change"},
+    {"row": "2", "col": "本", "reading": "にほん", "alt": [], "mark": "regular"}
+   ]
+  }
+ ],
+ "pairs": [
+  {"transitive": "あける", "intransitive": "あく", "transitive_group": 2, "intransitive_group": 1, "gloss": "open", "ex_transitive": "まどを あけます。", "ex_intransitive": "まどが あきます。", "source": "Test"}
+ ],
+ "conjugation": {
+  "forms": ["masu", "te", "ta", "nai", "potential", "volitional", "conditional", "imperative", "prohibitive", "passive", "causative", "causative_passive"],
+  "verbs": [
+   {"dictionary": "あける", "group": 2, "masu": "あけます", "te": "あけて", "ta": "あけた", "nai": "あけない", "potential": "あけられる", "volitional": "あけよう", "conditional": "あければ", "imperative": "あけろ", "prohibitive": "あけるな", "passive": "あけられる", "causative": "あけさせる", "causative_passive": "あけさせられる"},
+   {"dictionary": "のむ", "group": 1, "masu": "のみます", "te": "のんで", "ta": "のんだ", "nai": "のまない", "potential": "のめる", "volitional": "のもう", "conditional": "のめば", "imperative": "のめ", "prohibitive": "のむな", "passive": "のまれる", "causative": "のませる", "causative_passive": "のまされる"}
+  ]
+ }
+}

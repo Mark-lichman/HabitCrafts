@@ -1,52 +1,139 @@
-// Tests for the lesson catalog (plan 2026-11-28-habitcrafts-standards-hardening, Task 2).
+// Tests for the lesson catalog (plan 2026-11-28-habitcrafts-standards-hardening, Task 2) and
+// its course source (plan 2026-11-30-learning-mastery-build, Task 19, End state 12).
 //
-// The catalog loads the real `assets/lessons/` files through the test binding, so a field the
-// pipeline renames or drops fails here before a lesson screen renders it blank. Each group
-// pins the fields one of today's parsers reads: the lesson, library, practice and item
-// catalog code for `jp_lessons.json`, and the study kit and item catalog for
-// `jp_grammar.json`. Counts are measured from the raw files on each run, never hard-coded.
+// The course lives under the signed-in account, never in the repo (D4). Every case here
+// loads the small made-up course in test/fixtures/course/ through [AccountCourseSource],
+// with a fake account (manifest plus files) and an in-memory device cache. The field groups
+// pin what today's parsers read: the lesson, library, practice and item catalog code for
+// `jp_lessons.json`, and the study kit and item catalog for `jp_grammar.json`. Counts are
+// measured from the raw files on each run, never hard-coded. The source group pins the
+// account behavior: the first load downloads, a later run opens offline from the cache,
+// only a changed file downloads again, pictures come from the cache, and a second account
+// never sees the first one's course.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/services.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
+    show ItemKind;
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 
-Map<String, dynamic> _read(String path) =>
-    json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
+import 'course_fixture.dart';
 
-/// A bundle that fails its first [failures] loads, then reads the real file.
-class _FlakyBundle extends CachingAssetBundle {
-  _FlakyBundle(this.failures);
+const _dir = 'test/fixtures/course';
 
-  int failures;
-  int loads = 0;
+Map<String, dynamic> _read(String name) =>
+    json.decode(File('$_dir/$name').readAsStringSync()) as Map<String, dynamic>;
 
-  @override
-  Future<ByteData> load(String key) async {
-    loads++;
-    if (failures > 0) {
-      failures--;
-      throw StateError('asset missing: $key');
+Uint8List _bytes(String name) => File('$_dir/$name').readAsBytesSync();
+
+/// A 1x1 PNG, the bytes of every made-up picture.
+final Uint8List _png = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+
+/// One account's course, as publish.py leaves it: the files and a manifest of hashes.
+class _FakeAccount implements CourseRemote {
+  _FakeAccount(this.uid) {
+    put(kCourseLessonsFile, _bytes(kCourseLessonsFile), 'lessons-v1');
+    put(kCourseGrammarFile, _bytes(kCourseGrammarFile), 'grammar-v1');
+    for (final file in _pictureFiles) {
+      putPicture(file, _png, 'pic-v1');
     }
-    return rootBundle.load(key);
+  }
+
+  final String uid;
+  final Map<String, Uint8List> files = {};
+  final Map<String, String> fileHashes = {};
+  final Map<String, String> pictureHashes = {};
+
+  /// False is offline: every read fails.
+  bool online = true;
+
+  /// True leaves the manifest read hanging, as a slow network does.
+  bool hang = false;
+
+  /// Every path downloaded, in order.
+  final List<String> downloads = [];
+  int manifestReads = 0;
+
+  void put(String name, Uint8List bytes, String hash) {
+    files[name] = bytes;
+    fileHashes[name] = hash;
+  }
+
+  void putPicture(String file, Uint8List bytes, String hash) {
+    files['img/$file'] = bytes;
+    pictureHashes[file] = hash;
   }
 
   @override
-  Future<String> loadString(String key, {bool cache = true}) async {
-    final data = await load(key);
-    return utf8.decode(data.buffer.asUint8List());
+  Future<CourseManifest?> manifest() async {
+    manifestReads++;
+    if (hang) return Completer<CourseManifest?>().future;
+    if (!online) throw const SocketException('offline');
+    if (fileHashes.isEmpty) return null;
+    return CourseManifest.fromJson({
+      'files': {...fileHashes},
+      'pictures': {...pictureHashes},
+      'publishedAt': 'ignored',
+    });
   }
+
+  @override
+  Future<Uint8List> download(String path) async {
+    if (!online) throw const SocketException('offline');
+    final bytes = files[path];
+    if (bytes == null) throw StateError('no $path on $uid');
+    downloads.add(path);
+    return bytes;
+  }
+}
+
+/// The picture files of the made-up course's words, read from its words file.
+final List<String> _pictureFiles = [
+  for (final l in _read(kCourseLessonsFile)['lessons'] as List)
+    for (final w in (l as Map)['items'] as List)
+      if ((w as Map)['image'] != null) (w['image'] as String).split('/').last,
+];
+
+/// One app run on one device: a fresh source over [cache], signed in as [uid].
+AccountCourseSource _run(Map<String, _FakeAccount> accounts,
+    Map<String, CourseCache> caches, String? Function() uid,
+    {Duration timeout = const Duration(seconds: 10)}) {
+  return AccountCourseSource(
+    uid: uid,
+    remote: (u) => accounts[u]!,
+    cache: (u) async => caches[u]!,
+    manifestTimeout: timeout,
+  );
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  final rawLessons = _read('assets/lessons/jp_lessons.json');
-  final rawGrammar = _read('assets/lessons/jp_grammar.json');
+  final rawLessons = _read(kCourseLessonsFile);
+  final rawGrammar = _read(kCourseGrammarFile);
 
-  setUp(LessonCatalog.resetForTest);
+  late _FakeAccount alice;
+  late Map<String, _FakeAccount> accounts;
+  late Map<String, CourseCache> caches;
+  late AccountCourseSource source;
+
+  setUp(() {
+    alice = _FakeAccount('alice');
+    accounts = {'alice': alice};
+    caches = {'alice': MemoryCourseCache(keepsOffline: true)};
+    source = _run(accounts, caches, () => 'alice');
+    LessonCatalog.useSourceForTest(source);
+  });
+
+  tearDownAll(() => LessonCatalog.useSourceForTest(const BundleCourseSource()));
 
   group('jp_lessons.json', () {
     late JpLessonsDoc doc;
@@ -115,6 +202,7 @@ void main() {
       }
       // The optional fields are not all absent: each parser has data to read.
       expect(words.where((w) => w.image != null), isNotEmpty);
+      expect(words.where((w) => w.image == null), isNotEmpty);
       expect(words.where((w) => w.kanji.isNotEmpty), isNotEmpty);
       expect(words.where((w) => w.speech.isNotEmpty), isNotEmpty);
       expect(words.where((w) => w.verbGroup != null), isNotEmpty);
@@ -122,7 +210,7 @@ void main() {
     });
 
     test(
-        'a word id is its image stem, else its own id, as the item catalog keys it',
+        'a word id is its picture stem, else its own id, as the item catalog keys it',
         () {
       for (final w in doc.words) {
         final image = w.image;
@@ -130,6 +218,7 @@ void main() {
           expect(w.itemId, w.id);
         } else {
           expect(image, endsWith('/${w.itemId}.webp'));
+          expect(image.split('/').last, wordPicture(w.itemId));
         }
       }
     });
@@ -220,6 +309,13 @@ void main() {
       }
     });
 
+    test('the speech-only kanji forms the speech judge reads', () {
+      final example = doc.lessons.first.points.first.examples.first;
+      expect(example.speechForms, ['頭が 痛いんです。']);
+      final fill = doc.lessons.first.points.first.practice.first;
+      expect(fill.speechForms, ['犬が 好きなんです。']);
+    });
+
     test('the particle fields the item catalog reads', () {
       expect(doc.particles, isNotEmpty);
       for (final p in doc.particles) {
@@ -286,7 +382,111 @@ void main() {
     });
   });
 
-  group('the loader', () {
+  group('the course comes from the signed-in account', () {
+    test('the first load downloads both files from the account', () async {
+      final lessons = await LessonCatalog.lessons();
+      final grammar = await LessonCatalog.grammar();
+      expect(lessons.course, rawLessons['course']);
+      expect(grammar.raw, rawGrammar);
+      expect(alice.downloads.take(2), [kCourseLessonsFile, kCourseGrammarFile]);
+      expect(alice.manifestReads, 1, reason: 'one sync per app run');
+    });
+
+    test('a later run opens the course offline from the cache', () async {
+      await LessonCatalog.lessons();
+      await source.prefetched;
+
+      // The next app run, with no network.
+      alice.online = false;
+      alice.downloads.clear();
+      final offline = _run(accounts, caches, () => 'alice');
+      LessonCatalog.useSourceForTest(offline);
+
+      final lessons = await LessonCatalog.lessons();
+      final grammar = await LessonCatalog.grammar();
+      expect(lessons.words.length, rawLessons['itemCount']);
+      expect(grammar.lessons, isNotEmpty);
+      for (final file in _pictureFiles) {
+        expect(await offline.pictureBytes(file), _png, reason: file);
+      }
+      expect(alice.downloads, isEmpty);
+    });
+
+    test('a manifest read that hangs falls back to the cached copy', () async {
+      await LessonCatalog.lessons();
+      alice.hang = true;
+      final slow = _run(accounts, caches, () => 'alice',
+          timeout: const Duration(milliseconds: 10));
+      LessonCatalog.useSourceForTest(slow);
+      expect((await LessonCatalog.lessons()).course, rawLessons['course']);
+    });
+
+    test('offline before the first load, the catalog says so and retries later',
+        () async {
+      alice.online = false;
+      await expectLater(
+          LessonCatalog.lessons(), throwsA(isA<CourseUnavailable>()));
+      alice.online = true;
+      expect((await LessonCatalog.lessons()).course, rawLessons['course']);
+    });
+
+    test('an account with no course gives CourseUnavailable', () async {
+      alice.files.clear();
+      alice.fileHashes.clear();
+      alice.pictureHashes.clear();
+      await expectLater(
+          LessonCatalog.grammar(), throwsA(isA<CourseUnavailable>()));
+    });
+
+    test('signed out, nothing loads and nothing downloads', () async {
+      LessonCatalog.useSourceForTest(_run(accounts, caches, () => null));
+      await expectLater(
+          LessonCatalog.lessons(), throwsA(isA<CourseUnavailable>()));
+      expect(alice.manifestReads, 0);
+      expect(alice.downloads, isEmpty);
+    });
+
+    test('a new publish downloads only the file whose hash changed', () async {
+      await LessonCatalog.lessons();
+      await source.prefetched;
+
+      final changed = Map<String, dynamic>.of(rawGrammar)
+        ..['note'] = 'published again';
+      alice.put(kCourseGrammarFile,
+          Uint8List.fromList(utf8.encode(json.encode(changed))), 'grammar-v2');
+      alice.downloads.clear();
+
+      LessonCatalog.useSourceForTest(_run(accounts, caches, () => 'alice'));
+      expect((await LessonCatalog.grammar()).raw['note'], 'published again');
+      await LessonCatalog.lessons();
+      expect(alice.downloads, [kCourseGrammarFile]);
+    });
+
+    test('pictures are fetched once into a cache that keeps them', () async {
+      await LessonCatalog.lessons();
+      await source.prefetched;
+      expect(alice.downloads.where((p) => p.startsWith('img/')).toSet(),
+          {for (final f in _pictureFiles) 'img/$f'});
+      final cache = caches['alice']! as MemoryCourseCache;
+      for (final f in _pictureFiles) {
+        expect(cache.files['img/$f'], _png, reason: f);
+      }
+    });
+
+    test('the web cache fetches a picture only when it is shown', () async {
+      caches['alice'] = MemoryCourseCache();
+      final web = _run(accounts, caches, () => 'alice');
+      LessonCatalog.useSourceForTest(web);
+      await LessonCatalog.lessons();
+      await web.prefetched;
+      expect(alice.downloads.where((p) => p.startsWith('img/')), isEmpty);
+
+      final file = _pictureFiles.first;
+      expect(await web.pictureBytes(file), _png);
+      expect(await web.pictureBytes(file), _png);
+      expect(alice.downloads.where((p) => p.startsWith('img/')), ['img/$file']);
+    });
+
     test('parses each file once and caches it', () async {
       final a = await LessonCatalog.lessons();
       final b = await LessonCatalog.lessons();
@@ -296,30 +496,77 @@ void main() {
       expect(identical(g, h), isTrue);
     });
 
-    test('a failed load is not cached, so the next call retries', () async {
-      final bundle = _FlakyBundle(1);
-      await expectLater(
-          LessonCatalog.lessons(bundle: bundle), throwsA(anything));
-      final doc = await LessonCatalog.lessons(bundle: bundle);
-      expect(doc.lessons, isNotEmpty);
-      expect(bundle.loads, 2);
+    test("a second account never sees the first account's course", () async {
+      var uid = 'alice';
+      final bob = _FakeAccount('bob');
+      final bobs = Map<String, dynamic>.of(rawLessons)..['course'] = "Bob's";
+      bob.put(kCourseLessonsFile,
+          Uint8List.fromList(utf8.encode(json.encode(bobs))), 'bob-v1');
+      accounts['bob'] = bob;
+      caches['bob'] = MemoryCourseCache(keepsOffline: true);
+      LessonCatalog.useSourceForTest(_run(accounts, caches, () => uid));
+
+      expect((await LessonCatalog.lessons()).course, rawLessons['course']);
+      uid = 'bob';
+      expect((await LessonCatalog.lessons()).course, "Bob's");
+      expect(coursePicture('L02_00.webp'),
+          isNot(equals(CoursePicture(source, 'L02_00.webp', 'alice'))));
     });
 
-    test('a malformed file throws a FormatException naming the field', () {
-      expect(
-          () => JpLessonsDoc.fromJson({
-                'course': 'x',
-                'lessons': [
-                  {
-                    'lesson': 2,
-                    'items': [
-                      {'kana': 'ほん', 'gloss': 'book'}
-                    ]
-                  }
-                ]
-              }),
-          throwsA(isA<FormatException>()
-              .having((e) => e.message, 'message', contains('id'))));
+    test('a words-file picture path shows the account picture by file name',
+        () {
+      expect(coursePicture('assets/lessons/img/L02_00.webp'),
+          CoursePicture(source, 'L02_00.webp', 'alice'));
+      expect(coursePicture(wordPicture('L02_00')),
+          CoursePicture(source, 'L02_00.webp', 'alice'));
     });
+
+    testWidgets('a course picture renders from the cache with no network',
+        (tester) async {
+      await tester.runAsync(() async {
+        await LessonCatalog.lessons();
+        await source.prefetched;
+      });
+      alice.online = false;
+      final offline = _run(accounts, caches, () => 'alice');
+      LessonCatalog.useSourceForTest(offline);
+      final image = coursePicture(wordPicture('L02_00'));
+
+      Object? failed;
+      await tester.runAsync(() async {
+        final done = Completer<void>();
+        image.resolve(ImageConfiguration.empty).addListener(ImageStreamListener(
+            (_, __) => done.complete(),
+            onError: (e, _) => done.completeError(e)));
+        await done.future.catchError((Object e) => failed = e);
+      });
+      expect(failed, isNull);
+    });
+
+    test('item ids stay the same: a word id is its picture stem', () async {
+      final catalog = ItemCatalog.fromDocs(rawGrammar, rawLessons);
+      final words = (await LessonCatalog.lessons()).words.toList();
+      expect([for (final i in catalog.ofKind(ItemKind.word)) i.id],
+          [for (final w in words) w.itemId]);
+      expect(words.map((w) => w.itemId), contains('L02_00'));
+      expect(words.map((w) => w.itemId), contains('w.akeru'));
+    });
+  });
+
+  test('a malformed file throws a FormatException naming the field', () {
+    expect(
+        () => JpLessonsDoc.fromJson({
+              'course': 'x',
+              'lessons': [
+                {
+                  'lesson': 2,
+                  'items': [
+                    {'kana': 'ほん', 'gloss': 'book'}
+                  ]
+                }
+              ]
+            }),
+        throwsA(isA<FormatException>()
+            .having((e) => e.message, 'message', contains('id'))));
   });
 }
