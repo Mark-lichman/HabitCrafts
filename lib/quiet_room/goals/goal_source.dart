@@ -18,6 +18,8 @@
 //     (studied_toggle.dart), which LessonPageWidget, QuietRoomGrammarWidget and the Library's
 //     Sheets tab (QuietRoomLibraryWidget) show.
 // So the daily lesson draws from stored goals, and the Studied notice names goal words.
+// The small goal setup (GoalSetupWidget, goal_setup_widget.dart, Task 16) also reads
+// [sharedGoalSource] when no source is passed, and saves to it when it is the goal store.
 // A test passes its own source, or sets one with [debugSetSharedGoalSource].
 
 import 'package:cloud_firestore/cloud_firestore.dart';
