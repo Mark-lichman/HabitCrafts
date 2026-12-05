@@ -45,6 +45,7 @@ import '/quiet_room/goals/all_goals_widget.dart';
 import '/quiet_room/goals/big_goal_widget.dart';
 import '/quiet_room/goals/goal_setup_widget.dart';
 import '/quiet_room/goals/goal_tree_widget.dart';
+import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
 
 export 'package:go_router/go_router.dart';
@@ -360,6 +361,23 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           path: GoalSetupWidget.routePath,
           builder: (context, params) => GoalSetupWidget(
             bigGoalId: params.getParam('goal', ParamType.String),
+            againSkillId: params.getParam('again', ParamType.String),
+          ),
+        ),
+        // "I did it" for one small goal, and then-and-now on a big goal (plan 2026-11-30,
+        // Task 17). Each reads the account's goals itself, so a reload lands on the same screen.
+        FFRoute(
+          name: SelfAssessmentWidget.routeName,
+          path: SelfAssessmentWidget.routePath,
+          builder: (context, params) => SelfAssessmentWidget(
+            skillId: params.getParam('skill', ParamType.String) ?? '',
+          ),
+        ),
+        FFRoute(
+          name: ThenAndNowWidget.routeName,
+          path: ThenAndNowWidget.routePath,
+          builder: (context, params) => ThenAndNowWidget(
+            goalId: params.getParam('goal', ParamType.String),
           ),
         ),
         // Setting a big goal, or pausing or dropping one (plan 2026-11-30, Task 24). With no

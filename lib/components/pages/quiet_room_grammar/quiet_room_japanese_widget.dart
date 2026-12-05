@@ -11,6 +11,9 @@
 //     5 practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume, no minutes.
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) with what the lesson moved
 //     on the goal ([lessonMovedOf]), and the Extra practice card ([openExtraPractice]);
+//   * over the Tonight card, the milestone reminders of the learner's goals
+//     (milestone_reminder.dart, plan 2026-11-30, Task 17), the same ones the signed-in Today
+//     shows;
 //   * the mastered count, the kept rate over the last [kKeptRateDays] days, and the habit line:
 //     the study nights, counted from finished lessons. No session dots (D6): they worked like
 //     a streak;
@@ -64,6 +67,7 @@ import '/components/pages/quiet_room_mastery/tonight_card.dart';
 import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/goals/milestone_reminder.dart';
 import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 import 'quiet_room_drills_widget.dart';
@@ -556,6 +560,17 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
         children: [
           Text('日本語', style: qrTitle(t, size: 30)),
           const SizedBox(height: 16),
+          // The milestone reminders (Task 17): the key phrase the day before a small goal's
+          // milestone, "Did it happen?" on the day. The signed-in Today shows the same ones.
+          MilestoneReminderCard(
+            reminders:
+                milestoneRemindersOf(_goals, localDay(widget.clock.now())),
+            goals: widget.goals,
+            store: _store,
+            catalog: _catalog,
+            clock: widget.clock,
+            onClosed: _relaunch,
+          ),
           // The lesson card and, on a finished day, the Extra practice card: the shared
           // Tonight card, the same one the signed-in Today shows (Task 25).
           TonightCard(

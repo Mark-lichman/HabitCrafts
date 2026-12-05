@@ -45,6 +45,7 @@ import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
 import 'package:habit_craft/quiet_room/goals/big_goal_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart';
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 
 const _uid = 'smoke-user';
@@ -559,9 +560,9 @@ final _routeScreens = <String, Type>{
   ImageDetailsWidget.routePath: ImageDetailsWidget,
 };
 
-/// The goal screens (plan 2026-11-30, Tasks 15, 16 and 24) and the line each shows once it has
-/// read an account with no goals. The line proves the screen loaded, not only that it was built:
-/// a screen still loading shows a spinner, and one whose load threw shows the error.
+/// The goal screens (plan 2026-11-30, Tasks 15, 16, 17 and 24) and the line each shows once it
+/// has read an account with no goals. The line proves the screen loaded, not only that it was
+/// built: a screen still loading shows a spinner, and one whose load threw shows the error.
 final _goalScreens = <String, (Type, String)>{
   AllGoalsWidget.routePath: (AllGoalsWidget, kNoGoalLine),
   GoalTreeWidget.routePath: (GoalTreeWidget, kNoGoalLine),
@@ -570,6 +571,10 @@ final _goalScreens = <String, (Type, String)>{
   GoalSetupWidget.routePath: (GoalSetupWidget, kNoBigGoalLine),
   // Setting a big goal (Task 24): with no goal named it opens the setup.
   BigGoalWidget.routePath: (BigGoalWidget, kBigGoalTitle),
+  // "I did it" (Task 17): with no skill named it says the skill is not on the goals.
+  SelfAssessmentWidget.routePath: (SelfAssessmentWidget, kNoSkillLine),
+  // Then-and-now (Task 17): with no goal named there is nothing to look back on.
+  ThenAndNowWidget.routePath: (ThenAndNowWidget, kNoCompleteGoalLine),
 };
 
 /// A layout overflow is a debug paint warning, not a thrown error, and the test font draws
@@ -674,7 +679,7 @@ void main() {
     final paths = _routerPaths();
 
     test('the router registers the app routes', () {
-      expect(paths.length, greaterThanOrEqualTo(39));
+      expect(paths.length, greaterThanOrEqualTo(41));
       expect(paths.toSet().length, paths.length,
           reason: 'a path is registered twice');
     });
