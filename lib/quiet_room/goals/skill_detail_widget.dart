@@ -6,6 +6,9 @@
 // Learning, and each item as Mastered, waiting for a surprise check, or learning
 // ([skillItemStateOf]). An item with no state yet, or a New one, reads as learning, as on the
 // tree. No check date is shown. Tapping an item the catalog knows opens its item page.
+// When every item has left Learning and the gate is open, "I did it" opens the completion
+// self-assessment (self_assessment_widget.dart, Task 17). While an item is still in Learning,
+// the screen says "I did it" opens later.
 
 import 'package:flutter/material.dart';
 
@@ -27,6 +30,7 @@ import '/quiet_room/report_caught.dart';
 import 'account_goals.dart';
 import 'goal_model.dart';
 import 'goal_source.dart';
+import 'self_assessment_widget.dart' show SelfAssessmentWidget, kNotReadyLine;
 
 /// Shown when the skill the link names is not on the account.
 const String kNoSkillLine = 'This skill is not on your goals.';
@@ -76,6 +80,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   JpStore? _store;
   ItemCatalog? _catalog;
   SmallGoal? _skill;
+  GoalSource? _source;
+
+  /// Every small goal on the account, for the skill's gate.
+  List<SmallGoal> _all = const [];
   Map<String, MasteryState> _mastery = const {};
   bool _loaded = false;
   Object? _error;
@@ -118,6 +126,8 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         setState(() {
           _catalog ??= widget.catalog;
           _skill = skill;
+          _source = source;
+          _all = goals.smallGoals;
           _mastery = mastery;
           _loaded = true;
         });
@@ -140,6 +150,18 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the skill detail catalog');
     }
+  }
+
+  Future<void> _openSelfAssessment(SmallGoal skill) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SelfAssessmentWidget(
+        skillId: skill.id,
+        goals: _source,
+        store: _store,
+        catalog: _catalog,
+      ),
+    ));
+    if (mounted) await _load();
   }
 
   Future<void> _openItem(String itemId) async {
@@ -168,6 +190,9 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
       for (final id in skill.itemIds) skillItemStateOf(_mastery[id])
     ];
     final past = states.where((s) => s != SkillItemState.learning).length;
+    final status = skillStatus(skill, _all,
+        leftLearning: (id) =>
+            skillItemStateOf(_mastery[id]) != SkillItemState.learning);
     return QrStudyScaffold(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
@@ -176,6 +201,23 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
           const SizedBox(height: 6),
           Text('$past of ${skill.itemIds.length} past Learning',
               style: qrText(t, size: 14, color: t.inkMuted)),
+          // "I did it" opens only when nothing in the skill is in Learning (Task 17).
+          if (status == SkillStatus.ready) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                key: const ValueKey('skill-i-did-it'),
+                onPressed: () => _openSelfAssessment(skill),
+                child: const Text('I did it'),
+              ),
+            ),
+          ] else if (status == SkillStatus.growing) ...[
+            const SizedBox(height: 6),
+            Text(kNotReadyLine,
+                key: const ValueKey('skill-not-ready'),
+                style: qrText(t, size: 13, color: t.inkMuted)),
+          ],
           const SizedBox(height: 12),
           for (var i = 0; i < skill.itemIds.length; i++)
             _row(t, skill.itemIds[i], states[i]),

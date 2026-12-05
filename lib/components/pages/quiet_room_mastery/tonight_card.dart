@@ -24,12 +24,17 @@
 // seed confirmation and Welcome back replace the whole home. [TonightPanel] resolves the launch
 // for a screen that has no other use for it, and opens the Review session for Start, which
 // shows the seed confirmation itself on a first launch.
+//
+// Over the card, [TonightPanel] shows the milestone reminders of the goals it loaded (Task 17,
+// milestone_reminder.dart): the key phrase the day before a milestone, "Did it happen?" on the
+// day. The Japanese home shows the same reminders over its own card.
 
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/goals/milestone_reminder.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
@@ -568,16 +573,42 @@ class TonightPanelState extends State<TonightPanel>
     }
   }
 
+  /// Opens a milestone reminder's "I did it", then reads the goals again.
+  Future<void> _afterReminder() async {
+    if (mounted) await _resolve();
+  }
+
   @override
-  Widget build(BuildContext context) => TonightCard(
-        launch: _launch,
-        error: _error,
-        moved: _moved,
-        onStart: _start,
-        onExtra: _extra,
-        extraBusy: _extraBusy,
-        extraEmpty: _extraEmpty,
-        label: widget.label,
-        title: widget.title,
-      );
+  Widget build(BuildContext context) {
+    final card = TonightCard(
+      launch: _launch,
+      error: _error,
+      moved: _moved,
+      onStart: _start,
+      onExtra: _extra,
+      extraBusy: _extraBusy,
+      extraEmpty: _extraEmpty,
+      label: widget.label,
+      title: widget.title,
+    );
+    // The milestone reminders (Task 17) sit over the card, from the goals already loaded.
+    final reminders =
+        milestoneRemindersOf(_goals, localDay(widget.clock.now()));
+    if (reminders.isEmpty) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MilestoneReminderCard(
+          reminders: reminders,
+          goals: widget.goals,
+          store: _store,
+          catalog: _catalog,
+          clock: widget.clock,
+          onClosed: _afterReminder,
+        ),
+        card,
+      ],
+    );
+  }
 }

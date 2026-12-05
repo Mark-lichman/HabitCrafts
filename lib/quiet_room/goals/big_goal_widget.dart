@@ -17,8 +17,12 @@
 // (D13). An AI fail stops that save only.
 //
 // Upkeep. With a goal id the screen shows that goal and lets the learner pause it, drop it or
-// take it up again at any time. The words treat this as a normal choice. A goal marked
-// complete, or one with a status a later build wrote, offers no change.
+// take it up again at any time. The words treat this as a normal choice. An active or paused
+// goal can also be marked complete at any time (Task 17): its study state is left as it is, so an
+// item still in Learning stays there and can join a new goal, and then-and-now
+// (self_assessment_widget.dart) opens. A complete goal offers then-and-now and no other change.
+// A goal with a status a later build wrote offers no change. The upkeep shows How much English
+// across the goal's "I did it" answers as a trend, never a gate.
 //
 // A save goes to the signed-in account's goal store (goal_store.dart), like the small goal
 // setup (goal_setup_widget.dart).
@@ -26,6 +30,7 @@
 import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
+import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
@@ -37,6 +42,13 @@ import 'goal_setup_widget.dart' show dayLabel, dayOfDate;
 import 'goal_source.dart';
 import 'goal_store.dart';
 import 'goal_tree_widget.dart' show GoalTreeWidget, kGoalMissingLine;
+import 'self_assessment_widget.dart'
+    show
+        ThenAndNowWidget,
+        assessmentsOf,
+        englishTrend,
+        englishTrendLine,
+        kThenAndNowTitle;
 
 /// The setup screen's title.
 const String kBigGoalTitle = 'Set a big goal';
@@ -51,6 +63,11 @@ const String kIfThenRequiredLine = 'A big goal needs an if-then.';
 const String kPauseDropLine =
     'You can pause or drop a goal at any time. It is a normal choice, and you '
     'can take it up again later.';
+
+/// Shown over "Mark the whole goal complete" (Task 17).
+const String kCompleteLine =
+    'You can mark the whole goal complete at any time. Items still in '
+    'Learning stay there, and can join a new goal.';
 
 /// The due date choices, in weeks from today.
 const List<int> kDueWeeks = [12, 26, 52];
@@ -216,6 +233,7 @@ class BigGoalWidget extends StatefulWidget {
     super.key,
     this.goalId,
     this.goals,
+    this.store,
     this.save,
     this.clock = const SystemClock(),
     this.newId,
@@ -231,6 +249,10 @@ class BigGoalWidget extends StatefulWidget {
 
   /// Null reads the app's goal source ([sharedGoalSource]).
   final GoalSource? goals;
+
+  /// Handed to then-and-now after the goal is marked complete. Null uses the app's one shared
+  /// store there.
+  final JpStore? store;
 
   /// Null saves to the account's goal store.
   final BigGoalSaver? save;
@@ -255,6 +277,9 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
 
   /// The goal being kept up, or null when it is not on the account.
   BigGoal? _goal;
+
+  /// How much English across the goal's "I did it" answers, oldest first (Task 17).
+  List<EnglishLevel> _trend = const [];
 
   BigGoalDraft _draft = const BigGoalDraft();
   int _step = 0;
@@ -317,10 +342,14 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
       final goals = await source.load();
       final goal =
           goals.bigGoals.where((b) => b.id == widget.goalId).firstOrNull;
+      final trend = goal == null
+          ? const <EnglishLevel>[]
+          : englishTrend(goal, goals.smallGoals, await assessmentsOf(source));
       if (mounted && load == _loads) {
         setState(() {
           _source = source;
           _goal = goal;
+          _trend = trend;
           _loaded = true;
         });
       }
@@ -498,6 +527,21 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
         });
       }
     }
+  }
+
+  /// Marks the whole goal complete, then opens then-and-now. Its items keep their study state:
+  /// one still in Learning stays there and can join a new goal.
+  Future<void> _complete(BigGoal goal) async {
+    await _setStatus(goal, GoalStatus.complete);
+    if (!mounted || _goal?.status != GoalStatus.complete) return;
+    await _openThenAndNow(goal);
+  }
+
+  Future<void> _openThenAndNow(BigGoal goal) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ThenAndNowWidget(
+          goalId: goal.id, goals: _source, store: widget.store),
+    ));
   }
 
   // ---- build ----
@@ -722,6 +766,7 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
     final canDrop = status == GoalStatus.active || status == GoalStatus.paused;
     final canResume =
         status == GoalStatus.paused || status == GoalStatus.dropped;
+    final canComplete = canDrop;
     final checkIn = goal.checkInWeekday;
     return [
       Text(goal.endState, style: qrTitle(t, size: 24)),
@@ -769,6 +814,36 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
               child: const Text('Drop'),
             ),
         ]),
+      ],
+      if (englishTrendLine(_trend) case final trend?) ...[
+        _heading(t, 'How much English'),
+        Text(trend,
+            key: const ValueKey('big-english-trend'),
+            style: qrText(t, size: 15, color: t.ink)),
+      ],
+      if (canComplete) ...[
+        const SizedBox(height: 20),
+        Text(kCompleteLine, style: qrText(t, size: 14, color: t.inkMuted)),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            key: const ValueKey('big-complete'),
+            onPressed: _saving ? null : () => _complete(goal),
+            child: const Text('Mark the whole goal complete'),
+          ),
+        ),
+      ],
+      if (status == GoalStatus.complete) ...[
+        const SizedBox(height: 20),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            key: const ValueKey('big-then-now'),
+            onPressed: () => _openThenAndNow(goal),
+            child: const Text(kThenAndNowTitle),
+          ),
+        ),
       ],
       if (_saveError != null)
         Padding(

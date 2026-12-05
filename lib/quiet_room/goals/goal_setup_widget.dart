@@ -22,6 +22,8 @@
 // The goal serves the big goal the route names, else the main goal (the active goal due
 // first). With no active big goal the screen says so, and offers "Set a big goal"
 // (big_goal_widget.dart, Task 24): a small goal always serves a big goal.
+// "Do it again" after "I did it" (self_assessment_widget.dart, Task 17) opens step 2 filled from
+// the done skill ([SmallGoalDraft.again]); "Level up" opens step 1.
 // A save goes to the signed-in account's goal store (goal_store.dart), then the screen closes.
 
 import 'package:flutter/material.dart';
@@ -152,6 +154,26 @@ class SmallGoalDraft {
       endDay: end,
       milestoneDay: end,
       source: sheet.label,
+    );
+  }
+
+  /// [skill] once more, from [today] ("Do it again", self_assessment_widget.dart, Task 17): the
+  /// same can-do, tools, key phrase, success questions and if-then, over the same span (2 to 6
+  /// weeks), the milestone on the end date.
+  factory SmallGoalDraft.again(SmallGoal skill, int today) {
+    final span = (skill.endDay - skill.startDay)
+        .clamp(kSmallGoalMinDays, kSmallGoalMaxDays);
+    final end = today + span;
+    return SmallGoalDraft(
+      canDo: skill.canDo,
+      toolIds: skill.itemIds,
+      keyPhrase: skill.keyPhrase,
+      successQuestions: skill.successQuestions.length == kSuccessQuestionCount
+          ? skill.successQuestions
+          : kDefaultSuccessQuestions,
+      endDay: end,
+      milestoneDay: end,
+      ifThen: skill.ifThen,
     );
   }
 
@@ -295,6 +317,7 @@ class GoalSetupWidget extends StatefulWidget {
   const GoalSetupWidget({
     super.key,
     this.bigGoalId,
+    this.againSkillId,
     this.goals,
     this.store,
     this.catalog,
@@ -310,6 +333,10 @@ class GoalSetupWidget extends StatefulWidget {
 
   /// The big goal the small goal serves. Null or empty takes the main goal.
   final String? bigGoalId;
+
+  /// A small goal to set once more ("Do it again"). The form opens filled from it
+  /// ([SmallGoalDraft.again]). Null or a skill not on the account opens the recommendations.
+  final String? againSkillId;
 
   /// Null reads the app's goal source ([sharedGoalSource]).
   final GoalSource? goals;
@@ -376,6 +403,7 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
   void didUpdateWidget(GoalSetupWidget old) {
     super.didUpdateWidget(old);
     if (old.bigGoalId != widget.bigGoalId ||
+        old.againSkillId != widget.againSkillId ||
         old.goals != widget.goals ||
         old.store != widget.store ||
         old.catalog != widget.catalog) {
@@ -444,6 +472,11 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
           );
           _loaded = true;
         });
+        final againId = widget.againSkillId;
+        final again = againId == null || againId.isEmpty
+            ? null
+            : goals.smallGoals.where((s) => s.id == againId).firstOrNull;
+        if (again != null) _start(SmallGoalDraft.again(again, today));
       }
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the small goal setup');
