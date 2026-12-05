@@ -12,8 +12,7 @@
 // tonight_card.dart). Both already hold the learner's goals, so [milestoneRemindersOf] reads the
 // same snapshot and loads nothing.
 //
-// A reminder is for a small goal that is active, not done, not locked by a gate, and serves an
-// active big goal.
+// A reminder is for a small goal that is active, not done, and serves an active big goal.
 
 import 'package:flutter/material.dart';
 
@@ -46,9 +45,8 @@ class MilestoneReminder {
   final ReminderKind kind;
 }
 
-/// The reminders in [goals] on local day [today]: one per active small goal, not done, not
-/// locked by a gate ([openGates]), of an active big goal, whose milestone is tomorrow or today.
-/// Milestone day first, then by id. Pure.
+/// The reminders in [goals] on local day [today]: one per active small goal, not done, of an
+/// active big goal, whose milestone is tomorrow or today. Milestone day first, then by id. Pure.
 List<MilestoneReminder> milestoneRemindersOf(GoalSnapshot goals, int today) {
   final activeBig = {
     for (final b in goals.bigGoals)
@@ -58,8 +56,7 @@ List<MilestoneReminder> milestoneRemindersOf(GoalSnapshot goals, int today) {
     for (final s in goals.smallGoals)
       if (s.status == GoalStatus.active &&
           !s.isDone &&
-          activeBig.contains(s.bigGoalId) &&
-          openGates(s, goals.smallGoals).isEmpty)
+          activeBig.contains(s.bigGoalId))
         if (s.milestoneDay == today)
           MilestoneReminder(skill: s, kind: ReminderKind.onTheDay)
         else if (s.milestoneDay == today + 1)

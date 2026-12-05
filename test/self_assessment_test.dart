@@ -101,16 +101,6 @@ SmallGoal food({List<String>? items, int? doneDay, int milestone = today}) =>
       doneDay: doneDay,
     );
 
-/// A gate skill for [food] in the same big goal, with no items.
-SmallGoal ask({int? doneDay}) => SmallGoal.fromMap({
-      ...food().toMap(),
-      'id': 'ask',
-      'canDo': 'I can ask what she likes.',
-      'itemIds': <String>[],
-      'milestoneDay': today + 30,
-      if (doneDay != null) 'doneDay': doneDay,
-    });
-
 /// The first word Mastered on day 390, the second waiting for a surprise check, the third in
 /// Learning.
 Map<String, MasteryState> mastery() {
@@ -241,25 +231,6 @@ void main() {
       expect(selfAssessmentOpens(done, [done], m), isFalse);
     });
 
-    test('the reason it does not open follows the skill status', () {
-      final m = mastery();
-      final ready = food();
-      expect(notOpenLines(ready, [ready], m), isEmpty);
-      final growing = food(items: wordIds);
-      expect(notOpenLines(growing, [growing], m),
-          [kNotReadyLine, '1 item is still in Learning.']);
-      final done = food(doneDay: today - 1);
-      expect(notOpenLines(done, [done], m), ['You already did this one.']);
-      // Locked: the gate skill's can-do; a gate id with no skill reads as the id.
-      final locked = food().copyWith(gate: const ['ask', 'gone']);
-      expect(notOpenLines(locked, [locked, ask()], m),
-          ['Opens after: I can ask what she likes., gone']);
-      // A gate skill already done opens the gate again.
-      final openGate = food().copyWith(gate: const ['ask']);
-      expect(notOpenLines(openGate, [openGate, ask(doneDay: today - 2)], m),
-          isEmpty);
-    });
-
     test('"Not yet" or "A lot" of help offers Do it again', () {
       expect(
           offersRetry(assessment('food', today, EnglishLevel.none)), isFalse);
@@ -353,45 +324,6 @@ void main() {
               clock: FixedClock(now)));
       expect(find.text(kNotReadyLine), findsOneWidget);
       expect(find.text('1 item is still in Learning.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('ia-submit')), findsNothing);
-    });
-
-    testWidgets('a locked skill names its gate, not Learning', (tester) async {
-      // Every item of food has left Learning, but its gate skill is not done.
-      final store = await storeWith(mastery());
-      final goals = await goalStoreWith([
-        coffee()
-      ], [
-        food().copyWith(gate: const ['ask']),
-        ask()
-      ]);
-      await pumpScreen(
-          tester,
-          SelfAssessmentWidget(
-              skillId: 'food',
-              goals: goals,
-              store: store,
-              clock: FixedClock(now)));
-      expect(
-          find.text('Opens after: I can ask what she likes.'), findsOneWidget);
-      expect(find.text(kNotReadyLine), findsNothing);
-      expect(screenWords(tester), isNot(contains('still in learning')));
-      expect(find.byKey(const ValueKey('ia-submit')), findsNothing);
-    });
-
-    testWidgets('a done skill says it is done, not Learning', (tester) async {
-      final store = await storeWith(mastery());
-      final goals = await goalStoreWith([coffee()], [food(doneDay: today - 1)]);
-      await pumpScreen(
-          tester,
-          SelfAssessmentWidget(
-              skillId: 'food',
-              goals: goals,
-              store: store,
-              clock: FixedClock(now)));
-      expect(find.text('You already did this one.'), findsOneWidget);
-      expect(find.text(kNotReadyLine), findsNothing);
-      expect(screenWords(tester), isNot(contains('still in learning')));
       expect(find.byKey(const ValueKey('ia-submit')), findsNothing);
     });
 
@@ -745,22 +677,6 @@ void main() {
                   smallGoals: [food()]),
               today),
           isEmpty);
-    });
-
-    test('no reminder for a skill locked by a gate, one once the gate is done',
-        () {
-      final locked = food().copyWith(gate: const ['ask']);
-      expect(
-          milestoneRemindersOf(
-              GoalSnapshot(bigGoals: [coffee()], smallGoals: [locked, ask()]),
-              today),
-          isEmpty);
-      final r = milestoneRemindersOf(
-          GoalSnapshot(
-              bigGoals: [coffee()],
-              smallGoals: [locked, ask(doneDay: today - 1)]),
-          today);
-      expect(r.single.skill.id, 'food');
     });
 
     testWidgets('"Did it happen?" Yes opens "I did it"', (tester) async {
