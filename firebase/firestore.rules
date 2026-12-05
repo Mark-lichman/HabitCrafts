@@ -188,7 +188,8 @@ service cloud.firestore {
     // device still signed in cannot write after the cleanup (PIN-13).
     // The users rule still lets that device recreate users/{uid}, so the
     // account-delete cleanup also writes deleted_accounts/{uid} first, and
-    // no request passes while that marker exists.
+    // no request passes while that marker exists. The goals under
+    // users/{uid}/jp_goals use the same check.
     function jpOwner(uid) {
       return signedIn()
           && request.auth.uid == uid
@@ -228,6 +229,15 @@ service cloud.firestore {
 
     // Each device's last sync time, for the devices page.
     match /users/{uid}/devices/{deviceId} {
+      allow read, write: if jpOwner(uid);
+    }
+
+    // The learner's goals: big goals, small goals and self-assessments
+    // (plan 2026-11-30, Task 14, D7). Goals are edited in place, so the owner
+    // may create, update and delete them. Only the owner, signed in with a
+    // real account, while users/{uid} exists and no deleted_accounts marker
+    // does. Account delete removes them with the rest of users/{uid}.
+    match /users/{uid}/jp_goals/{goalId} {
       allow read, write: if jpOwner(uid);
     }
 
