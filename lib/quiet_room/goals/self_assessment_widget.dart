@@ -5,8 +5,9 @@
 //
 // "I did it" ([SelfAssessmentWidget]) is the completion self-assessment of one goal skill (small
 // goal). It opens only when nothing in the skill is in Learning ([selfAssessmentOpens]): an item
-// the learner has not met yet is still in Learning. Every answer is one tap, with no required
-// free text:
+// the learner has not met yet is still in Learning. A skill that stays shut says why
+// ([notReadyLines]): items still in Learning, a gate skill not done, or already done. Every
+// answer is one tap, with no required free text:
 //   1. the 3 success questions, "Yes" or "Not yet";
 //   2. "How much help did you need?" None, A little, A lot;
 //   3. "How much English did you use?" None, A little, A lot;
@@ -46,12 +47,16 @@ import 'goal_model.dart';
 import 'goal_setup_widget.dart' show GoalSetupWidget, dayLabel;
 import 'goal_source.dart';
 import 'goal_store.dart';
-import 'goal_tree_widget.dart' show kGoalMissingLine, leftLearning;
+import 'goal_tree_widget.dart'
+    show SkillBranch, gateLine, kGoalMissingLine, leftLearning;
 import 'skill_detail_widget.dart' show kNoSkillLine;
 
 /// Shown on a skill that still has an item in Learning.
 const String kNotReadyLine =
     '"I did it" opens when every item of this skill has left Learning.';
+
+/// Shown on a skill the learner already marked done.
+const String kAlreadyDoneLine = 'You already did this one.';
 
 /// The help question.
 const String kHelpQuestion = 'How much help did you need?';
@@ -104,6 +109,35 @@ int stillLearning(SmallGoal skill, Map<String, MasteryState> mastery) =>
 /// "1 item is still in Learning." or "3 items are still in Learning."
 String stillLearningLine(int n) =>
     n == 1 ? '1 item is still in Learning.' : '$n items are still in Learning.';
+
+/// Why "I did it" stays shut for [skill] among [all], first line first. Each status gives its
+/// own reason. Empty when the screen opens. Pure.
+///   * growing: [kNotReadyLine], then how many items are still in Learning.
+///   * locked: the open gate, in the tree's words ([gateLine]). Its items do not matter yet.
+///   * done: [kAlreadyDoneLine].
+List<String> notReadyLines(SmallGoal skill, Iterable<SmallGoal> all,
+    Map<String, MasteryState> mastery) {
+  bool left(String id) => leftLearning(mastery[id]);
+  final status = skillStatus(skill, all, leftLearning: left);
+  switch (status) {
+    case SkillStatus.ready:
+      return const [];
+    case SkillStatus.growing:
+      return [kNotReadyLine, stillLearningLine(stillLearning(skill, mastery))];
+    case SkillStatus.locked:
+      final byId = {for (final s in all) s.id: s};
+      return [
+        gateLine(SkillBranch(
+          skill: skill,
+          status: status,
+          past: itemsPastLearning(skill, leftLearning: left),
+          gate: [for (final id in openGates(skill, all)) byId[id]?.canDo ?? id],
+        )),
+      ];
+    case SkillStatus.done:
+      return const [kAlreadyDoneLine];
+  }
+}
 
 /// Whether the screen offers "Do it again": a "Not yet" answer or "A lot" of help.
 bool offersRetry(SelfAssessment a) =>
@@ -442,15 +476,15 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
       ];
     } else if (_done case final done?) {
       children = _doneView(t, skill, done);
-    } else if (!selfAssessmentOpens(skill, _goals.smallGoals, _mastery)) {
+    } else if (notReadyLines(skill, _goals.smallGoals, _mastery) case final why
+        when why.isNotEmpty) {
       children = [
         Text(skill.canDo, style: qrTitle(t, size: 24)),
         const SizedBox(height: 10),
-        Text(kNotReadyLine, style: qrText(t, size: 15, color: t.ink)),
-        if (!skill.isDone) ...[
+        Text(why.first, style: qrText(t, size: 15, color: t.ink)),
+        for (final line in why.skip(1)) ...[
           const SizedBox(height: 4),
-          Text(stillLearningLine(stillLearning(skill, _mastery)),
-              style: qrText(t, size: 14, color: t.inkMuted)),
+          Text(line, style: qrText(t, size: 14, color: t.inkMuted)),
         ],
       ];
     } else {

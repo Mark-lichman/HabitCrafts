@@ -12,7 +12,9 @@
 // tonight_card.dart). Both already hold the learner's goals, so [milestoneRemindersOf] reads the
 // same snapshot and loads nothing.
 //
-// A reminder is for a small goal that is active, not done, and serves an active big goal.
+// A reminder is for a small goal that is active, not done, not locked, and serves an active big
+// goal: the same rule as an open small goal (`GoalSnapshot.openSmallGoals`, goal_source.dart). A
+// locked skill cannot open "I did it", so the app does not ask about it.
 
 import 'package:flutter/material.dart';
 
@@ -45,22 +47,16 @@ class MilestoneReminder {
   final ReminderKind kind;
 }
 
-/// The reminders in [goals] on local day [today]: one per active small goal, not done, of an
-/// active big goal, whose milestone is tomorrow or today. Milestone day first, then by id. Pure.
+/// The reminders in [goals] on local day [today]: one per open small goal
+/// ([GoalSnapshot.openSmallGoals]: active, not done, not locked, of an active big goal) whose
+/// milestone is tomorrow or today. Milestone day first, then by id. Pure.
 List<MilestoneReminder> milestoneRemindersOf(GoalSnapshot goals, int today) {
-  final activeBig = {
-    for (final b in goals.bigGoals)
-      if (b.status == GoalStatus.active) b.id
-  };
   final rows = [
-    for (final s in goals.smallGoals)
-      if (s.status == GoalStatus.active &&
-          !s.isDone &&
-          activeBig.contains(s.bigGoalId))
-        if (s.milestoneDay == today)
-          MilestoneReminder(skill: s, kind: ReminderKind.onTheDay)
-        else if (s.milestoneDay == today + 1)
-          MilestoneReminder(skill: s, kind: ReminderKind.dayBefore)
+    for (final s in goals.openSmallGoals())
+      if (s.milestoneDay == today)
+        MilestoneReminder(skill: s, kind: ReminderKind.onTheDay)
+      else if (s.milestoneDay == today + 1)
+        MilestoneReminder(skill: s, kind: ReminderKind.dayBefore)
   ]..sort((a, b) {
       final byDay = a.skill.milestoneDay.compareTo(b.skill.milestoneDay);
       return byDay != 0 ? byDay : a.skill.id.compareTo(b.skill.id);
