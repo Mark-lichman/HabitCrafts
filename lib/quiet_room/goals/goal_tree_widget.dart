@@ -12,8 +12,9 @@
 //   * the roots: the core skills the goal's skills build.
 // Tapping a branch opens the skill detail (skill_detail_widget.dart): each item as Mastered,
 // waiting or learning. On an active goal, "Add a small goal" opens the small goal setup
-// (goal_setup_widget.dart, Task 16). "Pause or drop" (or "Take it up again" on a paused or
-// dropped goal) opens the goal's upkeep (big_goal_widget.dart, Task 24).
+// (goal_setup_widget.dart, Task 16). "Pause or drop" ("Take it up again or drop" on a paused
+// goal, "Take it up again" on a dropped one) opens the goal's upkeep (big_goal_widget.dart,
+// Task 24).
 //
 // An item has left Learning when it waits for a surprise check or is Mastered ([leftLearning]).
 // An item with no state yet, or a New one, is still in Learning, as in the goal model
