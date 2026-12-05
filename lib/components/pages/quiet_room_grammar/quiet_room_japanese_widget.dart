@@ -6,13 +6,11 @@
 //
 // The home is Tonight (plan 2026-11-02, Task 27, D20; plan 2026-11-30, Task 11, End state 15).
 // Quiet Room: one loud object, and on Tonight it is the lesson card. The screen holds:
-//   * the lesson card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
-//     practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume. No minutes.
-//     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the lesson moved
-//     on the goal ([lessonMovedOf]);
-//   * on a finished day, the Extra practice card: a session on an extra plan
-//     (`buildPlan(extra: true)`), New and Practice only, in the formats not earned today. It
-//     writes its answers and leaves the day's record to the daily lesson (session_widget.dart);
+//   * the Tonight card ([TonightCard], tonight_card.dart, Task 25), shared with the signed-in
+//     Today: the lesson card with one card count, then its parts ("12 cards: 2 new (4 cards),
+//     5 practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume, no minutes.
+//     On a finished day: "Done. Close the app." ([kDoneCloseApp]) with what the lesson moved
+//     on the goal ([lessonMovedOf]), and the Extra practice card ([openExtraPractice]);
 //   * the mastered count, the kept rate over the last [kKeptRateDays] days, and the habit line:
 //     the study nights, counted from finished lessons. No session dots (D6): they worked like
 //     a streak;
@@ -59,22 +57,34 @@ import '/components/pages/quiet_room_mastery/lessons_path_widget.dart';
 import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart';
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
-import '/components/pages/quiet_room_mastery/plan_builder.dart';
 import '/components/pages/quiet_room_mastery/relaunch.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart';
 import '/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
-import '/components/pages/quiet_room_mastery/session_widget.dart'
-    show SessionWidget;
+import '/components/pages/quiet_room_mastery/tonight_card.dart';
 import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
-import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 import 'quiet_room_drills_widget.dart';
 
-/// The reason a failed launch of the lesson card is reported with.
-const kLaunchFailureReason = "resolving today's launch";
+// The Tonight card's lines and constants moved to tonight_card.dart (Task 25). They stay
+// reachable through this home, where its readers have always found them.
+export '/components/pages/quiet_room_mastery/tonight_card.dart'
+    show
+        kLaunchFailureReason,
+        kDoneCloseApp,
+        kExtraPractice,
+        kExtraPracticeAbout,
+        kExtraPracticeStart,
+        kExtraPracticeEmpty,
+        todaySectionsLine,
+        cardsOf,
+        answeredLine,
+        LessonMoved,
+        lessonMovedOf,
+        movedLine,
+        readyLine;
 
 /// The route the Sign in to sync link opens: `QuietRoomLoginWidget.routeName`
 /// (quiet_room_login_widget.dart), the Quiet Room sign-in with email, Google and, on iOS,
@@ -82,54 +92,6 @@ const kLaunchFailureReason = "resolving today's launch";
 /// the auth and backend libraries, and an import from this home risks the web debug
 /// build's import-cycle load error. test/discuss_test.dart pins the two names equal.
 const kSignInRouteName = 'quietRoomLogin';
-
-/// The lesson card's title on a finished day (plan 2026-11-30, Task 11).
-const String kDoneCloseApp = 'Done. Close the app.';
-
-/// The Extra practice card (plan 2026-11-30, Task 11; Daily lesson rule 7).
-const String kExtraPractice = 'Extra practice';
-const String kExtraPracticeAbout =
-    'Only the formats you have not earned today. No surprise checks.';
-const String kExtraPracticeStart = 'Start extra practice';
-const String kExtraPracticeEmpty =
-    'Nothing left to practice today. Every format is earned.';
-
-/// "1 card" or "N cards".
-String _cards(int n) => n == 1 ? '1 card' : '$n cards';
-
-/// The lesson card's hero line: one card count, then its parts in session order, "12 cards:
-/// 2 new (4 cards), 5 practice, 3 surprise checks" (plan 2026-11-30, Task 11, End state 15).
-/// A new item not on a studied lesson opens with a teach card, then a pick, so it is two
-/// cards; the new part names its cards when they differ from its items. Keep is named
-/// surprise checks: its Mastered items resurface as surprises too. The parts add up to the
-/// count. A stored stretch from before the daily lesson adds nothing: it is no card of the
-/// plan. Empty when the plan holds nothing.
-String todaySectionsLine(DayPlan plan) {
-  final fresh = plan.section(PlanSection.newItems);
-  final newItems = {for (final e in fresh) e.itemId}.length;
-  final newCards = cardsOf(fresh);
-  final practice = plan.section(PlanSection.practice).length;
-  final keep = plan.section(PlanSection.keep).length;
-  final total = newCards + practice + keep;
-  if (total == 0) return '';
-  return '${_cards(total)}: ${[
-    if (newCards > 0)
-      newCards == newItems
-          ? '$newItems new'
-          : '$newItems new (${_cards(newCards)})',
-    if (practice > 0) '$practice practice',
-    if (keep > 0) keep == 1 ? '1 surprise check' : '$keep surprise checks',
-  ].join(', ')}';
-}
-
-/// The cards [entries] show: one each, and one more for an entry that opens with a teach card.
-int cardsOf(Iterable<QueueEntry> entries) =>
-    entries.length + entries.where((e) => e.teach).length;
-
-/// The resume line under the hero line, in cards like it: the cards of the entries before
-/// [position] out of the cards of the whole plan, "3 of 12 answered".
-String answeredLine(DayPlan plan, int position) =>
-    '${cardsOf(plan.entries.take(position))} of ${cardsOf(plan.entries)} answered';
 
 /// The days the kept rate looks back over, today included.
 const int kKeptRateDays = 30;
@@ -195,118 +157,6 @@ String studyNightsLine(int n) => switch (n) {
       1 => '1 study night',
       _ => '$n study nights',
     };
-
-/// What the day's lesson moved, for the done card (plan 2026-11-30, Task 11; Daily lesson
-/// rule 6): items that left Learning, surprise checks passed, items Mastered, and small goals
-/// that became ready. Counts no date: a check passed is news only once it is answered.
-class LessonMoved {
-  const LessonMoved({
-    this.onGoal = false,
-    this.leftLearning = 0,
-    this.checksPassed = 0,
-    this.mastered = 0,
-    this.ready = const [],
-  });
-
-  /// The counts cover the items of the open small goals only. False with no goal: they cover
-  /// every item.
-  final bool onGoal;
-  final int leftLearning;
-  final int checksPassed;
-  final int mastered;
-
-  /// The can-do of each open small goal that became ready today: every item past Learning.
-  final List<String> ready;
-}
-
-/// Whether [state] is past Learning: waiting for a surprise check, or Mastered.
-bool _pastLearning(MasteryState? state) => switch (state?.status) {
-      MasteryStatus.waiting ||
-      MasteryStatus.mastered ||
-      MasteryStatus.shaky =>
-        true,
-      _ => false,
-    };
-
-/// What [today]'s answers moved, from the attempt log [attempts]. Pure.
-///
-/// Each item's attempts are replayed through the mastery rule (`masteryAfter`) in the
-/// canonical replay order ([canonicalAttempts]), as [keptRateOf] does, so two devices that
-/// hold the same attempts show the same counts. Only attempts on or before [today] count. With
-/// an open small goal in [goals], only its items count, and a small goal that is ready now and
-/// was not before today's first answer is named. An item [lookup] does not know is skipped.
-LessonMoved lessonMovedOf(List<Attempt> attempts, ItemLookup lookup, int today,
-    {GoalSnapshot goals = GoalSnapshot.empty}) {
-  final open = goals.openSmallGoals();
-  final onGoal = open.isNotEmpty;
-  final goalItems = {for (final s in open) ...s.itemIds};
-  final now = <String, MasteryState>{};
-  final morning = <String, MasteryState>{};
-  var checks = 0;
-  for (final a in canonicalAttempts(attempts)) {
-    if (a.localDay > today) continue;
-    final item = lookup(a.itemId);
-    if (item == null) continue;
-    final before = now[a.itemId] ?? MasteryState.initial(a.itemId);
-    final after = masteryAfter(before, a, item);
-    now[a.itemId] = after;
-    if (a.localDay < today) {
-      morning[a.itemId] = after;
-      continue;
-    }
-    if (onGoal && !goalItems.contains(a.itemId)) continue;
-    if (after.checks > before.checks) checks += after.checks - before.checks;
-  }
-  bool counts(String id) => !onGoal || goalItems.contains(id);
-  var left = 0, mastered = 0;
-  for (final e in now.entries) {
-    if (!counts(e.key)) continue;
-    final earlier = morning[e.key];
-    if (_pastLearning(e.value) && !_pastLearning(earlier)) left++;
-    if (e.value.status == MasteryStatus.mastered &&
-        earlier?.status != MasteryStatus.mastered) {
-      mastered++;
-    }
-  }
-  final all = goals.smallGoals;
-  return LessonMoved(
-    onGoal: onGoal,
-    leftLearning: left,
-    checksPassed: checks,
-    mastered: mastered,
-    ready: [
-      for (final s in open)
-        if (skillStatus(s, all, leftLearning: (id) => _pastLearning(now[id])) ==
-                SkillStatus.ready &&
-            skillStatus(s, all,
-                    leftLearning: (id) => _pastLearning(morning[id])) !=
-                SkillStatus.ready)
-          s.canDo,
-    ],
-  );
-}
-
-/// The done card's moved line: "On your goal: 2 left Learning · 3 checks passed · 1
-/// Mastered", or "Today: ..." with no goal, or a plain line when nothing moved.
-String movedLine(LessonMoved m) {
-  final parts = [
-    if (m.leftLearning > 0) '${m.leftLearning} left Learning',
-    if (m.checksPassed > 0)
-      m.checksPassed == 1
-          ? '1 check passed'
-          : '${m.checksPassed} checks passed',
-    if (m.mastered > 0) '${m.mastered} Mastered',
-  ];
-  if (parts.isEmpty) {
-    return m.onGoal
-        ? 'On your goal: nothing left Learning today.'
-        : 'Nothing left Learning today.';
-  }
-  return '${m.onGoal ? 'On your goal' : 'Today'}: ${parts.join(' · ')}';
-}
-
-/// The done card's line for a small goal that became ready today.
-String readyLine(String canDo) => 'Ready: $canDo';
 
 /// What Tonight shows around the lesson card, read from the store.
 class HomeRecord {
@@ -466,9 +316,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    // Behind a pushed screen the home waits: `_open`, `_openDiscuss`, `_openRecord` and
-    // `_startSession` resolve the launch again when that screen returns, after the
-    // session's answers are in.
+    // Behind a pushed screen the home waits: `_open`, `_openDiscuss` and `_openRecord` read
+    // Today again, and `_startSession` resolves the launch again, when that screen returns,
+    // after its answers are in.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     _relaunchIfNewDay();
   }
@@ -543,9 +393,8 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     await _relaunch();
   }
 
-  /// Builds an extra practice for today (plan_builder.dart, `extra: true`) and opens it on a
-  /// session over the home, then reads Tonight again. An empty plan opens nothing and says so.
-  /// The plan is never stored: the day's record keeps the daily lesson.
+  /// Opens an extra practice for today over the home ([openExtraPractice]), then reads Tonight
+  /// again. An empty plan opens nothing and says so.
   Future<void> _startExtra() async {
     final launch = _launch;
     final store = _store;
@@ -555,27 +404,17 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     }
     setState(() => _extraBusy = true);
     try {
-      final plan = await buildPlan(
-        day: launch.day,
-        daysMissed: launch.daysMissed,
-        store: store,
-        catalog: catalog,
-        goals: _goals,
-        extra: true,
-        clock: widget.clock,
-      );
+      final opened = await openExtraPractice(context,
+          launch: launch,
+          store: store,
+          catalog: catalog,
+          goals: _goals,
+          clock: widget.clock);
       if (!mounted) return;
-      if (plan.entries.isEmpty) {
+      if (!opened) {
         setState(() => _extraEmpty = true);
         return;
       }
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => QrStudyScaffold(
-          child: SessionWidget(
-              plan: plan, store: store, clock: widget.clock, catalog: catalog),
-        ),
-      ));
-      if (!mounted) return;
       _refreshToday();
     } catch (e, s) {
       reportCaught(e, s, reason: 'while building the extra practice');
@@ -590,11 +429,13 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     super.dispose();
   }
 
+  /// Opens a quiet link's screen (a drill or Sign in), then reads Today again: the day may
+  /// have moved while that screen was up, and a drill writes attempts the moved line counts.
   Future<void> _open(String route,
       [Map<String, dynamic> params = const {}]) async {
     await context.pushNamed(route, queryParameters: params);
     if (!mounted) return;
-    _relaunchIfNewDay(); // the day may have moved while that screen was up
+    _refreshToday();
   }
 
   /// Opens the Discuss with Mari list, then reads Today again, so the link's count shows
@@ -607,8 +448,6 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
 
   /// Opens the study record page, then reads Today again: its item pages set and clear
   /// Discuss marks, and its Import replaces them, so the link's count would lag otherwise.
-  /// Not through `_open`: `_refreshToday` already resolves a moved day, and a second
-  /// resolution behind it would run `onLaunch` twice for the new day.
   Future<void> _openRecord() async {
     await context.pushNamed(MasteryDebugWidget.routeName);
     if (!mounted) return;
@@ -716,11 +555,17 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
         children: [
           Text('日本語', style: qrTitle(t, size: 30)),
           const SizedBox(height: 16),
-          _todayCard(t),
-          if (_launch?.decision == LaunchDecision.done) ...[
-            const SizedBox(height: 12),
-            _extraCard(t),
-          ],
+          // The lesson card and, on a finished day, the Extra practice card: the shared
+          // Tonight card, the same one the signed-in Today shows (Task 25).
+          TonightCard(
+            launch: _launch,
+            error: _launchError,
+            moved: _record?.moved,
+            onStart: _startSession,
+            onExtra: _startExtra,
+            extraBusy: _extraBusy,
+            extraEmpty: _extraEmpty,
+          ),
           const SizedBox(height: 18),
           if (_record != null) ..._recordLines(t, _record!),
           if (_skills != null) ...[
@@ -730,85 +575,6 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           const SizedBox(height: 18),
           _quietLinks(t),
         ],
-      );
-
-  /// The lesson card (Task 20; plan 2026-11-30, Task 11): the card count and its parts and
-  /// Start or Resume, or the done state with what the lesson moved.
-  Widget _todayCard(QuietRoomTokens t) {
-    final launch = _launch;
-    final label = Text('TONIGHT',
-        style: qrText(t, size: 11, weight: FontWeight.w600, color: t.sage700)
-            .copyWith(letterSpacing: 11 * 0.08));
-    if (launch == null || launch.plan == null) {
-      return QrCard(
-        key: const ValueKey('today-card'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          label,
-          const SizedBox(height: 6),
-          Text("Could not load today's plan: $_launchError",
-              style: qrText(t, color: t.clay600)),
-        ]),
-      );
-    }
-    final plan = launch.plan!;
-    final done = launch.decision == LaunchDecision.done;
-    final position = launch.record?.position ?? 0;
-    final queue = todaySectionsLine(plan);
-    return QrCard(
-      key: const ValueKey('today-card'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        label,
-        const SizedBox(height: 6),
-        if (done) ...[
-          Text(kDoneCloseApp, style: qrTitle(t, size: 22)),
-          if (_record != null) ...[
-            const SizedBox(height: 6),
-            Text(movedLine(_record!.moved),
-                key: const ValueKey('home-moved'),
-                style: qrText(t, size: 13.5, color: t.inkMuted)),
-            for (final canDo in _record!.moved.ready) ...[
-              const SizedBox(height: 2),
-              Text(readyLine(canDo),
-                  style: qrText(t, size: 13.5, color: t.sage700)),
-            ],
-          ],
-        ] else ...[
-          Text(queue.isEmpty ? 'Nothing is due today.' : queue,
-              style: qrText(t,
-                  size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
-          if (queue.isNotEmpty) ...[
-            if (position > 0) ...[
-              const SizedBox(height: 4),
-              Text(answeredLine(plan, position),
-                  key: const ValueKey('home-answered'),
-                  style: qrText(t, size: 13, color: t.inkMuted)),
-            ],
-            const SizedBox(height: 12),
-            QrLoudButton(
-                label: position > 0 ? 'Resume' : 'Start',
-                onPressed: _startSession),
-          ],
-        ],
-      ]),
-    );
-  }
-
-  /// The Extra practice card, on a finished day only (Daily lesson rule 7). Its Start is the
-  /// one loud object then: the lesson card has none.
-  Widget _extraCard(QuietRoomTokens t) => QrCard(
-        key: const ValueKey('extra-card'),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(kExtraPractice,
-              style: qrText(t,
-                  size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
-          const SizedBox(height: 4),
-          Text(_extraEmpty ? kExtraPracticeEmpty : kExtraPracticeAbout,
-              style: qrText(t, size: 13, color: t.inkMuted)),
-          const SizedBox(height: 12),
-          QrLoudButton(
-              label: kExtraPracticeStart,
-              onPressed: _extraBusy ? null : _startExtra),
-        ]),
       );
 
   /// The mastered count, the kept rate and the habit line: quiet lines under the cards. The

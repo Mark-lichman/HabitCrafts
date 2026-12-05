@@ -3,14 +3,16 @@
 // confirmation on a first launch, the lesson card on today, resume and done), the launch it
 // resolves again when a warm app meets a new local day, the card count and its parts read from
 // a memory store, the done state ("Done. Close the app.", what the lesson moved on the goal,
-// and the Extra practice card), the mastered count, the kept rate and the study nights line
-// (no session dots, D6), the core skills (Task 12: Words and Grammar as Mastered and studied
-// out of everything on the sheets, Listening and Conversation at a named level),
-// the quiet links, the bottom nav of Today, Lessons and Topics (a tab tap under the router is
-// a `go` on the route the home is on, so the State and a dismissed Welcome back survive it,
-// a tap on the errorBuilder home lands on `/`, and nav.dart's `/` route reads the tab like the
-// named one), and the absence of the old hub's hero, rows, number strip, search and use strip
-// (search and By use live in Topics, topics_widget_test.dart).
+// and the Extra practice card), all drawn by the Tonight card it shares with the signed-in
+// Today (tonight_card.dart, Task 25; quiet_room_today_tonight_test.dart), the mastered count,
+// the kept rate and the study nights line (no session dots, D6), the core skills (Task 12:
+// Words and Grammar as Mastered and studied out of everything on the sheets, Listening and
+// Conversation at a named level), the quiet links, the bottom nav of Today, Lessons and Topics
+// (a tab tap under the router is a `go` on the route the home is on, so the State and a
+// dismissed Welcome back survive it, a tap on the errorBuilder home lands on `/`, and
+// nav.dart's `/` route reads the tab like the named one), and the absence of the old hub's
+// hero, rows, number strip, search and use strip (search and By use live in Topics,
+// topics_widget_test.dart).
 
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +28,11 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/core_skills.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussListWidget, kDiscussWithMari;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
+    show MasteryDebugWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/lessons_path_widget.dart';
@@ -41,6 +47,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
     show StudiedKind, metItems, setStudied;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show kV2CanUseIt, kV2SelfCheckPrefix;
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show TonightCard, kTonightLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/topics_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
@@ -535,6 +543,22 @@ void main() {
       expect(find.text('Resume'), findsNothing);
     });
 
+    testWidgets(
+        'the lesson card and the Extra practice card are the shared Tonight card '
+        '(Task 25)', (tester) async {
+      await pumpHub(tester, await doneStore());
+      final tonight = find.byType(TonightCard);
+      expect(tonight, findsOneWidget);
+      for (final key in ['today-card', 'extra-card']) {
+        expect(
+            find.descendant(of: tonight, matching: find.byKey(ValueKey(key))),
+            findsOneWidget,
+            reason: key);
+      }
+      expect(find.descendant(of: tonight, matching: find.text(kTonightLabel)),
+          findsOneWidget);
+    });
+
     testWidgets('a day under way shows no Extra practice card', (tester) async {
       await pumpHub(tester, await seededStore());
       expect(find.byKey(const ValueKey('extra-card')), findsNothing);
@@ -736,6 +760,70 @@ void main() {
       expect(find.text('Start'), findsOneWidget);
       expect(await store.day(day0 + 1), isNotNull);
     });
+  });
+
+  // The same day: a quiet link's screen can write attempts, so the done card reads the
+  // record again when it returns, as Today's card does (quiet_room_today_tonight_test.dart).
+  group('a quiet link reads the card again when its screen returns', () {
+    for (final label in [
+      'Conjugation',
+      'Verb pairs',
+      'Numbers and counters',
+      kDiscussWithMari,
+      'Study record',
+      'Sign in to sync',
+    ]) {
+      testWidgets(
+          '$label: an item that leaves Learning while it is up moves the done card',
+          (tester) async {
+        final store = JpStoreMemory();
+        final item = catalog.ofKind(ItemKind.word).first;
+        for (final d in [day0 - 2, day0 - 1]) {
+          for (final p in item.scoredProbes) {
+            await record(store, answer(item, d, Grade.clear, probe: p));
+          }
+        }
+        await doneStore(into: store);
+
+        GoRoute stub(String name, String path) => GoRoute(
+            name: name, path: path, builder: (_, __) => Text('opened $name'));
+        final router = GoRouter(routes: [
+          GoRoute(
+              path: '/',
+              builder: (_, __) => QuietRoomJapaneseWidget(
+                  store: store, catalog: catalog, clock: FixedClock(at(day0)))),
+          stub(MasteryDebugWidget.routeName, MasteryDebugWidget.routePath),
+          stub(DiscussListWidget.routeName, DiscussListWidget.routePath),
+          stub(
+              QuietRoomDrillsWidget.routeName, QuietRoomDrillsWidget.routePath),
+          stub(kSignInRouteName, '/quietRoomLogin'),
+        ]);
+        addTearDown(router.dispose);
+        await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
+        await settle(tester);
+        const before = 'Nothing left Learning today.';
+        expect(movedLine(const LessonMoved()), before);
+        expect(find.text(before), findsOneWidget);
+
+        final link = find.widgetWithText(TextButton, label);
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('opened '), findsOneWidget);
+
+        for (final p in item.scoredProbes) {
+          await record(store, answer(item, day0, Grade.clear, probe: p));
+        }
+        router.pop();
+        await tester.pumpAndSettle();
+        await settle(tester);
+
+        const after = 'Today: 1 left Learning';
+        expect(movedLine(const LessonMoved(leftLearning: 1)), after);
+        expect(find.text(after), findsOneWidget);
+        expect(find.text(before), findsNothing);
+      });
+    }
   });
 
   group('Today (D20)', () {

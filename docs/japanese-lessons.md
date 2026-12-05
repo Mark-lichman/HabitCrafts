@@ -84,18 +84,22 @@ The Japanese home is **Today**, with **Lessons** and **Topics** as its other two
 is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and each tab has a URL.
 The Lessons and Topics screens, the lesson page, the topic page and the item page also have
 their own routes in `nav.dart`, so a deep link or a refresh lands on the same page. The
-signed-in Today screen's daily lesson card and the Library's Japanese vocabulary card open the
-Review session. The signed-in Today screen carries the same quiet links as the Japanese home
-(`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because `nav.dart` serves the
-Japanese home at `/` and `/homePage` only signed out. `test/quiet_room_today_links_test.dart`
-holds that.
+signed-in Today screen's daily lesson card is the Japanese home's Tonight card (`TonightCard`
+in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
+session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
+practice card. `test/quiet_room_today_tonight_test.dart` holds that. The Library's Japanese
+vocabulary card opens the Review session. The signed-in Today screen carries the same quiet
+links as the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
+`nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
+`test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
+Today card reads the record again, as the Japanese home does.
 
 The constants named below live in the files the table names. Every count (items per state,
 items due, the coming days' load, answer times, session lengths) is on the Study record page.
 
 | Screen | File | What it does |
 | --- | --- | --- |
-| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the session card: the plan's queue sections with their counts, the minutes line, and Start or Resume, or the end state on a finished day. Under it the mastered count, the kept rate over the last `kKeptRateDays` days and `kHomeDots` day dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
+| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the session card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: the plan's queue sections with their counts, the minutes line, and Start or Resume, or the end state on a finished day. Under it the mastered count, the kept rate over the last `kKeptRateDays` days and `kHomeDots` day dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
 | Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path: one row per grammar lesson with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before the first grammar lesson: a lesson with a word sheet shows its words and counts, and one without says it has no word sheet. A row opens the lesson page |
 | Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and next review, the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
 | Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
