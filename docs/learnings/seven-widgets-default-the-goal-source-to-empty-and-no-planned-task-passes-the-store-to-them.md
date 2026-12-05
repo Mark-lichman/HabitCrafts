@@ -1,26 +1,30 @@
 ---
 name: seven-widgets-default-the-goal-source-to-empty-and-no-planned-task-passes-the-store-to-them
-description: Goal words never show in the app until a task wires the goal store into seven defaults
+description: Goal readers defaulted to an empty source until Phase 4 added one shared default, and a screen that skips it needs its own late migration
 metadata:
+  promoted: dev/2026-11-30-learning-mastery@phase-3
   type: project
-  keywords: [EmptyGoalSource, GoalSource, goal_source.dart, Task 14, goal store, goal words move, StudiedLessonToggle, LaunchSettings, QuietRoomJapaneseWidget, QuietRoomLibraryWidget, wiring gap, default seam]
+  keywords: [EmptyGoalSource, SharedGoalSource, sharedGoalSource, GoalSource, goal_source.dart, goal store, wiring gap, default seam, accountGoalSource, consumer list, Task 26, StudiedLessonToggle, LaunchSettings]
   provenance: code-verified
   slug: seven-widgets-default-the-goal-source-to-empty-and-no-planned-task-passes-the-store-to-them
-  phase: 3
+  phase: 4
   tags: [goals, plan-mismatch, wiring, cascading-impact]
   created: 2026-12-04
 ---
 
-`GoalSource` feeds the daily lesson and the Studied toggle notice ("3 goal words move from new to practice"). Until a goal store implements it, every consumer defaults to `const EmptyGoalSource()`.
-At the landed tip there are seven default sites in `lib`: `quiet_room_grammar_widget.dart`, `quiet_room_japanese_widget.dart` (the home), `lesson_page_widget.dart`, `relaunch.dart` (`LaunchSettings`), and three in `studied_toggle.dart`.
-The notice is built and tested with a fake source, so Phase 3 meets its slice. In the live app it reads a plain count and never names goal words.
+`GoalSource` feeds the daily lesson and the Studied toggle notice ("3 goal words move from new to practice"). A consumer needs a default seam, and the plan must name the task that fills it.
 
-Plan gap: Task 14's Files list names only the goal store, its test, the rules and the delete script. Its slice says the store implements `GoalSource` "for the daily lesson". No planned task lists the home, lesson page, grammar page, Sheets list or `nav.dart`.
-`QuietRoomLibraryWidget` builds `StudiedSheetsList(query: _query)` and has no `goals` field, so passing the store "to StudiedSheetsList" cannot reach it from there.
-The header comment in `lib/quiet_room/goals/goal_source.dart` (lines 8 to 11) lists six of the seven sites and omits the home, which is the path that feeds the daily lesson. The polish task rewrote it and the audit asked for the home to be added. It was not.
+Phase 3 state: seven default sites read `const EmptyGoalSource()`, so goal words never showed in the live app. No planned task listed the home, lesson page, grammar page, Sheets list or `nav.dart`. Task 14 built the store but listed none of them.
 
-Rule: when a task adds a consumer with a default seam, list every default site in the task that owns the real implementation. Name the owner in the plan, or widen that task's Files at launch.
-Operator question left open: which task passes the stored `GoalSource` to the toggles and the home. Task 14 or a Phase 4 seeded task are the options.
+Phase 4 resolution (landed tip `759715d`): Task 26 added `SharedGoalSource` and `sharedGoalSource()` in `lib/quiet_room/goals/goal_source.dart`. It reads the goal store of the signed-in, non-anonymous user, else `EmptyGoalSource`. Every former default now uses it, ten sites in all. `EmptyGoalSource` survives only as the class and the signed-out fallback.
 
-Verify still present before acting: Grep `const EmptyGoalSource()` under `lib` @ phase 3 (seven hits plus the class). Read on the `_refinery` worktree of this run, whose HEAD was `508225b` (rung 2).
+What went wrong on the way, so the next phase avoids it:
+- Task 25 added three new defaults (`TonightPanel`, `DailyLessonCard`, `QuietRoomTodayWidget`) with `EmptyGoalSource` while Task 26 was still pending. Task 26 had to find and migrate them.
+- Task 15 built the goal tree, skill detail and All goals screens with their own `accountGoalSource()` in `lib/quiet_room/goals/account_goals.dart`, because the shared default did not exist yet. Task 26 did not list those files. A late-fix task migrated them, and `account_goals.dart` is gone at the tip.
+- The header consumer list in `goal_source.dart` lagged each time. Three review rounds asked for it to be completed. The phase-close polish task finished it.
+
+Rule: when a task adds a consumer with a default seam, list every default site in the task that owns the real implementation. If a screen lands before that task, give it a stub seam that the owning task is told to replace. Add the new screen to the owner's Files list at launch.
+Also: `GoalTreeWidget` and `AllGoalsWidget` cache the resolved source for the life of the screen (`_source ??=`). After an account switch on a mounted screen, a reload still reads the old user's store. The old default behaved the same way, so no regression.
+
+Verify still present before acting: Grep `SharedGoalSource()` under `lib` @ phase 4 (ten default sites) and `account_goals.dart` absent. Read on the `_refinery` worktree of this run, whose HEAD `fad19b2` has the same tree as the landed tip (rung 2).
 Related: [[signed-in-today-screen-needs-its-own-copy-of-every-japanese-home-quiet-link]].

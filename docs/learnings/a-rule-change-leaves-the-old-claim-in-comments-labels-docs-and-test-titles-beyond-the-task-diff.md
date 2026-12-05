@@ -2,7 +2,7 @@
 name: a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff
 description: After New moved to studied lessons only, the old intake wording stayed in several places
 metadata:
-  promoted: dev/2026-11-30-learning-mastery@phase-2
+  promoted: dev/2026-11-30-learning-mastery@phase-3
   type: project
   keywords: [daily intake, starts from the first lesson, kNotQueuedLine, stale copy, comment lag, SeedLessons.isEmpty, seed confirm copy, japanese-lessons.md, straggler, phase-close sweep, old rule wording, side-event kind list, studied lesson comment]
   provenance: code-verified
@@ -30,6 +30,12 @@ Phase 3 recurrence (landed merge `efbdc75`, read at its second parent `508225b`)
 - Also live: `docs/opm-lesson-extraction.gen.js` and `docs/opm-lesson-extraction.drawio` hold "four clears". `pipeline/jp/tests/test_opm_sync.py` binds those files with the markdown spec, so a one-file edit breaks it. No task owns them.
 - Sweep by every spelling: "four clears", "4th", "fourth", "4 clears". A grep of one phrase proved too narrow in phases 2 and 3.
 - Do not call a removed screen row "removed" in a comment edit until you grep the other screens. The signed-in Today screen still draws its own 14-dot row (see [[signed-in-today-screen-needs-its-own-copy-of-every-japanese-home-quiet-link]]).
+
+Phase 4 recurrence (landed tip `759715d`): seeded tasks and late-fix tasks swept the four-clears wording. A grep for `(4|four) clears` over `lib`, `test`, `docs/*.js` and `docs/japanese-lessons.md` now finds no hit at the tip.
+- The sweep still left stragglers between rounds: a comment in `mastery_rule.dart` that described the old rule as history matched Task 22's Done-when grep, so it had to be reworded. A history comment is still a hit for the gate. Word it without the old phrase.
+- Test titles and header comments lagged too, for example a regain test titled "without the four-clears line" after the line became the three-checks line. Rename the title with the label.
+- A new source-absence test (`RegExp(r'(4|four) clears')` over the file) guards the swept file. Do not also pin a presence check on a sentence that a later task rewrites.
+- Other old-rule terms (`kRegainClears`, keep-sharp, warm-up) stayed in `mastery_rule.dart`, `plan_builder.dart` and docs, left to Task 22. Check that task's grep arms, not only the clears arm.
 
 Why the plan missed it: the doc rewrite task greps only old-rule terms, and its terms did not match these phrases. Each task slice listed files, not phrases.
 Rule: when a task changes a rule, grep the old claim by its distinctive phrases across `lib`, `test` and `docs`, then list every hit in the slice or the phase-close sweep.
