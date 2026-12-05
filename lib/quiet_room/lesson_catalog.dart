@@ -26,7 +26,8 @@ import 'course_source_firebase.dart';
 
 typedef _Json = Map<String, Object?>;
 
-/// Loads each lesson file once per app run and hands every caller the same parsed copy.
+/// Loads each lesson file once per app run and account, and hands every caller the same
+/// parsed copy.
 class LessonCatalog {
   LessonCatalog._();
 

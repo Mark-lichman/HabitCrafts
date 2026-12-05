@@ -18,6 +18,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_craft/components/pages/quiet_room_grammar/jp_study_kit.dart'
+    show JpGrammarData;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
     show ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -93,6 +95,31 @@ class _FakeAccount implements CourseRemote {
     downloads.add(path);
     return bytes;
   }
+}
+
+/// A source over in-memory files per account, whose signed-in [uid] a test changes. It
+/// holds the grammar file of [holdGrammarOf] until [gate] completes.
+class _GatedSource implements CourseSource {
+  _GatedSource(this.files, {required this.holdGrammarOf, required this.gate});
+
+  final Map<String, Map<String, String>> files;
+  final String holdGrammarOf;
+  final Future<void> gate;
+  String uid = 'alice';
+
+  @override
+  Object? get owner => uid;
+
+  @override
+  Future<String> readFile(String name) async {
+    final who = uid;
+    if (who == holdGrammarOf && name == kCourseGrammarFile) await gate;
+    return files[who]![name]!;
+  }
+
+  @override
+  ImageProvider picture(String file) =>
+      throw UnimplementedError('no picture in this test');
 }
 
 /// The picture files of the made-up course's words, read from its words file.
@@ -511,6 +538,122 @@ void main() {
       expect((await LessonCatalog.lessons()).course, "Bob's");
       expect(coursePicture('L02_00.webp'),
           isNot(equals(CoursePicture(source, 'L02_00.webp', 'alice'))));
+    });
+
+    // ItemCatalog.load and JpGrammarData.load sit on top of LessonCatalog. Each expected
+    // catalog below is built by ItemCatalog.fromDocs from the raw fixture files, which
+    // never touches the load cache.
+    List<String> idsOf(ItemCatalog c) => [for (final i in c.items) i.id];
+    final expectedIds = idsOf(ItemCatalog.fromDocs(rawGrammar, rawLessons));
+
+    /// Bob's course: the made-up course without the word L02_00 and without its last
+    /// particle.
+    ({Map<String, dynamic> grammar, Map<String, dynamic> lessons}) addBob() {
+      final lessons =
+          json.decode(json.encode(rawLessons)) as Map<String, dynamic>;
+      ((lessons['lessons'] as List).first['items'] as List)
+          .removeWhere((w) => (w as Map)['id'] == 'L02_00');
+      final grammar =
+          json.decode(json.encode(rawGrammar)) as Map<String, dynamic>;
+      (grammar['particles'] as List).removeLast();
+      final bob = _FakeAccount('bob')
+        ..put(kCourseLessonsFile,
+            Uint8List.fromList(utf8.encode(json.encode(lessons))), 'bob-l1')
+        ..put(kCourseGrammarFile,
+            Uint8List.fromList(utf8.encode(json.encode(grammar))), 'bob-g1');
+      accounts['bob'] = bob;
+      caches['bob'] = MemoryCourseCache(keepsOffline: true);
+      return (grammar: grammar, lessons: lessons);
+    }
+
+    test('the item catalog loads again after an offline first load', () async {
+      alice.online = false;
+      await expectLater(ItemCatalog.load(), throwsA(isA<CourseUnavailable>()));
+      await expectLater(
+          JpGrammarData.load(), throwsA(isA<CourseUnavailable>()));
+      alice.online = true;
+      expect(idsOf(await ItemCatalog.load()), expectedIds);
+      expect(
+          (await JpGrammarData.load())['particles'], rawGrammar['particles']);
+    });
+
+    test('the item catalog loads after a signed-out first load', () async {
+      String? uid;
+      LessonCatalog.useSourceForTest(_run(accounts, caches, () => uid));
+      await expectLater(ItemCatalog.load(), throwsA(isA<CourseUnavailable>()));
+      await expectLater(
+          JpGrammarData.load(), throwsA(isA<CourseUnavailable>()));
+      uid = 'alice';
+      expect(idsOf(await ItemCatalog.load()), expectedIds);
+      expect(
+          (await JpGrammarData.load())['particles'], rawGrammar['particles']);
+    });
+
+    test('the item catalog loads after an account gets its first course',
+        () async {
+      final files = Map.of(alice.files);
+      final fileHashes = Map.of(alice.fileHashes);
+      alice.files.clear();
+      alice.fileHashes.clear();
+      await expectLater(ItemCatalog.load(), throwsA(isA<CourseUnavailable>()));
+      alice.files.addAll(files);
+      alice.fileHashes.addAll(fileHashes);
+      LessonCatalog.useSourceForTest(_run(accounts, caches, () => 'alice'));
+      expect(idsOf(await ItemCatalog.load()), expectedIds);
+    });
+
+    test('one course builds one item catalog', () async {
+      final a = await ItemCatalog.load();
+      final b = await ItemCatalog.load();
+      expect(identical(a, b), isTrue);
+      expect(identical(await JpGrammarData.load(), await JpGrammarData.load()),
+          isTrue);
+    });
+
+    test(
+        "a second account gets its own item catalog, and the first gets its "
+        'own back', () async {
+      var uid = 'alice';
+      final bobs = addBob();
+      final bobIds = idsOf(ItemCatalog.fromDocs(bobs.grammar, bobs.lessons));
+      expect(bobIds, isNot(expectedIds));
+      LessonCatalog.useSourceForTest(_run(accounts, caches, () => uid));
+
+      expect(idsOf(await ItemCatalog.load()), expectedIds);
+      expect(
+          (await JpGrammarData.load())['particles'], rawGrammar['particles']);
+      uid = 'bob';
+      final forBob = await ItemCatalog.load();
+      expect(idsOf(forBob), bobIds);
+      expect(forBob.byId('L02_00'), isNull);
+      expect(
+          (await JpGrammarData.load())['particles'], bobs.grammar['particles']);
+      uid = 'alice';
+      final forAlice = await ItemCatalog.load();
+      expect(idsOf(forAlice), expectedIds);
+      expect(forAlice.byId('L02_00'), isNotNull);
+    });
+
+    test('an account switch during the load never mixes two courses', () async {
+      final bobs = addBob();
+      final bobIds = idsOf(ItemCatalog.fromDocs(bobs.grammar, bobs.lessons));
+      final gate = Completer<void>();
+      final switching = _GatedSource({
+        'alice': {
+          kCourseGrammarFile: json.encode(rawGrammar),
+          kCourseLessonsFile: json.encode(rawLessons),
+        },
+        'bob': {
+          kCourseGrammarFile: json.encode(bobs.grammar),
+          kCourseLessonsFile: json.encode(bobs.lessons),
+        },
+      }, holdGrammarOf: 'alice', gate: gate.future);
+      LessonCatalog.useSourceForTest(switching);
+
+      final loading = ItemCatalog.load();
+      switching.uid = 'bob';
+      gate.complete();
+      expect(idsOf(await loading), bobIds);
     });
 
     test('a words-file picture path shows the account picture by file name',
