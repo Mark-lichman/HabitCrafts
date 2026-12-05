@@ -41,6 +41,9 @@ import 'package:habit_craft/index.dart'
         ImageDetailsWidget,
         LibraryDetailPageWidget;
 import 'package:habit_craft/main.dart';
+import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 
 const _uid = 'smoke-user';
 
@@ -554,6 +557,15 @@ final _routeScreens = <String, Type>{
   ImageDetailsWidget.routePath: ImageDetailsWidget,
 };
 
+/// The goal screens (plan 2026-11-30, Task 15) and the line each shows once it has read an
+/// account with no goals. The line proves the screen loaded, not only that it was built: a
+/// screen still loading shows a spinner, and one whose load threw shows the error.
+final _goalScreens = <String, (Type, String)>{
+  AllGoalsWidget.routePath: (AllGoalsWidget, kNoGoalLine),
+  GoalTreeWidget.routePath: (GoalTreeWidget, kNoGoalLine),
+  SkillDetailWidget.routePath: (SkillDetailWidget, kNoSkillLine),
+};
+
 /// A layout overflow is a debug paint warning, not a thrown error, and the test font draws
 /// every glyph as a wide box, so text that fits in a real browser overflows here. Every
 /// other report fails the test.
@@ -611,6 +623,14 @@ Future<void> _openRoute(WidgetTester tester, String path) async {
     expect(find.byType(screen), findsOneWidget,
         reason: '$path showed its loading placeholder, not $screen');
   }
+  final goalScreen = _goalScreens[path];
+  if (goalScreen != null) {
+    final (type, line) = goalScreen;
+    expect(find.byType(type), findsOneWidget,
+        reason: '$path did not build $type');
+    expect(find.text(line), findsOneWidget,
+        reason: '$path did not finish loading an account with no goals');
+  }
 
   // Unmount the app so no screen's timer outlives the test.
   await tester.pumpWidget(const SizedBox());
@@ -648,9 +668,15 @@ void main() {
     final paths = _routerPaths();
 
     test('the router registers the app routes', () {
-      expect(paths.length, greaterThanOrEqualTo(36));
+      expect(paths.length, greaterThanOrEqualTo(39));
       expect(paths.toSet().length, paths.length,
           reason: 'a path is registered twice');
+    });
+
+    test('the router registers the goal screens', () {
+      for (final path in _goalScreens.keys) {
+        expect(paths, contains(path), reason: '$path is not a router path');
+      }
     });
 
     test('every route with a URL query names the screen it builds', () {
