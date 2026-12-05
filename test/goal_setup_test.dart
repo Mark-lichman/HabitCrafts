@@ -352,8 +352,14 @@ void main() {
       final check = checkStretch(pace, span: 70, pastLearning: 0);
       expect(check.outcome, CheckOutcome.ask);
       expect(check.message, contains('A small goal runs 2 to 6 weeks.'));
-      expect(checkStretch(pace, span: 10, pastLearning: 0).outcome,
-          CheckOutcome.ask);
+      expect(check.message, contains('This one runs about 10 weeks.'));
+      final short = checkStretch(pace, span: 10, pastLearning: 0);
+      expect(short.outcome, CheckOutcome.ask);
+      expect(short.message, contains('This one runs about 1 week.'));
+      expect(short.message, isNot(contains('about 1 weeks')));
+      final tomorrow = checkStretch(pace, span: 1, pastLearning: 0);
+      expect(tomorrow.message, contains('This one runs about 1 week.'));
+      expect(tomorrow.message, isNot(contains('about 0 weeks')));
       expect(checkStretch(pace, span: 42, pastLearning: 0).outcome,
           CheckOutcome.pass);
     });
@@ -381,6 +387,44 @@ void main() {
       expect(overLimitWarning(kNewPerDay.toDouble()), isNull);
       expect(
           newPerDayNeeded([b], known: (_) => false, today: 100), lessThan(8));
+    });
+
+    test('a tool shared by two goals counts once in the warning', () {
+      final shared = [for (var i = 0; i < 70; i++) 's$i'];
+      final one = small('one', shared, endDay: 110);
+      final two = small('two', shared, endDay: 120);
+      // 70 new over 10 days is 7 a day, under the limit of 8.
+      expect(newPerDayNeeded([one], known: (_) => false, today: 100), 7);
+      expect(newPerDayNeeded([one, two], known: (_) => false, today: 100), 7);
+      expect(
+          overLimitWarning(
+              newPerDayNeeded([one, two], known: (_) => false, today: 100)),
+          isNull);
+      // A draft holding the same tools adds nothing; its own new tool adds 1 over 10 days.
+      expect(
+          newPerDayNeeded([one],
+              known: (_) => false,
+              today: 100,
+              draft: (toolIds: shared, endDay: 110)),
+          7);
+      expect(
+          newPerDayNeeded([one],
+              known: (_) => false,
+              today: 100,
+              draft: (toolIds: [...shared, 'x'], endDay: 110)),
+          closeTo(7.1, 1e-9));
+      // Known tools stay out, and a later goal still counts its own unshared tools.
+      final three = small('three', ['s0', 't0', 't1'], endDay: 102);
+      expect(
+          newPerDayNeeded([one, three], known: (id) => id == 't1', today: 100),
+          7.5);
+      // An empty draft on an empty list needs nothing.
+      expect(
+          newPerDayNeeded(const [],
+              known: (_) => false,
+              today: 100,
+              draft: (toolIds: const [], endDay: 110)),
+          0);
     });
 
     test('C5 needs a milestone between today and the end date', () {

@@ -500,19 +500,13 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         big: _big,
       );
 
-  /// The open goals' new items a day with [d] added.
-  String? _warning(SmallGoalDraft d) {
-    final today = _today;
-    final perDay =
-        newPerDayNeeded(_goals.openSmallGoals(), known: _known, today: today) +
-            paceMath(
-                    toolIds: d.toolIds,
-                    known: _known,
-                    today: today,
-                    endDay: d.endDay)
-                .newPerDay;
-    return overLimitWarning(perDay);
-  }
+  /// The open goals' new items a day with [d] added. A tool [d] shares with an open goal
+  /// counts once.
+  String? _warning(SmallGoalDraft d) =>
+      overLimitWarning(newPerDayNeeded(_goals.openSmallGoals(),
+          known: _known,
+          today: _today,
+          draft: (toolIds: d.toolIds, endDay: d.endDay)));
 
   Future<void> _pickMilestone() async {
     final d = _current;

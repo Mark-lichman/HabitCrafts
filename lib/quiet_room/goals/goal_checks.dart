@@ -80,6 +80,18 @@ GoalCheck checkApproach(String canDo) {
       'C2', CheckOutcome.pass, 'It names something you will gain.');
 }
 
+/// [days] in whole weeks, rounded to the nearest week, at least 1.
+int weeksIn(int days) => ((days + 3) ~/ 7).clamp(1, 1 << 30);
+
+/// [days] as words: "about 1 week", "about 2 weeks".
+String spanWords(int days) {
+  final weeks = weeksIn(days);
+  return 'about $weeks ${weeks == 1 ? 'week' : 'weeks'}';
+}
+
+/// The days from [today] to [endDay], at least 1.
+int _daysLeft(int today, int endDay) => endDay - today < 1 ? 1 : endDay - today;
+
 /// The pace math of one small goal (C4).
 class PaceMath {
   const PaceMath({
@@ -105,7 +117,7 @@ class PaceMath {
   int get fresh => total - known;
 
   /// The end date in whole weeks, at least 1.
-  int get weeks => ((days + 3) ~/ 7).clamp(1, 1 << 30);
+  int get weeks => weeksIn(days);
 
   /// New items a day this goal needs to bring every new tool in by the end date.
   double get newPerDay => fresh / days;
@@ -113,7 +125,7 @@ class PaceMath {
   /// Every new tool fits under the daily new limit.
   bool get fits => fresh <= days * dailyNew;
 
-  String get _span => 'about $weeks ${weeks == 1 ? 'week' : 'weeks'}';
+  String get _span => spanWords(days);
 
   /// One line of math: "25 of 40 known. 15 new fit in about 2 weeks at 8 a day."
   String get line => fits
@@ -135,25 +147,31 @@ PaceMath paceMath({
   return PaceMath(
     total: ids.length,
     known: ids.where(known).length,
-    days: endDay - today < 1 ? 1 : endDay - today,
+    days: _daysLeft(today, endDay),
     dailyNew: dailyNew,
   );
 }
 
 /// New items a day that [goals] need together, seen on [today]: per goal, its new tools over
-/// its days left.
+/// its days left. A tool shared by goals counts once, in the first goal that holds it, because
+/// the daily lesson brings each item in once. Pass the goals nearest end first
+/// (`GoalSnapshot.openSmallGoals`). A [draft] not yet saved walks last.
 double newPerDayNeeded(Iterable<SmallGoal> goals,
-        {required bool Function(String itemId) known, required int today}) =>
-    goals.fold(
-        0.0,
-        (sum, g) =>
-            sum +
-            paceMath(
-                    toolIds: g.itemIds,
-                    known: known,
-                    today: today,
-                    endDay: g.endDay)
-                .newPerDay);
+    {required bool Function(String itemId) known,
+    required int today,
+    ({List<String> toolIds, int endDay})? draft}) {
+  final walk = [
+    for (final g in goals) (toolIds: g.itemIds, endDay: g.endDay),
+    if (draft != null) draft,
+  ];
+  final seen = <String>{};
+  var sum = 0.0;
+  for (final g in walk) {
+    final fresh = g.toolIds.where((id) => !known(id) && seen.add(id)).length;
+    sum += fresh / _daysLeft(today, g.endDay);
+  }
+  return sum;
+}
 
 /// The warning shown when the open goals need more new items a day than [dailyNew], or null.
 String? overLimitWarning(double perDay, {int dailyNew = kNewPerDay}) =>
@@ -175,8 +193,7 @@ GoalCheck checkStretch(PaceMath pace,
       'Every tool has left Learning already. Add something new?',
     if (!pace.fits) 'Fewer tools, or a later end date?',
     if (span < kSmallGoalMinDays || span > kSmallGoalMaxDays)
-      'A small goal runs 2 to 6 weeks. This one runs about '
-          '${((span + 3) ~/ 7).clamp(0, 1 << 30)} weeks.',
+      'A small goal runs 2 to 6 weeks. This one runs ${spanWords(span)}.',
   ];
   return GoalCheck('C4', asks.isEmpty ? CheckOutcome.pass : CheckOutcome.ask,
       [pace.line, ...asks].join(' '));
