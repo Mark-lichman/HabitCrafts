@@ -701,6 +701,32 @@ void main() {
     });
 
     testWidgets(
+        'with no goal source passed, it names the goal words of the shared source '
+        '(Task 26)', (tester) async {
+      debugSetSharedGoalSource(OneGoal([for (final w in moving.take(3)) w.id]));
+      addTearDown(() => debugSetSharedGoalSource(null));
+      final store = JpStoreMemory();
+      await tester.runAsync(
+          () => setStudied(store, StudiedKind.words, 3, true, atUtc: t0));
+      await pumpStudyScreen(
+          tester,
+          Scaffold(
+            body: StudiedLessonToggle(
+                kind: StudiedKind.words,
+                lesson: 2,
+                store: store,
+                catalog: shipped),
+          ));
+      await settle(tester);
+      await tester.tap(find.byKey(studiedSwitchKey(StudiedKind.words, 2)));
+      await settle(tester);
+      expect(
+          find.text('3 goal words and ${moving.length - 3} other words move '
+              'from new to practice.'),
+          findsOneWidget);
+    });
+
+    testWidgets(
         'a stored change whose later read fails reads as saved and calls '
         'onChanged', (tester) async {
       debugCrashRecorderOverride =

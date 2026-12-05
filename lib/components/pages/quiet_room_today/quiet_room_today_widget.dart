@@ -51,7 +51,7 @@ import '/components/pages/quiet_room_mastery/local_day.dart'
     show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/tonight_card.dart'
     show TonightPanel, TonightPanelState;
-import '/quiet_room/goals/goal_source.dart' show EmptyGoalSource, GoalSource;
+import '/quiet_room/goals/goal_source.dart' show GoalSource, SharedGoalSource;
 import 'streak.dart';
 
 class QuietRoomTodayWidget extends StatefulWidget {
@@ -61,7 +61,7 @@ class QuietRoomTodayWidget extends StatefulWidget {
     this.store,
     this.catalog,
     this.clock = const SystemClock(),
-    this.goals = const EmptyGoalSource(),
+    this.goals = const SharedGoalSource(),
   });
 
   /// The habits to show in place of the Firestore query. Tests only: a widget test cannot
@@ -76,7 +76,8 @@ class QuietRoomTodayWidget extends StatefulWidget {
   final ItemCatalog? catalog;
   final Clock clock;
 
-  /// The learner's goals, for the Daily lesson card.
+  /// The learner's goals, for the Daily lesson card. The default reads the signed-in learner's
+  /// goals.
   final GoalSource goals;
 
   static String routeName = 'quietRoomToday';
@@ -683,7 +684,7 @@ class DailyLessonCard extends StatelessWidget {
     this.store,
     this.catalog,
     this.clock = const SystemClock(),
-    this.goals = const EmptyGoalSource(),
+    this.goals = const SharedGoalSource(),
     this.panelKey,
   });
 

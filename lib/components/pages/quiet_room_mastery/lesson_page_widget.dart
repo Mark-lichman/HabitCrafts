@@ -288,10 +288,11 @@ class LessonPageWidget extends StatefulWidget {
     this.grammar,
     this.clock = const SystemClock(),
     this.probeBuilder,
-    this.goals = const EmptyGoalSource(),
+    this.goals = const SharedGoalSource(),
   });
 
-  /// The goals whose items a Studied toggle's notice names as goal items.
+  /// The goals whose items a Studied toggle's notice names as goal items. The default reads
+  /// the signed-in learner's goals.
   final GoalSource goals;
 
   static String routeName = 'quietRoomLessonPage';

@@ -17,7 +17,9 @@
 // (`openReviewSession`, plan 2026-11-02, Task 27, D20), not a fixed vocabulary lesson.
 //
 // The Sheets tab lists every Japanese word list and grammar lesson, each with its Studied
-// toggle (`StudiedSheetsList`, plan 2026-11-30, Task 13, D10). A toggle says what it moved.
+// toggle (`StudiedSheetsList`, plan 2026-11-30, Task 13, D10). A toggle says what it moved,
+// and names the signed-in learner's goal words first: the list's default goal source is the
+// shared one (`SharedGoalSource`, goal_source.dart, Task 26).
 // The search box filters the sheets by title or item count line.
 
 import 'package:flutter/material.dart';
