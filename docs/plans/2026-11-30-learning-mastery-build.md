@@ -269,17 +269,29 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 
 ### Task 19: Load course material from the account
 - Files: `lib/quiet_room/lesson_catalog.dart`, `probe_widgets.dart` (`wordImageAsset`), `firebase/storage.rules`, `firebase/firestore.rules`, `firebase/firebase.json` (Storage emulator), `firebase/rules-tests/package.json` (`--only auth,functions,firestore,storage`), `firebase/rules-tests/course_rules.test.js`, `test/lesson_catalog_test.dart`, `pipeline/jp/publish.py`, `pipeline/jp/catalog.py`, `pipeline/jp/vocab_clean.py`, `pipeline/jp/tests/*`, test fixtures under `test/fixtures/course/` and `pipeline/jp/tests/fixtures/`, the 30 tests that read `assets/lessons/*`, new `docs/runbooks/course-material-upload.md`
-- Plan slice: course files live under the account in Storage, with a manifest in Firestore. The catalog loads them once and caches them for offline use. Pictures load from the cache. Item ids stay the same (a word's id is its picture stem). Storage rules become owner-only. `publish.py` uploads to an account instead of writing assets, and the pipeline tests check against a made-up course. The upload runbook names the steps Mark runs.
+- Plan slice: course files live under the account in Storage, with a manifest in Firestore. The catalog loads them once and caches them for offline use. Pictures load from the cache. Item ids stay the same (a word's id is its picture stem). Storage rules become owner-only. `publish.py` uploads to an account instead of writing assets, and its upload tests check against a made-up course. The upload runbook names the steps Mark runs. Tests that read `assets/lessons` or the D4 pipeline inputs keep reading them until Tasks 27 and 28 move them (amended 2026-12-05).
 - Done when: `/c/src/flutter/bin/flutter test test/lesson_catalog_test.dart && npm --prefix firebase/rules-tests test`
 - deps: [13]
 
 ## Phase 6: Course removal, history rewrite and ship
 
+### Task 27: Flutter tests on a made-up course
+- Files: `test/fixtures/course/`, `test/flutter_test_config.dart`, the Dart files under `test/` that read `assets/lessons`, `tool/replay_report.dart`
+- Plan slice: grow the made-up course under `test/fixtures/course/` until every Flutter test runs on it, then point every test and `tool/replay_report.dart` at it. Rewrite assertions that name real course content to name made-up content. `test/speech_service_test.dart` keeps its 頭が痛いんです case only when `JP_COURSE_DIR` names a real course folder, and skips it otherwise (backstop 6).
+- Done when: `/c/src/flutter/bin/flutter test && test "$(grep -rl "assets/lessons" test tool | wc -l)" -eq 0`
+- deps: [19]
+
+### Task 28: Pipeline inputs from a local folder
+- Files: `pipeline/jp/publish.py`, `pipeline/jp/catalog.py`, `pipeline/jp/common.py`, `pipeline/jp/tests/conftest.py`, the tests under `pipeline/jp/tests/` that read D4 inputs, new `pipeline/jp/tests/fixtures/inputs/`, `docs/runbooks/course-material-upload.md`
+- Plan slice: `publish.py` and `catalog.py` read their inputs (drafts, source bundles, corrections, particle files, uses, judge review) from the folder named by `JP_COURSE_INPUT_DIR`, outside the repo. Tests use a small made-up input set under `pipeline/jp/tests/fixtures/inputs/`. `docs/japanese-lessons.md` keeps Mark's course counts, and `test_catalog_sources.py` checks them only when `JP_COURSE_INPUT_DIR` names a real folder, and skips otherwise. Checks that prove real course content (頭が痛いんです) run the same way (backstop 6). The runbook names the variable.
+- Done when: `pytest pipeline/jp/tests`
+- deps: [19]
+
 ### Task 20: Remove course material from the tree
 - Files: `pubspec.yaml`, every D4 path (deleted)
 - Plan slice: Mark uploads his course first (runbook, backstop row 3). Then delete every D4 path and the asset entries.
 - Done when: `test "$(git ls-files assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json | wc -l)" -eq 0`
-- deps: [19]
+- deps: [19, 27, 28]
 
 ### Task 21: Rewrite history (operator, Mark confirms first)
 - Files: new `docs/runbooks/course-material-history.md`
@@ -300,6 +312,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 3. Mark's course uploads to his account and the first load on mobile data is acceptable · why deferred: needs his account, his course files and a real phone network · runner: Mark, per `docs/runbooks/course-material-upload.md`, before Task 20 merges.
 4. On the phone, a say card scored by Azure feels fair, and the practice screen accepts 頭が痛いんです · why deferred: needs the real microphone and the live Azure function · runner: Mark, after Phase 2 lands.
 5. A fresh clone holds no D4 path in any commit (End state 20) · why deferred: the history rewrite force-pushes every branch, so it runs outside WAR · runner: Mark, per `docs/runbooks/course-material-history.md`, after the WAR run lands its last phase.
+6. 頭が痛いんです still matches on the practice screen against the real course, and the catalog counts in `docs/japanese-lessons.md` match it · why deferred: after Task 20 the real course lives only in Mark's local folder and account, which CI cannot reach · runner: Mark, after Task 20 lands, with `JP_COURSE_DIR` and `JP_COURSE_INPUT_DIR` set: `/c/src/flutter/bin/flutter test test/speech_service_test.dart` and `pytest pipeline/jp/tests`.
 
 ## Notes
 
@@ -308,6 +321,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Tasks 23 and 24 were added at red-team round 1, so their numbers run out of order.
 - Amended 2026-12-03 (operator look-ahead): Task 20 moved to Phase 6 so the Phase 5 checkpoint waits for the course upload (backstop 3). Phase 6 claims End state 12. Task 22 owns the old-rule constants and comments, and its check skips the D18 wire values. End state 20 is backstop 5.
 - Amended 2026-12-04 (Phase 3 operator rulings): Tasks 25 and 26 join Phase 4. Task 25 brings the Tonight card to the signed-in Today screen. Task 26 adds one shared goal source. `quiet_room_japanese_widget.dart` and `quiet_room_today_widget.dart` are written by Tasks 25 and 26, joined by a `deps` edge.
+- Amended 2026-12-05 (Phase 5 hold, operator rulings): Task 19 lands without moving the tests. Tasks 27 and 28 join Phase 6 and move the Flutter tests and the pipeline inputs before Task 20. End state 10 keeps its Phase 2 proof, and its real-course part after Task 20 is backstop 6.
 - The prototype (`habitcrafts-prototype-study`, branch `study/students`) shows each screen. It stays local because it reads the course material from a git-ignored account file.
 
 ## Open decisions
