@@ -12,7 +12,7 @@
 //
 // Step 2 is the goal itself, in this order: the big goal it serves, the tools (the tools list
 // shows before the can-do), the can-do, the key phrase, 3 yes or no success questions, the end
-// date (2 to 6 weeks), the milestone date, and an optional if-then. "For an exam" takes the exam
+// date (2 to 6 weeks), the milestone date, and an optional if-then. "Have an exam?" takes the exam
 // date as the end date and the milestone (D11). Under the form, the rule checks C2, C4, C5 and
 // C7 (goal_checks.dart) say pass, ask or fail. Only a fail, an empty field or no tools stops
 // the save. C4 shows its line of pace math, and a warning when the open goals need more new
@@ -779,7 +779,7 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
           key: const ValueKey('goal-exam'),
           onPressed: _pickExam,
           child: Text(d.examDay == null
-              ? 'For an exam: pick the exam date'
+              ? 'Have an exam? Pick the exam date'
               : 'Change the exam date'),
         ),
       ),

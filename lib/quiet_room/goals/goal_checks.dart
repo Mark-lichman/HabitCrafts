@@ -116,12 +116,6 @@ class PaceMath {
   /// The tools still new: each needs a teach card.
   int get fresh => total - known;
 
-  /// The end date in whole weeks, at least 1.
-  int get weeks => weeksIn(days);
-
-  /// New items a day this goal needs to bring every new tool in by the end date.
-  double get newPerDay => fresh / days;
-
   /// Every new tool fits under the daily new limit.
   bool get fits => fresh <= days * dailyNew;
 
@@ -154,16 +148,23 @@ PaceMath paceMath({
 
 /// New items a day that [goals] need together, seen on [today]: per goal, its new tools over
 /// its days left. A tool shared by goals counts once, in the first goal that holds it, because
-/// the daily lesson brings each item in once. Pass the goals nearest end first
-/// (`GoalSnapshot.openSmallGoals`). A [draft] not yet saved walks last.
+/// the daily lesson brings each item in once. The walk runs nearest end first, as the daily
+/// lesson draws New: the goals and a [draft] not yet saved sort by end day, ties in the order
+/// given with the draft after the goals.
 double newPerDayNeeded(Iterable<SmallGoal> goals,
     {required bool Function(String itemId) known,
     required int today,
     ({List<String> toolIds, int endDay})? draft}) {
-  final walk = [
+  final given = [
     for (final g in goals) (toolIds: g.itemIds, endDay: g.endDay),
     if (draft != null) draft,
   ];
+  // List.sort is not stable, so the index breaks a tie.
+  final order = [for (var i = 0; i < given.length; i++) i]..sort((a, b) {
+      final byEnd = given[a].endDay.compareTo(given[b].endDay);
+      return byEnd != 0 ? byEnd : a.compareTo(b);
+    });
+  final walk = [for (final i in order) given[i]];
   final seen = <String>{};
   var sum = 0.0;
   for (final g in walk) {

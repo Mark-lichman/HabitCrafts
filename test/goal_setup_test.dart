@@ -7,6 +7,7 @@
 //
 // The goals and the course are made up (D4).
 
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,6 +21,7 @@ import 'package:habit_craft/quiet_room/goals/goal_checks.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -308,6 +310,8 @@ void main() {
       expect(filled.complete, isTrue);
       expect(
           filled.copyWith(successQuestions: ['a', '', 'c']).complete, isFalse);
+      expect(filled.copyWith(keyPhrase: '  ').complete, isFalse,
+          reason: 'a small goal needs its key phrase');
     });
   });
 
@@ -413,11 +417,33 @@ void main() {
               today: 100,
               draft: (toolIds: [...shared, 'x'], endDay: 110)),
           closeTo(7.1, 1e-9));
-      // Known tools stay out, and a later goal still counts its own unshared tools.
+      // Known tools stay out, and the walk runs nearest end first whatever the order given:
+      // three ends first and takes s0 and t0 over 2 days (1 a day), then one counts its
+      // other 69 over 10 days (6.9 a day).
       final three = small('three', ['s0', 't0', 't1'], endDay: 102);
       expect(
           newPerDayNeeded([one, three], known: (id) => id == 't1', today: 100),
-          7.5);
+          closeTo(7.9, 1e-9));
+      expect(
+          newPerDayNeeded([three, one], known: (id) => id == 't1', today: 100),
+          closeTo(7.9, 1e-9));
+      // A draft that ends first takes the tools it shares, over its own shorter span: 10 new
+      // over 5 days, where the open goal ending at 120 would count them over 20 days.
+      final later =
+          small('later', [for (var i = 0; i < 10; i++) 'l$i'], endDay: 120);
+      expect(
+          newPerDayNeeded([later],
+              known: (_) => false,
+              today: 100,
+              draft: (toolIds: later.itemIds, endDay: 105)),
+          2);
+      // The mirror: a draft that ends last adds nothing the open goal already holds.
+      expect(
+          newPerDayNeeded([later],
+              known: (_) => false,
+              today: 100,
+              draft: (toolIds: later.itemIds, endDay: 130)),
+          0.5);
       // An empty draft on an empty list needs nothing.
       expect(
           newPerDayNeeded(const [],
@@ -531,6 +557,32 @@ void main() {
       expect(g.endDay, today + 14);
       expect(g.milestoneDay, today + 14);
       expect(find.text(kGoalSavedLine), findsOneWidget);
+    });
+
+    testWidgets('with no source and no saver, Save writes to the goal store',
+        (tester) async {
+      final db = FakeFirebaseFirestore();
+      debugSetSharedGoalSource(GoalStore(firestore: db, uid: 'learner-1'));
+      addTearDown(() => debugSetSharedGoalSource(null));
+      await tester.runAsync(() => GoalStore(firestore: db, uid: 'learner-1')
+          .saveBigGoal(big('coffee')));
+      await pumpScreen(
+          tester,
+          GoalSetupWidget(
+            store: JpStoreMemory(),
+            catalog: catalog,
+            clock: FixedClock(now),
+            newId: () => 'new-goal',
+          ));
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await tap(tester, find.byKey(const ValueKey('goal-save')));
+      expect(find.text(kGoalSavedLine), findsOneWidget);
+
+      final stored = await tester
+          .runAsync(() => GoalStore(firestore: db, uid: 'learner-1').load());
+      expect(stored!.smallGoals.map((g) => g.id), ['new-goal']);
+      expect(stored.smallGoals.single.itemIds, wordsOf(1));
+      expect(stored.smallGoals.single.bigGoalId, 'coffee');
     });
 
     testWidgets('the tools list shows before the can-do', (tester) async {
