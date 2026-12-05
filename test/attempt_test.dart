@@ -317,6 +317,14 @@ void main() {
       expect(src.contains('count toward the four'), isFalse);
     });
 
+    test('the Speak widget comment no longer names the retired four clears',
+        () {
+      final src = File(
+              'lib/components/pages/quiet_room_grammar/quiet_room_speak_widget.dart')
+          .readAsStringSync();
+      expect(RegExp(r'(4|four) clears').hasMatch(src), isFalse);
+    });
+
     test('legacy sources count as ordinary answers (D18)', () {
       expect(creditOf(_a(source: Source.keepSharp)), AnswerCredit.earned);
       expect(creditOf(_a(source: Source.early)), AnswerCredit.earned);
