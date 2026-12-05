@@ -126,6 +126,12 @@ SeedLessons lessonsOfItems(ItemCatalog catalog, Iterable<String> itemIds) {
 /// switch clears it, jp_sync_host_service.dart). A store that already holds a `studied` event
 /// (one synced from another device) takes no backfill. Returns whether it wrote any event.
 ///
+/// After an account switch, the `studied` events this device wrote at or after the switch time
+/// ([kSyncSwitchedAtMetaKey]) do not count as held: a Sheets toggle made while the first pull
+/// was pending must not block the rebuild (operator ruling, 2026-12-04). The rebuild then
+/// writes no event for a lesson such a toggle names, so the later toggle still wins. With no
+/// switch time kept, every held `studied` event counts.
+///
 /// The events carry the old seed's time, not [nowUtc]: the time in the [kSeedFlag] value, else
 /// the earliest seed event's, else [nowUtc]. The backfill only rebuilds the seed's choice, so a
 /// real studied change made since, on any device, stays newer and wins (last write wins).
@@ -160,7 +166,22 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
   if (await store.meta(kSyncFirstPullPendingMetaKey) == '1') return false;
   final at = nowUtc.toUtc();
   var wrote = false;
-  if ((await store.eventsOfKind(JpEventKind.studied)).isEmpty) {
+  // After a switch, this device's own studied events since the switch are Sheets toggles
+  // made while the first pull was pending: they are not the new account's record, so they
+  // do not block the rebuild (operator ruling, 2026-12-04).
+  final switchedAt = switched
+      ? DateTime.tryParse(await store.meta(kSyncSwitchedAtMetaKey) ?? '')
+      : null;
+  final device = switchedAt == null ? null : await store.deviceId();
+  final ownSinceSwitch = <JpEvent>[];
+  final accountEvents = <JpEvent>[];
+  for (final e in await store.eventsOfKind(JpEventKind.studied)) {
+    final own = device != null &&
+        e.deviceId == device &&
+        !e.atUtc.isBefore(switchedAt!);
+    (own ? ownSinceSwitch : accountEvents).add(e);
+  }
+  if (accountEvents.isEmpty) {
     final seeds = await store.seeds();
     final srsIds = (await store.allSrs()).keys;
     final lessons = lessonsOfItems(catalog, {
@@ -180,8 +201,25 @@ Future<bool> backfillStudied(JpStore store, ItemCatalog catalog,
             ? earliestSeed ?? flagTime ?? at
             : flagTime ?? earliestSeed ?? at)
         .toUtc();
-    wrote =
-        (await recordStudiedSet(store, lessons, atUtc: seededAt)).isNotEmpty;
+    // The account holds no studied event, so the rebuild writes an `on` event per lesson. A
+    // lesson this device toggled since the switch gets none: the toggle is later than the old
+    // seed time and would win by event time anyway, and leaving it out keeps it winning when
+    // the stamp falls back to [nowUtc].
+    final toggled = {
+      for (final e in ownSinceSwitch) studiedSubjectOf(e.body),
+    };
+    for (final (kind, held) in [
+      (StudiedKind.words, lessons.wordLessons),
+      (StudiedKind.grammar, lessons.grammarLessons),
+    ]) {
+      for (final l in held.toList()..sort()) {
+        if (toggled.contains(studiedSubjectOf(studiedBody(kind, l, true)))) {
+          continue;
+        }
+        await setStudied(store, kind, l, true, atUtc: seededAt);
+        wrote = true;
+      }
+    }
   }
   await store.putMeta(kStudiedFlag, at.toIso8601String());
   return wrote;

@@ -82,6 +82,12 @@ const String kSyncCursorMetaKey = 'sync.cursor';
 /// waits (`backfillStudied`, studied.dart). Any other value reads as no pull pending.
 const String kSyncFirstPullPendingMetaKey = 'sync.firstPullPending';
 
+/// The store flag that holds the time of the last account switch that emptied the record, UTC
+/// ISO 8601 by the store's clock (jp_sync_host_service.dart). The studied backfill ignores the
+/// `studied` events this device wrote at or after it (`backfillStudied`, studied.dart, operator
+/// ruling 2026-12-04). A missing or unreadable value reads as no switch time.
+const String kSyncSwitchedAtMetaKey = 'sync.switchedAt';
+
 /// The event time of a note written before event ids, whose own time was never kept: the Unix
 /// epoch. A fixed time keeps a legacy note the same event on every device, and any later note
 /// change wins over it (PIN-12).

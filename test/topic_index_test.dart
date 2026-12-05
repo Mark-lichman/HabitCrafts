@@ -87,6 +87,15 @@ void main() {
       expect(index.search('JISHO').first.itemId, 'L02_01');
     });
 
+    test(
+        'a grammar point is found by its plain English heading, and the '
+        "heading's bracketed kana never outranks a word", () {
+      expect(index.search('plain form').map((h) => h.itemId),
+          contains('mari.L26.1'));
+      expect(index.search('plain form (ふつう)＋んです').first.itemId, 'mari.L26.1');
+      expect(index.search('じしょ').first.itemId, 'L02_01');
+    });
+
     test('a pattern, a summary and a catalog search term land on the point',
         () {
       expect(index.search('Nが できます').first.itemId, 'mari.L27.3');

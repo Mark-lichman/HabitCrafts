@@ -27,12 +27,10 @@ class NewHabitComponentWidget extends StatefulWidget {
     bool? isCelebration,
     this.initialText,
     bool? promptRemind,
-    bool? isGoal,
     required this.saveCallback,
   })  : this.isPrompt = isPrompt ?? false,
         this.isCelebration = isCelebration ?? false,
-        this.promptRemind = promptRemind ?? false,
-        this.isGoal = isGoal ?? false;
+        this.promptRemind = promptRemind ?? false;
 
   final String? type;
   final String? title;
@@ -41,7 +39,6 @@ class NewHabitComponentWidget extends StatefulWidget {
   final bool isCelebration;
   final String? initialText;
   final bool promptRemind;
-  final bool isGoal;
   final Future Function()? saveCallback;
 
   @override
@@ -283,8 +280,6 @@ class _NewHabitComponentWidgetState extends State<NewHabitComponentWidget> {
                           () {
                             if (widget!.isCelebration) {
                               return 0.0;
-                            } else if (widget!.isGoal) {
-                              return 0.0;
                             } else {
                               return FFAppConstants.borderRadius;
                             }
@@ -294,8 +289,6 @@ class _NewHabitComponentWidgetState extends State<NewHabitComponentWidget> {
                         bottomRight: Radius.circular(valueOrDefault<double>(
                           () {
                             if (widget!.isCelebration) {
-                              return 0.0;
-                            } else if (widget!.isGoal) {
                               return 0.0;
                             } else {
                               return FFAppConstants.borderRadius;
@@ -782,122 +775,6 @@ class _NewHabitComponentWidgetState extends State<NewHabitComponentWidget> {
                                     });
                                   },
                                   text: wrapCelebrationSuggestionsRecord.name,
-                                  options: FFButtonOptions(
-                                    height: 28.0,
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        8.0, 0.0, 8.0, 0.0),
-                                    iconPadding: EdgeInsetsDirectional.fromSTEB(
-                                        0.0, 0.0, 0.0, 0.0),
-                                    color: Color(0xFFCAD0E1),
-                                    textStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .override(
-                                          font: GoogleFonts.poppins(
-                                            fontWeight:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontWeight,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .secondary,
-                                          fontSize: 12.0,
-                                          letterSpacing: 0.0,
-                                          fontWeight:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontWeight,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .titleSmall
-                                                  .fontStyle,
-                                        ),
-                                    elevation: 0.0,
-                                    borderSide: BorderSide(
-                                      color: Colors.transparent,
-                                      width: 1.0,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8.0),
-                                  ),
-                                );
-                              }),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  if (valueOrDefault<bool>(
-                    widget!.isGoal,
-                    false,
-                  ))
-                    Container(
-                      width: double.infinity,
-                      height: 80.0,
-                      decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).secondaryBackground,
-                        borderRadius: BorderRadius.only(
-                          bottomLeft: Radius.circular(5.0),
-                          bottomRight: Radius.circular(5.0),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(
-                            10.0, 10.0, 10.0, 0.0),
-                        child: StreamBuilder<List<GoalsRecord>>(
-                          stream: queryGoalsRecord(
-                            queryBuilder: (goalsRecord) => goalsRecord
-                                .where(
-                                  'user',
-                                  isEqualTo: currentUserReference,
-                                )
-                                .orderBy('last_used', descending: true),
-                            limit: 3,
-                          ),
-                          builder: (context, snapshot) {
-                            // Customize what your widget looks like when it's loading.
-                            if (!snapshot.hasData) {
-                              return Center(
-                                child: SizedBox(
-                                  width: 40.0,
-                                  height: 40.0,
-                                  child: CircularProgressIndicator(
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      FlutterFlowTheme.of(context).primary,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }
-                            List<GoalsRecord> wrapGoalsRecordList =
-                                snapshot.data!;
-
-                            return Wrap(
-                              spacing: 5.0,
-                              runSpacing: 5.0,
-                              alignment: WrapAlignment.start,
-                              crossAxisAlignment: WrapCrossAlignment.start,
-                              direction: Axis.horizontal,
-                              runAlignment: WrapAlignment.start,
-                              verticalDirection: VerticalDirection.down,
-                              clipBehavior: Clip.antiAlias,
-                              children: List.generate(
-                                  wrapGoalsRecordList.length, (wrapIndex) {
-                                final wrapGoalsRecord =
-                                    wrapGoalsRecordList[wrapIndex];
-                                return FFButtonWidget(
-                                  onPressed: () async {
-                                    logFirebaseEvent(
-                                        'NEW_HABIT_COMPONENT_BUTTON_BTN_ON_TAP');
-                                    logFirebaseEvent('Button_set_form_field');
-                                    safeSetState(() {
-                                      _model.inputFieldTextController?.text =
-                                          wrapGoalsRecord.name;
-                                    });
-                                  },
-                                  text: wrapGoalsRecord.name,
                                   options: FFButtonOptions(
                                     height: 28.0,
                                     padding: EdgeInsetsDirectional.fromSTEB(

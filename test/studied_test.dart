@@ -195,6 +195,19 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
+/// Pumps until [done] holds, or until [maxTurns] real 10 ms waits pass. A toggle with no
+/// catalog of its own loads the item catalog from assets before it saves. That asset read is
+/// real I/O, and a slow CI runner can need more than [settle]'s zero-length turns. The caller
+/// still asserts after this returns, so a save that never ends still fails the test.
+Future<void> settleUntil(WidgetTester tester, bool Function() done,
+    {int maxTurns = 300}) async {
+  for (var i = 0; i < maxTurns && !done(); i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump();
+  }
+}
+
 List<ItemDef> shippedWords(int lesson) => [
       for (final i in shipped.items)
         if (i.kind == ItemKind.word && i.lesson == lesson) i
@@ -688,6 +701,32 @@ void main() {
     });
 
     testWidgets(
+        'with no goal source passed, it names the goal words of the shared source '
+        '(Task 26)', (tester) async {
+      debugSetSharedGoalSource(OneGoal([for (final w in moving.take(3)) w.id]));
+      addTearDown(() => debugSetSharedGoalSource(null));
+      final store = JpStoreMemory();
+      await tester.runAsync(
+          () => setStudied(store, StudiedKind.words, 3, true, atUtc: t0));
+      await pumpStudyScreen(
+          tester,
+          Scaffold(
+            body: StudiedLessonToggle(
+                kind: StudiedKind.words,
+                lesson: 2,
+                store: store,
+                catalog: shipped),
+          ));
+      await settle(tester);
+      await tester.tap(find.byKey(studiedSwitchKey(StudiedKind.words, 2)));
+      await settle(tester);
+      expect(
+          find.text('3 goal words and ${moving.length - 3} other words move '
+              'from new to practice.'),
+          findsOneWidget);
+    });
+
+    testWidgets(
         'a stored change whose later read fails reads as saved and calls '
         'onChanged', (tester) async {
       debugCrashRecorderOverride =
@@ -886,6 +925,10 @@ void main() {
       expect(tester.widget<Switch>(find.byKey(key)).value, isFalse);
 
       await tester.tap(find.byKey(key));
+      // This screen loads the item catalog from assets before it saves, so wait until the
+      // switch reads on.
+      await settleUntil(
+          tester, () => tester.widget<Switch>(find.byKey(key)).value);
       await settle(tester);
       expect(tester.widget<Switch>(find.byKey(key)).value, isTrue);
       expect(find.textContaining('from new to practice.'), findsOneWidget);

@@ -41,6 +41,12 @@ import '/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
 import '/components/pages/quiet_room_mastery/topic_page_widget.dart';
 import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
+import '/quiet_room/goals/all_goals_widget.dart';
+import '/quiet_room/goals/big_goal_widget.dart';
+import '/quiet_room/goals/goal_setup_widget.dart';
+import '/quiet_room/goals/goal_tree_widget.dart';
+import '/quiet_room/goals/self_assessment_widget.dart';
+import '/quiet_room/goals/skill_detail_widget.dart';
 
 export 'package:go_router/go_router.dart';
 export 'serialization_util.dart';
@@ -326,6 +332,63 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
             lesson: params.getParam('lesson', ParamType.int),
           ),
         ),
+        // All goals, the goal tree and the skill detail (plan 2026-11-30, Task 15). Each reads
+        // the account's goals itself, so a deep link or a refresh lands on the same goal or
+        // skill. The tree with no goal shows the main goal.
+        FFRoute(
+          name: AllGoalsWidget.routeName,
+          path: AllGoalsWidget.routePath,
+          builder: (context, params) => const AllGoalsWidget(),
+        ),
+        FFRoute(
+          name: GoalTreeWidget.routeName,
+          path: GoalTreeWidget.routePath,
+          builder: (context, params) => GoalTreeWidget(
+            goalId: params.getParam('goal', ParamType.String),
+          ),
+        ),
+        FFRoute(
+          name: SkillDetailWidget.routeName,
+          path: SkillDetailWidget.routePath,
+          builder: (context, params) => SkillDetailWidget(
+            skillId: params.getParam('skill', ParamType.String) ?? '',
+          ),
+        ),
+        // Setting a small goal (plan 2026-11-30, Task 16). With no `goal` it serves the main
+        // goal, so a reload lands on the same setup.
+        FFRoute(
+          name: GoalSetupWidget.routeName,
+          path: GoalSetupWidget.routePath,
+          builder: (context, params) => GoalSetupWidget(
+            bigGoalId: params.getParam('goal', ParamType.String),
+            againSkillId: params.getParam('again', ParamType.String),
+          ),
+        ),
+        // "I did it" for one small goal, and then-and-now on a big goal (plan 2026-11-30,
+        // Task 17). Each reads the account's goals itself, so a reload lands on the same screen.
+        FFRoute(
+          name: SelfAssessmentWidget.routeName,
+          path: SelfAssessmentWidget.routePath,
+          builder: (context, params) => SelfAssessmentWidget(
+            skillId: params.getParam('skill', ParamType.String) ?? '',
+          ),
+        ),
+        FFRoute(
+          name: ThenAndNowWidget.routeName,
+          path: ThenAndNowWidget.routePath,
+          builder: (context, params) => ThenAndNowWidget(
+            goalId: params.getParam('goal', ParamType.String),
+          ),
+        ),
+        // Setting a big goal, or pausing or dropping one (plan 2026-11-30, Task 24). With no
+        // `goal` it sets a new big goal. With one it opens that goal's upkeep.
+        FFRoute(
+          name: BigGoalWidget.routeName,
+          path: BigGoalWidget.routePath,
+          builder: (context, params) => BigGoalWidget(
+            goalId: params.getParam('goal', ParamType.String),
+          ),
+        ),
         FFRoute(
           name: LibraryDetailPageWidget.routeName,
           path: LibraryDetailPageWidget.routePath,
@@ -432,10 +495,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               'existingHabit',
               ParamType.Document,
             ),
-            prefillGoal: params.getParam(
-              'prefillGoal',
-              ParamType.String,
-            ),
             prefillWhy: params.getParam(
               'prefillWhy',
               ParamType.String,
@@ -451,12 +510,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
             prefillCelebration: params.getParam(
               'prefillCelebration',
               ParamType.String,
-            ),
-            prefillGoalIcon: params.getParam(
-              'prefillGoalIcon',
-              ParamType.DocumentReference,
-              isList: false,
-              collectionNamePath: ['icons'],
             ),
           ),
         )

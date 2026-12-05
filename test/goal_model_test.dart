@@ -282,8 +282,7 @@ void main() {
   });
 
   group('GoalSource', () {
-    test('the empty source holds no goals until goals are stored (D14)',
-        () async {
+    test('the empty source holds no goals (D14)', () async {
       final snap = await const EmptyGoalSource().load();
       expect(snap.isEmpty, isTrue);
       expect(snap.openSmallGoals(), isEmpty);

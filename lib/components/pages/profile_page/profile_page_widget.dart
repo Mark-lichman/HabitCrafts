@@ -233,7 +233,7 @@ class _ProfilePageWidgetState extends State<ProfilePageWidget>
                                         padding: EdgeInsetsDirectional.fromSTEB(
                                             20.0, 10.0, 0.0, 0.0),
                                         child: Text(
-                                          'My Goals & Habits',
+                                          'My Habits',
                                           style: FlutterFlowTheme.of(context)
                                               .bodyMedium
                                               .override(
@@ -265,7 +265,7 @@ class _ProfilePageWidgetState extends State<ProfilePageWidget>
                                         padding: EdgeInsetsDirectional.fromSTEB(
                                             20.0, 0.0, 20.0, 0.0),
                                         child: Text(
-                                          'If you wish to keep your goals and habits private from other people, disable the toggle in Settings.',
+                                          'If you wish to keep your habits private from other people, disable the toggle in Settings.',
                                           style: FlutterFlowTheme.of(context)
                                               .bodyMedium
                                               .override(
@@ -293,60 +293,10 @@ class _ProfilePageWidgetState extends State<ProfilePageWidget>
                                     Padding(
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           20.0, 10.0, 20.0, 0.0),
-                                      child: StreamBuilder<List<GoalsRecord>>(
-                                        stream: queryGoalsRecord(
-                                          queryBuilder: (goalsRecord) =>
-                                              goalsRecord.where(
-                                            'user',
-                                            isEqualTo: currentUserReference,
-                                          ),
-                                        ),
-                                        builder: (context, snapshot) {
-                                          // Customize what your widget looks like when it's loading.
-                                          if (!snapshot.hasData) {
-                                            return Center(
-                                              child: SizedBox(
-                                                width: 40.0,
-                                                height: 40.0,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                  valueColor:
-                                                      AlwaysStoppedAnimation<
-                                                          Color>(
-                                                    FlutterFlowTheme.of(context)
-                                                        .primary,
-                                                  ),
-                                                ),
-                                              ),
-                                            );
-                                          }
-                                          List<GoalsRecord>
-                                              columnGoalsRecordList =
-                                              snapshot.data!;
-
-                                          return Column(
-                                            mainAxisSize: MainAxisSize.max,
-                                            children: List.generate(
-                                                    columnGoalsRecordList
-                                                        .length, (columnIndex) {
-                                              final columnGoalsRecord =
-                                                  columnGoalsRecordList[
-                                                      columnIndex];
-                                              return Container(
-                                                decoration: BoxDecoration(),
-                                                child:
-                                                    ProfileGoalHabitListItemWidget(
-                                                  key: Key(
-                                                      'Keyxjf_${columnIndex}_of_${columnGoalsRecordList.length}'),
-                                                  goal: columnGoalsRecord,
-                                                ),
-                                              );
-                                            })
-                                                .divide(SizedBox(height: 5.0))
-                                                .addToEnd(
-                                                    SizedBox(height: 20.0)),
-                                          );
-                                        },
+                                      child: Padding(
+                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                            0.0, 0.0, 0.0, 20.0),
+                                        child: ProfileGoalHabitListItemWidget(),
                                       ),
                                     ),
                                   ],
