@@ -14,9 +14,10 @@
 // shows before the can-do), the can-do, the key phrase, 3 yes or no success questions, the end
 // date (2 to 6 weeks), the milestone date, and an optional if-then. "For an exam" takes the exam
 // date as the end date and the milestone (D11). Under the form, the rule checks C2, C4, C5 and
-// C7 (goal_checks.dart) say pass, ask or fail. Only a fail, or an empty field, stops the save.
-// C4 shows its line of pace math, and a warning when the open goals need more new items a day
-// than the daily limit. The AI checks run on save only when their flag is on (D13).
+// C7 (goal_checks.dart) say pass, ask or fail. Only a fail, an empty field or no tools stops
+// the save. C4 shows its line of pace math, and a warning when the open goals need more new
+// items a day than the daily limit. The AI checks run on save only when their flag is on
+// (D13). An AI fail stops that save only: Save stays open, and the next save runs them again.
 //
 // The goal serves the big goal the route names, else the main goal (the active goal due
 // first). With no active big goal the screen says so: a small goal always serves a big goal.
@@ -55,11 +56,13 @@ const String kWriteMyOwn = 'Write my own';
 /// Shown once the goal is saved.
 const String kGoalSavedLine = 'Saved. It is on your goal tree.';
 
-/// The 3 success questions a new small goal starts with. The learner can change each.
+/// The success questions a new small goal starts with. Each is a yes or no "Did I…?" about a
+/// real event: one asks about the real world, one about doing it without English. The learner
+/// can change each.
 const List<String> kDefaultSuccessQuestions = [
-  'Did I say my key phrase?',
+  'Did I say my key phrase in Japanese, outside the app?',
   'Did I understand the reply?',
-  'Did I keep going in Japanese?',
+  'Did I get through it with at most a couple of English words?',
 ];
 
 /// At most this many recommended small goals.
@@ -166,9 +169,10 @@ class SmallGoalDraft {
   /// The sheet a recommendation came from.
   final String? source;
 
-  /// Every field a save needs is filled: the can-do, the key phrase, 3 success questions and
-  /// the milestone.
+  /// Every field a save needs is filled: the tools, the can-do, the key phrase, 3 success
+  /// questions and the milestone. A goal's words and grammar sit under it as its tools.
   bool get complete =>
+      toolIds.isNotEmpty &&
       canDo.trim().isNotEmpty &&
       keyPhrase.trim().isNotEmpty &&
       successQuestions.length == kSuccessQuestionCount &&
@@ -726,7 +730,9 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
     final tools = [
       for (final id in d.toolIds) catalog?.byId(id)?.title ?? id,
     ];
-    final ready = d.complete && !anyFailed(checks) && !_saving && !_saved;
+    // Only a rule check gates Save. The AI results stay on show, but they describe the draft
+    // at the last save, and _save runs the AI checks again on the edited draft.
+    final ready = d.complete && !anyFailed(_checks(d)) && !_saving && !_saved;
     return [
       Text('Your small goal', style: qrTitle(t, size: 26)),
       _serves(t, big),
@@ -847,8 +853,8 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-              'Fill in the can-do, the key phrase, all 3 questions and the '
-              'milestone.',
+              'Add the tools, and fill in the can-do, the key phrase, all 3 '
+              'questions and the milestone.',
               style: qrText(t, size: 13, color: t.inkMuted)),
         ),
       const SizedBox(height: 12),

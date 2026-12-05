@@ -38,7 +38,7 @@ class FakeGoals extends GoalSource {
 class FakeAi extends AiGoalChecker {
   FakeAi(this.answer);
 
-  final List<GoalCheck> answer;
+  List<GoalCheck> answer;
   int calls = 0;
 
   @override
@@ -221,6 +221,20 @@ void main() {
           recs.map((r) => r.source), ['Lesson 3 words', 'Lesson 27 grammar']);
     });
 
+    test('the starter questions ask yes or no about the real world and English',
+        () {
+      expect(kDefaultSuccessQuestions, hasLength(kSuccessQuestionCount));
+      for (final q in kDefaultSuccessQuestions) {
+        expect(q, startsWith('Did I '));
+        expect(q, endsWith('?'));
+      }
+      expect(
+          kDefaultSuccessQuestions.where((q) => q.contains('outside the app')),
+          hasLength(1));
+      expect(kDefaultSuccessQuestions.where((q) => q.contains('English')),
+          hasLength(1));
+    });
+
     test('a grammar recommendation names its patterns in the can-do', () {
       final r = recommendSmallGoals(
           catalog: catalog, today: today, leftLearning: (_) => false)[1];
@@ -287,8 +301,10 @@ void main() {
       final blank = SmallGoalDraft.blank(today);
       expect(blank.complete, isFalse);
       expect(blank.successQuestions, kDefaultSuccessQuestions);
-      final filled = blank.copyWith(
+      final noTools = blank.copyWith(
           canDo: 'I can order tea.', keyPhrase: 'おちゃ', milestoneDay: today + 5);
+      expect(noTools.complete, isFalse, reason: 'a small goal needs its tools');
+      final filled = noTools.copyWith(toolIds: ['おちゃ']);
       expect(filled.complete, isTrue);
       expect(
           filled.copyWith(successQuestions: ['a', '', 'c']).complete, isFalse);
@@ -547,6 +563,32 @@ void main() {
       expect(g.ifThen?.action, 'point and say すし');
     });
 
+    testWidgets('Write my own with no sheet chosen keeps Save off',
+        (tester) async {
+      final saved = <SmallGoal>[];
+      await pumpScreen(tester, setup(saved));
+      await tap(tester, find.byKey(const ValueKey('goal-own')));
+      await tester.enterText(
+          find.byKey(const ValueKey('goal-can-do')), 'I can order tea.');
+      await tester.enterText(
+          find.byKey(const ValueKey('goal-key-phrase')), 'おちゃ');
+      await tester.pump();
+      await tap(tester, find.byKey(const ValueKey('goal-milestone')));
+      await pickDate(tester, 10);
+
+      final save = find.byKey(const ValueKey('goal-save'));
+      expect(find.text('No tools yet. Add a sheet below.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull,
+          reason: 'a small goal needs its tools');
+      expect(find.textContaining('Add the tools'), findsOneWidget);
+
+      // The mirror: the same goal with a sheet opens Save.
+      await tap(tester, find.byKey(const ValueKey('goal-sheet-words-1')));
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      await tap(tester, save);
+      expect(saved.single.itemIds, wordsOf(1));
+    });
+
     testWidgets('an exam date becomes the end date (D11)', (tester) async {
       final saved = <SmallGoal>[];
       await pumpScreen(tester, setup(saved));
@@ -619,6 +661,28 @@ void main() {
       expect(ai.calls, 1);
       expect(saved, isEmpty);
       expect(find.text('Your reason: Fail. No why.'), findsOneWidget);
+    });
+
+    testWidgets('after an AI fail, an edit opens Save again and a resave runs',
+        (tester) async {
+      final saved = <SmallGoal>[];
+      final ai = FakeAi(const [GoalCheck('C1', CheckOutcome.fail, 'No why.')]);
+      await pumpScreen(tester, setup(saved, ai: ai, aiOn: true));
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      final save = find.byKey(const ValueKey('goal-save'));
+      await tap(tester, save);
+      expect(saved, isEmpty);
+
+      await tester.enterText(find.byKey(const ValueKey('goal-can-do')),
+          'I can order water and tea at a cafe.');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull,
+          reason: 'an AI fail must not close Save for good');
+
+      ai.answer = const [GoalCheck('C1', CheckOutcome.pass, 'Clear why.')];
+      await tap(tester, save);
+      expect(ai.calls, 2);
+      expect(saved.single.canDo, 'I can order water and tea at a cafe.');
     });
 
     testWidgets('the goal tree opens the setup for its goal', (tester) async {
