@@ -27,7 +27,6 @@ import '/components/pages/quiet_room_mastery/probe_widgets.dart'
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
-import 'account_goals.dart';
 import 'goal_model.dart';
 import 'goal_source.dart';
 import 'self_assessment_widget.dart' show SelfAssessmentWidget, kNotReadyLine;
@@ -63,7 +62,7 @@ class SkillDetailWidget extends StatefulWidget {
 
   final String skillId;
 
-  /// Null reads the signed-in account's goals ([accountGoalSource]).
+  /// Null reads the app's goal source ([sharedGoalSource]).
   final GoalSource? goals;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
@@ -116,7 +115,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   Future<void> _load() async {
     final load = ++_loads;
     try {
-      final source = widget.goals ?? accountGoalSource();
+      final source = widget.goals ?? sharedGoalSource();
       final store = _store ??= widget.store ?? await sharedJpStore();
       final goals = await source.load();
       final mastery = await store.allMastery();

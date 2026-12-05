@@ -23,7 +23,6 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
-import 'account_goals.dart';
 import 'big_goal_widget.dart';
 import 'goal_model.dart';
 import 'goal_source.dart';
@@ -45,7 +44,7 @@ class AllGoalsWidget extends StatefulWidget {
   static String routeName = 'quietRoomGoals';
   static String routePath = '/quietRoomGoals';
 
-  /// Null reads the signed-in account's goals ([accountGoalSource]).
+  /// Null reads the app's goal source ([sharedGoalSource]).
   final GoalSource? goals;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
@@ -94,7 +93,7 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
   Future<void> _load() async {
     final load = ++_loads;
     try {
-      final source = _source ??= widget.goals ?? accountGoalSource();
+      final source = _source ??= widget.goals ?? sharedGoalSource();
       final store = _store ??= widget.store ?? await sharedJpStore();
       final goals = await source.load();
       final mastery = await store.allMastery();

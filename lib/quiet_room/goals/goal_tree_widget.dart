@@ -21,7 +21,7 @@
 // (`skillStatus`, goal_model.dart). No check date is shown anywhere on the tree.
 //
 // [goalTreeOf] is the pure read the screen shows. The screen loads the goals from [GoalSource]
-// (the signed-in account's goal store by default, account_goals.dart) and the item states from
+// (the app's goal source by default, `sharedGoalSource`, goal_source.dart) and the item states from
 // the study store. With no goal id it shows the main goal ([mainGoalOf]): the active goal due
 // first.
 
@@ -38,7 +38,6 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
-import 'account_goals.dart';
 import 'big_goal_widget.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart';
@@ -251,7 +250,7 @@ class GoalTreeWidget extends StatefulWidget {
 
   final String? goalId;
 
-  /// Null reads the signed-in account's goals ([accountGoalSource]).
+  /// Null reads the app's goal source ([sharedGoalSource]).
   final GoalSource? goals;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
@@ -298,7 +297,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   Future<void> _load() async {
     final load = ++_loads;
     try {
-      final source = _source ??= widget.goals ?? accountGoalSource();
+      final source = _source ??= widget.goals ?? sharedGoalSource();
       final store = _store ??= widget.store ?? await sharedJpStore();
       final goals = await source.load();
       final mastery = await store.allMastery();

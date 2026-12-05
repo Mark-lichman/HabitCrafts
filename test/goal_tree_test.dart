@@ -7,9 +7,13 @@
 //
 // The goals and items are made up (D4).
 
+import 'dart:io';
+
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
@@ -18,6 +22,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.da
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 
@@ -454,4 +459,104 @@ void main() {
       expect(find.byKey(const ValueKey('core-skills')), findsOneWidget);
     });
   });
+
+  // Operator ruling (3) of the Phase 3 Checkpoint: one shared goal-source default. A goal
+  // screen given no source reads `sharedGoalSource` (goal_source.dart, Task 26), like the
+  // goal setup, the goal upkeep and "I did it".
+  group('a goal screen given no source reads the shared goal source', () {
+    tearDown(() {
+      debugSetSharedGoalSource(null);
+      debugSetGoalFirestore(null);
+      currentUser = null;
+    });
+
+    testWidgets('the goal tree', (tester) async {
+      debugSetSharedGoalSource(FakeGoals(coffeeGoals()));
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(tester, GoalTreeWidget(store: store, catalog: catalog));
+      expect(find.text('Coffee with Takako-san.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-branch-order')), findsOneWidget);
+    });
+
+    testWidgets('the skill detail', (tester) async {
+      debugSetSharedGoalSource(FakeGoals(coffeeGoals()));
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(tester,
+          SkillDetailWidget(skillId: 'order', store: store, catalog: catalog));
+      expect(find.text('I can order.'), findsOneWidget);
+      expect(find.text(kNoSkillLine), findsNothing);
+    });
+
+    testWidgets('All goals', (tester) async {
+      debugSetSharedGoalSource(FakeGoals(coffeeGoals()));
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(tester, AllGoalsWidget(store: store, catalog: catalog));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('goal-main')),
+              matching: find.text('Coffee with Takako-san.')),
+          findsOneWidget);
+    });
+
+    testWidgets('signed out, the goal tree says there is no goal',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(tester, GoalTreeWidget(store: store, catalog: catalog));
+      expect(find.text(kNoGoalLine), findsOneWidget);
+    });
+
+    testWidgets('signed in, All goals reads the goal store of that user',
+        (tester) async {
+      final db = FakeFirebaseFirestore();
+      debugSetGoalFirestore(db);
+      await tester.runAsync(() => GoalStore(firestore: db, uid: 'learner-1')
+          .saveBigGoal(big('coffee', endState: 'Coffee with Takako-san.')));
+      currentUser = _SignedIn('learner-1');
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(tester, AllGoalsWidget(store: store, catalog: catalog));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(find.text('Coffee with Takako-san.'), findsOneWidget);
+    });
+
+    // The oracle reads the source text, not the screens: a second default would have to
+    // build its own goal store.
+    test('only goal_source.dart builds the goal store of the signed-in user',
+        () {
+      final builds = RegExp(r'\bGoalStore\(');
+      final builders = [
+        for (final f in Directory('lib').listSync(recursive: true))
+          if (f is File &&
+              f.path.endsWith('.dart') &&
+              builds.hasMatch(f.readAsStringSync()))
+            f.path.replaceAll(r'\', '/')
+      ]..sort();
+      expect(builders, [
+        'lib/quiet_room/goals/goal_source.dart',
+        'lib/quiet_room/goals/goal_store.dart',
+      ]);
+    });
+  });
+}
+
+/// A signed-in user with a fixed uid.
+class _SignedIn extends BaseAuthUser {
+  _SignedIn(this.uid);
+
+  @override
+  final String uid;
+  @override
+  bool get loggedIn => true;
+  @override
+  bool get emailVerified => true;
+  @override
+  AuthUserInfo get authUserInfo => AuthUserInfo(uid: uid);
+  @override
+  Future? delete() => null;
+  @override
+  Future? updateEmail(String email) => null;
+  @override
+  Future? updatePassword(String newPassword) => null;
+  @override
+  Future? sendEmailVerification() => null;
 }
