@@ -6,6 +6,9 @@
 // this device, so the new account's own seed rows give the stamp. A store that never switched
 // has no studied flag at all, and its seed flag gives the stamp.
 //
+// After a switch, the studied events this device wrote at or after the switch time do not
+// block the rebuild, and the later toggle still wins.
+//
 // The expected times are fixed literals below: no test derives one from the code under test.
 
 import 'package:flutter_test/flutter_test.dart';
@@ -160,6 +163,115 @@ void main() {
       await backfillStudied(store, catalog, nowUtc: launch);
 
       expect(await store.meta(kStudiedFlag), '2026-12-03T09:00:00.000Z');
+    });
+  });
+
+  // Operator ruling 2026-12-04: a Sheets toggle made on this device while the new account's
+  // first pull was pending must not block the rebuild. The later toggle still wins by event
+  // time. Another device's event, or this device's event from before the switch, still counts
+  // as the account's own studied record.
+  group('backfillStudied after an account switch: this device\'s own toggles',
+      () {
+    /// The switch on this device: after the seed flag, before this launch.
+    final switchedAt = DateTime.utc(2026, 12, 1, 9);
+
+    /// A Sheets toggle made while the first pull was pending.
+    final toggleAt = DateTime.utc(2026, 12, 2, 9);
+
+    Future<JpStore> switchedStore() async {
+      final store =
+          await _store(seedFlag: oldFlag.toIso8601String(), studiedFlag: '');
+      await store.putMeta(kSyncSwitchedAtMetaKey, switchedAt.toIso8601String());
+      await _seedRows(store);
+      return store;
+    }
+
+    test(
+        'a toggle on after the switch does not block the rebuild, and both '
+        'lessons read studied', () async {
+      final store = await switchedStore();
+      await setStudied(store, StudiedKind.words, 2, true, atUtc: toggleAt);
+
+      expect(await backfillStudied(store, catalog, nowUtc: launch), isTrue);
+
+      expect((await studiedLessons(store)).wordLessons, {1, 2});
+      final ons = [
+        for (final e in await store.eventsOfKind(JpEventKind.studied))
+          if (e.body['lesson'] == 1) e.atUtc
+      ];
+      expect(ons, hasLength(1));
+      expect(ons.single.isAtSameMomentAs(rowEarly), isTrue,
+          reason: '${ons.single}');
+    });
+
+    test('a toggle off after the switch still wins over the rebuild', () async {
+      final store = await switchedStore();
+      await setStudied(store, StudiedKind.words, 1, false, atUtc: toggleAt);
+
+      await backfillStudied(store, catalog, nowUtc: launch);
+
+      expect((await studiedLessons(store)).wordLessons, isEmpty);
+      expect(await store.meta(kStudiedFlag), '2026-12-03T09:00:00.000Z');
+    });
+
+    test(
+        'the toggle still wins when the rebuild stamp falls back to the launch '
+        'time', () async {
+      final store = await _store(seedFlag: '1', studiedFlag: '');
+      await store.putMeta(kSyncSwitchedAtMetaKey, switchedAt.toIso8601String());
+      await store.putSrs('w1a', known);
+      await setStudied(store, StudiedKind.words, 1, false, atUtc: toggleAt);
+
+      await backfillStudied(store, catalog, nowUtc: launch);
+
+      expect((await studiedLessons(store)).wordLessons, isEmpty);
+    });
+
+    test('another device\'s studied event after the switch blocks the rebuild',
+        () async {
+      final store = await switchedStore();
+      await store.appendRemoteEvents([
+        JpEvent(
+            eventId: 'remote-on',
+            deviceId: 'web',
+            atUtc: toggleAt,
+            kind: JpEventKind.studied,
+            body: studiedBody(StudiedKind.words, 2, true)),
+      ]);
+
+      expect(await backfillStudied(store, catalog, nowUtc: launch), isFalse);
+
+      expect((await studiedLessons(store)).wordLessons, {2});
+    });
+
+    test(
+        'this device\'s studied event from before the switch blocks the '
+        'rebuild', () async {
+      final store = await switchedStore();
+      await store.appendRemoteEvents([
+        JpEvent(
+            eventId: 'own-before',
+            deviceId: await store.deviceId(),
+            atUtc: DateTime.utc(2026, 11, 25, 9),
+            kind: JpEventKind.studied,
+            body: studiedBody(StudiedKind.words, 2, true)),
+      ]);
+
+      expect(await backfillStudied(store, catalog, nowUtc: launch), isFalse);
+
+      expect((await studiedLessons(store)).wordLessons, {2});
+    });
+
+    test('no switch time kept: this device\'s toggle blocks the rebuild',
+        () async {
+      final store =
+          await _store(seedFlag: oldFlag.toIso8601String(), studiedFlag: '');
+      await _seedRows(store);
+      await setStudied(store, StudiedKind.words, 2, true, atUtc: toggleAt);
+
+      expect(await backfillStudied(store, catalog, nowUtc: launch), isFalse);
+
+      expect((await studiedLessons(store)).wordLessons, {2});
     });
   });
 

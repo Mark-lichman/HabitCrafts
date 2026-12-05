@@ -819,6 +819,19 @@ void main() {
           expect(rig.errors, isEmpty);
         });
 
+        // Operator ruling 2026-12-04: the backfill ignores the studied toggles this device
+        // makes after the switch, so the switch keeps its time by the store's clock.
+        test('"${choice.name}" keeps the switch time for the studied backfill',
+            () async {
+          final rig = await phoneOfA(choice);
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(await rig.store.meta(kSyncSwitchedAtMetaKey),
+              '2026-11-20T09:00:00.000Z');
+          expect(rig.errors, isEmpty);
+        });
+
         // Operator ruling 2026-12-02 (final): the studied backfill retries until the new
         // account's first pull completes, so the switch marks that pull pending until it lands.
         test(
