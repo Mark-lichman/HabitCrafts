@@ -242,7 +242,7 @@ class QuietRoomJapaneseWidget extends StatefulWidget {
     this.catalog,
     this.clock = const SystemClock(),
     this.tab = HomeTab.today,
-    this.goals = const EmptyGoalSource(),
+    this.goals = const SharedGoalSource(),
   });
 
   /// Null uses the app's one shared store (`sharedJpStore`).
@@ -253,7 +253,8 @@ class QuietRoomJapaneseWidget extends StatefulWidget {
   final Clock clock;
 
   /// The learner's goals: the daily lesson and the extra practice draw from them, and the done
-  /// card says what the lesson moved on them. Empty until goals are stored (D14).
+  /// card says what the lesson moved on them. The default reads the signed-in learner's goal
+  /// store, and none when signed out (D14).
   final GoalSource goals;
 
   /// The tab shown. Under the router it comes from the `tab` query parameter.

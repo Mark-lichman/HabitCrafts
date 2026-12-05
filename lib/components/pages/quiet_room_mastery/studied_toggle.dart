@@ -14,7 +14,9 @@
 // move either.
 //
 // [StudiedLessonToggle] is the toggle of one lesson: the lesson page, the grammar screen and the
-// Sheets list ([StudiedSheetsList], on the Library's Sheets tab) show it.
+// Sheets list ([StudiedSheetsList], on the Library's Sheets tab) show it. The goal items come
+// from the shared goal source by default (`SharedGoalSource`, goal_source.dart): the signed-in
+// learner's goal store, or no goals when signed out.
 
 import 'package:flutter/material.dart';
 
@@ -153,7 +155,7 @@ Future<StudiedMove> changeStudied(
   StudiedKind kind,
   int lesson,
   bool on, {
-  GoalSource goals = const EmptyGoalSource(),
+  GoalSource goals = const SharedGoalSource(),
 }) async {
   final before = await studiedLessons(store);
   final held =
@@ -190,7 +192,7 @@ class StudiedLessonToggle extends StatefulWidget {
     this.initialOn,
     this.store,
     this.catalog,
-    this.goals = const EmptyGoalSource(),
+    this.goals = const SharedGoalSource(),
     this.onChanged,
   });
 
@@ -406,7 +408,7 @@ class StudiedSheetsList extends StatefulWidget {
     super.key,
     this.store,
     this.catalog,
-    this.goals = const EmptyGoalSource(),
+    this.goals = const SharedGoalSource(),
     this.query = '',
     this.padding = const EdgeInsets.fromLTRB(20, 0, 20, 28),
   });

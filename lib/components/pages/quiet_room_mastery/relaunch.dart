@@ -13,7 +13,8 @@
 //     back again.
 //
 // The lesson reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):
-// the empty source until goals are stored. A source that fails to load is reported, and the
+// by default the shared source, which reads the signed-in learner's goal store and holds no
+// goals when signed out (goal_source.dart). A source that fails to load is reported, and the
 // lesson is built with no goals, so a goal load never stops the day's lesson.
 //
 // "The last session" is the latest local day whose `DayRecord` shows an answer (position above
@@ -51,7 +52,7 @@ class LaunchSettings {
   const LaunchSettings({
     this.budget = PlanBudget.standard,
     this.scheduler = const FsrsScheduler(),
-    this.goals = const EmptyGoalSource(),
+    this.goals = const SharedGoalSource(),
   });
 
   final PlanBudget budget;
