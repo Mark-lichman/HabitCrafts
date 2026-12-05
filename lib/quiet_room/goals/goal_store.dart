@@ -17,8 +17,10 @@
 // queues a save while the phone is offline.
 //
 // Unknown values: a document whose `kind` this build does not know is skipped and never
-// rewritten. An unknown status or other value inside a goal reads as the model's `unknown`
-// member and is written back unchanged (goal_model.dart).
+// rewritten. An unknown status, judge, measure kind, core skill or answer inside a goal reads
+// as the model's `unknown` member and is written back unchanged (goal_model.dart). A field this
+// build does not know is dropped when the goal is saved, because a save replaces the whole
+// document.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
