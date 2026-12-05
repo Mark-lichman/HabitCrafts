@@ -12,8 +12,8 @@
 // Every reader defaults to it:
 //   - the daily lesson: LaunchSettings (relaunch.dart);
 //   - the Japanese home: QuietRoomJapaneseWidget (quiet_room_japanese_widget.dart);
-//   - the signed-in Today screen: QuietRoomTodayWidget and its Tonight card
-//     (quiet_room_today_widget.dart), and TonightCard (tonight_card.dart);
+//   - the signed-in Today screen: QuietRoomTodayWidget and DailyLessonCard
+//     (quiet_room_today_widget.dart), and TonightPanel (tonight_card.dart);
 //   - the Studied toggles: changeStudied, StudiedLessonToggle and StudiedSheetsList
 //     (studied_toggle.dart), which LessonPageWidget, QuietRoomGrammarWidget and the Library's
 //     Sheets tab (QuietRoomLibraryWidget) show.
