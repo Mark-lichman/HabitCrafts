@@ -325,6 +325,22 @@ void main() {
       expect(RegExp(r'(4|four) clears').hasMatch(src), isFalse);
     });
 
+    test('no Dart file under lib names the retired clears count', () {
+      // The count may be a digit or a word, in any case, with any white space before "clears".
+      final retired = RegExp(r'(4|four)\s+clears', caseSensitive: false);
+      final hits = <String>[];
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final lines = entity.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          if (retired.hasMatch(lines[i])) {
+            hits.add('${entity.path}:${i + 1}: ${lines[i].trim()}');
+          }
+        }
+      }
+      expect(hits, isEmpty);
+    });
+
     test('legacy sources count as ordinary answers (D18)', () {
       expect(creditOf(_a(source: Source.keepSharp)), AnswerCredit.earned);
       expect(creditOf(_a(source: Source.early)), AnswerCredit.earned);

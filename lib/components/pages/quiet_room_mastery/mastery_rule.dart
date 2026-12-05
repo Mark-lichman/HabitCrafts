@@ -17,7 +17,7 @@
 //      due miss after Mastered keeps the label and resets the checks to 0, counted again from
 //      the miss; 3 new right checks fill them again. Points never go down.
 //
-// The fold does not keep a Mastered state from the old rule (4 clears, the last 21 or more
+// The fold does not keep a Mastered state from the old clears rule (the final clear 21 or more
 // days after the review before it): no item reached it (plan 2026-11-30, A1), so a replay
 // re-derives every item under this rule. [MasteryStatus.shaky] stays readable for a cached
 // state written before the rule changed; this fold never makes an item Shaky.
