@@ -1,8 +1,8 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The Japanese vocabulary screen, in the Quiet Room material. It renders
-// assets/lessons/jp_lessons.json: 620 words across 25 lessons, extracted from the real
-// Langoal word-list PDFs rather than typed by hand.
+// The Japanese vocabulary screen, in the Quiet Room material. It renders the account's
+// jp_lessons.json (LessonCatalog, lib/quiet_room/), extracted from the real Langoal
+// word-list PDFs rather than typed by hand. Each picture shows from the course cache.
 //
 // NO ROMAJI, BY DESIGN. The sheets print kana, romaji and a gloss with no labels, and
 // reading order does not say which Latin string is which. Rather than keep a field the
@@ -577,8 +577,13 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
                         // Decorative: the kana and the gloss are already on the row, and
                         // naming the picture would just say them a third time.
                         child: ExcludeSemantics(
-                          child: Image.asset(image,
-                              width: 54, height: 41, fit: BoxFit.contain),
+                          child: Image(
+                              image: coursePicture(image),
+                              width: 54,
+                              height: 41,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox(width: 54, height: 41)),
                         ),
                       ),
                       const SizedBox(width: 11),

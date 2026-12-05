@@ -58,6 +58,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/listening_bars.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart'
+    show coursePicture, wordPicture;
 
 import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 import 'support/fake_pronunciation.dart';
@@ -844,11 +846,12 @@ void main() {
       expect(find.text('bag'), findsOneWidget);
     });
 
-    testWidgets('the picture shows when an image asset is given',
+    testWidgets('the picture shows from the course when a picture is given',
         (tester) async {
-      expect(wordImageAsset('L30_02'), 'assets/lessons/img/L30_02.webp');
+      expect(wordPicture('L30_02'), 'L30_02.webp');
       await open(tester);
-      expect(find.byType(Image), findsNothing, reason: 'no asset, no picture');
+      expect(find.byType(Image), findsNothing,
+          reason: 'no picture file, no picture');
       await _pump(
           tester,
           WordRecallProbe(
@@ -856,9 +859,11 @@ void main() {
               probe: _probe(_word, 'spoken'),
               state: _learning('L30_02', 1),
               pronunciation: pron,
-              imageAsset: wordImageAsset('L30_02'),
+              picture: wordPicture('L30_02'),
               onAnswer: answers.call));
-      expect(find.byType(Image), findsOneWidget);
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, coursePicture('L30_02.webp'),
+          reason: 'the course source gives the picture, not the app bundle');
     });
 
     testWidgets('a correct Azure score with no hint is clear', (tester) async {
@@ -1766,7 +1771,7 @@ void main() {
               probe: _sayWord,
               state: _learning(_word.id, 0),
               pronunciation: pron,
-              imageAsset: wordImageAsset(_word.id),
+              picture: wordPicture(_word.id),
               onAnswer: answers.call));
       expect(find.byType(Image), findsOneWidget);
       expect(find.text('Say the word'), findsOneWidget);
@@ -2265,7 +2270,7 @@ void main() {
       expect(find.text(word.title), findsOneWidget);
       expect(find.text(meaning), findsOneWidget);
       final image = tester.widget<Image>(find.byType(Image));
-      expect((image.image as AssetImage).assetName, wordImageAsset(word.id));
+      expect(image.image, coursePicture(wordPicture(word.id)));
       expect(find.text('Check'), findsNothing, reason: 'no question');
 
       await _tap(tester, kTeachPlay);

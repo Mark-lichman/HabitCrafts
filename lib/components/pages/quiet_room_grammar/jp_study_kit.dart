@@ -1,7 +1,7 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// Shared pieces for the Japanese study screens: the map view of
-// assets/lessons/jp_grammar.json, which LessonCatalog loads (lib/quiet_room/),
+// Shared pieces for the Japanese study screens: the map view of the account's
+// jp_grammar.json, which LessonCatalog loads (lib/quiet_room/),
 // the few Quiet Room building blocks every study screen repeats, the kanji twin
 // helpers, the tap-a-word reading hint, the typed-answer matcher for fill-in
 // practice, and the "Back to practice" bar a lesson screen shows when a practice

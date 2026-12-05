@@ -35,6 +35,9 @@ STAGES: dict[str, tuple[str, ...]] = {
     # word the vocabulary gives none, and publish_word_speech() writes each vocabulary
     # card's forms into jp_lessons.json the same way.
     "publish.py": ("Validating", "KanjiValidating", "PublishingApp"),
+    # Publishing's last step: the course folder goes to the learner's account (Storage
+    # files, then the Firestore manifest), never into the repo (plan 2026-11-30, Task 19).
+    "course_upload.py": ("PublishingApp",),
     # Applies the reviewed findings of the judge pass to the drafts.
     "review/apply_judge_fixes.py": ("Judging",),
     # Applies Mark's kanji rulings of 2026-10-26 (the strict kanji_n5_n4.json list,
@@ -48,6 +51,6 @@ STAGES: dict[str, tuple[str, ...]] = {
 HELPERS: dict[str, str] = {
     "stages.py": "this registry",
     "refresh_fixtures.py": "copies extractor output into the CI fixtures; runs no stage",
-    "vocab_clean.py": "cleans the committed vocabulary file after a re-extraction; the "
+    "vocab_clean.py": "cleans the course folder's vocabulary file after a re-extraction; the "
                       "word-list extractor is not part of this pipeline, so it runs no stage",
 }

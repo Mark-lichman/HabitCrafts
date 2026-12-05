@@ -97,6 +97,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lesson_catalog.dart' show coursePicture, wordPicture;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
@@ -220,9 +221,6 @@ class ProbeStatePill extends StatelessWidget {
     );
   }
 }
-
-/// The asset path of a word's picture: the word id is its image stem (D19).
-String wordImageAsset(String wordId) => 'assets/lessons/img/$wordId.webp';
 
 /// The default hint ladder for a word, least revealing first; the last rung is the answer.
 List<String> wordHintSteps(ProbeDef probe) => [
@@ -777,7 +775,7 @@ class WordRecallProbe extends StatefulWidget {
     required this.onAnswer,
     this.hintSteps,
     this.kanjiForms = const [],
-    this.imageAsset,
+    this.picture,
     this.speech,
   });
 
@@ -798,8 +796,8 @@ class WordRecallProbe extends StatefulWidget {
   /// The word's kanji spellings, for the typed check.
   final List<String> kanjiForms;
 
-  /// The picture; null shows none. See [wordImageAsset].
-  final String? imageAsset;
+  /// The picture file, shown from the course cache; null shows none. See [wordPicture].
+  final String? picture;
 
   @override
   State<WordRecallProbe> createState() => _WordRecallProbeState();
@@ -969,10 +967,11 @@ class _WordRecallProbeState extends State<WordRecallProbe>
     final busy = _listening;
     final open = _grade == null && _awaiting == null;
     final children = <Widget>[
-      if (widget.imageAsset != null)
+      if (widget.picture != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Image.asset(widget.imageAsset!,
+          child: Image(
+              image: coursePicture(widget.picture!),
               height: 160,
               errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         ),
@@ -1273,7 +1272,7 @@ class SayCardProbe extends StatefulWidget {
     required this.pronunciation,
     required this.onAnswer,
     this.english,
-    this.imageAsset,
+    this.picture,
     this.speech,
   });
 
@@ -1291,8 +1290,8 @@ class SayCardProbe extends StatefulWidget {
   /// The sentence's English, shown with its prompt; null shows none.
   final String? english;
 
-  /// A word's picture; null shows none. See [wordImageAsset].
-  final String? imageAsset;
+  /// A word's picture file, shown from the course cache; null shows none. See [wordPicture].
+  final String? picture;
 
   @override
   State<SayCardProbe> createState() => _SayCardProbeState();
@@ -1439,10 +1438,11 @@ class _SayCardProbeState extends State<SayCardProbe>
     final g = _grade;
     final scored = g != null && g != Grade.unscored;
     return _ProbeFrame(item: widget.item, state: widget.state, children: [
-      if (widget.imageAsset != null)
+      if (widget.picture != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Image.asset(widget.imageAsset!,
+          child: Image(
+              image: coursePicture(widget.picture!),
               height: 160,
               errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         ),
@@ -1700,7 +1700,7 @@ class TeachContent {
     required this.title,
     required this.audio,
     this.meaning,
-    this.imageAsset,
+    this.picture,
     this.exampleJp,
     this.exampleEn,
     this.grammarForm,
@@ -1713,7 +1713,7 @@ class TeachContent {
   /// What Play says: the item, or for a pattern or a particle its example sentence.
   final String audio;
   final String? meaning;
-  final String? imageAsset;
+  final String? picture;
   final String? exampleJp;
   final String? exampleEn;
   final String? grammarForm;
@@ -1766,7 +1766,7 @@ TeachContent teachContentOf(ItemDef item, Map<String, dynamic> grammar) {
         title: item.title,
         audio: item.title,
         meaning: _textOf(meaning),
-        imageAsset: wordImageAsset(item.id),
+        picture: wordPicture(item.id),
         exampleJp: ex?.$1,
         exampleEn: ex?.$2,
       );
@@ -1873,10 +1873,11 @@ class _TeachCardState extends State<TeachCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _label(t, kTeachLabel),
-          if (c.imageAsset != null)
+          if (c.picture != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Image.asset(c.imageAsset!,
+              child: Image(
+                  image: coursePicture(c.picture!),
                   height: 160,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             ),
