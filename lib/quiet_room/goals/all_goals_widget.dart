@@ -1,0 +1,226 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// All goals (plan 2026-11-30, Task 15). It lists:
+//   * the main goal ([mainGoalOf], goal_tree_widget.dart): the active goal due first, with its
+//     skills done ("2 of 7 skills done");
+//   * the other goals, each with its skills done, and "Paused", "Dropped" or "Complete" when it
+//     is not active. Pausing or dropping is a normal choice, so the words stay plain;
+//   * the core skills panel ([CoreSkillsPanel], core_skills.dart, Task 12): Words and Grammar
+//     as Mastered and studied out of the sheets, Listening and Conversation as levels.
+// Tapping a goal opens its tree. With no goal the screen says so and still shows the core
+// skills. No check date is shown.
+
+import 'package:flutter/material.dart';
+
+import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
+import '/components/pages/quiet_room_mastery/core_skills.dart';
+import '/components/pages/quiet_room_mastery/item_catalog.dart';
+import '/components/pages/quiet_room_mastery/jp_store.dart';
+import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
+    show sharedJpStore;
+import '/components/pages/quiet_room_mastery/mastery_rule.dart';
+import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
+import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/report_caught.dart';
+import 'account_goals.dart';
+import 'goal_model.dart';
+import 'goal_source.dart';
+import 'goal_tree_widget.dart';
+
+/// The words for a goal that is not active, or null for an active one. An unknown status a
+/// later build writes shows no words.
+String? goalStatusLabel(GoalStatus s) => switch (s) {
+      GoalStatus.paused => 'Paused',
+      GoalStatus.dropped => 'Dropped',
+      GoalStatus.complete => 'Complete',
+      GoalStatus.active || GoalStatus.unknown => null,
+    };
+
+/// The All goals screen.
+class AllGoalsWidget extends StatefulWidget {
+  const AllGoalsWidget({super.key, this.goals, this.store, this.catalog});
+
+  static String routeName = 'quietRoomGoals';
+  static String routePath = '/quietRoomGoals';
+
+  /// Null reads the signed-in account's goals ([accountGoalSource]).
+  final GoalSource? goals;
+
+  /// Null uses the app's one shared store (`sharedJpStore`).
+  final JpStore? store;
+
+  /// Null loads the shipped catalog for the core skills.
+  final ItemCatalog? catalog;
+
+  @override
+  State<AllGoalsWidget> createState() => _AllGoalsWidgetState();
+}
+
+class _AllGoalsWidgetState extends State<AllGoalsWidget> {
+  GoalSource? _source;
+  JpStore? _store;
+  ItemCatalog? _catalog;
+  GoalSnapshot _goals = GoalSnapshot.empty;
+  Map<String, MasteryState> _mastery = const {};
+  CoreSkills? _skills;
+  bool _loaded = false;
+  Object? _error;
+
+  int _loads = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(AllGoalsWidget old) {
+    super.didUpdateWidget(old);
+    if (old.goals != widget.goals ||
+        old.store != widget.store ||
+        old.catalog != widget.catalog) {
+      _source = null;
+      _store = null;
+      _catalog = null;
+      _loaded = false;
+      _error = null;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final load = ++_loads;
+    try {
+      final source = _source ??= widget.goals ?? accountGoalSource();
+      final store = _store ??= widget.store ?? await sharedJpStore();
+      final goals = await source.load();
+      final mastery = await store.allMastery();
+      if (mounted && load == _loads) {
+        setState(() {
+          _goals = goals;
+          _mastery = mastery;
+          _loaded = true;
+        });
+      }
+      await _loadSkills(load, store, goals);
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading All goals');
+      if (mounted && load == _loads) setState(() => _error = e);
+    }
+  }
+
+  /// Loads the core skills after the goals show: they need the catalog, which can take a while
+  /// on a first load. If it fails, the goals still show without the core skills.
+  Future<void> _loadSkills(int load, JpStore store, GoalSnapshot goals) async {
+    try {
+      final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
+      final skills = await loadCoreSkills(store, catalog, goals: goals);
+      if (mounted && load == _loads) setState(() => _skills = skills);
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the core skills on All goals');
+    }
+  }
+
+  Future<void> _open(BigGoal goal) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => GoalTreeWidget(
+        goalId: goal.id,
+        goals: _source,
+        store: _store,
+        catalog: _catalog,
+      ),
+    ));
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) {
+      return QrStudyScaffold(
+          child: qrLoadingOr(context, _error, 'Could not open your goals:'));
+    }
+    final t = QuietRoomTokens.of(context);
+    final main = mainGoalOf(_goals.bigGoals);
+    final others = [
+      for (final b in _goals.bigGoals)
+        if (b.id != main?.id) b
+    ]..sort((a, b) {
+        final byDue = a.dueDay.compareTo(b.dueDay);
+        return byDue != 0 ? byDue : a.id.compareTo(b.id);
+      });
+    final skills = _skills;
+    return QrStudyScaffold(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+        children: [
+          Text('Goals', style: qrTitle(t, size: 28)),
+          if (_goals.bigGoals.isEmpty) ...[
+            const SizedBox(height: 12),
+            Text(kNoGoalLine, style: qrText(t, size: 15, color: t.inkMuted)),
+          ],
+          if (main != null) ...[
+            _heading(t, 'Main goal'),
+            KeyedSubtree(
+                key: const ValueKey('goal-main'), child: _row(t, main)),
+          ],
+          if (others.isNotEmpty) ...[
+            _heading(t, main == null ? 'Your goals' : 'Other goals'),
+            Column(
+              key: const ValueKey('goal-others'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final b in others) _row(t, b)],
+            ),
+          ],
+          if (skills != null) ...[
+            _heading(t, 'Core skills'),
+            CoreSkillsPanel(skills: skills),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _heading(QuietRoomTokens t, String text) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        child: Text(text,
+            style: qrText(t,
+                size: 13, weight: FontWeight.w600, color: t.inkMuted)),
+      );
+
+  Widget _row(QuietRoomTokens t, BigGoal goal) {
+    final tree = goalTreeOf(goal, _goals.smallGoals, _mastery);
+    final status = goalStatusLabel(goal.status);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        key: ValueKey('goal-row-${goal.id}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _open(goal),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: t.surface,
+            border: Border.all(color: t.border),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(goal.endState,
+                  style: qrText(t,
+                      size: 16, weight: FontWeight.w600, color: t.inkStrong)),
+              const SizedBox(height: 4),
+              Text(crownLine(tree),
+                  style: qrText(t, size: 13, color: t.inkMuted)),
+              if (status != null) ...[
+                const SizedBox(height: 4),
+                Text(status, style: qrText(t, size: 13, color: t.ink)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
