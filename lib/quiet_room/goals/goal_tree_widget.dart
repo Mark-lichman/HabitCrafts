@@ -11,7 +11,8 @@
 //     id;
 //   * the roots: the core skills the goal's skills build.
 // Tapping a branch opens the skill detail (skill_detail_widget.dart): each item as Mastered,
-// waiting or learning.
+// waiting or learning. On an active goal, "Add a small goal" opens the small goal setup
+// (goal_setup_widget.dart, Task 16).
 //
 // An item has left Learning when it waits for a surprise check or is Mastered ([leftLearning]).
 // An item with no state yet, or a New one, is still in Learning, as in the goal model
@@ -37,6 +38,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import 'account_goals.dart';
 import 'goal_model.dart';
+import 'goal_setup_widget.dart';
 import 'goal_source.dart';
 import 'skill_detail_widget.dart';
 
@@ -326,6 +328,19 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens the small goal setup for [goal] (goal_setup_widget.dart, Task 16).
+  Future<void> _addSmall(BigGoal goal) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => GoalSetupWidget(
+        bigGoalId: goal.id,
+        goals: _source,
+        store: _store,
+        catalog: widget.catalog,
+      ),
+    ));
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_loaded) {
@@ -349,6 +364,15 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
           Text(tree.goal.endState, style: qrTitle(t, size: 24)),
+          if (tree.goal.status == GoalStatus.active)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('tree-add-small'),
+                onPressed: () => _addSmall(tree.goal),
+                child: const Text('Add a small goal'),
+              ),
+            ),
           const SizedBox(height: 12),
           _crown(t, tree),
           // The trunk runs from the crown past every branch to the roots.

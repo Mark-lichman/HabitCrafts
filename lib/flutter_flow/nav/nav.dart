@@ -42,6 +42,7 @@ import '/components/pages/quiet_room_mastery/topic_page_widget.dart';
 import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/quiet_room/goals/all_goals_widget.dart';
+import '/quiet_room/goals/goal_setup_widget.dart';
 import '/quiet_room/goals/goal_tree_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
 
@@ -349,6 +350,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           path: SkillDetailWidget.routePath,
           builder: (context, params) => SkillDetailWidget(
             skillId: params.getParam('skill', ParamType.String) ?? '',
+          ),
+        ),
+        // Setting a small goal (plan 2026-11-30, Task 16). With no `goal` it serves the main
+        // goal, so a reload lands on the same setup.
+        FFRoute(
+          name: GoalSetupWidget.routeName,
+          path: GoalSetupWidget.routePath,
+          builder: (context, params) => GoalSetupWidget(
+            bigGoalId: params.getParam('goal', ParamType.String),
           ),
         ),
         FFRoute(

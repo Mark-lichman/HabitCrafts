@@ -42,6 +42,7 @@ import 'package:habit_craft/index.dart'
         LibraryDetailPageWidget;
 import 'package:habit_craft/main.dart';
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 
@@ -557,13 +558,15 @@ final _routeScreens = <String, Type>{
   ImageDetailsWidget.routePath: ImageDetailsWidget,
 };
 
-/// The goal screens (plan 2026-11-30, Task 15) and the line each shows once it has read an
+/// The goal screens (plan 2026-11-30, Tasks 15 and 16) and the line each shows once it has read an
 /// account with no goals. The line proves the screen loaded, not only that it was built: a
 /// screen still loading shows a spinner, and one whose load threw shows the error.
 final _goalScreens = <String, (Type, String)>{
   AllGoalsWidget.routePath: (AllGoalsWidget, kNoGoalLine),
   GoalTreeWidget.routePath: (GoalTreeWidget, kNoGoalLine),
   SkillDetailWidget.routePath: (SkillDetailWidget, kNoSkillLine),
+  // Setting a small goal (Task 16): with no big goal it says to set one first.
+  GoalSetupWidget.routePath: (GoalSetupWidget, kNoBigGoalLine),
 };
 
 /// A layout overflow is a debug paint warning, not a thrown error, and the test font draws
