@@ -42,6 +42,7 @@ import '/components/pages/quiet_room_mastery/topic_page_widget.dart';
 import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/quiet_room/goals/all_goals_widget.dart';
+import '/quiet_room/goals/big_goal_widget.dart';
 import '/quiet_room/goals/goal_setup_widget.dart';
 import '/quiet_room/goals/goal_tree_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
@@ -359,6 +360,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           path: GoalSetupWidget.routePath,
           builder: (context, params) => GoalSetupWidget(
             bigGoalId: params.getParam('goal', ParamType.String),
+          ),
+        ),
+        // Setting a big goal, or pausing or dropping one (plan 2026-11-30, Task 24). With no
+        // `goal` it sets a new big goal. With one it opens that goal's upkeep.
+        FFRoute(
+          name: BigGoalWidget.routeName,
+          path: BigGoalWidget.routePath,
+          builder: (context, params) => BigGoalWidget(
+            goalId: params.getParam('goal', ParamType.String),
           ),
         ),
         FFRoute(

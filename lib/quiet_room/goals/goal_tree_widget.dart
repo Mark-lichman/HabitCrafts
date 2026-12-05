@@ -12,7 +12,9 @@
 //   * the roots: the core skills the goal's skills build.
 // Tapping a branch opens the skill detail (skill_detail_widget.dart): each item as Mastered,
 // waiting or learning. On an active goal, "Add a small goal" opens the small goal setup
-// (goal_setup_widget.dart, Task 16).
+// (goal_setup_widget.dart, Task 16). "Pause or drop" ("Take it up again or drop" on a paused
+// goal, "Take it up again" on a dropped one) opens the goal's upkeep (big_goal_widget.dart,
+// Task 24).
 //
 // An item has left Learning when it waits for a surprise check or is Mastered ([leftLearning]).
 // An item with no state yet, or a New one, is still in Learning, as in the goal model
@@ -37,6 +39,7 @@ import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import 'account_goals.dart';
+import 'big_goal_widget.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart';
 import 'goal_source.dart';
@@ -341,6 +344,23 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
+  /// The words of the button that opens the goal's upkeep, or null when its status offers no
+  /// change (complete, or a status a later build wrote).
+  static String? _upkeepLabel(GoalStatus s) => switch (s) {
+        GoalStatus.active => 'Pause or drop',
+        GoalStatus.paused => 'Take it up again or drop',
+        GoalStatus.dropped => 'Take it up again',
+        GoalStatus.complete || GoalStatus.unknown => null,
+      };
+
+  /// Opens pause, drop or take up again for [goal] (big_goal_widget.dart, Task 24).
+  Future<void> _openUpkeep(BigGoal goal) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => BigGoalWidget(goalId: goal.id, goals: _source),
+    ));
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_loaded) {
@@ -371,6 +391,15 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
                 key: const ValueKey('tree-add-small'),
                 onPressed: () => _addSmall(tree.goal),
                 child: const Text('Add a small goal'),
+              ),
+            ),
+          if (_upkeepLabel(tree.goal.status) case final label?)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('tree-upkeep'),
+                onPressed: () => _openUpkeep(tree.goal),
+                child: Text(label),
               ),
             ),
           const SizedBox(height: 12),

@@ -8,7 +8,8 @@
 //   * the core skills panel ([CoreSkillsPanel], core_skills.dart, Task 12): Words and Grammar
 //     as Mastered and studied out of the sheets, Listening and Conversation as levels.
 // Tapping a goal opens its tree. With no goal the screen says so and still shows the core
-// skills. No check date is shown.
+// skills. "Set a big goal" opens the big goal setup (big_goal_widget.dart, Task 24). No check
+// date is shown.
 
 import 'package:flutter/material.dart';
 
@@ -23,6 +24,7 @@ import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import 'account_goals.dart';
+import 'big_goal_widget.dart';
 import 'goal_model.dart';
 import 'goal_source.dart';
 import 'goal_tree_widget.dart';
@@ -134,6 +136,14 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens the big goal setup (big_goal_widget.dart, Task 24).
+  Future<void> _setBig() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => BigGoalWidget(goals: _source),
+    ));
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_loaded) {
@@ -159,6 +169,15 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
             const SizedBox(height: 12),
             Text(kNoGoalLine, style: qrText(t, size: 15, color: t.inkMuted)),
           ],
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              key: const ValueKey('goal-set-big'),
+              onPressed: _setBig,
+              child: const Text('Set a big goal'),
+            ),
+          ),
           if (main != null) ...[
             _heading(t, 'Main goal'),
             KeyedSubtree(

@@ -20,7 +20,8 @@
 // (D13). An AI fail stops that save only: Save stays open, and the next save runs them again.
 //
 // The goal serves the big goal the route names, else the main goal (the active goal due
-// first). With no active big goal the screen says so: a small goal always serves a big goal.
+// first). With no active big goal the screen says so, and offers "Set a big goal"
+// (big_goal_widget.dart, Task 24): a small goal always serves a big goal.
 // A save goes to the signed-in account's goal store (goal_store.dart), then the screen closes.
 
 import 'package:flutter/material.dart';
@@ -40,6 +41,7 @@ import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/components/pages/quiet_room_mastery/studied.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
+import 'big_goal_widget.dart';
 import 'goal_checks.dart';
 import 'goal_model.dart';
 import 'goal_source.dart';
@@ -610,6 +612,15 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
     }
   }
 
+  /// Opens the big goal setup (big_goal_widget.dart, Task 24), then loads again so a new big
+  /// goal takes the small goal.
+  Future<void> _setBig() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => BigGoalWidget(goals: _source, clock: widget.clock),
+    ));
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_loaded) {
@@ -620,12 +631,25 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
     final big = _big;
     if (big == null) {
       final id = widget.bigGoalId;
+      final none = id == null || id.isEmpty;
       return QrStudyScaffold(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
-          child: Text(
-              id == null || id.isEmpty ? kNoBigGoalLine : kGoalMissingLine,
-              style: qrText(t, size: 15, color: t.inkMuted)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(none ? kNoBigGoalLine : kGoalMissingLine,
+                  style: qrText(t, size: 15, color: t.inkMuted)),
+              if (none) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  key: const ValueKey('goal-set-big'),
+                  onPressed: _setBig,
+                  child: const Text('Set a big goal'),
+                ),
+              ],
+            ],
+          ),
         ),
       );
     }
