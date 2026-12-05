@@ -86,8 +86,8 @@ exports.deleteAllUserData = functions.auth.user().onDelete(async (user) => {
     /* First, before anything is deleted: the deleted_accounts/{uid} marker.
        A device still signed in keeps a valid ID token for up to an hour, and
        the users rule lets it recreate users/{uid}. The rules for jp_events,
-       jp_days and devices refuse every request while this marker exists, so
-       that device cannot write study data again (PIN-13). The marker holds
+       jp_days, devices and jp_goals refuse every request while this marker
+       exists, so that device cannot write study data again (PIN-13). The marker holds
        only the time, and no client may read or write it. */
     await db
       .collection("deleted_accounts")
@@ -116,8 +116,9 @@ exports.deleteAllUserData = functions.auth.user().onDelete(async (user) => {
        subcollection under it, which is where `user_activity` lives.
        recursiveDelete handles the subcollections; a plain delete would orphan
        them, leaving the activity history behind with no parent. The synced
-       Japanese record (jp_events, jp_days, devices) lives here too, so this
-       one call removes it (PIN-14). */
+       Japanese record (jp_events, jp_days, devices) and the learner's goals
+       (jp_goals, plan 2026-11-30 D7) live here too, so this one call removes
+       them (PIN-14). */
     await db.recursiveDelete(userRef);
     deleted.users = "profile and subcollections removed";
 

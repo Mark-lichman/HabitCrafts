@@ -1,13 +1,14 @@
 // The goals the daily lesson reads (plan docs/plans/2026-11-30-learning-mastery-build.md,
 // Task 23, D14).
 //
-// The lesson builder stays pure: it takes a [GoalSnapshot], and a [GoalSource] loads one. Until
-// goals are stored on the account (Task 14), the app uses [EmptyGoalSource], and the daily
-// lesson draws only from studied lessons.
+// The lesson builder stays pure: it takes a [GoalSnapshot], and a [GoalSource] loads one. The
+// account's goals load through `GoalStore` (goal_store.dart, Task 14), which reads
+// `users/{uid}/jp_goals`. With no goals, or with [EmptyGoalSource], the daily lesson draws only
+// from studied lessons.
 //
-// Every consumer defaults to [EmptyGoalSource] until Task 14: the daily lesson (relaunch.dart)
-// and the Studied toggles (LessonPageWidget, QuietRoomGrammarWidget, and StudiedSheetsList
-// through StudiedLessonToggle and changeStudied). Task 14 passes its store to each, or the
+// Every consumer still defaults to [EmptyGoalSource]: the daily lesson (relaunch.dart) and the
+// Studied toggles (LessonPageWidget, QuietRoomGrammarWidget, and StudiedSheetsList through
+// StudiedLessonToggle and changeStudied). Until a caller passes the goal store to each, the
 // "goal words move" notice never shows in the app.
 
 import 'goal_model.dart';
