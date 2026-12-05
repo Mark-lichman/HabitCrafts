@@ -427,7 +427,7 @@ class TonightPanel extends StatefulWidget {
     this.store,
     this.catalog,
     this.clock = const SystemClock(),
-    this.goals = const EmptyGoalSource(),
+    this.goals = const SharedGoalSource(),
     this.label = kTonightLabel,
     this.title,
   });
@@ -440,7 +440,7 @@ class TonightPanel extends StatefulWidget {
   final Clock clock;
 
   /// The learner's goals: the daily lesson and the extra practice draw from them, and the done
-  /// card says what the lesson moved on them.
+  /// card says what the lesson moved on them. The default reads the signed-in learner's goals.
   final GoalSource goals;
 
   /// The card's label and title ([TonightCard.label], [TonightCard.title]).

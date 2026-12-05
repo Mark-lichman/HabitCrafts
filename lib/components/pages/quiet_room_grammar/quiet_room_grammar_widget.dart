@@ -320,11 +320,12 @@ class QuietRoomGrammarWidget extends StatefulWidget {
       this.itemLookup,
       this.clock = const SystemClock(),
       this.scheduler = const FsrsScheduler(),
-      this.goals = const EmptyGoalSource()});
+      this.goals = const SharedGoalSource()});
 
   final int? initialLesson;
 
-  /// The goals whose items the Studied toggle's notice names as goal items.
+  /// The goals whose items the Studied toggle's notice names as goal items. The default reads
+  /// the signed-in learner's goals.
   final GoalSource goals;
 
   /// Where the answers are written. Null uses the app's shared store (`sharedJpStore`).

@@ -6,12 +6,26 @@
 // `users/{uid}/jp_goals`. With no goals, or with [EmptyGoalSource], the daily lesson draws only
 // from studied lessons.
 //
-// Every consumer still defaults to [EmptyGoalSource]: the daily lesson (relaunch.dart) and the
-// Studied toggles (LessonPageWidget, QuietRoomGrammarWidget, and StudiedSheetsList through
-// StudiedLessonToggle and changeStudied). Until a caller passes the goal store to each, the
-// "goal words move" notice never shows in the app.
+// One shared default, [SharedGoalSource] (Task 26), reads [sharedGoalSource] on each load: the
+// goal store of the signed-in, non-anonymous user, else [EmptyGoalSource]. It resolves the
+// user per load, so a sign-in, sign-out or account switch takes effect on the next load.
+// Every reader defaults to it:
+//   - the daily lesson: LaunchSettings (relaunch.dart);
+//   - the Japanese home: QuietRoomJapaneseWidget (quiet_room_japanese_widget.dart);
+//   - the signed-in Today screen: QuietRoomTodayWidget and DailyLessonCard
+//     (quiet_room_today_widget.dart), and TonightPanel (tonight_card.dart);
+//   - the Studied toggles: changeStudied, StudiedLessonToggle and StudiedSheetsList
+//     (studied_toggle.dart), which LessonPageWidget, QuietRoomGrammarWidget and the Library's
+//     Sheets tab (QuietRoomLibraryWidget) show.
+// So the daily lesson draws from stored goals, and the Studied notice names goal words.
+// A test passes its own source, or sets one with [debugSetSharedGoalSource].
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
+import '/auth/base_auth_user_provider.dart' show currentUser;
 import 'goal_model.dart';
+import 'goal_store.dart' show GoalStore;
 
 /// The learner's goals at one moment.
 class GoalSnapshot {
@@ -60,10 +74,46 @@ abstract class GoalSource {
   Future<GoalSnapshot> load();
 }
 
-/// The source until goals are stored: it holds no goals (D14).
+/// The source with no goals: signed out, anonymous, or a test (D14).
 class EmptyGoalSource extends GoalSource {
   const EmptyGoalSource();
 
   @override
   Future<GoalSnapshot> load() async => GoalSnapshot.empty;
 }
+
+GoalSource? _sharedOverride;
+
+FirebaseFirestore? _firestoreOverride;
+
+/// The app's goal source now: the goal store ([GoalStore]) of the signed-in, non-anonymous
+/// user, else [EmptyGoalSource]. A source set by [debugSetSharedGoalSource] wins.
+GoalSource sharedGoalSource() {
+  final override = _sharedOverride;
+  if (override != null) return override;
+  final user = currentUser;
+  final uid = user?.uid;
+  if (user == null || !user.loggedIn || uid == null || uid.isEmpty) {
+    return const EmptyGoalSource();
+  }
+  return GoalStore(
+      firestore: _firestoreOverride ?? FirebaseFirestore.instance, uid: uid);
+}
+
+/// The default goal source of every reader. Each load reads [sharedGoalSource], so it follows
+/// the signed-in user. A failure comes back as the load's error, never a synchronous throw.
+class SharedGoalSource extends GoalSource {
+  const SharedGoalSource();
+
+  @override
+  Future<GoalSnapshot> load() async => sharedGoalSource().load();
+}
+
+/// Replaces the source [sharedGoalSource] hands out, for tests. Null forgets it.
+@visibleForTesting
+void debugSetSharedGoalSource(GoalSource? source) => _sharedOverride = source;
+
+/// Replaces the Firestore the signed-in goal store reads, for tests. Null forgets it.
+@visibleForTesting
+void debugSetGoalFirestore(FirebaseFirestore? firestore) =>
+    _firestoreOverride = firestore;
