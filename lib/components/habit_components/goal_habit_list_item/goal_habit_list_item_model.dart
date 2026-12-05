@@ -9,24 +9,16 @@ import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/index.dart';
 import 'goal_habit_list_item_widget.dart' show GoalHabitListItemWidget;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:expandable/expandable.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 class GoalHabitListItemModel extends FlutterFlowModel<GoalHabitListItemWidget> {
-  ///  State fields for stateful widgets in this component.
-
-  // State field(s) for Expandable widget.
-  late ExpandableController expandableExpandableController;
-
   @override
   void initState(BuildContext context) {}
 
   @override
-  void dispose() {
-    expandableExpandableController.dispose();
-  }
+  void dispose() {}
 
   /// Action blocks.
   Future finishHabitActionBlock(

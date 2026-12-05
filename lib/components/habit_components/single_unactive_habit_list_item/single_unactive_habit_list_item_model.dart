@@ -15,15 +15,6 @@ import 'package:provider/provider.dart';
 
 class SingleUnactiveHabitListItemModel
     extends FlutterFlowModel<SingleUnactiveHabitListItemWidget> {
-  ///  State fields for stateful widgets in this component.
-
-  // Stores action output result for [Backend Call - Read Document] action in Container widget.
-  GoalsRecord? goal;
-  // Stores action output result for [Backend Call - Read Document] action in Container widget.
-  CategoriesRecord? category;
-  // Stores action output result for [Backend Call - Read Document] action in Container widget.
-  CategoriesRecord? category1;
-
   @override
   void initState(BuildContext context) {}
 
