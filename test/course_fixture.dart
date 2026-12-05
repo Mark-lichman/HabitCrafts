@@ -8,8 +8,9 @@
 // mocks the `flutter/assets` channel still reaches the loader through it.
 //
 // [kTestCourseDir] is the one place that names the folder. The repo still ships the course
-// there until Task 20 removes it; test/fixtures/course/ holds the small made-up course that
-// test/lesson_catalog_test.dart loads through the account source.
+// there. Task 27 points the tests at the made-up course before Task 20 removes the real
+// one. test/fixtures/course/ holds that made-up course, and test/lesson_catalog_test.dart
+// already loads it through the account source.
 
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
