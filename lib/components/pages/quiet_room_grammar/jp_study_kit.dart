@@ -19,19 +19,13 @@ import '/components/pages/quiet_room_mastery/review_page.dart'
 import '/quiet_room/lesson_catalog.dart';
 
 /// The decoded grammar file as a map, for the screens that still read it by key.
-/// [LessonCatalog] loads and parses the file once per app run; this hands out its map.
+/// [LessonCatalog] loads and parses the file once per account; this hands out its map.
 class JpGrammarData {
-  static Future<Map<String, dynamic>>? _doc;
-
-  /// The same map on every call. A failed load is dropped, so the next call retries.
-  static Future<Map<String, dynamic>> load() =>
-      _doc ??= LessonCatalog.grammar().then<Map<String, dynamic>>(
-        (doc) => doc.raw,
-        onError: (Object e, StackTrace s) {
-          _doc = null;
-          Error.throwWithStackTrace(e, s);
-        },
-      );
+  /// The map of the grammar file [LessonCatalog] holds now, the same map on every call
+  /// for one parsed file. Nothing is kept here: [LessonCatalog] drops a failed load and
+  /// drops the file when the account changes, so this follows both.
+  static Future<Map<String, dynamic>> load() async =>
+      (await LessonCatalog.grammar()).raw;
 }
 
 /// Mari's tracking columns that the screen offers (can use it, review needed), kept on

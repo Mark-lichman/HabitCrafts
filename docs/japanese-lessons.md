@@ -217,7 +217,8 @@ of Today. That page computes them from the store each time it opens.
 
 ### Items and the record
 
-`item_catalog.dart` builds the catalog of items from the two lesson files once per app run.
+`item_catalog.dart` builds the catalog of items from the two lesson files once per loaded course.
+A failed course load keeps no catalog, and a new account gets a new one.
 Each item has a stable id, the join key between the catalog, the attempt log and the schedule: a
 word's id is its image stem (`id` holds the same stem), and the header of `item_catalog.dart` lists the id
 shape of every kind. Each item has one or more **probes**, the question templates that can ask
