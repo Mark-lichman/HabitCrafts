@@ -9,6 +9,15 @@
 //     need more new items a day than the daily new limit (`kNewPerDay`, plan_builder.dart);
 //   * C5 Short-term step: a dated real-world milestone, on or before the end date;
 //   * C7 Check-in: borrowed from the big goal's weekly check-in.
+// A big goal (Task 24) has its own rule checks, [bigGoalRuleChecks]:
+//   * C2 Approach-framed: the end state names something to gain;
+//   * C4 Realistic stretch: the weeks to the due date and the lessons a week fit the target,
+//     the new words and grammar the learner expects it to take ("100 new fit in 10 weeks at 5
+//     lessons a week, 8 a day."). The weekly time is counted in lessons, never in minutes;
+//   * C5 Short-term step: the weekly action, the daily lesson some days a week;
+//   * C7 Check-in: the big goal's own weekly check-in day.
+// Its why, end state, due date and if-then are required fields, so an empty one stops the save
+// on its own.
 // The AI checks (C1 Owned, C3 End state and date, C6 If-then) sit behind [kAiGoalChecksOn],
 // off until the Anthropic key is confirmed in the project secrets (D13). With the flag off they
 // never run.
@@ -64,13 +73,13 @@ final RegExp _avoidWords = RegExp(
     r'less|fewer|afraid|embarrass\w*)\b',
     caseSensitive: false);
 
-/// C2: [canDo] names something to gain. An empty can-do fails. One that names something to
-/// avoid asks for the gain instead.
-GoalCheck checkApproach(String canDo) {
+/// C2: [canDo] names something to gain. An empty can-do fails with [empty]. One that names
+/// something to avoid asks for the gain instead.
+GoalCheck checkApproach(String canDo,
+    {String empty = 'Write what you will be able to do.'}) {
   final text = canDo.trim();
   if (text.isEmpty) {
-    return const GoalCheck(
-        'C2', CheckOutcome.fail, 'Write what you will be able to do.');
+    return GoalCheck('C2', CheckOutcome.fail, empty);
   }
   if (_avoidWords.hasMatch(text)) {
     return const GoalCheck('C2', CheckOutcome.ask,
@@ -276,11 +285,151 @@ List<GoalCheck> smallGoalRuleChecks({
 bool anyFailed(Iterable<GoalCheck> checks) =>
     checks.any((c) => c.outcome == CheckOutcome.fail);
 
-/// The AI checks of a small goal: C1, C3 and C6. Nothing in this build implements them.
+/// A big goal plans on 1 to 7 lessons a week.
+const int kMinLessonsPerWeek = 1;
+const int kMaxLessonsPerWeek = 7;
+
+/// The lessons a week a new big goal starts with. The learner can change it.
+const int kDefaultLessonsPerWeek = 5;
+
+/// [n] with its noun: "1 day", "5 days".
+String _count(int n, String noun) => '$n ${n == 1 ? noun : '${noun}s'}';
+
+/// The pace math of a big goal (C4): the whole weeks to its due date, the lessons a week and
+/// the daily new-item limit, against its [target] of new words and grammar.
+class BigPaceMath {
+  const BigPaceMath({
+    required this.weeks,
+    required this.lessonsPerWeek,
+    required this.dailyNew,
+    this.target,
+  });
+
+  /// Whole weeks from today to the due date.
+  final int weeks;
+  final int lessonsPerWeek;
+  final int dailyNew;
+
+  /// The new words and grammar the learner expects the goal to take, or null if not given.
+  final int? target;
+
+  /// The most new items the weeks and lessons hold.
+  int get capacity => weeks * lessonsPerWeek * dailyNew;
+
+  /// The target fits. With no target there is nothing to fit yet.
+  bool get fits => (target ?? 0) <= capacity;
+
+  String get _time =>
+      '${_count(weeks, 'week')} at ${_count(lessonsPerWeek, 'lesson')} a week';
+
+  /// One line of math: "100 new fit in 10 weeks at 5 lessons a week, 8 a day."
+  String get line {
+    final t = target;
+    if (t == null || t <= 0) {
+      return '$_time hold up to $capacity new at $dailyNew a day.';
+    }
+    return fits
+        ? '$t new fit in $_time, $dailyNew a day.'
+        : '$t new need more than $_time, $dailyNew a day.';
+  }
+}
+
+/// C4 for a big goal: a due date after [today], and the weeks to it with [lessonsPerWeek] fit
+/// [target]. No due date, or one not after today, fails. No target, a target that does not
+/// fit, or a span too short to hold a small goal asks.
+GoalCheck checkBigStretch({
+  required int today,
+  required int? dueDay,
+  required int lessonsPerWeek,
+  required int? target,
+  int dailyNew = kNewPerDay,
+}) {
+  if (dueDay == null) {
+    return const GoalCheck('C4', CheckOutcome.fail, 'Pick the due date.');
+  }
+  if (dueDay <= today) {
+    return const GoalCheck(
+        'C4', CheckOutcome.fail, 'Pick a due date after today.');
+  }
+  final days = dueDay - today;
+  final pace = BigPaceMath(
+    weeks: days ~/ 7,
+    lessonsPerWeek: lessonsPerWeek,
+    dailyNew: dailyNew,
+    target: target,
+  );
+  final asks = <String>[
+    if (target == null || target <= 0)
+      'About how many new words and grammar will it take?',
+    if (!pace.fits) 'Fewer, a later due date, or more lessons a week?',
+    if (days < kSmallGoalMinDays)
+      'A small goal runs 2 to 6 weeks. This goal ends in ${spanWords(days)}.',
+  ];
+  return GoalCheck('C4', asks.isEmpty ? CheckOutcome.pass : CheckOutcome.ask,
+      [pace.line, ...asks].join(' '));
+}
+
+/// C5 for a big goal: the weekly action, the daily lesson [lessonsPerWeek] days a week.
+GoalCheck checkWeeklyAction(int lessonsPerWeek) {
+  if (lessonsPerWeek < kMinLessonsPerWeek ||
+      lessonsPerWeek > kMaxLessonsPerWeek) {
+    return const GoalCheck('C5', CheckOutcome.fail,
+        'Pick how many days a week you will do the daily lesson.');
+  }
+  return GoalCheck('C5', CheckOutcome.pass,
+      'The daily lesson, ${_count(lessonsPerWeek, 'day')} a week.');
+}
+
+/// C7 for a big goal: its own weekly check-in day, [DateTime.monday] to [DateTime.sunday].
+GoalCheck checkBigCheckIn(int? weekday) {
+  if (weekday == null ||
+      weekday < DateTime.monday ||
+      weekday > DateTime.sunday) {
+    return const GoalCheck(
+        'C7', CheckOutcome.ask, 'Pick a weekly check-in day.');
+  }
+  return GoalCheck(
+      'C7', CheckOutcome.pass, 'Check-in every ${_weekdays[weekday - 1]}.');
+}
+
+/// The rule checks of a big goal: C2, C4, C5 and C7, in that order.
+List<GoalCheck> bigGoalRuleChecks({
+  required String endState,
+  required int today,
+  required int? dueDay,
+  required int lessonsPerWeek,
+  required int? target,
+  required int? checkInWeekday,
+  int dailyNew = kNewPerDay,
+}) =>
+    [
+      checkApproach(endState,
+          empty: 'Write the end state: what you will do in Japanese.'),
+      checkBigStretch(
+          today: today,
+          dueDay: dueDay,
+          lessonsPerWeek: lessonsPerWeek,
+          target: target,
+          dailyNew: dailyNew),
+      checkWeeklyAction(lessonsPerWeek),
+      checkBigCheckIn(checkInWeekday),
+    ];
+
+/// The AI checks of a goal: C1, C3 and C6. Nothing in this build implements them.
 abstract class AiGoalChecker {
   const AiGoalChecker();
 
   Future<List<GoalCheck>> checkSmallGoal(SmallGoal goal, BigGoal big);
+
+  /// The AI checks of a big goal. A checker that does not check big goals returns none.
+  Future<List<GoalCheck>> checkBigGoal(BigGoal big) async => const [];
+}
+
+/// The AI checks of [big], or none when [on] is false or no [checker] is set (D13).
+Future<List<GoalCheck>> aiBigGoalChecks(BigGoal big,
+    {AiGoalChecker? checker, bool on = kAiGoalChecksOn}) async {
+  if (!on || checker == null) return const [];
+  return checker.checkBigGoal(big);
 }
 
 /// The AI checks of [goal], or none when [on] is false or no [checker] is set (D13).
