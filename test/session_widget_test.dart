@@ -1,6 +1,6 @@
 // Widget tests for the Review session (plan 2026-11-02, Task 18, End state 10).
 //
-// The session walks a hand-built `DayPlan` over the shipped catalog on a memory store with an
+// The session walks a hand-built `DayPlan` over the test course on a memory store with an
 // injected clock. A fake probe builder stands in for the probe widgets (tested on their own in
 // probe_widgets_test.dart): it shows four buttons that hand on a clear, a hinted, a wrong or an
 // unscored draft. The cases: the part order and the "Practice · 1 of 3" line, the attempt written
@@ -109,8 +109,9 @@ import 'support/fake_pronunciation.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 final words = catalog.ofKind(ItemKind.word);
 
 const int today = 300;
@@ -978,7 +979,7 @@ void main() {
   });
 
   group('the real probes after a wrong (operator ruling 2026-11-05)', () {
-    final grammar = _read('assets/lessons/jp_grammar.json');
+    final grammar = _read('test/fixtures/course/jp_grammar.json');
     final particle = catalog.ofKind(ItemKind.particle).first;
 
     Future<Harness> pumpReal(WidgetTester tester, DayPlan plan) async {
@@ -1177,14 +1178,14 @@ void main() {
       return (h, pron);
     }
 
-    /// Loads the shipped grammar in the real zone before a widget builds its own
+    /// Loads the course grammar in the real zone before a widget builds its own
     /// standardProbeBuilder. The load is cached for the whole run: a copy made under the
     /// test's fake clock would belong to that test's zone, and the next test that awaits it
     /// would never hear it complete (see jp_screen_harness.dart `pumpStudyScreen`).
     Future<void> loadGrammarInRealZone(WidgetTester tester) =>
         tester.runAsync(JpGrammarData.load);
 
-    /// Waits for the spoken card of a widget that loads the shipped grammar for its own
+    /// Waits for the spoken card of a widget that loads the course grammar for its own
     /// builder.
     Future<void> waitForSayIt(WidgetTester tester, Harness h) async {
       await tester.runAsync(() async {
@@ -2655,9 +2656,9 @@ void main() {
           nextProbe(word, fresh, 1, rotate: true).id, isNot(scored.first.id));
     });
 
-    final grammarDoc = _read('assets/lessons/jp_grammar.json');
+    final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
 
-    /// The shipped `jp_grammar.json` practice rows of the grammar point [id].
+    /// The test course `jp_grammar.json` practice rows of the grammar point [id].
     List<Map<String, dynamic>> practiceRowsOf(String id) {
       for (final lesson in (grammarDoc['grammar'] as List).cast<Map>()) {
         for (final point in (lesson['points'] as List).cast<Map>()) {
@@ -2669,7 +2670,7 @@ void main() {
       throw StateError('no grammar point $id in jp_grammar.json');
     }
 
-    /// The shipped `jp_grammar.json` row of the particle [id].
+    /// The test course `jp_grammar.json` row of the particle [id].
     Map<String, dynamic> particleRowOf(String id) =>
         (grammarDoc['particles'] as List)
             .cast<Map<String, dynamic>>()
@@ -2690,7 +2691,7 @@ void main() {
             clock: FixedClock(at(today)),
             catalog: catalog,
             probeBuilder: standardProbeBuilder(
-                grammar: _read('assets/lessons/jp_grammar.json'),
+                grammar: _read('test/fixtures/course/jp_grammar.json'),
                 pronunciation: pron),
           ),
         ),
@@ -2853,9 +2854,9 @@ void main() {
       // its particle's `cloze` row lacks. Only a read of the drafted row accepts it: the
       // fallback to the `cloze` row would mark it wrong.
       const onlyOnSentence = 'けども';
-      final grammar =
-          json.decode(File('assets/lessons/jp_grammar.json').readAsStringSync())
-              as Map<String, dynamic>;
+      final grammar = json.decode(
+              File('test/fixtures/course/jp_grammar.json').readAsStringSync())
+          as Map<String, dynamic>;
       final row = (grammar['particles'] as List)
           .cast<Map<String, dynamic>>()
           .firstWhere((p) => p['id'] == keredo.id);
@@ -3153,7 +3154,7 @@ void main() {
               clock: FixedClock(at(today)),
               catalog: catalog,
               probeBuilder: standardProbeBuilder(
-                  grammar: _read('assets/lessons/jp_grammar.json'),
+                  grammar: _read('test/fixtures/course/jp_grammar.json'),
                   pronunciation: pron)));
       final first = realCard(h);
       expect(first, 'typed', reason: 'a due review takes the D19 pick');
@@ -3190,7 +3191,7 @@ void main() {
                 catalog: catalog,
                 clock: FixedClock(at(today)),
                 probeBuilder: standardProbeBuilder(
-                    grammar: _read('assets/lessons/jp_grammar.json'),
+                    grammar: _read('test/fixtures/course/jp_grammar.json'),
                     pronunciation: pron)));
         final card = realCard(h);
         expect(card, isNot('none'), reason: 'practice card $i');
@@ -3230,7 +3231,7 @@ void main() {
             lesson: item.lesson);
 
     SessionProbeBuilder realBuilder(SpeakLog speak) => standardProbeBuilder(
-        grammar: _read('assets/lessons/jp_grammar.json'),
+        grammar: _read('test/fixtures/course/jp_grammar.json'),
         pronunciation: FakePronunciation(),
         speak: speak.call);
 

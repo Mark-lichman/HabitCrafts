@@ -7,7 +7,7 @@
 // 'one shared card on both screens' pins that the two show the same card for the same store.
 //
 // Today reads its habits from Firestore, which a widget test cannot open, so each test hands
-// the screen a habits stream of its own, and a memory store, the shipped catalog and a fixed
+// the screen a habits stream of its own, and a memory store, the test course and a fixed
 // clock for the Japanese record.
 
 import 'dart:async';
@@ -49,8 +49,9 @@ import 'jp_screen_harness.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 const int day0 = 300;
 

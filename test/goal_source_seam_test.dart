@@ -33,8 +33,8 @@ Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
 final ItemCatalog shipped = ItemCatalog.fromDocs(
-    _read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 const int day0 = 300;
 

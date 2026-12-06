@@ -1,5 +1,5 @@
 {
- "note": "A small grammar file written for the tests. It is not course material (plan 2026-11-30, D4).",
+ "note": "A grammar file written for the tests. It is not course material (plan 2026-11-30, D4): every sentence below is made up.",
  "reviewed": {"by": "test", "at": "2026-12-05", "corrections": []},
  "types": [
   {"id": "grammar_point", "label": "Grammar"},
@@ -7,56 +7,646 @@
   {"id": "reference_table", "label": "Numbers and counters"},
   {"id": "verb_pair", "label": "Verb pair"},
   {"id": "conjugation", "label": "Conjugation"},
-  {"id": "vocabulary", "label": "Vocabulary"}
+  {"id": "vocabulary", "label": "Vocabulary"},
+  {"id": "source_file", "label": "Data file"}
  ],
  "uses": [
-  {"id": "reason", "label": "Giving a reason"},
   {"id": "request", "label": "Asking someone to do something"},
-  {"id": "topic", "label": "Saying what something is about"}
+  {"id": "advise", "label": "Giving advice"},
+  {"id": "plan", "label": "Talking about plans"},
+  {"id": "reason", "label": "Giving a reason"},
+  {"id": "purpose", "label": "Saying what something is for"},
+  {"id": "condition", "label": "If and when"},
+  {"id": "contrast", "label": "Contrasting two things"},
+  {"id": "state", "label": "Describing a state"},
+  {"id": "ability", "label": "Saying what you can do"},
+  {"id": "senses", "label": "Saying what you see or hear"},
+  {"id": "habit", "label": "Doing two things at once"},
+  {"id": "preparation", "label": "Getting ready"},
+  {"id": "favor", "label": "Giving and receiving favours"},
+  {"id": "caution", "label": "Saying what to do in case"},
+  {"id": "command", "label": "Giving an order"},
+  {"id": "time", "label": "Saying when"},
+  {"id": "manner", "label": "Saying how"},
+  {"id": "topic", "label": "Saying what something is about"},
+  {"id": "counting", "label": "Counting"},
+  {"id": "transitivity", "label": "Who does it"},
+  {"id": "forms", "label": "Conjugating verbs"}
  ],
  "catalog": [
-  {"id": "test.L26.1", "type": "grammar_point", "source": "Test", "lesson": 26, "title": "ふつうForm＋んです", "summary": "Explain a reason", "uses": ["reason"], "search": ["ねこが すきなんです。"], "from": ["test"], "open": {"screen": "grammar", "lesson": 26, "point": "test.L26.1"}},
-  {"id": "test.L26.2", "type": "grammar_point", "source": "Test", "lesson": 26, "title": "てForm＋ください", "summary": "Ask someone to do something", "uses": ["request"], "search": ["まどを あけて ください。"], "from": ["test"], "open": {"screen": "grammar", "lesson": 26, "point": "test.L26.2"}},
-  {"id": "test.particle.1", "type": "particle", "source": "Test", "lesson": 26, "title": "について", "summary": "About", "uses": ["topic"], "search": ["ねこに ついて はなします。"], "from": ["test"], "open": {"screen": "grammar", "lesson": 26}},
-  {"id": "test.particle.2", "type": "particle", "source": "Test", "lesson": null, "title": "として", "summary": "As", "uses": ["topic"], "search": ["せんせいとして はたらきます。"], "from": ["test"], "open": {"screen": "grammar", "query": "として"}},
-  {"id": "test_pairs.1", "type": "verb_pair", "source": "Test", "title": "あく / あける", "summary": "open", "uses": [], "search": ["あく", "あける"], "from": ["test"], "open": {"screen": "pairs"}},
-  {"id": "ref.counters", "type": "reference_table", "source": "Test", "title": "Counters", "summary": "Counting things", "uses": [], "search": ["ひとつ"], "from": ["test"], "open": {"screen": "reference"}}
+  {"id": "mari.L26.1", "type": "grammar_point", "source": "Mari", "lesson": 26, "title": "ふつうForm＋んです（explanation）","summary": "Explain a reason", "uses": ["reason"], "search": ["ねこが すきなんです。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 26, "point": "mari.L26.1"}},
+  {"id": "mari.L26.2", "type": "grammar_point", "source": "Mari", "lesson": 26, "title": "てForm＋ください", "summary": "Ask someone to do something", "uses": ["request"], "search": ["まどを あけて ください。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 26, "point": "mari.L26.2"}},
+  {"id": "mari.L26.3", "type": "grammar_point", "source": "Mari", "lesson": 26, "title": "ないForm＋で ください", "summary": "Ask someone not to do something", "uses": ["request"], "search": ["ここで たばこを すわないで ください。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 26, "point": "mari.L26.3"}},
+  {"id": "mari.L27.1", "type": "grammar_point", "source": "Mari", "lesson": 27, "title": "〜られます（potential）","summary": "Say what you can do", "uses": ["ability"], "search": ["わたしは すこし およげます。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 27, "point": "mari.L27.1"}},
+  {"id": "mari.L27.2", "type": "grammar_point", "source": "Mari", "lesson": 27, "title": "みえます／きこえます", "summary": "Say what you can see or hear", "uses": ["senses"], "search": ["まどから やまが みえます。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 27, "point": "mari.L27.2"}},
+  {"id": "mari.L27.3", "type": "grammar_point", "source": "Mari", "lesson": 27, "title": "〜は〜が、〜は〜", "summary": "Contrast two things", "uses": ["contrast"], "search": ["ねこは すきですが、いぬは すきじゃ ありません。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 27, "point": "mari.L27.3"}},
+  {"id": "mari.L27.4", "type": "grammar_point", "source": "Mari", "lesson": 27, "title": "〜ことが できます", "summary": "Say what you are able to do", "uses": ["ability"], "search": ["ピアノを ひく ことが できます。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 27, "point": "mari.L27.4"}},
+  {"id": "mari.L28.1", "type": "grammar_point", "source": "Mari", "lesson": 28, "title": "ますForm＋ながら", "summary": "Do two things at the same time", "uses": ["habit"], "search": ["おんがくを ききながら はしります。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 28, "point": "mari.L28.1"}},
+  {"id": "mari.L29.1", "type": "grammar_point", "source": "Mari", "lesson": 29, "title": "てForm＋います（state）", "summary": "Describe a state that remains", "uses": ["state"], "search": ["まどが あいて います。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 29, "point": "mari.L29.1"}},
+  {"id": "mari.L30.1", "type": "grammar_point", "source": "Mari", "lesson": 30, "title": "てForm＋あります", "summary": "Say something was done and stays so", "uses": ["preparation", "state"], "search": ["かべに カレンダーが はって あります。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 30, "point": "mari.L30.1"}},
+  {"id": "mari.L30.2", "type": "grammar_point", "source": "Mari", "lesson": 30, "title": "てForm＋おきます", "summary": "Do something ahead of time", "uses": ["preparation", "plan"], "search": ["パーティーの まえに のみものを かって おきます。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 30, "point": "mari.L30.2"}},
+  {"id": "mari.L30.3", "type": "grammar_point", "source": "Mari", "lesson": 30, "title": "てForm＋しまいます", "summary": "Say something is all done", "uses": ["state"], "search": ["ケーキを ぜんぶ たべて しまいました。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 30, "point": "mari.L30.3"}},
+  {"id": "mari.L31.1", "type": "grammar_point", "source": "Mari", "lesson": 31, "title": "〜よう／〜おう（volitional）","summary": "Suggest doing something together", "uses": ["plan"], "search": ["いっしょに かえろう。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 31, "point": "mari.L31.1"}},
+  {"id": "mari.L31.2", "type": "grammar_point", "source": "Mari", "lesson": 31, "title": "ふつうForm＋つもりです", "summary": "Say what you intend to do", "uses": ["plan"], "search": ["なつやすみに やまへ いく つもりです。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 31, "point": "mari.L31.2"}},
+  {"id": "mari.L31.3", "type": "grammar_point", "source": "Mari", "lesson": 31, "title": "めいし＋の よていです", "summary": "Say what is scheduled", "uses": ["plan"], "search": ["かいぎは さんじからの よていです。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 31, "point": "mari.L31.3"}},
+  {"id": "mari.L32.1", "type": "grammar_point", "source": "Mari", "lesson": 32, "title": "たForm＋ほうが いいです", "summary": "Give advice", "uses": ["advise"], "search": ["はやく ねた ほうが いいですよ。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 32, "point": "mari.L32.1"}},
+  {"id": "mari.L33.1", "type": "grammar_point", "source": "Mari", "lesson": 33, "title": "〜ろ／〜え（imperative）","summary": "Give a blunt order", "uses": ["command"], "search": ["はしれ。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 33, "point": "mari.L33.1"}},
+  {"id": "mari.L34.1", "type": "grammar_point", "source": "Mari", "lesson": 34, "title": "たForm＋あとで", "summary": "Say what you do after something", "uses": ["time"], "search": ["しごとが おわった あとで、はしります。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 34, "point": "mari.L34.1"}},
+  {"id": "mari.L35.1", "type": "grammar_point", "source": "Mari", "lesson": 35, "title": "〜ば（conditional）","summary": "Say what happens if", "uses": ["condition"], "search": ["あめが ふれば、いえに います。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 35, "point": "mari.L35.1"}},
+  {"id": "mari.L35.2", "type": "grammar_point", "source": "Mari", "lesson": 35, "title": "めいし＋なら", "summary": "Give advice about a topic", "uses": ["advise", "condition"], "search": ["うみなら、この しまが いいですよ。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 35, "point": "mari.L35.2"}},
+  {"id": "mari.L41.1", "type": "grammar_point", "source": "Mari", "lesson": 41, "title": "てForm＋いただきます", "summary": "Receive a favour politely", "uses": ["favor"], "search": ["せんせいに ほんを かして いただきました。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 41, "point": "mari.L41.1"}},
+  {"id": "mari.L45.1", "type": "grammar_point", "source": "Mari", "lesson": 45, "title": "〜ばあいは", "summary": "Say what to do in case of something", "uses": ["caution", "condition"], "search": ["かじの ばあいは、エレベーターを つかわないで ください。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 45, "point": "mari.L45.1"}},
+  {"id": "mari.particle.1", "type": "particle", "source": "Mari", "lesson": null, "title": "によって", "summary": "By (means of) / depending on", "uses": ["manner", "condition"], "search": ["この えは ゆうめいな ひとに よって かかれました。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "によって"}},
+  {"id": "mari.particle.2", "type": "particle", "source": "Mari", "lesson": null, "title": "として", "summary": "As", "uses": ["topic"], "search": ["せんせいとして はたらきます。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "として"}},
+  {"id": "mari.particle.3", "type": "particle", "source": "Mari", "lesson": null, "title": "にとって", "summary": "For (someone)", "uses": ["topic"], "search": ["わたしに とって この ほんは たいせつです。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "にとって"}},
+  {"id": "mari.particle.4", "type": "particle", "source": "Mari", "lesson": 26, "title": "について", "summary": "About", "uses": ["topic"], "search": ["ねこに ついて はなします。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 26}},
+  {"id": "mari.particle.5", "type": "particle", "source": "Mari", "lesson": null, "title": "でも", "summary": "Even / or something", "uses": ["contrast"], "search": ["こどもでも わかります。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "でも"}},
+  {"id": "mari.particle.6", "type": "particle", "source": "Mari", "lesson": null, "title": "しか", "summary": "Only (with a negative)", "uses": ["contrast"], "search": ["パンしか たべません。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "しか"}},
+  {"id": "mari.particle.7", "type": "particle", "source": "Mari", "lesson": 28, "title": "ながら", "summary": "While", "uses": ["habit"], "search": ["おんがくを ききながら はしります。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 28}},
+  {"id": "mari.particle.8", "type": "particle", "source": "Mari", "lesson": null, "title": "ように", "summary": "So that", "uses": ["purpose"], "search": ["わすれないように メモします。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "ように"}},
+  {"id": "mari.particle.9", "type": "particle", "source": "Mari", "lesson": 42, "title": "ために", "summary": "For the purpose of", "uses": ["purpose"], "search": ["にほんへ いくために べんきょうします。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 42}},
+  {"id": "mari.particle.10", "type": "particle", "source": "Mari", "lesson": 42, "title": "のに", "summary": "Although", "uses": ["contrast"], "search": ["べんきょうしたのに わかりません。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 42}},
+  {"id": "mari.particle.11", "type": "particle", "source": "Mari", "lesson": null, "title": "ので", "summary": "Because", "uses": ["reason"], "search": ["ねつが あるので やすみます。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "ので"}},
+  {"id": "mari.particle.12", "type": "particle", "source": "Mari", "lesson": null, "title": "とおりに", "summary": "In the way / as", "uses": ["manner"], "search": ["せんせいの いうとおりに します。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "とおりに"}},
+  {"id": "mari.particle.13", "type": "particle", "source": "Mari", "lesson": null, "title": "けれど", "summary": "But / although", "uses": ["contrast"], "search": ["たかいけれど かいます。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "けれど"}},
+  {"id": "mari.particle.14", "type": "particle", "source": "Mari", "lesson": null, "title": "まま", "summary": "As it is / left as", "uses": ["state"], "search": ["まどを あけたまま ねました。"], "from": ["made-up"], "open": {"screen": "grammar", "query": "まま"}},
+  {"id": "mari.particle.15", "type": "particle", "source": "Mari", "lesson": 48, "title": "ばかり", "summary": "Nothing but", "uses": ["habit"], "search": ["あまい ものばかり たべます。"], "from": ["made-up"], "open": {"screen": "grammar", "lesson": 48}},
+  {"id": "s02_pairs_mari.1.1", "type": "verb_pair", "source": "Mari", "title": "あく / あける", "summary": "open", "uses": ["transitivity"], "search": ["あく", "あける"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s02_pairs_mari.1.2", "type": "verb_pair", "source": "Mari", "title": "しまる / しめる", "summary": "close", "uses": ["transitivity"], "search": ["しまる", "しめる"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s02_pairs_mari.1.3", "type": "verb_pair", "source": "Mari", "title": "はいる / いれる", "summary": "put in", "uses": ["transitivity"], "search": ["はいる", "いれる"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s02_pairs_mari.1.4", "type": "verb_pair", "source": "Mari", "title": "でる / だす", "summary": "take out", "uses": ["transitivity"], "search": ["でる", "だす"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s02_pairs_mari.1.5", "type": "verb_pair", "source": "Mari", "title": "きえる / けす", "summary": "turn off", "uses": ["transitivity"], "search": ["きえる", "けす"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s02_pairs_mari.1.6", "type": "verb_pair", "source": "Mari", "title": "おちる / おとす", "summary": "drop", "uses": ["transitivity"], "search": ["おちる", "おとす"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s03_pairs_textbook.1", "type": "verb_pair", "source": "Textbook", "title": "つく / つける", "summary": "turn on", "uses": ["transitivity"], "search": ["つく", "つける"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s03_pairs_textbook.2", "type": "verb_pair", "source": "Textbook", "title": "われる / わる", "summary": "break", "uses": ["transitivity"], "search": ["われる", "わる"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s03_pairs_textbook.3", "type": "verb_pair", "source": "Textbook", "title": "こわれる / こわす", "summary": "break down", "uses": ["transitivity"], "search": ["こわれる", "こわす"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s03_pairs_textbook.4", "type": "verb_pair", "source": "Textbook", "title": "なおる / なおす", "summary": "mend", "uses": ["transitivity"], "search": ["なおる", "なおす"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s03_pairs_textbook.5", "type": "verb_pair", "source": "Textbook", "title": "とまる / とめる", "summary": "stop", "uses": ["transitivity"], "search": ["とまる", "とめる"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "s03_pairs_textbook.6", "type": "verb_pair", "source": "Textbook", "title": "ならぶ / ならべる", "summary": "line up", "uses": ["transitivity"], "search": ["ならぶ", "ならべる"], "from": ["made-up"], "open": {"screen": "pairs"}},
+  {"id": "conj.masu", "type": "conjugation", "source": "Mari (verb forms)", "title": "ます form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["masu"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "masu"}},
+  {"id": "conj.te", "type": "conjugation", "source": "Mari (verb forms)", "title": "て form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["te"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "te"}},
+  {"id": "conj.ta", "type": "conjugation", "source": "Mari (verb forms)", "title": "た form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["ta"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "ta"}},
+  {"id": "conj.nai", "type": "conjugation", "source": "Mari (verb forms)", "title": "ない form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["nai"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "nai"}},
+  {"id": "conj.potential", "type": "conjugation", "source": "Mari (verb forms)", "title": "potential form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["potential"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "potential"}},
+  {"id": "conj.volitional", "type": "conjugation", "source": "Mari (verb forms)", "title": "volitional form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["volitional"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "volitional"}},
+  {"id": "conj.conditional", "type": "conjugation", "source": "Mari (verb forms)", "title": "conditional (ば) form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["conditional"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "conditional"}},
+  {"id": "conj.imperative", "type": "conjugation", "source": "Mari (verb forms)", "title": "imperative form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["imperative"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "imperative"}},
+  {"id": "conj.prohibitive", "type": "conjugation", "source": "Mari (verb forms)", "title": "negative imperative (な)", "summary": "Conjugation drill", "uses": ["forms"], "search": ["prohibitive"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "prohibitive"}},
+  {"id": "conj.passive", "type": "conjugation", "source": "Mari (verb forms)", "title": "passive form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["passive"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "passive"}},
+  {"id": "conj.causative", "type": "conjugation", "source": "Mari (verb forms)", "title": "causative form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["causative"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "causative"}},
+  {"id": "conj.causative_passive", "type": "conjugation", "source": "Mari (verb forms)", "title": "causative passive form", "summary": "Conjugation drill", "uses": ["forms"], "search": ["causative_passive"], "from": ["made-up"], "open": {"screen": "conjugation", "form": "causative_passive"}},
+  {"id": "s01.counters", "type": "reference_table", "source": "Test", "title": "Counters", "summary": "Counting things: つ, 個, 本, 枚", "uses": ["counting"], "search": ["つ general things", "個 small round things", "本 long things", "枚 flat things"], "from": ["made-up"], "open": {"screen": "reference", "table": "counters"}},
+  {"id": "s01.months", "type": "reference_table", "source": "Test", "title": "Months", "summary": "Month names and numbers of months", "uses": ["counting"], "search": ["〜月 month name", "〜か月 number of months"], "from": ["made-up"], "open": {"screen": "reference", "table": "months"}},
+  {"id": "s01.dates", "type": "reference_table", "source": "Test", "title": "Dates", "summary": "Days of the month", "uses": ["counting"], "search": ["〜日 day of the month"], "from": ["made-up"], "open": {"screen": "reference", "table": "dates"}},
+  {"id": "s01.durations", "type": "reference_table", "source": "Test", "title": "Lengths of time", "summary": "Minutes and hours", "uses": ["counting"], "search": ["〜分 minutes", "〜時間 hours"], "from": ["made-up"], "open": {"screen": "reference", "table": "durations"}},
+  {"id": "vocab.L2", "type": "vocabulary", "source": "made-up", "lesson": 2, "title": "第2課 words", "summary": "6 words", "uses": [], "search": ["cat", "dog", "it hurts", "book", "umbrella", "chair", "ねこ", "いぬ", "いたいです", "ほん", "かさ", "いす"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 2}},
+  {"id": "vocab.L3", "type": "vocabulary", "source": "made-up", "lesson": 3, "title": "第3課 words", "summary": "6 words", "uses": [], "search": ["to drink", "to open", "to go home", "water", "shoes", "key"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 3}},
+  {"id": "vocab.L4", "type": "vocabulary", "source": "made-up", "lesson": 4, "title": "第4課 words", "summary": "6 words", "uses": [], "search": ["get up", "sleep", "work", "rest", "study", "this morning"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 4}},
+  {"id": "vocab.L5", "type": "vocabulary", "source": "made-up", "lesson": 5, "title": "第5課 words", "summary": "6 words", "uses": [], "search": ["go", "come", "school", "station", "airplane", "friend"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 5}},
+  {"id": "vocab.L6", "type": "vocabulary", "source": "made-up", "lesson": 6, "title": "第6課 words", "summary": "14 words", "uses": [], "search": ["eat", "see, watch", "smoke (a cigarette)", "take (a photo)", "bread", "egg", "read", "write", "listen", "buy", "juice", "milk", "fish", "meat"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 6}},
+  {"id": "vocab.L7", "type": "vocabulary", "source": "made-up", "lesson": 7, "title": "第7課 words", "summary": "6 words", "uses": [], "search": ["cut", "send", "receive", "make (a phone call)", "scissors", "letter"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 7}},
+  {"id": "vocab.L8", "type": "vocabulary", "source": "made-up", "lesson": 8, "title": "第8課 words", "summary": "6 words", "uses": [], "search": ["pretty, clean", "quiet", "expensive, tall", "cheap", "new", "old (thing)"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 8}},
+  {"id": "vocab.L9", "type": "vocabulary", "source": "made-up", "lesson": 9, "title": "第9課 words", "summary": "6 words", "uses": [], "search": ["understand", "have", "like", "good at", "cooking", "music"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 9}},
+  {"id": "vocab.L10", "type": "vocabulary", "source": "made-up", "lesson": 10, "title": "第10課 words", "summary": "6 words", "uses": [], "search": ["be (a living thing)", "on, above", "under, below", "front", "back, behind", "box"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 10}},
+  {"id": "vocab.L11", "type": "vocabulary", "source": "made-up", "lesson": 11, "title": "第11課 words", "summary": "6 words", "uses": [], "search": ["apple", "mandarin orange", "postage stamp", "envelope", "my older brother", "my older sister"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 11}},
+  {"id": "vocab.L12", "type": "vocabulary", "source": "made-up", "lesson": 12, "title": "第12課 words", "summary": "6 words", "uses": [], "search": ["hot", "cold (weather)", "sweet", "spicy", "fast, early", "slow, late"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 12}},
+  {"id": "vocab.L13", "type": "vocabulary", "source": "made-up", "lesson": 13, "title": "第13課 words", "summary": "6 words", "uses": [], "search": ["play", "swim", "meet, pick up", "get tired", "swimming pool", "river"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 13}},
+  {"id": "vocab.L17", "type": "vocabulary", "source": "made-up", "lesson": 17, "title": "第17課 words", "summary": "6 words", "uses": [], "search": ["throat", "cough", "a cold", "medicine", "fever", "stomach"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 17}},
+  {"id": "vocab.L22", "type": "vocabulary", "source": "made-up", "lesson": 22, "title": "第22課 words", "summary": "6 words", "uses": [], "search": ["jacket", "hat, cap", "glasses", "necktie", "suit", "socks"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 22}},
+  {"id": "vocab.L25", "type": "vocabulary", "source": "made-up", "lesson": 25, "title": "第25課 words", "summary": "6 words", "uses": [], "search": ["countryside", "mountain", "sea", "sky", "star", "moon"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 25}},
+  {"id": "vocab.L26", "type": "vocabulary", "source": "made-up", "lesson": 26, "title": "第26課 words", "summary": "6 words", "uses": [], "search": ["put in", "take out", "garbage", "contact, message", "place", "volunteer"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 26}},
+  {"id": "vocab.L27", "type": "vocabulary", "source": "made-up", "lesson": 27, "title": "第27課 words", "summary": "6 words", "uses": [], "search": ["run", "can be seen", "can be heard", "garden", "island", "port"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 27}},
+  {"id": "vocab.L28", "type": "vocabulary", "source": "made-up", "lesson": 28, "title": "第28課 words", "summary": "6 words", "uses": [], "search": ["sell well", "dance", "chew", "keen", "kind, gentle", "programme"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 28}},
+  {"id": "vocab.L29", "type": "vocabulary", "source": "made-up", "lesson": 29, "title": "第29課 words", "summary": "6 words", "uses": [], "search": ["open (by itself)", "close (by itself)", "come on (a light)", "break (by itself)", "snap (by itself)", "window"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 29}},
+  {"id": "vocab.L30", "type": "vocabulary", "source": "made-up", "lesson": 30, "title": "第30課 words", "summary": "6 words", "uses": [], "search": ["stick, put up", "decorate", "line up", "put away", "calendar", "poster"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 30}},
+  {"id": "vocab.L32", "type": "vocabulary", "source": "made-up", "lesson": 32, "title": "第32課 words", "summary": "6 words", "uses": [], "search": ["exercise", "success", "failure", "cloudy", "snow", "thunder"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 32}},
+  {"id": "vocab.L33", "type": "vocabulary", "source": "made-up", "lesson": 33, "title": "第33課 words", "summary": "6 words", "uses": [], "search": ["run away", "make a fuss", "give up", "throw", "rule", "manners"], "from": ["jp_lessons.json"], "open": {"screen": "vocabulary", "lesson": 33}},
+  {"id": "file.made_up_words", "type": "source_file", "source": "made-up", "title": "made_up_words/jp_lessons.json", "summary": "145 items. Vocabulary, lesson by lesson.", "uses": [], "search": ["made_up_words", "jp_lessons.json"], "file": "made_up_words/jp_lessons.json", "role": "vocabulary, lesson by lesson", "origin": "made-up", "counts": {"items": 145}, "from": ["made_up_words"], "open": {"screen": "search", "query": "made_up_words"}}
  ],
  "grammar": [
   {
    "lesson": 26,
-   "title": "Made-up lesson",
+   "title": "Reasons and requests",
    "status": "draft",
    "points": [
     {
-     "id": "test.L26.1",
-     "pattern": "ふつうForm＋んです",
+     "id": "mari.L26.1",
+     "pattern": "ふつうForm＋んです（explanation）",
      "goal": "Explain a reason",
      "uses": ["reason"],
      "prereqs": ["conj.nai", "conj.ta"],
      "example": "ねこが すきなんです。",
      "explain": "んです after a plain form gives a reason.",
+     "form": "ふつうForm + んです",
+     "note": "With な-adjectives and nouns, だ becomes な.",
      "examples": [
       {"jp": "あたまが いたいんです。", "jp_ruby": "あたまが いたいんです。", "en": "I have a headache, you see.", "jp_speech": "頭{あたま}が 痛{いた}いんです。"},
-      {"jp": "いぬが すきなんです。", "jp_ruby": "犬{いぬ}が すきなんです。", "en": "I like dogs, you see."}
+      {"jp": "ねこが すきなんです。", "jp_ruby": "猫{ねこ}が すきなんです。", "en": "I like cats, you see.", "jp_speech": "猫{ねこ}が 好{す}きなんです。"}
      ],
      "practice": [
       {"kind": "fill", "prompt": "いぬが すき＿＿。", "prompt_ruby": "犬{いぬ}が すき＿＿。", "en": "I like dogs, you see.", "answer": "なんです", "answer_ruby": "なんです", "accepted": ["なんですよ"], "accepted_ruby": ["なんですよ"], "hint": "A な-adjective needs な", "sentence_speech": "犬{いぬ}が 好{す}きなんです。"},
-      {"kind": "choose", "prompt": "みずを ＿＿んです。", "prompt_ruby": "水{みず}を ＿＿んです。", "en": "I drink water, you see.", "answer": "のむ", "answer_ruby": "飲{の}む", "options": ["のむ", "のみます", "のんで"], "accepted": [], "accepted_ruby": [], "hint": "Plain form before んです"}
+      {"kind": "choose", "prompt": "みずを ＿＿んです。", "prompt_ruby": "水{みず}を ＿＿んです。", "en": "I drink water, you see.", "answer": "のむ", "answer_ruby": "飲{の}む", "options": ["のむ", "のみます", "のんで"], "options_ruby": ["飲{の}む", "飲{の}みます", "飲{の}んで"], "accepted": [], "accepted_ruby": [], "hint": "Plain form before んです", "why_wrong": {"のみます": "The polite ます form cannot come before んです.", "のんで": "The てForm cannot come before んです."}, "sentence_speech": "水{みず}を 飲{の}むんです。"},
+      {"kind": "choose", "prompt": "この こうえんは ＿＿んです。", "prompt_ruby": "この 公園{こうえん}は ＿＿んです。", "en": "This park is pretty, you see.", "answer": "きれいな", "answer_ruby": "きれいな", "options": ["きれいだ", "きれい", "きれいな"], "options_ruby": ["きれいだ", "きれい", "きれいな"], "accepted": [], "accepted_ruby": [], "hint": "A な-adjective changes だ to な before んです.", "why_wrong": {"きれいだ": "だ cannot come right before んです; it changes to な.", "きれい": "A な-adjective needs な before んです."}, "sentence_speech": "この 公園{こうえん}は きれいなんです。"},
+      {"kind": "choose", "prompt": "きのう えきまで ＿＿んです。", "prompt_ruby": "昨日{きのう} 駅{えき}まで ＿＿んです。", "en": "I ran to the station yesterday, you see.", "answer": "はしった", "answer_ruby": "走{はし}った", "options": ["はしりました", "はしった", "はしって"], "options_ruby": ["走{はし}りました", "走{はし}った", "走{はし}って"], "accepted": [], "accepted_ruby": [], "hint": "The past before んです is the plain たForm.", "sentence_speech": "昨日{きのう} 駅{えき}まで 走{はし}ったんです。"}
      ]
     },
     {
-     "id": "test.L26.2",
+     "id": "mari.L26.2",
      "pattern": "てForm＋ください",
      "goal": "Ask someone to do something",
      "uses": ["request"],
      "prereqs": ["conj.te"],
      "example": "まどを あけて ください。",
+     "explain": "てForm and ください make a polite request.",
+     "form": "てForm + ください",
+     "note": "Add ませんか for a softer request.",
      "examples": [
-      {"jp": "まどを あけて ください。", "jp_ruby": "窓{まど}を 開{あ}けて ください。", "en": "Please open the window."}
+      {"jp": "まどを あけて ください。", "jp_ruby": "窓{まど}を 開{あ}けて ください。", "en": "Please open the window.", "jp_speech": "窓{まど}を 開{あ}けて ください。"},
+      {"jp": "みずを のんで ください。", "jp_ruby": "水{みず}を 飲{の}んで ください。", "en": "Please drink some water.", "jp_speech": "水{みず}を 飲{の}んで ください。"}
      ],
      "practice": [
-      {"kind": "fill", "prompt": "みずを ＿＿ ください。", "en": "Please drink some water.", "answer": "のんで", "accepted": [], "accepted_ruby": []}
+      {"kind": "fill", "prompt": "てがみを ＿＿ ください。", "prompt_ruby": "手紙{てがみ}を ＿＿ ください。", "en": "Please send the letter.", "answer": "おくって", "answer_ruby": "送{おく}って", "accepted": [], "accepted_ruby": [], "hint": "The てForm of おくる", "sentence_speech": "手紙{てがみ}を 送{おく}って ください。"},
+      {"kind": "choose", "prompt": "ドアを ＿＿ ください。", "prompt_ruby": "ドアを ＿＿ ください。", "en": "Please open the door.", "answer": "あけて", "answer_ruby": "開{あ}けて", "options": ["あける", "あけて", "あけた"], "options_ruby": ["開{あ}ける", "開{あ}けて", "開{あ}けた"], "accepted": [], "accepted_ruby": [], "hint": "ください follows the てForm.", "sentence_speech": "ドアを 開{あ}けて ください。"},
+      {"kind": "choose", "prompt": "ここに ＿＿ ください。", "prompt_ruby": "ここに ＿＿ ください。", "en": "Please come here.", "answer": "きて", "answer_ruby": "来{き}て", "options": ["くる", "きた", "きて"], "options_ruby": ["来{く}る", "来{き}た", "来{き}て"], "accepted": [], "accepted_ruby": [], "hint": "The てForm of くる is きて.", "sentence_speech": "ここに 来{き}て ください。"},
+      {"kind": "fill", "prompt": "パンを ＿＿ ください。", "prompt_ruby": "パンを ＿＿ ください。", "en": "Please eat the bread.", "answer": "たべて", "answer_ruby": "食{た}べて", "accepted": [], "accepted_ruby": [], "hint": "The てForm of たべる", "sentence_speech": "パンを 食{た}べて ください。"}
+     ]
+    },
+    {
+     "id": "mari.L26.3",
+     "pattern": "ないForm＋で ください",
+     "goal": "Ask someone not to do something",
+     "uses": ["request"],
+     "prereqs": ["conj.nai"],
+     "example": "ここで たばこを すわないで ください。",
+     "explain": "ないで ください asks someone not to do something.",
+     "form": "ないForm + で ください",
+     "note": "It is polite, but still firm.",
+     "examples": [
+      {"jp": "ここで たばこを すわないで ください。", "jp_ruby": "ここで たばこを 吸{す}わないで ください。", "en": "Please do not smoke here.", "jp_speech": "ここで たばこを 吸{す}わないで ください。"},
+      {"jp": "すみませんが、この びじゅつかんの なかでは しゃしんを とらないで ください。", "jp_ruby": "すみませんが、この 美術館{びじゅつかん}の 中{なか}では 写真{しゃしん}を 撮{と}らないで ください。", "en": "Excuse me, but please do not take photos anywhere inside this art museum, as the pictures here are old.", "jp_speech": "すみませんが、この 美術館{びじゅつかん}の 中{なか}では 写真{しゃしん}を 撮{と}らないで ください。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "ここで およが＿＿ ください。", "prompt_ruby": "ここで 泳{およ}が＿＿ ください。", "en": "Please do not swim here.", "answer": "ないで", "answer_ruby": "ないで", "accepted": [], "accepted_ruby": [], "hint": "ないで, then ください", "sentence_speech": "ここで 泳{およ}がないで ください。"},
+      {"kind": "choose", "prompt": "まどを ＿＿で ください。", "prompt_ruby": "窓{まど}を ＿＿で ください。", "en": "Please do not open the window.", "answer": "あけない", "answer_ruby": "開{あ}けない", "options": ["あけない", "あけて", "あけます"], "options_ruby": ["開{あ}けない", "開{あ}けて", "開{あ}けます"], "accepted": [], "accepted_ruby": [], "hint": "The ないForm comes before で.", "sentence_speech": "窓{まど}を 開{あ}けないで ください。"},
+      {"kind": "choose", "prompt": "その パンを ＿＿で ください。", "prompt_ruby": "その パンを ＿＿で ください。", "en": "Please do not eat that bread.", "answer": "たべない", "answer_ruby": "食{た}べない", "options": ["たべない", "たべた", "たべる"], "options_ruby": ["食{た}べない", "食{た}べた", "食{た}べる"], "accepted": [], "accepted_ruby": [], "hint": "The ないForm comes before で.", "sentence_speech": "その パンを 食{た}べないで ください。"},
+      {"kind": "choose", "prompt": "よる でんわを ＿＿で ください。", "prompt_ruby": "夜{よる} 電話{でんわ}を ＿＿で ください。", "en": "Please do not phone at night.", "answer": "かけない", "answer_ruby": "かけない", "options": ["かけない", "かけて", "かける"], "options_ruby": ["かけない", "かけて", "かける"], "accepted": [], "accepted_ruby": [], "hint": "The ないForm comes before で.", "sentence_speech": "夜{よる} 電話{でんわ}を かけないで ください。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 27,
+   "title": "What you can do, see and hear",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L27.1",
+     "pattern": "〜られます（potential）",
+     "goal": "Say what you can do",
+     "uses": ["ability"],
+     "prereqs": ["conj.potential"],
+     "example": "わたしは すこし およげます。",
+     "explain": "The potential form says what someone can do.",
+     "form": "かのうForm",
+     "note": "The thing you can do takes が.",
+     "examples": [
+      {"jp": "わたしは すこし およげます。", "jp_ruby": "わたしは 少{すこ}し 泳{およ}げます。", "en": "I can swim a little.", "jp_speech": "わたしは 少{すこ}し 泳{およ}げます。"},
+      {"jp": "にほんごの ほんが よめます。", "jp_ruby": "日本語{にほんご}の 本{ほん}が 読{よ}めます。", "en": "I can read Japanese books.", "jp_speech": "日本語{にほんご}の 本{ほん}が 読{よ}めます。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "ひらがなが ＿＿ます。", "prompt_ruby": "平仮名{ひらがな}が ＿＿ます。", "en": "I can write hiragana.", "answer": "かけ", "answer_ruby": "書{か}け", "accepted": [], "accepted_ruby": [], "hint": "The potential stem of かく", "sentence_speech": "平仮名{ひらがな}が 書{か}けます。"},
+      {"kind": "choose", "prompt": "ここで しゃしんが ＿＿か。", "prompt_ruby": "ここで 写真{しゃしん}が ＿＿か。", "en": "Can I take photos here?", "answer": "とれます", "answer_ruby": "撮{と}れます", "options": ["とります", "とれます", "とって"], "options_ruby": ["撮{と}ります", "撮{と}れます", "撮{と}って"], "accepted": [], "accepted_ruby": [], "hint": "The potential of とる is とれる.", "sentence_speech": "ここで 写真{しゃしん}が 撮{と}れますか。"},
+      {"kind": "choose", "prompt": "あしたは ＿＿。", "prompt_ruby": "明日{あした}は ＿＿。", "en": "I can come tomorrow.", "answer": "こられます", "answer_ruby": "来{こ}られます", "options": ["きます", "こられます", "きて"], "options_ruby": ["来{き}ます", "来{こ}られます", "来{き}て"], "accepted": [], "accepted_ruby": [], "hint": "The potential of くる is こられる.", "sentence_speech": "明日{あした}は 来{こ}られます。"}
+     ]
+    },
+    {
+     "id": "mari.L27.2",
+     "pattern": "みえます／きこえます",
+     "goal": "Say what you can see or hear",
+     "uses": ["senses"],
+     "prereqs": [],
+     "example": "まどから やまが みえます。",
+     "explain": "みえる and きこえる say what reaches your eyes and ears.",
+     "form": "〜が みえます／きこえます",
+     "note": "The thing seen or heard takes が.",
+     "examples": [
+      {"jp": "まどから やまが みえます。", "jp_ruby": "窓{まど}から 山{やま}が 見{み}えます。", "en": "You can see the mountains from the window.", "jp_speech": "窓{まど}から 山{やま}が 見{み}えます。"},
+      {"jp": "にわから とりの こえが きこえます。", "jp_ruby": "庭{にわ}から 鳥{とり}の 声{こえ}が 聞{き}こえます。", "en": "You can hear birds from the garden.", "jp_speech": "庭{にわ}から 鳥{とり}の 声{こえ}が 聞{き}こえます。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "うみが ＿＿ます。", "prompt_ruby": "海{うみ}が ＿＿ます。", "en": "You can see the sea.", "answer": "みえ", "answer_ruby": "見{み}え", "accepted": [], "accepted_ruby": [], "hint": "The stem of みえる", "sentence_speech": "海{うみ}が 見{み}えます。"},
+      {"kind": "choose", "prompt": "おんがくが ＿＿。", "prompt_ruby": "音楽{おんがく}が ＿＿。", "en": "I can hear music.", "answer": "きこえます", "answer_ruby": "聞{き}こえます", "options": ["ききます", "きこえます", "みえます"], "options_ruby": ["聞{き}きます", "聞{き}こえます", "見{み}えます"], "accepted": [], "accepted_ruby": [], "hint": "Sound reaches you: きこえる.", "sentence_speech": "音楽{おんがく}が 聞{き}こえます。"},
+      {"kind": "choose", "prompt": "そらに ほしが ＿＿。", "prompt_ruby": "空{そら}に 星{ほし}が ＿＿。", "en": "You can see stars in the sky.", "answer": "みえます", "answer_ruby": "見{み}えます", "options": ["みます", "みえます", "きこえます"], "options_ruby": ["見{み}ます", "見{み}えます", "聞{き}こえます"], "accepted": [], "accepted_ruby": [], "hint": "A sight reaches you: みえる.", "sentence_speech": "空{そら}に 星{ほし}が 見{み}えます。"}
+     ]
+    },
+    {
+     "id": "mari.L27.3",
+     "pattern": "〜は〜が、〜は〜",
+     "goal": "Contrast two things",
+     "uses": ["contrast"],
+     "prereqs": [],
+     "example": "ねこは すきですが、いぬは すきじゃ ありません。",
+     "explain": "Two は phrases set two things against each other.",
+     "form": "A は 〜が、B は 〜",
+     "note": "The second は carries the contrast.",
+     "examples": [
+      {"jp": "ねこは すきですが、いぬは すきじゃ ありません。", "jp_ruby": "猫{ねこ}は すきですが、犬{いぬ}は すきじゃ ありません。", "en": "I like cats, but not dogs.", "jp_speech": "猫{ねこ}は 好{す}きですが、犬{いぬ}は 好{す}きじゃ ありません。"},
+      {"jp": "やまは みえますが、うみは みえません。", "jp_ruby": "山{やま}は 見{み}えますが、海{うみ}は 見{み}えません。", "en": "You can see the mountains, but not the sea.", "jp_speech": "山{やま}は 見{み}えますが、海{うみ}は 見{み}えません。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "パンは たべますが、たまご＿＿ たべません。", "prompt_ruby": "パンは 食{た}べますが、卵{たまご}＿＿ 食{た}べません。", "en": "I eat bread, but not eggs.", "answer": "は", "answer_ruby": "は", "accepted": [], "accepted_ruby": [], "hint": "The contrast takes は.", "sentence_speech": "パンは 食{た}べますが、卵{たまご}は 食{た}べません。"},
+      {"kind": "choose", "prompt": "ひらがなは かけますが、かんじ＿＿ かけません。", "prompt_ruby": "平仮名{ひらがな}は 書{か}けますが、漢字{かんじ}＿＿ 書{か}けません。", "en": "I can write hiragana, but not kanji.", "answer": "は", "answer_ruby": "は", "options": ["は", "を", "に"], "options_ruby": ["は", "を", "に"], "accepted": [], "accepted_ruby": [], "hint": "The contrast takes は.", "sentence_speech": "平仮名{ひらがな}は 書{か}けますが、漢字{かんじ}は 書{か}けません。"},
+      {"kind": "choose", "prompt": "やまは ＿＿が、うみは みえません。", "prompt_ruby": "山{やま}は ＿＿が、海{うみ}は 見{み}えません。", "en": "You can see the mountains, but not the sea.", "answer": "みえます", "answer_ruby": "見{み}えます", "options": ["みえます", "みます", "みえる"], "options_ruby": ["見{み}えます", "見{み}ます", "見{み}える"], "accepted": [], "accepted_ruby": [], "hint": "The polite form before が.", "sentence_speech": "山{やま}は 見{み}えますが、海{うみ}は 見{み}えません。"}
+     ]
+    },
+    {
+     "id": "mari.L27.4",
+     "pattern": "〜ことが できます",
+     "goal": "Say what you are able to do",
+     "uses": ["ability"],
+     "prereqs": [],
+     "example": "ピアノを ひく ことが できます。",
+     "explain": "A plain form with ことが できます says what someone can do.",
+     "form": "ふつうForm + ことが できます",
+     "note": "It means the same as the potential form, a little more formally.",
+     "examples": [
+      {"jp": "ピアノを ひく ことが できます。", "jp_ruby": "ピアノを 弾{ひ}く ことが できます。", "en": "I can play the piano.", "jp_speech": "ピアノを 弾{ひ}く ことが できます。"},
+      {"jp": "ここで およぐ ことが できます。", "jp_ruby": "ここで 泳{およ}ぐ ことが できます。", "en": "You can swim here.", "jp_speech": "ここで 泳{およ}ぐ ことが できます。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "かんじを かく ＿＿が できます。", "prompt_ruby": "漢字{かんじ}を 書{か}く ＿＿が できます。", "en": "I can write kanji.", "answer": "こと", "answer_ruby": "こと", "accepted": [], "accepted_ruby": [], "hint": "こと, then が", "sentence_speech": "漢字{かんじ}を 書{か}く ことが できます。"},
+      {"kind": "choose", "prompt": "ここで しゃしんを ＿＿ ことが できます。", "prompt_ruby": "ここで 写真{しゃしん}を ＿＿ ことが できます。", "en": "You can take photos here.", "answer": "とる", "answer_ruby": "撮{と}る", "options": ["とる", "とって", "とります"], "options_ruby": ["撮{と}る", "撮{と}って", "撮{と}ります"], "accepted": [], "accepted_ruby": [], "hint": "The plain form comes before こと.", "sentence_speech": "ここで 写真{しゃしん}を 撮{と}る ことが できます。"},
+      {"kind": "choose", "prompt": "カードで ＿＿ ことが できます。", "prompt_ruby": "カードで ＿＿ ことが できます。", "en": "You can pay by card.", "answer": "はらう", "answer_ruby": "払{はら}う", "options": ["はらう", "はらった", "はらいます"], "options_ruby": ["払{はら}う", "払{はら}った", "払{はら}います"], "accepted": [], "accepted_ruby": [], "hint": "The plain form comes before こと.", "sentence_speech": "カードで 払{はら}う ことが できます。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 28,
+   "title": "Two things at once",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L28.1",
+     "pattern": "ますForm＋ながら",
+     "goal": "Do two things at the same time",
+     "uses": ["habit"],
+     "prereqs": ["conj.masu"],
+     "example": "おんがくを ききながら はしります。",
+     "explain": "ながら after the ます stem joins two actions done at once.",
+     "form": "ますForm + ながら",
+     "note": "The main action comes last.",
+     "examples": [
+      {"jp": "おんがくを ききながら はしります。", "jp_ruby": "音楽{おんがく}を 聞{き}きながら 走{はし}ります。", "en": "I run while listening to music.", "jp_speech": "音楽{おんがく}を 聞{き}きながら 走{はし}ります。"},
+      {"jp": "パンを たべながら ほんを よみます。", "jp_ruby": "パンを 食{た}べながら 本{ほん}を 読{よ}みます。", "en": "I read a book while eating bread.", "jp_speech": "パンを 食{た}べながら 本{ほん}を 読{よ}みます。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "おんがくを きき＿＿ おどります。", "prompt_ruby": "音楽{おんがく}を 聞{き}き＿＿ 踊{おど}ります。", "en": "I dance while listening to music.", "answer": "ながら", "answer_ruby": "ながら", "accepted": [], "accepted_ruby": [], "hint": "ながら joins two actions.", "sentence_speech": "音楽{おんがく}を 聞{き}きながら 踊{おど}ります。"},
+      {"kind": "choose", "prompt": "テレビを ＿＿ながら たべます。", "prompt_ruby": "テレビを ＿＿ながら 食{た}べます。", "en": "I eat while watching TV.", "answer": "み", "answer_ruby": "見{み}", "options": ["み", "みる", "みて"], "options_ruby": ["見{み}", "見{み}る", "見{み}て"], "accepted": [], "accepted_ruby": [], "hint": "The ます stem comes before ながら.", "sentence_speech": "テレビを 見{み}ながら 食{た}べます。"},
+      {"kind": "choose", "prompt": "うたを ＿＿ながら あるきます。", "prompt_ruby": "歌{うた}を ＿＿ながら 歩{ある}きます。", "en": "I walk while singing.", "answer": "うたい", "answer_ruby": "歌{うた}い", "options": ["うたい", "うたう", "うたって"], "options_ruby": ["歌{うた}い", "歌{うた}う", "歌{うた}って"], "accepted": [], "accepted_ruby": [], "hint": "The ます stem comes before ながら.", "sentence_speech": "歌{うた}を 歌{うた}いながら 歩{ある}きます。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 29,
+   "title": "States that remain",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L29.1",
+     "pattern": "てForm＋います（state）",
+     "goal": "Describe a state that remains",
+     "uses": ["state"],
+     "prereqs": ["conj.te"],
+     "example": "まどが あいて います。",
+     "explain": "An intransitive verb in てForm with います describes a state.",
+     "form": "てForm + います",
+     "note": "The thing in the state takes が.",
+     "examples": [
+      {"jp": "まどが あいて います。", "jp_ruby": "窓{まど}が 開{あ}いて います。", "en": "The window is open.", "jp_speech": "窓{まど}が 開{あ}いて います。"},
+      {"jp": "でんきが ついて います。", "jp_ruby": "電気{でんき}が ついて います。", "en": "The light is on.", "jp_speech": "電気{でんき}が ついて います。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "ドアが しまって ＿＿。", "prompt_ruby": "ドアが 閉{し}まって ＿＿。", "en": "The door is closed.", "answer": "います", "answer_ruby": "います", "accepted": [], "accepted_ruby": [], "hint": "てForm + います", "sentence_speech": "ドアが 閉{し}まって います。"},
+      {"kind": "choose", "prompt": "コップが ＿＿ います。", "prompt_ruby": "コップが ＿＿ います。", "en": "The glass is broken.", "answer": "われて", "answer_ruby": "割{わ}れて", "options": ["われて", "わって", "われる"], "options_ruby": ["割{わ}れて", "割{わ}って", "割{わ}れる"], "accepted": [], "accepted_ruby": [], "hint": "The intransitive verb describes the state.", "sentence_speech": "コップが 割{わ}れて います。"},
+      {"kind": "choose", "prompt": "えだが ＿＿ います。", "prompt_ruby": "枝{えだ}が ＿＿ います。", "en": "The branch is snapped.", "answer": "おれて", "answer_ruby": "折{お}れて", "options": ["おれて", "おって", "おれる"], "options_ruby": ["折{お}れて", "折{お}って", "折{お}れる"], "accepted": [], "accepted_ruby": [], "hint": "The intransitive verb describes the state.", "sentence_speech": "枝{えだ}が 折{お}れて います。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 30,
+   "title": "Getting ready",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L30.1",
+     "pattern": "てForm＋あります",
+     "goal": "Say something was done and stays so",
+     "uses": ["preparation", "state"],
+     "prereqs": ["conj.te"],
+     "example": "かべに カレンダーが はって あります。",
+     "explain": "A transitive verb in てForm with あります says someone did it on purpose.",
+     "form": "てForm + あります",
+     "note": "The thing takes が.",
+     "examples": [
+      {"jp": "かべに カレンダーが はって あります。", "jp_ruby": "壁{かべ}に カレンダーが 貼{は}って あります。", "en": "A calendar is put up on the wall.", "jp_speech": "壁{かべ}に カレンダーが 貼{は}って あります。"},
+      {"jp": "テーブルに さらが ならべて あります。", "jp_ruby": "テーブルに 皿{さら}が 並{なら}べて あります。", "en": "Plates are set out on the table.", "jp_speech": "テーブルに 皿{さら}が 並{なら}べて あります。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "へやに はなが かざって ＿＿。", "prompt_ruby": "部屋{へや}に 花{はな}が 飾{かざ}って ＿＿。", "en": "Flowers are put out in the room.", "answer": "あります", "answer_ruby": "あります", "accepted": [], "accepted_ruby": [], "hint": "てForm + あります", "sentence_speech": "部屋{へや}に 花{はな}が 飾{かざ}って あります。"},
+      {"kind": "choose", "prompt": "ポスターが ＿＿ あります。", "prompt_ruby": "ポスターが ＿＿ あります。", "en": "A poster is put up.", "answer": "はって", "answer_ruby": "貼{は}って", "options": ["はって", "はった", "はります"], "options_ruby": ["貼{は}って", "貼{は}った", "貼{は}ります"], "accepted": [], "accepted_ruby": [], "hint": "The てForm comes before あります.", "sentence_speech": "ポスターが 貼{は}って あります。"},
+      {"kind": "choose", "prompt": "はこに ほんが ＿＿ あります。", "prompt_ruby": "箱{はこ}に 本{ほん}が ＿＿ あります。", "en": "Books are put away in the box.", "answer": "しまって", "answer_ruby": "しまって", "options": ["しまって", "しまう", "しまった"], "options_ruby": ["しまって", "しまう", "しまった"], "accepted": [], "accepted_ruby": [], "hint": "The てForm comes before あります.", "sentence_speech": "箱{はこ}に 本{ほん}が しまって あります。"}
+     ]
+    },
+    {
+     "id": "mari.L30.2",
+     "pattern": "てForm＋おきます",
+     "goal": "Do something ahead of time",
+     "uses": ["preparation", "plan"],
+     "prereqs": ["conj.te"],
+     "example": "パーティーの まえに のみものを かって おきます。",
+     "explain": "てForm with おきます says you do it now for later.",
+     "form": "てForm + おきます",
+     "note": "In speech it often shortens to 〜ときます.",
+     "examples": [
+      {"jp": "パーティーの まえに のみものを かって おきます。", "jp_ruby": "パーティーの 前{まえ}に 飲{の}み物{もの}を 買{か}って おきます。", "en": "Before the party I buy drinks.", "jp_speech": "パーティーの 前{まえ}に 飲{の}み物{もの}を 買{か}って おきます。"},
+      {"jp": "りょこうの まえに ホテルを よやくして おきます。", "jp_ruby": "旅行{りょこう}の 前{まえ}に ホテルを 予約{よやく}して おきます。", "en": "Before the trip I book a hotel.", "jp_speech": "旅行{りょこう}の 前{まえ}に ホテルを 予約{よやく}して おきます。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "あしたまでに ほんを よんで ＿＿。", "prompt_ruby": "明日{あした}までに 本{ほん}を 読{よ}んで ＿＿。", "en": "I will read the book by tomorrow.", "answer": "おきます", "answer_ruby": "おきます", "accepted": [], "accepted_ruby": [], "hint": "てForm + おきます", "sentence_speech": "明日{あした}までに 本{ほん}を 読{よ}んで おきます。"},
+      {"kind": "choose", "prompt": "きっぷを ＿＿ おきます。", "prompt_ruby": "切符{きっぷ}を ＿＿ おきます。", "en": "I buy the tickets ahead.", "answer": "かって", "answer_ruby": "買{か}って", "options": ["かって", "かう", "かった"], "options_ruby": ["買{か}って", "買{か}う", "買{か}った"], "accepted": [], "accepted_ruby": [], "hint": "The てForm comes before おきます.", "sentence_speech": "切符{きっぷ}を 買{か}って おきます。"},
+      {"kind": "choose", "prompt": "いすを ＿＿ おいて ください。", "prompt_ruby": "いすを ＿＿ おいて ください。", "en": "Please line up the chairs ahead.", "answer": "ならべて", "answer_ruby": "並{なら}べて", "options": ["ならべて", "ならべる", "ならべた"], "options_ruby": ["並{なら}べて", "並{なら}べる", "並{なら}べた"], "accepted": [], "accepted_ruby": [], "hint": "The てForm comes before おく.", "sentence_speech": "いすを 並{なら}べて おいて ください。"}
+     ]
+    },
+    {
+     "id": "mari.L30.3",
+     "pattern": "てForm＋しまいます",
+     "goal": "Say something is all done",
+     "uses": ["state"],
+     "prereqs": ["conj.te"],
+     "example": "ケーキを ぜんぶ たべて しまいました。",
+     "explain": "しまう after a てForm says an action is finished, often with regret.",
+     "form": "てForm + しまいます",
+     "note": "In speech it often shortens to 〜ちゃいました.",
+     "examples": [
+      {"jp": "ケーキを ぜんぶ たべて しまいました。", "jp_ruby": "ケーキを 全部{ぜんぶ} 食{た}べて しまいました。", "en": "I ate up all the cake.", "jp_speech": "ケーキを 全部{ぜんぶ} 食{た}べて しまいました。"},
+      {"jp": "かさを わすれて しまいました。", "jp_ruby": "傘{かさ}を 忘{わす}れて しまいました。", "en": "I went and forgot my umbrella.", "jp_speech": "傘{かさ}を 忘{わす}れて しまいました。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "ほんを ぜんぶ よんで ＿＿。", "prompt_ruby": "本{ほん}を 全部{ぜんぶ} 読{よ}んで ＿＿。", "en": "I read the whole book.", "answer": "しまいました", "answer_ruby": "しまいました", "accepted": [], "accepted_ruby": [], "hint": "てForm + しまう", "sentence_speech": "本{ほん}を 全部{ぜんぶ} 読{よ}んで しまいました。"},
+      {"kind": "choose", "prompt": "かぎを ＿＿ しまいました。", "prompt_ruby": "鍵{かぎ}を ＿＿ しまいました。", "en": "I went and lost the key.", "answer": "なくして", "answer_ruby": "なくして", "options": ["なくして", "なくす", "なくした"], "options_ruby": ["なくして", "なくす", "なくした"], "accepted": [], "accepted_ruby": [], "hint": "The てForm comes before しまう.", "sentence_speech": "鍵{かぎ}を なくして しまいました。"},
+      {"kind": "choose", "prompt": "コップを ＿＿ しまいました。", "prompt_ruby": "コップを ＿＿ しまいました。", "en": "I went and broke the glass.", "answer": "わって", "answer_ruby": "割{わ}って", "options": ["わって", "わる", "われて"], "options_ruby": ["割{わ}って", "割{わ}る", "割{わ}れて"], "accepted": [], "accepted_ruby": [], "hint": "The transitive てForm comes before しまう.", "sentence_speech": "コップを 割{わ}って しまいました。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 31,
+   "title": "Plans",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L31.1",
+     "pattern": "〜よう／〜おう（volitional）",
+     "goal": "Suggest doing something together",
+     "uses": ["plan"],
+     "prereqs": ["conj.volitional"],
+     "example": "いっしょに かえろう。",
+     "explain": "The volitional form is a casual let's.",
+     "form": "いこうForm",
+     "note": "The polite version is 〜ましょう.",
+     "examples": [
+      {"jp": "のもう／ねよう", "jp_ruby": "飲{の}もう／寝{ね}よう", "en": "let's drink / let's sleep", "jp_speech": "飲{の}もう／寝{ね}よう"},
+      {"jp": "いっしょに かえろう。", "jp_ruby": "一緒{いっしょ}に 帰{かえ}ろう。", "en": "Let's go home together.", "jp_speech": "一緒{いっしょ}に 帰{かえ}ろう。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "いっしょに ＿＿。", "prompt_ruby": "一緒{いっしょ}に ＿＿。", "en": "Let's eat together.", "answer": "たべよう", "answer_ruby": "食{た}べよう", "accepted": [], "accepted_ruby": [], "hint": "The volitional of たべる", "sentence_speech": "一緒{いっしょ}に 食{た}べよう。"},
+      {"kind": "choose", "prompt": "うみへ ＿＿。", "prompt_ruby": "海{うみ}へ ＿＿。", "en": "Let's go to the sea.", "answer": "いこう", "answer_ruby": "行{い}こう", "options": ["いこう", "いく", "いって"], "options_ruby": ["行{い}こう", "行{い}く", "行{い}って"], "accepted": [], "accepted_ruby": [], "hint": "The volitional ends in う.", "sentence_speech": "海{うみ}へ 行{い}こう。"},
+      {"kind": "choose", "prompt": "すこし ＿＿。", "prompt_ruby": "少{すこ}し ＿＿。", "en": "Let's rest a little.", "answer": "やすもう", "answer_ruby": "休{やす}もう", "options": ["やすもう", "やすむ", "やすんで"], "options_ruby": ["休{やす}もう", "休{やす}む", "休{やす}んで"], "accepted": [], "accepted_ruby": [], "hint": "The volitional ends in う.", "sentence_speech": "少{すこ}し 休{やす}もう。"}
+     ]
+    },
+    {
+     "id": "mari.L31.2",
+     "pattern": "ふつうForm＋つもりです",
+     "goal": "Say what you intend to do",
+     "uses": ["plan"],
+     "prereqs": [],
+     "example": "なつやすみに やまへ いく つもりです。",
+     "explain": "つもりです after a plain form says what you intend.",
+     "form": "ふつうForm + つもりです",
+     "note": "Use the ないForm for what you intend not to do.",
+     "examples": [
+      {"jp": "なつやすみに やまへ いく つもりです。", "jp_ruby": "夏休{なつやす}みに 山{やま}へ 行{い}く つもりです。", "en": "I intend to go to the mountains this summer.", "jp_speech": "夏休{なつやす}みに 山{やま}へ 行{い}く つもりです。"},
+      {"jp": "らいねん しまへ いく つもりです。", "jp_ruby": "来年{らいねん} 島{しま}へ 行{い}く つもりです。", "en": "I plan to go to the island next year.", "jp_speech": "来年{らいねん} 島{しま}へ 行{い}く つもりです。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "あした うみで およぐ ＿＿です。", "prompt_ruby": "明日{あした} 海{うみ}で 泳{およ}ぐ ＿＿です。", "en": "I intend to swim in the sea tomorrow.", "answer": "つもり", "answer_ruby": "つもり", "accepted": [], "accepted_ruby": [], "hint": "つもり, then です", "sentence_speech": "明日{あした} 海{うみ}で 泳{およ}ぐ つもりです。"},
+      {"kind": "choose", "prompt": "こんばん はやく ＿＿ つもりです。", "prompt_ruby": "今晩{こんばん} 早{はや}く ＿＿ つもりです。", "en": "I intend to sleep early tonight.", "answer": "ねる", "answer_ruby": "寝{ね}る", "options": ["ねる", "ねます", "ねて"], "options_ruby": ["寝{ね}る", "寝{ね}ます", "寝{ね}て"], "accepted": [], "accepted_ruby": [], "hint": "The plain form comes before つもり.", "sentence_speech": "今晩{こんばん} 早{はや}く 寝{ね}る つもりです。"},
+      {"kind": "choose", "prompt": "もう たばこは ＿＿ つもりです。", "prompt_ruby": "もう たばこは ＿＿ つもりです。", "en": "I intend not to smoke any more.", "answer": "すわない", "answer_ruby": "吸{す}わない", "options": ["すわない", "すわなくて", "すいません"], "options_ruby": ["吸{す}わない", "吸{す}わなくて", "吸{す}いません"], "accepted": [], "accepted_ruby": [], "hint": "The plain ないForm comes before つもり.", "sentence_speech": "もう たばこは 吸{す}わない つもりです。"}
+     ]
+    },
+    {
+     "id": "mari.L31.3",
+     "pattern": "めいし＋の よていです",
+     "goal": "Say what is scheduled",
+     "uses": ["plan"],
+     "prereqs": [],
+     "example": "かいぎは さんじからの よていです。",
+     "explain": "よていです says what is on the schedule.",
+     "form": "めいし + の よていです",
+     "note": "After a verb, use the plain form: でる よていです.",
+     "examples": [
+      {"jp": "かいぎは さんじからの よていです。", "jp_ruby": "会議{かいぎ}は 三時{さんじ}からの 予定{よてい}です。", "en": "The meeting is scheduled from three.", "jp_speech": "会議{かいぎ}は 三時{さんじ}からの 予定{よてい}です。"},
+      {"jp": "ひこうきは ろくじに つく よていです。", "jp_ruby": "飛行機{ひこうき}は 六時{ろくじ}に 着{つ}く 予定{よてい}です。", "en": "The plane is due at six.", "jp_speech": "飛行機{ひこうき}は 六時{ろくじ}に 着{つ}く 予定{よてい}です。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "しあいは あした＿＿ よていです。", "prompt_ruby": "試合{しあい}は 明日{あした}＿＿ 予定{よてい}です。", "en": "The match is scheduled for tomorrow.", "answer": "の", "answer_ruby": "の", "accepted": [], "accepted_ruby": [], "hint": "A noun takes の before よてい.", "sentence_speech": "試合{しあい}は 明日{あした}の 予定{よてい}です。"},
+      {"kind": "choose", "prompt": "バスは しちじに ＿＿ よていです。", "prompt_ruby": "バスは 七時{しちじ}に ＿＿ 予定{よてい}です。", "en": "The bus is due to leave at seven.", "answer": "でる", "answer_ruby": "出{で}る", "options": ["でる", "でます", "でて"], "options_ruby": ["出{で}る", "出{で}ます", "出{で}て"], "accepted": [], "accepted_ruby": [], "hint": "The plain form comes before よてい.", "sentence_speech": "バスは 七時{しちじ}に 出{で}る 予定{よてい}です。"},
+      {"kind": "choose", "prompt": "らいしゅうは ＿＿の よていです。", "prompt_ruby": "来週{らいしゅう}は ＿＿の 予定{よてい}です。", "en": "A business trip is planned for next week.", "answer": "しゅっちょう", "answer_ruby": "出張{しゅっちょう}", "options": ["しゅっちょう", "しゅっちょうする", "しゅっちょうだ"], "options_ruby": ["出張{しゅっちょう}", "出張{しゅっちょう}する", "出張{しゅっちょう}だ"], "accepted": [], "accepted_ruby": [], "hint": "A noun takes の before よてい.", "sentence_speech": "来週{らいしゅう}は 出張{しゅっちょう}の 予定{よてい}です。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 32,
+   "title": "Advice",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L32.1",
+     "pattern": "たForm＋ほうが いいです",
+     "goal": "Give advice",
+     "uses": ["advise"],
+     "prereqs": ["conj.ta"],
+     "example": "はやく ねた ほうが いいですよ。",
+     "explain": "たForm with ほうが いいです gives friendly advice.",
+     "form": "たForm + ほうが いいです",
+     "note": "For advice not to do something, use the ないForm.",
+     "examples": [
+      {"jp": "はやく ねた ほうが いいですよ。", "jp_ruby": "早{はや}く 寝{ね}た ほうが いいですよ。", "en": "You had better go to bed early.", "jp_speech": "早{はや}く 寝{ね}た ほうが いいですよ。"},
+      {"jp": "くすりを のんだ ほうが いいですよ。", "jp_ruby": "薬{くすり}を 飲{の}んだ ほうが いいですよ。", "en": "You had better take some medicine.", "jp_speech": "薬{くすり}を 飲{の}んだ ほうが いいですよ。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "すこし やすんだ ＿＿が いいですよ。", "prompt_ruby": "少{すこ}し 休{やす}んだ ＿＿が いいですよ。", "en": "You had better rest a little.", "answer": "ほう", "answer_ruby": "ほう", "accepted": [], "accepted_ruby": [], "hint": "ほう, then が", "sentence_speech": "少{すこ}し 休{やす}んだ ほうが いいですよ。"},
+      {"kind": "choose", "prompt": "うわぎを ＿＿ ほうが いいですよ。", "prompt_ruby": "上着{うわぎ}を ＿＿ ほうが いいですよ。", "en": "You had better wear a jacket.", "answer": "きた", "answer_ruby": "着{き}た", "options": ["きた", "きる", "きて"], "options_ruby": ["着{き}た", "着{き}る", "着{き}て"], "accepted": [], "accepted_ruby": [], "hint": "The たForm comes before ほうが.", "sentence_speech": "上着{うわぎ}を 着{き}た ほうが いいですよ。"},
+      {"kind": "choose", "prompt": "ねつが あるなら、およが＿＿ ほうが いいです。", "prompt_ruby": "熱{ねつ}が あるなら、泳{およ}が＿＿ ほうが いいです。", "en": "If you have a fever, you had better not swim.", "answer": "ない", "answer_ruby": "ない", "options": ["ない", "なかった", "なくて"], "options_ruby": ["ない", "なかった", "なくて"], "accepted": [], "accepted_ruby": [], "hint": "Advice not to: the ないForm.", "sentence_speech": "熱{ねつ}が あるなら、泳{およ}がない ほうが いいです。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 33,
+   "title": "Orders and signs",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L33.1",
+     "pattern": "〜ろ／〜え（imperative）",
+     "goal": "Give a blunt order",
+     "uses": ["command"],
+     "prereqs": ["conj.imperative"],
+     "example": "はしれ。",
+     "explain": "The imperative form is a blunt order, as a coach shouts or a sign says.",
+     "form": "めいれいForm",
+     "note": "Use it with care: it sounds rough.",
+     "examples": [
+      {"jp": "はしれ。", "jp_ruby": "走{はし}れ。", "en": "Run!", "jp_speech": "走{はし}れ。"},
+      {"jp": "はやく ねろ。", "jp_ruby": "早{はや}く 寝{ね}ろ。", "en": "Go to bed, now!", "jp_speech": "早{はや}く 寝{ね}ろ。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "もっと はやく およ＿＿。", "prompt_ruby": "もっと 速{はや}く 泳{およ}＿＿。", "en": "Swim faster!", "answer": "げ", "answer_ruby": "げ", "accepted": [], "accepted_ruby": [], "hint": "A group 1 verb ends in e.", "sentence_speech": "もっと 速{はや}く 泳{およ}げ。"},
+      {"kind": "choose", "prompt": "ボールを ＿＿。", "prompt_ruby": "ボールを ＿＿。", "en": "Throw the ball!", "answer": "なげろ", "answer_ruby": "投{な}げろ", "options": ["なげろ", "なげる", "なげて"], "options_ruby": ["投{な}げろ", "投{な}げる", "投{な}げて"], "accepted": [], "accepted_ruby": [], "hint": "A group 2 verb ends in ろ.", "sentence_speech": "ボールを 投{な}げろ。"},
+      {"kind": "choose", "prompt": "こっちへ ＿＿。", "prompt_ruby": "こっちへ ＿＿。", "en": "Come over here!", "answer": "こい", "answer_ruby": "来{こ}い", "options": ["こい", "くる", "きて"], "options_ruby": ["来{こ}い", "来{く}る", "来{き}て"], "accepted": [], "accepted_ruby": [], "hint": "The imperative of くる is こい.", "sentence_speech": "こっちへ 来{こ}い。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 34,
+   "title": "After that",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L34.1",
+     "pattern": "たForm＋あとで",
+     "goal": "Say what you do after something",
+     "uses": ["time"],
+     "prereqs": ["conj.ta"],
+     "example": "しごとが おわった あとで、はしります。",
+     "explain": "たForm with あとで puts one action after another.",
+     "form": "たForm + あとで",
+     "note": "A noun takes の: しごとの あとで.",
+     "examples": [
+      {"jp": "しごとが おわった あとで、はしります。", "jp_ruby": "仕事{しごと}が 終{お}わった あとで、走{はし}ります。", "en": "After work is over, I go for a run.", "jp_speech": "仕事{しごと}が 終{お}わった あとで、走{はし}ります。"},
+      {"jp": "ごはんを たべた あとで、くすりを のみます。", "jp_ruby": "ご飯{はん}を 食{た}べた あとで、薬{くすり}を 飲{の}みます。", "en": "I take the medicine after I eat.", "jp_speech": "ご飯{はん}を 食{た}べた あとで、薬{くすり}を 飲{の}みます。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "テレビを みた ＿＿で、ねます。", "prompt_ruby": "テレビを 見{み}た ＿＿で、寝{ね}ます。", "en": "I go to bed after watching TV.", "answer": "あと", "answer_ruby": "あと", "accepted": [], "accepted_ruby": [], "hint": "あと, then で", "sentence_speech": "テレビを 見{み}た あとで、寝{ね}ます。"},
+      {"kind": "choose", "prompt": "ほんを ＿＿ あとで、かえします。", "prompt_ruby": "本{ほん}を ＿＿ あとで、返{かえ}します。", "en": "I will return the book after I read it.", "answer": "よんだ", "answer_ruby": "読{よ}んだ", "options": ["よんだ", "よむ", "よんで"], "options_ruby": ["読{よ}んだ", "読{よ}む", "読{よ}んで"], "accepted": [], "accepted_ruby": [], "hint": "The たForm comes before あとで.", "sentence_speech": "本{ほん}を 読{よ}んだ あとで、返{かえ}します。"},
+      {"kind": "choose", "prompt": "じゅぎょう＿＿ あとで、あそびます。", "prompt_ruby": "授業{じゅぎょう}＿＿ あとで、遊{あそ}びます。", "en": "I play after the class.", "answer": "の", "answer_ruby": "の", "options": ["の", "が", "を"], "options_ruby": ["の", "が", "を"], "accepted": [], "accepted_ruby": [], "hint": "A noun takes の before あとで.", "sentence_speech": "授業{じゅぎょう}の あとで、遊{あそ}びます。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 35,
+   "title": "If",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L35.1",
+     "pattern": "〜ば（conditional）",
+     "goal": "Say what happens if",
+     "uses": ["condition"],
+     "prereqs": ["conj.conditional"],
+     "example": "あめが ふれば、いえに います。",
+     "explain": "The ば form sets a condition.",
+     "form": "ばForm",
+     "note": "An い-adjective takes ければ.",
+     "examples": [
+      {"jp": "あめが ふれば、いえに います。", "jp_ruby": "雨{あめ}が 降{ふ}れば、家{いえ}に います。", "en": "If it rains, I stay home.", "jp_speech": "雨{あめ}が 降{ふ}れば、家{いえ}に います。"},
+      {"jp": "やすければ、かいます。", "jp_ruby": "安{やす}ければ、買{か}います。", "en": "If it is cheap, I will buy it.", "jp_speech": "安{やす}ければ、買{か}います。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "はやく ＿＿ば、まに あいます。", "prompt_ruby": "早{はや}く ＿＿ば、間{ま}に 合{あ}います。", "en": "If you go early, you will make it.", "answer": "いけ", "answer_ruby": "行{い}け", "accepted": [], "accepted_ruby": [], "hint": "The ば stem of いく", "sentence_speech": "早{はや}く 行{い}けば、間{ま}に 合{あ}います。"},
+      {"kind": "choose", "prompt": "くすりを ＿＿、なおります。", "prompt_ruby": "薬{くすり}を ＿＿、治{なお}ります。", "en": "If you take the medicine, you will get better.", "answer": "のめば", "answer_ruby": "飲{の}めば", "options": ["のめば", "のんで", "のむ"], "options_ruby": ["飲{の}めば", "飲{の}んで", "飲{の}む"], "accepted": [], "accepted_ruby": [], "hint": "The ば form sets the condition.", "sentence_speech": "薬{くすり}を 飲{の}めば、治{なお}ります。"},
+      {"kind": "choose", "prompt": "ひまが ＿＿、きて ください。", "prompt_ruby": "暇{ひま}が ＿＿、来{き}て ください。", "en": "If you are free, please come.", "answer": "あれば", "answer_ruby": "あれば", "options": ["あれば", "あって", "ある"], "options_ruby": ["あれば", "あって", "ある"], "accepted": [], "accepted_ruby": [], "hint": "The ば form sets the condition.", "sentence_speech": "暇{ひま}が あれば、来{き}て ください。"}
+     ]
+    },
+    {
+     "id": "mari.L35.2",
+     "pattern": "めいし＋なら",
+     "goal": "Give advice about a topic",
+     "uses": ["advise", "condition"],
+     "prereqs": [],
+     "example": "うみなら、この しまが いいですよ。",
+     "explain": "なら takes up a topic and gives advice on it.",
+     "form": "めいし + なら",
+     "note": "The advice often ends in いいですよ.",
+     "examples": [
+      {"jp": "うみなら、この しまが いいですよ。", "jp_ruby": "海{うみ}なら、この 島{しま}が いいですよ。", "en": "For the sea, this island is good.", "jp_speech": "海{うみ}なら、この 島{しま}が いいですよ。"},
+      {"jp": "おんがくなら、この ばんぐみが いいですよ。", "jp_ruby": "音楽{おんがく}なら、この 番組{ばんぐみ}が いいですよ。", "en": "For music, this programme is good.", "jp_speech": "音楽{おんがく}なら、この 番組{ばんぐみ}が いいですよ。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "やま＿＿、あの やまが いいですよ。", "prompt_ruby": "山{やま}＿＿、あの 山{やま}が いいですよ。", "en": "For mountains, that one is good.", "answer": "なら", "answer_ruby": "なら", "accepted": [], "accepted_ruby": [], "hint": "なら takes up the topic.", "sentence_speech": "山{やま}なら、あの 山{やま}が いいですよ。"},
+      {"kind": "choose", "prompt": "りょうり＿＿、あの みせが いいです。", "prompt_ruby": "料理{りょうり}＿＿、あの 店{みせ}が いいです。", "en": "For cooking, that shop is good.", "answer": "なら", "answer_ruby": "なら", "options": ["なら", "ので", "から"], "options_ruby": ["なら", "ので", "から"], "accepted": [], "accepted_ruby": [], "hint": "なら takes up the topic.", "sentence_speech": "料理{りょうり}なら、あの 店{みせ}が いいです。"},
+      {"kind": "choose", "prompt": "パン＿＿、えきの まえの みせです。", "prompt_ruby": "パン＿＿、駅{えき}の 前{まえ}の 店{みせ}です。", "en": "For bread, it is the shop by the station.", "answer": "なら", "answer_ruby": "なら", "options": ["なら", "まで", "より"], "options_ruby": ["なら", "まで", "より"], "accepted": [], "accepted_ruby": [], "hint": "なら takes up the topic.", "sentence_speech": "パンなら、駅{えき}の 前{まえ}の 店{みせ}です。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 41,
+   "title": "Favours",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L41.1",
+     "pattern": "てForm＋いただきます",
+     "goal": "Receive a favour politely",
+     "uses": ["favor"],
+     "prereqs": ["conj.te"],
+     "example": "せんせいに ほんを かして いただきました。",
+     "explain": "いただく after a てForm thanks someone above you for a favour.",
+     "form": "てForm + いただきます",
+     "note": "With friends, use もらいます.",
+     "examples": [
+      {"jp": "せんせいに ほんを かして いただきました。", "jp_ruby": "先生{せんせい}に 本{ほん}を 貸{か}して いただきました。", "en": "My teacher kindly lent me a book.", "jp_speech": "先生{せんせい}に 本{ほん}を 貸{か}して いただきました。"},
+      {"jp": "ともだちに しゃしんを とって もらいました。", "jp_ruby": "友達{ともだち}に 写真{しゃしん}を 撮{と}って もらいました。", "en": "A friend took a photo for me.", "jp_speech": "友達{ともだち}に 写真{しゃしん}を 撮{と}って もらいました。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "せんせいに てがみを よんで ＿＿。", "prompt_ruby": "先生{せんせい}に 手紙{てがみ}を 読{よ}んで ＿＿。", "en": "My teacher kindly read the letter.", "answer": "いただきました", "answer_ruby": "いただきました", "accepted": [], "accepted_ruby": [], "hint": "The polite verb of receiving", "sentence_speech": "先生{せんせい}に 手紙{てがみ}を 読{よ}んで いただきました。"},
+      {"kind": "choose", "prompt": "せんせいに にほんごを ＿＿ いただきました。", "prompt_ruby": "先生{せんせい}に 日本語{にほんご}を ＿＿ いただきました。", "en": "My teacher kindly taught me Japanese.", "answer": "おしえて", "answer_ruby": "教{おし}えて", "options": ["おしえて", "おしえる", "おしえた"], "options_ruby": ["教{おし}えて", "教{おし}える", "教{おし}えた"], "accepted": [], "accepted_ruby": [], "hint": "The てForm comes before いただく.", "sentence_speech": "先生{せんせい}に 日本語{にほんご}を 教{おし}えて いただきました。"},
+      {"kind": "choose", "prompt": "あねに りょうりを つくって ＿＿。", "prompt_ruby": "姉{あね}に 料理{りょうり}を 作{つく}って ＿＿。", "en": "My sister cooked for me.", "answer": "もらいました", "answer_ruby": "もらいました", "options": ["もらいました", "くれました", "あげました"], "options_ruby": ["もらいました", "くれました", "あげました"], "accepted": [], "accepted_ruby": [], "hint": "The giver takes に with もらう.", "sentence_speech": "姉{あね}に 料理{りょうり}を 作{つく}って もらいました。"}
+     ]
+    }
+   ]
+  },
+  {
+   "lesson": 45,
+   "title": "In case",
+   "status": "draft",
+   "points": [
+    {
+     "id": "mari.L45.1",
+     "pattern": "〜ばあいは",
+     "goal": "Say what to do in case of something",
+     "uses": ["caution", "condition"],
+     "prereqs": [],
+     "example": "かじの ばあいは、エレベーターを つかわないで ください。",
+     "explain": "ばあいは sets out what to do if something happens.",
+     "form": "ふつうForm／めいし＋の + ばあいは",
+     "note": "It sounds formal, as on a sign.",
+     "examples": [
+      {"jp": "かじの ばあいは、エレベーターを つかわないで ください。", "jp_ruby": "火事{かじ}の 場合{ばあい}は、エレベーターを 使{つか}わないで ください。", "en": "In case of fire, do not use the lift.", "jp_speech": "火事{かじ}の 場合{ばあい}は、エレベーターを 使{つか}わないで ください。"},
+      {"jp": "おくれる ばあいは、れんらくして ください。", "jp_ruby": "遅{おく}れる 場合{ばあい}は、連絡{れんらく}して ください。", "en": "If you will be late, please let us know.", "jp_speech": "遅{おく}れる 場合{ばあい}は、連絡{れんらく}して ください。"}
+     ],
+     "practice": [
+      {"kind": "fill", "prompt": "あめの ＿＿は、しあいは ありません。", "prompt_ruby": "雨{あめ}の ＿＿は、試合{しあい}は ありません。", "en": "In case of rain, there is no match.", "answer": "ばあい", "answer_ruby": "場合{ばあい}", "accepted": [], "accepted_ruby": [], "hint": "ばあい, then は", "sentence_speech": "雨{あめ}の 場合{ばあい}は、試合{しあい}は ありません。"},
+      {"kind": "choose", "prompt": "ねつが ＿＿ ばあいは、やすんで ください。", "prompt_ruby": "熱{ねつ}が ＿＿ 場合{ばあい}は、休{やす}んで ください。", "en": "If you have a fever, please rest.", "answer": "ある", "answer_ruby": "ある", "options": ["ある", "あって", "あります"], "options_ruby": ["ある", "あって", "あります"], "accepted": [], "accepted_ruby": [], "hint": "The plain form comes before ばあい.", "sentence_speech": "熱{ねつ}が ある 場合{ばあい}は、休{やす}んで ください。"},
+      {"kind": "choose", "prompt": "かぎを ＿＿ ばあいは、でんわして ください。", "prompt_ruby": "鍵{かぎ}を ＿＿ 場合{ばあい}は、電話{でんわ}して ください。", "en": "If you lose the key, please phone.", "answer": "なくした", "answer_ruby": "なくした", "options": ["なくした", "なくして", "なくします"], "options_ruby": ["なくした", "なくして", "なくします"], "accepted": [], "accepted_ruby": [], "hint": "The plain たForm comes before ばあい.", "sentence_speech": "鍵{かぎ}を なくした 場合{ばあい}は、電話{でんわ}して ください。"}
      ]
     }
    ]
@@ -67,56 +657,220 @@
   {"id": "L03_00", "reading": "のむ", "gloss": "to drink", "lesson": 3, "verbGroup": 1}
  ],
  "particles": [
-  {
-   "id": "test.particle.1",
-   "expression": "について",
-   "meaning": "About",
-   "example": "ねこに ついて はなします。",
-   "taught_in": [26],
-   "example_en": "I talk about cats.",
-   "example_en_reviewed": false,
+  {"id": "mari.particle.1", "expression": "によって", "meaning": "By (means of) / depending on", "example": "この えは ゆうめいな ひとに よって かかれました。", "taught_in": [], "example_en": "This picture was painted by a famous person.", "example_en_reviewed": false,
+   "cloze": {"prompt": "この えは ゆうめいな ひと＿＿ かかれました。", "answer": "によって", "accepted": ["に よって"], "from": "particle_clozes.json"},
+   "sentences": [
+    {"prompt": "この えは ゆうめいな ひと＿＿ かかれました。", "answer": "によって", "accepted": ["に よって"], "from": "particle_clozes.json", "english": "This picture was painted by a famous person.", "reviewed": false},
+    {"prompt": "ひと＿＿ すきな いろが ちがいます。", "answer": "によって", "accepted": ["に よって"], "from": "particle_sentences.json", "english": "Favourite colours differ from person to person.", "reviewed": false},
+    {"prompt": "くに＿＿ ルールが ちがいます。", "answer": "によって", "accepted": ["に よって"], "from": "particle_sentences.json", "english": "The rules differ from country to country.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.2", "expression": "として", "meaning": "As", "example": "せんせいとして はたらきます。", "taught_in": [], "example_en": "I work as a teacher.", "example_en_reviewed": false,
+   "cloze": {"prompt": "せんせい＿＿ はたらきます。", "answer": "として", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "せんせい＿＿ はたらきます。", "answer": "として", "accepted": [], "from": "example", "english": "I work as a teacher.", "reviewed": false},
+    {"prompt": "ボランティア＿＿ てつだいます。", "answer": "として", "accepted": [], "from": "particle_sentences.json", "english": "I help out as a volunteer.", "reviewed": false},
+    {"prompt": "しゅみ＿＿ りょうりを します。", "answer": "として", "accepted": [], "from": "particle_sentences.json", "english": "I cook as a hobby.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.3", "expression": "にとって", "meaning": "For (someone)", "example": "わたしに とって この ほんは たいせつです。", "taught_in": [], "example_en": "For me, this book is precious.", "example_en_reviewed": false,
+   "cloze": {"prompt": "わたし＿＿ この ほんは たいせつです。", "answer": "にとって", "accepted": ["に とって"], "from": "particle_clozes.json"},
+   "sentences": [
+    {"prompt": "わたし＿＿ この ほんは たいせつです。", "answer": "にとって", "accepted": ["に とって"], "from": "particle_clozes.json", "english": "For me, this book is precious.", "reviewed": false},
+    {"prompt": "こども＿＿ この やまは たかいです。", "answer": "にとって", "accepted": ["に とって"], "from": "particle_sentences.json", "english": "For a child, this mountain is high.", "reviewed": false},
+    {"prompt": "ねこ＿＿ この へやは あついです。", "answer": "にとって", "accepted": ["に とって"], "from": "particle_sentences.json", "english": "For a cat, this room is hot.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.4", "expression": "について", "meaning": "About", "example": "ねこに ついて はなします。", "taught_in": [26], "example_en": "I talk about cats.", "example_en_reviewed": false,
    "cloze": {"prompt": "ねこ＿＿ はなします。", "answer": "について", "accepted": ["に ついて"], "from": "particle_clozes.json"},
    "sentences": [
     {"prompt": "ねこ＿＿ はなします。", "answer": "について", "accepted": ["に ついて"], "from": "particle_clozes.json", "english": "I talk about cats.", "reviewed": false},
-    {"prompt": "いぬ＿＿ かきます。", "answer": "について", "accepted": ["に ついて"], "from": "particle_sentences.json", "english": "I write about dogs.", "reviewed": false}
-   ]
-  },
-  {
-   "id": "test.particle.2",
-   "expression": "として",
-   "meaning": "As",
-   "example": "せんせいとして はたらきます。",
-   "taught_in": [],
-   "example_en": "I work as a teacher.",
-   "example_en_reviewed": false,
-   "cloze": {"prompt": "せんせい＿＿ はたらきます。", "answer": "として", "accepted": [], "from": "example"},
+    {"prompt": "いぬ＿＿ かきます。", "answer": "について", "accepted": ["に ついて"], "from": "particle_sentences.json", "english": "I write about dogs.", "reviewed": false},
+    {"prompt": "しま＿＿ しらべます。", "answer": "について", "accepted": ["に ついて"], "from": "particle_sentences.json", "english": "I look into the island.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.5", "expression": "でも", "meaning": "Even / or something", "example": "こどもでも わかります。", "taught_in": [], "example_en": "Even a child understands.", "example_en_reviewed": false,
+   "cloze": {"prompt": "こども＿＿ わかります。", "answer": "でも", "accepted": [], "from": "example"},
    "sentences": [
-    {"prompt": "せんせい＿＿ はたらきます。", "answer": "として", "accepted": [], "from": "example", "english": "I work as a teacher.", "reviewed": false}
-   ]
-  }
+    {"prompt": "こども＿＿ わかります。", "answer": "でも", "accepted": [], "from": "example", "english": "Even a child understands.", "reviewed": false},
+    {"prompt": "おちゃ＿＿ のみませんか。", "answer": "でも", "accepted": [], "from": "particle_sentences.json", "english": "Shall we have some tea or something?", "reviewed": false},
+    {"prompt": "あめ＿＿ はしります。", "answer": "でも", "accepted": [], "from": "particle_sentences.json", "english": "I run even in the rain.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.6", "expression": "しか", "meaning": "Only (with a negative)", "example": "パンしか たべません。", "taught_in": [], "example_en": "I eat only bread.", "example_en_reviewed": false,
+   "cloze": {"prompt": "パン＿＿ たべません。", "answer": "しか", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "パン＿＿ たべません。", "answer": "しか", "accepted": [], "from": "example", "english": "I eat only bread.", "reviewed": false},
+    {"prompt": "ひらがな＿＿ かけません。", "answer": "しか", "accepted": [], "from": "particle_sentences.json", "english": "I can write only hiragana.", "reviewed": false},
+    {"prompt": "ひとり＿＿ きませんでした。", "answer": "しか", "accepted": [], "from": "particle_sentences.json", "english": "Only one person came.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.7", "expression": "ながら", "meaning": "While", "example": "おんがくを ききながら はしります。", "taught_in": [28], "example_en": "I run while listening to music.", "example_en_reviewed": false,
+   "cloze": {"prompt": "おんがくを きき＿＿ はしります。", "answer": "ながら", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "おんがくを きき＿＿ はしります。", "answer": "ながら", "accepted": [], "from": "example", "english": "I run while listening to music.", "reviewed": false},
+    {"prompt": "ラジオを きき＿＿ りょうりします。", "answer": "ながら", "accepted": [], "from": "particle_sentences.json", "english": "I cook while listening to the radio.", "reviewed": false},
+    {"prompt": "あるき＿＿ はなしましょう。", "answer": "ながら", "accepted": [], "from": "particle_sentences.json", "english": "Let's talk while we walk.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.8", "expression": "ように", "meaning": "So that", "example": "わすれないように メモします。", "taught_in": [], "example_en": "I take notes so that I do not forget.", "example_en_reviewed": false,
+   "cloze": {"prompt": "わすれない＿＿ メモします。", "answer": "ように", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "わすれない＿＿ メモします。", "answer": "ように", "accepted": [], "from": "example", "english": "I take notes so that I do not forget.", "reviewed": false},
+    {"prompt": "よく みえる＿＿ まえに すわります。", "answer": "ように", "accepted": [], "from": "particle_sentences.json", "english": "I sit at the front so that I can see well.", "reviewed": false},
+    {"prompt": "かぜを ひかない＿＿ うわぎを きます。", "answer": "ように", "accepted": [], "from": "particle_sentences.json", "english": "I wear a jacket so that I do not catch a cold.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.9", "expression": "ために", "meaning": "For the purpose of", "example": "にほんへ いくために べんきょうします。", "taught_in": [42], "example_en": "I study in order to go to Japan.", "example_en_reviewed": false,
+   "cloze": {"prompt": "にほんへ いく＿＿ べんきょうします。", "answer": "ために", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "にほんへ いく＿＿ べんきょうします。", "answer": "ために", "accepted": [], "from": "example", "english": "I study in order to go to Japan.", "reviewed": false},
+    {"prompt": "けんこうの＿＿ はしります。", "answer": "ために", "accepted": [], "from": "particle_sentences.json", "english": "I run for my health.", "reviewed": false},
+    {"prompt": "いえを かう＿＿ はたらきます。", "answer": "ために", "accepted": [], "from": "particle_sentences.json", "english": "I work in order to buy a house.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.10", "expression": "のに", "meaning": "Although", "example": "べんきょうしたのに わかりません。", "taught_in": [42], "example_en": "I studied, but I do not understand.", "example_en_reviewed": false,
+   "cloze": {"prompt": "べんきょうした＿＿ わかりません。", "answer": "のに", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "べんきょうした＿＿ わかりません。", "answer": "のに", "accepted": [], "from": "example", "english": "I studied, but I do not understand.", "reviewed": false},
+    {"prompt": "くすりを のんだ＿＿ なおりません。", "answer": "のに", "accepted": [], "from": "particle_sentences.json", "english": "I took the medicine, but I am not better.", "reviewed": false},
+    {"prompt": "はやく ねた＿＿ ねむいです。", "answer": "のに", "accepted": [], "from": "particle_sentences.json", "english": "I slept early, but I am sleepy.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.11", "expression": "ので", "meaning": "Because", "example": "ねつが あるので やすみます。", "taught_in": [], "example_en": "I have a fever, so I will rest.", "example_en_reviewed": false,
+   "cloze": {"prompt": "ねつが ある＿＿ やすみます。", "answer": "ので", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "ねつが ある＿＿ やすみます。", "answer": "ので", "accepted": [], "from": "example", "english": "I have a fever, so I will rest.", "reviewed": false},
+    {"prompt": "つかれた＿＿ ねます。", "answer": "ので", "accepted": [], "from": "particle_sentences.json", "english": "I am tired, so I will sleep.", "reviewed": false},
+    {"prompt": "さむい＿＿ うわぎを きます。", "answer": "ので", "accepted": [], "from": "particle_sentences.json", "english": "It is cold, so I wear a jacket.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.12", "expression": "とおりに", "meaning": "In the way / as", "example": "せんせいの いうとおりに します。", "taught_in": [], "example_en": "I do as the teacher says.", "example_en_reviewed": false,
+   "cloze": {"prompt": "せんせいの いう＿＿ します。", "answer": "とおりに", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "せんせいの いう＿＿ します。", "answer": "とおりに", "accepted": [], "from": "example", "english": "I do as the teacher says.", "reviewed": false},
+    {"prompt": "かいて ある＿＿ つくります。", "answer": "とおりに", "accepted": [], "from": "particle_sentences.json", "english": "I make it as it is written.", "reviewed": false},
+    {"prompt": "みた＿＿ はなします。", "answer": "とおりに", "accepted": [], "from": "particle_sentences.json", "english": "I tell it just as I saw it.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.13", "expression": "けれど", "meaning": "But / although", "example": "たかいけれど かいます。", "taught_in": [], "example_en": "It is expensive, but I will buy it.", "example_en_reviewed": false,
+   "cloze": {"prompt": "たかい＿＿ かいます。", "answer": "けれど", "accepted": ["けれども", "けど"], "from": "example"},
+   "sentences": [
+    {"prompt": "たかい＿＿ かいます。", "answer": "けれど", "accepted": ["けれども", "けど"], "from": "example", "english": "It is expensive, but I will buy it.", "reviewed": false},
+    {"prompt": "さむい＿＿ およぎます。", "answer": "けれど", "accepted": ["けれども", "けど"], "from": "particle_sentences.json", "english": "It is cold, but I will swim.", "reviewed": false},
+    {"prompt": "すきだ＿＿ じょうずじゃ ありません。", "answer": "けれど", "accepted": ["けれども", "けど"], "from": "particle_sentences.json", "english": "I like it, but I am not good at it.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.14", "expression": "まま", "meaning": "As it is / left as", "example": "まどを あけたまま ねました。", "taught_in": [], "example_en": "I slept with the window left open.", "example_en_reviewed": false,
+   "cloze": {"prompt": "まどを あけた＿＿ ねました。", "answer": "まま", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "まどを あけた＿＿ ねました。", "answer": "まま", "accepted": [], "from": "example", "english": "I slept with the window left open.", "reviewed": false},
+    {"prompt": "くつを はいた＿＿ はいらないで ください。", "answer": "まま", "accepted": [], "from": "particle_sentences.json", "english": "Please do not come in with your shoes on.", "reviewed": false},
+    {"prompt": "でんきを つけた＿＿ でかけました。", "answer": "まま", "accepted": [], "from": "particle_sentences.json", "english": "I went out with the light left on.", "reviewed": false}
+   ]},
+  {"id": "mari.particle.15", "expression": "ばかり", "meaning": "Nothing but", "example": "あまい ものばかり たべます。", "taught_in": [48], "example_en": "I eat nothing but sweet things.", "example_en_reviewed": false,
+   "cloze": {"prompt": "あまい もの＿＿ たべます。", "answer": "ばかり", "accepted": [], "from": "example"},
+   "sentences": [
+    {"prompt": "あまい もの＿＿ たべます。", "answer": "ばかり", "accepted": [], "from": "example", "english": "I eat nothing but sweet things.", "reviewed": false},
+    {"prompt": "テレビ＿＿ みて います。", "answer": "ばかり", "accepted": [], "from": "particle_sentences.json", "english": "I watch nothing but TV.", "reviewed": false},
+    {"prompt": "ゲーム＿＿ して います。", "answer": "ばかり", "accepted": [], "from": "particle_sentences.json", "english": "I do nothing but play games.", "reviewed": false}
+   ]}
  ],
  "reference": [
   {
    "id": "counters",
    "title": "Counters",
-   "columns": [{"written": "つ", "kana": "ひとつ…", "gloss": "general things"}, {"written": "本", "kana": "ほん", "gloss": "long things"}],
-   "rows": ["1", "2"],
+   "columns": [{"written": "つ", "kana": "ひとつ…", "gloss": "general things"}, {"written": "個", "kana": "こ", "gloss": "small round things"}, {"written": "本", "kana": "ほん", "gloss": "long things"}, {"written": "枚", "kana": "まい", "gloss": "flat things"}],
+   "rows": ["1", "2", "3", "何"],
    "cells": [
     {"row": "1", "col": "つ", "reading": "ひとつ", "alt": [], "mark": "special"},
     {"row": "2", "col": "つ", "reading": "ふたつ", "alt": [], "mark": "special"},
+    {"row": "3", "col": "つ", "reading": "みっつ", "alt": [], "mark": "special"},
+    {"row": "何", "col": "つ", "reading": "いくつ", "alt": [], "mark": "special"},
+    {"row": "1", "col": "個", "reading": "いっこ", "alt": [], "mark": "sound_change"},
+    {"row": "2", "col": "個", "reading": "にこ", "alt": [], "mark": "regular"},
+    {"row": "3", "col": "個", "reading": "さんこ", "alt": [], "mark": "regular"},
+    {"row": "何", "col": "個", "reading": "なんこ", "alt": [], "mark": "regular"},
     {"row": "1", "col": "本", "reading": "いっぽん", "alt": [], "mark": "sound_change"},
-    {"row": "2", "col": "本", "reading": "にほん", "alt": [], "mark": "regular"}
+    {"row": "2", "col": "本", "reading": "にほん", "alt": [], "mark": "regular"},
+    {"row": "3", "col": "本", "reading": "さんぼん", "alt": [], "mark": "sound_change"},
+    {"row": "何", "col": "本", "reading": "なんぼん", "alt": [], "mark": "sound_change"},
+    {"row": "1", "col": "枚", "reading": "いちまい", "alt": [], "mark": "regular"},
+    {"row": "2", "col": "枚", "reading": "にまい", "alt": [], "mark": "regular"},
+    {"row": "3", "col": "枚", "reading": "さんまい", "alt": [], "mark": "regular"},
+    {"row": "何", "col": "枚", "reading": "なんまい", "alt": [], "mark": "regular"}
+   ]
+  },
+  {
+   "id": "months",
+   "title": "Months",
+   "columns": [{"written": "〜月", "kana": "", "gloss": "month name"}, {"written": "〜か月", "kana": "", "gloss": "number of months"}],
+   "rows": ["1", "4", "9"],
+   "cells": [
+    {"row": "1", "col": "〜月", "reading": "いちがつ", "alt": [], "mark": "regular"},
+    {"row": "4", "col": "〜月", "reading": "しがつ", "alt": [], "mark": "special"},
+    {"row": "9", "col": "〜月", "reading": "くがつ", "alt": [], "mark": "special"},
+    {"row": "1", "col": "〜か月", "reading": "いっかげつ", "alt": [], "mark": "sound_change"},
+    {"row": "4", "col": "〜か月", "reading": "よんかげつ", "alt": [], "mark": "regular"},
+    {"row": "9", "col": "〜か月", "reading": "きゅうかげつ", "alt": [], "mark": "regular"}
+   ]
+  },
+  {
+   "id": "dates",
+   "title": "Dates",
+   "columns": [{"written": "〜日", "kana": "", "gloss": "day of the month"}],
+   "rows": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "14", "17", "19", "20", "24", "27", "30", "31", "何"],
+   "cells": [
+    {"row": "1", "col": "〜日", "reading": "ついたち", "alt": [], "mark": "special"},
+    {"row": "2", "col": "〜日", "reading": "ふつか", "alt": [], "mark": "special"},
+    {"row": "3", "col": "〜日", "reading": "みっか", "alt": [], "mark": "special"},
+    {"row": "4", "col": "〜日", "reading": "よっか", "alt": [], "mark": "special"},
+    {"row": "5", "col": "〜日", "reading": "いつか", "alt": [], "mark": "special"},
+    {"row": "6", "col": "〜日", "reading": "むいか", "alt": [], "mark": "special"},
+    {"row": "7", "col": "〜日", "reading": "なのか", "alt": [], "mark": "special"},
+    {"row": "8", "col": "〜日", "reading": "ようか", "alt": [], "mark": "special"},
+    {"row": "9", "col": "〜日", "reading": "ここのか", "alt": [], "mark": "special"},
+    {"row": "10", "col": "〜日", "reading": "とおか", "alt": [], "mark": "special"},
+    {"row": "11", "col": "〜日", "reading": "じゅういちにち", "alt": [], "mark": "regular"},
+    {"row": "14", "col": "〜日", "reading": "じゅうよっか", "alt": [], "mark": "special"},
+    {"row": "17", "col": "〜日", "reading": "じゅうしちにち", "alt": [], "mark": "regular"},
+    {"row": "19", "col": "〜日", "reading": "じゅうくにち", "alt": [], "mark": "regular"},
+    {"row": "20", "col": "〜日", "reading": "はつか", "alt": [], "mark": "special"},
+    {"row": "24", "col": "〜日", "reading": "にじゅうよっか", "alt": [], "mark": "special"},
+    {"row": "27", "col": "〜日", "reading": "にじゅうしちにち", "alt": [], "mark": "regular"},
+    {"row": "30", "col": "〜日", "reading": "さんじゅうにち", "alt": [], "mark": "regular"},
+    {"row": "31", "col": "〜日", "reading": "さんじゅういちにち", "alt": [], "mark": "regular"},
+    {"row": "何", "col": "〜日", "reading": "なんにち", "alt": [], "mark": "regular"}
+   ]
+  },
+  {
+   "id": "durations",
+   "title": "Lengths of time",
+   "columns": [{"written": "〜分", "kana": "ふん", "gloss": "minutes"}, {"written": "〜時間", "kana": "じかん", "gloss": "hours"}],
+   "rows": ["1", "3", "10"],
+   "cells": [
+    {"row": "1", "col": "〜分", "reading": "いっぷん", "alt": [], "mark": "sound_change"},
+    {"row": "3", "col": "〜分", "reading": "さんぷん", "alt": [], "mark": "sound_change"},
+    {"row": "10", "col": "〜分", "reading": "じゅっぷん", "alt": ["じっぷん"], "mark": "sound_change"},
+    {"row": "1", "col": "〜時間", "reading": "いちじかん", "alt": [], "mark": "regular"},
+    {"row": "3", "col": "〜時間", "reading": "さんじかん", "alt": [], "mark": "regular"},
+    {"row": "10", "col": "〜時間", "reading": "じゅうじかん", "alt": [], "mark": "regular"}
    ]
   }
  ],
  "pairs": [
-  {"transitive": "あける", "intransitive": "あく", "transitive_group": 2, "intransitive_group": 1, "gloss": "open", "ex_transitive": "まどを あけます。", "ex_intransitive": "まどが あきます。", "source": "Test"}
+  {"transitive": "あける", "intransitive": "あく", "transitive_group": 2, "intransitive_group": 1, "gloss": "open", "ex_transitive": "まどを あけます。", "ex_intransitive": "まどが あきます。", "source": "Mari"},
+  {"transitive": "しめる", "intransitive": "しまる", "transitive_group": 2, "intransitive_group": 1, "gloss": "close", "ex_transitive": "ドアを しめます。", "ex_intransitive": "ドアが しまります。", "source": "Mari"},
+  {"transitive": "いれる", "intransitive": "はいる", "transitive_group": 2, "intransitive_group": 1, "gloss": "put in", "ex_transitive": "はこに ほんを いれます。", "ex_intransitive": "はこに ほんが はいります。", "source": "Mari"},
+  {"transitive": "だす", "intransitive": "でる", "transitive_group": 1, "intransitive_group": 2, "gloss": "take out", "ex_transitive": "ごみを だします。", "ex_intransitive": "けむりが でます。", "source": "Mari"},
+  {"transitive": "けす", "intransitive": "きえる", "transitive_group": 1, "intransitive_group": 2, "gloss": "turn off", "ex_transitive": "でんきを けします。", "ex_intransitive": "でんきが きえます。", "source": "Mari"},
+  {"transitive": "おとす", "intransitive": "おちる", "transitive_group": 1, "intransitive_group": 2, "gloss": "drop", "ex_transitive": "さいふを おとします。", "ex_intransitive": "さいふが おちます。", "source": "Mari"},
+  {"transitive": "つける", "intransitive": "つく", "transitive_group": 2, "intransitive_group": 1, "gloss": "turn on", "ex_transitive": "でんきを つける。", "ex_intransitive": "でんきが つく。", "kanji_transitive": "電気を つける。", "kanji_intransitive": "電気が つく。", "kind": "verb", "source": "Textbook"},
+  {"transitive": "わる", "intransitive": "われる", "transitive_group": 1, "intransitive_group": 2, "gloss": "break", "ex_transitive": "コップを わる。", "ex_intransitive": "コップが われる。", "kanji_transitive": "コップを 割る。", "kanji_intransitive": "コップが 割れる。", "kind": "verb", "source": "Textbook"},
+  {"transitive": "こわす", "intransitive": "こわれる", "transitive_group": 1, "intransitive_group": 2, "gloss": "break down", "ex_transitive": "とけいを こわす。", "ex_intransitive": "とけいが こわれる。", "kanji_transitive": "時計を 壊す。", "kanji_intransitive": "時計が 壊れる。", "kind": "verb", "source": "Textbook"},
+  {"transitive": "なおす", "intransitive": "なおる", "transitive_group": 1, "intransitive_group": 1, "gloss": "mend", "ex_transitive": "くつを なおす。", "ex_intransitive": "くつが なおる。", "kanji_transitive": "靴を 直す。", "kanji_intransitive": "靴が 直る。", "kind": "verb", "source": "Textbook"},
+  {"transitive": "とめる", "intransitive": "とまる", "transitive_group": 2, "intransitive_group": 1, "gloss": "stop", "ex_transitive": "くるまを とめる。", "ex_intransitive": "くるまが とまる。", "kanji_transitive": "車を 止める。", "kanji_intransitive": "車が 止まる。", "kind": "verb", "source": "Textbook"},
+  {"transitive": "ならべる", "intransitive": "ならぶ", "transitive_group": 2, "intransitive_group": 1, "gloss": "line up", "ex_transitive": "いすを ならべる。", "ex_intransitive": "ひとが ならぶ。", "kanji_transitive": "椅子を 並べる。", "kanji_intransitive": "人が 並ぶ。", "kind": "verb", "source": "Textbook"}
  ],
  "conjugation": {
   "forms": ["masu", "te", "ta", "nai", "potential", "volitional", "conditional", "imperative", "prohibitive", "passive", "causative", "causative_passive"],
   "verbs": [
+   {"dictionary": "のむ", "group": 1, "masu": "のみます", "te": "のんで", "ta": "のんだ", "nai": "のまない", "potential": "のめる", "volitional": "のもう", "conditional": "のめば", "imperative": "のめ", "prohibitive": "のむな", "passive": "のまれる", "causative": "のませる", "causative_passive": "のまされる"},
+   {"dictionary": "かく", "group": 1, "masu": "かきます", "te": "かいて", "ta": "かいた", "nai": "かかない", "potential": "かける", "volitional": "かこう", "conditional": "かけば", "imperative": "かけ", "prohibitive": "かくな", "passive": "かかれる", "causative": "かかせる", "causative_passive": "かかされる"},
+   {"dictionary": "はしる", "group": 1, "masu": "はしります", "te": "はしって", "ta": "はしった", "nai": "はしらない", "potential": "はしれる", "volitional": "はしろう", "conditional": "はしれば", "imperative": "はしれ", "prohibitive": "はしるな", "passive": "はしられる", "causative": "はしらせる", "causative_passive": "はしらされる"},
+   {"dictionary": "およぐ", "group": 1, "masu": "およぎます", "te": "およいで", "ta": "およいだ", "nai": "およがない", "potential": "およげる", "volitional": "およごう", "conditional": "およげば", "imperative": "およげ", "prohibitive": "およぐな", "passive": "およがれる", "causative": "およがせる", "causative_passive": "およがされる"},
    {"dictionary": "あける", "group": 2, "masu": "あけます", "te": "あけて", "ta": "あけた", "nai": "あけない", "potential": "あけられる", "volitional": "あけよう", "conditional": "あければ", "imperative": "あけろ", "prohibitive": "あけるな", "passive": "あけられる", "causative": "あけさせる", "causative_passive": "あけさせられる"},
-   {"dictionary": "のむ", "group": 1, "masu": "のみます", "te": "のんで", "ta": "のんだ", "nai": "のまない", "potential": "のめる", "volitional": "のもう", "conditional": "のめば", "imperative": "のめ", "prohibitive": "のむな", "passive": "のまれる", "causative": "のませる", "causative_passive": "のまされる"}
+   {"dictionary": "たべる", "group": 2, "masu": "たべます", "te": "たべて", "ta": "たべた", "nai": "たべない", "potential": "たべられる", "volitional": "たべよう", "conditional": "たべれば", "imperative": "たべろ", "prohibitive": "たべるな", "passive": "たべられる", "causative": "たべさせる", "causative_passive": "たべさせられる"},
+   {"dictionary": "みる", "group": 2, "masu": "みます", "te": "みて", "ta": "みた", "nai": "みない", "potential": "みられる", "volitional": "みよう", "conditional": "みれば", "imperative": "みろ", "prohibitive": "みるな", "passive": "みられる", "causative": "みさせる", "causative_passive": "みさせられる"},
+   {"dictionary": "する", "group": 3, "masu": "します", "te": "して", "ta": "した", "nai": "しない", "potential": "できる", "volitional": "しよう", "conditional": "すれば", "imperative": "しろ", "prohibitive": "するな", "passive": "される", "causative": "させる", "causative_passive": "させられる"},
+   {"dictionary": "くる", "group": 3, "masu": "きます", "te": "きて", "ta": "きた", "nai": "こない", "potential": "こられる", "volitional": "こよう", "conditional": "くれば", "imperative": "こい", "prohibitive": "くるな", "passive": "こられる", "causative": "こさせる", "causative_passive": "こさせられる"}
   ]
  }
 }

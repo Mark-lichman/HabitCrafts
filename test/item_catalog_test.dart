@@ -1,7 +1,8 @@
 // Tests for the item catalog (D1, D19, Task 5). Every expected count is re-measured from the
-// shipped assets on each run, never hard-coded, so a regenerated asset moves the snapshot and
-// the catalog together. What stays fixed is the shape: stable unique ids, at least one probe
-// per item, at least three sentence probes per grammar point, and prerequisites that resolve.
+// made-up test course on each run, never hard-coded, so a changed course file moves the
+// snapshot and the catalog together. What stays fixed is the shape: stable unique ids, at least
+// one probe per item, at least three sentence probes per grammar point, and prerequisites that
+// resolve.
 //
 // New cards (plan 2026-11-06, Task 6, End state 5): every kind has a scored say card that
 // shows the prompt only (PIN-12), twins the probe it asks and hears the prompt with its blank
@@ -11,7 +12,7 @@
 // the plan's D18 row, and every scored probe the catalog builds has a mode (D19). A particle
 // whose wrong-option pool runs short gets no choose card, at and under the boundary. Each item
 // names the modes it has a scored card for (plan 2026-11-06, Task 7, PIN-7), pinned per kind.
-// A particle asks each shipped sentence as its own cloze, and a replay over the real particles
+// A particle asks each course sentence as its own cloze, and a replay over the course particles
 // stays Learning on one sentence and masters on two (plan 2026-11-06, Task 9, D4).
 
 import 'dart:convert';
@@ -27,8 +28,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammarDoc = _read('assets/lessons/jp_grammar.json');
-final lessonsDoc = _read('assets/lessons/jp_lessons.json');
+final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
+final lessonsDoc = _read('test/fixtures/course/jp_lessons.json');
 
 /// The per-kind counts measured straight from the raw assets, independent of the catalog code.
 Map<ItemKind, int> measuredCounts() {
@@ -58,7 +59,7 @@ Map<ItemKind, int> measuredCounts() {
   };
 }
 
-/// The shipped `sentences` of the particle [id], straight from the raw asset.
+/// The `sentences` of the particle [id], straight from the raw course file.
 List<Map<String, dynamic>> particleSentencesOf(String id) =>
     ((grammarDoc['particles'] as List)
                 .cast<Map<String, dynamic>>()
@@ -69,7 +70,7 @@ List<Map<String, dynamic>> particleSentencesOf(String id) =>
 void main() {
   final catalog = ItemCatalog.fromDocs(grammarDoc, lessonsDoc);
 
-  test('the counts per kind match a re-measure of the shipped assets', () {
+  test('the counts per kind match a re-measure of the course files', () {
     final measured = measuredCounts();
     final built = {
       for (final k in ItemKind.values) k: catalog.ofKind(k).length,
@@ -103,22 +104,35 @@ void main() {
       ItemKind.pair: RegExp(r'^s0[23]_pairs_[a-z]+\.[\d.]+$'),
       ItemKind.tableRow: RegExp(r'^ref\.[a-z]+\..+$'),
     };
+    // A word with no picture keys by its own id (JpWord.itemId); the next test pins it.
+    final ownIds = {
+      for (final l in lessonsDoc['lessons'] as List)
+        for (final w in (l['items'] as List).cast<Map<String, dynamic>>())
+          if (w['image'] == null) w['id'] as String
+    };
     for (final item in catalog.items) {
+      if (item.kind == ItemKind.word && ownIds.contains(item.id)) continue;
       expect(scheme[item.kind]!.hasMatch(item.id), isTrue,
           reason: '${item.id} does not fit the ${item.kind} id scheme');
     }
   });
 
-  test('every word id is its image stem (D19)', () {
+  test('every word id is its image stem (D19), else its own id', () {
+    var ownId = 0;
     for (final l in lessonsDoc['lessons'] as List) {
       for (final w in (l['items'] as List).cast<Map<String, dynamic>>()) {
-        final stem = (w['image'] as String).split('/').last.split('.').first;
+        final image = w['image'] as String?;
+        if (image == null) ownId++;
+        final stem =
+            image?.split('/').last.split('.').first ?? w['id'] as String;
         final item = catalog.byId(stem);
         expect(item, isNotNull, reason: 'no item for word $stem');
         expect(item!.kind, ItemKind.word);
         expect(item.lesson, l['lesson']);
       }
     }
+    // The course holds both kinds, so each branch above is met.
+    expect(ownId, greaterThan(0));
   });
 
   test('pairs carry their catalog id, in the order the catalog lists them', () {
@@ -812,13 +826,13 @@ void main() {
     });
   });
 
-  // Sentence variety (plan 2026-11-06, Task 9, D4, PIN-4): a particle asks each of its shipped
+  // Sentence variety (plan 2026-11-06, Task 9, D4, PIN-4): a particle asks each of its course
   // sentences as its own cloze, and the rule needs clears on two of them.
   group('a particle carries one cloze per sentence (plan 2026-11-06, Task 9)',
       () {
     final particles = catalog.ofKind(ItemKind.particle).toList();
 
-    test('every shipped sentence is a scored cloze, the first one keeps its id',
+    test('every course sentence is a scored cloze, the first one keeps its id',
         () {
       expect(particles, isNotEmpty);
       for (final item in particles) {
@@ -892,7 +906,7 @@ void main() {
         ]);
 
     test(
-        'the real particles replay: the item page names the formats still short, and '
+        'the course particles replay: the item page names the formats still short, and '
         'four clears never master under the Learning rule', () {
       for (final item in particles) {
         expect(item.probes.any((p) => p.id == kParticleChooseId), isTrue,

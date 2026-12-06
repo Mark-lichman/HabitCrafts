@@ -1,5 +1,5 @@
 // Relaunch (Task 15, D9, PIN-9; plan 2026-11-30, Task 6). Every case launches on a memory store
-// and the shipped catalog at an injected instant, and states one launch case: first launch,
+// and the test course at an injected instant, and states one launch case: first launch,
 // first launch then the seed then today's daily lesson, the goals the lesson reads and a goal
 // source that fails, resume and done on the same day, the next day, one missed day, two
 // or more missed days as Welcome back with the return plan and no item reset, Welcome back
@@ -30,8 +30,9 @@ import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 const int day0 = 300;

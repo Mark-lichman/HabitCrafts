@@ -1,7 +1,7 @@
 // The 30-day simulation of the daily lesson (plan 2026-11-30, Task 6, End state 7; replaces the
 // 120-day simulation of the old plan builder, S9). A synthetic learner
 // (test/support/synthetic_learner.dart: 80% right without help, 10% hinted, 10% wrong) answers
-// the shipped catalog's items through their real probes, through `seedFromLessons`,
+// the test course's items through their real probes, through `seedFromLessons`,
 // `buildPlan`, the Learning and Mastery fold and the surprise check scheduler, with a memory
 // store and an injected clock. The runs: the default studied lessons with no goal (A), the
 // same with a break on days 10 to 13 (B), a goal of words off the sheets with one extra
@@ -30,8 +30,9 @@ import 'support/synthetic_learner.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 /// The days of run B's break: 4 days, so the return has 4 days missed.
 const Set<int> breakDays = {10, 11, 12, 13};

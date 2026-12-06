@@ -11,6 +11,6 @@ import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'course_fixture.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
-  LessonCatalog.useSourceForTest(const BundleCourseSource());
+  LessonCatalog.useSourceForTest(const FixtureCourseSource());
   await testMain();
 }

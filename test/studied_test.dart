@@ -107,9 +107,9 @@ Map<String, dynamic> _read(String path) =>
 
 /// The shipped grammar file and catalog, read from disk.
 final Map<String, dynamic> shippedGrammar =
-    _read('assets/lessons/jp_grammar.json');
+    _read('test/fixtures/course/jp_grammar.json');
 final ItemCatalog shipped = ItemCatalog.fromDocs(
-    shippedGrammar, _read('assets/lessons/jp_lessons.json'));
+    shippedGrammar, _read('test/fixtures/course/jp_lessons.json'));
 
 /// A goal source holding one open small goal over [itemIds].
 class OneGoal extends GoalSource {

@@ -32,8 +32,9 @@ const String libraryFile =
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 const int day0 = 300;
 
@@ -95,7 +96,7 @@ void main() {
   setUpAll(holdHttpRequests);
 
   // The card is the shared Tonight card (Task 25), so its Start opens the session. Each test
-  // hands it a seeded memory store and the shipped catalog, so Start shows.
+  // hands it a seeded memory store and the test course catalog, so Start shows.
   group('the signed-in Today card', () {
     testWidgets('reads DAILY LESSON and names no fixed lesson', (tester) async {
       await pumpStudyScreen(tester, Scaffold(body: await seededCard(tester)));

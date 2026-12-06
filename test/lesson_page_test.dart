@@ -1,6 +1,6 @@
 // Tests for the lesson page (plan 2026-11-02, Task 25, End state 1, End state 9).
 //
-// One page per 第N課, read from a `TopicIndex` over the shipped catalog and a memory store,
+// One page per 第N課, read from a `TopicIndex` over the test course and a memory store,
 // with an injected clock. The cases: the title and the counts over the lesson's items, each a
 // count of the items' own states (PIN-1); the grammar points with state and ticks; the words
 // with state where a sheet exists, and a plain "no word sheet" line where none does; the Say-it
@@ -55,9 +55,9 @@ import 'jp_screen_harness.dart' show holdHttpRequests;
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammar = _read('assets/lessons/jp_grammar.json');
-final catalog =
-    ItemCatalog.fromDocs(grammar, _read('assets/lessons/jp_lessons.json'));
+final grammar = _read('test/fixtures/course/jp_grammar.json');
+final catalog = ItemCatalog.fromDocs(
+    grammar, _read('test/fixtures/course/jp_lessons.json'));
 
 const int today = 300;
 
@@ -163,9 +163,9 @@ void main() {
   setUpAll(holdHttpRequests);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  // The shipped data the cases lean on: 第30課 has grammar and a word sheet, 第31課 has grammar
-  // and no word sheet, 第5課 has words and no grammar.
-  test('the shipped lessons hold the shapes the cases use', () {
+  // The test course data the cases lean on: 第30課 has grammar and a word sheet, 第31課 has
+  // grammar and no word sheet, 第5課 has words and no grammar.
+  test('the test course lessons hold the shapes the cases use', () {
     expect(grammarOf(30), isNotEmpty);
     expect(wordsOf(30), isNotEmpty);
     expect(grammarOf(31), isNotEmpty);
@@ -630,7 +630,7 @@ void main() {
           probeBuilder: fakeProbe,
         );
 
-    test('the shipped particles include ones a Mari lesson teaches', () {
+    test('the course particles include ones a Mari lesson teaches', () {
       expect(particlesTaught(), isNotEmpty);
     });
 
