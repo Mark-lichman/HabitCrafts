@@ -76,7 +76,7 @@ Future<JpStoreMemory> awayStore() async {
         item: item, scheduler: scheduler);
   }
   await store.putDay(first.record!.copyWith(position: 6, completed: true));
-  // A Shaky badge comes from a real wrong on a Mastered item; the screen only reads it.
+  // A Shaky badge here comes only from a cached old-rule state; the screen only reads it.
   await store.putMastery(
       MasteryState(itemId: shakyItem.id, status: MasteryStatus.shaky));
   return store;
