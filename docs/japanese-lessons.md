@@ -15,44 +15,57 @@ models the pipeline stage by stage. This file says how the lesson data got here.
 lesson lists, missing lessons, grammar point counts and item counts all drift when a file is
 regenerated, and a copied number in prose goes stale without failing anything.
 
-The live counts are in the **catalog**: the `catalog` list in `assets/lessons/jp_grammar.json`,
+The live counts are in the **catalog**: the `catalog` list in the course's `jp_grammar.json`,
 built by `pipeline/jp/catalog.py`. The catalog holds one `source_file` entry per data file, with
 its role, its origin (for example "Mari's N4 sheet") and counts computed from the file when the
 catalog is built. Read a file's counts in its entry there. The app does not search by file
 name: the Topics search finds ideas, and a `source_file` entry stands for no item. Every
 other entry lists the data files it came from (`from`). The cataloged files are the extraction
-bundles under `pipeline/jp/fixtures/`, each draft in `pipeline/jp/drafts/` (the `L<n>.json`
-lessons and `_points.json`), `uses.json`, `kanji_n5_n4.json`, `corrections.json`,
-`particle_clozes.json`, `particle_sentences.json` and `jp_lessons.json`.
-`jp_grammar.json` holds the catalog and has no entry of its own. `assets/lessons/img/`, the
-judge files under `pipeline/jp/review/` and the archived Tanos pages under `pipeline/jp/tanos/`
-have no entry.
+bundles under `bundles/`, each draft in `drafts/` (the `L<n>.json` lessons and `_points.json`),
+`uses.json`, `kanji_n5_n4.json`, `corrections.json`, `particle_clozes.json`,
+`particle_sentences.json` and `jp_lessons.json`.
+`jp_grammar.json` holds the catalog and has no entry of its own. The pictures in `img/`, the
+judge files under `review/` and the archived Tanos pages under `pipeline/jp/tanos/` have no
+entry.
 `pipeline/jp/tests/test_catalog_sources.py` checks every entry's counts against its file, and
 fails if this doc restates one.
+
+🚨 **Course material never enters the repo** (plan 2026-11-30-learning-mastery-build, D4). The
+pipeline's inputs sit in the course input folder that `JP_COURSE_INPUT_DIR` names: `bundles/`,
+`drafts/`, `review/`, `corrections.json`, `particle_clozes.json`, `particle_english.json`,
+`particle_sentences.json` and `uses.json`. The course the app loads sits in the course folder
+that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json` and `img/`. Only
+`kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo. A
+catalog entry names a file by the variable of its folder, for example
+`JP_COURSE_INPUT_DIR/uses.json`. CI tests the pipeline on a made-up set under
+`pipeline/jp/tests/fixtures/`. The checks of this course, its counts included, run only when
+`JP_COURSE_INPUT_DIR` names its folder (`docs/runbooks/course-material-upload.md`).
 
 ## The data files
 
 | File | Role | Origin | Produced by |
 | --- | --- | --- | --- |
-| `assets/lessons/jp_lessons.json` | vocabulary, lesson by lesson; the file states its own missing lessons | Langoal word-list PDFs | an extractor run from a scratchpad (see Regenerating), then `pipeline/jp/vocab_clean.py` |
-| `assets/lessons/jp_grammar.json` | grammar lessons, particles, number tables, verb pairs, conjugation drill, and the catalog | everything below, merged | **only** `pipeline/jp/publish.py`, never by hand |
-| `pipeline/jp/fixtures/s01_number/` | counters, months, dates and lengths of time | `number.pdf`, a picture of a table with an OCR layer | `s01_counters.py` |
-| `pipeline/jp/fixtures/s02_pairs_mari/` | transitive and intransitive verb pairs with examples | Mari's Canva table | `s02_pairs_mari.py` |
-| `pipeline/jp/fixtures/s03_pairs_textbook/` | verb pairs and sentences, printed with kanji | textbook 8課, a scanned page | `s03_pairs_textbook.py` (LM Transcribing, then review) |
-| `pipeline/jp/fixtures/s04_mari_checklist/` | grammar points and particles, by lesson | Mari's N4 sheet, Checklist and particle tabs | `s04_mari_checklist.py` |
-| `pipeline/jp/fixtures/s05_mari_verb_forms/` | worked conjugations, the gold set for `conjugate.py` | Mari's N4 sheet, Verb Forms Summary tab | `s05_mari_verb_forms.py` |
-| `pipeline/jp/drafts/L<n>.json` | a short lesson per grammar point: explanation, second example, practice | LM Drafting, checked by `publish.check_draft()` and a judge pass | an LM, then review |
-| `pipeline/jp/drafts/_points.json` | the grammar points handed to LM Drafting | Mari's N4 sheet, Checklist tab | the drafting input, kept with the drafts |
-| `pipeline/jp/uses.json` | the uses each grammar point serves ("Asking for advice") | LM Use Tagging, kept as reviewable data | an LM, then review |
+| `jp_lessons.json` | vocabulary, lesson by lesson; the file states its own missing lessons | Langoal word-list PDFs | an extractor run from a scratchpad (see Regenerating), then `pipeline/jp/vocab_clean.py` |
+| `jp_grammar.json` | grammar lessons, particles, number tables, verb pairs, conjugation drill, and the catalog | everything below, merged | **only** `pipeline/jp/publish.py`, never by hand |
+| `bundles/s01_number/` | counters, months, dates and lengths of time | `number.pdf`, a picture of a table with an OCR layer | `s01_counters.py` |
+| `bundles/s02_pairs_mari/` | transitive and intransitive verb pairs with examples | Mari's Canva table | `s02_pairs_mari.py` |
+| `bundles/s03_pairs_textbook/` | verb pairs and sentences, printed with kanji | textbook 8課, a scanned page | `s03_pairs_textbook.py` (LM Transcribing, then review) |
+| `bundles/s04_mari_checklist/` | grammar points and particles, by lesson | Mari's N4 sheet, Checklist and particle tabs | `s04_mari_checklist.py` |
+| `bundles/s05_mari_verb_forms/` | worked conjugations, the gold set for `conjugate.py` | Mari's N4 sheet, Verb Forms Summary tab | `s05_mari_verb_forms.py` |
+| `drafts/L<n>.json` | a short lesson per grammar point: explanation, second example, practice | LM Drafting, checked by `publish.check_draft()` and a judge pass | an LM, then review |
+| `drafts/_points.json` | the grammar points handed to LM Drafting | Mari's N4 sheet, Checklist tab | the drafting input, kept with the drafts |
+| `uses.json` | the uses each grammar point serves ("Asking for advice") | LM Use Tagging, kept as reviewable data | an LM, then review |
 | `pipeline/jp/kanji_n5_n4.json` | the only kanji a kanji version may use; the file records its source URLs, its archived snapshots and each level's count and its operator additions, each with its reason | the Tanos JLPT N5 and N4 kanji pages, archived byte for byte under `pipeline/jp/tanos/`, plus the operator additions it records | fetched once, then by hand: `test_kanji_list.py` checks the file against the archived pages and every twin against the file |
-| `pipeline/jp/corrections.json` | approved sources and reviewed corrections | Mark's review | by hand |
-| `pipeline/jp/particle_clozes.json` | a cloze for each particle whose example does not hold it verbatim | hand-written from Mari's particle examples | by hand; `publish.py` blanks the rest itself |
-| `pipeline/jp/particle_sentences.json` | more cloze sentences for each particle, with English, beside its lesson example; published in each particle's `sentences` with the file's `reviewed` flag | LM Drafting, checked by `publish.particle_sentences()` and a judge pass recorded in the file | an LM, then Mark's review |
-| `assets/lessons/img/` | illustrations for the speaking drill | embedded images in the Langoal sheets | the vocabulary extractor |
+| `corrections.json` | approved sources and reviewed corrections | Mark's review | by hand |
+| `particle_clozes.json` | a cloze for each particle whose example does not hold it verbatim | hand-written from Mari's particle examples | by hand; `publish.py` blanks the rest itself |
+| `particle_sentences.json` | more cloze sentences for each particle, with English, beside its lesson example; published in each particle's `sentences` with the file's `reviewed` flag | LM Drafting, checked by `publish.particle_sentences()` and a judge pass recorded in the file | an LM, then Mark's review |
+| `img/` | illustrations for the speaking drill | embedded images in the Langoal sheets | the vocabulary extractor |
 
-Each extractor writes `out/<source>/lesson_bundle.json`, which git ignores, and the fixture
-directory holds the committed copy. CI and tests read the fixtures through `JP_OUT_DIR`, because
-the source files are not in the repo.
+The `jp_lessons.json`, `jp_grammar.json` and `img/` rows sit in the course folder
+(`JP_COURSE_DIR`). The `bundles/`, `drafts/` and other input rows sit in the course input
+folder (`JP_COURSE_INPUT_DIR`). Each extractor writes `out/<source>/lesson_bundle.json`, which git
+ignores, and `pipeline/jp/refresh_fixtures.py` copies a reviewed run into `bundles/`, where
+`publish.py` and `catalog.py` read it.
 
 ## What ships in the app
 

@@ -7,23 +7,23 @@ spellings, and checks that its reading is the hiragana sentence. The drafter's c
 on a small made-up vocabulary. It holds いたい as the course's word file does: a
 headache card that reads いたいです, with no spelling, so 痛 comes from the spelling table.
 
-The last section reads the published files, assets/lessons/jp_grammar.json and
-jp_lessons.json. A drafter that passes on made-up words and writes no 痛 into the course
-fails there.
+The last section reads Mark's published course files, jp_grammar.json and jp_lessons.json
+in the course folder (common.COURSE_DIR). A drafter that passes on made-up words and
+writes no 痛 into the course fails there. The course sits outside the repo (plan
+2026-11-30, Task 28), so that section runs only when JP_COURSE_INPUT_DIR names his input
+folder and JP_COURSE_DIR his course folder, and skips otherwise (backstop 6).
 """
 
 from __future__ import annotations
 
 import copy
 import json
-import os
 import sys
 from pathlib import Path
 
 import pytest
 
 JP = Path(__file__).resolve().parents[1]
-os.environ["JP_OUT_DIR"] = str(JP / "fixtures")
 sys.path.insert(0, str(JP))
 sys.path.insert(0, str(JP.parent))
 
@@ -42,9 +42,10 @@ from publish import (  # noqa: E402
     word_sentences,
     word_speech,
 )
+from common import COURSE_DIR  # noqa: E402
 from ruby import kana_of, plain_of  # noqa: E402
 
-ASSETS = JP.parents[1] / "assets" / "lessons"
+ASSETS = COURSE_DIR
 
 # A made-up vocabulary, in the words file's shape.
 HEADACHE = {"id": "w2", "kana": "いたいです", "context": "あたまが", "gloss": "headache"}
@@ -361,6 +362,7 @@ def _published_points() -> list[dict]:
     return [p for g in _published("jp_grammar.json")["grammar"] for p in g["points"]]
 
 
+@pytest.mark.real_course
 def test_the_published_88_sentence_carries_the_itai_kanji():
     examples = [e for p in _published_points() for e in p.get("examples", [])
                 if e.get("jp") == SENTENCE]
@@ -372,6 +374,7 @@ def test_the_published_88_sentence_carries_the_itai_kanji():
         assert kana_of(e["jp_speech"]) == SENTENCE
 
 
+@pytest.mark.real_course
 def test_no_published_sentence_that_says_itai_lacks_its_kanji():
     """Every published sentence where いたい opens a phrase after が writes it 痛: the
     headache sentences of the examples and of the practice items alike."""
@@ -387,6 +390,7 @@ def test_no_published_sentence_that_says_itai_lacks_its_kanji():
     assert seen > 1, "the #88 example and at least one practice sentence"
 
 
+@pytest.mark.real_course
 def test_the_published_headache_cards_carry_their_forms():
     words = {w["id"]: w for w in lesson_words(_published("jp_lessons.json"))}
     head, stomach = words["L17_29"], words["L17_28"]
@@ -396,6 +400,7 @@ def test_the_published_headache_cards_carry_their_forms():
     assert stomach["speech"] == ["お腹{なか}が 痛{いた}いです", "痛{いた}いです"]
 
 
+@pytest.mark.real_course
 def test_every_published_word_form_reads_as_the_card_and_adds_a_kanji():
     carried = [w for w in lesson_words(_published("jp_lessons.json")) if "speech" in w]
     assert carried
@@ -410,6 +415,7 @@ def test_every_published_word_form_reads_as_the_card_and_adds_a_kanji():
             assert plain_of(form) not in w.get("kanji", []), f"{w['id']}: {form}"
 
 
+@pytest.mark.real_course
 def test_the_published_word_file_is_what_publish_writes(tmp_path):
     committed = (ASSETS / "jp_lessons.json").read_text(encoding="utf-8").replace("\r\n", "\n")
     copy_ = tmp_path / "jp_lessons.json"

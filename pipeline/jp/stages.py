@@ -38,6 +38,9 @@ STAGES: dict[str, tuple[str, ...]] = {
     # Publishing's last step: the course folder goes to the learner's account (Storage
     # files, then the Firestore manifest), never into the repo (plan 2026-11-30, Task 19).
     "course_upload.py": ("PublishingApp",),
+    # The two review/ scripts move with the judge files and drafts to the course input
+    # folder, review/ under JP_COURSE_INPUT_DIR (plan 2026-11-30, Task 28, D4), so
+    # test_opm_sync.py looks for them there once they leave the repo.
     # Applies the reviewed findings of the judge pass to the drafts.
     "review/apply_judge_fixes.py": ("Judging",),
     # Applies Mark's kanji rulings of 2026-10-26 (the strict kanji_n5_n4.json list,

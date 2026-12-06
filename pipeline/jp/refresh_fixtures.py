@@ -1,9 +1,10 @@
-"""Refresh the committed fixtures from a fresh extractor run.
+"""Refresh the reviewed bundles from a fresh extractor run.
 
-Copies each out/<source>/lesson_bundle.json into fixtures/<source>/ and reports
-which sources changed. It refuses, and copies nothing, if any source's out/ bundle
-is missing or its state is "blocked": a blocked bundle failed validation and must
-not become the fixture CI tests against.
+Copies each out/<source>/lesson_bundle.json into the course input folder's
+bundles/<source>/ (common.BUNDLE_DIR, under JP_COURSE_INPUT_DIR, outside the repo) and
+reports which sources changed. publish.py and catalog.py read the bundles there. It
+refuses, and copies nothing, if any source's out/ bundle is missing or its state is
+"blocked": a blocked bundle failed validation and must not become a publish input.
 
 Run from the repo root after re-running the extractors:
     pipeline/.venv/Scripts/python pipeline/jp/refresh_fixtures.py
@@ -15,6 +16,8 @@ import argparse
 import json
 import sys
 from pathlib import Path
+
+from common import BUNDLE_DIR
 
 JP = Path(__file__).resolve().parent
 BUNDLE = "lesson_bundle.json"
@@ -72,7 +75,8 @@ def refresh(out_dir: Path, fixtures_dir: Path, sources=SOURCES) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=JP / "out", help="extractor output tree")
-    ap.add_argument("--fixtures", type=Path, default=JP / "fixtures", help="fixture tree")
+    ap.add_argument("--fixtures", type=Path, default=BUNDLE_DIR,
+                    help="the bundle tree (default: JP_COURSE_INPUT_DIR/bundles)")
     args = ap.parse_args(argv)
     try:
         changed = refresh(args.out, args.fixtures)

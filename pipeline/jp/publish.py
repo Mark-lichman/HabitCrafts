@@ -1,12 +1,16 @@
 """Publishing: approved bundles + reviewed corrections -> the course folder's jp_grammar.json,
 then an upload to the learner's account.
-Run after s01..s05: python publish.py --upload <uid>
+Run after s01..s05 and refresh_fixtures.py: python publish.py --upload <uid>
 
 The course folder is COURSE_DIR (common.py, JP_COURSE_DIR), outside the repo: the app
 loads the course from the signed-in account, and course material never enters the repo
 (plan 2026-11-30-learning-mastery-build, Task 19, D4). With --upload, course_upload.py
 sends the folder to Storage under users/<uid>/course/ and writes the manifest last
 (docs/runbooks/course-material-upload.md). Without it, the folder is only rewritten.
+
+Every input is read from the course input folder, INPUT_DIR (common.py,
+JP_COURSE_INPUT_DIR), outside the repo too (Task 28): the reviewed bundles under
+bundles/, the drafts under drafts/, corrections.json and the three particle files.
 
 Only sources listed in corrections.json "approved_sources" are published. Each
 correction is applied by item id and field, and the publish FAILS if a correction's
@@ -59,7 +63,7 @@ import json
 import re
 from pathlib import Path
 
-from common import COURSE_DIR, OUT_DIR, is_kana
+from common import BUNDLE_DIR, COURSE_DIR, INPUT_DIR, is_kana
 from catalog import build as build_catalog
 from conjugate import conjugate, group
 from ruby import HAS_KANJI, KANJI, plain_of, ruby_errors
@@ -67,10 +71,12 @@ from ruby import HAS_KANJI, KANJI, plain_of, ruby_errors
 HERE = Path(__file__).parent
 ASSET = COURSE_DIR / "jp_grammar.json"
 LESSONS = COURSE_DIR / "jp_lessons.json"
-DRAFTS = HERE / "drafts"
-CLOZES = HERE / "particle_clozes.json"
-PARTICLE_EN = HERE / "particle_english.json"
-PARTICLE_SENTENCES = HERE / "particle_sentences.json"
+# The inputs sit in the course input folder, outside the repo (common.INPUT_DIR).
+DRAFTS = INPUT_DIR / "drafts"
+CORRECTIONS = INPUT_DIR / "corrections.json"
+CLOZES = INPUT_DIR / "particle_clozes.json"
+PARTICLE_EN = INPUT_DIR / "particle_english.json"
+PARTICLE_SENTENCES = INPUT_DIR / "particle_sentences.json"
 # The drafted sentences per particle, beside its lesson example (plan D4).
 EXTRA_SENTENCES = 2
 BLANK = "＿＿"
@@ -88,7 +94,7 @@ JP_PUNCT = re.compile(r"[。、！？「」／・＿\s0-9０-９ー〜～（）(
 
 
 def load(source: str) -> dict:
-    return json.loads((OUT_DIR / source / "lesson_bundle.json").read_text(encoding="utf-8"))
+    return json.loads((BUNDLE_DIR / source / "lesson_bundle.json").read_text(encoding="utf-8"))
 
 
 def apply_corrections(bundles: dict, review: dict) -> list[dict]:
@@ -596,7 +602,7 @@ def drill(s02: dict, s03: dict, review: dict) -> dict:
 
 
 def run(out: Path = ASSET) -> tuple[dict, list[str]]:
-    review = json.loads((HERE / "corrections.json").read_text(encoding="utf-8"))
+    review = json.loads(CORRECTIONS.read_text(encoding="utf-8"))
     bundles = {s: load(s) for s in review["approved_sources"]}
     for s, b in bundles.items():
         if b["state"] != "needs_review":

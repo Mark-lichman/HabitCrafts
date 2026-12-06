@@ -1,0 +1,24 @@
+{
+ "about": "Made-up cloze sentences, two per particle, written for the pipeline tests. They are not course material (plan 2026-11-30, D4).",
+ "reviewed": false,
+ "judge": {
+  "judge": "independent-lm",
+  "method": "A made-up judge record in the shape of the course file's.",
+  "rounds": [
+   {"round": 1, "date": "2026-12-05", "checked": 4, "findings": [
+    {"particle": "made.particle.1", "index": 1, "check": "C5", "finding": "the English names the wrong person", "applied": "the English rewritten"}
+   ]},
+   {"round": 2, "date": "2026-12-05", "checked": 4, "findings": []}
+  ]
+ },
+ "sentences": {
+  "made.particle.1": [
+   {"prompt": "いしゃ＿＿ びょういんで はたらいて います。", "answer": "として", "accepted": [], "english": "She works at the hospital as a doctor."},
+   {"prompt": "ともだち＿＿ アドバイスします。", "answer": "として", "accepted": [], "english": "I give advice as a friend."}
+  ],
+  "made.particle.2": [
+   {"prompt": "ねこ＿＿ ほんを よみました。", "answer": "について", "accepted": ["に ついて"], "english": "I read a book about cats."},
+   {"prompt": "あしたの テスト＿＿ せんせいに ききました。", "answer": "について", "accepted": ["に ついて"], "english": "I asked the teacher about tomorrow's test."}
+  ]
+ }
+}

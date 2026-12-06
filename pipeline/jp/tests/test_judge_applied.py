@@ -1,7 +1,10 @@
 """The kanji-twin judge pass: every finding in review/judge_ruby.json is applied.
 
 The judge read every `_ruby` twin in the drafts and wrote its findings to
-`pipeline/jp/review/judge_ruby.json`. Each finding names a twin by point, item, field
+`review/judge_ruby.json` in the course input folder (common.INPUT_DIR, outside the repo,
+plan 2026-11-30 Task 28). CI reads the made-up judge file and drafts in
+tests/fixtures/inputs/, and Mark's when JP_COURSE_INPUT_DIR names his folder.
+Each finding names a twin by point, item, field
 and list index, and gives the fix. A finding is closed only when it is marked `applied`
 and the draft holds its fix at that place, so a later draft edit that undoes a fix fails
 here (PIN-5, PIN-11). A finding the judge got wrong moves to `dismissed` with a `why`,
@@ -16,17 +19,22 @@ fix must be in the draft.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 JP = Path(__file__).resolve().parents[1]
-JUDGE = JP / "review" / "judge_ruby.json"
+sys.path.insert(0, str(JP))
+
+from common import INPUT_DIR  # noqa: E402
+
+JUDGE = INPUT_DIR / "review" / "judge_ruby.json"
 FIELDS = {"jp", "prompt", "answer", "accepted", "options"}
 
 
 def _judge() -> dict:
-    assert JUDGE.exists(), f"missing {JUDGE.relative_to(JP)}: run the kanji-twin judge pass"
+    assert JUDGE.exists(), f"missing {JUDGE}: run the kanji-twin judge pass"
     return json.loads(JUDGE.read_text(encoding="utf-8"))
 
 
@@ -40,7 +48,7 @@ def _dismissed() -> list[dict]:
 
 def _drafts() -> dict[str, dict]:
     points = {}
-    for f in sorted((JP / "drafts").glob("L*.json")):
+    for f in sorted((INPUT_DIR / "drafts").glob("L*.json")):
         for p in json.loads(f.read_text(encoding="utf-8"))["points"]:
             points[p["id"]] = p
     return points

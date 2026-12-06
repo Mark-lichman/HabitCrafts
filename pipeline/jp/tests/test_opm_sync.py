@@ -35,6 +35,8 @@ sys.path.insert(0, str(JP.parent))
 
 import extraction_schemas as xs  # noqa: E402
 import stages  # noqa: E402
+from common import INPUT_DIR  # noqa: E402
+from course_mode import REAL_INPUTS  # noqa: E402
 
 # Process fill color in the generator -> STAGE_IO kind (see S.lm / S.lmZ / S.det / S.human).
 FILL_KIND = {"#dae8fc": xs.LM, "#b8d4f5": xs.LM, "#f0f0f0": xs.DET, "#ffe6cc": xs.HUMAN}
@@ -155,6 +157,13 @@ def _modules_on_disk() -> set[str]:
             if not skip & set(p.relative_to(JP).parts[:-1])}
 
 
+def _input_module(module: str) -> bool:
+    """True for a registered module that moves with the course inputs: review/ holds the
+    judge files and the scripts that applied them, and it sits in the course input folder
+    (JP_COURSE_INPUT_DIR), outside the repo (plan 2026-11-30, Task 28, D4)."""
+    return module.startswith("review/")
+
+
 def test_every_pipeline_module_is_registered_or_a_helper():
     on_disk = _modules_on_disk()
     assert "publish.py" in on_disk
@@ -169,6 +178,11 @@ def test_registry_entries_exist_and_name_real_stages():
         assert names, f"{module}: registers no stage"
         for s in names:
             assert s in xs.STAGE_IO, f"{module}: {s} is not a STAGE_IO stage"
+        if _input_module(module) and module not in on_disk:
+            # In the input folder: checked there when the tests run on a real one.
+            if REAL_INPUTS:
+                assert (INPUT_DIR / module).is_file(), f"{module}: no such file in {INPUT_DIR}"
+            continue
         assert module in on_disk, f"{module}: no such file"
     for module in stages.HELPERS:
         assert module in on_disk, f"helper {module}: no such file"

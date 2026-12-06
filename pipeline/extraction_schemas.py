@@ -365,7 +365,9 @@ class CatalogEntry(BaseModel):
                              description="The data files the entry came from.")
     # A source_file entry describes one data file. Its counts are computed from the
     # file at catalog build time, so no prose restates them (plan 2026-10-24, PIN-13).
-    file: str | None = Field(default=None, description="source_file: repo path of the file.")
+    file: str | None = Field(default=None, description=(
+        "source_file: the file's path, under JP_COURSE_INPUT_DIR or JP_COURSE_DIR for "
+        "course material, else its repo path."))
     role: str | None = Field(default=None, description="source_file: what the file is for.")
     origin: str | None = Field(default=None, description="source_file: where it came from.")
     counts: dict[str, int] | None = Field(default=None, description="source_file: live counts.")
