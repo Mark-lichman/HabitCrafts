@@ -11,7 +11,7 @@
    "items": [
     {"id": "L02_00", "kana": "ねこ", "gloss": "cat", "image": "assets/lessons/img/L02_00.webp", "kanji": ["猫"]},
     {"id": "L02_01", "kana": "いたいです", "gloss": "it hurts", "image": "assets/lessons/img/L02_01.webp", "context": "あたまが"},
-    {"id": "w.nomu", "kana": "のむ", "gloss": "to drink", "kanji": ["飲む"], "verbGroup": 1, "dictionary": "のむ", "teForm": "のんで"}
+    {"id": "w.nomu", "kana": "のみます", "gloss": "to drink", "kanji": ["飲みます"], "verbGroup": 1, "dictionary": "のむ", "teForm": "のんで"}
    ]
   }
  ]

@@ -1,10 +1,13 @@
-"""The vocabulary clean-up pass (vocab_clean.py), checked against the shipped asset.
+"""The vocabulary clean-up pass (vocab_clean.py), checked against Mark's word file.
 
-assets/lessons/jp_lessons.json is the output of an extractor that is not committed, cleaned
-by pipeline/jp/vocab_clean.py. These tests read the shipped file: no reading holds a
-hyphen or a bracket, no gloss leads with the printed romaji of its own reading, every
-English first meaning survives, every word has its image-stem id, duplicate cards stay
-separate (PIN-16), and the pass is a no-op on its own output.
+The course folder's jp_lessons.json (common.COURSE_DIR) is the output of an extractor that
+is not committed, cleaned by pipeline/jp/vocab_clean.py. The tests on that file check: no
+reading holds a hyphen or a bracket, no gloss leads with the printed romaji of its own
+reading, every English first meaning survives, every word has its image-stem id,
+duplicate cards stay separate (PIN-16), and the pass is a no-op on its own output. The
+file sits outside the repo (plan 2026-11-30, Task 28), so those tests run only when
+JP_COURSE_INPUT_DIR and JP_COURSE_DIR name Mark's folders. The tests of the pass on
+made-up items always run.
 """
 
 from __future__ import annotations
@@ -19,9 +22,11 @@ sys.path.insert(0, str(JP))
 
 import pytest  # noqa: E402
 
+from common import COURSE_DIR  # noqa: E402
+from course_mode import REAL_INPUTS, SKIP_REASON  # noqa: E402
 from vocab_clean import clean, clean_item, is_own_romaji, romaji  # noqa: E402
 
-ASSET = JP.parents[1] / "assets" / "lessons" / "jp_lessons.json"
+ASSET = COURSE_DIR / "jp_lessons.json"
 HYPHEN_OR_BRACKET = re.compile(r"[-－‐\[\]［］()（）]")
 
 # Snapshot of 2026-11-02, taken from the asset before the first clean-up (at 8457ec2):
@@ -88,6 +93,9 @@ def _words() -> list[dict]:
 
 @pytest.fixture(scope="module")
 def words() -> dict[str, dict]:
+    # The snapshot ids below are Mark's words, so every test that reads them needs his file.
+    if not REAL_INPUTS:
+        pytest.skip(SKIP_REASON)
     return {w.get("id", w["image"]): w for w in _words()}
 
 
@@ -191,6 +199,7 @@ def test_fukushuu_is_no_longer_group_uncertain(words):
     assert w["verbGroup"] == 3 and not w.get("groupUncertain")
 
 
+@pytest.mark.real_course
 def test_the_pass_is_a_no_op_on_its_own_output():
     text = ASSET.read_text(encoding="utf-8").replace("\r\n", "\n")
     doc = json.loads(text)

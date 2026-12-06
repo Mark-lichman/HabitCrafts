@@ -1,0 +1,6 @@
+{
+ "about": "Made-up hand-written clozes for the pipeline tests, for each particle whose example does not hold it verbatim. They are not course material (plan 2026-11-30, D4).",
+ "clozes": {
+  "made.particle.2": {"prompt": "にほんの うた＿＿ はなしました。", "answer": "について", "accepted": ["に ついて"]}
+ }
+}
