@@ -448,12 +448,13 @@ median answer time per kind, which is how the estimates get retuned by hand.
 The **Review session** (`session_widget.dart`) walks the lesson one item per screen under a line
 such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
 with a hint and no credit, or Mastered. Clear shows the new interval, except when the item waits
-for a surprise check: then no day shows. A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite. One more try." A right second try
-earns nothing. After the second try, or when the answer was already on screen (Not yet, Missed
-it), the item returns at the end of its part, at most `kMaxReturns` times a session. At the
-target the **soft stop** offers Stop and Keep going. The session never runs past the ceiling,
-`kCeilingSeconds`: what is left stays due and the next lesson picks it up. A relaunch resumes
-where the session stopped, with its budget carried on.
+for a surprise check: then no day shows.
+A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
+One more try." A right second try earns nothing. After the second try, or when the answer was
+already on screen (Not yet, Missed it), the item returns at the end of its part, at most
+`kMaxReturns` times a session. At the target the **soft stop** offers Stop and Keep going. The
+session never runs past the ceiling, `kCeilingSeconds`: what is left stays due and the next
+lesson picks it up. A relaunch resumes where the session stopped, with its budget carried on.
 
 The end card shows the day's counts and the items mastered today, with no session dots. **One
 more** (`kOneMoreBlock` more, in `session_widget.dart`) runs only on a tap, and only while the

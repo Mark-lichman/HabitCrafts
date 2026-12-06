@@ -335,7 +335,9 @@ then surprise checks → the done card → back to the home.
    Hint, "Look at lesson N" and reveal earn nothing and are not a miss. A wrong answer gets one
    more try, then returns later in the session, at most `kMaxReturns` times.
 6. A say card that hears nothing, or hears what it cannot check, is unscored, never wrong.
-7. The done card shows the score and what the lesson moved on the goal.
+7. The end card shows the day's counts and the items mastered today. Back on the home, the done
+   card says "Done. Close the app." (`kDoneCloseApp`) and what the lesson moved on the goal
+   (`movedLine` in `tonight_card.dart`), and no check date shows.
 8. A launch after `kReturnModeDaysMissed` or more missed days opens Welcome back with New paused.
 
 **Data:** the JP event log (`jp_events`), the day plan (`jp_days`), course material on the
