@@ -10,23 +10,25 @@ service firebase.storage {
           && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
-    // Written to match live ruleset d3a07e98 (Firebase console, 2026-10-27).
-    // The repo holds no copy of d3a07e98. Before the rules deploy in the
-    // plan's Operator setup, diff this file against the console text of
-    // d3a07e98. The line that diff must confirm is the read below:
-    // a signed-in user reads every file, including cms_uploads/, gifs/,
-    // icons/ and videos/, where branch fix/account-deletion-and-read-rules
-    // let a signed-in user read only under users/. The live ruleset before
-    // d3a07e98 (not this repo's earlier file) let any signed-in user read
-    // and write everything.
-    match /{allPaths=**} {
-      allow read: if signedIn();
+    // Written to match live ruleset d3a07e98 (Firebase console, 2026-10-27),
+    // then narrowed under users/ (plan 2026-11-30-learning-mastery-build,
+    // Task 19). The repo holds no copy of d3a07e98. Before the rules deploy
+    // in the plan's Operator setup, diff this file against the console text
+    // of d3a07e98. The line that diff must confirm is the read below: a
+    // signed-in user reads the shared app files, cms_uploads/, gifs/, icons/
+    // and videos/. The live ruleset before d3a07e98 (not this repo's earlier
+    // file) let any signed-in user read and write everything.
+    match /{top}/{allPaths=**} {
+      allow read: if signedIn() && top != 'users';
       allow write: if false;
     }
-    // Only the owner writes under their own folder: profile photos and
-    // anything attached to a message.
+    // Everything under users/{uid}/ is the owner's alone: their profile
+    // photos, anything attached to a message, and their course material
+    // under users/{uid}/course/ (D4). Only the owner reads or writes it.
+    // Other members see a photo through its download URL, whose token
+    // passes without these rules.
     match /users/{userId}/{allPaths=**} {
-      allow write: if signedIn() && request.auth.uid == userId;
+      allow read, write: if signedIn() && request.auth.uid == userId;
     }
   }
 }

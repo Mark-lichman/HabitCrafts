@@ -37,7 +37,7 @@ import 'scheduler.dart';
 /// sees it). Shared by the drills and the speak drill so a lost answer reads one way.
 const String kAnswerNotSaved = 'That answer was not saved.';
 
-/// The catalog's lookup, loaded once per app run.
+/// The lookup of the catalog the signed-in account's course gives ([ItemCatalog.load]).
 Future<ItemLookup> catalogLookup() async => (await ItemCatalog.load()).byId;
 
 /// What a screen knows about one answer; [AttemptRecorder] adds the time, the due state and

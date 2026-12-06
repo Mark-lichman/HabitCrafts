@@ -1,5 +1,7 @@
-"""Vocabulary clean-up: rewrites assets/lessons/jp_lessons.json in place.
+"""Vocabulary clean-up: rewrites the course folder's jp_lessons.json in place.
 Run after any re-extraction of the word list: python vocab_clean.py
+The course folder is common.COURSE_DIR (JP_COURSE_DIR), outside the repo (plan
+2026-11-30-learning-mastery-build, Task 19, D4); publish.py uploads it to the account.
 
 The extractor that read the Langoal word-list sheets is not committed, so its defects
 are fixed here, in one pass that is a no-op on its own output (idempotent):
@@ -24,7 +26,9 @@ import sys
 import unicodedata
 from pathlib import Path
 
-ASSET = Path(__file__).resolve().parents[2] / "assets" / "lessons" / "jp_lessons.json"
+from common import COURSE_DIR
+
+ASSET = COURSE_DIR / "jp_lessons.json"
 
 HYPHENS = str.maketrans({"-": "ー", "－": "ー", "‐": "ー"})
 # One bracketed or parenthesised part of a reading, half or full width.

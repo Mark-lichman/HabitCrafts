@@ -1,5 +1,12 @@
-"""Publishing: approved bundles + reviewed corrections -> assets/lessons/jp_grammar.json.
-Run after s01..s05: python publish.py
+"""Publishing: approved bundles + reviewed corrections -> the course folder's jp_grammar.json,
+then an upload to the learner's account.
+Run after s01..s05: python publish.py --upload <uid>
+
+The course folder is COURSE_DIR (common.py, JP_COURSE_DIR), outside the repo: the app
+loads the course from the signed-in account, and course material never enters the repo
+(plan 2026-11-30-learning-mastery-build, Task 19, D4). With --upload, course_upload.py
+sends the folder to Storage under users/<uid>/course/ and writes the manifest last
+(docs/runbooks/course-material-upload.md). Without it, the folder is only rewritten.
 
 Only sources listed in corrections.json "approved_sources" are published. Each
 correction is applied by item id and field, and the publish FAILS if a correction's
@@ -52,14 +59,14 @@ import json
 import re
 from pathlib import Path
 
-from common import OUT_DIR, is_kana
+from common import COURSE_DIR, OUT_DIR, is_kana
 from catalog import build as build_catalog
 from conjugate import conjugate, group
 from ruby import HAS_KANJI, KANJI, plain_of, ruby_errors
 
 HERE = Path(__file__).parent
-ASSET = HERE.parents[1] / "assets" / "lessons" / "jp_grammar.json"
-LESSONS = ASSET.parent / "jp_lessons.json"
+ASSET = COURSE_DIR / "jp_grammar.json"
+LESSONS = COURSE_DIR / "jp_lessons.json"
 DRAFTS = HERE / "drafts"
 CLOZES = HERE / "particle_clozes.json"
 PARTICLE_EN = HERE / "particle_english.json"
@@ -654,7 +661,22 @@ def run(out: Path = ASSET) -> tuple[dict, list[str]]:
     return doc, skipped
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--upload", metavar="UID",
+                    help="upload the course folder to this account after publishing")
+    ap.add_argument("--bucket", help="the Storage bucket (default: JP_COURSE_BUCKET)")
+    args = ap.parse_args(argv)
     # The word file first: the grammar file's catalog reads it.
     publish_word_speech()
     run()
+    if args.upload:
+        from course_upload import FirebaseCourseClient, upload
+        upload(COURSE_DIR, args.upload, FirebaseCourseClient(args.bucket))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,13 @@
+[
+  {
+    "origin": [
+      "https://tiny-habits-jf61nl.web.app",
+      "https://tiny-habits-jf61nl.firebaseapp.com",
+      "https://habitcraftapp.com",
+      "https://www.habitcraftapp.com",
+      "http://localhost:5000"
+    ],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  }
+]

@@ -3,63 +3,101 @@
 // The one loader for the two Japanese lesson files (plan
 // 2026-11-28-habitcrafts-standards-hardening, Task 2). `jp_lessons.json` holds the words
 // and `jp_grammar.json` holds grammar, particles, verb pairs, reference tables and
-// conjugations. Both are written by pipeline/jp/publish.py, never by hand. Each file is
-// read and parsed once per app run, into typed classes that cover every field today's
-// parsers read: the lesson, library and practice screens and the item catalog for the
-// words, and the study kit and item catalog for the grammar.
+// conjugations. Both are written by pipeline/jp/publish.py, never by hand, and uploaded to
+// the learner's account: the course is per account and never in the repo (plan
+// 2026-11-30-learning-mastery-build, Task 19, D4). The files come from a [CourseSource],
+// the signed-in account's course cached on the device (course_source.dart). Each file is
+// read and parsed once per app run and account, into typed classes that cover every field
+// today's parsers read: the lesson, library and practice screens and the item catalog for
+// the words, and the study kit and item catalog for the grammar.
 //
 // A required field that is absent or has the wrong type throws a FormatException that
 // names it, so a pipeline change fails loudly instead of rendering a blank lesson. An
 // optional field reads as null, an empty string or an empty list, as the parsers did
-// before. Firestore and SQLite data stay maps: this file covers the shipped assets only.
+// before. Firestore and SQLite data stay maps: this file covers the course files only.
 
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:flutter/services.dart' show AssetBundle, rootBundle;
+import 'package:flutter/painting.dart' show ImageProvider;
+
+import 'course_source.dart';
+import 'course_source_firebase.dart';
 
 typedef _Json = Map<String, Object?>;
 
-/// Loads each lesson file once per app run and hands every caller the same parsed copy.
+/// Loads each lesson file once per app run and account, and hands every caller the same
+/// parsed copy.
 class LessonCatalog {
   LessonCatalog._();
 
   static Future<JpLessonsDoc>? _lessons;
   static Future<JpGrammarDoc>? _grammar;
+  static CourseSource? _source;
+
+  /// The owner the parsed files belong to ([CourseSource.owner]).
+  static Object? _loadedFor;
+
+  /// Where the course files come from: the signed-in account's course unless a test set
+  /// its own ([useSourceForTest]).
+  static CourseSource get source => _source ??= firebaseCourseSource();
 
   /// The words file. A failed load is dropped from the cache, so the next call retries.
-  static Future<JpLessonsDoc> lessons({AssetBundle? bundle}) =>
-      _lessons ??= _loadLessons(bundle ?? rootBundle);
+  static Future<JpLessonsDoc> lessons() {
+    _forgetOtherOwner();
+    return _lessons ??= _loadLessons(source);
+  }
 
   /// The grammar file. A failed load is dropped from the cache, so the next call retries.
-  static Future<JpGrammarDoc> grammar({AssetBundle? bundle}) =>
-      _grammar ??= _loadGrammar(bundle ?? rootBundle);
+  static Future<JpGrammarDoc> grammar() {
+    _forgetOtherOwner();
+    return _grammar ??= _loadGrammar(source);
+  }
 
-  static Future<JpLessonsDoc> _loadLessons(AssetBundle bundle) async {
+  /// Drops the parsed files when the account changed since they loaded.
+  static void _forgetOtherOwner() {
+    final owner = source.owner;
+    if (owner != _loadedFor) {
+      _lessons = null;
+      _grammar = null;
+      _loadedFor = owner;
+    }
+  }
+
+  static Future<JpLessonsDoc> _loadLessons(CourseSource from) async {
     try {
-      final raw = await bundle.loadString('assets/lessons/jp_lessons.json');
-      return JpLessonsDoc.fromJson(_decode(raw, 'jp_lessons.json'));
+      final raw = await from.readFile(kCourseLessonsFile);
+      return JpLessonsDoc.fromJson(_decode(raw, kCourseLessonsFile));
     } catch (_) {
       _lessons = null;
       rethrow;
     }
   }
 
-  static Future<JpGrammarDoc> _loadGrammar(AssetBundle bundle) async {
+  static Future<JpGrammarDoc> _loadGrammar(CourseSource from) async {
     try {
-      final raw = await bundle.loadString('assets/lessons/jp_grammar.json');
-      return JpGrammarDoc.fromJson(_decode(raw, 'jp_grammar.json'));
+      final raw = await from.readFile(kCourseGrammarFile);
+      return JpGrammarDoc.fromJson(_decode(raw, kCourseGrammarFile));
     } catch (_) {
       _grammar = null;
       rethrow;
     }
   }
 
-  /// Forgets both parsed files, so a test starts from a cold cache.
+  /// Forgets both parsed files, so a test starts from a cold cache. The source stays.
   @visibleForTesting
   static void resetForTest() {
     _lessons = null;
     _grammar = null;
+  }
+
+  /// Reads the course from [source] from now on, from a cold cache. Null goes back to the
+  /// signed-in account's course.
+  @visibleForTesting
+  static void useSourceForTest(CourseSource? source) {
+    _source = source;
+    _loadedFor = null;
+    resetForTest();
   }
 
   static _Json _decode(String raw, String file) {
@@ -70,6 +108,16 @@ class LessonCatalog {
     return doc;
   }
 }
+
+/// A course picture by its path in the words file (`image`, such as
+/// `assets/lessons/img/L30_02.webp`) or by its file name (`L30_02.webp`). Only the file
+/// name counts: the picture comes from the course source's cache, never from the app bundle.
+ImageProvider coursePicture(String path) =>
+    LessonCatalog.source.picture(path.split('/').last);
+
+/// The picture file of a word: a word's item id is its picture stem (D19), so `L30_02`
+/// shows `L30_02.webp`.
+String wordPicture(String wordId) => '$wordId.webp';
 
 // ---------------------------------------------------------------------------
 // jp_lessons.json
@@ -191,7 +239,8 @@ class JpWord {
   /// The English meaning.
   final String gloss;
 
-  /// The picture's asset path, or null for a word with no picture.
+  /// The picture's path as the words file writes it, or null for a word with no picture.
+  /// [coursePicture] shows it from the course cache by its file name.
   final String? image;
 
   /// The kanji spellings, which the speech judge accepts beside the kana.
