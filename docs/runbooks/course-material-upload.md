@@ -1,6 +1,7 @@
 # Upload your course material to your account
 
-Plan 2026-11-30-learning-mastery-build, Task 19 (D4, End state 12, backstop 3).
+Plan 2026-11-30-learning-mastery-build, Tasks 19 and 28 (D4, End state 12, backstops 3
+and 6).
 
 The app loads the Japanese course from the signed-in account, not from the repo. The
 course files sit in Storage under `users/<uid>/course/`. Their manifest is the Firestore
@@ -33,6 +34,28 @@ the copy in step 2 must exist first.
 3. **Name the folder for the pipeline.** Set `JP_COURSE_DIR` to that folder, for example
    `export JP_COURSE_DIR=~/habitcrafts-course` in Git Bash. `publish.py` and
    `vocab_clean.py` now read and write there, never in `assets/`.
+   **Then copy the pipeline inputs out of the repo (Task 28).** Make a second folder outside
+   every git checkout, such as `~/habitcrafts-course-input`, and set `JP_COURSE_INPUT_DIR`
+   to it: `export JP_COURSE_INPUT_DIR=~/habitcrafts-course-input`. `publish.py` and
+   `catalog.py` read every input there. From `pipeline/jp/`, copy into it:
+   - each `fixtures/<source>/lesson_bundle.json` to `bundles/<source>/lesson_bundle.json`
+     (keep the five source folder names);
+   - the whole `drafts/` and `review/` folders, under the same names;
+   - `corrections.json`, `particle_clozes.json`, `particle_english.json`,
+     `particle_sentences.json` and `uses.json`, at the top of the folder.
+
+   `kanji_n5_n4.json`, `speech_spellings.json` and `tanos/` stay in the repo. Back this
+   folder up too: after Task 20 it is the only copy. After a new extractor run,
+   `pipeline/jp/refresh_fixtures.py` copies the reviewed bundles into `bundles/`.
+   Then run `pipeline/.venv/Scripts/python pipeline/jp/publish.py` once. The catalog now
+   names each file by its folder's variable, for example
+   `JP_COURSE_INPUT_DIR/uses.json`, so the course's `jp_grammar.json` changes, and step 7
+   uploads it.
+   **Check the course (backstop 6).** With both variables set, run
+   `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests`. The tests marked
+   `real_course` then check this course: its counts against `docs/japanese-lessons.md`, its
+   published files, and the 頭が痛いんです sentence. Without `JP_COURSE_INPUT_DIR` they
+   skip, and the rest run on the made-up set under `pipeline/jp/tests/fixtures/`.
 4. **Install the admin SDK in the pipeline venv.** Run
    `pipeline/.venv/Scripts/python -m pip install firebase-admin`. CI does not install it,
    because only the upload uses it.
@@ -74,6 +97,11 @@ the copy in step 2 must exist first.
 - **"name the Storage bucket"**: pass `--bucket` or set `JP_COURSE_BUCKET`.
 - **"no jp_grammar.json" or "words name pictures that are not in img/"**: the course folder
   is incomplete. Copy the missing files from step 2, then upload again.
+- **`publish.py` stops with "No such file" for a bundle, a draft or a `.json` input**:
+  `JP_COURSE_INPUT_DIR` is unset or the input folder is incomplete. Set it, and copy the
+  missing files as step 3 says.
+- **The `real_course` tests skip**: `JP_COURSE_INPUT_DIR` is unset or names no folder.
+  The skip reason names the value it saw.
 - **The app says the course is not on this device**: it has not loaded the course online
   yet. Connect once, sign in, and open Words.
 - **The web app shows no course while the phone works**: the bucket does not allow the

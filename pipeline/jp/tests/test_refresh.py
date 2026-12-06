@@ -1,7 +1,8 @@
-"""Tests for refresh_fixtures.py: copy out/<source>/lesson_bundle.json into fixtures/.
+"""Tests for refresh_fixtures.py: copy out/<source>/lesson_bundle.json into the bundle tree.
 
-out/ is gitignored, so each test builds a temporary out/ tree and a temporary
-fixtures/ tree, and never touches the committed fixtures.
+The bundle tree is the course input folder's bundles/ (common.BUNDLE_DIR, outside the
+repo). out/ is gitignored, so each test builds a temporary out/ tree and a temporary
+bundle tree, and never touches the input folder.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ sys.path.insert(0, str(JP))
 import pytest  # noqa: E402
 
 import refresh_fixtures  # noqa: E402
+from common import BUNDLE_DIR  # noqa: E402
 from refresh_fixtures import RefreshRefused, SOURCES, refresh  # noqa: E402
 
 
@@ -37,9 +39,30 @@ def trees(tmp_path: Path) -> tuple[Path, Path]:
     return out, fix
 
 
-def test_sources_match_the_committed_fixtures():
-    on_disk = sorted(p.name for p in (JP / "fixtures").iterdir() if p.is_dir())
+def test_sources_match_the_input_bundles():
+    on_disk = sorted(p.name for p in BUNDLE_DIR.iterdir() if p.is_dir())
     assert sorted(SOURCES) == on_disk
+
+
+def test_the_default_bundle_tree_is_the_input_folders(monkeypatch):
+    # A refresh writes where publish.py and catalog.py read, never into the repo.
+    import importlib
+
+    import catalog
+    import common
+    import publish
+    assert refresh_fixtures.BUNDLE_DIR == BUNDLE_DIR == publish.BUNDLE_DIR == catalog.BUNDLE_DIR
+    # conftest.py sets JP_COURSE_INPUT_DIR, so read common.py's own default with it unset.
+    try:
+        monkeypatch.delenv("JP_COURSE_INPUT_DIR")
+        importlib.reload(common)
+        assert JP.parents[1] not in common.INPUT_DIR.resolve().parents
+        assert common.INPUT_DIR == Path.home() / "habitcrafts-course-input"
+        assert common.BUNDLE_DIR == common.INPUT_DIR / "bundles"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(common)
+    assert common.BUNDLE_DIR == BUNDLE_DIR
 
 
 def test_unchanged_bundles_report_nothing_changed(trees):
