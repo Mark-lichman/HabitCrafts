@@ -41,10 +41,13 @@ The public JLPT lists stay: `pipeline/jp/kanji_n5_n4.json` and `pipeline/jp/tano
 1. **Wait for the last phase.** The WAR run must have landed its last phase on `main`.
    In the main checkout, run `git worktree list`. Every task worktree under
    `.claude/worktrees/` must be finished. Write the list down: you rebuild it later.
-2. **Push all work you want to keep.** In every checkout, run `git status --short` and
-   `git branch -vv`. Push every branch with commits that are not on GitHub yet. A commit
+2. **Push all work you want to keep.** In every checkout, run `git status --short --ignored`
+   and `git branch -vv`. Push every branch with commits that are not on GitHub yet. A commit
    pushed after the rewrite brings the old history back. Copy any untracked file you want
-   to keep to a folder outside every checkout, but never a course file.
+   to keep to a folder outside every checkout, but never a course file. Step 9 deletes the
+   old checkout, so also copy out the ignored files you need: env files (`.env`, `.env.*`),
+   keystores (`*.jks`, `*.keystore`, `*.pem`, `*.p12`), `android/key.properties`,
+   service-account JSON (`serviceAccount*.json`) and `scratchpad/`.
 3. **Back up the repo.** Run
    `git clone --mirror https://github.com/Mark-lichman/HabitCrafts.git ~/habitcrafts-backup-before-rewrite.git`.
    This copy holds the course in its history. Keep it outside every checkout and never
@@ -68,7 +71,9 @@ The public JLPT lists stay: `pipeline/jp/kanji_n5_n4.json` and `pipeline/jp/tano
    back: `git remote add origin https://github.com/Mark-lichman/HabitCrafts.git`. Then
    run `git push --force --all origin` and `git push --force --tags origin`. If GitHub
    refuses the push to `main`, allow force pushes in the branch rule (Settings, Branches)
-   for this push only, then turn it off again.
+   for this push only, then turn it off again. The push to `main` starts CI and the
+   Android build, and a green CI run starts Deploy web. The tree is unchanged, so the
+   deploy is harmless.
 8. **Replace the open pull requests.** Run `gh pr list --state open`. A pull request
    keeps its old commits on GitHub, so close each one with `gh pr close <number>`. Then
    open it again from its rewritten branch with `gh pr create`. A draft pull request
@@ -80,6 +85,10 @@ The public JLPT lists stay: `pipeline/jp/kanji_n5_n4.json` and `pipeline/jp/tano
    In the new clone, run `/c/src/flutter/bin/flutter pub get`,
    `python -m venv pipeline/.venv` and
    `pipeline/.venv/Scripts/python -m pip install -r pipeline/jp/requirements-test.txt`.
+   For the rules tests, run `npm ci --prefix firebase/rules-tests`,
+   `npm install --prefix firebase/custom_cloud_functions --ignore-scripts`,
+   `npm install --prefix firebase/functions --ignore-scripts` and
+   `npm install --prefix firebase/speech_functions --ignore-scripts`.
    Add back the worktrees of step 1 that you still need, with `git worktree add`. Copy
    back the files you saved in step 2. Then delete the old checkout with all its
    worktrees. Do the same on every other computer with a clone.
@@ -101,8 +110,11 @@ The public JLPT lists stay: `pipeline/jp/kanji_n5_n4.json` and `pipeline/jp/tano
   step 7. Run `git log --all --oneline` with the check's paths to find the branch, delete
   that branch on GitHub, and find the checkout that pushed it. Re-clone that checkout.
 - **A fresh clone does not build.** Restore the old history from the backup: in
-  `~/habitcrafts-backup-before-rewrite.git`, run `git push --force --all origin` and
-  `git push --force --tags origin`. Then find the cause before you try again.
+  `~/habitcrafts-backup-before-rewrite.git`, run
+  `git push --force --all https://github.com/Mark-lichman/HabitCrafts.git` and
+  `git push --force --tags https://github.com/Mark-lichman/HabitCrafts.git`. Push to the
+  URL, not to `origin`: a mirror clone marks `origin` as a mirror remote. Then find the
+  cause before you try again.
 - **Old commits still open on GitHub by their id.** A plain clone does not fetch them,
   so End state 20 holds. To remove them from GitHub too, ask GitHub Support to remove
   cached views and old pull request refs for the repo.

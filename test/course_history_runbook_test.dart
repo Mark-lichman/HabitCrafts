@@ -102,7 +102,9 @@ void main() {
 
     test('orders back up, rewrite, push, pull requests, re-clone', () {
       final backup = _stepWith('git clone --mirror');
-      final rewrite = _stepWith('`git filter-repo ');
+      final rewrite = _stepWith('`${_filterRepoCommand()}`');
+      expect(rewrite, isNot(_stepWith('`git filter-repo --version`')),
+          reason: 'the rewrite step must be the path command, not the install');
       final push = _stepWith('git push --force --all');
       final prs = _stepWith('gh pr list --state open');
       final reclone = _stepWith('re-clone');
