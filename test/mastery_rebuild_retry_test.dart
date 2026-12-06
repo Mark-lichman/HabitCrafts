@@ -28,7 +28,7 @@ import 'course_fixture.dart';
 class _SwitchedSource implements CourseSource {
   bool available = true;
   int reads = 0;
-  final _course = const BundleCourseSource();
+  final _course = const FixtureCourseSource();
 
   @override
   Object? get owner => 'test';
@@ -57,7 +57,7 @@ Future<void> _until(Future<bool> Function() done) async {
 }
 
 void main() {
-  // The test course reads through the asset bundle, which needs the binding.
+  // The course loads under the test binding, as in every other Flutter test.
   TestWidgetsFlutterBinding.ensureInitialized();
   late _SwitchedSource source;
   late JpStoreMemory store;
@@ -116,7 +116,7 @@ void main() {
     debugSetSharedJpStore(null);
     debugCrashRecorderOverride = null;
     debugIsWebOverride = null;
-    LessonCatalog.useSourceForTest(const BundleCourseSource());
+    LessonCatalog.useSourceForTest(const FixtureCourseSource());
   });
 
   test(
