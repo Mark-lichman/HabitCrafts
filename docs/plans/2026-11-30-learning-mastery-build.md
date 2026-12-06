@@ -317,6 +317,18 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Done when: None — Mark runs the history rewrite and End state 20's check by hand after this runbook merges (approval gate ruling, 2026-11-30)
 - deps: [20]
 
+### Task 32: CI fails if course material comes back
+- Files: new `test/course_material_absent_test.dart`
+- Plan slice: the test runs `git ls-files` over every D4 path (`assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json`) and fails if git tracks any file there. The `analyze-and-test` CI job runs it through `flutter test`. Untracked files such as `assets/lessons/lab/` stay visible to `git status`, so add no `.gitignore` entry (operator ruling 2026-12-06).
+- Done when: `/c/src/flutter/bin/flutter test test/course_material_absent_test.dart`
+- deps: [20]
+
+### Task 33: The OPM model draws the Learning and Mastery rule
+- Files: `docs/opm-lesson-extraction.md`, `docs/opm-lesson-extraction.gen.js`, `docs/opm-lesson-extraction.drawio`
+- Plan slice: redraw the mastery part of the OPM model to the Learning and Mastery rule in `mastery_rule.dart`. Remove the old four-clears path and the two-clears regain. Edit the three files together: run the generator to write the `.drawio`, so `test_opm_sync.py` stays green (operator ruling 2026-12-06).
+- Done when: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_opm_sync.py -q && test "$(cat docs/opm-lesson-extraction.md docs/opm-lesson-extraction.gen.js docs/opm-lesson-extraction.drawio | grep -ciE "clears on four days|two clears|clears: 0 to 4|of 4 clears|2 clears")" -eq 0`
+- deps: [22]
+
 ### Task 22: Docs and ship
 - Files: `docs/japanese-lessons.md`, `docs/testing/journeys.md`, `mastery_rule.dart` (old-rule constants and comments), `plan_builder.dart` (comments), `quiet_room_japanese_widget.dart` (comments), `quiet_room_speak_widget.dart` (comments), `test/mastery_rule_test.dart`, `test/seed_test.dart`, `test/item_detail_test.dart`, `test/mastery_debug_test.dart`
 - Plan slice: rewrite both docs to the new rule and the daily lesson. Each number the docs mention (credits per format, check windows, daily caps) points at its constant in code or the spec section instead of restating the value. Remove every old-rule label and constant. Legacy wire values stay (D18). Deploy the web after CI. Install on the phone only after CI is all green.
@@ -342,6 +354,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Amended 2026-12-05 (Phase 5 hold, operator rulings): Task 19 lands without moving the tests. Tasks 27 and 28 join Phase 6 and move the Flutter tests and the pipeline inputs before Task 20. End state 10 keeps its Phase 2 proof, and its real-course part after Task 20 is backstop 6.
 - Amended 2026-12-05 (Phase 5 checkpoint, operator go): Tasks 29, 30 and 31 join Phase 6 for #306, #297, #302 and #303. Task 20 also fixes the `docs/standards.md` verify command (#304). Task 29 waits for Task 27 because both write `test/web_routes_smoke_test.dart`. Backstop 3: the course upload ran on 2026-12-05 (683 files), and the first load on mobile data took about 5 seconds.
 - Amended 2026-12-06 (Phase 6 hold, operator go): Task 28 Done when runs pytest through the pipeline venv, because no `pytest` is on the shell PATH.
+- Amended 2026-12-06 (second Phase 6 hold, operator rulings): Task 32 adds a CI test that fails if git tracks a D4 path. Task 33 redraws the OPM model to the new rule. Task 22 relaunches alone with its unaudited commit 6204f00 re-audited.
 - The prototype (`habitcrafts-prototype-study`, branch `study/students`) shows each screen. It stays local because it reads the course material from a git-ignored account file.
 
 ## Open decisions
