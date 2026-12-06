@@ -155,8 +155,8 @@ jobs:
           node --version
           node --test firebase/speech_functions/*.test.js
 
-  # Firestore rules tests (firebase/rules-tests) on the Auth, Functions and
-  # Firestore emulators, through `firebase emulators:exec` with the
+  # Firestore and Storage rules tests (firebase/rules-tests) on the Auth,
+  # Functions, Firestore and Storage emulators, through `firebase emulators:exec` with the
   # firebase-tools version pinned in that package. The Functions emulator loads
   # every codebase in firebase/firebase.json, so each one gets its packages
   # installed first. Those codebases carry no lockfile, hence `npm install`.
