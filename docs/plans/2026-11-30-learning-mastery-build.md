@@ -287,9 +287,27 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Done when: `pytest pipeline/jp/tests`
 - deps: [19]
 
+### Task 29: Signed out, the app opens on the login screen
+- Files: `lib/flutter_flow/nav/nav.dart`, `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_auth/quiet_room_login_widget.dart`, new `test/signed_out_start_test.dart`, `test/web_routes_smoke_test.dart`
+- Plan slice: the course needs an account, so a signed-out launch opens the login screen, not the Japanese home (#306). `/` and the error route both open it, on the phone and the web. Sign-in still reaches Today. The Tonight card shows plain words when the course cannot load, never the `CourseUnavailable` type name.
+- Done when: `/c/src/flutter/bin/flutter test test/signed_out_start_test.dart && /c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`
+- deps: [27]
+
+### Task 30: Course cache key check and one download per path
+- Files: `lib/quiet_room/course_source.dart`, `lib/quiet_room/course_cache_io.dart`, new `test/course_cache_hardening_test.dart`
+- Plan slice: `CourseManifest.fromJson` keeps a `files` key only when it is `kCourseLessonsFile` or `kCourseGrammarFile`, and a picture key only when it is a plain `.webp` name with no `/`, `` or `..` (#297). `fetch` keeps one download in flight per path, so a shown picture and the picture prefetch share it and never write one `.part` file twice (#302).
+- Done when: `/c/src/flutter/bin/flutter test test/course_cache_hardening_test.dart`
+- deps: [19]
+
+### Task 31: The mastery rule rebuild retries after the course loads
+- Files: `lib/components/pages/quiet_room_mastery/jp_store_sqlite.dart`, new `test/mastery_rebuild_retry_test.dart`
+- Plan slice: when `upgradeMasteryRule` fails because the course is unavailable, the rebuild runs again in the same app run once the course loads, not only at the next launch (#303). Its comment names when it retries.
+- Done when: `/c/src/flutter/bin/flutter test test/mastery_rebuild_retry_test.dart`
+- deps: [19]
+
 ### Task 20: Remove course material from the tree
-- Files: `pubspec.yaml`, every D4 path (deleted)
-- Plan slice: Mark uploads his course first (runbook, backstop row 3). Then delete every D4 path and the asset entries.
+- Files: `pubspec.yaml`, every D4 path (deleted), `docs/standards.md`
+- Plan slice: Mark uploads his course first (runbook, backstop row 3). Then delete every D4 path and the asset entries. Point the "Verify a lesson file has one loader" command in `docs/standards.md` at the course loader (#304).
 - Done when: `test "$(git ls-files assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json | wc -l)" -eq 0`
 - deps: [19, 27, 28]
 
@@ -303,7 +321,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Files: `docs/japanese-lessons.md`, `docs/testing/journeys.md`, `mastery_rule.dart` (old-rule constants and comments), `plan_builder.dart` (comments), `quiet_room_japanese_widget.dart` (comments), `quiet_room_speak_widget.dart` (comments), `test/mastery_rule_test.dart`, `test/seed_test.dart`, `test/item_detail_test.dart`, `test/mastery_debug_test.dart`
 - Plan slice: rewrite both docs to the new rule and the daily lesson. Each number the docs mention (credits per format, check windows, daily caps) points at its constant in code or the spec section instead of restating the value. Remove every old-rule label and constant. Legacy wire values stay (D18). Deploy the web after CI. Install on the phone only after CI is all green.
 - Done when: `test "$(grep -rniE "(4|four)[[:space:]]+clears|kClearsToMaster|kFinalGapDays|kRegainClears|keep[-_ ]?sharp|warm[-_ ]?up" lib docs/japanese-lessons.md docs/testing/journeys.md --exclude=attempt.dart | grep -vE "Source\.keepSharp|'keepSharp'|keepSharpRan" | wc -l)" -eq 0`
-- deps: [10, 11, 21]
+- deps: [10, 11, 21, 29, 30, 31]
 
 ## Deferred validations (backstops)
 
@@ -322,6 +340,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Amended 2026-12-03 (operator look-ahead): Task 20 moved to Phase 6 so the Phase 5 checkpoint waits for the course upload (backstop 3). Phase 6 claims End state 12. Task 22 owns the old-rule constants and comments, and its check skips the D18 wire values. End state 20 is backstop 5.
 - Amended 2026-12-04 (Phase 3 operator rulings): Tasks 25 and 26 join Phase 4. Task 25 brings the Tonight card to the signed-in Today screen. Task 26 adds one shared goal source. `quiet_room_japanese_widget.dart` and `quiet_room_today_widget.dart` are written by Tasks 25 and 26, joined by a `deps` edge.
 - Amended 2026-12-05 (Phase 5 hold, operator rulings): Task 19 lands without moving the tests. Tasks 27 and 28 join Phase 6 and move the Flutter tests and the pipeline inputs before Task 20. End state 10 keeps its Phase 2 proof, and its real-course part after Task 20 is backstop 6.
+- Amended 2026-12-05 (Phase 5 checkpoint, operator go): Tasks 29, 30 and 31 join Phase 6 for #306, #297, #302 and #303. Task 20 also fixes the `docs/standards.md` verify command (#304). Task 29 waits for Task 27 because both write `test/web_routes_smoke_test.dart`. Backstop 3: the course upload ran on 2026-12-05 (683 files), and the first load on mobile data took about 5 seconds.
 - The prototype (`habitcrafts-prototype-study`, branch `study/students`) shows each screen. It stays local because it reads the course material from a git-ignored account file.
 
 ## Open decisions
