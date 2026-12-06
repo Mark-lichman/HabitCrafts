@@ -446,9 +446,9 @@ estimates in `kCostSeconds` price the lesson, and the Study record page shows th
 median answer time per kind, which is how the estimates get retuned by hand.
 
 The **Review session** (`session_widget.dart`) walks the lesson one item per screen under a line
-such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, with the
-new interval unless the item waits for a surprise check, in which case no day shows. Right with a hint and no credit, or Mastered. A first wrong whose answer was not on
-screen gets one more try on a fresh card, under "Not quite. One more try." A right second try
+such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
+with a hint and no credit, or Mastered. Clear shows the new interval, except when the item waits
+for a surprise check: then no day shows. A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite. One more try." A right second try
 earns nothing. After the second try, or when the answer was already on screen (Not yet, Missed
 it), the item returns at the end of its part, at most `kMaxReturns` times a session. At the
 target the **soft stop** offers Stop and Keep going. The session never runs past the ceiling,
