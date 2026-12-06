@@ -44,7 +44,8 @@ import 'package:habit_craft/quiet_room/report_caught.dart';
 import 'package:speech_to_text/speech_to_text.dart' show SpeechToText;
 import 'package:speech_to_text_platform_interface/speech_to_text_platform_interface.dart';
 
-import 'course_fixture.dart' show realCourseDir, skipWithoutRealCourse;
+import 'course_fixture.dart'
+    show kTestCourseDir, realCourseDir, skipWithoutRealCourse;
 
 const _servicePath =
     'lib/components/pages/quiet_room_practice/speech_service.dart';
@@ -1182,6 +1183,47 @@ void main() {
       }
     });
   }, skip: skipWithoutRealCourse);
+
+  group('the speech-only kanji forms of the test course', () {
+    // The made-up course every CI run holds: the real-course group above is skipped where
+    // JP_COURSE_DIR names no folder, so these checks keep its general properties in CI.
+    Judgement heard(JpWord w, String transcript) =>
+        SpeechService.judge(transcript, w.kana, kanjiForms: w.kanjiForms);
+
+    test('the map the practice screen holds gives kanji, then speech forms',
+        () {
+      expect(wordKanjiForms(const {'kana': 'ほん'}), isEmpty);
+      expect(
+          wordKanjiForms(const {
+            'kanji': ['本'],
+            'speech': ['本{ほん}を よみます']
+          }),
+          ['本', '本{ほん}を よみます']);
+    });
+
+    test('every test-course word takes its own kana as correct', () {
+      final words = JpLessonsDoc.fromJson(json.decode(
+                  File('$kTestCourseDir/jp_lessons.json').readAsStringSync())
+              as Map<String, dynamic>)
+          .words;
+      expect(words, isNotEmpty);
+      final contextOnly = <String>[];
+      for (final w in words) {
+        expect(heard(w, w.kana), Judgement.correct, reason: w.id);
+        final surfaces = [
+          for (final f in w.kanjiForms)
+            f.replaceAll(RegExp(r'\{[^{}]*\}|\s'), ''),
+        ];
+        final kana = w.kana.replaceAll(RegExp(r'\s'), '');
+        if (surfaces.any((s) => s != kana && s.contains(kana))) {
+          contextOnly.add(w.id);
+        }
+      }
+      // The made-up かけます card: its one form holds its kana and more, so the loop above
+      // meets the case where the overlap pass alone would call its own kana close.
+      expect(contextOnly, contains('L07_03'));
+    });
+  });
 
   group('judge() over several kanji forms', () {
     test('an exact match with a later form beats an overlap with an earlier',

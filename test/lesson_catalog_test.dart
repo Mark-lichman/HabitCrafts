@@ -694,11 +694,7 @@ void main() {
           [for (final w in words) w.itemId]);
       expect(words.map((w) => w.itemId), contains('L02_00'));
       // A word with no picture keeps its own id.
-      expect(
-          JpWord.fromJson(
-                  const {'id': 'w.akeru', 'kana': 'あける', 'gloss': 'to open'})
-              .itemId,
-          'w.akeru');
+      expect(words.map((w) => w.itemId), contains('w.ochiru'));
     });
   });
 

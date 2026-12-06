@@ -32,7 +32,7 @@ import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final ItemCatalog shipped = ItemCatalog.fromDocs(
+final ItemCatalog course = ItemCatalog.fromDocs(
     _read('test/fixtures/course/jp_grammar.json'),
     _read('test/fixtures/course/jp_lessons.json'));
 
@@ -194,11 +194,11 @@ void main() {
       final store = JpStoreMemory();
       await setStudied(store, StudiedKind.words, 3, true,
           atUtc: DateTime.utc(2026, 11, 1));
-      final before = metItems(shipped.items, await studiedLessons(store));
-      final after = metItems(shipped.items,
+      final before = metItems(course.items, await studiedLessons(store));
+      final after = metItems(course.items,
           const SeedLessons(wordLessons: {2, 3}, grammarLessons: <int>{}));
       final moving = [
-        for (final i in shipped.items)
+        for (final i in course.items)
           if (after.contains(i.id) && !before.contains(i.id)) i.id
       ];
       expect(moving.length, greaterThan(3));
@@ -208,7 +208,7 @@ void main() {
       await goals.saveSmallGoal(_small('coffee', goalIds));
       signIn('learner-1');
 
-      final m = await changeStudied(store, shipped, StudiedKind.words, 2, true);
+      final m = await changeStudied(store, course, StudiedKind.words, 2, true);
       expect([for (final i in m.goalItems) i.id]..sort(), [...goalIds]..sort());
       expect(studiedMoveNotice(m),
           startsWith('3 goal words and ${moving.length - 3} other words move'));
@@ -217,10 +217,10 @@ void main() {
     test('the daily lesson with default settings draws New from stored goals',
         () async {
       final store = JpStoreMemory();
-      await seedFromLessons(day0, store, shipped, nowUtc: at(day0).toUtc());
-      final met = metItems(shipped.items, await studiedLessons(store));
+      await seedFromLessons(day0, store, course, nowUtc: at(day0).toUtc());
+      final met = metItems(course.items, await studiedLessons(store));
       final offSheets = [
-        for (final w in shipped.ofKind(ItemKind.word))
+        for (final w in course.ofKind(ItemKind.word))
           if (!met.contains(w.id) && w.scoredProbes.isNotEmpty) w.id
       ].take(3).toList();
       final goals = GoalStore(firestore: db, uid: 'learner-1');
@@ -228,7 +228,7 @@ void main() {
       await goals.saveSmallGoal(_small('b', offSheets));
       signIn('learner-1');
 
-      final launch = await onLaunch(at(day0), store, shipped);
+      final launch = await onLaunch(at(day0), store, course);
       final fresh = launch.plan!.section(PlanSection.newItems);
       expect([for (final e in fresh) e.itemId], offSheets.take(2));
     });
@@ -236,9 +236,9 @@ void main() {
     test('signed out, the daily lesson with default settings has no goal items',
         () async {
       final store = JpStoreMemory();
-      await seedFromLessons(day0, store, shipped, nowUtc: at(day0).toUtc());
-      final met = metItems(shipped.items, await studiedLessons(store));
-      final launch = await onLaunch(at(day0), store, shipped);
+      await seedFromLessons(day0, store, course, nowUtc: at(day0).toUtc());
+      final met = metItems(course.items, await studiedLessons(store));
+      final launch = await onLaunch(at(day0), store, course);
       final fresh = launch.plan!.section(PlanSection.newItems);
       expect(fresh.every((e) => met.contains(e.itemId)), isTrue);
     });

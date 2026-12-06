@@ -1,11 +1,12 @@
 // The topic index (plan 2026-11-02, Task 22, End states 1 and 9).
 //
-// Every case builds a `TopicIndex` over the shipped catalog and a memory store with hand-set
-// states, and states one rule: a search for an English gloss lands on the word; readings, form
-// names, counters, use labels and catalog search terms are found too; a use lists its grammar
-// points and particles; each browse set holds what it names; a topic counts its items by state
-// and never as a bare percentage; and the topic pill follows the roll-up (Mastered when every
-// item is Mastered, Shaky when any is Shaky, Learning when any has an attempt, New otherwise).
+// Every case builds a `TopicIndex` over the test course catalog and a memory store with
+// hand-set states, and states one rule: a search for an English gloss lands on the word;
+// readings, form names, counters, use labels and catalog search terms are found too; a use
+// lists its grammar points and particles; each browse set holds what it names; a topic counts
+// its items by state and never as a bare percentage; and the topic pill follows the roll-up
+// (Mastered when every item is Mastered, Shaky when any is Shaky, Learning when any has an
+// attempt, New otherwise).
 
 import 'dart:convert';
 import 'dart:io';

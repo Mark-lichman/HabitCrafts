@@ -2850,8 +2850,8 @@ void main() {
     testWidgets(
         "a drafted sentence's own accepted form clears it, read from that row alone",
         (tester) async {
-      // The shipped rows carry the same accepted forms, so this copy gives sentence 1 a form
-      // its particle's `cloze` row lacks. Only a read of the drafted row accepts it: the
+      // The test course rows carry the same accepted forms, so this copy gives sentence 1 a
+      // form its particle's `cloze` row lacks. Only a read of the drafted row accepts it: the
       // fallback to the `cloze` row would mark it wrong.
       const onlyOnSentence = 'けども';
       final grammar = json.decode(

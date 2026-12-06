@@ -105,11 +105,11 @@ final Map<String, Opener> implementations = {
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-/// The shipped grammar file and catalog, read from disk.
-final Map<String, dynamic> shippedGrammar =
+/// The test course grammar file and catalog, read from disk.
+final Map<String, dynamic> courseGrammar =
     _read('test/fixtures/course/jp_grammar.json');
-final ItemCatalog shipped = ItemCatalog.fromDocs(
-    shippedGrammar, _read('test/fixtures/course/jp_lessons.json'));
+final ItemCatalog course = ItemCatalog.fromDocs(
+    courseGrammar, _read('test/fixtures/course/jp_lessons.json'));
 
 /// A goal source holding one open small goal over [itemIds].
 class OneGoal extends GoalSource {
@@ -208,8 +208,8 @@ Future<void> settleUntil(WidgetTester tester, bool Function() done,
   }
 }
 
-List<ItemDef> shippedWords(int lesson) => [
-      for (final i in shipped.items)
+List<ItemDef> courseWords(int lesson) => [
+      for (final i in course.items)
         if (i.kind == ItemKind.word && i.lesson == lesson) i
     ];
 
@@ -522,14 +522,14 @@ void main() {
         'writes nothing', () async {
       final store = JpStoreMemory();
       await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
-      final m = await changeStudied(store, shipped, StudiedKind.words, 2, true);
+      final m = await changeStudied(store, course, StudiedKind.words, 2, true);
       expect(m.toPractice, isTrue);
       expect(m.otherItems, isNotEmpty);
       expect((await studiedLessons(store)).wordLessons, {2, 3});
       expect(await store.eventsOfKind(JpEventKind.studied), hasLength(2));
 
       final again =
-          await changeStudied(store, shipped, StudiedKind.words, 2, true);
+          await changeStudied(store, course, StudiedKind.words, 2, true);
       expect(again.isEmpty, isTrue);
       expect(again.known, isTrue);
       expect(await store.eventsOfKind(JpEventKind.studied), hasLength(2));
@@ -539,7 +539,7 @@ void main() {
         () async {
       final store = JpStoreMemory();
       await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
-      final m = await changeStudied(store, shipped, StudiedKind.words, 2, true,
+      final m = await changeStudied(store, course, StudiedKind.words, 2, true,
           goals: const BrokenGoals());
       expect(m.goalItems, isEmpty);
       expect((await studiedLessons(store)).wordLessons, {2, 3});
@@ -551,12 +551,12 @@ void main() {
       final store = JpStoreMemory();
       await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
       final on =
-          await changeStudied(store, shipped, StudiedKind.grammar, 999, true);
+          await changeStudied(store, course, StudiedKind.grammar, 999, true);
       expect(on.isEmpty, isTrue);
       expect(on.known, isTrue);
       expect(studiedMoveNotice(on), 'Nothing moves from new to practice.');
       final off =
-          await changeStudied(store, shipped, StudiedKind.grammar, 999, false);
+          await changeStudied(store, course, StudiedKind.grammar, 999, false);
       expect(off.isEmpty, isTrue);
       expect(off.known, isTrue);
       expect(studiedMoveNotice(off), 'Nothing moves from practice to new.');
@@ -582,7 +582,7 @@ void main() {
         final store = MasteryReadFails();
         await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
         final m =
-            await changeStudied(store, shipped, StudiedKind.words, 2, true);
+            await changeStudied(store, course, StudiedKind.words, 2, true);
         expect(m.isEmpty, isTrue);
         expect(m.known, isFalse);
         expect(m.toPractice, isTrue);
@@ -595,7 +595,7 @@ void main() {
           () async {
         final on = StudiedReadFailsAfterWrite(2);
         await setStudied(on, StudiedKind.words, 3, true, atUtc: t0);
-        final m = await changeStudied(on, shipped, StudiedKind.words, 2, true);
+        final m = await changeStudied(on, course, StudiedKind.words, 2, true);
         expect(m.isEmpty, isTrue);
         expect(m.known, isFalse);
         expect(m.toPractice, isTrue);
@@ -604,8 +604,7 @@ void main() {
         final off = StudiedReadFailsAfterWrite(3);
         await setStudied(off, StudiedKind.words, 2, true, atUtc: t0);
         await setStudied(off, StudiedKind.words, 3, true, atUtc: t0);
-        final n =
-            await changeStudied(off, shipped, StudiedKind.words, 2, false);
+        final n = await changeStudied(off, course, StudiedKind.words, 2, false);
         expect(n.isEmpty, isTrue);
         expect(n.known, isFalse);
         expect(n.toPractice, isFalse);
@@ -617,7 +616,7 @@ void main() {
           () async {
         final store = StudiedWriteFails();
         await expectLater(
-            changeStudied(store, shipped, StudiedKind.words, 2, true),
+            changeStudied(store, course, StudiedKind.words, 2, true),
             throwsStateError);
         expect(reasons, isEmpty);
       });
@@ -629,12 +628,12 @@ void main() {
 
     // Lesson 3 studied first, so the foundation items are already met and only words move:
     // lesson 2's words, and a later lesson's word with the same hiragana and meaning.
-    final metBefore = metItems(shipped.items,
+    final metBefore = metItems(course.items,
         const SeedLessons(wordLessons: {3}, grammarLessons: <int>{}));
-    final metAfter = metItems(shipped.items,
+    final metAfter = metItems(course.items,
         const SeedLessons(wordLessons: {2, 3}, grammarLessons: <int>{}));
     final moving = [
-      for (final i in shipped.items)
+      for (final i in course.items)
         if (metAfter.contains(i.id) && !metBefore.contains(i.id)) i
     ];
 
@@ -650,7 +649,7 @@ void main() {
                 kind: StudiedKind.words,
                 lesson: 2,
                 store: store,
-                catalog: shipped,
+                catalog: course,
                 goals: goals),
           ));
       await settle(tester);
@@ -661,8 +660,8 @@ void main() {
         (tester) async {
       expect(moving.length, greaterThan(4));
       expect(moving.every((i) => i.kind == ItemKind.word), isTrue);
-      expect(moving.where((i) => i.lesson == 2),
-          hasLength(shippedWords(2).length));
+      expect(
+          moving.where((i) => i.lesson == 2), hasLength(courseWords(2).length));
       final store = await pumpToggle(tester);
       final key = studiedSwitchKey(StudiedKind.words, 2);
       expect(find.text(kStudiedLabel), findsOneWidget);
@@ -715,7 +714,7 @@ void main() {
                 kind: StudiedKind.words,
                 lesson: 2,
                 store: store,
-                catalog: shipped),
+                catalog: course),
           ));
       await settle(tester);
       await tester.tap(find.byKey(studiedSwitchKey(StudiedKind.words, 2)));
@@ -743,7 +742,7 @@ void main() {
                 kind: StudiedKind.words,
                 lesson: 2,
                 store: store,
-                catalog: shipped,
+                catalog: course,
                 onChanged: changed.add),
           ));
       await settle(tester);
@@ -768,15 +767,15 @@ void main() {
         await setStudied(store, StudiedKind.grammar, 26, true, atUtc: t0);
       });
       await pumpStudyScreen(tester,
-          Scaffold(body: StudiedSheetsList(store: store, catalog: shipped)));
+          Scaffold(body: StudiedSheetsList(store: store, catalog: course)));
       await settle(tester);
 
-      final sheets = studiedSheetsOf(shipped);
+      final sheets = studiedSheetsOf(course);
       expect(
           sheets.where((s) => s.kind == StudiedKind.words).map((s) => s.lesson),
           [
             for (final l in {
-              for (final i in shipped.items)
+              for (final i in course.items)
                 if (i.kind == ItemKind.word) i.lesson!
             }.toList()
               ..sort())
@@ -795,7 +794,7 @@ void main() {
             reason: studiedSheetTitle(s));
       }
       expect(find.text('第2課 words'), findsOneWidget);
-      expect(find.text('${shippedWords(2).length} words'), findsWidgets);
+      expect(find.text('${courseWords(2).length} words'), findsWidgets);
 
       await tester.tap(find.byKey(studiedSwitchKey(StudiedKind.words, 2)));
       await settle(tester);
@@ -816,7 +815,7 @@ void main() {
       await pumpStudyScreen(tester,
           Scaffold(body: StatefulBuilder(builder: (context, set) {
         setQuery = set;
-        return StudiedSheetsList(store: store, catalog: shipped, query: query);
+        return StudiedSheetsList(store: store, catalog: course, query: query);
       })));
       await settle(tester);
       final key = studiedSwitchKey(StudiedKind.words, 2);
@@ -863,7 +862,7 @@ void main() {
             kind: StudiedKind.words,
             lesson: lesson,
             store: store,
-            catalog: shipped,
+            catalog: course,
             goals: goals);
       })));
       await settle(tester);
@@ -894,8 +893,8 @@ void main() {
           LessonPageWidget(
             lesson: 26,
             store: store,
-            catalog: shipped,
-            grammar: shippedGrammar,
+            catalog: course,
+            grammar: courseGrammar,
             clock: FixedClock(DateTime(2026, 12, 4, 10)),
           ));
       await settle(tester);
@@ -972,8 +971,9 @@ void main() {
           'ぎもんし＋conditional form (じょうけんけい)＋いいですか');
     });
 
-    test('every shipped heading with a ふつうForm shows plain form instead', () {
-      for (final l in (shippedGrammar['grammar'] as List).cast<Map>()) {
+    test('every test course heading with a ふつうForm shows plain form instead',
+        () {
+      for (final l in (courseGrammar['grammar'] as List).cast<Map>()) {
         for (final p in (l['points'] as List).cast<Map>()) {
           final shown = plainGrammarHeading(p['pattern'] as String);
           expect(shown, isNot(contains('ふつうForm')));
