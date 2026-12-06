@@ -62,8 +62,8 @@ import 'package:habit_craft/flutter_flow/nav/nav.dart';
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart';
 
-/// Nobody signed in, with the app's splash off: `createRouter` then builds the signed-out
-/// home for a route instead of the splash image.
+/// Nobody signed in, with the app's splash off: `createRouter` then builds the login for `/`
+/// and the Japanese home only at its named route, instead of the splash image.
 class _SignedOut extends BaseAuthUser {
   @override
   bool get loggedIn => false;
