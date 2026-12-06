@@ -291,7 +291,7 @@ not from its implementation (S7 covers the names a user sees).
   words someone would use to ask for it.
 
 > Verify a lesson file has one loader:
-> `grep -rlE "loadString\(.assets/lessons/jp_lessons\.json" lib | wc -l` prints `1`.
+> `grep -rlE "readFile\(kCourseLessonsFile\)" lib | wc -l` prints `1`.
 
 ---
 
