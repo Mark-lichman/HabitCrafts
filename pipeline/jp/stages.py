@@ -40,7 +40,9 @@ STAGES: dict[str, tuple[str, ...]] = {
     "course_upload.py": ("PublishingApp",),
     # The two review/ scripts move with the judge files and drafts to the course input
     # folder, review/ under JP_COURSE_INPUT_DIR (plan 2026-11-30, Task 28, D4), so
-    # test_opm_sync.py looks for them there once they leave the repo.
+    # test_opm_sync.py looks for them there once they leave the repo. Both scripts are
+    # spent one-shot passes that resolve paths from their own folder, so they run only
+    # from a repo checkout, never from the input folder.
     # Applies the reviewed findings of the judge pass to the drafts.
     "review/apply_judge_fixes.py": ("Judging",),
     # Applies Mark's kanji rulings of 2026-10-26 (the strict kanji_n5_n4.json list,
