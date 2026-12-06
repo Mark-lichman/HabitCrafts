@@ -236,11 +236,12 @@ OPL sentences:
 5. **Answering** requires **Learner** as its agent, consumes **Day Plan**, and yields **Typed Answer**,
    **Spoken Answer**, and **Hint Use**. Answer Checking (SD4) judges a typed answer, and
    **Pronunciation Scoring** a spoken one. For a due review, the card shown first is the first one
-   whose mode has no counting clear yet (plan 2026-11-06, D19, `nextProbe` in
+   whose mode has no credit yet (plan 2026-11-06, D19, `nextProbe` in
    `session_widget.dart`). Practice now and a same-day re-ask rotate through the scored cards
    (plan 2026-11-06, ASK-5).
-6. **Hint Use** exhibits *English shown* and *hint level*. The English is free. A grammar hint makes
-   a right answer hinted.
+6. **Hint Use** exhibits *English shown* and *hint level*. The English is free in write and
+   say. In pick and hear it is help: it earns no tick (SD6). A grammar hint makes a right answer
+   hinted.
 7. **Pronunciation Scoring** consumes **Spoken Answer** and **Study Item**, and yields
    **Pronunciation Verdict**. Azure Pronunciation Assessment scores the recording by sound against
    the answer's hiragana, through the `scorePronunciation` Cloud Function. It needs the internet.

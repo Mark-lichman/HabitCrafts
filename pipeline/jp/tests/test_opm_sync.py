@@ -579,7 +579,7 @@ def _states_the_rule(text: str) -> list[str]:
     missing = []
     if _format_ticks() not in flat:
         missing.append(f"ticks {_format_ticks()}")
-    if f"{_checks_to_master()} " not in flat or "surprise check" not in flat:
+    if not re.search(rf"\b{_checks_to_master()} (?:right )?surprise checks?\b", flat):
         missing.append(f"{_checks_to_master()} surprise checks")
     at = 0
     for lo, hi in _check_windows():
@@ -634,6 +634,16 @@ def test_opm_rule_guards_can_fail():
     assert _states_the_rule(f"ticks: {_format_ticks()}. {_checks_to_master()} surprise checks: "
                             + ", ".join(reversed(lo_hi))) != []
     assert _states_the_rule(good.replace(_format_ticks(), "pick 1, hear 3")) != []
+    # A dropped or changed check count is caught, though the ticks line, written as the doc
+    # writes it ("write 3 (kFormatCreditsNeeded)"), holds the same digit and a space.
+    n = _checks_to_master()
+    doc_like = good.replace(f"{_format_ticks()}.", f"{_format_ticks()} (kFormatCreditsNeeded).")
+    assert _states_the_rule(doc_like) == []
+    assert _states_the_rule(doc_like.replace(f"{n} surprise checks", "surprise checks")) != []
+    assert _states_the_rule(
+        doc_like.replace(f"{n} surprise checks", f"{n + 2} surprise checks")) != []
+    assert _states_the_rule(
+        doc_like.replace(f"{n} surprise checks", f"{n} right surprise checks")) == []
 
 
 def test_opm_schema_mirror_names_the_daily_lesson_parts_and_caps():
