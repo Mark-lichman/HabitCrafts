@@ -1,11 +1,12 @@
 // The topic index (plan 2026-11-02, Task 22, End states 1 and 9).
 //
-// Every case builds a `TopicIndex` over the shipped catalog and a memory store with hand-set
-// states, and states one rule: a search for an English gloss lands on the word; readings, form
-// names, counters, use labels and catalog search terms are found too; a use lists its grammar
-// points and particles; each browse set holds what it names; a topic counts its items by state
-// and never as a bare percentage; and the topic pill follows the roll-up (Mastered when every
-// item is Mastered, Shaky when any is Shaky, Learning when any has an attempt, New otherwise).
+// Every case builds a `TopicIndex` over the test course catalog and a memory store with
+// hand-set states, and states one rule: a search for an English gloss lands on the word;
+// readings, form names, counters, use labels and catalog search terms are found too; a use
+// lists its grammar points and particles; each browse set holds what it names; a topic counts
+// its items by state and never as a bare percentage; and the topic pill follows the roll-up
+// (Mastered when every item is Mastered, Shaky when any is Shaky, Learning when any has an
+// attempt, New otherwise).
 
 import 'dart:convert';
 import 'dart:io';
@@ -23,9 +24,9 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widge
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammar = _read('assets/lessons/jp_grammar.json');
-final catalog =
-    ItemCatalog.fromDocs(grammar, _read('assets/lessons/jp_lessons.json'));
+final grammar = _read('test/fixtures/course/jp_grammar.json');
+final catalog = ItemCatalog.fromDocs(
+    grammar, _read('test/fixtures/course/jp_lessons.json'));
 
 const int today = 200;
 
@@ -62,29 +63,29 @@ void main() {
     test('an English gloss lands on the word', () {
       final hits = index.search('book');
       expect(hits, isNotEmpty);
-      expect(hits.first.itemId, 'L02_00');
+      expect(hits.first.itemId, 'L02_03');
       expect(catalog.byId(hits.first.itemId!)!.title, 'ほん');
       // The longer glosses that contain it still come, after the exact one.
       final ids = [for (final h in hits) h.itemId];
-      expect(ids, containsAll(['L10_22', 'L27_21']));
+      expect(ids, containsAll(['L09_06', 'L27_06']));
     });
 
     test('one meaning of a gloss with several lands on the word', () {
       final watch = catalog
           .ofKind(ItemKind.word)
-          .firstWhere((w) => w.probes.first.text == 'watch, clock');
-      expect(index.search('clock').first.itemId, watch.id);
-      expect(index.search('Clock ').first.itemId, watch.id,
+          .firstWhere((w) => w.probes.first.text == 'see, watch');
+      expect(index.search('watch').first.itemId, watch.id);
+      expect(index.search('Watch ').first.itemId, watch.id,
           reason: 'case and spaces do not matter');
     });
 
     test('a reading lands on the word', () {
-      expect(index.search('じしょ').first.itemId, 'L02_01');
+      expect(index.search('いぬ').first.itemId, 'L02_01');
     });
 
     test('a romaji query lands on the word its hiragana spells (#137)', () {
-      expect(index.search('jisho').first.itemId, 'L02_01');
-      expect(index.search('JISHO').first.itemId, 'L02_01');
+      expect(index.search('inu').first.itemId, 'L02_01');
+      expect(index.search('INU').first.itemId, 'L02_01');
     });
 
     test(
@@ -93,15 +94,14 @@ void main() {
       expect(index.search('plain form').map((h) => h.itemId),
           contains('mari.L26.1'));
       expect(index.search('plain form (ふつう)＋んです').first.itemId, 'mari.L26.1');
-      expect(index.search('じしょ').first.itemId, 'L02_01');
+      expect(index.search('いぬ').first.itemId, 'L02_01');
     });
 
     test('a pattern, a summary and a catalog search term land on the point',
         () {
-      expect(index.search('Nが できます').first.itemId, 'mari.L27.3');
-      expect(index.search('Describe abilities using a noun').first.itemId,
-          'mari.L27.3');
-      expect(index.search('にほんごが できます。').first.itemId, 'mari.L27.3');
+      expect(index.search('〜は〜が、〜は〜').first.itemId, 'mari.L27.3');
+      expect(index.search('Contrast two things').first.itemId, 'mari.L27.3');
+      expect(index.search('いぬは すきじゃ ありません').first.itemId, 'mari.L27.3');
     });
 
     test('a form name lands on the verb form topic', () {
@@ -114,7 +114,7 @@ void main() {
     });
 
     test('a counter lands on the counters table', () {
-      for (final q in ['people', '人', 'にん']) {
+      for (final q in ['flat things', '枚', 'まい']) {
         final hit = index.search(q).firstWhere((h) => h.topic != null);
         expect(hit.topic!.id, 'table.counters', reason: q);
         expect(hit.topic!.itemIds.every((id) => id.startsWith('ref.counters.')),
@@ -134,23 +134,23 @@ void main() {
 
     test('a hit carries the item state and its next review', () {
       final withState = indexOf(
-          states: {'L02_00': MasteryStatus.learning},
-          srs: {'L02_00': srsDue(today + 3)});
+          states: {'L02_03': MasteryStatus.learning},
+          srs: {'L02_03': srsDue(today + 3)});
       final hit = withState.search('book').first;
-      expect(hit.itemId, 'L02_00');
-      expect(withState.statusOf('L02_00'), MasteryStatus.learning);
-      expect(withState.nextDue('L02_00'), today + 3);
+      expect(hit.itemId, 'L02_03');
+      expect(withState.statusOf('L02_03'), MasteryStatus.learning);
+      expect(withState.nextDue('L02_03'), today + 3);
       expect(withState.nextDue('L02_01'), isNull);
     });
   });
 
   group('browse', () {
-    test('By use holds the 30 uses, and a use lists its points and particles',
+    test('By use holds every use, and a use lists its points and particles',
         () {
       final index = indexOf();
       final uses = index.browse(BrowseSet.byUse);
       expect(uses.length, (grammar['uses'] as List).length);
-      expect(uses.length, 30);
+      expect(uses, isNotEmpty);
       final condition = index.use('condition')!;
       expect(condition.title, 'If and when');
       expect(

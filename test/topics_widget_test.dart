@@ -1,15 +1,15 @@
 // Tests for the Topics screen and the topic page (plan 2026-11-02, Task 23, End state 9).
 //
-// Both screens read a `TopicIndex` over the shipped catalog and a memory store, with an injected
-// clock. The cases: the Topics tab has one search box and the browse sets; a search result row
-// shows the item's state pill and its next review; a browse set lists its topics with counts by
-// state and a pill; a topic page shows its counts, its items with state and next due, Related
-// topics, and one loud Practice this topic; Practice this topic asks the due items first and
-// writes early answers per PIN-14 (a clear changes nothing, a wrong counts); a row opens the
-// item page; a query past kSearchMax ends with a line that says the list is cut; the app
-// router resolves the Topics, topic page and item page routes by name with their query keys;
-// and under a router a topic row pushes the topic route with its id. A fake probe builder
-// stands in for the probe widgets, as in item_detail_test.dart.
+// Both screens read a `TopicIndex` over the test course catalog and a memory store, with an
+// injected clock. The cases: the Topics tab has one search box and the browse sets; a search
+// result row shows the item's state pill and its next review; a browse set lists its topics
+// with counts by state and a pill; a topic page shows its counts, its items with state and
+// next due, Related topics, and one loud Practice this topic; Practice this topic asks the due
+// items first and writes early answers per PIN-14 (a clear changes nothing, a wrong counts); a
+// row opens the item page; a query past kSearchMax ends with a line that says the list is cut;
+// the app router resolves the Topics, topic page and item page routes by name with their query
+// keys; and under a router a topic row pushes the topic route with its id. A fake probe
+// builder stands in for the probe widgets, as in item_detail_test.dart.
 //
 // Plan 2026-11-06, Task 1: a particle that no Mari lesson teaches opens its topic page with
 // the particle block on top and never its example or cloze sentence (PIN-5, End state 2), and
@@ -57,9 +57,9 @@ import 'jp_screen_harness.dart' show holdHttpRequests;
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammar = _read('assets/lessons/jp_grammar.json');
-final catalog =
-    ItemCatalog.fromDocs(grammar, _read('assets/lessons/jp_lessons.json'));
+final grammar = _read('test/fixtures/course/jp_grammar.json');
+final catalog = ItemCatalog.fromDocs(
+    grammar, _read('test/fixtures/course/jp_lessons.json'));
 
 const int today = 300;
 
@@ -243,13 +243,13 @@ void main() {
         'a search result row shows the item state pill and its next review',
         (tester) async {
       final store = JpStoreMemory();
-      final book = catalog.byId('L02_00')!;
+      final book = catalog.byId('L02_03')!;
       await record(store, answer(book, today - 2, Grade.clear));
       await pumpTopics(tester, store);
 
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
-      final row = find.byKey(const ValueKey('item-L02_00'));
+      final row = find.byKey(const ValueKey('item-L02_03'));
       expect(row, findsOneWidget);
       // One pick tick from the card (plan 2026-11-30, Task 10).
       expect(
@@ -275,7 +275,7 @@ void main() {
         'a Waiting search result row shows no next review and never says not queued',
         (tester) async {
       final store = JpStoreMemory();
-      final book = catalog.byId('L02_00')!;
+      final book = catalog.byId('L02_03')!;
       await record(store, answer(book, today - 2, Grade.clear));
       expect((await store.srs(book.id))!.dueDay, isNotNull);
       await store.putMastery(MasteryState(
@@ -290,7 +290,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
-      final row = find.byKey(const ValueKey('item-L02_00'));
+      final row = find.byKey(const ValueKey('item-L02_03'));
       expect(row, findsOneWidget);
       expect(
           find.descendant(
@@ -306,8 +306,7 @@ void main() {
         (tester) async {
       await pumpTopics(tester, JpStoreMemory());
 
-      await tester.enterText(
-          find.byType(TextField), 'Explain a reason or circumstance');
+      await tester.enterText(find.byType(TextField), 'Explain a reason');
       await settle(tester);
       final row = find.byKey(const ValueKey('item-mari.L26.1'));
       expect(row, findsOneWidget);
@@ -323,8 +322,8 @@ void main() {
       await settle(tester);
       expect(
           find.descendant(
-              of: find.byKey(const ValueKey('item-L02_00')),
-              matching: find.text(catalog.byId('L02_00')!.title)),
+              of: find.byKey(const ValueKey('item-L02_03')),
+              matching: find.text(catalog.byId('L02_03')!.title)),
           findsOneWidget,
           reason: 'a word keeps its own title');
     });
@@ -356,7 +355,7 @@ void main() {
       await pumpTopics(tester, JpStoreMemory());
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
-      final row = find.byKey(const ValueKey('item-L02_00'));
+      final row = find.byKey(const ValueKey('item-L02_03'));
       expect(
           find.descendant(
               of: row,
@@ -393,7 +392,7 @@ void main() {
       await pumpTopics(tester, JpStoreMemory());
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
-      await tapKey(tester, 'item-L02_00');
+      await tapKey(tester, 'item-L02_03');
       await settle(tester);
       expect(find.byType(ItemDetailWidget), findsOneWidget);
       expect(shows(kPracticeNow), isTrue);
@@ -750,7 +749,7 @@ void main() {
       await settle(tester);
     }
 
-    test('the shipped particles include ones no Mari lesson teaches', () {
+    test('the test course particles include ones no Mari lesson teaches', () {
       expect(particlesUntaught(), isNotEmpty);
     });
 

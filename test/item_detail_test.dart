@@ -1,6 +1,6 @@
 // Tests for the item page (plan 2026-11-02, Task 24, End state 9).
 //
-// The page reads one item's own attempts from a memory store over the shipped catalog, with an
+// The page reads one item's own attempts from a memory store over the test course, with an
 // injected clock. The cases: the pure `itemDetailOf` (the state from the item's own attempts,
 // PIN-1; the probes seen clear; what remains: the right answers still needed per format, then
 // the surprise checks, with no date (plan 2026-11-30, Task 10); the Say-it counts; the
@@ -10,7 +10,7 @@
 // review, history rows, a word's practice listens under their own heading and a grammar
 // point's Say-it counts with the never-counts line (plan 2026-11-06, ASK-4), the two notes
 // from `itemNotesOf` on synthetic items, neither the "no production probe yet" line (A8) nor
-// the "one question kind only" line (PIN-15) on a shipped item since every kind has a say card
+// the "one question kind only" line (PIN-15) on a course item since every kind has a say card
 // (plan 2026-11-06, Task 6), and Practice now, a one-item
 // session written as early practice when the item is not due (PIN-14: a clear changes nothing,
 // a wrong counts) and as a review when it is, with Look at the sheet on a practice card (Back
@@ -48,8 +48,9 @@ import 'jp_screen_harness.dart'
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 ItemDef firstOf(ItemKind kind) => catalog.ofKind(kind).first;
 
@@ -478,7 +479,7 @@ void main() {
   });
 
   // The two notes stay live code for an item with no production probe or one template, which
-  // no shipped kind is (plan 2026-11-06, Task 6), so a synthetic item shows each one.
+  // no course kind is (plan 2026-11-06, Task 6), so a synthetic item shows each one.
   group('itemNotesOf (A8, PIN-15)', () {
     ItemDef synthetic(List<ProbeDef> probes) => ItemDef(
         id: 'test.notes',
@@ -520,7 +521,7 @@ void main() {
       expect(itemNotesOf(item), isEmpty);
     });
 
-    test('no shipped kind gets a note', () {
+    test('no course kind gets a note', () {
       for (final kind in ItemKind.values) {
         for (final item in catalog.ofKind(kind)) {
           expect(itemNotesOf(item), isEmpty, reason: item.id);
@@ -727,7 +728,7 @@ void main() {
     });
 
     // Since every kind has a say card (plan 2026-11-06, Task 6), a pair and a table row have
-    // a production probe and no item has one template, so neither line shows on the shipped
+    // a production probe and no item has one template, so neither line shows on the course
     // catalog.
     testWidgets('a pair has a production probe, its say card (A8, Task 6)',
         (tester) async {

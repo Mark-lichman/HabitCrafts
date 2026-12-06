@@ -1,0 +1,15 @@
+{
+ "source_id": "s01_number",
+ "sha256": "made-up",
+ "state": "needs_review",
+ "item_count": 5,
+ "validation": {"passed": true, "failures": []},
+ "review_notes": ["A made-up number table written for the pipeline tests. It is not course material (plan 2026-11-30, D4)."],
+ "items": [
+  {"table": "counters", "number": "1", "counter": {"written": "本", "kana": "ほん", "gloss": "long things"}, "reading": "いっぽん", "alt": [], "mark": "sound_change", "id": "s01_number.counters.本.1"},
+  {"table": "counters", "number": "2", "counter": {"written": "本", "kana": "ほん", "gloss": "long things"}, "reading": "にほん", "alt": [], "mark": "regular", "id": "s01_number.counters.本.2"},
+  {"table": "months", "number": "1", "counter": {"written": "〜か月", "kana": "かげつ", "gloss": "months (length)"}, "reading": "いっかげつ", "alt": [], "mark": "regular", "id": "s01_number.months.〜か月.1"},
+  {"table": "dates", "number": "2", "counter": {"written": "日", "kana": "か", "gloss": "day of the month"}, "reading": "ふつか", "alt": [], "mark": "special", "id": "s01_number.dates.日.2"},
+  {"table": "durations", "number": "3", "counter": {"written": "日間", "kana": "かかん", "gloss": "days (length)"}, "reading": "みっかかん", "alt": [], "mark": "special", "id": "s01_number.durations.日間.3"}
+ ]
+}

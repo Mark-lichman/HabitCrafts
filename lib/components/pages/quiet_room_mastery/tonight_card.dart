@@ -2,8 +2,9 @@
 //
 // The Tonight card (plan 2026-11-30, Task 11, End state 15; Task 25): the one card both
 // entries to the daily lesson show.
-//   * the Japanese home (quiet_room_japanese_widget.dart), the signed-out start screen, shows
-//     it as its lesson card;
+//   * the Japanese home (quiet_room_japanese_widget.dart), at its named route, shows it as its
+//     lesson card. Signed out, the app opens on the login instead (Task 29), because the course
+//     loads from the account;
 //   * the signed-in Today (quiet_room_today_widget.dart) shows it as its Daily lesson card,
 //     through [TonightPanel]. Signed in, nav.dart serves Today at `/` and `/homePage`, not the
 //     Japanese home, so without it a signed-in learner never saw the card count, the done
@@ -32,6 +33,7 @@
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/course_source.dart' show CourseUnavailable;
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
@@ -53,6 +55,11 @@ const kLaunchFailureReason = "resolving today's launch";
 
 /// The lesson card's label on the Japanese home.
 const String kTonightLabel = 'TONIGHT';
+
+/// The lesson card's line when the course cannot load (plan 2026-11-30, Task 29, #306). The
+/// card says it in plain words, never the [CourseUnavailable] type name.
+const String kTonightCourseUnavailable = "Could not load today's plan: your "
+    'course did not load. Check that you are signed in and online, then open the app again.';
 
 /// The lesson card's title on a finished day (plan 2026-11-30, Task 11).
 const String kDoneCloseApp = 'Done. Close the app.';
@@ -349,7 +356,10 @@ class TonightCard extends StatelessWidget {
     }
     if (launch == null || launch.plan == null) {
       return card([
-        Text("Could not load today's plan: $error",
+        Text(
+            error is CourseUnavailable
+                ? kTonightCourseUnavailable
+                : "Could not load today's plan: $error",
             style: qrText(t, color: t.clay600)),
       ]);
     }

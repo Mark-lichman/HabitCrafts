@@ -1,9 +1,9 @@
 // Tests for the vocabulary speaking screen (plan 2026-11-02, Tasks 2 and 10).
 //
 // The screen runs a real SpeechService on fake engines (SpeechService.withEngines), so the
-// listen, Stop, pause and error paths are the ones the screen ships with. The deck is the real
-// lesson 25 of assets/lessons/jp_lessons.json, read through LessonCatalog as the screen
-// reads it.
+// listen, Stop, pause and error paths are the ones the screen ships with. The deck is lesson
+// 25 of the made-up test course, test/fixtures/course/jp_lessons.json, read through
+// LessonCatalog as the screen reads it.
 //
 // What is pinned (End state 11, PIN-3):
 //   * an unverified listen never counts by itself; it asks Got it or Missed it, as the speak
@@ -36,7 +36,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
@@ -50,14 +49,15 @@ import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
 
+import 'course_fixture.dart' show TestCoursePicture;
 import 'jp_screen_harness.dart';
 import 'speech_service_test.dart' show FakeStt, FakeTts;
 
 const _lesson = 25;
-const _lessonFile = 'assets/lessons/jp_lessons.json';
+const _lessonFile = 'test/fixtures/course/jp_lessons.json';
 
 /// The illustrated words of [lesson] (lesson 25 unless a test names another), read straight
-/// from disk, keyed by image path.
+/// from disk, keyed by picture file name (`L25_00.webp`).
 Map<String, Map<String, dynamic>> lessonWords([int lesson = _lesson]) {
   final d =
       json.decode(File(_lessonFile).readAsStringSync()) as Map<String, dynamic>;
@@ -66,7 +66,7 @@ Map<String, Map<String, dynamic>> lessonWords([int lesson = _lesson]) {
       .firstWhere((l) => l['lesson'] == lesson);
   return {
     for (final i in (l['items'] as List).cast<Map<String, dynamic>>())
-      if (i['image'] != null) i['image'] as String: i,
+      if (i['image'] != null) (i['image'] as String).split('/').last: i,
   };
 }
 
@@ -135,7 +135,6 @@ class Rig {
   Future<void> open(WidgetTester tester) async {
     // A future cached by an earlier test's fake clock never reaches this one: load afresh,
     // in the real zone, before the screen asks LessonCatalog for it.
-    rootBundle.evict(_lessonFile);
     LessonCatalog.resetForTest();
     await tester.runAsync(LessonCatalog.lessons);
     await pumpStudyScreen(
@@ -150,7 +149,7 @@ class Rig {
         clock: clock,
       ),
     );
-    // The lesson file is large, so its load decodes off the fake clock.
+    // The lesson file's cached future belongs to the real zone, so wait in real time.
     for (var i = 0;
         i < 50 && find.text('What is this?').evaluate().isEmpty;
         i++) {
@@ -161,9 +160,10 @@ class Rig {
     expect(find.text('What is this?'), findsOneWidget);
   }
 
-  /// The image path of the word on screen.
+  /// The picture file of the word on screen, from the test course (course_fixture.dart).
   String shownImage(WidgetTester tester) =>
-      (tester.widget<Image>(find.byType(Image)).image as AssetImage).assetName;
+      (tester.widget<Image>(find.byType(Image)).image as TestCoursePicture)
+          .file;
 
   /// The kana of the word on screen.
   String shownKana(WidgetTester tester) =>
@@ -197,12 +197,10 @@ class Rig {
   /// Steps through the deck to the card whose picture is [id]'s, and fails if it never shows.
   Future<void> seek(WidgetTester tester, String id) async {
     final deck = lessonWords(lesson).length;
-    for (var i = 0;
-        i < deck && !shownImage(tester).endsWith('/$id.webp');
-        i++) {
+    for (var i = 0; i < deck && shownImage(tester) != '$id.webp'; i++) {
       await next(tester);
     }
-    expect(shownImage(tester), endsWith('/$id.webp'));
+    expect(shownImage(tester), '$id.webp');
   }
 }
 
@@ -416,11 +414,11 @@ void main() {
     testWidgets(
         'the headache card hands its speech-only kanji forms to the judge (#88)',
         (tester) async {
-      // Lesson 17 of the published word file holds the card: いたいです, context あたまが,
-      // and no kanji spelling. Only its `speech` forms can match a kanji transcript.
-      final rig = Rig(lesson: 17);
+      // Lesson 2 of the test course holds the card: いたいです, context あたまが, and no
+      // kanji spelling. Only its `speech` forms can match a kanji transcript.
+      final rig = Rig(lesson: 2);
       await rig.open(tester);
-      await rig.seek(tester, 'L17_29');
+      await rig.seek(tester, 'L02_02');
       expect(rig.shownKana(tester), 'いたいです');
       await rig.say(tester, '頭が痛いです');
       expect(rig.results.last.speech.heard, '頭が痛いです');
@@ -431,11 +429,11 @@ void main() {
     testWidgets(
         'a card with only a context form still takes its own kana (#88)',
         (tester) async {
-      // Lesson 7 of the published word file holds the card: かけます, context でんわを,
-      // and one speech form, 電話{でんわ}を かけます, which holds the kana and more.
+      // Lesson 7 of the test course holds the card: かけます, context でんわを, and one
+      // speech form, 電話{でんわ}を かけます, which holds the kana and more.
       final rig = Rig(lesson: 7);
       await rig.open(tester);
-      await rig.seek(tester, 'L07_08');
+      await rig.seek(tester, 'L07_03');
       expect(rig.shownKana(tester), 'かけます');
       await rig.say(tester, 'かけます');
       expect(rig.results.last.speech.heard, 'かけます');
@@ -697,8 +695,8 @@ void main() {
       Map<String, dynamic> read(String path) =>
           json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
       final lessons = read(_lessonFile);
-      final catalog =
-          ItemCatalog.fromDocs(read('assets/lessons/jp_grammar.json'), lessons);
+      final catalog = ItemCatalog.fromDocs(
+          read('test/fixtures/course/jp_grammar.json'), lessons);
       // Every illustrated word of every lesson, so lesson 25's deck is a subset.
       final words = [
         for (final l

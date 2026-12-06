@@ -28,7 +28,7 @@ import 'jp_screen_harness.dart';
 
 final _catalog = ItemCatalog.fromDocs(
     readLessonFile(),
-    json.decode(File('assets/lessons/jp_lessons.json').readAsStringSync())
+    json.decode(File('test/fixtures/course/jp_lessons.json').readAsStringSync())
         as Map<String, dynamic>);
 
 /// A drill wired to a fresh memory store through the real recorder.

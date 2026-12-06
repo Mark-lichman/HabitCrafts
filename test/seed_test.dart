@@ -1,9 +1,9 @@
 // The first-launch seed (Task 15, D7, D21, D26, PIN-7, PIN-12). Every case seeds a memory
-// store from the shipped catalog: the default set re-counted from the catalog (A6), zero
-// attempts and no state, every seeded item unmastered with zero clears, the 20-day spread in
+// store from the test course: the default set re-counted from the catalog (A6), zero
+// attempts and no state, every seeded item unmastered with zero credits, the 20-day spread in
 // lesson order, an unticked lesson seeding nothing with `newIntakeOrder` still ordering its
-// items, Clear all seeding nothing, the first
-// real clear on a seeded item as clear one of four, the seed running once, an item with a
+// items, Clear all seeding nothing, the first real clear on a seeded item as its first
+// credit, still in Learning, the seed running once, an item with a
 // schedule keeping it, the v2 keys coming in through the migration, and a rebuild restoring
 // the seeded due days. The ticked lessons stay stored as `studied` events (plan 2026-11-30,
 // Task 5): the default set on a first launch, only the changed ticks over a synced set, and a
@@ -37,9 +37,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammarDoc = _read('assets/lessons/jp_grammar.json');
-final catalog =
-    ItemCatalog.fromDocs(grammarDoc, _read('assets/lessons/jp_lessons.json'));
+final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
+final catalog = ItemCatalog.fromDocs(
+    grammarDoc, _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 /// An SRS state an answer leaves on an item.
@@ -125,7 +125,7 @@ void main() {
 
   test(
       'the seed writes no attempt, no FSRS state and no clear: every seeded item is '
-      'unmastered with zero clears (PIN-7)', () async {
+      'unmastered with zero credits (PIN-7)', () async {
     final store = JpStoreMemory();
     await seedDefault(store);
     expect(await store.attempts(), isEmpty);
@@ -222,7 +222,9 @@ void main() {
     expect([for (final i in intake) i.id], [...words10, ...grammar27]);
   });
 
-  test('a first real clear on a seeded item is clear one of four', () async {
+  test(
+      'a first real clear on a seeded item is its first credit, still in Learning',
+      () async {
     final store = JpStoreMemory();
     await seedDefault(store);
     final dueToday = await store.dueOnOrBefore(day);

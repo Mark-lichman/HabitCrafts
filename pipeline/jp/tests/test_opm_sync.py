@@ -35,6 +35,8 @@ sys.path.insert(0, str(JP.parent))
 
 import extraction_schemas as xs  # noqa: E402
 import stages  # noqa: E402
+from common import INPUT_DIR  # noqa: E402
+from course_mode import REAL_INPUTS  # noqa: E402
 
 # Process fill color in the generator -> STAGE_IO kind (see S.lm / S.lmZ / S.det / S.human).
 FILL_KIND = {"#dae8fc": xs.LM, "#b8d4f5": xs.LM, "#f0f0f0": xs.DET, "#ffe6cc": xs.HUMAN}
@@ -155,6 +157,13 @@ def _modules_on_disk() -> set[str]:
             if not skip & set(p.relative_to(JP).parts[:-1])}
 
 
+def _input_module(module: str) -> bool:
+    """True for a registered module that moves with the course inputs: review/ holds the
+    judge files and the scripts that applied them, and it sits in the course input folder
+    (JP_COURSE_INPUT_DIR), outside the repo (plan 2026-11-30, Task 28, D4)."""
+    return module.startswith("review/")
+
+
 def test_every_pipeline_module_is_registered_or_a_helper():
     on_disk = _modules_on_disk()
     assert "publish.py" in on_disk
@@ -169,6 +178,11 @@ def test_registry_entries_exist_and_name_real_stages():
         assert names, f"{module}: registers no stage"
         for s in names:
             assert s in xs.STAGE_IO, f"{module}: {s} is not a STAGE_IO stage"
+        if _input_module(module) and module not in on_disk:
+            # In the input folder: checked there when the tests run on a real one.
+            if REAL_INPUTS:
+                assert (INPUT_DIR / module).is_file(), f"{module}: no such file in {INPUT_DIR}"
+            continue
         assert module in on_disk, f"{module}: no such file"
     for module in stages.HELPERS:
         assert module in on_disk, f"helper {module}: no such file"
@@ -510,6 +524,126 @@ def test_opm_sd5_opl_names_the_daily_lesson_parts_and_caps():
     assert [int(n) for n in budget.groups()] == \
         [_dart_minutes("kTargetSeconds"), _dart_minutes("kCeilingSeconds")], \
         f"Planning names the minute budget {budget.groups()}"
+
+
+# ───────────── plan 2026-11-30 (learning-mastery-build), Task 33 ─────────────
+# SD5 and SD6 draw the Learning and Mastery rule of mastery_rule.dart: New, Learning, Waiting,
+# Mastered, ticks per format, then surprise checks in windows. The old clears rule (four clears
+# on four days, the Shaky state and its two-clears regain) is gone from all three files. The
+# oracle for the numbers is the Dart source.
+
+ATTEMPT = REPO / "lib/components/pages/quiet_room_mastery/attempt.dart"
+RULE_STATES = ["new", "learning", "waiting", "mastered"]
+_OLD_RULE = re.compile(r"clears on four days|two clears|clears: 0 to 4|of 4 clears|2 clears",
+                       flags=re.I)
+
+
+def _old_rule_terms(text: str) -> list[str]:
+    """Every phrase of the old clears rule in [text]."""
+    return _OLD_RULE.findall(text)
+
+
+def _format_ticks() -> str:
+    """`kFormatCreditsNeeded` in attempt.dart, in `AttemptFormat` order: `pick 1, hear 3, ...`."""
+    src = ATTEMPT.read_text(encoding="utf-8")
+    order = re.search(r"enum AttemptFormat \{(.*?)\}", src, flags=re.S)
+    body = re.search(r"kFormatCreditsNeeded = \{(.*?)\};", src, flags=re.S)
+    assert order and body, "AttemptFormat or kFormatCreditsNeeded not found in attempt.dart"
+    need = dict(re.findall(r"AttemptFormat\.(\w+): (\d+)", body.group(1)))
+    formats = [f.strip() for f in order.group(1).split(",") if f.strip()]
+    assert formats and set(formats) == set(need), "kFormatCreditsNeeded misses a format"
+    return ", ".join(f"{f} {need[f]}" for f in formats)
+
+
+def _check_windows() -> list[tuple[int, int]]:
+    """`kCheckWindows` in mastery_rule.dart: (first day, last day) of each check window."""
+    body = re.search(r"kCheckWindows = \[(.*?)\];", MASTERY_RULE.read_text(encoding="utf-8"),
+                     flags=re.S)
+    assert body, "kCheckWindows not found in mastery_rule.dart"
+    windows = [(int(a), int(b)) for a, b in
+               re.findall(r"\(min: (\d+), max: (\d+)\)", body.group(1))]
+    assert windows, "kCheckWindows holds no window"
+    return windows
+
+
+def _checks_to_master() -> int:
+    m = re.search(r"const int kChecksToMaster = (\d+);", MASTERY_RULE.read_text(encoding="utf-8"))
+    assert m, "kChecksToMaster not found in mastery_rule.dart"
+    return int(m.group(1))
+
+
+def _states_the_rule(text: str) -> list[str]:
+    """What [text] fails to state of the Dart rule: the ticks per format, the number of checks,
+    and each check window in order. An empty list means it states all of them."""
+    flat = _one_line(text)
+    missing = []
+    if _format_ticks() not in flat:
+        missing.append(f"ticks {_format_ticks()}")
+    if not re.search(rf"\b{_checks_to_master()} (?:right )?surprise checks?\b", flat):
+        missing.append(f"{_checks_to_master()} surprise checks")
+    at = 0
+    for lo, hi in _check_windows():
+        at = flat.find(f"{lo} to {hi}", at)
+        if at == -1:
+            missing.append(f"window {lo} to {hi}")
+            break
+    return missing
+
+
+def _state_titles(page_xml: str, ids: list[str]) -> list[str]:
+    """The bold title of each cell in [ids] on one diagram page, in [ids] order."""
+    titles = []
+    for cid in ids:
+        m = re.search(r"<b>(.*?)</b>", _cell_value(page_xml, cid))
+        titles.append(m.group(1) if m else "")
+    return titles
+
+
+def test_opm_draws_the_learning_and_mastery_states(drawio_text):
+    sd6 = _diagram(drawio_text, "SD6")
+    assert _state_titles(sd6, ["N6", "L6", "W6", "M6"]) == RULE_STATES
+    assert "shaky" not in " ".join(_cell_values(sd6)).lower(), "SD6 still draws Shaky"
+    sd5 = _diagram(drawio_text, "SD5")
+    assert _state_titles(sd5, ["MS1", "MS2", "MS3", "MS4"]) == RULE_STATES
+    assert "shaky" not in " ".join(_cell_values(sd5)).lower(), "SD5 still draws Shaky"
+
+
+def test_opm_sd6_states_the_rule_numbers_from_the_dart_source(drawio_text):
+    sd6_opl = _opl_section(OPL.read_text(encoding="utf-8"), "SD6 — Mastery Judging")
+    assert _states_the_rule(sd6_opl) == [], "SD6's OPL differs from mastery_rule.dart"
+    r6 = re.sub(r"<[^>]+>", " ", _cell_value(_diagram(drawio_text, "SD6"), "R6"))
+    assert _states_the_rule(r6) == [], "SD6's R6 box differs from mastery_rule.dart"
+
+
+def test_opm_holds_no_old_clears_rule():
+    for path in (OPL, GEN, DRAWIO):
+        found = _old_rule_terms(path.read_text(encoding="utf-8"))
+        assert found == [], f"{path.name} still states the old clears rule: {found}"
+
+
+def test_opm_rule_guards_can_fail():
+    old = ("**Mastery State** changes from **learning** to **mastered** on the fourth counting "
+           "clear: four clears on four days while due, and back to **mastered** after two clears.")
+    assert _old_rule_terms(old) == ["clears on four days", "two clears"]
+    assert _old_rule_terms("clears: 0 to 4 · n of 4 clears · 2 clears, the 2nd") != []
+    assert _states_the_rule(old) != []
+    # Windows out of order, or a changed tick count, are caught.
+    lo_hi = [f"{lo} to {hi}" for lo, hi in _check_windows()]
+    good = f"ticks: {_format_ticks()}. {_checks_to_master()} surprise checks: " + ", ".join(lo_hi)
+    assert _states_the_rule(good) == []
+    assert _states_the_rule(f"ticks: {_format_ticks()}. {_checks_to_master()} surprise checks: "
+                            + ", ".join(reversed(lo_hi))) != []
+    assert _states_the_rule(good.replace(_format_ticks(), "pick 1, hear 3")) != []
+    # A dropped or changed check count is caught, though the ticks line, written as the doc
+    # writes it ("write 3 (kFormatCreditsNeeded)"), holds the same digit and a space.
+    n = _checks_to_master()
+    doc_like = good.replace(f"{_format_ticks()}.", f"{_format_ticks()} (kFormatCreditsNeeded).")
+    assert _states_the_rule(doc_like) == []
+    assert _states_the_rule(doc_like.replace(f"{n} surprise checks", "surprise checks")) != []
+    assert _states_the_rule(
+        doc_like.replace(f"{n} surprise checks", f"{n + 2} surprise checks")) != []
+    assert _states_the_rule(
+        doc_like.replace(f"{n} surprise checks", f"{n} right surprise checks")) == []
 
 
 def test_opm_schema_mirror_names_the_daily_lesson_parts_and_caps():

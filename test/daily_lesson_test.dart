@@ -1,5 +1,5 @@
 // The daily lesson builder (plan 2026-11-30, Task 6, End states 5 and 6). Every case builds a
-// lesson from a memory store, the shipped catalog and an injected clock, and states one rule:
+// lesson from a memory store, the test course catalog and an injected clock, and states one rule:
 // 10 items, fewer only when the pools run short; at most 2 New; the order New, Practice, Keep;
 // at most 3 surprise checks; Keep first when space is short; 2 places for studied words no
 // goal uses, latest lesson first; New from the goal's open small goals, nearest due date first,
@@ -37,8 +37,9 @@ import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 const int today = 400;
@@ -890,7 +891,10 @@ void main() {
     });
 
     test('intake never offers an introduced or a duplicate item', () {
-      final introduced = {for (final i in catalog.items.take(400)) i.id};
+      // Every item but the last 50 is introduced, so exactly 50 are left to offer.
+      final introduced = {
+        for (final i in catalog.items.take(catalog.items.length - 50)) i.id
+      };
       final out = newIntakeOrder(catalog, introduced, 50);
       expect(out, hasLength(50));
       expect(out.where((i) => introduced.contains(i.id)), isEmpty);

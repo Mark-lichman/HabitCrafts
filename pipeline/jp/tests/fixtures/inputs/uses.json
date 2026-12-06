@@ -1,0 +1,22 @@
+{
+ "note": "Made-up uses written for the pipeline tests. They are not course material (plan 2026-11-30, D4).",
+ "uses": [
+  {"id": "reason", "label": "Giving a reason"},
+  {"id": "request", "label": "Asking someone to do something"},
+  {"id": "meaning", "label": "Saying what something means"},
+  {"id": "role", "label": "Saying a role"},
+  {"id": "topic", "label": "Naming a topic"},
+  {"id": "counting", "label": "Counting"},
+  {"id": "transitivity", "label": "Who does it"},
+  {"id": "forms", "label": "Verb forms"}
+ ],
+ "points": {
+  "made.L1.1": ["reason"],
+  "made.L1.2": ["request"],
+  "made.L2.1": ["meaning"]
+ },
+ "particles": {
+  "として": ["role"],
+  "について": ["topic"]
+ }
+}

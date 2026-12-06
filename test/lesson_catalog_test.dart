@@ -160,7 +160,8 @@ void main() {
     LessonCatalog.useSourceForTest(source);
   });
 
-  tearDownAll(() => LessonCatalog.useSourceForTest(const BundleCourseSource()));
+  tearDownAll(
+      () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
 
   group('jp_lessons.json', () {
     late JpLessonsDoc doc;
@@ -658,7 +659,7 @@ void main() {
 
     test('a words-file picture path shows the account picture by file name',
         () {
-      expect(coursePicture('assets/lessons/img/L02_00.webp'),
+      expect(coursePicture('course/img/L02_00.webp'),
           CoursePicture(source, 'L02_00.webp', 'alice'));
       expect(coursePicture(wordPicture('L02_00')),
           CoursePicture(source, 'L02_00.webp', 'alice'));
@@ -692,7 +693,8 @@ void main() {
       expect([for (final i in catalog.ofKind(ItemKind.word)) i.id],
           [for (final w in words) w.itemId]);
       expect(words.map((w) => w.itemId), contains('L02_00'));
-      expect(words.map((w) => w.itemId), contains('w.akeru'));
+      // A word with no picture keeps its own id.
+      expect(words.map((w) => w.itemId), contains('w.ochiru'));
     });
   });
 

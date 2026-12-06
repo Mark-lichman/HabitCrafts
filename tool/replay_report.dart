@@ -4,11 +4,14 @@
 // Run it on an export (Study record > Export) from the repo root:
 //
 //   /c/src/flutter/bin/flutter test tool/replay_report.dart \
-//     --dart-define=EXPORT=<path to the .jsonl export>
+//     --dart-define=EXPORT=<path to the .jsonl export> \
+//     --dart-define=COURSE=<folder that holds jp_grammar.json and jp_lessons.json>
 //
 // It runs under `flutter test` because the export reader imports Flutter. The item catalog
-// is read from assets/lessons (jp_grammar.json, jp_lessons.json). With no EXPORT it skips.
-// The report reads and prints only: it writes no file and no store.
+// is read from the COURSE folder: the course is never in the repo (plan 2026-11-30, D4), so
+// pass the folder publish.py writes to report on a real export. With no COURSE it reads the
+// made-up test course in test/fixtures/course, whose items a real export does not hold.
+// With no EXPORT it skips. The report reads and prints only: it writes no file and no store.
 //
 // The report shows what A1 assumes: no item is Mastered under the new rule until it passes
 // 3 surprise checks, so an item the old rule called Mastered reads as Learning or Waiting.
@@ -77,9 +80,10 @@ void main() {
       markTestSkipped('pass --dart-define=EXPORT=<path to the export>');
       return;
     }
-    final catalog = ItemCatalog.fromDocs(
-        _readJson('assets/lessons/jp_grammar.json'),
-        _readJson('assets/lessons/jp_lessons.json'));
+    const given = String.fromEnvironment('COURSE');
+    const course = given == '' ? 'test/fixtures/course' : given;
+    final catalog = ItemCatalog.fromDocs(_readJson('$course/jp_grammar.json'),
+        _readJson('$course/jp_lessons.json'));
     // The report is the tool's output.
     // ignore: avoid_print
     print(replayReport(File(path).readAsStringSync(), catalog.byId));

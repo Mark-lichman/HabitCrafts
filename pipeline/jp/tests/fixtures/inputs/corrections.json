@@ -1,0 +1,46 @@
+{
+ "note": "Made-up corrections written for the pipeline tests. They are not course material (plan 2026-11-30, D4).",
+ "reviewed_by": "Test",
+ "reviewed_at": "2026-12-05",
+ "approved_sources": [
+  "s01_number",
+  "s02_pairs_mari",
+  "s03_pairs_textbook",
+  "s04_mari_checklist",
+  "s05_mari_verb_forms"
+ ],
+ "corrections": [
+  {
+   "source": "s04_mari_checklist",
+   "item": "made.L1.1",
+   "field": "example",
+   "from": "3にちも",
+   "to": "みっかも",
+   "why": "3日 as a length of time reads みっか. Written 3にち, a kana reader says さんにち."
+  },
+  {
+   "source": "s01_number",
+   "item": "s01_number.months.〜か月.1",
+   "field": "mark",
+   "from": "regular",
+   "to": "sound_change",
+   "why": "いっかげつ has a sound change (いち becomes いっ)."
+  },
+  {
+   "source": "s03_pairs_textbook",
+   "item": "s03_pairs_textbook.2",
+   "field": "transitive_group",
+   "from": null,
+   "to": 2,
+   "why": "かえる (to change) is a group 2 verb."
+  },
+  {
+   "source": "s04_mari_checklist",
+   "item": "made.L2.1",
+   "field": "example",
+   "from": "入口",
+   "to": "いりぐち",
+   "why": "The app is hiragana first, so the sign is written in hiragana in the example."
+  }
+ ]
+}

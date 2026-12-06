@@ -30,8 +30,9 @@ import 'jp_screen_harness.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 const int day0 = 300;
@@ -75,7 +76,7 @@ Future<JpStoreMemory> awayStore() async {
         item: item, scheduler: scheduler);
   }
   await store.putDay(first.record!.copyWith(position: 6, completed: true));
-  // A Shaky badge comes from a real wrong on a Mastered item; the screen only reads it.
+  // A Shaky badge here comes only from a cached old-rule state; the screen only reads it.
   await store.putMastery(
       MasteryState(itemId: shakyItem.id, status: MasteryStatus.shaky));
   return store;
@@ -136,7 +137,10 @@ void main() {
     expect(find.text('Now Shaky'), findsOneWidget);
     expect(find.text(shakyItem.title), findsOneWidget);
     expect(find.text(regainRuleLine()), findsOneWidget);
-    expect(regainRuleLine(), contains('$kRegainGapDays or more days apart'));
+    // The old regain rule (clears on days some days apart) is gone: the line names the checks.
+    expect(
+        regainRuleLine(), contains('$kChecksToMaster right surprise checks'));
+    expect(regainRuleLine(), isNot(contains('days apart')));
     expect(find.text('Start'), findsOneWidget);
     // The hub waits behind it.
     expect(find.byKey(const ValueKey('today-card')), findsNothing);

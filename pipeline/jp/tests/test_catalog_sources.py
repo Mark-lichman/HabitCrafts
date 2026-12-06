@@ -5,32 +5,44 @@ five extraction bundles, each draft, uses.json, the kanji list, corrections.json
 particle_clozes.json, particle_sentences.json and jp_lessons.json.
 Each entry carries its role, its origin and counts computed from the file. These tests
 recompute the counts here, straight from the files, so a hand-typed count in the
-catalog fails. They also scan docs/japanese-lessons.md for any of those counts: a
-number copied into prose goes stale without failing anything else.
+catalog fails.
+
+The files sit in the course input folder and the course folder, outside the repo (plan
+2026-11-30-learning-mastery-build, Task 28). CI runs these tests on the made-up set in
+tests/fixtures/. docs/japanese-lessons.md describes Mark's course, so the scan for a count
+copied into its prose (a number that goes stale without failing anything else) runs only
+when JP_COURSE_INPUT_DIR names his folder, as does the check of his published app file.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
 import typing
 from pathlib import Path
 
 JP = Path(__file__).resolve().parents[1]
-os.environ["JP_OUT_DIR"] = str(JP / "fixtures")
 sys.path.insert(0, str(JP))
 sys.path.insert(0, str(JP.parent))
 
 import pytest  # noqa: E402
 
 import extraction_schemas as xs  # noqa: E402
-from catalog import SOURCE_BUNDLES, TYPES, build as build_catalog, count_label  # noqa: E402
+from catalog import (  # noqa: E402
+    COURSE_LABEL,
+    INPUT_LABEL,
+    SOURCE_BUNDLES,
+    TYPES,
+    build as build_catalog,
+    count_label,
+)
+from common import BUNDLE_DIR, COURSE_DIR, INPUT_DIR  # noqa: E402
 
 REPO = JP.parents[1]
-ASSETS = REPO / "assets" / "lessons"
 DOC = REPO / "docs" / "japanese-lessons.md"
+
+real_course = pytest.mark.real_course
 
 
 def _read(path: Path):
@@ -41,12 +53,12 @@ def expected_counts() -> dict[str, dict[str, int]]:
     """Counts per data file, keyed by the catalog's `file` path, computed independently."""
     out: dict[str, dict[str, int]] = {}
     for src in SOURCE_BUNDLES:
-        b = _read(JP / "fixtures" / src / "lesson_bundle.json")
+        b = _read(BUNDLE_DIR / src / "lesson_bundle.json")
         c = {"items": len(b["items"])}
         if src == "s04_mari_checklist":
             c |= {"particles": len(b["particles"]), "lessons": len(b["lessons"])}
-        out[f"pipeline/jp/fixtures/{src}/lesson_bundle.json"] = c
-    for f in sorted((JP / "drafts").glob("*.json")):
+        out[f"{INPUT_LABEL}/bundles/{src}/lesson_bundle.json"] = c
+    for f in sorted((INPUT_DIR / "drafts").glob("*.json")):
         d = _read(f)
         if isinstance(d, list):
             c = {"points": len(d)}
@@ -54,24 +66,25 @@ def expected_counts() -> dict[str, dict[str, int]]:
             c = {"points": len(d["points"]),
                  "examples": sum(len(p.get("examples", [])) for p in d["points"]),
                  "practice items": sum(len(p.get("practice", [])) for p in d["points"])}
-        out[f"pipeline/jp/drafts/{f.name}"] = c
-    u = _read(JP / "uses.json")
-    out["pipeline/jp/uses.json"] = {"uses": len(u["uses"]), "points tagged": len(u["points"]),
-                                    "particles tagged": len(u.get("particles", {}))}
+        out[f"{INPUT_LABEL}/drafts/{f.name}"] = c
+    u = _read(INPUT_DIR / "uses.json")
+    out[f"{INPUT_LABEL}/uses.json"] = {
+        "uses": len(u["uses"]), "points tagged": len(u["points"]),
+        "particles tagged": len(u.get("particles", {}))}
     k = _read(JP / "kanji_n5_n4.json")
     out["pipeline/jp/kanji_n5_n4.json"] = {
         "N5 kanji": len(k["N5"]), "N4 kanji": len(k["N4"]),
         "operator additions": len(k.get("operator_additions", {}))}
-    r = _read(JP / "corrections.json")
-    out["pipeline/jp/corrections.json"] = {"approved sources": len(r["approved_sources"]),
-                                           "corrections": len(r["corrections"])}
-    c = _read(JP / "particle_clozes.json")
-    out["pipeline/jp/particle_clozes.json"] = {"clozes": len(c["clozes"])}
-    ps = _read(JP / "particle_sentences.json")["sentences"]
-    out["pipeline/jp/particle_sentences.json"] = {
+    r = _read(INPUT_DIR / "corrections.json")
+    out[f"{INPUT_LABEL}/corrections.json"] = {"approved sources": len(r["approved_sources"]),
+                                              "corrections": len(r["corrections"])}
+    c = _read(INPUT_DIR / "particle_clozes.json")
+    out[f"{INPUT_LABEL}/particle_clozes.json"] = {"clozes": len(c["clozes"])}
+    ps = _read(INPUT_DIR / "particle_sentences.json")["sentences"]
+    out[f"{INPUT_LABEL}/particle_sentences.json"] = {
         "particles": len(ps), "sentences": sum(len(v) for v in ps.values())}
-    v = _read(ASSETS / "jp_lessons.json")
-    out["assets/lessons/jp_lessons.json"] = {
+    v = _read(COURSE_DIR / "jp_lessons.json")
+    out[f"{COURSE_LABEL}/jp_lessons.json"] = {
         "lessons": len(v["lessons"]), "words": sum(len(l["items"]) for l in v["lessons"]),
         "missing lessons": len(v.get("missingLessons", []))}
     return out
@@ -86,6 +99,16 @@ def test_every_data_file_has_one_entry(sources):
     files = [e["file"] for e in sources]
     assert len(files) == len(set(files)), "two entries name the same file"
     assert sorted(files) == sorted(expected_counts())
+
+
+def test_no_entry_names_a_course_file_by_a_repo_path(sources):
+    # Course material never enters the repo (D4), so an input or course file is named by
+    # the variable that names its folder. Only the public kanji list is a repo file.
+    for e in sources:
+        if e["file"].startswith("pipeline/"):
+            assert e["file"] == "pipeline/jp/kanji_n5_n4.json", e["file"]
+        else:
+            assert e["file"].split("/")[0] in (INPUT_LABEL, COURSE_LABEL), e["file"]
 
 
 def test_every_entry_carries_live_counts(sources):
@@ -126,7 +149,7 @@ def test_open_query_finds_the_file_and_what_came_from_it(sources):
         hits = [x for x in entries if q in x.get("from", [])]
         assert e in hits, e["file"]
     by_file = {e["file"]: e for e in sources}
-    checklist = by_file["pipeline/jp/fixtures/s04_mari_checklist/lesson_bundle.json"]
+    checklist = by_file[f"{INPUT_LABEL}/bundles/s04_mari_checklist/lesson_bundle.json"]
     q = checklist["open"]["query"]
     grammar = [x for x in entries if x["type"] == "grammar_point" and q in x.get("from", [])]
     assert len(grammar) == checklist["counts"]["items"]
@@ -163,18 +186,20 @@ def test_catalog_entries_validate_against_the_typed_contract(sources):
     assert kept == {e["file"]: e["counts"] for e in sources}
 
 
+@real_course
 def test_published_app_file_carries_the_source_entries(sources):
-    committed = _read(ASSETS / "jp_grammar.json")
+    committed = _read(COURSE_DIR / "jp_grammar.json")
     shipped = [e for e in committed["catalog"] if e["type"] == "source_file"]
-    assert shipped == sources, "run: python pipeline/jp/publish.py, then commit the asset"
+    assert shipped == sources, "run: python pipeline/jp/publish.py, then upload the course"
     assert any(t["id"] == "source_file" for t in committed["types"])
+    assert committed["words"] == build_catalog()["words"]
 
 
 def test_every_word_has_one_catalog_word_entry():
     # Plan Task 4: beside the per-lesson vocabulary rows, the catalog carries one entry per
     # word (id, reading, gloss, lesson, verb group), keyed by the word's image-stem id.
     cat = build_catalog()
-    vocab = _read(ASSETS / "jp_lessons.json")
+    vocab = _read(COURSE_DIR / "jp_lessons.json")
     all_words = [(l["lesson"], w) for l in vocab["lessons"] for w in l["items"]]
     assert len(cat["words"]) == len(all_words)
     assert len({w["id"] for w in cat["words"]}) == len(all_words), "two word entries share an id"
@@ -183,7 +208,6 @@ def test_every_word_has_one_catalog_word_entry():
                          "lesson": lesson, "verbGroup": w.get("verbGroup")}
     rows = [e for e in cat["entries"] if e["type"] == "vocabulary"]
     assert len(rows) == len(vocab["lessons"]), "the per-lesson rows stay"
-    assert _read(ASSETS / "jp_grammar.json")["words"] == cat["words"]
 
 
 # ───────────── the lesson doc (PIN-13) ─────────────
@@ -222,16 +246,18 @@ def test_lesson_doc_points_to_the_catalog():
     doc = DOC.read_text(encoding="utf-8")
     assert "pipeline/jp/catalog.py" in doc and "`catalog`" in doc
     assert "not yet emitted" not in doc, "delete the Task 10 callout: the entries are emitted"
+    assert "JP_COURSE_INPUT_DIR" in doc, "the doc names the course input folder"
     # The data-file table names every cataloged file.
     for f in expected_counts():
         name = f.rsplit("/", 1)[-1]
-        if f.startswith("pipeline/jp/drafts/L"):
+        if "/drafts/L" in f:
             name = "L<n>.json"
         elif f.endswith("lesson_bundle.json"):
             name = f.split("/")[-2]
         assert name in doc, f"the data-file table does not name {f}"
 
 
+@real_course
 def test_lesson_doc_restates_no_count():
     counts = {n for c in expected_counts().values() for n in c.values()}
     restated = [(n, line) for n, after, line in _prose_numbers(DOC.read_text(encoding="utf-8"))
@@ -242,10 +268,9 @@ def test_lesson_doc_restates_no_count():
 def test_the_doc_scan_catches_a_restated_count():
     # The scan above must be able to fail: a copied count in prose is caught, whether
     # it is large or small and followed by what it counts, or large and ending the
-    # sentence.
-    counts = {n for c in expected_counts().values() for n in c.values()}
-    words = expected_counts()["assets/lessons/jp_lessons.json"]["words"]
-    small = min(n for n in counts if n > 1)
+    # sentence. The counts here are a course's shape, so the probe needs no real folder.
+    words, small = 620, 3
+    counts = {words, small, 15, 89}
     for text in (f"The vocabulary has {words} words.", f"It holds {small} items.",
                  f"The vocabulary holds {words}.", f"({small} items)",
                  f"a {words}-word vocabulary"):
@@ -262,7 +287,7 @@ def test_the_doc_scan_catches_a_restated_count():
 def test_particle_sentences_has_a_source_entry(sources):
     # Plan Task 8: the drafted particle sentences are a data file with an entry of its own.
     by_file = {e["file"]: e for e in sources}
-    e = by_file["pipeline/jp/particle_sentences.json"]
-    s = _read(JP / "particle_sentences.json")["sentences"]
+    e = by_file[f"{INPUT_LABEL}/particle_sentences.json"]
+    s = _read(INPUT_DIR / "particle_sentences.json")["sentences"]
     assert e["counts"] == {"particles": len(s), "sentences": sum(len(v) for v in s.values())}
     assert e["id"] == "file.particle_sentences.json"

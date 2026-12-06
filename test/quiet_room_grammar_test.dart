@@ -935,10 +935,11 @@ void main() {
   });
 
   group('the attempts the screen writes (Task 9: D17, PIN-3, PIN-14)', () {
-    /// The shipped catalog, built from the assets on disk.
+    /// The test course catalog, built from its files on disk.
     final catalog = ItemCatalog.fromDocs(
         readLessonFile(),
-        json.decode(File('assets/lessons/jp_lessons.json').readAsStringSync())
+        json.decode(
+                File('test/fixtures/course/jp_lessons.json').readAsStringSync())
             as Map<String, dynamic>);
 
     /// Noon on 2026-03-02, local time.

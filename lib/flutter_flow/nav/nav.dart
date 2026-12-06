@@ -113,25 +113,18 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       debugLogDiagnostics: true,
       refreshListenable: appStateNotifier,
       navigatorKey: appNavigatorKey,
-      // Single-user Japanese build (2026-10-24): no login. Signed out, the app opens on
-      // Japanese study instead of the launch screen. Signing in still reaches Today.
-      // QuietRoomJapaneseWidget runs `onLaunch` before it builds the home: the seed
-      // confirmation on a first launch, Welcome back after a break, else Today.
-      // Every builder of the signed-out home reads its `tab` (Task 27: Today, `?tab=lessons`
-      // and `?tab=topics`), because a tab tap is a `go` on the path the home is on, with
-      // the tab as the query. The app starts at `/`, so that path serves the tabs too.
-      errorBuilder: (context, state) => appStateNotifier.loggedIn
-          ? QuietRoomTodayWidget()
-          : QuietRoomJapaneseWidget(
-              tab: homeTabOf(state.uri.queryParameters['tab'])),
+      // Signed out, the app opens on the login screen (plan 2026-11-30, Task 29, #306). The
+      // course loads from the signed-in account, so a signed-out Japanese home had nothing to
+      // show but a course error. `/`, `/homePage` and the error route all open the login, on
+      // the phone and the web. Signed in, they open Today. A sign-in at `/` re-runs the
+      // builder through `refreshListenable`, and the login's own `goNamed` goes to
+      // `homePage`, so either way the learner lands on Today.
+      errorBuilder: (context, state) => _startScreen(appStateNotifier),
       routes: [
         FFRoute(
           name: '_initialize',
           path: '/',
-          builder: (context, params) => appStateNotifier.loggedIn
-              ? QuietRoomTodayWidget()
-              : QuietRoomJapaneseWidget(
-                  tab: homeTabOf(params.getParam('tab', ParamType.String))),
+          builder: (context, params) => _startScreen(appStateNotifier),
         ),
         FFRoute(
           name: InitialPageWidget.routeName,
@@ -167,11 +160,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           path: HomePageWidget.routePath,
           // Signed out (or a guest), the habits query is refused by the rules and
           // queryCollection swallows the error, so Today would spin forever. A visitor
-          // who opens /homePage directly gets the signed-out home instead, as at `/`.
-          builder: (context, params) => appStateNotifier.loggedIn
-              ? QuietRoomTodayWidget()
-              : QuietRoomJapaneseWidget(
-                  tab: homeTabOf(params.getParam('tab', ParamType.String))),
+          // who opens /homePage directly gets the login instead, as at `/`.
+          builder: (context, params) => _startScreen(appStateNotifier),
         ),
         FFRoute(
           name: LoginPageWidget.routeName,
@@ -215,7 +205,9 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: QuietRoomJapaneseWidget.routeName,
           path: QuietRoomJapaneseWidget.routePath,
-          // The home by name. Its tabs read like the `/` route's above.
+          // The Japanese home by name. Each tab is a query on this path (Task 27: Today,
+          // `?tab=lessons` and `?tab=topics`), because a tab tap is a `go` on the path the
+          // home is on. QuietRoomJapaneseWidget runs `onLaunch` before it builds the home.
           builder: (context, params) => QuietRoomJapaneseWidget(
             tab: homeTabOf(params.getParam('tab', ParamType.String)),
           ),
@@ -857,3 +849,10 @@ extension GoRouterLocationExtension on GoRouter {
 /// screens then show the "Back to practice" bar. Any other value, or none, is the plain entry.
 bool _fromCard(FFParameters params) =>
     params.getParam('from', ParamType.String) == kFromCard;
+
+/// The screen `/`, `/homePage` and the error route open (Task 29): Today when signed in,
+/// else the login. With no `next`, a sign-in from it goes to `homePage`, which is Today.
+Widget _startScreen(AppStateNotifier appStateNotifier) =>
+    appStateNotifier.loggedIn
+        ? const QuietRoomTodayWidget()
+        : const QuietRoomLoginWidget();

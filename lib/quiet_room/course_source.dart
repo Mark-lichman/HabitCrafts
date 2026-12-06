@@ -58,10 +58,13 @@ class CourseManifest {
   const CourseManifest({required this.files, required this.pictures});
 
   /// Reads the Firestore document's fields. Unknown keys are ignored. A missing or malformed
-  /// map reads as empty.
+  /// map reads as empty. Each key becomes a path in the device cache, so a file key is kept
+  /// only when it is [kCourseLessonsFile] or [kCourseGrammarFile], and a picture key only
+  /// when it is a plain `.webp` name ([isPlainPictureName]).
   factory CourseManifest.fromJson(Map<String, Object?> json) => CourseManifest(
-        files: _hashes(json['files']),
-        pictures: _hashes(json['pictures']),
+        files: _hashes(json['files'],
+            (k) => k == kCourseLessonsFile || k == kCourseGrammarFile),
+        pictures: _hashes(json['pictures'], isPlainPictureName),
       );
 
   /// Course file name to its hash.
@@ -70,13 +73,26 @@ class CourseManifest {
   /// Picture file name (`L30_02.webp`) to its hash.
   final Map<String, String> pictures;
 
-  static Map<String, String> _hashes(Object? v) => v is Map
-      ? {
-          for (final e in v.entries)
-            if (e.key is String && e.value is String)
-              e.key as String: e.value as String,
-        }
-      : const {};
+  /// True when [name] is a plain picture file name such as `L30_02.webp`: it ends in
+  /// `.webp`, has a name before it, and holds no `/`, no `\` and no `..`.
+  static bool isPlainPictureName(String name) =>
+      name.length > '.webp'.length &&
+      name.endsWith('.webp') &&
+      !name.contains('/') &&
+      !name.contains(r'\') &&
+      !name.contains('..');
+
+  static Map<String, String> _hashes(
+          Object? v, bool Function(String key) keep) =>
+      v is Map
+          ? {
+              for (final e in v.entries)
+                if (e.key is String &&
+                    e.value is String &&
+                    keep(e.key as String))
+                  e.key as String: e.value as String,
+            }
+          : const {};
 }
 
 /// The account's copy of the course: the manifest and the files it names.
@@ -266,8 +282,25 @@ class _Synced {
   /// The tail of the index writes, so two writes never interleave.
   Future<void> _indexTail = Future.value();
 
-  /// Downloads [path], caches it and records [hash] for it.
-  Future<Uint8List> fetch(String path, String? hash) async {
+  /// The download of each path now in flight.
+  final Map<String, Future<Uint8List>> _inFlight = {};
+
+  /// Downloads [path], caches it and records [hash] for it. One download runs per path at a
+  /// time: a second caller (a shown picture while the prefetch fetches it) shares it, so two
+  /// writers never meet on one `.part` file. A finished or failed download is dropped, so a
+  /// later call downloads again.
+  Future<Uint8List> fetch(String path, String? hash) {
+    final running = _inFlight[path];
+    if (running != null) return running;
+    final run = _download(path, hash);
+    _inFlight[path] = run;
+    run.then((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_inFlight[path], run)) _inFlight.remove(path);
+    });
+    return run;
+  }
+
+  Future<Uint8List> _download(String path, String? hash) async {
     final bytes = await remote.download(path);
     await cache.write(path, bytes);
     if (hash != null) {
@@ -295,6 +328,8 @@ class _Synced {
     Future<void> worker() async {
       while (next < want.length) {
         final e = want[next++];
+        // A shown picture may have fetched it since the list was made.
+        if (have['img/${e.key}'] == e.value) continue;
         try {
           await fetch('img/${e.key}', e.value);
         } catch (error, stack) {

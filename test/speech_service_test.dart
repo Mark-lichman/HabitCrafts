@@ -26,8 +26,9 @@
 //     file's `jp_speech`, and is only close without it.
 //   * The same on the published course files: the headache card (L17_29 of jp_lessons.json)
 //     judges 頭が痛いです correct through its `speech` forms, with either word in kana, and
-//     the #88 example of jp_grammar.json judges 頭が痛いんです correct. judge() tries every
-//     form for an exact match before any overlap.
+//     the #88 example of jp_grammar.json judges 頭が痛いんです correct. The repo holds no
+//     real course, so this group runs only where JP_COURSE_DIR names one (backstop 6).
+//     judge() tries every form for an exact match before any overlap.
 //
 // The service runs on fake engines (SpeechService.withEngines), so no platform channel is used.
 
@@ -42,6 +43,9 @@ import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
 import 'package:speech_to_text/speech_to_text.dart' show SpeechToText;
 import 'package:speech_to_text_platform_interface/speech_to_text_platform_interface.dart';
+
+import 'course_fixture.dart'
+    show kTestCourseDir, realCourseDir, skipWithoutRealCourse;
 
 const _servicePath =
     'lib/components/pages/quiet_room_practice/speech_service.dart';
@@ -1047,10 +1051,11 @@ void main() {
   });
 
   group('the speech-only kanji forms of the published course (#88)', () {
-    // The files the app ships, read from disk: a form that only a made-up row carries
-    // fails here.
+    // The real course files, read from disk: a form that only a made-up row carries fails
+    // here. The repo holds no real course (D4), so the group runs only where JP_COURSE_DIR
+    // names the folder publish.py writes, and is skipped elsewhere (backstop 6).
     Map<String, dynamic> published(String name) =>
-        json.decode(File('assets/lessons/$name').readAsStringSync())
+        json.decode(File('$realCourseDir/$name').readAsStringSync())
             as Map<String, dynamic>;
 
     JpWord word(String id) =>
@@ -1176,6 +1181,47 @@ void main() {
         expect(SpeechService.judge('頭が痛いんです', e.jp, kanjiForms: e.speechForms),
             Judgement.correct);
       }
+    });
+  }, skip: skipWithoutRealCourse);
+
+  group('the speech-only kanji forms of the test course', () {
+    // The made-up course every CI run holds: the real-course group above is skipped where
+    // JP_COURSE_DIR names no folder, so these checks keep its general properties in CI.
+    Judgement heard(JpWord w, String transcript) =>
+        SpeechService.judge(transcript, w.kana, kanjiForms: w.kanjiForms);
+
+    test('the map the practice screen holds gives kanji, then speech forms',
+        () {
+      expect(wordKanjiForms(const {'kana': 'ほん'}), isEmpty);
+      expect(
+          wordKanjiForms(const {
+            'kanji': ['本'],
+            'speech': ['本{ほん}を よみます']
+          }),
+          ['本', '本{ほん}を よみます']);
+    });
+
+    test('every test-course word takes its own kana as correct', () {
+      final words = JpLessonsDoc.fromJson(json.decode(
+                  File('$kTestCourseDir/jp_lessons.json').readAsStringSync())
+              as Map<String, dynamic>)
+          .words;
+      expect(words, isNotEmpty);
+      final contextOnly = <String>[];
+      for (final w in words) {
+        expect(heard(w, w.kana), Judgement.correct, reason: w.id);
+        final surfaces = [
+          for (final f in w.kanjiForms)
+            f.replaceAll(RegExp(r'\{[^{}]*\}|\s'), ''),
+        ];
+        final kana = w.kana.replaceAll(RegExp(r'\s'), '');
+        if (surfaces.any((s) => s != kana && s.contains(kana))) {
+          contextOnly.add(w.id);
+        }
+      }
+      // The made-up かけます card: its one form holds its kana and more, so the loop above
+      // meets the case where the overlap pass alone would call its own kana close.
+      expect(contextOnly, contains('L07_03'));
     });
   });
 

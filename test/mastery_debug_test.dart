@@ -34,8 +34,9 @@ import 'jp_screen_harness.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 /// Local day 100, at noon local time.
@@ -527,7 +528,7 @@ void main() {
 
     testWidgets(
         'a cached old-rule Shaky row shows its checks, as Mastered does, and no regain '
-        'clears (plan 2026-11-30, Task 10)', (tester) async {
+        'count (plan 2026-11-30, Task 10)', (tester) async {
       final store = JpStoreMemory();
       final words = catalog.ofKind(ItemKind.word);
       final two = shakyWith(words[0], [today - 3, today - 1]);

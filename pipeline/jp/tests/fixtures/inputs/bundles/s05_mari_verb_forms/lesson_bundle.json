@@ -1,0 +1,16 @@
+{
+ "source_id": "s05_mari_verb_forms",
+ "sha256": "made-up",
+ "state": "needs_review",
+ "item_count": 6,
+ "validation": {"passed": true, "failures": []},
+ "review_notes": ["Made-up worked conjugations written for the pipeline tests. They are not course material (plan 2026-11-30, D4)."],
+ "items": [
+  {"id": "s05_mari_verb_forms.r1", "section": "masu", "group": 1, "dictionary": "のむ", "result": "のみます"},
+  {"id": "s05_mari_verb_forms.r2", "section": "te", "group": 2, "dictionary": "たべる", "result": "たべて"},
+  {"id": "s05_mari_verb_forms.r3", "section": "nai", "group": 1, "dictionary": "かう", "result": "かわない"},
+  {"id": "s05_mari_verb_forms.r4", "section": "potential", "group": 2, "dictionary": "たべる", "result": "たべられる"},
+  {"id": "s05_mari_verb_forms.r5", "section": "long_short_present", "group": 1, "long_affirmative": "かいます", "long_negative": "かいません", "short_affirmative": "かう", "short_negative": "かわない"},
+  {"id": "s05_mari_verb_forms.r6", "section": "long_short_past", "group": 2, "long_affirmative": "おきました", "long_negative": "おきませんでした", "short_affirmative": "おきた", "short_negative": "おきなかった"}
+ ]
+}

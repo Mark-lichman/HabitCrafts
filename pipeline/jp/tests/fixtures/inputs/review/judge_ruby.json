@@ -1,0 +1,15 @@
+{
+ "judge": "independent-lm",
+ "scope": "kanji twins",
+ "items_checked": 30,
+ "method": "A made-up judge file written for the pipeline tests, in the shape of the course file's. It is not course material (plan 2026-11-30, D4).",
+ "findings": [
+  {"point_id": "made.L1.2", "where": "p0", "field": "answer", "index": null, "rule": "R5", "current": "かいて", "fix": "書{か}いて", "detail": "A made-up finding: the twin wrote the verb in hiragana.", "by": "drafter-review", "status": "applied"},
+  {"point_id": "made.L1.1", "where": "p1", "field": "answer", "index": null, "rule": "R1", "current": "わかる", "fix": "解{わ}かる", "detail": "A made-up finding that a later one rewrites.", "by": "drafter-review", "status": "applied"},
+  {"point_id": "made.L1.1", "where": "p1", "field": "answer", "index": null, "rule": "R9", "current": "解{わ}かる", "fix": "分{わ}かる", "detail": "A made-up ruling: わかる is written 分かる.", "by": "operator-ruling", "status": "applied"},
+  {"point_id": "made.L2.1", "where": "p3", "field": "options", "index": 1, "rule": "R5", "current": "行{い}った", "fix": "言{い}った", "detail": "A made-up finding: the option is about saying, so いった is 言った.", "by": "drafter-review", "status": "applied"}
+ ],
+ "dismissed": [
+  {"point_id": "made.L1.2", "where": "ex0", "field": "jp", "index": null, "rule": "R1", "current": "まどを 開{あ}けて ください。", "fix": "窓{まど}を 開{あ}けて ください。", "detail": "A made-up finding the judge got wrong.", "by": "drafter-review", "status": "dismissed", "why": "窓 is not on kanji_n5_n4.json, so まど stays in hiragana."}
+ ]
+}

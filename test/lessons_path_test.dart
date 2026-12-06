@@ -1,6 +1,6 @@
 // Tests for the lesson path (plan 2026-11-02, Task 26, End states 1 and 9).
 //
-// The path is one vertical list read from a `TopicIndex` over the shipped catalog and a memory
+// The path is one vertical list read from a `TopicIndex` over the test course and a memory
 // store, with an injected clock. The cases: 第26課 to 第50課 in order, each with its title, what
 // it holds and the counts over its items (PIN-1), never a Done mark or a percentage; the current
 // lesson as the one loud row (the last grammar lesson opened, else the first with an item not
@@ -50,9 +50,9 @@ class _LastLessonFailsStore extends JpStoreMemory {
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammar = _read('assets/lessons/jp_grammar.json');
-final catalog =
-    ItemCatalog.fromDocs(grammar, _read('assets/lessons/jp_lessons.json'));
+final grammar = _read('test/fixtures/course/jp_grammar.json');
+final catalog = ItemCatalog.fromDocs(
+    grammar, _read('test/fixtures/course/jp_lessons.json'));
 
 const int today = 300;
 
@@ -91,9 +91,17 @@ List<ItemDef> wordsOf(int lesson) => [
         if (i.lesson == lesson) i
     ];
 
-String grammarTitle(int lesson) => (grammar['grammar'] as List)
+/// The title of grammar lesson [lesson], or null when the course has no grammar for it.
+String? grammarTitle(int lesson) => (grammar['grammar'] as List)
     .cast<Map<String, dynamic>>()
-    .firstWhere((l) => l['lesson'] == lesson)['title'] as String;
+    .firstWhere((l) => l['lesson'] == lesson,
+        orElse: () => const <String, dynamic>{})['title'] as String?;
+
+/// A path row's heading: the lesson number, then its title when it has one.
+String rowHeading(int lesson) => [
+      '第$lesson課',
+      if (grammarTitle(lesson) != null) grammarTitle(lesson)!
+    ].join('  ');
 
 Future<TopicIndex> indexOf(JpStore store) => TopicIndex.load(
     store: store, catalog: catalog, grammar: grammar, today: today);
@@ -141,9 +149,9 @@ void main() {
   setUpAll(holdHttpRequests);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  // The shipped data the cases lean on: 第30課 has grammar and a word sheet, 第31課 has grammar
-  // and no word sheet, 第5課 has words and no grammar, 第18課 has neither.
-  test('the shipped lessons hold the shapes the cases use', () {
+  // The test course data the cases lean on: 第30課 has grammar and a word sheet, 第31課 has
+  // grammar and no word sheet, 第5課 has words and no grammar, 第18課 has neither.
+  test('the test course lessons hold the shapes the cases use', () {
     expect(grammarOf(30), isNotEmpty);
     expect(wordsOf(30), isNotEmpty);
     expect(grammarOf(31), isNotEmpty);
@@ -258,7 +266,7 @@ void main() {
       expect(find.text(kWordsOnlyHeading), findsOneWidget);
       for (var l = 27; l <= 50; l++) {
         expect(find.byKey(ValueKey('path-$l')), findsOneWidget, reason: '第$l課');
-        expect(find.text('第$l課  ${grammarTitle(l)}'), findsOneWidget);
+        expect(find.text(rowHeading(l)), findsOneWidget);
       }
       for (var l = 2; l <= 25; l++) {
         expect(find.byKey(ValueKey('path-$l')), findsOneWidget, reason: '第$l課');
@@ -294,7 +302,7 @@ void main() {
       expect(loud, findsOneWidget);
       expect(find.descendant(of: loud, matching: find.text('第26課')),
           findsOneWidget);
-      expect(find.descendant(of: loud, matching: find.text(grammarTitle(26))),
+      expect(find.descendant(of: loud, matching: find.text(grammarTitle(26)!)),
           findsOneWidget);
       expect(
           find.descendant(of: loud, matching: find.text(kCurrentLessonLabel)),
