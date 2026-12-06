@@ -2,9 +2,9 @@
 name: a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff
 description: After New moved to studied lessons only, the old intake wording stayed in several places
 metadata:
-  promoted: dev/2026-11-30-learning-mastery@phase-3
+  promoted: dev/2026-11-30-learning-mastery@phase-4
   type: project
-  keywords: [daily intake, starts from the first lesson, kNotQueuedLine, stale copy, comment lag, SeedLessons.isEmpty, seed confirm copy, japanese-lessons.md, straggler, phase-close sweep, old rule wording, side-event kind list, studied lesson comment]
+  keywords: [daily intake, starts from the first lesson, kNotQueuedLine, stale copy, comment lag, SeedLessons.isEmpty, seed confirm copy, japanese-lessons.md, straggler, phase-close sweep, old rule wording, side-event kind list, studied lesson comment, emulator list comment, verify command in docs, standards.md, loadString grep]
   provenance: code-verified
   slug: a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff
   phase: 1
@@ -36,6 +36,13 @@ Phase 4 recurrence (landed tip `759715d`): seeded tasks and late-fix tasks swept
 - Test titles and header comments lagged too, for example a regain test titled "without the four-clears line" after the line became the three-checks line. Rename the title with the label.
 - A new source-absence test (`RegExp(r'(4|four) clears')` over the file) guards the swept file. Do not also pin a presence check on a sentence that a later task rewrites.
 - Other old-rule terms (`kRegainClears`, keep-sharp, warm-up) stayed in `mastery_rule.dart`, `plan_builder.dart` and docs, left to Task 22. Check that task's grep arms, not only the clears arm.
+
+Phase 5 recurrence (landed merge `7c84b60`, read at its second parent `3bf9852`): Task 19 moved the Storage emulator into the rules-tests run (`--only auth,functions,firestore,storage`) and the lesson loader onto `CourseSource`. Both left old claims in files outside the diff.
+- The emulator list was restated in three places: the `.github/workflows/ci.yml` job comment, line 4 of `firebase/rules-tests/delete_cascade.test.js`, and `docs/standards.md` ("proves the Firestore rules"). The polish task fixed the CI comment first and its note said no other comment restated the list. Two seats then found the other two. All three read right at the tip now.
+- Account-delete comments in `firebase/custom_cloud_functions/delete_all_user_data.js` now name `users/<uid>/course/` and `jp_course`. The code was already right. Only comments lagged.
+- Still live: the verify command at `docs/standards.md` ("Verify a lesson file has one loader") greps `loadString(.assets/lessons/jp_lessons.json` and expects `1`. The loader now calls `readFile(kCourseLessonsFile)` in `lib/quiet_room/lesson_catalog.dart`, so the command prints `0` and the doc teaches a check that cannot pass. The audit marked it absorb, phase-close. The polish task fixed line 233 of the same file but not this line.
+- Lesson: a doc's verify command pins a mechanism (a call name), not a rule. When a task changes the mechanism, grep `docs` for the old call name. A name grep over the diff misses it.
+- When a polish note says "no other site restates X", grep X's distinctive words across `lib`, `test`, `docs`, `firebase` and `.github` before trusting it. It was wrong here.
 
 Why the plan missed it: the doc rewrite task greps only old-rule terms, and its terms did not match these phrases. Each task slice listed files, not phrases.
 Rule: when a task changes a rule, grep the old claim by its distinctive phrases across `lib`, `test` and `docs`, then list every hit in the slice or the phase-close sweep.

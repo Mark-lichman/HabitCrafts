@@ -1,12 +1,12 @@
 ---
 name: land-gate-runs-rules-emulator-tests-without-the-pinned-firebase-tools
-description: The phase 1 land gate failed on a Java 21 error because the refinery tree had no pinned firebase-tools
+description: A refinery check that runs the rules npm script without npm ci reaches the global Java 21 firebase CLI
 metadata:
   type: project
-  keywords: [land gate, gate_failed, introduced, firebase-tools, Java 21, JDK 17, rules-tests, npm ci, lockfile, global binary, node_modules, refinery provision, held:land-failed]
+  keywords: [land gate, gate_failed, introduced, firebase-tools, Java 21, JDK 17, rules-tests, npm ci, lockfile, global binary, node_modules, refinery provision, held:land-failed, end-state check, unverified row]
   provenance: agent-unverified
   slug: land-gate-runs-rules-emulator-tests-without-the-pinned-firebase-tools
-  phase: 1
+  phase: 5
   tags: [war, gate, firebase, hypothesis]
   created: 2026-11-19
 ---
@@ -31,5 +31,10 @@ Rule: a gate step that runs an npm script must install that package's lockfile f
 If it does not, the script silently resolves a global binary of another version. Installing JDK 21 on the host was not needed.
 The same cause turned End state 5 and 17 check artifacts red (`unverified`, not `unmet`), so those rows stay open until a rerun.
 
-Related: [[rules-test-ci-job-installs-function-codebases-without-lockfile-or-token-limits]], [[recovery-relaunch-can-hold-on-pin-transfer-finish-by-hand]].
-Grounding: read at the refinery worktree attached to `integration/jp-web-sync/phase-1`, whose ref equals tip 74c4260 (rung 2).
+Phase 5 recurrence (learning-mastery-build): the land gate and the task gate were green (`# pass 45`, `# fail 0`, `storage` in the `--only` list). The separate end-state check artifact for the goals and course rules row (End state 13) ran the bare `npm --prefix firebase/rules-tests test` and ended on the same Java 21 error.
+At the end of the run the refinery tree held no `firebase/rules-tests/node_modules` with `firebase-tools` (Glob found none), while `firebase/rules-tests/package.json` pins `firebase-tools` 13.35.1. So the end-state check is a second command path that the gate's install clause does not cover.
+The gate audit marked the row `unverified`, not `unmet`, and used the task gate log as soft corroboration only. The row still needs a rerun that installs the pin first.
+Rule for an end-state check that names an npm script: give it the same `npm ci` clause the gate has, or the row stays `unverified` however green the gate is.
+
+Related: [[rules-test-ci-job-installs-function-codebases-without-lockfile-or-token-limits]], [[recovery-relaunch-can-hold-on-pin-transfer-finish-by-hand]], [[end-state-check-naming-a-later-phase-test-stays-unverified]].
+Grounding: phase 1 read at the refinery worktree attached to `integration/jp-web-sync/phase-1`, tip 74c4260 (rung 2). Phase 5 absence read at the `_refinery` worktree of the learning-mastery run (HEAD 3bf9852); the red log itself comes from the gate audit text, not a read by this servitor.
