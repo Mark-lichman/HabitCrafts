@@ -38,9 +38,9 @@
 //
 // Teach cards and hear cards (plan 2026-11-30, Task 7, End state 8): a word's teach card shows
 // the item, its picture and meaning, plays it, and its Speak hands on nothing; a pattern's
-// shows its grammar point and one example sentence; every shipped item has a teach card. A
+// shows its grammar point and one example sentence; every course item has a teach card. A
 // hear card plays the word's hiragana and shows no Japanese text before or after the answer;
-// the right meaning is clear on the hear template and a wrong one is wrong; every shipped
+// the right meaning is clear on the hear template and a wrong one is wrong; every course
 // word has a hear card with 3 different English meanings.
 
 import 'dart:convert';
@@ -69,9 +69,10 @@ import 'support/fake_pronunciation.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-/// The real catalog, the oracle for what a link line may show.
-final _catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+/// The test course catalog, the oracle for what a link line may show.
+final _catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 final _grammar = ItemDef(
   id: 'mari.L26.1',
@@ -2243,7 +2244,7 @@ void main() {
   });
 
   group('teach card (plan 2026-11-30, Task 7, End state 8)', () {
-    final grammarDoc = _read('assets/lessons/jp_grammar.json');
+    final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
     final word = _catalog.ofKind(ItemKind.word).first;
     final point = _catalog.byId('mari.L26.1')!;
 
@@ -2293,21 +2294,21 @@ void main() {
           reason: 'the heading names the form in plain English');
       expect(find.text(point.title), findsNothing,
           reason: 'the raw pattern is never the heading');
-      expect(find.text('Explain a reason or circumstance'), findsOneWidget,
+      expect(find.text('Explain a reason'), findsOneWidget,
           reason: 'what the pattern is for');
       expect(find.text('ふつうForm + んです'), findsOneWidget,
           reason: 'the grammar point: its form');
-      expect(find.textContaining('Adding んです to a plain form'), findsOneWidget,
+      expect(find.textContaining('んです after a plain form'), findsOneWidget,
           reason: 'the grammar point: what it means');
       expect(find.text('あたまが いたいんです。'), findsOneWidget);
       expect(find.text('I have a headache, you see.'), findsOneWidget);
-      expect(find.text('でんしゃが おくれたんです。'), findsNothing,
+      expect(find.text('ねこが すきなんです。'), findsNothing,
           reason: 'one example sentence');
       await _tap(tester, kTeachPlay);
       expect(r.speak.said, ['あたまが いたいんです。']);
     });
 
-    test('every shipped item has a teach card with a title and audio', () {
+    test('every course item has a teach card with a title and audio', () {
       for (final item in _catalog.items) {
         final c = teachContentOf(item, grammarDoc);
         expect(c.title, isNotEmpty, reason: item.id);
@@ -2413,7 +2414,7 @@ void main() {
     });
 
     test(
-        "every shipped word's hear card plays its hiragana and offers its "
+        "every course word's hear card plays its hiragana and offers its "
         'meaning among 3 different English meanings', () {
       final all = _catalog.ofKind(ItemKind.word);
       final heard = [

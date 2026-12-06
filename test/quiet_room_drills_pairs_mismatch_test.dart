@@ -5,29 +5,28 @@
 // credited. It reports the StateError once, through reportCaught, tells the learner on each
 // mark, and writes nothing.
 //
-// Its own file: LessonCatalog caches the first load in a static, so the altered asset has
-// to be served before any other screen test loads the shipped one in this isolate. The
-// asset channel mock stays installed for the file, which holds this one test.
+// Its own file: LessonCatalog caches a load in a static, so the altered grammar file is
+// served through its own course source (course_fixture.dart), which this file's one test
+// puts back when it ends.
 
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/quiet_room/course_source.dart'
+    show kCourseGrammarFile;
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
 
+import 'course_fixture.dart';
 import 'jp_screen_harness.dart';
 
-const _grammarKey = 'assets/lessons/jp_grammar.json';
-
-/// The shipped grammar file with one verb_pair catalog row removed, so the pairs and the
-/// rows no longer line up.
+/// The test course's grammar file with one verb_pair catalog row removed, so the pairs and
+/// the rows no longer line up.
 Map<String, dynamic> _mismatchedGrammar() {
   final doc = readLessonFile();
   final catalog = (doc['catalog'] as List).cast<Map<String, dynamic>>();
@@ -36,26 +35,12 @@ Map<String, dynamic> _mismatchedGrammar() {
   return doc;
 }
 
-/// Serves [grammar] for the grammar asset and every other asset from the test asset
-/// folder, the way flutter_test's own asset mock does (`_binding_io.dart`).
+/// Serves [grammar] as the course's grammar file, and the rest of the test course as is.
 void _serveGrammar(Map<String, dynamic> grammar) {
-  final encoded = utf8.encode(json.encode(grammar));
-  final folder = Platform.environment['UNIT_TEST_ASSETS'];
-  final prefix = 'packages/${Platform.environment['APP_NAME']}/';
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMessageHandler('flutter/assets', (ByteData? message) async {
-    final key = utf8.decode(message!.buffer.asUint8List());
-    if (key == _grammarKey) {
-      return Uint8List.fromList(encoded).buffer.asByteData();
-    }
-    if (folder == null) return null;
-    var file = File('$folder/$key');
-    if (!file.existsSync() && key.startsWith(prefix)) {
-      file = File('$folder/${key.substring(prefix.length)}');
-    }
-    if (!file.existsSync()) return null;
-    return Uint8List.fromList(file.readAsBytesSync()).buffer.asByteData();
-  });
+  LessonCatalog.useSourceForTest(
+      FixtureCourseSource(files: {kCourseGrammarFile: json.encode(grammar)}));
+  addTearDown(
+      () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
 }
 
 void main() {
@@ -64,7 +49,7 @@ void main() {
       'tells the learner, the card shows its mark, and nothing is written',
       (tester) async {
     final grammar = _mismatchedGrammar();
-    // The premise: the shipped asset lines up and the altered one does not.
+    // The premise: the test course lines up and the altered file does not.
     expect(() => pairItemIds(readLessonFile()), returnsNormally);
     expect(() => pairItemIds(grammar), throwsStateError);
     _serveGrammar(grammar);

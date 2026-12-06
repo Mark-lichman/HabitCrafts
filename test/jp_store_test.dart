@@ -36,9 +36,9 @@ import 'jp_store_old_rows.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammarDoc = _read('assets/lessons/jp_grammar.json');
-final catalog =
-    ItemCatalog.fromDocs(grammarDoc, _read('assets/lessons/jp_lessons.json'));
+final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
+final catalog = ItemCatalog.fromDocs(
+    grammarDoc, _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 final t0 = DateTime.utc(2026, 3, 2, 12);

@@ -1,8 +1,9 @@
 // Shared set-up for the Japanese study screen tests. Not a test file itself (no
 // `_test` suffix), so `flutter test` only runs it through the files that import it.
 //
-// Every screen reads the real assets/lessons/jp_grammar.json through JpGrammarData,
-// so the tests check the shipped data, not a fixture that can drift from it.
+// Every screen reads the made-up test course through JpGrammarData (course_fixture.dart), and
+// [readLessonFile] reads the same grammar file from disk, so a test derives what it expects
+// from the data the screen shows.
 
 import 'dart:async';
 import 'dart:convert';
@@ -24,15 +25,14 @@ import 'package:habit_craft/quiet_room/report_caught.dart';
 
 /// The app lesson file, read straight from disk to derive what each test expects.
 Map<String, dynamic> readLessonFile() =>
-    json.decode(File('assets/lessons/jp_grammar.json').readAsStringSync())
+    json.decode(File('test/fixtures/course/jp_grammar.json').readAsStringSync())
         as Map<String, dynamic>;
 
 /// Pumps [screen] in a bare MaterialApp, by default tall enough that a lesson's cards are built.
 ///
-/// The asset load runs under `runAsync`: a large `loadString` decodes on another
-/// isolate, which the test's fake clock never advances. That cached future belongs to
-/// the real zone, so the screen's FutureBuilder hears it complete only after a real
-/// event-loop turn. Hence the second `runAsync` before the final pumps.
+/// The course load runs under `runAsync`, outside the test's fake clock. That cached
+/// future belongs to the real zone, so the screen's FutureBuilder hears it complete only
+/// after a real event-loop turn. Hence the second `runAsync` before the final pumps.
 ///
 /// A screen that writes answers and has no store of its own uses the shared one, which
 /// on the phone is SQLite. A test cannot open that, so each pump shares a fresh memory

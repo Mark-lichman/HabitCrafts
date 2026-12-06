@@ -4,8 +4,9 @@
 // Conversation run to a named level. The points come from the goal model's rules (Task 23): a
 // unit counts once, on the day it reached Mastered, and a can-do on the day its skill is done.
 //
-// The items are a small made-up course (D4). One test reads the shipped lesson files: the top
-// Listening step must be reachable with the course as shipped (operator ruling 2026-12-04).
+// The items are a small made-up course (D4). One test reads the real course files, only where
+// JP_COURSE_DIR names them (backstop 6): the top Listening step must be reachable with the
+// real course (operator ruling 2026-12-04).
 
 import 'dart:convert';
 import 'dart:io';
@@ -23,6 +24,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 
+import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
 /// No lesson studied.
@@ -273,30 +275,49 @@ void main() {
       }
     });
 
-    // Operator ruling 2026-12-04: the top Listening step must sit within the shipped course, so
-    // a learner who masters every word with a hear card reaches level 10.
-    test('the top Listening step is reachable with the shipped catalog', () {
-      Map<String, dynamic> read(String path) =>
-          json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
-      final shipped = ItemCatalog.fromDocs(
-        read('assets/lessons/jp_grammar.json'),
-        read('assets/lessons/jp_lessons.json'),
-      );
-      final hearItems = [
-        for (final i in shipped.items)
-          if (i.formats.contains(AttemptFormat.hear)) i
-      ];
+    /// The items of [course] with a hear card.
+    List<ItemDef> hearItemsOf(ItemCatalog course) => [
+          for (final i in course.items)
+            if (i.formats.contains(AttemptFormat.hear)) i
+        ];
+
+    /// The item catalog of the course whose two files sit in [dir].
+    ItemCatalog catalogIn(String dir) {
+      Map<String, dynamic> read(String name) =>
+          json.decode(File('$dir/$name').readAsStringSync())
+              as Map<String, dynamic>;
+      return ItemCatalog.fromDocs(
+          read('jp_grammar.json'), read('jp_lessons.json'));
+    }
+
+    test('every mastered item with a hear card is one Listening unit', () {
+      final course = catalogIn(kTestCourseDir);
+      final hearItems = hearItemsOf(course);
       expect(hearItems, isNotEmpty);
-      expect(kListeningLevels.last.units, lessThanOrEqualTo(hearItems.length),
-          reason: 'shipped items with a hear card: ${hearItems.length}');
       final skills = coreSkillsOf(
-        items: shipped.items,
+        items: course.items,
+        mastery: {for (final i in hearItems) i.id: masteredOn(i.id, 40)},
+        studied: none,
+      );
+      expect(skills.listening.units, hearItems.length);
+    });
+
+    // Operator ruling 2026-12-04: the top Listening step must sit within the real course, so
+    // a learner who masters every word with a hear card reaches level 10. The repo holds
+    // no real course (D4), so this runs only where JP_COURSE_DIR names one (backstop 6).
+    test('the top Listening step is reachable with the real course', () {
+      final course = catalogIn(realCourseDir!);
+      final hearItems = hearItemsOf(course);
+      expect(kListeningLevels.last.units, lessThanOrEqualTo(hearItems.length),
+          reason: 'real course items with a hear card: ${hearItems.length}');
+      final skills = coreSkillsOf(
+        items: course.items,
         mastery: {for (final i in hearItems) i.id: masteredOn(i.id, 40)},
         studied: none,
       );
       expect(skills.listening.units, hearItems.length);
       expect(skills.listening.level, kLevelTop);
-    });
+    }, skip: skipWithoutRealCourse);
 
     test('Conversation counts each done can-do once, never one not done', () {
       final goals = GoalSnapshot(bigGoals: [

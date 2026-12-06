@@ -1,5 +1,5 @@
 // The first-launch seed (Task 15, D7, D21, D26, PIN-7, PIN-12). Every case seeds a memory
-// store from the shipped catalog: the default set re-counted from the catalog (A6), zero
+// store from the test course: the default set re-counted from the catalog (A6), zero
 // attempts and no state, every seeded item unmastered with zero clears, the 20-day spread in
 // lesson order, an unticked lesson seeding nothing with `newIntakeOrder` still ordering its
 // items, Clear all seeding nothing, the first
@@ -37,9 +37,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammarDoc = _read('assets/lessons/jp_grammar.json');
-final catalog =
-    ItemCatalog.fromDocs(grammarDoc, _read('assets/lessons/jp_lessons.json'));
+final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
+final catalog = ItemCatalog.fromDocs(
+    grammarDoc, _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 /// An SRS state an answer leaves on an item.

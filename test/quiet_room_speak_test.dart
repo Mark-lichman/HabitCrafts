@@ -58,10 +58,10 @@ List<SpeakSentence> lesson26() {
 /// The drill's first sentence, the one shown when the screen opens.
 SpeakSentence firstSentence() => lesson26().first;
 
-/// The shipped item catalog, read from disk like the lesson file.
+/// The test course item catalog, read from disk like the lesson file.
 final _catalog = ItemCatalog.fromDocs(
     readLessonFile(),
-    json.decode(File('assets/lessons/jp_lessons.json').readAsStringSync())
+    json.decode(File('test/fixtures/course/jp_lessons.json').readAsStringSync())
         as Map<String, dynamic>);
 
 /// The first lesson 26 sentence whose kanji surface differs from its kana, with its index.
@@ -527,7 +527,7 @@ void main() {
           ['a / b / c', 'a / b / c']);
     });
 
-    test('every shipped combined example gives each form its own English', () {
+    test('every course combined example gives each form its own English', () {
       final doc = readLessonFile();
       var combined = 0;
       for (final lesson
@@ -561,7 +561,7 @@ void main() {
       expect(combined, greaterThan(0));
     });
 
-    test('every shipped sentence is judged correct in kana and in kanji', () {
+    test('every course sentence is judged correct in kana and in kanji', () {
       final doc = readLessonFile();
       final kanji = RegExp(r'[一-鿿]');
       var count = 0;
@@ -1608,16 +1608,16 @@ void main() {
           .cast<Map<String, dynamic>>()
           .firstWhere((l) => l['lesson'] == 31);
       final all = lessonSentences(lesson);
-      final i = all.indexWhere((x) => x.kana == 'たべよう');
+      final i = all.indexWhere((x) => x.kana == 'ねよう');
       expect(i, isNonNegative);
       await Rig().open(tester, lesson: 31);
       for (var k = 0; k < i; k++) {
         await tester.tap(find.text('Next sentence'));
         await tester.pump();
       }
-      expect(find.text('たべよう'), findsOneWidget);
-      expect(find.text("let's eat"), findsOneWidget);
-      expect(find.textContaining("let's go /"), findsNothing);
+      expect(find.text('ねよう'), findsOneWidget);
+      expect(find.text("let's sleep"), findsOneWidget);
+      expect(find.textContaining("let's drink /"), findsNothing);
     });
 
     testWidgets('Next moves to the second sentence', (tester) async {

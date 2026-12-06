@@ -82,8 +82,9 @@ class _SignedOut extends BaseAuthUser {
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 const int day0 = 300;
 
@@ -200,7 +201,7 @@ Future<JpStoreMemory> doneStore({JpStoreMemory? into}) async {
   return store;
 }
 
-/// Lets the store's futures and the asset loads finish.
+/// Lets the store's futures and the course loads finish.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));

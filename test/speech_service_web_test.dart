@@ -19,7 +19,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,8 +33,12 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.dart';
+import 'package:habit_craft/quiet_room/course_source.dart'
+    show kCourseGrammarFile;
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
 
+import 'course_fixture.dart';
 import 'support/fake_pronunciation.dart';
 import 'support/fake_recognizer_stub.dart'
     if (dart.library.js_interop) 'support/fake_recognizer_web.dart';
@@ -606,7 +609,7 @@ void main() {
 
     testWidgets('a real accepted form of the えきへ row asks, and Got it is self',
         (tester) async {
-      // As assets/lessons/jp_grammar.json has the row: answer いったら, accepted いけば.
+      // As the real course's grammar file has the row: answer いったら, accepted いけば.
       const rowMap = {
         'answer': 'いったら',
         'accepted': ['いけば'],
@@ -896,20 +899,12 @@ void main() {
       tester.view.physicalSize = const Size(1200, 4000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      // The grammar file comes through the asset channel, served here from a one-lesson doc:
-      // a browser test cannot read the file from disk. Every other asset goes on as before.
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMessageHandler('flutter/assets', (message) async {
-        final key = utf8.decode(message!.buffer
-            .asUint8List(message.offsetInBytes, message.lengthInBytes));
-        if (Uri.decodeFull(key) == 'assets/lessons/jp_grammar.json') {
-          final bytes = utf8.encode(json.encode(_grammarDoc));
-          return ByteData.sublistView(Uint8List.fromList(bytes));
-        }
-        return messenger.delegate.send('flutter/assets', message);
-      });
+      // The grammar file comes from the test's course source, served here from a one-lesson
+      // doc: a browser test cannot read the course from disk (course_fixture.dart).
+      LessonCatalog.useSourceForTest(FixtureCourseSource(
+          files: {kCourseGrammarFile: json.encode(_grammarDoc)}));
       addTearDown(
-          () => messenger.setMockMessageHandler('flutter/assets', null));
+          () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
       final doc = (await tester.runAsync(JpGrammarData.load))!;
       final lesson = (doc['grammar'] as List)
           .cast<Map<String, dynamic>>()
