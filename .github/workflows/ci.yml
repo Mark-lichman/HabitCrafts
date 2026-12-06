@@ -155,14 +155,15 @@ jobs:
           node --version
           node --test firebase/speech_functions/*.test.js
 
-  # Firestore rules tests (firebase/rules-tests) on the Auth, Functions and
-  # Firestore emulators, through `firebase emulators:exec` with the
-  # firebase-tools version pinned in that package. The Functions emulator loads
-  # every codebase in firebase/firebase.json, so each one gets its packages
-  # installed first. Those codebases carry no lockfile, hence `npm install`.
-  # Because that install resolves fresh transitive versions on every run, it
-  # runs with --ignore-scripts, so no package install script executes. The job
-  # holds a read-only token, and checkout does not persist it in git config.
+  # Firestore and Storage rules tests (firebase/rules-tests) on the Auth,
+  # Functions, Firestore and Storage emulators, through
+  # `firebase emulators:exec` with the firebase-tools version pinned in that
+  # package. The Functions emulator loads every codebase in
+  # firebase/firebase.json, so each one gets its packages installed first.
+  # Those codebases carry no lockfile, hence `npm install`. Because that
+  # install resolves fresh transitive versions on every run, it runs with
+  # --ignore-scripts, so no package install script executes. The job holds a
+  # read-only token, and checkout does not persist it in git config.
   #
   # Java 21 because firebase-tools 14 and later refuse an older JDK, and the
   # runner's default is 17. The pin is 13.35.1 for now, which runs on 17 or 21,

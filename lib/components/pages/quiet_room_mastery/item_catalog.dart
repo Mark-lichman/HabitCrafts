@@ -1,6 +1,6 @@
 // The item catalog: every mastery item the record tracks, with a stable id and its probes.
 // Source plan: docs/plans/2026-11-02-jp-mastery-queue.md. The app tracks the idea, not the
-// lesson (D1), and a word's id is its image stem (D19). Built once per app run from the two
+// lesson (D1), and a word's id is its image stem (D19). Built once per loaded course from the two
 // lesson assets, `jp_grammar.json` and the word file `jp_lessons.json`, both read through
 // `LessonCatalog` (lib/quiet_room/). Nothing here is stored: the ids are the join key
 // between the catalog, the attempt log and the scheduler, so they must never change for the
@@ -373,17 +373,37 @@ class ItemCatalog {
   final List<ItemDef> items;
   final Map<String, ItemDef> _byId;
 
-  static Future<ItemCatalog>? _loaded;
+  /// The catalog last built, with the parsed files it was built from.
+  static ({
+    JpGrammarDoc grammar,
+    JpLessonsDoc lessons,
+    ItemCatalog catalog
+  })? _built;
 
-  /// Loaded once per app run.
-  static Future<ItemCatalog> load() => _loaded ??= () async {
-        final grammar = await LessonCatalog.grammar();
-        final lessons = await LessonCatalog.lessons();
-        return ItemCatalog._build(grammar.raw, [
-          for (final l in lessons.lessons)
-            for (final w in l.items) (lesson: l.lesson, word: w),
-        ]);
-      }();
+  /// The catalog of the course [LessonCatalog] holds now, built once per parsed course.
+  ///
+  /// Nothing here outlives [LessonCatalog]'s own cache. A failed course load throws and
+  /// stores nothing, so the next call retries. When the account changes, [LessonCatalog]
+  /// parses the new account's files, and this builds a new catalog from them.
+  static Future<ItemCatalog> load() async {
+    final owner = LessonCatalog.source.owner;
+    final grammar = await LessonCatalog.grammar();
+    final lessons = await LessonCatalog.lessons();
+    // The account changed during the load, so the two files may belong to two accounts.
+    if (LessonCatalog.source.owner != owner) return load();
+    final built = _built;
+    if (built != null &&
+        identical(built.grammar, grammar) &&
+        identical(built.lessons, lessons)) {
+      return built.catalog;
+    }
+    final catalog = ItemCatalog._build(grammar.raw, [
+      for (final l in lessons.lessons)
+        for (final w in l.items) (lesson: l.lesson, word: w),
+    ]);
+    _built = (grammar: grammar, lessons: lessons, catalog: catalog);
+    return catalog;
+  }
 
   ItemDef? byId(String id) => _byId[id];
 

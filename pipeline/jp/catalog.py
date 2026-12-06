@@ -28,10 +28,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from common import OUT_DIR, write
+from common import COURSE_DIR, OUT_DIR, write
 
 HERE = Path(__file__).parent
-ASSETS = HERE.parents[1] / "assets" / "lessons"
+# The course folder the word file is read from (common.COURSE_DIR, outside the repo).
+ASSETS = COURSE_DIR
 DRAFTS = HERE / "drafts"
 
 TYPES = {
