@@ -1,10 +1,10 @@
 // Account delete removes the synced record and the goals (End states 8 and 17,
 // PIN-13 and PIN-14; plan 2026-11-30, Task 14, D7).
 //
-// Runs under `firebase emulators:exec` with the Auth, Functions and Firestore
-// emulators (see package.json). The test deletes a real Auth user, so the real
-// `deleteAllUserData` trigger in custom_cloud_functions runs, and the test
-// waits until it has emptied users/{uid}/jp_events, jp_days, devices and
+// Runs under `firebase emulators:exec` with the Auth, Functions, Firestore and
+// Storage emulators (see package.json). The test deletes a real Auth user, so
+// the real `deleteAllUserData` trigger in custom_cloud_functions runs, and the
+// test waits until it has emptied users/{uid}/jp_events, jp_days, devices and
 // jp_goals.
 'use strict';
 
