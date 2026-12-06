@@ -3,8 +3,9 @@
 // `flutter test` skips this file.
 //
 // Firebase is faked at the platform interface, so the real app code runs unchanged: core,
-// Auth (a signed-in user), Firestore (an empty project plus the documents a route's URL
-// names), Analytics, Messaging and Functions. The routes come from the app's own router, so
+// Auth (a signed-in user, or nobody for the signed-out start screen of Task 29), Firestore
+// (an empty project plus the documents a route's URL names), Analytics, Messaging and
+// Functions. The routes come from the app's own router, so
 // a route added to `nav.dart` is opened here without editing this file.
 //
 // The same file proves the two web guards of Task 14: the contacts fetch returns nothing on
@@ -29,6 +30,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:habit_craft/app_state.dart';
 import 'package:habit_craft/backend/push_notifications/push_notifications_handler.dart';
+import 'package:habit_craft/components/pages/quiet_room_auth/quiet_room_login_widget.dart'
+    show QuietRoomLoginWidget;
+import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart'
+    show QuietRoomTodayWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show debugSetSharedJpStore;
@@ -518,10 +523,11 @@ class _FakeFunctions extends FirebaseFunctionsPlatform
 }
 
 late _FakeMessaging _messaging;
+late _FakeAuth _auth;
 
 Future<void> _fakeFirebase() async {
   FirebasePlatform.instance = _FakeCore();
-  FirebaseAuthPlatform.instance = _FakeAuth();
+  FirebaseAuthPlatform.instance = _auth = _FakeAuth();
   FirebaseFirestorePlatform.instance = _FakeFirestore();
   FirebaseAnalyticsPlatform.instance = _FakeAnalytics();
   FirebaseMessagingPlatform.instance = _messaging = _FakeMessaging();
@@ -584,7 +590,12 @@ bool _isOverflowWarning(FlutterErrorDetails details) =>
     details.exceptionAsString().startsWith('A RenderFlex overflowed');
 
 /// Opens the whole app, waits out the launch splash, then goes to [path].
-Future<void> _openRoute(WidgetTester tester, String path) async {
+///
+/// [shows] is the screen [path] must show, when the test names one. An [errorRoute] path
+/// matches no route, so the router's errorBuilder builds its screen with no route page and
+/// no push handler around it.
+Future<void> _openRoute(WidgetTester tester, String path,
+    {Type? shows, bool errorRoute = false}) async {
   final reportError = FlutterError.onError;
   FlutterError.onError = (details) {
     if (!_isOverflowWarning(details)) reportError!(details);
@@ -627,8 +638,14 @@ Future<void> _openRoute(WidgetTester tester, String path) async {
   // The notifier is shared by every test, so its flag can stay clear from an earlier test.
   // The widget tree is this test's own proof: the route page wraps its screen in this
   // handler, and the splash logo replaces both.
-  expect(find.byType(PushNotificationsHandler), findsWidgets,
-      reason: '$path showed the launch splash, not its screen');
+  if (!errorRoute) {
+    expect(find.byType(PushNotificationsHandler), findsWidgets,
+        reason: '$path showed the launch splash, not its screen');
+  }
+  if (shows != null) {
+    expect(find.byType(shows), findsOneWidget,
+        reason: '$path did not show $shows');
+  }
   final screen = _routeScreens[path];
   if (screen != null) {
     expect(find.byType(screen), findsOneWidget,
@@ -700,5 +717,28 @@ void main() {
     for (final path in paths) {
       testWidgets(path, (tester) => _openRoute(tester, path));
     }
+  });
+
+  // The course needs an account, so signed out the app opens on the login screen, and
+  // signed in on Today (plan 2026-11-30, Task 29, #306; signed_out_start_test.dart).
+  group('the start screen', () {
+    testWidgets('signed in, / opens Today',
+        (tester) => _openRoute(tester, '/', shows: QuietRoomTodayWidget));
+
+    group('signed out', () {
+      setUp(() {
+        final user = _auth.user;
+        _auth.user = null;
+        addTearDown(() => _auth.user = user);
+      });
+
+      testWidgets('/ opens the login',
+          (tester) => _openRoute(tester, '/', shows: QuietRoomLoginWidget));
+
+      testWidgets(
+          'the error route opens the login',
+          (tester) => _openRoute(tester, '/nowhere',
+              shows: QuietRoomLoginWidget, errorRoute: true));
+    });
   });
 }

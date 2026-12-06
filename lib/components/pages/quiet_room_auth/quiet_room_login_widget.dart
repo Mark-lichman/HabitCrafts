@@ -326,7 +326,9 @@ class QuietRoomLoginWidget extends StatefulWidget {
 
   /// The route name to go to after sign-in, from the `next` query parameter. The Japanese
   /// home's Sign in to sync link passes its own name, so the learner lands back on study.
-  /// Absent, sign-in goes to `homePage`, as the generated page did.
+  /// Absent, sign-in goes to `homePage`, as the generated page did. That is Today, and it is
+  /// how the signed-out start screen hands on: nav.dart opens this screen with no `next` at
+  /// `/`, `/homePage` and the error route (plan 2026-11-30, Task 29).
   final String? next;
 
   static String routeName = 'quietRoomLogin';
