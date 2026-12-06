@@ -9,8 +9,8 @@
 // Words and Grammar as Mastered and studied out of everything on the sheets, Listening and
 // Conversation at a named level), the quiet links, the bottom nav of Today, Lessons and Topics
 // (a tab tap under the router is a `go` on the route the home is on, so the State and a
-// dismissed Welcome back survive it, a tap on the errorBuilder home lands on `/`, and
-// nav.dart's `/` route reads the tab like the named one), and the absence of the old hub's
+// dismissed Welcome back survive it, a tap on a home an errorBuilder serves lands on `/`, and
+// nav.dart's named route reads the tab), and the absence of the old hub's
 // hero, rows, number strip, search and use strip (search and By use live in Topics,
 // topics_widget_test.dart).
 
@@ -55,13 +55,15 @@ import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/backend/push_notifications/push_notifications_handler.dart';
+import 'package:habit_craft/components/pages/quiet_room_auth/quiet_room_login_widget.dart'
+    show QuietRoomLoginWidget;
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
 
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart';
 
-/// Nobody signed in, with the app's splash off: `createRouter` then builds the signed-out
-/// home for a route instead of the splash image.
+/// Nobody signed in, with the app's splash off: `createRouter` then builds the login for `/`
+/// and the Japanese home only at its named route, instead of the splash image.
 class _SignedOut extends BaseAuthUser {
   @override
   bool get loggedIn => false;
@@ -1168,9 +1170,10 @@ void main() {
     testWidgets(
         'on the errorBuilder home a tab tap lands on /: Lessons shows on a real route',
         (tester) async {
-      // nav.dart's errorBuilder serves the signed-out home for an unmatched URL. go_router
-      // builds that page outside its State registry, so `GoRouterState.of` throws there,
-      // and a `go` on the bogus path would build a new State on every tap.
+      // A router whose errorBuilder serves the home for an unmatched URL (nav.dart's served
+      // it signed out until Task 29 made it the login). go_router builds that page outside
+      // its State registry, so `GoRouterState.of` throws there, and a `go` on the bogus path
+      // would build a new State on every tap.
       final store = await seededStore();
       Widget home(GoRouterState state) => QuietRoomJapaneseWidget(
           store: store,
@@ -1227,7 +1230,7 @@ void main() {
     testWidgets(
         'from the root route, after Not now, a tab tap keeps the home: Lessons shows '
         'and Welcome back stays dismissed (End state 6)', (tester) async {
-      // nav.dart's shape: the app starts at `/`, and the home has a named route too. A
+      // A home on `/` with a named route too. A
       // `goNamed` from `/` builds a second page and a fresh State, which asks Welcome back
       // again; a `go` on `/` keeps the one State.
       final store = DayReadsStore();
@@ -1289,20 +1292,18 @@ void main() {
     });
 
     testWidgets(
-        'nav.dart serves the signed-out home at / and by name as two pages, and '
-        'each reads the tab', (tester) async {
+        'nav.dart serves the Japanese home by name, and its page reads the tab; '
+        'signed out, / is the login (Task 29)', (tester) async {
       final router = createRouter(AppStateNotifier.instance);
       addTearDown(router.dispose);
       final config = router.configuration;
       RouteMatchList match(String location) => config.findMatch(location);
-      final root = match('/?tab=lessons');
       final named = match('${QuietRoomJapaneseWidget.routePath}?tab=topics');
-      expect(root.error, isNull);
       expect(named.error, isNull);
-      // The premise of the tab tap: `/?tab=...` is the same page as `/`, and the named
-      // route is another page, so only a `go` on the current path keeps the State.
-      expect(root.matches.single.pageKey, match('/').matches.single.pageKey);
-      expect(root.matches.single.pageKey, isNot(named.matches.single.pageKey));
+      // The premise of the tab tap: `?tab=...` keeps the page of its path, so a `go` on
+      // the current path keeps the State.
+      expect(named.matches.single.pageKey,
+          match(QuietRoomJapaneseWidget.routePath).matches.single.pageKey);
 
       // The page each route builds, with the splash off and nobody signed in.
       final app = AppStateNotifier.instance;
@@ -1312,25 +1313,30 @@ void main() {
         app.user = null;
         app.showSplashImage = true;
       });
-      HomeTab? built(RouteMatchList list) {
+      Widget screen(RouteMatchList list) {
         final m = list.matches.single;
         final state = router.routerDelegate.builder.buildState(list, m);
-        HomeTab? tab;
         final context = tester.element(find.byType(SizedBox));
         final page = (m.route as GoRoute).pageBuilder!(context, state);
         final child = page is MaterialPage
             ? page.child
             : (page as CustomTransitionPage).child;
-        final home = (child as PushNotificationsHandler).child;
-        if (home is QuietRoomJapaneseWidget) tab = home.tab;
-        return tab;
+        return (child as PushNotificationsHandler).child;
+      }
+
+      HomeTab? built(RouteMatchList list) {
+        final home = screen(list);
+        return home is QuietRoomJapaneseWidget ? home.tab : null;
       }
 
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-      expect(built(root), HomeTab.lessons);
       expect(built(named), HomeTab.topics);
-      expect(built(match('/')), HomeTab.today);
+      expect(built(match('${QuietRoomJapaneseWidget.routePath}?tab=lessons')),
+          HomeTab.lessons);
       expect(built(match(QuietRoomJapaneseWidget.routePath)), HomeTab.today);
+      // The course needs an account, so signed out `/` opens the login, not the home
+      // (signed_out_start_test.dart).
+      expect(screen(match('/?tab=lessons')), isA<QuietRoomLoginWidget>());
     });
   });
 
