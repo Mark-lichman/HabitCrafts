@@ -4,6 +4,7 @@
 // is pinned by history alone (PIN-1).
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
@@ -1098,6 +1099,72 @@ void main() {
         plain[1],
       ];
       expect(replay(mixed), replay(plain));
+    });
+  });
+
+  group(
+      'the old rule is gone from the code and the docs (plan 2026-11-30, Task 22)',
+      () {
+    // The same scan as the task's acceptance check: no label or constant of the clears rule or
+    // the old plan sections in lib or the two docs. attempt.dart keeps the legacy wire value
+    // `Source.keepSharp` (D18), and so does any line naming it or its wire string.
+    final retired = RegExp(
+        r'(4|four)\s+clears|kClearsToMaster|kFinalGapDays|kRegainClears|keep[-_ ]?sharp|'
+        r'warm[-_ ]?up',
+        caseSensitive: false);
+    final legacyWire = RegExp(r"Source\.keepSharp|'keepSharp'|keepSharpRan");
+
+    List<String> hitsIn(File file) {
+      final hits = <String>[];
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        if (retired.hasMatch(lines[i]) && !legacyWire.hasMatch(lines[i])) {
+          hits.add('${file.path}:${i + 1}: ${lines[i].trim()}');
+        }
+      }
+      return hits;
+    }
+
+    test('no file under lib names an old-rule label or constant', () {
+      final hits = <String>[];
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File) continue;
+        if (entity.uri.pathSegments.last == 'attempt.dart') continue;
+        hits.addAll(hitsIn(entity));
+      }
+      expect(hits, isEmpty);
+    });
+
+    test(
+        'the lesson doc and the journeys doc name no old-rule label or constant',
+        () {
+      final hits = [
+        ...hitsIn(File('docs/japanese-lessons.md')),
+        ...hitsIn(File('docs/testing/journeys.md')),
+      ];
+      expect(hits, isEmpty);
+    });
+
+    test('the scan catches an old-rule line and passes a legacy wire value',
+        () {
+      // The scan must be able to fail, and must not flag the wire values D18 keeps.
+      for (final line in [
+        'Learning with its count, n of `kClearsToMaster`',
+        'four  clears on four days',
+        '- **Warm-up**, after a break only',
+        'the Keep-sharp section',
+        'kRegainClears clears win it back',
+      ]) {
+        expect(retired.hasMatch(line) && !legacyWire.hasMatch(line), isTrue,
+            reason: line);
+      }
+      for (final line in [
+        "'keep' || 'keepSharp' => keep,",
+        'source: Source.keepSharp,',
+      ]) {
+        expect(retired.hasMatch(line) && !legacyWire.hasMatch(line), isFalse,
+            reason: line);
+      }
     });
   });
 }

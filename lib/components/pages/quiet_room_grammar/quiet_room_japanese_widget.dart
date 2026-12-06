@@ -1,8 +1,8 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The start screen of this build: Japanese study, no login. Mark asked for a
-// single-user build (2026-10-24), so there is no account and nothing here reads
-// Firestore. Everything comes from the bundled lesson files and the study record.
+// The Japanese home. Signed out, the app opens on the login instead (plan 2026-11-30, Task 29),
+// because the course loads from the signed-in account (Task 19). The home reads the course,
+// the study record and the learner's goals (goal_source.dart).
 //
 // The home is Tonight (plan 2026-11-02, Task 27, D20; plan 2026-11-30, Task 11, End state 15).
 // Quiet Room: one loud object, and on Tonight it is the lesson card. The screen holds:
@@ -119,10 +119,10 @@ class KeptRate {
 /// that hold the same attempts show the same rate.
 ///
 /// Each item's attempts are replayed through the mastery rule (`masteryAfter`), so an attempt
-/// counts exactly as the rule counts a kept review: a scored due or keep-sharp answer, not
-/// Say it and not early practice, on an item that was Mastered before it (a maintenance or
-/// keep-sharp review). It is kept when it earns a credit: right, with no help. An item [lookup] does not
-/// know is skipped.
+/// counts exactly as the rule counts a kept review: a scored due answer, or one with the
+/// legacy `Source.keepSharp` source (D18), not Say it and not early practice, on an item that
+/// was Mastered before it. It is kept when it earns a credit: right, with no help. An item
+/// [lookup] does not know is skipped.
 KeptRate keptRateOf(List<Attempt> attempts, ItemLookup lookup, int today,
     {int days = kKeptRateDays}) {
   final states = <String, MasteryState>{};

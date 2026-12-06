@@ -137,7 +137,10 @@ void main() {
     expect(find.text('Now Shaky'), findsOneWidget);
     expect(find.text(shakyItem.title), findsOneWidget);
     expect(find.text(regainRuleLine()), findsOneWidget);
-    expect(regainRuleLine(), contains('$kRegainGapDays or more days apart'));
+    // The old regain rule (clears on days some days apart) is gone: the line names the checks.
+    expect(
+        regainRuleLine(), contains('$kChecksToMaster right surprise checks'));
+    expect(regainRuleLine(), isNot(contains('days apart')));
     expect(find.text('Start'), findsOneWidget);
     // The hub waits behind it.
     expect(find.byKey(const ValueKey('today-card')), findsNothing);

@@ -528,7 +528,7 @@ void main() {
 
     testWidgets(
         'a cached old-rule Shaky row shows its checks, as Mastered does, and no regain '
-        'clears (plan 2026-11-30, Task 10)', (tester) async {
+        'count (plan 2026-11-30, Task 10)', (tester) async {
       final store = JpStoreMemory();
       final words = catalog.ofKind(ItemKind.word);
       final two = shakyWith(words[0], [today - 3, today - 1]);

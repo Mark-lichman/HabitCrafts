@@ -26,7 +26,7 @@
 // template a later build writes (`Attempt.hasUnknownValue`, plan 2026-11-30, D3) changes
 // nothing. Early practice on an item that is not due (PIN-14, ASK-2) earns no tick and is
 // never a check; its wrong moves a New item to Learning and nothing else. An old stored
-// source (keepSharp) folds as ordinary credit (D18). Only a due answer can be a check.
+// source (`Source.keepSharp`) folds as ordinary credit (D18). Only a due answer can be a check.
 //
 // The numbers are constants so they can change later: the log replays.
 
@@ -59,19 +59,9 @@ const List<CheckWindow> kCheckWindows = [
   (min: 12, max: 21),
 ];
 
-/// Hinted answers in a row that reset the old rule's count. The new rule never resets on a
-/// hint: a help earns nothing and is never a miss.
-const int kHintedInARowReset = 2;
-
-/// Different templates the old rule needed where an item has two or more.
-const int kTemplatesNeeded = 2;
-
-/// The old rule's clears to regain a Shaky item, and the gap between the first and the last.
-const int kRegainClears = 2;
-const int kRegainGapDays = 7;
-
-/// Different probes needed per kind (the old rule's transfer clause), before the cap at the
-/// item's probe count. The session still asks a new sentence first by it (`nextProbe`).
+/// Different probes per kind the session rotates through, before the cap at the item's probe
+/// count: it asks a sentence, verb, direction or cell with no credit yet first (`nextProbe`,
+/// [transferProbesNeeded]). The fold reads no transfer count.
 const Map<ItemKind, int> kTransferProbes = {
   ItemKind.grammar: 3,
   ItemKind.particle: 2,
@@ -154,7 +144,8 @@ List<ProbeMode> missingModes(ItemDefLike item, Iterable<ClearRef> clears) {
   ];
 }
 
-/// The different probes an item needs among its clears (the old transfer clause).
+/// The different probes the session rotates an item through ([kTransferProbes], capped at
+/// the item's probe count).
 int transferProbesNeeded(ItemDefLike item) {
   final need = kTransferProbes[item.kind] ?? 0;
   return need < item.probeCount ? need : item.probeCount;
@@ -270,8 +261,8 @@ class MasteryState {
   /// The day an old-rule state turned Shaky. This fold never sets it.
   final int? shakyOn;
 
-  /// Due or keep-sharp reviews of the item while Mastered, and how many of them were clear
-  /// (the kept rate).
+  /// Due reviews of the item while Mastered, and answers with the legacy `Source.keepSharp`
+  /// source, and how many of them were clear (the kept rate).
   final int keptReviews;
   final int keptClear;
 
@@ -459,8 +450,8 @@ MasteryState masteryAfter(
   final credit = creditOf(attempt);
   final wasMastered = state.status == MasteryStatus.mastered ||
       state.status == MasteryStatus.shaky;
-  // A keep-sharp answer is a kept review though its item is not due. It is never a check:
-  // [_check] still requires wasDue.
+  // An answer with the legacy `Source.keepSharp` source (D18) is a kept review though its
+  // item is not due. It is never a check: [_check] still requires wasDue.
   final kept = wasMastered &&
       (attempt.wasDue || attempt.source == Source.keepSharp) &&
       attempt.source != Source.early;

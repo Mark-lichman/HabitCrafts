@@ -3,8 +3,8 @@
 // The Welcome back screen (plan 2026-11-02, Task 20, D9, PIN-9; plan 2026-11-30, Task 6). After
 // two or more missed local days, `onLaunch` builds the Welcome back plan (the daily lesson with
 // New paused) and the app opens here before Today: the days away, the items in today's
-// lesson, New paused for today, the items now Shaky with the rule that wins them back, and one
-// loud Start.
+// lesson, New paused for today, any cached old-rule Shaky items with what the rule does with
+// them, and one loud Start.
 //
 // 🚨 IT READS, NEVER WRITES. The screen reads the stored return plan and the record; it writes
 // no attempt, no `SrsState` and no `MasteryState`. A break changes what the plan shows first,
@@ -75,9 +75,12 @@ const String kWelcomeBackNewPaused =
 /// The line that says the break changed no item.
 const String kWelcomeBackNothingReset = 'Nothing you learned was reset.';
 
-/// The regain rule in the learner's words, from the rule's constants (D16).
+/// What happens to a Shaky item now, in the learner's words, from the rule's constant (plan
+/// 2026-11-30, Task 3): a cached old-rule Shaky item folds as Mastered, so it keeps the label,
+/// and [kChecksToMaster] right surprise checks fill its checks again.
 String regainRuleLine() =>
-    'Two clear answers on two days, $kRegainGapDays or more days apart, win each one back.';
+    'Each keeps its Mastered label. $kChecksToMaster right surprise checks over time '
+    'fill its checks again.';
 
 String _plural(int n, String one) => n == 1 ? '1 $one' : '$n ${one}s';
 
