@@ -1,7 +1,8 @@
 ---
 name: the-mastery-rule-rebuild-needs-the-course-so-it-slips-to-the-next-launch-when-the-store-opens-first
-description: The store opens once per run, so a rebuild that fails for want of a course waits for the next launch
+description: A rebuild that fails for want of a course waited for the next launch until phase 6 added a same-run retry
 metadata:
+  promoted: dev/2026-11-30-learning-mastery@phase-5
   type: project
   keywords: [upgradeMasteryRule, sharedJpStore, _sharedStore, rebuildForMasteryRule, ItemCatalog.load, CourseUnavailable, mastery rule flag, offline first launch, signed out, open question, retry same run]
   provenance: code-verified
@@ -18,7 +19,10 @@ Before Task 19 that load read the bundle and could not fail. After it, the load 
 Screens read the pre-rebuild states until the next app launch. The code comment says it "tries again on the next open", which means the next launch, not the next screen.
 
 Impact is low if Phase 1 builds already set the flag on Mark's devices. It matters for a new device, or after a rule change.
-The cascading-impact seat asked the operator one question and got no answer in the phase record: retry in the same run once a course loads, or accept the next-launch wait. Treat it as open.
+The cascading-impact seat asked the operator one question and got no answer in the phase record: retry in the same run once a course loads, or accept the next-launch wait. It was open at phase 5 (see the phase 6 note below).
+
+Resolved in phase 6 (Task 31, landed tip `af7da29`): the operator question is answered by a same-run retry. `sharedJpStore` now starts `_retryMasteryRule` when `upgradeMasteryRule` returns `MasteryRuleUpgrade.noCourse`. The loop waits 15 seconds, doubling to a 5 minute cap (`masteryRuleRetryWait`), and any later `sharedJpStore` call wakes it early. It stops when the rebuild is done, fails for another reason, or the shared store is replaced. Test: `test/mastery_rebuild_retry_test.dart`.
+Residual (audit nit, read at the tip): `upgradeMasteryRule` sets `noCourse` when the lookup closure throws for any reason. A JSON parse error in the course therefore also gets the quiet retry, and each retry reloads the course because `ItemCatalog.load` stores nothing on failure. The cost is small because of the backoff cap. Narrow it to `CourseUnavailable` if a broken course file ever loops noisily.
 
 Rule: when a startup step moves its data source from the bundle to the account, list every first-open job that reads that source. Decide whether each one retries in the same run or may wait.
 

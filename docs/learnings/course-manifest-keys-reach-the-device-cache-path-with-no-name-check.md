@@ -1,14 +1,23 @@
 ---
 name: course-manifest-keys-reach-the-device-cache-path-with-no-name-check
-description: The app trusts any manifest key as a cache file name, and the check the ruling ordered never landed
+description: Phase 6 Task 30 added the manifest key check, and only the picture read path still skips a name check
 metadata:
+  promoted: dev/2026-11-30-learning-mastery@phase-5
   type: project
   keywords: [CourseManifest.fromJson, manifest key, path traversal, DirectoryCourseCache, course_cache_io, jp_course manifest, #297, key name check, course_source.dart, cache index, defense in depth]
   provenance: code-verified
   slug: course-manifest-keys-reach-the-device-cache-path-with-no-name-check
-  phase: 5
-  tags: [security, course-material, open-defect, cascading-impact]
+  phase: 6
+  tags: [security, course-material, resolved-defect, cascading-impact]
   created: 2026-12-05
+---
+
+**Superseded in Phase 6 (same tier, code-verified).** Task 30 landed the key check this lesson said was missing. At the landed tip, `CourseManifest.fromJson` in `lib/quiet_room/course_source.dart` keeps a `files` key only when it is `kCourseLessonsFile` or `kCourseGrammarFile`. It keeps a picture key only when `CourseManifest.isPlainPictureName` accepts it (ends in `.webp`, no `/`, no `\`, no `..`). `test/course_cache_hardening_test.dart` covers it. Read the Phase 5 text below as history.
+
+One residual remains, rated Nit by the security seat and left as a note. `AccountCourseSource.pictureBytes` still builds `img/$file` with no name check. Its only caller passes the last path segment of a catalog name, so no `/` survives. The catalog comes from the owner's own course file. Add `isPlainPictureName` there only if a second caller appears. Verify still present before acting: Grep `isPlainPictureName` in `lib/quiet_room/course_source.dart`.
+
+Lesson for rulings: the Phase 5 ruling listed this item, no task owned it, and it shipped one phase later only because the plan gave it its own task (Task 30). An absorb list item needs a named owner task.
+
 ---
 
 At the Phase 5 landed content, `CourseManifest.fromJson` in `lib/quiet_room/course_source.dart` keeps every String key of `files` and `pictures`.
