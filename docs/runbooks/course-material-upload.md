@@ -49,8 +49,8 @@ the copy in step 2 must exist first.
    `pipeline/jp/refresh_fixtures.py` copies the reviewed bundles into `bundles/`.
    Then run `pipeline/.venv/Scripts/python pipeline/jp/publish.py` once. The catalog now
    names each file by its folder's variable, for example
-   `JP_COURSE_INPUT_DIR/uses.json`, so the course's `jp_grammar.json` changes, and step 7
-   uploads it.
+   `JP_COURSE_INPUT_DIR/uses.json`, so the course's `jp_grammar.json` changes, and the
+   Upload step sends it.
    **Check the course (backstop 6).** With both variables set, run
    `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests`. The tests marked
    `real_course` then check this course: its counts against `docs/japanese-lessons.md`, its
@@ -99,7 +99,7 @@ the copy in step 2 must exist first.
   is incomplete. Copy the missing files from step 2, then upload again.
 - **`publish.py` stops with "No such file" for a bundle, a draft or a `.json` input**:
   `JP_COURSE_INPUT_DIR` is unset or the input folder is incomplete. Set it, and copy the
-  missing files as step 3 says.
+  missing files as the step "Name the folder for the pipeline" says.
 - **The `real_course` tests skip**: `JP_COURSE_INPUT_DIR` is unset or names no folder.
   The skip reason names the value it saw.
 - **The app says the course is not on this device**: it has not loaded the course online
