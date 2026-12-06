@@ -122,8 +122,8 @@ enum PlanSection {
   keep;
 
   /// The part named [name]. A plan stored before the daily lesson names the old sections:
-  /// keep-sharp reads as Keep, New as New, and warm-up, repair and due as Practice. Any other
-  /// name reads as Practice, so a stored plan never throws.
+  /// `'keepSharp'` reads as Keep, `'newItems'` as New, and every other old section name as
+  /// Practice. Any other name reads as Practice too, so a stored plan never throws.
   static PlanSection fromName(Object? name) => switch (name) {
         'newItems' => newItems,
         'keep' || 'keepSharp' => keep,
@@ -131,7 +131,7 @@ enum PlanSection {
       };
 
   /// The old section name a Phase 0 build decodes this part as, with `values.byName`: Practice
-  /// writes as due and Keep as keep-sharp. [fromName] reads each back as this part.
+  /// writes as `'due'` and Keep as `'keepSharp'`. [fromName] reads each back as this part.
   String get legacyName => switch (this) {
         newItems => 'newItems',
         practice => 'due',
@@ -210,7 +210,8 @@ class QueueEntry {
   /// The entry is on its second try after a first wrong ([DayPlan.asSecondTry]). The mark is
   /// stored, so a relaunch or an unscored move asks it as the second try again: a right answer
   /// earns nothing and a wrong adds no return. It is its own flag because a Phase 0 build stored
-  /// a not-due entry that was no re-ask (a Keep sharp entry), and that entry is a first try.
+  /// a not-due entry that was no re-ask (an entry of its `'keepSharp'` section), and that
+  /// entry is a first try.
   final bool secondTry;
 
   /// The attempt source an answer on this entry is written with.

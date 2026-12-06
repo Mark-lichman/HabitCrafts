@@ -69,9 +69,9 @@ ignores, and `pipeline/jp/refresh_fixtures.py` copies a reviewed run into `bundl
 
 ## What ships in the app
 
-No login: the app opens on Japanese study when signed out (`nav.dart`). The Japanese study
-screens read no Firestore data. Signing in still reaches the signed-in Today screen
-(`quiet_room_today/quiet_room_today_widget.dart`), which does. Self-check marks and
+Signed out, the app opens on the login (`_startScreen` in `nav.dart`, plan 2026-11-30, Task 29),
+because the course loads from the signed-in account. Signed in, `/` and `/homePage` open the
+signed-in Today screen (`quiet_room_today/quiet_room_today_widget.dart`). Self-check marks and
 the study record (see "The study record and the daily review" below) are kept on the phone.
 
 Each word in `jp_lessons.json` carries two fields the app uses beside its reading and gloss:
@@ -90,8 +90,8 @@ Each word in `jp_lessons.json` carries two fields the app uses beside its readin
 The grammar speaking drill and the scored spoken cards (see "Say cards and spoken answers") sign
 in anonymously in the background, and only when a recording is ready to score (`ensureCaller()` in
 `quiet_room_practice/anon_caller.dart`). The scoring function accepts that caller. Everywhere else
-an anonymous user counts as signed out: `loggedIn` is false for it, so the app still opens on
-Japanese study, and the Firestore and Storage rules refuse it through their `signedIn()` helper.
+an anonymous user counts as signed out: `loggedIn` is false for it, so the app opens on
+the login, and the Firestore and Storage rules refuse it through their `signedIn()` helper.
 
 The Japanese home is **Today**, with **Lessons** and **Topics** as its other two tabs. A tab tap
 is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and each tab has a URL.
@@ -112,17 +112,17 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 
 | Screen | File | What it does |
 | --- | --- | --- |
-| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the session card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: the plan's queue sections with their counts, the minutes line, and Start or Resume, or the end state on a finished day. Under it the mastered count, the kept rate over the last `kKeptRateDays` days and `kHomeDots` day dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
+| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the lesson card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the lesson moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
 | Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path: one row per grammar lesson with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before the first grammar lesson: a lesson with a word sheet shows its words and counts, and one without says it has no word sheet. A row opens the lesson page |
-| Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and next review, the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
+| Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and its next review, shown only while it is not waiting for a surprise check (never a check date), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
 | Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
-| Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and next review, and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
-| Item page | `quiet_room_mastery/item_detail_widget.dart` | one item: its state pill, its count of clears, its next review, what remains to Mastered (or to regain it if Shaky), including each mode still missing a clear, the Say-it counts on a grammar point, its attempt history newest first, the Discuss with Mari toggle, and Practice now. On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
+| Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and its next review, shown only while it is not waiting for a surprise check (never a check date), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
+| Item page | `quiet_room_mastery/item_detail_widget.dart` | one item: its state pill, its ticks per format while Learning, then its checks while waiting or Mastered, never a check date, the Say-it counts on a grammar point, its attempt history newest first, the Discuss with Mari toggle, and Practice now. On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
 | Review session | `quiet_room_mastery/review_page.dart`, `session_widget.dart` | the day's review queue, one item per screen, then the end card (see "The study record and the daily review"). Every unanswered card shows Review the lesson, and every card shows the Discuss with Mari toggle |
 | Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Today's quiet links: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
-| Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items due, New paused, and Start |
+| Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items in today's lesson, New paused, and Start |
 | Seed confirmation | `quiet_room_mastery/seed_confirm_widget.dart` | on a first launch: one tick per lesson already studied, then Confirm |
-| Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, the coming days' load, answer times and session lengths; rebuild, export and import |
+| Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, shown only while it is not waiting for a surprise check (never a check date), the coming days' load, answer times and session lengths; rebuild, export and import |
 | Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a lesson page's Read the whole lesson and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. "Speak this lesson" opens the grammar speaking drill |
 | Grammar speaking drill | `quiet_room_grammar/quiet_room_speak_widget.dart` | one grammar lesson's sentences, point by point, each point's examples then its practice items with the answer filled in: play the sentence, speak it once, and get a score by sound from Azure Pronunciation Assessment. Needs the internet. Signs in anonymously in the background to score. Anything it cannot score falls back to self-check (below) |
 | Drills | `quiet_room_grammar/quiet_room_drills_widget.dart` | opened from Today's quiet links and from a card's Review the lesson, at the idea: number tables (sound-change cells in amber, special readings in blue), verb pairs, conjugation |
@@ -145,10 +145,12 @@ spacing and punctuation and folds katakana to hiragana:
   English): the screen shows the answer and asks "Got it" or "Missed it". The phone has no
   reading dictionary, so it cannot call that spelling wrong.
 
-A multiple-choice card offers "Show English" before the pick, and it is free too.
+A multiple-choice card offers "Show English" before the pick. In a pick or a hear card it is
+help, so a right answer after it earns no credit (`creditOf` in `attempt.dart`).
 In a Review session, a fill-in card offers two taps under Check. "Show English" shows the whole
-sentence in English and is free: a right answer after it is still a clear. "Show grammar hint"
-shows the rule without the answer, and a right answer after it is hinted. A particle card's
+sentence in English and is free in write and say: a right answer after it still earns its
+credit. "Show grammar hint" shows the rule without the answer: a right answer after it is
+hinted, earns nothing and is never a miss. A particle card's
 grammar hint is the particle's meaning, and its English comes from
 `pipeline/jp/particle_english.json`, which is AI-drafted and not yet reviewed.
 
@@ -248,64 +250,82 @@ exports the log as JSON Lines and imports it back (`study_export.dart`). An expo
 and the input for fitting the scheduler offline.
 
 A study day runs from `kDayStartHour` to `kDayStartHour` local time (`local_day.dart`), so a late
-session after midnight still belongs to the evening it started in. The store, the daily plan and
-the day dots all use the one `localDay` function.
+session after midnight still belongs to the evening it started in. The store, the daily lesson,
+the per-format credit and the check days all use the one `localDay` function.
 
 ### The grades
 
 Every answer gets one grade, and the grades are the same on every screen (`Grade` in
 `attempt.dart`, whose header holds the full table):
 
-| Grade | When | Counts toward mastery |
+| Grade | When | Under the Learning and Mastery rule |
 | --- | --- | --- |
-| clear | right with no hint and nothing revealed, or Got it (Knew it) after the reveal on a probe with no machine check | yes |
-| hinted | right after a hint short of the answer, a second try, a right answer after Review the lesson, or a spoken close | **never** |
-| wrong | wrong, Missed it (Not yet), a hint that reveals the answer, a reveal on a machine-checked probe, or a spoken check Azure could not score given after the reveal | resets the count |
-| unscored | nothing heard, an error, a cancel, or a spoken check Azure could not score given before the reveal | no. It is wrong only after the reveal (plan 2026-11-06, ASK-3) |
-| self | the learner overrides a check that could not score (Got it on unverified) | no |
+| clear | right with no hint and nothing revealed, or Got it (Knew it) after the reveal on a probe with no machine check | one credit in its format, or a right surprise check |
+| hinted | right after a hint short of the answer, a second try, a right answer after Review the lesson, or a spoken close | **never** a credit, and never a miss |
+| wrong | wrong, Missed it (Not yet), a hint that reveals the answer, a reveal on a machine-checked probe, or a spoken check Azure could not score given after the reveal | a miss, unless help came first: a reveal or a hint is help, never a miss |
+| unscored | nothing heard, an error, a cancel, or a spoken check Azure could not score given before the reveal | nothing. It is wrong only after the reveal (plan 2026-11-06, ASK-3) |
+| self | the learner overrides a check that could not score (Got it on unverified) | nothing |
 
-🚨 **A hinted answer earns zero credit toward mastery**, on every screen. Hints stay available.
+`creditOf` in `attempt.dart` reads a grade as a credit, nothing or a miss. The grades still feed
+FSRS as the header of `attempt.dart` lists.
 
-A **spoken close** is hinted and earns no credit. It is neutral for the hinted-in-a-row reset,
-like a self answer, only when no hint and no lesson review came before it. After either, it is
-an ordinary hinted answer (PIN-10, plan 2026-11-06, ASK-2). `Attempt.spokenClose` in
-`attempt.dart` marks it.
+🚨 **Help earns nothing and is never a miss**, on every screen (plan 2026-11-30-learning-mastery-build,
+Task 2). A hint, "Look at lesson N" and a reveal are help. Hints stay available.
+
+A **spoken close** is hinted and earns no credit (PIN-10, plan 2026-11-06, ASK-2).
+`Attempt.spokenClose` in `attempt.dart` marks it.
 
 A conjugation, a verb pair, a table cell and a word card have no machine check. The learner
 thinks of the answer, reveals it and grades it: Got it is clear and Missed it is wrong.
 
 **Early practice** is an answer on an item that is not due, from any screen that asks an item
 outside the day's session (a word card, a drill, the grammar screen, the vocabulary speaking
-screen, a topic page or the item page). It is recorded, but a clear, a hinted or a self answer
-changes neither the schedule nor mastery. A wrong counts: the item is due tomorrow and its
-count resets.
+screen, a topic page or the item page). It is recorded. Its wrong counts as a real Again, so the
+item is due tomorrow, and a New item moves to Learning. It earns no credit and is never a
+surprise check.
 
-### The mastery rule
+### The Learning and Mastery rule
 
-Each item shows its state: **New**, **Learning** with its count ("n of
-`kClearsToMaster`"), **Mastered** or **Shaky**. `masteryAfter` in `mastery_rule.dart` computes
-the state as a pure fold over the item's own attempts. The file's header states the rule in
-full. In outline, an item is Mastered when all of these hold:
+The spec is `docs/learning-and-mastery-pathways.md`. Each item shows its state: **New**,
+**Learning** with its ticks per format, **waiting** for a surprise check with its checks, or
+**Mastered**. `masteryAfter` in `mastery_rule.dart` computes the state as a pure fold over the
+item's own attempts, and the file's header states the rule in full. In outline:
 
-1. `kClearsToMaster` clear answers on as many different local days, each given while the item was
-   due.
-2. The clear that completes the rule comes at least `kFinalGapDays` after the previous scored
-   review.
-3. No wrong since the first of them. `kHintedInARowReset` hinted answers in a row reset the count.
-4. Where the item has more than one template, `kTemplatesNeeded` different templates, with a
-   production clear where the item has a production probe. An item with one template needs only
-   the spaced clears.
-5. Transfer per kind (`kTransferProbes`): different sentences, verbs, directions or cells, capped
-   at the probes the item has. A say card or a choose card that asks the same sentence, verb,
-   direction or cell counts as that one (`transferKeyOf`).
-6. A counting clear in every **mode** the item has a scored card for: **type it** (a typed
-   answer), **see it** (a recognition answer) and **say it** (an answer scored by Azure). Each
-   scored template has one mode, listed in `kTemplateModes`, and `missingModes` names the modes
-   still missing. A kind with no card in a mode does not need that mode.
+1. **Learning** (spec, "Learning pathway"). Every template names one of four **formats**: pick,
+   hear, say and write (`AttemptFormat` in `attempt.dart`). A right answer without help earns one
+   credit in its format, at most once per format per local day (`formatCredits`). The item
+   leaves Learning when every format it has holds its needed credits, `kFormatCreditsNeeded`. A
+   format the item has no card for is skipped (`ItemDefLike.formats`). A miss or a help in
+   Learning changes nothing.
+2. **Waiting** (spec, "Mastery pathway"). The item waits for `kChecksToMaster` surprise checks,
+   each inside its window, `kCheckWindows`, counted from the step before it. A check is a due
+   answer, never early practice. A right check without help counts. A miss sends the item back
+   to Learning from zero in every format. A help or an unscored answer is never a miss.
+3. **Mastered**. The last right check makes the item Mastered on that day. A miss after
+   Mastered keeps the label and resets its checks to 0. The same number of right checks fills
+   them again. Points never go down.
 
-A wrong, or `kHintedInARowReset` hinted in a row, on a Mastered item makes it Shaky.
-`kRegainClears` clears on different days, the last at least `kRegainGapDays` after the first,
-win it back. A Mastered item never leaves the queue: it keeps a due date forever.
+`check_scheduler.dart` says when each check is asked and in which format (spec, "The three
+checks"). A check day is derived from the item id and the day the item left Learning, never
+stored, so two devices that replay the same log get the same days
+(plan 2026-11-30-learning-mastery-build, D8). At least `kProductionChecks` checks use a format in
+`kProductionFormats`, where the item has one. No day holds more than `kChecksPerDay` checks: an
+extra check moves to the next day with room. 🚨 **No screen shows a check date.**
+
+The fold keeps no Mastered state from the old clears rule. No item reached it
+(plan 2026-11-30-learning-mastery-build, A1), so a rebuild re-derives every item under this rule.
+`kMasteryRuleVersion` names the rule the cached states were built under, and a store whose
+cache names another rebuilds from the log on first open. A cached Shaky state from before the
+rule changed reads as Mastered. Old stored values, such as the `Source.keepSharp` source, stay
+readable and fold as ordinary credit (plan 2026-11-30-learning-mastery-build, D18).
+
+The session still reads two old ideas when it picks the next card (see "Which card comes
+next"): the **mode** of each scored template, **type it** (a typed answer), **see it** (a
+recognition answer) or **say it** (an answer scored by Azure), listed in `kTemplateModes`, and
+the transfer count per kind (`kTransferProbes`): different sentences, verbs, directions or
+cells, capped at the probes the item has. A say card or a choose card that asks the same
+sentence, verb, direction or cell counts as that one (`transferKeyOf`). Neither decides
+Learning or Mastery.
 
 ### Say cards and spoken answers
 
@@ -326,7 +346,7 @@ sets the grade:
 | correct | clear, or hinted after a hint or a lesson review |
 | close | hinted, no credit (see the spoken close above) |
 | wrong | wrong |
-| could not score (no connection, no microphone, a failed sign-in or call) | unscored at once, with no Got it or Missed it, so it never clears say it. After the reveal it is wrong (plan 2026-11-06, ASK-3) |
+| could not score (no connection, no microphone, a failed sign-in or call) | unscored at once, with no Got it or Missed it, so it never earns a say credit and is never a miss. The session asks the item again the same day in another format (`formatsAfterUnscoredSay` in `plan_builder.dart`). After the reveal it is graded wrong (plan 2026-11-06, ASK-3), and the reveal is help, so it is still no miss |
 
 `gradeSpokenAnswer` in `probe_widgets.dart` holds the rule. The on-device transcript stays on
 the vocabulary speaking screen, where its verdict is written on the Say-it track and never
@@ -350,7 +370,9 @@ targets):
 
 Back returns to the same card, unanswered, marked **Lesson reviewed**. 🚨 **A right answer after
 a lesson review is hinted** (plan 2026-11-06, PIN-5): the host passes the answer through
-`afterLessonReview`. A review after the answer changes nothing, and Show English stays free.
+`afterLessonReview`, which marks it as a look at the lesson. The look is help: the answer earns
+nothing and is never a miss, a wrong included (plan 2026-11-30-learning-mastery-build, Task 8).
+A review after the answer changes nothing.
 Opening a lesson writes no attempt.
 
 ### Discuss with Mari
@@ -367,13 +389,15 @@ no grade and no schedule. The store keeps the marks beside the log (`DiscussMark
 
 ### Which card comes next
 
-`nextProbe` in `session_widget.dart` picks the card a Review session asks of an item:
+`nextProbe` in `session_widget.dart` picks the card a Review session asks of an item. A lesson
+entry names the formats it may ask: a New entry's pick, a surprise check's format, or extra
+practice's formats not earned today. Within those formats:
 
 1. **Mode first** (plan 2026-11-06, D19): the first scored card, in the item's own card order,
-   whose mode has no counting clear yet, so a needed mode shows up before the clears run out.
+   whose mode has no credit yet, so a needed mode shows up early.
 2. **Sentence rotation** (plan 2026-11-06, D11): within the cards of that mode, or across all the
-   scored cards once every mode has a clear, a sentence with no clear yet comes first, and the
-   session moves off a sentence once its clears fall on `kMoveOnClearDays` different days.
+   scored cards once every mode has a credit, a sentence with no credit yet comes first, and the
+   session moves off a sentence once its credits fall on `kMoveOnClearDays` different days.
 3. Then the scored cards in turn.
 
 Practice now on an item that is not due, and a same-day re-ask after a wrong, take the scored
@@ -393,49 +417,51 @@ wrong is Again, and unscored logs nothing. `Scheduler.nextDue` (`scheduler.dart`
 due day over the load of every other item, within `loadSpreadFraction` of the interval. The
 time-aware Leitner in `leitner.dart` shares the same `Scheduler` interface as a fallback.
 
-### The daily plan and its budget
+### The daily lesson
 
-`buildPlan` in `plan_builder.dart` builds one local day's plan, and the file's header describes
-every section. The session shows the sections in this order:
+`buildPlan` in `plan_builder.dart` builds one local day's **daily lesson**, and the file's
+header describes every part (spec, "Daily lesson"). The lesson holds `kLessonSize` items, fewer
+only when the pools run short. The session shows its three parts in this order
+(`PlanSection`):
 
-- **Warm-up**, after a break only (see Relaunch).
-- **Repair**: yesterday's wrongs. A wrong today comes back as the last item of the section it
-  was answered in, and again on another day.
-- **Due**: items whose day has come, the least likely recalled first, then seeded items in seed
-  order.
-- **Keep-sharp**: in the first session of each week, the `kKeepSharpCount` Mastered items most at
-  risk that are not already due. A plan that was stored but never answered does not use up the
-  week's keep-sharp.
-- **New**: `kNewPerDay` items a day in lesson order, prerequisites first. An introduction answer
-  is a due answer, so a clear there is the first of the clears.
+- **New**: at most `kNewPerLesson` items the learner has not practiced. With a goal, they come
+  from the goal's open small goals, nearest due date first. With no goal, they come from the
+  studied lessons in lesson order (`metItems` in `studied.dart`). An item not on a studied lesson
+  opens with a **teach card**, then a pick of the same item. The teach card shows the item, its
+  picture, meaning, audio, a Speak button that never grades, and for a pattern its grammar
+  point. It writes nothing, so it earns nothing and is never a miss.
+- **Practice**: items in Learning. Goal items from studied lessons first, then goal items a
+  lesson taught, with `kStudiedWordPlaces` places kept for studied words no goal uses, latest
+  lesson first.
+- **Keep**: today's surprise checks, at most `kChecksPerDay` (`check_scheduler.dart`), and about
+  1 day in `kResurfaceEvery` one Mastered item that FSRS says is due. Keep fills first, so when
+  space is short Practice shrinks before Keep does. The part's name never says "check".
 
-The budget is a target and a ceiling, `kTargetSeconds` and `kCeilingSeconds`, priced with the
-per-kind answer estimates in `kCostSeconds`. The Study record page shows the measured median
-answer time per kind, which is how the estimates get retuned by hand. New is skipped when the
-backlog before the session is above the **gate** (`kGateFactor` times the target), after a break,
-or when the target is already spent.
+New pauses when `kReturnModeDaysMissed` or more days were missed (see Relaunch), when Keep and
+Practice already pass the target, `kTargetSeconds`, or when the day's cap of new items is
+spent. The cap is `kNewPerDay`, or `kNewPerDayFinished` when the previous day's lesson was
+answered to its end, and at most `kTeachPerDay` of them may be new to the learner. Every item
+first answered today counts toward the cap, extra practice included. The per-kind answer
+estimates in `kCostSeconds` price the lesson, and the Study record page shows the measured
+median answer time per kind, which is how the estimates get retuned by hand.
 
-The **Review session** (`session_widget.dart`) walks the plan one item per screen under a line
-such as "Due · n of m". It writes each answer at once and shows its verdict: Clear with the new
-interval, Right with a hint and no credit, or Mastered. A wrong answer shows no verdict: when the
-answer was already on screen (Not yet, Missed it) the next item follows at once, and otherwise the
-item stays with its full answer, and the learner's own, under one Next. At the target the **soft
-stop** offers Stop and Keep going. The session never runs past the ceiling: what is left stays
-due and the next plan picks it up. A relaunch resumes where the session stopped, with its budget
-carried on.
+The **Review session** (`session_widget.dart`) walks the lesson one item per screen under a line
+such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
+with a hint and no credit, or Mastered. Clear shows the new interval, except when the item waits
+for a surprise check: then no day shows.
+A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
+One more try." A right second try earns nothing. After the second try, or when the answer was
+already on screen (Not yet, Missed it), the item returns at the end of its part, at most
+`kMaxReturns` times a session. At the target the **soft stop** offers Stop and Keep going. The
+session never runs past the ceiling, `kCeilingSeconds`: what is left stays due and the next
+lesson picks it up. A relaunch resumes where the session stopped, with its budget carried on.
 
-The end card shows the day's counts, the items mastered today and the day dots, then the
-opt-in offers, none of which runs on its own:
-
-- **One more** (`kOneMoreBlock` more, in `session_widget.dart`): only while the next item fits
-  inside the ceiling.
-- **Catch up** (`kCatchUpBlock` more): past the ceiling, only when the day's plan was cut at its
-  fill limit (the ceiling less the repair slot), the session finished that plan or reached the
-  ceiling, and the backlog left over is still above the gate, as in the first seeded weeks or
-  after a break.
-- **The stretch** (`kStretchNew` more new items): only when repairs and due items are done, the
-  backlog before the session was under the gate, no day was missed, and the ceiling leaves room.
-  The stretch is never forced.
+The end card shows the day's counts and the items mastered today, with no session dots. **One
+more** (`kOneMoreBlock` more, in `session_widget.dart`) runs only on a tap, and only while the
+next item fits inside the ceiling. On a finished day the home shows "Done. Close the app." with
+what the lesson moved on the goal, and the **Extra practice** card: `buildPlan(extra: true)`
+builds New and Practice only, never a surprise check, and each card asks only the formats the
+item has not earned a credit in today. Its new items count toward the same daily cap.
 
 ### The first-launch seed
 
@@ -460,16 +486,13 @@ foundation items, and it stores no studied lesson. With no goal, the daily lesso
 empty. A foundation item counts as met once any lesson is ticked, so the foundation items
 arrive only after that, or through a goal that uses them.
 
-**The day's mix.** The plan shuffles its Due and Keep-sharp sections with a generator seeded
-by the local day (`dayShuffle` in `plan_builder.dart`). Each day reads in a fresh order, and a
-rebuild on the same day gives the same order. The budget still picks items by retrievability,
-so the shuffle changes the order, never which items make the cut. Warm-up, Repairs and New keep
-their order, so New walks the lessons in order.
+The ticked lessons are stored as `studied` events, one per lesson change, and the studied set is
+the latest event per lesson, so the last write wins on every device (`studied.dart`). A Studied
+toggle on the sheets changes the set later, and the next lesson reads it.
 
 🚨 **A seed is not an answer.** Each seeded item gets one seed event: an item id and a due day.
-The seed event writes no attempt, no schedule and no clear, so no seeded item is Mastered until
-it earns the full rule from real answers. The first real answer on it is review one and clear
-one.
+The seed event writes no attempt, no schedule and no credit, so a seeded item starts with no
+credit and earns its credits only from real answers.
 
 The seed also imports the earlier study keys once (`migrateV2Keys` in `study_export.dart`): a
 grammar point marked Review is due today, and a grammar speaking score becomes a Say-it attempt.
@@ -478,8 +501,7 @@ Those Say-it attempts never count toward mastery and never move the schedule.
 ### Relaunch
 
 `onLaunch` in `relaunch.dart` decides what the app opens on before the first screen draws. The
-break threshold, `kReturnModeDaysMissed`, and the return-plan constants live in
-`plan_builder.dart`.
+break threshold, `kReturnModeDaysMissed`, lives in `plan_builder.dart`.
 
 | Decision | When | Opens on |
 | --- | --- | --- |
@@ -492,10 +514,8 @@ break threshold, `kReturnModeDaysMissed`, and the return-plan constants live in
 A day counts as a session day only when an answer was saved on it, so a Welcome back left
 unanswered keeps return mode on the next launch (`relaunch.dart`).
 
-The **return plan** pauses New, opens with a warm-up of items still likely recalled
-(`kWarmUpMin` to `kWarmUpMax` items between `kWarmUpLowR` and `kWarmUpHighR` retrievability), and
-caps the items least likely recalled at a share of the plan (`kLowRetrievability`,
-`kLowRCapDivisor`). Keep-sharp waits until the backlog is under the gate.
+The **return plan** is the daily lesson with New paused, for that day only. It keeps the lesson's
+size, its Practice and its Keep.
 
 🚨 **Nothing at relaunch resets an item.** `onLaunch` writes only today's day record. A break
 changes what the plan shows first, never an item's schedule or mastery.
@@ -733,12 +753,12 @@ say-it cards.
 
 Where the answer is not `works`, the say-it cards show the type-it form in place of Say it, and no
 answer goes out on a spoken probe. A say card's typed answer goes on the probe it twins, graded
-only where that twin is a type-it card, so typing never earns a say-it clear. There only a match of
+only where that twin is a type-it card, so typing never earns a say credit. There only a match of
 the say card's own answer (the whole sentence for a grammar card, after spacing, punctuation and
-katakana are folded) is a scored clear. Any other answer asks Got it or Missed it, because
-the say card does not carry the twin's accepted forms: a typo or an accepted form never writes
-wrong by itself, and only the learner's Missed it resets the typed clears (operator ruling
-2026-11-21). The phone always answers `works`.
+katakana are folded) is a scored clear, which earns a credit in the twin's format. Any other
+answer asks Got it or Missed it, because the say card does not carry the twin's accepted forms:
+a typo or an accepted form never writes wrong by itself, and only the learner's Missed it is a
+miss (operator ruling 2026-11-21). The phone always answers `works`.
 
 The Web Speech probe is kept, and no screen reads it yet. The Practice screen's `listenOnce` runs
 on the recogniser without consulting it, and a recogniser error there still downgrades it. A browser
@@ -790,13 +810,12 @@ been the bug twice.
 - **Checks that need the phone:** run them after the release install.
   `docs/plans/2026-10-24-japanese-typing-kanji-speaking.md` and
   `docs/plans/2026-11-06-jp-tutor-loop.md` list them under Deferred validations.
-- **Tune the daily review against real use:** the screens above are the shipped shape, and what
+- **Tune the daily lesson against real use:** the screens above are the shipped shape, and what
   waits is measurement. The per-kind answer estimates in `kCostSeconds` (`plan_builder.dart`)
   are guesses until the Study record page holds enough measured answer times to retune them by
-  hand. Whether the median session length sits inside the budget, whether the first seeded
-  weeks are bearable, and whether the kept rate on Today holds up after a month are read on the
-  phone. `docs/plans/2026-11-02-jp-mastery-queue.md` lists these checks, their thresholds and
-  their levers under Deferred validations.
+  hand. Whether a week of real daily lessons feels about the target length, brings new words each
+  day and never piles up surprise checks is read on the phone.
+  `docs/plans/2026-11-30-learning-mastery-build.md` lists this check under Deferred validations.
 
 ## Regenerating the vocabulary file
 
