@@ -138,7 +138,7 @@ Attempt answer(ItemDef item, int day, Grade grade, {ProbeDef? probe}) {
 Future<void> record(JpStore store, Attempt a) => store.recordAnswer(a,
     item: catalog.byId(a.itemId), scheduler: const FsrsScheduler());
 
-/// Lets the store's futures and the asset loads finish.
+/// Lets the store's futures and the course loads finish.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));

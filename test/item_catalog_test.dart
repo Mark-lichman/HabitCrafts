@@ -31,7 +31,7 @@ Map<String, dynamic> _read(String path) =>
 final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
 final lessonsDoc = _read('test/fixtures/course/jp_lessons.json');
 
-/// The per-kind counts measured straight from the raw assets, independent of the catalog code.
+/// The per-kind counts measured straight from the raw course docs, independent of the catalog code.
 Map<ItemKind, int> measuredCounts() {
   final points = [
     for (final l in grammarDoc['grammar'] as List) ...(l['points'] as List)
@@ -960,7 +960,7 @@ void main() {
     });
   });
 
-  testWidgets('load() reads the bundled assets and caches one catalog',
+  testWidgets('load() reads the course source and caches one catalog',
       (tester) async {
     late ItemCatalog loaded;
     await tester.runAsync(() async {

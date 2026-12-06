@@ -201,7 +201,7 @@ Future<JpStoreMemory> doneStore({JpStoreMemory? into}) async {
   return store;
 }
 
-/// Lets the store's futures and the asset loads finish.
+/// Lets the store's futures and the course loads finish.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
