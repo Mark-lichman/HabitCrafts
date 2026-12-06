@@ -12,9 +12,10 @@ Seven OPDs in `opm-lesson-extraction.drawio` (page tabs at the bottom of draw.io
 - **SD5 — Studying**: the app side. Lessons enter a daily review queue, the learner answers one
   card at a time, and every answer is graded, scheduled and judged for mastery. A card links to
   its lesson, a spoken answer is scored by Azure, and a Discuss mark keeps an item for the tutor.
-- **SD6 — Mastery Judging**: the in-zoom of the mastery rule: four states, what counts toward
-  Mastered, what counts for nothing, the modes (type it, see it, say it) and the sentence
-  rotation. Updated 2026-11-07 (plan 2026-11-06, PIN-8).
+- **SD6 — Mastery Judging**: the in-zoom of the Learning and Mastery rule: four states (new,
+  learning, waiting, mastered), what counts toward Mastered, what counts for nothing, the modes
+  (type it, see it, say it) and the sentence rotation. Updated 2026-11-07 (plan 2026-11-06,
+  PIN-8), redrawn 2026-12-06 to the Learning and Mastery rule (plan 2026-11-30, Task 33).
 
 The OPL sentences below are the spec — edit these. The diagram is generated from
 `opm-lesson-extraction.gen.js`; regenerate rather than hand-editing coordinates if the model changes.
@@ -277,37 +278,49 @@ OPL sentences:
 
 ## SD6 — Mastery Judging
 
-Mastery is a pure function of the attempt log, rebuilt on demand (`mastery_rule.dart`). A clear
-means recall with no help.
+Mastery is a pure function of the attempt log, rebuilt on demand (`mastery_rule.dart`, the
+Learning and Mastery rule of plan 2026-11-30, Task 3). A tick means recall with no help.
 
 OPL sentences:
 
 1. **Mastery Judging** requires **Study Item**, consumes **Study Attempt**, and affects **Mastery
    State**.
-2. **Mastery State** can be **new**, **learning**, **mastered**, or **shaky**.
-3. **Mastery State** changes from **learning** to **mastered** on the fourth counting clear: four
-   clears on four days while due, the fourth at least 21 days after the review before it, no wrong
-   since the first, two templates with one production where the item has them, the per-kind
-   transfer count (`kTransferProbes`), and a counting clear in every mode the item has a card for.
-4. **Mastery State** changes from **mastered** to **shaky** on a wrong, or on two hinted answers in
-   a row, and back to **mastered** after two clears, the second at least 7 days later.
-5. A hinted answer, an early-practice clear, a Say-it attempt, an unscored attempt, and a seed
-   count for nothing. Showing the English changes nothing: the answer is still a clear.
-6. A spoken close earns no credit. It is neutral for the two-hinted reset only when no hint and no
-   lesson review came first; after either it is an ordinary hinted answer (PIN-10; plan
-   2026-11-06, ASK-2).
-7. **Study Item** exhibits *modes*: type it, see it, and say it, the modes it has a scored card
-   for (#145; plan 2026-11-06, PIN-7). Each scored template has one mode (plan 2026-11-06, D18,
+2. **Mastery State** can be **new**, **learning**, **waiting**, or **mastered**. A cached state
+   from the old rule may still read **shaky**; the fold treats it as **mastered** and never makes
+   it.
+3. **Study Item** exhibits *formats*: pick, hear, say, and write, the formats it has a scored card
+   for. Every template names one format (`AttemptTemplate.format` in `attempt.dart`).
+4. **Mastery State** changes from **new** to **learning** on the first scored answer. In
+   **learning**, a right answer with no help earns one tick in its format, at most one per format
+   per local day. **Mastery State** changes from **learning** to **waiting** when every format the
+   item has holds its ticks: pick 1, hear 3, say 3, write 3 (`kFormatCreditsNeeded`). A format the
+   item does not have is skipped. A miss or a help in **learning** changes nothing.
+5. In **waiting**, the item waits for 3 surprise checks (`kChecksToMaster`). A check is a due
+   answer inside its window (`kCheckWindows`): 2 to 5 days after Learning ends, then 5 to 12 days
+   after check 1, then 12 to 21 days after check 2. A due answer before its window opens is no
+   check. **Mastery State** changes from **waiting** to **mastered** on the third right check, so
+   no item is **mastered** sooner than 19 days after it left Learning. A missed check changes
+   **waiting** to **learning** with no ticks in any format.
+6. A missed check on a **mastered** item keeps the label and resets its checks to 0, counted again
+   from the miss. 3 new right checks fill them again. No check date is ever shown.
+7. A hint, "Look at lesson N", and a reveal earn nothing and are never a miss. Showing the English
+   is help in pick and hear and free in write and say. A Say-it attempt, an unscored attempt, a
+   seed, and a grade, source or template a later build writes (plan 2026-11-30, D3) count for
+   nothing. Early practice earns no tick and is never a check.
+8. A spoken close is hinted, so it earns no tick and is no miss. The old two-hinted reset is gone
+   with the old rule (PIN-10; plan 2026-11-06, ASK-2).
+9. **Study Item** exhibits *modes*: type it, see it, and say it, the modes it has a scored card
+   for (#145; plan 2026-11-06, PIN-7). The modes choose the card order only: the fold reads
+   formats. Each scored template has one mode (plan 2026-11-06, D18,
    `kTemplateModes` in `mastery_rule.dart`): typed is `fill`, `cloze`, `typed`, and `conjugate`;
    recognition is `choose`, `card`, `transitive`, `intransitive`, and `cell`; spoken is `spoken`
-   and the say card, `sayCard`. Only Azure scoring clears a spoken mode (plan 2026-11-06, PIN-2).
+   and the say card, `sayCard`. Only Azure scoring ticks a spoken card (plan 2026-11-06, PIN-2).
    The Say-it template, `say`, has no mode.
-8. A sentence rotates (#146; plan 2026-11-06, D11): the next review takes a sentence with no clear
-   yet, and moves off a sentence once its clears fall on `kMoveOnClearDays` different days.
-   Practice now and a same-day re-ask rotate through the scored cards; a due review takes the
-   mode-first pick (plan 2026-11-06, ASK-5). A particle's drafted sentences ship marked unreviewed
-   (plan
-   2026-11-06, PIN-4).
+10. A sentence rotates (#146; plan 2026-11-06, D11): the next review takes a sentence with no tick
+    yet, and moves off a sentence once its right answers fall on `kMoveOnClearDays` different
+    days. Practice now and a same-day re-ask rotate through the scored cards; a due review takes
+    the mode-first pick (plan 2026-11-06, ASK-5). A particle's drafted sentences ship marked
+    unreviewed (plan 2026-11-06, PIN-4).
 
 ## Open questions
 

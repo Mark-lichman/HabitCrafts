@@ -528,11 +528,11 @@ node('AT4', S.state, 830, 1300, 115, 30, 'unscored', '');
 proc('SCH', 'Scheduling', S.det, 380, 1410, 290, 75, 'Scheduling', 'FSRS-6 ' + dot + 'retention 0.90|clear Good ' + dot + 'hinted Hard ' + dot + 'wrong Again|interval cap 90 days');
 proc('MJ', 'MasteryJudging', S.det + 'strokeWidth=3;', 840, 1410, 300, 75, 'Mastery Judging', 'in-zoomed in OPD SD6');
 node('SRS', S.obj, 380, 1530, 290, 75, 'SRS State', 'stability ' + dot + 'difficulty|due day ' + dot + 'lapses');
-node('MST', S.objTop, 840, 1520, 300, 100, 'Mastery State', 'clears: 0 to 4');
-node('MS1', S.state, 850, 1570, 60, 30, 'new', '');
-node('MS2', S.state, 915, 1570, 75, 30, 'learning', '');
-node('MS3', S.state + 'fillColor=#fff2cc;', 995, 1570, 80, 30, 'mastered', '');
-node('MS4', S.state, 1080, 1570, 55, 30, 'shaky', '');
+node('MST', S.objTop, 840, 1520, 300, 100, 'Mastery State', 'ticks per format ' + dot + 'checks: 0 to 3');
+node('MS1', S.state, 850, 1570, 55, 30, 'new', '');
+node('MS2', S.state, 910, 1570, 70, 30, 'learning', '');
+node('MS3', S.state, 985, 1570, 65, 30, 'waiting', '');
+node('MS4', S.state + 'fillColor=#fff2cc;', 1055, 1570, 75, 30, 'mastered', '');
 
 edge('consume', 'ASSET5', 'CAT5', { exit: [1, 0.5], entry: [0, 0.4] });
 edge('consume', 'CAT5', 'SEED', { exit: [0.2, 1], entry: [1, 0.5], pts: [[1040, 247]] });
@@ -571,40 +571,41 @@ edge('result', 'MJ', 'MST', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('consume', 'SRS', 'SCH', { exit: [0, 0.5], entry: [0, 0.5], pts: [[350, 1567], [350, 1447]], label: 'last state' });
 edge('consume', 'MST', 'MJ', { exit: [1, 0.5], entry: [1, 0.5], pts: [[1170, 1570], [1170, 1447]], label: 'last state' });
 // Routed outside the Discuss column (DISC, DMK, R5D span x 1320 to 1580) and past LRN5b (to 1730).
-edge('instr', 'CAT5', 'MJ', { exit: [1, 0.5], entry: [1, 0.2], pts: [[1740, 135], [1740, 1425]], label: 'templates, modes,|transfer' });
+edge('instr', 'CAT5', 'MJ', { exit: [1, 0.5], entry: [1, 0.2], pts: [[1740, 135], [1740, 1425]], label: 'formats' });
 
 raw('LEG5', S.note, 40, 1550, 300, 170, LEGEND('<b>SD5 rule:</b> a seed is not an answer; only real answers move an item toward Mastered.'));
 
 const p5 = page('SD5 &#8212; Studying', 'opd-sd5', 1750, 1780);
 
 /* ═══════════════════════ SD6 — Mastery Judging ═══════════════════════ */
-// The in-zoom of Mastery Judging: the four states and the rule that moves an item between
-// them (mastery_rule.dart). The modes (#145) and the sentence rotation (#146) are built
-// (plan 2026-11-06), drawn as rule boxes under the states.
+// The in-zoom of Mastery Judging: the Learning and Mastery rule (plan 2026-11-30, Task 3,
+// mastery_rule.dart). An item moves New, Learning, Waiting, Mastered. Learning counts ticks per
+// format; Waiting and Mastered count surprise checks in their windows. The modes (#145) and the
+// sentence rotation (#146) choose the next card only, drawn as rule boxes under the states.
 
 raw('F6', S.frame, 330, 40, 1100, 1100, esc('<b>SD6 &#8212; Mastery Judging</b> &#8212; in-zoomed. Mastery is a pure function of the attempt log, rebuilt on demand. Code: <i>mastery_rule.dart</i>.'));
 
-node('ATT6', S.obj, 540, 80, 420, 75, 'Study Attempt', 'grade ' + dot + 'template ' + dot + 'probe ' + dot + 'was due ' + dot + 'local day|spoken close ' + dot + 'one clear per item per day');
-node('CAT6', S.obj, 1000, 80, 300, 75, 'Study Item', 'template count ' + dot + 'production probe?|probe count ' + dot + 'modes (type, see, say)');
+node('ATT6', S.obj, 540, 80, 420, 75, 'Study Attempt', 'grade ' + dot + 'template (its format) ' + dot + 'was due ' + dot + 'local day|help used ' + dot + 'one credit per format per local day');
+node('CAT6', S.obj, 1000, 80, 300, 75, 'Study Item', 'formats: pick ' + dot + 'hear ' + dot + 'say ' + dot + 'write|modes (type, see, say): the card order only');
 proc('MJ6', 'MasteryJudging', S.det + 'strokeWidth=3;', 590, 195, 320, 75, 'Mastery Judging', 'reads the whole log for the item');
 
-node('MS6', S.objTop, 380, 320, 740, 560, 'Mastery State', 'clears: the counting clears in the current run');
-node('N6', S.state, 410, 400, 150, 60, 'new', 'no attempt yet');
-node('L6', S.state, 640, 400, 220, 60, 'learning', 'n of 4 clears');
-node('M6', S.state + 'fillColor=#fff2cc;', 900, 400, 190, 60, 'mastered', 'never retires');
-node('K6', S.state, 900, 700, 190, 60, 'shaky', 'was mastered');
+node('MS6', S.objTop, 380, 320, 740, 560, 'Mastery State', 'ticks: credits per format in the current Learning run|checks: right surprise checks, 0 to 3 (kChecksToMaster)');
+node('N6', S.state, 410, 400, 120, 60, 'new', 'no attempt yet');
+node('L6', S.state, 570, 400, 170, 60, 'learning', 'ticks per format');
+node('W6', S.state, 780, 400, 150, 60, 'waiting', 'checks 0 to 2');
+node('M6', S.state + 'fillColor=#fff2cc;', 960, 400, 130, 60, 'mastered', 'keeps the label');
 
 edge('result', 'N6', 'L6', { exit: [1, 0.5], entry: [0, 0.5], label: 'first answer' });
-edge('result', 'L6', 'M6', { exit: [1, 0.5], entry: [0, 0.5], label: '4th clear' });
-edge('result', 'M6', 'K6', { exit: [0.7, 1], entry: [0.7, 0], label: 'a wrong, or|2 hinted in a row' });
-edge('result', 'K6', 'M6', { exit: [0.3, 0], entry: [0.3, 1], label: '2 clears, the 2nd|7+ days later' });
-edge('result', 'K6', 'L6', { exit: [0, 0.5], entry: [0.5, 1], pts: [[750, 730]], label: 'wrong again: count 0' });
+edge('result', 'L6', 'W6', { exit: [1, 0.5], entry: [0, 0.5], label: 'last tick' });
+edge('result', 'W6', 'M6', { exit: [1, 0.5], entry: [0, 0.5], label: '3rd check' });
+edge('result', 'W6', 'L6', { exit: [0.5, 1], entry: [0.5, 1], pts: [[855, 480], [655, 480]], label: 'a missed check: ticks to 0' });
+edge('result', 'M6', 'M6', { exit: [0.8, 1], entry: [0.2, 1], pts: [[1064, 480], [986, 480]], label: 'a missed check:|checks to 0' });
 
-node('R6', S.metric, 410, 500, 420, 195, 'Counts toward Mastered (plan 2026-11-02, D4)', '1. a clear while the item is due, at most one a day|2. four clears on four different days|3. the 4th at least 21 days after the review before it|4. no wrong since the first of the four|5. two templates, one of them production, where the item has them|6. transfer per kind (kTransferProbes): sentences (grammar, particle),|   verbs (conjugation), directions (pair), cells (table row)|7. a clear in every mode the item has a card for (plan 2026-11-06, D18)');
-node('R6b', S.metric, 410, 715, 420, 140, 'Counts for nothing', 'hinted: grammar hint, a lesson review before the answer|a spoken close: no credit; neutral for the 2-hinted reset only|   with no hint and no lesson review first (PIN-10; plan 2026-11-06, ASK-2)|early practice clear, Say-it, unscored (Azure unverified)|English shown changes nothing: still a clear|seeded due days: never a clear (plan 2026-11-02, PIN-7)');
+node('R6', S.metric, 410, 500, 420, 195, 'Counts toward Mastered (plan 2026-11-30, Task 3)', '1. a right answer with no help: one tick in its format,|   at most one per format per local day|2. Learning ends when every format the item has holds its ticks:|   pick 1, hear 3, say 3, write 3 (kFormatCreditsNeeded)|3. then 3 right surprise checks (kChecksToMaster), each a due answer|   in its window (kCheckWindows): 2 to 5 days after Learning,|   5 to 12 after check 1, 12 to 21 after check 2|4. a missed check before Mastered: back to Learning from zero|5. a missed check after Mastered: checks to 0, the label stays');
+node('R6b', S.metric, 410, 715, 420, 140, 'Counts for nothing, never a miss', 'a hint, Look at lesson N, a reveal: no tick and no miss|Show English: help in pick and hear, free in write and say|a spoken close is hinted: no tick (PIN-10; plan 2026-11-06, ASK-2)|early practice (no tick, never a check), Say-it, unscored|a due answer before its window opens|a grade, source or template a later build writes (plan 2026-11-30, D3)|seeded due days: never an answer (plan 2026-11-02, PIN-7)');
 
-node('M61', S.metric, 380, 920, 340, 130, 'Type it, see it, say it (D18; plan 2026-11-06, PIN-7)', 'Mastered needs a counting clear in every mode the item has a card for.|typed: fill ' + dot + 'cloze ' + dot + 'typed ' + dot + 'conjugate|recognition: choose ' + dot + 'card ' + dot + 'transitive ' + dot + 'intransitive ' + dot + 'cell|spoken: spoken ' + dot + 'sayCard (Azure only; plan 2026-11-06, PIN-2)');
-node('M62', S.metric, 750, 920, 340, 130, 'Sentence rotation (plan 2026-11-06, D11, D19)', 'The next card: the first scored card, in the item&#39;s own card order, whose mode has no counting clear, then a sentence with no clear yet. A sentence with clears on kMoveOnClearDays different days rotates off. Practice now and a same-day re-ask rotate (plan 2026-11-06, ASK-5). A particle&#39;s sentences: particle_sentences.json; its transfer count: kTransferProbes.');
+node('M61', S.metric, 380, 920, 340, 130, 'Type it, see it, say it (D18; plan 2026-11-06, PIN-7)', 'The card order asks a mode with no credit yet first. The fold reads formats, not modes.|typed: fill ' + dot + 'cloze ' + dot + 'typed ' + dot + 'conjugate|recognition: choose ' + dot + 'card ' + dot + 'transitive ' + dot + 'intransitive ' + dot + 'cell|spoken: spoken ' + dot + 'sayCard (Azure only; plan 2026-11-06, PIN-2)');
+node('M62', S.metric, 750, 920, 340, 130, 'Sentence rotation (plan 2026-11-06, D11, D19)', 'The next card: the first scored card, in the item&#39;s own card order, whose mode has no credit, then a sentence with no credit yet. A sentence with right answers on kMoveOnClearDays different days rotates off. Practice now and a same-day re-ask rotate (plan 2026-11-06, ASK-5). A particle&#39;s sentences: particle_sentences.json; its rotation count: kTransferProbes.');
 
 edge('consume', 'ATT6', 'MJ6', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('instr', 'CAT6', 'MJ6', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1150, 232]] });
@@ -612,7 +613,7 @@ edge('effect', 'MJ6', 'MS6', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('measure', 'M61', 'MS6', { exit: [0.5, 0], entry: [0.2297, 1] });
 edge('measure', 'M62', 'MS6', { exit: [0.5, 0], entry: [0.7297, 1] });
 
-raw('LEG6', S.note, 40, 1160, 420, 170, LEGEND('<b>SD6 rule:</b> a clear means recall with no help. Anything that helps before the answer, except the English, makes it hinted.'));
+raw('LEG6', S.note, 40, 1160, 420, 170, LEGEND('<b>SD6 rule:</b> a tick means recall with no help. A help earns nothing and is never a miss. A check date is a surprise and is never shown.'));
 
 const p6 = page('SD6 &#8212; Mastery Judging', 'opd-sd6', 1750, 1380);
 
