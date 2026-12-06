@@ -69,9 +69,9 @@ ignores, and `pipeline/jp/refresh_fixtures.py` copies a reviewed run into `bundl
 
 ## What ships in the app
 
-No login: the app opens on Japanese study when signed out (`nav.dart`). The Japanese study
-screens read no Firestore data. Signing in still reaches the signed-in Today screen
-(`quiet_room_today/quiet_room_today_widget.dart`), which does. Self-check marks and
+Signed out, the app opens on the login (`_startScreen` in `nav.dart`, plan 2026-11-30, Task 29),
+because the course loads from the signed-in account. Signed in, `/` and `/homePage` open the
+signed-in Today screen (`quiet_room_today/quiet_room_today_widget.dart`). Self-check marks and
 the study record (see "The study record and the daily review" below) are kept on the phone.
 
 Each word in `jp_lessons.json` carries two fields the app uses beside its reading and gloss:
@@ -90,8 +90,8 @@ Each word in `jp_lessons.json` carries two fields the app uses beside its readin
 The grammar speaking drill and the scored spoken cards (see "Say cards and spoken answers") sign
 in anonymously in the background, and only when a recording is ready to score (`ensureCaller()` in
 `quiet_room_practice/anon_caller.dart`). The scoring function accepts that caller. Everywhere else
-an anonymous user counts as signed out: `loggedIn` is false for it, so the app still opens on
-Japanese study, and the Firestore and Storage rules refuse it through their `signedIn()` helper.
+an anonymous user counts as signed out: `loggedIn` is false for it, so the app opens on
+the login, and the Firestore and Storage rules refuse it through their `signedIn()` helper.
 
 The Japanese home is **Today**, with **Lessons** and **Topics** as its other two tabs. A tab tap
 is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and each tab has a URL.
@@ -345,7 +345,7 @@ sets the grade:
 | correct | clear, or hinted after a hint or a lesson review |
 | close | hinted, no credit (see the spoken close above) |
 | wrong | wrong |
-| could not score (no connection, no microphone, a failed sign-in or call) | unscored at once, with no Got it or Missed it, so it never earns a say credit and is never a miss. The session asks the item again the same day in another format (`formatsAfterUnscoredSay` in `session_widget.dart`). After the reveal it is graded wrong (plan 2026-11-06, ASK-3), and the reveal is help, so it is still no miss |
+| could not score (no connection, no microphone, a failed sign-in or call) | unscored at once, with no Got it or Missed it, so it never earns a say credit and is never a miss. The session asks the item again the same day in another format (`formatsAfterUnscoredSay` in `plan_builder.dart`). After the reveal it is graded wrong (plan 2026-11-06, ASK-3), and the reveal is help, so it is still no miss |
 
 `gradeSpokenAnswer` in `probe_widgets.dart` holds the rule. The on-device transcript stays on
 the vocabulary speaking screen, where its verdict is written on the Say-it track and never
