@@ -284,7 +284,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 ### Task 28: Pipeline inputs from a local folder
 - Files: `pipeline/jp/publish.py`, `pipeline/jp/catalog.py`, `pipeline/jp/common.py`, `pipeline/jp/tests/conftest.py`, the tests under `pipeline/jp/tests/` that read D4 inputs, new `pipeline/jp/tests/fixtures/inputs/`, `docs/runbooks/course-material-upload.md`
 - Plan slice: `publish.py` and `catalog.py` read their inputs (drafts, source bundles, corrections, particle files, uses, judge review) from the folder named by `JP_COURSE_INPUT_DIR`, outside the repo. Tests use a small made-up input set under `pipeline/jp/tests/fixtures/inputs/`. `docs/japanese-lessons.md` keeps Mark's course counts, and `test_catalog_sources.py` checks them only when `JP_COURSE_INPUT_DIR` names a real folder, and skips otherwise. Checks that prove real course content (頭が痛いんです) run the same way (backstop 6). The runbook names the variable.
-- Done when: `pytest pipeline/jp/tests`
+- Done when: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests -q`
 - deps: [19]
 
 ### Task 29: Signed out, the app opens on the login screen
@@ -341,6 +341,7 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Amended 2026-12-04 (Phase 3 operator rulings): Tasks 25 and 26 join Phase 4. Task 25 brings the Tonight card to the signed-in Today screen. Task 26 adds one shared goal source. `quiet_room_japanese_widget.dart` and `quiet_room_today_widget.dart` are written by Tasks 25 and 26, joined by a `deps` edge.
 - Amended 2026-12-05 (Phase 5 hold, operator rulings): Task 19 lands without moving the tests. Tasks 27 and 28 join Phase 6 and move the Flutter tests and the pipeline inputs before Task 20. End state 10 keeps its Phase 2 proof, and its real-course part after Task 20 is backstop 6.
 - Amended 2026-12-05 (Phase 5 checkpoint, operator go): Tasks 29, 30 and 31 join Phase 6 for #306, #297, #302 and #303. Task 20 also fixes the `docs/standards.md` verify command (#304). Task 29 waits for Task 27 because both write `test/web_routes_smoke_test.dart`. Backstop 3: the course upload ran on 2026-12-05 (683 files), and the first load on mobile data took about 5 seconds.
+- Amended 2026-12-06 (Phase 6 hold, operator go): Task 28 Done when runs pytest through the pipeline venv, because no `pytest` is on the shell PATH.
 - The prototype (`habitcrafts-prototype-study`, branch `study/students`) shows each screen. It stays local because it reads the course material from a git-ignored account file.
 
 ## Open decisions
