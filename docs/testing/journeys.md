@@ -321,8 +321,9 @@ is `docs/learning-and-mastery-pathways.md`.
 then surprise checks → the done card → back to the home.
 
 **Assertions:**
-1. The hero shows one card count, then parts that add up to it: new (a teach card and a pick
-   each), practice, surprise checks. The home shows no session dots.
+1. The hero shows one card count, then parts that add up to it: new (one card each, two for
+   an item not on a studied lesson: a teach card, then a pick), practice, surprise checks. The
+   home shows no session dots.
 2. New items come first, at most `kNewPerLesson`. An item not on a studied lesson opens with a
    teach card (picture, meaning, audio, Speak, and for a pattern its grammar point), then a pick
    of the same item.
