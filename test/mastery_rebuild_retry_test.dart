@@ -6,6 +6,8 @@
 // These tests prove the rebuild then runs again in the same run: when a later caller asks
 // for the shared store, or when the retry wait ends, and the course has loaded by then.
 
+import 'dart:async';
+
 import 'package:flutter/painting.dart' show ImageProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
@@ -15,6 +17,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart';
 import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
@@ -145,9 +148,12 @@ void main() {
     await sharedJpStore(
         open: openOnce, retryAfter: (_) => const Duration(milliseconds: 20));
     expect(await upgraded(), isFalse);
+    final base = source.reads;
 
     // Retries while the course is still gone fail quietly: the open already reported it.
-    await _until(() async => source.reads >= 3);
+    await _until(() async => source.reads >= base + 2);
+    expect(source.reads, greaterThanOrEqualTo(base + 2),
+        reason: 'the retry ran at least twice after the open');
     expect(await upgraded(), isFalse);
     expect(reports, hasLength(1),
         reason: 'a retry that still finds no course is not reported again');
@@ -177,6 +183,33 @@ void main() {
     expect(await upgraded(), isFalse);
   });
 
+  test(
+      'a stale retry that ends after the store is replaced leaves the new retry '
+      'able to wake', () async {
+    // The old store's retry is inside the rebuild when the shared store is replaced.
+    final old = _GatedRebuildStore();
+    await sharedJpStore(
+        open: () async => old,
+        retryAfter: (_) => const Duration(milliseconds: 20));
+    final gate = old.gate = Completer<void>();
+    await _until(() async => old.rebuilds >= 2);
+    expect(old.rebuilds, 2, reason: 'the old retry waits inside the rebuild');
+
+    // A new open starts a retry for the new store, then the old rebuild finds no course.
+    debugSetSharedJpStore(null);
+    await sharedJpStore(
+        open: openOnce, retryAfter: (_) => const Duration(milliseconds: 200));
+    gate.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    // Only the new retry's own wait can run it now: nothing calls sharedJpStore again.
+    source.available = true;
+    await _until(upgraded);
+    expect(await upgraded(), isTrue,
+        reason: 'the new retry woke after its wait');
+    expect(old.rebuilds, 2, reason: 'the stale retry stopped');
+  });
+
   test('a store whose first open rebuilt starts no retry', () async {
     source.available = true;
     await sharedJpStore(
@@ -187,4 +220,64 @@ void main() {
     expect(source.reads, reads);
     expect(reports, isEmpty);
   });
+
+  test(
+      'a rebuild that fails for a reason other than the course starts no retry',
+      () async {
+    final failing = _FailingRebuildStore();
+    expect(await upgradeMasteryRule(failing), MasteryRuleUpgrade.failed);
+    expect(reports, ['jp store: mastery rule rebuild failed']);
+
+    reports.clear();
+    final reads = source.reads;
+    expect(
+        await sharedJpStore(
+            open: () async => failing,
+            retryAfter: (_) => const Duration(milliseconds: 20)),
+        same(failing));
+    expect(reports, ['jp store: mastery rule rebuild failed'],
+        reason: 'the open reports the failure');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(source.reads, reads, reason: 'no retry reads the course');
+    expect(failing.rebuilds, 2,
+        reason: 'only the direct call and the open tried the rebuild');
+  });
+
+  test('a quiet upgrade with no course returns noCourse and reports nothing',
+      () async {
+    expect(
+        await upgradeMasteryRule(store,
+            lookup: () async => throw const CourseUnavailable('no course'),
+            reportNoCourse: false),
+        MasteryRuleUpgrade.noCourse);
+    expect(reports, isEmpty);
+    expect(await upgraded(), isFalse);
+  });
+}
+
+/// A store whose rebuild waits on [gate], when set, then loads the course and stops there.
+class _GatedRebuildStore extends JpStoreMemory {
+  int rebuilds = 0;
+  Completer<void>? gate;
+
+  @override
+  Future<bool> rebuildForMasteryRule(
+      Future<ItemLookup> Function() lookup, Scheduler scheduler) async {
+    rebuilds++;
+    await gate?.future;
+    await lookup();
+    return true;
+  }
+}
+
+/// A store whose rebuild fails for a reason other than the course.
+class _FailingRebuildStore extends JpStoreMemory {
+  int rebuilds = 0;
+
+  @override
+  Future<bool> rebuildForMasteryRule(
+      Future<ItemLookup> Function() lookup, Scheduler scheduler) async {
+    rebuilds++;
+    throw StateError('disk full');
+  }
 }

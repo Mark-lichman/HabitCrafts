@@ -312,6 +312,9 @@ Future<void> _retryMasteryRule(
     JpStore store, Duration Function(int retry) retryAfter) async {
   final token = _masteryRetry = Object();
   for (var n = 0;; n++) {
+    // A stale loop (its store replaced while it ran the rebuild) must not take the wake
+    // completer of the loop that replaced it, or that loop never wakes.
+    if (_masteryRetry != token) return;
     final wake = _masteryRetryWake = Completer<void>();
     final timer = Timer(retryAfter(n), _wakeMasteryRetry);
     await wake.future;
