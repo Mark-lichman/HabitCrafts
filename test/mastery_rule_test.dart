@@ -1167,4 +1167,78 @@ void main() {
       }
     });
   });
+
+  group('answerProgressOf: what one answer moved (#319)', () {
+    AnswerProgress? moved(MasteryState before, Attempt a,
+            [ItemDefLike item = word]) =>
+        answerProgressOf(before, masteryAfter(before, a, item));
+
+    test(
+        'a right answer in Learning is a tick in its format, with the count after',
+        () {
+      final s0 = MasteryState.initial(word.id);
+      expect(moved(s0, right(0, AttemptFormat.say)),
+          const AnswerProgress.tick(AttemptFormat.say, 1));
+      final s1 = replay([right(0, AttemptFormat.say)], word);
+      expect(moved(s1, right(1, AttemptFormat.say)),
+          const AnswerProgress.tick(AttemptFormat.say, 2));
+    });
+
+    test('a second right answer in one format on one day moves nothing', () {
+      final s1 = replay([right(0, AttemptFormat.say)], word);
+      expect(moved(s1, right(0, AttemptFormat.say)), isNull);
+    });
+
+    test('the last tick of Learning is still a tick', () {
+      final learned = learnAll(word);
+      final before = replay(learned.sublist(0, learned.length - 1), word);
+      final after = masteryAfter(before, learned.last, word);
+      expect(after.status, MasteryStatus.waiting);
+      expect(answerProgressOf(before, after)!.isTick, isTrue);
+    });
+
+    test('a hint, early practice and a miss move nothing', () {
+      final s0 = MasteryState.initial(word.id);
+      expect(
+          moved(s0, att(0, Grade.hinted, item: word, template: tSay, hint: 1)),
+          isNull);
+      expect(
+          moved(
+              s0,
+              att(0, Grade.clear,
+                  item: word,
+                  template: tSay,
+                  source: Source.early,
+                  due: false)),
+          isNull);
+      final s1 = replay([right(0, AttemptFormat.say)], word);
+      expect(
+          moved(s1, att(1, Grade.wrong, item: word, template: tSay)), isNull);
+    });
+
+    test(
+        'a right surprise check is a check, with the count after; the third too',
+        () {
+      final left = leftOn(word);
+      final checks = threeChecks(left);
+      var s = replay(learnAll(word), word);
+      final seen = <AnswerProgress?>[];
+      for (final c in checks) {
+        seen.add(moved(s, c));
+        s = masteryAfter(s, c, word);
+      }
+      expect(seen, const [
+        AnswerProgress.check(1),
+        AnswerProgress.check(2),
+        AnswerProgress.check(3),
+      ]);
+      expect(s.status, MasteryStatus.mastered);
+    });
+
+    test('a due answer before its check window opens moves nothing', () {
+      final left = leftOn(word);
+      final waiting = replay(learnAll(word), word);
+      expect(moved(waiting, right(left + 1, AttemptFormat.write)), isNull);
+    });
+  });
 }

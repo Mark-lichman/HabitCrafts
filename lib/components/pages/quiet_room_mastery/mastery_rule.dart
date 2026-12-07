@@ -544,6 +544,52 @@ MasteryState _check(MasteryState s, Attempt attempt, AnswerCredit credit,
   );
 }
 
+/// One step an answer moved an item along its path (#319): a tick in one format toward
+/// leaving Learning, or a right surprise check toward Mastered.
+class AnswerProgress {
+  /// A new tick in [format]; [have] is the format's ticks after the answer.
+  const AnswerProgress.tick(AttemptFormat this.format, this.have) : checks = 0;
+
+  /// A right surprise check; [checks] is the count after the answer.
+  const AnswerProgress.check(this.checks)
+      : format = null,
+        have = 0;
+
+  /// The format that earned the tick; null for a check.
+  final AttemptFormat? format;
+  final int have;
+  final int checks;
+
+  bool get isTick => format != null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AnswerProgress &&
+      other.format == format &&
+      other.have == have &&
+      other.checks == checks;
+
+  @override
+  int get hashCode => Object.hash(format, have, checks);
+
+  @override
+  String toString() => isTick
+      ? 'AnswerProgress.tick(${format!.name}, $have)'
+      : 'AnswerProgress.check($checks)';
+}
+
+/// What one answer moved, read off the fold's own states: [before] the answer and [after] it
+/// ([masteryAfter]). Null when it moved nothing (a help, early practice, a second tick in a
+/// format on one day, a miss). A check wins over a tick, as one answer can only be one. Pure.
+AnswerProgress? answerProgressOf(MasteryState before, MasteryState after) {
+  if (after.checks > before.checks) return AnswerProgress.check(after.checks);
+  if (after.credits.length > before.credits.length) {
+    final format = after.credits.last.format;
+    if (format != null) return AnswerProgress.tick(format, after.ticks(format));
+  }
+  return null;
+}
+
 /// The state of [item] replayed from its own attempts, oldest first (PIN-1).
 MasteryState masteryFromAttempts(ItemDefLike item, Iterable<Attempt> attempts) {
   var state = MasteryState.initial(item.id);

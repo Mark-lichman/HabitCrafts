@@ -253,6 +253,7 @@ flutter:
     - assets/images/
     - assets/videos/
     - assets/audios/
+    - assets/sounds/
     - assets/rive_animations/
     - assets/pdfs/
     - assets/jsons/

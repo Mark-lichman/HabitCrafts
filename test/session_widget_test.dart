@@ -98,12 +98,14 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart'
     show SrsState;
+import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart'
     show Judgement;
 
 import 'jp_screen_harness.dart'
     show ReportCapture, holdHttpRequests, kReportCaughtLibrary;
+import 'flutter_test_config.dart' show SilentAnswerChime;
 import 'support/fake_pronunciation.dart';
 
 Map<String, dynamic> _read(String path) =>
@@ -379,7 +381,7 @@ void main() {
           entryOf(words[1], PlanSection.practice),
         ]));
     await h.tap('answer clear');
-    expect(h.shows('Clear'), isTrue);
+    expect(h.shows(kRightTitle), isTrue);
     expect(await h.store.attempts(), hasLength(1));
     expect((await h.store.day(today))!.position, 1,
         reason: 'the day record moves with the answer, so a relaunch resumes');
@@ -396,21 +398,92 @@ void main() {
         ]));
     await h.tap('answer hinted');
     expect(h.shows('Right with a hint'), isTrue);
-    expect(h.shows('No credit this time.'), isTrue);
-    expect(h.shows('Clear'), isFalse);
+    expect(h.shows(kHintNoTick), isTrue,
+        reason:
+            'a hint says plainly, and kindly, that it earns no tick (#319)');
+    expect(h.shows(kRightTitle), isFalse);
+    expect(find.textContaining(kTowardLearning), findsNothing);
     final hinted = await h.store.mastery(words[0].id);
     expect(hinted!.credits.length, 0);
     expect((await h.store.attempts()).single.grade, Grade.hinted);
     await h.tap('Next');
 
     await h.tap('answer clear');
-    expect(h.shows('Clear'), isTrue);
+    expect(h.shows(kRightTitle), isTrue);
     final srs = await h.store.srs(words[1].id);
     expect(
         h.shows(
             'Next review in ${srs!.dueDay - today == 1 ? '1 day' : '${srs.dueDay - today} days'}.'),
         isTrue);
     expect((await h.store.mastery(words[1].id))!.credits.length, 1);
+  });
+
+  testWidgets(
+      'a right answer that earns a tick shows 正解, the check, the chime and its +1 '
+      'toward Learning with the format dots (#319)', (tester) async {
+    final chime = SilentAnswerChime();
+    debugAnswerChimeOverride = chime;
+    addTearDown(() => debugAnswerChimeOverride = SilentAnswerChime());
+    final h = await pumpSession(
+        tester,
+        planOf([
+          entryOf(words[0], PlanSection.practice),
+          entryOf(words[1], PlanSection.practice),
+        ]));
+    await h.tap('answer clear');
+    final written = (await h.store.attempts()).single;
+    final format = written.format!;
+    expect(h.shows(kRightTitle), isTrue);
+    expect(find.byKey(const ValueKey('right-answer-check')), findsOneWidget);
+    expect(chime.plays, 1);
+    expect(h.shows('$kTowardLearning · ${kFormatNames[format]}'), isTrue);
+    expect(
+        find.byKey(ValueKey(
+            'progress-marks ${formatTicks(1, kFormatCreditsNeeded[format]!)}')),
+        findsOneWidget);
+    expect(find.textContaining('Clear'), findsNothing,
+        reason: 'no learner-facing Clear on a result card');
+  });
+
+  testWidgets(
+      'a second right answer in one format on one day keeps the cheer with no +1 (#319)',
+      (tester) async {
+    final h = await pumpSession(
+        tester,
+        planOf([
+          entryOf(words[0], PlanSection.practice),
+          entryOf(words[0], PlanSection.practice),
+        ]));
+    await h.tap('answer clear');
+    expect(find.textContaining(kTowardLearning), findsOneWidget);
+    await h.tap('Next');
+    await h.tap('answer clear');
+    expect(h.shows(kRightTitle), isTrue);
+    expect(find.textContaining(kTowardLearning), findsNothing);
+    expect((await h.store.mastery(words[0].id))!.credits, hasLength(1));
+  });
+
+  testWidgets(
+      'a right surprise check shows its +1 toward Mastered with the check count (#319)',
+      (tester) async {
+    final particle = catalog.ofKind(ItemKind.particle).first;
+    final store = JpStoreMemory();
+    await store.putMastery(MasteryState(
+      itemId: particle.id,
+      status: MasteryStatus.waiting,
+      leftLearningOn: today - 7,
+      checks: 1,
+      checkFrom: today - 5,
+      lastScoredDay: today - 5,
+    ));
+    final h = await pumpSession(
+        tester, planOf([entryOf(particle, PlanSection.practice)]),
+        store: store);
+    await h.tap('answer clear');
+    expect(h.shows(kRightTitle), isTrue);
+    expect(h.shows('$kTowardMastered · 2 of 3 checks'), isTrue);
+    expect(find.textContaining(kTowardLearning), findsNothing);
+    expect((await store.mastery(particle.id))!.checks, 2);
   });
 
   testWidgets(
@@ -434,6 +507,8 @@ void main() {
     await h.tap('answer clear');
     expect(h.shows('Mastered'), isTrue);
     expect(h.shows(kMasteredLine), isTrue);
+    expect(h.shows(masteredForGoodLine(particle.title)), isTrue);
+    expect(h.shows('$kTowardMastered · 3 of 3 checks'), isTrue);
     expect((await store.mastery(particle.id))!.status, MasteryStatus.mastered);
     await h.tap('Next');
     expect(h.shows('Mastered today'), isTrue);
@@ -474,7 +549,7 @@ void main() {
           tester, planOf([entryOf(item, PlanSection.practice)]),
           store: store);
       await h.tap('answer clear');
-      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kRightTitle), isTrue);
       return h;
     }
 
@@ -723,7 +798,7 @@ void main() {
       await h.tap('answer clear');
       expect(h.shows(kSecondTryRight), isTrue);
       expect(h.shows('No credit this time.'), isTrue);
-      expect(h.shows('Clear'), isFalse);
+      expect(h.shows(kRightTitle), isFalse);
       final onItem = await h.store.attempts(itemId: words[0].id);
       expect([for (final a in onItem) a.grade], [Grade.wrong, Grade.hinted]);
       expect([for (final a in onItem) a.wasDue], [true, false],
@@ -840,7 +915,7 @@ void main() {
             entryOf(words[1], PlanSection.keep),
           ]));
       await h.tap('answer clear');
-      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kRightTitle), isTrue);
       expect(h.shows(kSecondTryRight), isFalse);
       expect((await h.store.attempts(itemId: words[0].id)).single.grade,
           Grade.clear);
@@ -884,7 +959,7 @@ void main() {
       while (h.onScreen != null) {
         await h.answer(Grade.clear);
       }
-      expect(h.shows('4 answered · 2 clear · 0 with help · 2 missed'), isTrue);
+      expect(h.shows('4 answered · 2 right · 0 with help · 2 missed'), isTrue);
     });
 
     testWidgets(
@@ -910,7 +985,7 @@ void main() {
       while (h.onScreen != null) {
         await h.answer(Grade.clear);
       }
-      expect(h.shows('3 answered · 2 clear · 1 with help · 0 missed'), isTrue,
+      expect(h.shows('3 answered · 2 right · 1 with help · 0 missed'), isTrue,
           reason: 'Show answer is help, never a miss on the end card');
     });
 
@@ -931,7 +1006,7 @@ void main() {
       while (h.onScreen != null) {
         await h.answer(Grade.clear);
       }
-      expect(h.shows('3 answered · 2 clear · 1 with help · 0 missed'), isTrue,
+      expect(h.shows('3 answered · 2 right · 1 with help · 0 missed'), isTrue,
           reason: 'an answer after the ladder is help, never a miss');
     });
 
@@ -961,7 +1036,7 @@ void main() {
       while (h.onScreen != null) {
         await h.answer(Grade.clear);
       }
-      expect(h.shows('4 answered · 2 clear · 2 with help · 0 missed'), isTrue);
+      expect(h.shows('4 answered · 2 right · 2 with help · 0 missed'), isTrue);
     });
 
     testWidgets('a right answer after Look at the sheet earns nothing',
@@ -970,7 +1045,8 @@ void main() {
       await h.tap(kReviewTheLesson);
       await h.tap('answer clear');
       expect(h.shows('Mastered'), isFalse);
-      expect(h.shows('No credit this time.'), isTrue);
+      expect(h.shows(kSheetNoTick), isTrue);
+      expect(find.textContaining(kTowardMastered), findsNothing);
       final after = (await h.store.mastery(particle.id))!;
       expect(after.status, MasteryStatus.waiting,
           reason: 'a helped right answer is no right check');
@@ -1226,7 +1302,7 @@ void main() {
       expect(a.selfGraded, isFalse);
       expect(a.spokenClose, isFalse);
       expect(a.source, Source.review);
-      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kRightTitle), isTrue);
     });
 
     testWidgets(
@@ -1323,7 +1399,7 @@ void main() {
         (tester) async {
       final (h, pron) = await pumpSpoken(tester);
       await say(h, pron, Judgement.correct);
-      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kRightTitle), isTrue);
       expect(h.shows(kPlayRecordingLabel), isFalse);
     });
 
@@ -1470,7 +1546,7 @@ void main() {
       await h.answer(Grade.clear);
       expect(h.shows('Done for today'), isTrue);
       // The skip is an answer on the end card; it is none of the three listed counts.
-      expect(h.shows('5 answered · 4 clear · 0 with help · 0 missed'), isTrue);
+      expect(h.shows('5 answered · 4 right · 0 with help · 0 missed'), isTrue);
       final onItem = await h.store.attempts(itemId: words[0].id);
       expect([for (final a in onItem) a.grade], [Grade.unscored, Grade.clear]);
       expect((await h.store.mastery(words[0].id))!.credits.length, 1);
@@ -1492,7 +1568,7 @@ void main() {
       expect(h.onScreen, words[1].id, reason: 'a requeued entry stays put');
       await h.answer(Grade.unscored);
       expect(h.shows('Done for today'), isTrue);
-      expect(h.shows('4 answered · 0 clear · 0 with help · 0 missed'), isTrue);
+      expect(h.shows('4 answered · 0 right · 0 with help · 0 missed'), isTrue);
       final record = await h.store.day(today);
       expect(record!.position, 2);
       expect(
@@ -1550,7 +1626,7 @@ void main() {
     expect(h.shows('About 15 minutes'), isTrue);
     await h.tap('Stop');
     expect(h.shows('Done for today'), isTrue);
-    expect(h.shows('15 answered · 15 clear · 0 with help · 0 missed'), isTrue);
+    expect(h.shows('15 answered · 15 right · 0 with help · 0 missed'), isTrue);
     expect((await h.store.day(today))!.completed, isTrue);
     // One more runs at most 10 entries, and never past the ceiling (5 fit: 900 + 5 x 60).
     await h.tap('One more (10)');
@@ -1908,7 +1984,7 @@ void main() {
       expect(h.onScreen, entries[9].itemId);
       await h.answer(Grade.clear);
       expect(h.shows('Done for today'), isTrue);
-      expect(h.shows('11 answered · 8 clear · 2 with help · 1 missed'), isTrue);
+      expect(h.shows('11 answered · 8 right · 2 with help · 1 missed'), isTrue);
       expect(h.shows('Mastered today'), isTrue);
       expect(h.shows(words[30].title), isTrue);
       expect(h.shows(words[31].title), isFalse);
@@ -2219,7 +2295,7 @@ void main() {
       expect(find.text(kLessonReviewed), findsNothing,
           reason: 'a review covers its own card only');
       await h.tap('answer clear');
-      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kRightTitle), isTrue);
       expect((await h.store.attempts(itemId: words[0].id)).single.grade,
           Grade.clear);
     });
@@ -2276,7 +2352,7 @@ void main() {
           reason: 'the link stays for another try');
 
       await h.tap('answer clear');
-      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kRightTitle), isTrue);
       final a = (await h.store.attempts()).single;
       expect(a.grade, Grade.clear);
       expect(a.hintLevel, 0);
@@ -2365,7 +2441,7 @@ void main() {
           tester, planOf([entryOf(words[0], PlanSection.practice)]),
           openLesson: (context, item) async {});
       await h.tap('answer clear');
-      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kRightTitle), isTrue);
       expect(find.text(kReviewTheLesson), findsNothing,
           reason: 'the verdict card offers no review');
       expect((await h.store.attempts()).single.grade, Grade.clear);

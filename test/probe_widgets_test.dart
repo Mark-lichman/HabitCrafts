@@ -1672,7 +1672,7 @@ void main() {
       await say(tester, Judgement.correct);
       expectSay(Grade.clear);
       expect(find.text(sayGrammar.answer), findsOneWidget);
-      expect(find.text('Clear.'), findsOneWidget);
+      expect(find.text('Right.'), findsOneWidget);
     });
 
     testWidgets('a close score is hinted and marked close (PIN-10)',

@@ -87,7 +87,8 @@ class SeedLessons {
         grammarLessons: {...grammarLessons}..remove(grammarLesson),
       );
 
-  /// No lesson ticked: nothing is seeded, and with no goal the daily lesson draws no New item.
+  /// No lesson ticked: nothing is seeded, and with no goal the daily lesson teaches the
+  /// course's first lessons (`firstLessonsIntake`, plan_builder.dart, #322).
   bool get isEmpty => wordLessons.isEmpty && grammarLessons.isEmpty;
 
   /// Whether [item] is seeded under this set. Foundation items are, unless no lesson is ticked.

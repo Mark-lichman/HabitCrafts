@@ -3,7 +3,10 @@
 //   * firstLaunch: the seed has never run (no `kSeedFlag`). The caller shows the seed
 //     confirmation, runs `seedFromLessons` (seed.dart) and calls `onLaunch` again, which then
 //     builds today's daily lesson: first launch seeds, then plans.
-//   * done: today already has a plan and its session is complete; the end card.
+//   * done: today already has a plan and its session is complete; the end card. A stored plan
+//     that holds nothing, outside return mode, is built again with its completion dropped: a
+//     day with nothing to give is never done (#322), and an older build stored such a plan for
+//     a learner with nothing studied. The Tonight card never shows an empty plan as done.
 //   * resume: today already has a plan and its session is not complete.
 //   * today: the last session was yesterday, two days ago with one day missed, or never (a seed
 //     with no plan yet); today's daily lesson is built and stored.
@@ -108,9 +111,15 @@ Future<Launch> onLaunch(
   await backfillStudied(store, catalog, nowUtc: now.toUtc());
 
   final record = await store.day(today);
+  // A stored plan that holds nothing gave nothing, so its completion means nothing: today's
+  // plan is built again below and is not done (#322). A Welcome back plan is kept as it is:
+  // the break, not an empty record, left it empty.
+  var emptyStored = false;
   if (record != null) {
     final stored = _decode(record.plan);
-    if (stored != null) {
+    emptyStored =
+        stored != null && stored.entries.isEmpty && !stored.returnMode;
+    if (stored != null && !emptyStored) {
       final decision = record.completed
           ? LaunchDecision.done
           : stored.returnMode && record.position == 0
@@ -139,7 +148,7 @@ Future<Launch> onLaunch(
     clock: FixedClock(now),
     scheduler: settings.scheduler,
   );
-  final completed = record?.completed ?? false;
+  final completed = !emptyStored && (record?.completed ?? false);
   final written =
       DayRecord(day: today, plan: plan.encode(), completed: completed);
   await store.putDay(written);

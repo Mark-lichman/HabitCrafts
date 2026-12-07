@@ -361,8 +361,8 @@ void main() {
   });
 
   test(
-      'Clear all with no goal leaves the daily lesson empty: it draws from studied '
-      'lessons only (plan 2026-11-30, Task 6, D14)', () async {
+      'Clear all with no goal teaches the first lessons; a ticked lesson then '
+      'takes over (plan 2026-11-30, Task 6, D14; #322)', () async {
     final store = JpStoreMemory();
     await seedDefault(store,
         lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
@@ -371,7 +371,10 @@ void main() {
         store: store,
         catalog: catalog,
         clock: FixedClock(dayStart(day).add(const Duration(hours: 6))));
-    expect(plan.entries, isEmpty);
+    // Nothing studied: New teaches the course's first lessons, each with a teach card (#322).
+    final fresh = plan.section(PlanSection.newItems);
+    expect(fresh, isNotEmpty);
+    expect(fresh.every((e) => e.teach), isTrue);
     // Ticking the first word lesson brings its words in, New first.
     final firstWordLesson = catalog
         .ofKind(ItemKind.word)
@@ -394,8 +397,8 @@ void main() {
   });
 
   test(
-      'Clear all with no goal on a store with an item in Learning draws no New '
-      'item, but Practice still takes that item (seed.dart, isEmpty)',
+      'Clear all with no goal on a store with an item in Learning teaches the first '
+      'lessons as New, and Practice still takes that item (seed.dart, isEmpty; #322)',
       () async {
     final store = JpStoreMemory();
     final word = catalog.ofKind(ItemKind.word).first;
@@ -410,7 +413,8 @@ void main() {
         store: store,
         catalog: catalog,
         clock: FixedClock(dayStart(day).add(const Duration(hours: 6))));
-    expect(plan.section(PlanSection.newItems), isEmpty);
+    expect(plan.section(PlanSection.newItems), isNotEmpty);
+    expect(plan.section(PlanSection.newItems).every((e) => e.teach), isTrue);
     expect([for (final e in plan.section(PlanSection.practice)) e.itemId],
         contains(word.id));
   });

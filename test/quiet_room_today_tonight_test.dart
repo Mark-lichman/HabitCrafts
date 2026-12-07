@@ -40,6 +40,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
+import 'package:habit_craft/quiet_room/course_source.dart'
+    show CourseUnavailable;
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 
@@ -303,8 +305,8 @@ void main() {
     });
 
     testWidgets(
-        'Extra practice with every format earned says so and opens no session',
-        (tester) async {
+        'after a reset with nothing studied, Extra practice opens the first '
+        "lessons' items, each taught (#322)", (tester) async {
       final store = JpStoreMemory();
       await seedFromLessons(day0, store, catalog,
           nowUtc: at(day0).toUtc(),
@@ -313,10 +315,94 @@ void main() {
       await store.putDay(launch.record!.copyWith(completed: true));
       await pumpToday(tester, store);
 
+      await tester.ensureVisible(find.text(kExtraPracticeStart));
+      await tester.tap(find.text(kExtraPracticeStart));
+      await settle(tester);
+      final session = find.byType(SessionWidget);
+      expect(session, findsOneWidget);
+      final plan = tester.widget<SessionWidget>(session).plan;
+      expect(plan.extra, isTrue);
+      final fresh = plan.section(PlanSection.newItems);
+      expect(fresh, isNotEmpty);
+      expect(fresh.every((e) => e.teach), isTrue);
+    });
+
+    testWidgets(
+        "Extra practice with today's new items used and every format earned says "
+        'why and opens no session (#322)', (tester) async {
+      final store = JpStoreMemory();
+      await seedFromLessons(day0, store, catalog,
+          nowUtc: at(day0).toUtc(),
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      // The day's cap of new items, each answered right in every format it has.
+      final words = [
+        for (final w in catalog.ofKind(ItemKind.word))
+          if (w.scoredProbes.isNotEmpty) w
+      ].take(kNewPerDay);
+      for (final w in words) {
+        for (final f in w.formats) {
+          final probe = w.scoredProbes.firstWhere((p) => p.format == f);
+          await record(store, answer(w, day0, Grade.clear, probe: probe));
+        }
+      }
+      final launch = await onLaunch(at(day0), store, catalog);
+      expect(launch.plan!.entries, isNotEmpty);
+      await store.putDay(launch.record!.copyWith(completed: true));
+      await pumpToday(tester, store);
+
+      await tester.ensureVisible(find.text(kExtraPracticeStart));
       await tester.tap(find.text(kExtraPracticeStart));
       await settle(tester);
       expect(find.byType(SessionWidget), findsNothing);
-      expect(find.text(kExtraPracticeEmpty), findsOneWidget);
+      expect(
+          find.descendant(
+              of: extraCard, matching: find.text(kExtraPracticeCapSpent)),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'after a reset with nothing studied, Today offers the first lesson, not '
+        'the done screen (#322)', (tester) async {
+      final store = JpStoreMemory();
+      await seedFromLessons(day0, store, catalog,
+          nowUtc: at(day0).toUtc(),
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      await pumpToday(tester, store);
+
+      expect(find.text(kDoneCloseApp), findsNothing);
+      expect(extraCard, findsNothing);
+      expect(find.descendant(of: lessonCard, matching: find.text('Start')),
+          findsOneWidget);
+      final plan = (await onLaunch(at(day0), store, catalog)).plan!;
+      expect(plan.section(PlanSection.newItems).every((e) => e.teach), isTrue);
+      expect(find.text(todaySectionsLine(plan)), findsOneWidget);
+    });
+
+    testWidgets(
+        'a finished day whose stored plan held nothing is built again and is '
+        'never done (#322)', (tester) async {
+      // An older build stored an empty plan for a learner with nothing studied, and the
+      // empty session marked it finished.
+      final store = JpStoreMemory();
+      await seedFromLessons(day0, store, catalog,
+          nowUtc: at(day0).toUtc(),
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      final empty = DayPlan(
+          day: day0,
+          builtAtUtc: at(day0).toUtc(),
+          entries: const [],
+          daysMissed: 0,
+          targetSeconds: kTargetSeconds,
+          ceilingSeconds: kCeilingSeconds,
+          newSkip: NewSkip.none);
+      await store
+          .putDay(DayRecord(day: day0, plan: empty.encode(), completed: true));
+      await pumpToday(tester, store);
+
+      expect(find.text(kDoneCloseApp), findsNothing);
+      expect(find.descendant(of: lessonCard, matching: find.text('Start')),
+          findsOneWidget);
+      expect((await store.day(day0))!.completed, isFalse);
     });
 
     testWidgets(
@@ -489,5 +575,57 @@ void main() {
         expect(tonightTexts(tester), home);
       });
     }
+  });
+  group('a day with nothing to give is never done (#322)', () {
+    DayPlan emptyPlan({NewSkip newSkip = NewSkip.none, bool extra = false}) =>
+        DayPlan(
+            day: day0,
+            builtAtUtc: at(day0).toUtc(),
+            entries: const [],
+            daysMissed: 0,
+            targetSeconds: kTargetSeconds,
+            ceilingSeconds: kCeilingSeconds,
+            newSkip: newSkip,
+            extra: extra);
+
+    Launch doneLaunch(DayPlan plan) => Launch(
+        decision: LaunchDecision.done,
+        day: day0,
+        plan: plan,
+        record: DayRecord(day: day0, plan: plan.encode(), completed: true));
+
+    for (final courseEmpty in [false, true]) {
+      testWidgets(
+          'a finished empty plan shows '
+          '${courseEmpty ? 'the empty-course line' : 'nothing due'}, not done, and '
+          'no Extra practice card', (tester) async {
+        await pumpStudyScreen(
+            tester,
+            TonightCard(
+                launch: doneLaunch(emptyPlan()), courseEmpty: courseEmpty));
+        expect(find.text(kDoneCloseApp), findsNothing);
+        expect(extraCard, findsNothing);
+        expect(find.text(courseEmpty ? kTonightCourseEmpty : kNothingDueToday),
+            findsOneWidget);
+      });
+    }
+
+    test('an empty extra practice says why it opened nothing', () {
+      expect(extraPracticeEmptyLine(emptyPlan(newSkip: NewSkip.capReached)),
+          kExtraPracticeCapSpent);
+      expect(extraPracticeEmptyLine(emptyPlan(newSkip: NewSkip.daysMissed)),
+          kExtraPracticeAfterBreak);
+      expect(extraPracticeEmptyLine(emptyPlan()), kExtraPracticeEmpty);
+      expect(extraPracticeEmptyLine(emptyPlan(), courseEmpty: true),
+          kTonightCourseEmpty);
+      expect(extraPracticeErrorLine(const CourseUnavailable('signed out')),
+          kExtraPracticeCourseUnavailable);
+      expect(
+          extraPracticeErrorLine(StateError('locked')), kExtraPracticeFailed);
+    });
+
+    test('the test course is not empty', () {
+      expect(courseIsEmpty(catalog), isFalse);
+    });
   });
 }

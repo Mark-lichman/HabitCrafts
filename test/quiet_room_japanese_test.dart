@@ -597,9 +597,9 @@ void main() {
     });
 
     testWidgets(
-        'Extra practice with every format earned says so and opens no session',
-        (tester) async {
-      // A seed with no studied lesson: nothing to practice, so the extra plan is empty.
+        'after a reset with nothing studied, Extra practice opens the first '
+        "lessons' items, each taught (#322)", (tester) async {
+      // A seed with no studied lesson: New teaches the course's first lessons.
       final store = JpStoreMemory();
       await seedFromLessons(day0, store, catalog,
           nowUtc: at(day0).toUtc(),
@@ -608,10 +608,15 @@ void main() {
       await store.putDay(launch.record!.copyWith(completed: true));
       await pumpHub(tester, store);
 
+      await tester.ensureVisible(find.text(kExtraPracticeStart));
       await tester.tap(find.text(kExtraPracticeStart));
       await settle(tester);
-      expect(find.byType(SessionWidget), findsNothing);
-      expect(find.text(kExtraPracticeEmpty), findsOneWidget);
+      final session = find.byType(SessionWidget);
+      expect(session, findsOneWidget);
+      final plan = tester.widget<SessionWidget>(session).plan;
+      expect(plan.extra, isTrue);
+      expect(plan.section(PlanSection.newItems), isNotEmpty);
+      expect(plan.section(PlanSection.newItems).every((e) => e.teach), isTrue);
     });
 
     testWidgets(

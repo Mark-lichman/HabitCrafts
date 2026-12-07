@@ -8,7 +8,11 @@
 //   * New: at most [kNewPerLesson] items the learner has not practiced. With a goal, they come
 //     from the goal's open small goals, nearest due date first, and an item not on a studied
 //     lesson opens with a teach card, then a pick ([QueueEntry.teach]). With no goal, they come
-//     from the studied lessons in lesson order (`newIntakeOrder`).
+//     from the studied lessons in lesson order (`newIntakeOrder`). With no goal and no studied
+//     lesson (a new learner, or one after a reset), they come from the first lessons of the
+//     course ([firstLessonsIntake], operator ruling 2026-12-06, #322): words and grammar taken
+//     in turn, lowest lesson first, each opened with a teach card. Once a lesson is studied or a
+//     goal supplies items, the rules above take over.
 //   * Practice: items in Learning. Goal items from studied lessons first, then goal items a
 //     lesson taught, with [kStudiedWordPlaces] places kept for studied words no goal uses,
 //     latest lesson first. When goal items run short, studied items fill the rest, then any
@@ -603,6 +607,45 @@ List<ItemDef> newIntakeOrder(
   return out;
 }
 
+/// The first new items for a learner with no goal and no studied lesson (operator ruling
+/// 2026-12-06, #322): words and grammar from the first lessons of the course, taken in turn, a
+/// word then a grammar point or particle, so the day is not all words. Each kind runs in the
+/// catalog's lesson order, lowest lesson first, catalog order within a lesson; words and grammar
+/// count their lessons apart, as the Studied sheets do. Only items with a lesson join: the
+/// lesson-free foundation items stay out. [leaveOut] holds every item to leave out. Returns at
+/// most [limit] items. None of them is on a studied lesson, so each opens with a teach card,
+/// under the day's teach cap ([kTeachPerDay]).
+List<ItemDef> firstLessonsIntake(
+    ItemCatalog catalog, Set<String> leaveOut, int limit) {
+  List<ItemDef> byLesson(bool Function(ItemDef) keep) {
+    final list = [
+      for (final i in catalog.items)
+        if (i.lesson != null &&
+            !i.isFoundation &&
+            keep(i) &&
+            !leaveOut.contains(i.id))
+          i
+    ];
+    _stableSort(list, (a, b) => a.lesson!.compareTo(b.lesson!));
+    return list;
+  }
+
+  final words = byLesson((i) => i.kind == ItemKind.word);
+  final grammar = byLesson((i) => i.kind != ItemKind.word);
+  final out = <ItemDef>[];
+  for (var n = 0;
+      out.length < limit && (n < words.length || n < grammar.length);
+      n++) {
+    if (n < words.length) out.add(words[n]);
+    if (out.length < limit && n < grammar.length) out.add(grammar[n]);
+  }
+  return out;
+}
+
+/// Whether [catalog] holds no item the daily lesson can ask: an empty course.
+bool courseIsEmpty(ItemCatalog catalog) =>
+    !catalog.items.any((i) => i.scoredProbes.isNotEmpty);
+
 /// Whether a Mastered item resurfaces on [day]: about 1 day in [kResurfaceEvery], seeded by
 /// the day so every device agrees.
 bool resurfaceDay(int day) =>
@@ -660,7 +703,8 @@ Future<DayPlan> buildPlan({
   final states = await store.allMastery();
   final srs = await store.allSrs();
   final attempts = canonicalAttempts(await store.attempts());
-  final met = metItems(catalog.items, await studiedLessons(store));
+  final studiedSet = await studiedLessons(store);
+  final met = metItems(catalog.items, studiedSet);
   final items = <String, ItemDef>{for (final i in catalog.items) i.id: i};
 
   MasteryStatus statusOf(String id) => states[id]?.status ?? MasteryStatus.neu;
@@ -856,6 +900,16 @@ Future<DayPlan> buildPlan({
         for (final id in goalIds)
           if (untouched(id) && !met.contains(id) && askable(id)) items[id]!
       ];
+    } else if (studiedSet.isEmpty) {
+      // No goal and no studied lesson: the first lessons' untouched items, words and grammar
+      // in turn, each taught (#322).
+      candidates = firstLessonsIntake(
+          catalog,
+          {
+            for (final i in catalog.items)
+              if (!untouched(i.id) || !askable(i.id)) i.id
+          },
+          budget.lessonSize * 4);
     } else {
       // No goal: the studied lessons' untouched items, in lesson order.
       candidates = newIntakeOrder(

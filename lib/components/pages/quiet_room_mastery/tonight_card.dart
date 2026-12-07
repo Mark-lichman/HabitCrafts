@@ -14,11 +14,13 @@
 //   * the lesson card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
 //     practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume. No minutes.
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the lesson moved
-//     on the goal ([lessonMovedOf]);
+//     on the goal ([lessonMovedOf]). A day whose plan held nothing is never done (#322): the
+//     card says the course is empty ([kTonightCourseEmpty]) or that nothing is due
+//     ([kNothingDueToday]);
 //   * on a finished day, the Extra practice card: a session on an extra plan
 //     (`buildPlan(extra: true)`, [openExtraPractice]), New and Practice only, in the formats
 //     not earned today. It writes its answers and leaves the day's record to the daily lesson
-//     (session_widget.dart).
+//     (session_widget.dart). A tap that opens nothing says why ([extraPracticeEmptyLine]).
 //
 // [TonightCard] only draws: the screen that shows it resolves the launch and hands it the
 // launch, what moved and the two taps. The Japanese home resolves its own launch, because the
@@ -64,6 +66,14 @@ const String kTonightCourseUnavailable = "Could not load today's plan: your "
 /// The lesson card's title on a finished day (plan 2026-11-30, Task 11).
 const String kDoneCloseApp = 'Done. Close the app.';
 
+/// The lesson card's line on a day whose plan holds nothing. Such a day is never shown done
+/// (#322): there was nothing to finish.
+const String kNothingDueToday = 'Nothing is due today.';
+
+/// The lesson card's line when the course loaded but holds nothing to ask (#322).
+const String kTonightCourseEmpty =
+    'Your course has no lessons to study yet, so there is no lesson today.';
+
 /// The lesson card's line before the first seed: Start opens the seed confirmation. Only
 /// [TonightPanel] shows it: the Japanese home opens the seed confirmation in its place.
 const String kTonightFirstLaunch =
@@ -75,7 +85,44 @@ const String kExtraPracticeAbout =
     'Only the formats you have not earned today. No surprise checks.';
 const String kExtraPracticeStart = 'Start extra practice';
 const String kExtraPracticeEmpty =
-    'Nothing left to practice today. Every format is earned.';
+    'Nothing left to practice today. Every format '
+    'is earned, and no new item is left for today.';
+
+/// The Extra practice card's line when a tap found nothing because today's new items are all
+/// used (#322).
+const String kExtraPracticeCapSpent =
+    "Nothing left to practice today. Today's new "
+    'items are all used and every format is earned. More come tomorrow.';
+
+/// The Extra practice card's line when a tap found nothing on a return after a break (#322).
+const String kExtraPracticeAfterBreak =
+    'Nothing left to practice today. New items '
+    'wait after a break, and every format is earned.';
+
+/// The Extra practice card's line when the course cannot load (#322).
+const String kExtraPracticeCourseUnavailable =
+    'Could not build extra practice: '
+    'your course did not load. Check that you are signed in and online.';
+
+/// The Extra practice card's line when building it failed for another reason (#322).
+const String kExtraPracticeFailed =
+    'Could not build extra practice. Try again later.';
+
+/// Why an extra practice [plan] with no entries opens nothing (#322): a tap never does
+/// nothing in silence.
+String extraPracticeEmptyLine(DayPlan plan, {bool courseEmpty = false}) {
+  if (courseEmpty) return kTonightCourseEmpty;
+  return switch (plan.newSkip) {
+    NewSkip.capReached => kExtraPracticeCapSpent,
+    NewSkip.daysMissed => kExtraPracticeAfterBreak,
+    _ => kExtraPracticeEmpty,
+  };
+}
+
+/// The line for an extra practice that failed to build with [error] (#322).
+String extraPracticeErrorLine(Object error) => error is CourseUnavailable
+    ? kExtraPracticeCourseUnavailable
+    : kExtraPracticeFailed;
 
 /// "1 card" or "N cards".
 String _cards(int n) => n == 1 ? '1 card' : '$n cards';
@@ -227,9 +274,11 @@ String movedLine(LessonMoved m) {
 String readyLine(String canDo) => 'Ready: $canDo';
 
 /// Builds an extra practice for [launch]'s day (plan_builder.dart, `extra: true`) and opens it
-/// on a session over [context], and completes when the session closes. False when the plan is
-/// empty: nothing opens. The plan is never stored: the day's record keeps the daily lesson.
-Future<bool> openExtraPractice(
+/// on a session over [context], and completes when the session closes, with null. When the
+/// plan is empty nothing opens, and it returns the line that says why
+/// ([extraPracticeEmptyLine]). The plan is never stored: the day's record keeps the daily
+/// lesson.
+Future<String?> openExtraPractice(
   BuildContext context, {
   required Launch launch,
   required JpStore store,
@@ -246,15 +295,17 @@ Future<bool> openExtraPractice(
     extra: true,
     clock: clock,
   );
-  if (plan.entries.isEmpty) return false;
-  if (!context.mounted) return true;
+  if (plan.entries.isEmpty) {
+    return extraPracticeEmptyLine(plan, courseEmpty: courseIsEmpty(catalog));
+  }
+  if (!context.mounted) return null;
   await Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => QrStudyScaffold(
       child: SessionWidget(
           plan: plan, store: store, clock: clock, catalog: catalog),
     ),
   ));
-  return true;
+  return null;
 }
 
 /// The Tonight card: the lesson card, and on a finished day the Extra practice card under it.
@@ -268,7 +319,8 @@ class TonightCard extends StatelessWidget {
     this.onStart,
     this.onExtra,
     this.extraBusy = false,
-    this.extraEmpty = false,
+    this.extraNote,
+    this.courseEmpty = false,
     this.label = kTonightLabel,
     this.title,
   });
@@ -291,8 +343,11 @@ class TonightCard extends StatelessWidget {
   /// Extra practice is being built or is open: its Start shows disabled.
   final bool extraBusy;
 
-  /// The last Extra practice tap found nothing to practice.
-  final bool extraEmpty;
+  /// Why the last Extra practice tap opened nothing ([openExtraPractice]), or null.
+  final String? extraNote;
+
+  /// The course loaded but holds nothing to ask ([courseIsEmpty]): an empty plan says so.
+  final bool courseEmpty;
 
   /// The small label on top of the lesson card.
   final String label;
@@ -309,13 +364,21 @@ class TonightCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _lessonCard(t),
-          if (launch?.decision == LaunchDecision.done) ...[
+          if (_done) ...[
             const SizedBox(height: 12),
             _extraCard(t),
           ],
         ],
       ),
     );
+  }
+
+  /// A finished day with a plan that held something. A day whose plan held nothing is never
+  /// done (#322): its card says why it is empty instead.
+  bool get _done {
+    final launch = this.launch;
+    return launch?.decision == LaunchDecision.done &&
+        (launch!.plan?.entries.isNotEmpty ?? false);
   }
 
   /// The lesson card (Task 20; plan 2026-11-30, Task 11): the card count and its parts and
@@ -364,7 +427,7 @@ class TonightCard extends StatelessWidget {
       ]);
     }
     final plan = launch.plan!;
-    final done = launch.decision == LaunchDecision.done;
+    final done = _done;
     final position = launch.record?.position ?? 0;
     final queue = todaySectionsLine(plan);
     final moved = this.moved;
@@ -383,7 +446,12 @@ class TonightCard extends StatelessWidget {
           ],
         ],
       ] else ...[
-        Text(queue.isEmpty ? 'Nothing is due today.' : queue,
+        Text(
+            queue.isNotEmpty
+                ? queue
+                : courseEmpty
+                    ? kTonightCourseEmpty
+                    : kNothingDueToday,
             style: qrText(t,
                 size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
         if (queue.isNotEmpty) ...[
@@ -410,7 +478,8 @@ class TonightCard extends StatelessWidget {
               style: qrText(t,
                   size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
           const SizedBox(height: 4),
-          Text(extraEmpty ? kExtraPracticeEmpty : kExtraPracticeAbout,
+          Text(extraNote ?? kExtraPracticeAbout,
+              key: const ValueKey('extra-note'),
               style: qrText(t, size: 13, color: t.inkMuted)),
           const SizedBox(height: 12),
           QrLoudButton(
@@ -476,7 +545,7 @@ class TonightPanelState extends State<TonightPanel>
   LessonMoved? _moved;
   GoalSnapshot _goals = GoalSnapshot.empty;
   bool _extraBusy = false;
-  bool _extraEmpty = false;
+  String? _extraNote;
 
   /// Only the latest resolution lands.
   int _run = 0;
@@ -522,7 +591,7 @@ class TonightPanelState extends State<TonightPanel>
           _launch = launch;
           _moved = moved;
           _goals = goals;
-          _extraEmpty = false;
+          _extraNote = null;
           _error = null;
         });
       }
@@ -564,20 +633,22 @@ class TonightPanelState extends State<TonightPanel>
     }
     setState(() => _extraBusy = true);
     try {
-      final opened = await openExtraPractice(context,
+      final note = await openExtraPractice(context,
           launch: launch,
           store: store,
           catalog: catalog,
           goals: _goals,
           clock: widget.clock);
       if (!mounted) return;
-      if (!opened) {
-        setState(() => _extraEmpty = true);
+      if (note != null) {
+        setState(() => _extraNote = note);
         return;
       }
       await _resolve();
     } catch (e, s) {
+      // The card says the tap failed, and the report keeps a record of it (S4).
       reportCaught(e, s, reason: 'while building the extra practice');
+      if (mounted) setState(() => _extraNote = extraPracticeErrorLine(e));
     } finally {
       if (mounted) setState(() => _extraBusy = false);
     }
@@ -597,7 +668,8 @@ class TonightPanelState extends State<TonightPanel>
       onStart: _start,
       onExtra: _extra,
       extraBusy: _extraBusy,
-      extraEmpty: _extraEmpty,
+      extraNote: _extraNote,
+      courseEmpty: _catalog != null && courseIsEmpty(_catalog!),
       label: widget.label,
       title: widget.title,
     );

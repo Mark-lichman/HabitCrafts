@@ -9,8 +9,8 @@
 // | grade                  | card                                                   |
 // |------------------------|--------------------------------------------------------|
 // | clear, the item's third right surprise check, or a cached Shaky item's regain | Mastered |
-// | clear                  | Clear, with the new interval                           |
-// | hinted                 | Right with a hint, no credit (PIN-3); a spoken close shows Close, no credit (PIN-10) |
+// | clear                  | 正解! Nice., a +1 when it moved the item, the interval |
+// | hinted                 | Right with a hint, no tick (PIN-3); a spoken close shows Close, no credit (PIN-10) |
 // | self                   | Marked as got it, no credit (PIN-3)                    |
 // | wrong                  | no card (operator ruling 2026-11-05), see below        |
 // | unscored               | Not counted; the entry moves to the end of its section |
@@ -18,6 +18,13 @@
 // An unscored say card (a failed Azure call, a failed sign-in, silence) moves in another
 // format (`formatsAfterUnscoredSay`, plan 2026-11-30, Task 9), so the item comes back the
 // same day in a format that can be scored.
+//
+// A right answer pops a check in, taps a light haptic and plays a soft chime, and shows a +1
+// line when the answer earned a tick toward Learning or a right surprise check toward Mastered
+// (right_answer.dart, #319). What moved is `answerProgressOf` over the item's mastery before
+// the answer and the state the store wrote, so the card reads the fold and never a rule of
+// its own. A right answer that moved nothing (a second tick in a format on one day, a due
+// answer before its check window) shows the cheer with no +1.
 //
 // A say card's verdict card offers [kPlayRecordingLabel] when its check kept a recording, so
 // the learner hears themselves (plan 2026-11-30, Task 9, Learning rule 6).
@@ -151,6 +158,7 @@ import 'mastery_rule.dart';
 import 'plan_builder.dart';
 import '/quiet_room/lesson_catalog.dart' show wordPicture;
 import 'probe_widgets.dart';
+import 'right_answer.dart';
 import 'scheduler.dart';
 
 /// Entries one tap of "One more" adds, inside the ceiling.
@@ -653,6 +661,9 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// The answer on screen was a spoken close (PIN-10).
   bool _spokenClose = false;
 
+  /// The answer on screen came after a look at the sheet: help, so its line says so.
+  bool _lookedAtLesson = false;
+
   /// The answer on screen was said aloud and its recording kept, so the verdict card offers
   /// to play it back (plan 2026-11-30, Task 9, Learning rule 6).
   bool _playable = false;
@@ -663,6 +674,12 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// surprise check.
   bool _regained = false;
   int? _interval;
+
+  /// What the answer on screen moved: a tick or a right surprise check (#319); null for none.
+  AnswerProgress? _progress;
+
+  /// The heading of the item answered on screen, for the Mastered line that names it.
+  String? _answeredHeading;
 
   // The probe held on screen after a wrong, and its section line from before the re-ask.
   ItemDef? _heldItem;
@@ -964,10 +981,13 @@ class _SessionWidgetState extends State<SessionWidget> {
     setState(() {
       _grade = grade;
       _spokenClose = d.spokenClose;
+      _lookedAtLesson = d.lookedAtLesson;
       _playable = spoken && _pronunciation?.lastRecording != null;
       _lost = outcome == null;
       _justMastered = justMastered;
       _regained = justMastered && before.status == MasteryStatus.shaky;
+      _progress = mastery == null ? null : answerProgressOf(before, mastery);
+      _answeredHeading = itemHeading(item);
       // An item that waits for a surprise check (Waiting, or Mastered after a miss reset its
       // checks): its next review is a surprise check, and its day is never shown.
       _interval = srs == null || (mastery?.waitsForCheck ?? false)
@@ -1285,8 +1305,14 @@ class _SessionWidgetState extends State<SessionWidget> {
     if (_lost) {
       lines = [_title(t, kAnswerNotSaved), _line(t, 'It stays in the queue.')];
     } else if (_justMastered) {
+      final progress = _progress;
+      final heading = _answeredHeading;
       lines = [
+        const RightAnswerBadge(),
         _title(t, 'Mastered', color: t.sage700),
+        if (!_regained && heading != null)
+          _line(t, masteredForGoodLine(heading)),
+        if (progress != null) ProgressGainLine(progress: progress),
         _line(
             t,
             _regained
@@ -1294,12 +1320,16 @@ class _SessionWidgetState extends State<SessionWidget> {
                 : kMasteredLine),
       ];
     } else {
+      final progress = _progress;
       lines = switch (grade) {
         Grade.clear => [
-            _title(t, 'Clear', color: t.sage700),
+            const RightAnswerBadge(),
+            _title(t, kRightTitle, color: t.sage700),
+            if (progress != null) ProgressGainLine(progress: progress),
             if (_interval != null)
               _line(t, 'Next review in ${_days(_interval!)}.'),
           ],
+        // The line says why it earned no tick: a hint, a look at the sheet, or neither.
         Grade.hinted => [
             _title(
                 t,
@@ -1308,7 +1338,12 @@ class _SessionWidgetState extends State<SessionWidget> {
                     : _spokenClose
                         ? 'Close'
                         : 'Right with a hint'),
-            _line(t, 'No credit this time.'),
+            _line(
+                t,
+                helpedRightLine(
+                    lookedAtLesson: _lookedAtLesson,
+                    spokenClose: _spokenClose,
+                    secondTry: _secondTry)),
           ],
         Grade.self => [
             _title(t, 'Marked as got it'),
@@ -1346,6 +1381,7 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   Widget _endCard(QuietRoomTokens t) {
     final answered = _counts.values.fold<int>(0, (s, n) => s + n);
+    // The learner reads "right"; the wire grade stays `clear` (#319).
     final clear = _counts[Grade.clear] ?? 0;
     final hinted = (_counts[Grade.hinted] ?? 0) + (_counts[Grade.self] ?? 0);
     final wrong = _counts[Grade.wrong] ?? 0;
@@ -1359,7 +1395,7 @@ class _SessionWidgetState extends State<SessionWidget> {
       if (_end == SessionEnd.ceiling && left > 0)
         _line(t, 'The rest is due tomorrow.'),
       _line(t,
-          '$answered answered · $clear clear · $hinted with help · $wrong missed'),
+          '$answered answered · $clear right · $hinted with help · $wrong missed'),
       if (_masteredToday.isNotEmpty) ...[
         _line(t, 'Mastered today'),
         for (final title in _masteredToday) _line(t, title),
