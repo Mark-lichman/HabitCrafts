@@ -72,7 +72,7 @@ The Learning and Mastery build shipped the rules and the goal screens, but the a
 - **End state:**
   1. Today, Goals, Library, Progress and You all show the same Quiet Room nav bar, and Goals opens the main goal's tree · check: `/c/src/flutter/bin/flutter test test/quiet_room_nav_test.dart`.
   2. Today shows no habit card, no "Add a habit" and no 14-day dots · check: `/c/src/flutter/bin/flutter test test/quiet_room_nav_test.dart`.
-  3. The item page shows no review date and no "Seen clear", and shows tick dots per format and check circles · check: `/c/src/flutter/bin/flutter test test/item_path_marks_test.dart`.
+  3. The item page and the result cards show no review date and no "Seen clear", and the item page shows tick dots per format and check circles · check: `/c/src/flutter/bin/flutter test test/item_path_marks_test.dart`.
   4. Body text uses Schibsted Grotesk and headings use Fraunces · check: `/c/src/flutter/bin/flutter test test/theme_font_test.dart`.
   5. The goal screens follow the MTQuestTree, MTQuestLog, FFSkillDetail and FFAssess boards · backstop: row 1.
   6. The whole suite stays green · gate: all CI jobs.
@@ -122,7 +122,7 @@ Phase 1 (nav bar, Today, You page, font, item page marks, fill card cue) → Pha
 
 ### Task 5: Item page path
 - Files: `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`, new `test/item_path_marks_test.dart`, `test/item_detail_test.dart`
-- Plan slice: follow the FFItemPath board. Remove "Next review: <date>" and "Seen clear: N of 5". In Learning, show the tick dots per format and "One tick a day per format, only when you answer without help. N to go." While the item waits for a check, show the check circles and "The next comes on a day you do not know." Once Mastered, show "You know <word> for good." Keep the #319 result card as it is.
+- Plan slice: follow the FFItemPath board. Remove "Next review: <date>" and "Seen clear: N of 5". In Learning, show the tick dots per format and "One tick a day per format, only when you answer without help. N to go." While the item waits for a check, show the check circles and "The next comes on a day you do not know." Once Mastered, show "You know <word> for good." Keep the #319 result card, and drop its "Next review in N days." line (#324).
 - Done when: `/c/src/flutter/bin/flutter test test/item_path_marks_test.dart test/item_detail_test.dart`
 - requiresTest: true
 - requiresPackaging: false
@@ -131,11 +131,20 @@ Phase 1 (nav bar, Today, You page, font, item page marks, fill card cue) → Pha
 
 ### Task 13: Every fill card names what it practices
 - Files: `lib/components/pages/quiet_room_mastery/probe_widgets.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, new `test/fill_card_cue_test.dart`
-- Plan slice: a fill card can have more than one correct answer. For example, きょうは しごとが やすみ＿＿。 takes ます as well as the target なんです (operator report, 2026-12-06). So every fill card shows its target up front, free: the grammar point's plain title from the catalog (for example "〜んです: giving a reason") under "Fill in the missing part". The cue never shows the answer, and it reveals less than "Show grammar hint", which stays the paid hint (a right answer after it earns no tick). "Show English" keeps its current rule. A card whose item has no grammar point shows no cue line.
+- Plan slice: a fill card can have more than one correct answer. For example, きょうは しごとが やすみ＿＿。 takes ます as well as the target なんです (operator report, 2026-12-06). So every fill card shows its target up front, free: the grammar point's plain title from the catalog (for example "〜んです: giving a reason") under "Fill in the missing part". The cue never shows the answer, and it reveals less than "Show grammar hint", which stays the paid hint (a right answer after it earns no tick). "Show English" keeps its current rule. A card whose item has no grammar point shows no cue line. Also drop the "Next review in N days." line from the session result card (#324).
 - Done when: `/c/src/flutter/bin/flutter test test/fill_card_cue_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
+- target repo: superproject
+
+### Task 14: The Daily lesson card counts once
+- Files: `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `test/quiet_room_today_tonight_test.dart`
+- Plan slice: when the lesson holds only one part, the parts line shows it once, for example "4 cards: 2 new items to learn", not "4 cards: 2 new (4 cards)" (#323). With several parts, keep the full form.
+- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_today_tonight_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: [1]
 - target repo: superproject
 
 ## Phase 2 — The goal screens, as drawn
