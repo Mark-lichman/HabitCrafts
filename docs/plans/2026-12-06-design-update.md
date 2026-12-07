@@ -76,10 +76,11 @@ The Learning and Mastery build shipped the rules and the goal screens, but the a
   4. Body text uses Schibsted Grotesk and headings use Fraunces · check: `/c/src/flutter/bin/flutter test test/theme_font_test.dart`.
   5. The goal screens follow the MTQuestTree, MTQuestLog, FFSkillDetail and FFAssess boards · backstop: row 1.
   6. The whole suite stays green · gate: all CI jobs.
+  7. Every fill card shows the plain title of the grammar point it practices, and never the answer · check: `/c/src/flutter/bin/flutter test test/fill_card_cue_test.dart`.
 
 ## Build order (for /war)
 
-Phase 1 (nav bar, Today, You page, font, item page marks) → Phase 2 (goal screens visual pass) → Phase 3 (moments and goal setup).
+Phase 1 (nav bar, Today, You page, font, item page marks, fill card cue) → Phase 2 (goal screens visual pass) → Phase 3 (moments and goal setup).
 
 ## Phase 1 — A way in, and the designed marks
 
@@ -126,6 +127,15 @@ Phase 1 (nav bar, Today, You page, font, item page marks) → Phase 2 (goal scre
 - requiresTest: true
 - requiresPackaging: false
 - deps: [4]
+- target repo: superproject
+
+### Task 13: Every fill card names what it practices
+- Files: `lib/components/pages/quiet_room_mastery/probe_widgets.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, new `test/fill_card_cue_test.dart`
+- Plan slice: a fill card can have more than one correct answer. For example, きょうは しごとが やすみ＿＿。 takes ます as well as the target なんです (operator report, 2026-12-06). So every fill card shows its target up front, free: the grammar point's plain title from the catalog (for example "〜んです: giving a reason") under "Fill in the missing part". The cue never shows the answer, and it reveals less than "Show grammar hint", which stays the paid hint (a right answer after it earns no tick). "Show English" keeps its current rule. A card whose item has no grammar point shows no cue line.
+- Done when: `/c/src/flutter/bin/flutter test test/fill_card_cue_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
 - target repo: superproject
 
 ## Phase 2 — The goal screens, as drawn
