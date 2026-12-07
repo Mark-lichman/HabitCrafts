@@ -1,6 +1,7 @@
 # Design update: one nav bar, reachable goals, and the designed progress marks
 
 **Evidence consumed**, one row per linked artifact:
+- Target design canvas "HabitCrafts Target Design" (claude.ai artifact MHCB8JeKMn992VthtRa2F8): 21 phone screens of the full journey, operator-approved 2026-12-07. This is the visual source of truth for every task; the older canvas below is history · read
 - Design canvas "HabitCrafts Goals and Materials" (claude.ai artifact T1bTxEniMPj7aHEJnhg1Hn), rows 8 and 9 boards (MTQuestTree, MTQuestLog, MTPoints, MTMoments, FFGoalSet, FFAssess, FFItemPath, FFSkillDetail) and the canvas notes · read 2026-12-06
 - `docs/learning-and-mastery-pathways.md` at `a415bcb` · read through the gap map
 - Gap map of every board against `main` at `a415bcb` (Lead research pass, 2026-12-06) · read
@@ -51,6 +52,7 @@ The Learning and Mastery build shipped the rules and the goal screens, but the a
 
 ## Non-goals / deferred
 
+- Goal creation with a proposed starter tree, grammar gates and grammar roots (target canvas row "Making a goal", model in `docs/opm-goals.md`). It needs model changes, so a later plan builds it.
 - Main and side quests (a supports link on the big goal), grammar gates and grammar roots, gate picking in setup.
 - The weekly check-in flow, push reminders, milestone event and person fields.
 - `checkGoal` and `extractMaterial` Cloud Functions, the AddMaterial review screen, coach accept or revert.
@@ -89,7 +91,7 @@ Phase 1 (Tasks 1 to 5, 13 and 14: nav bar, Today, You page, font, item page mark
 
 ### Task 1: Shared nav bar and Today
 - Files: new `lib/quiet_room/quiet_room_nav_bar.dart`, `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart`, `lib/components/pages/quiet_room_library/quiet_room_library_widget.dart`, `lib/quiet_room/goals/all_goals_widget.dart`, `lib/quiet_room/goals/goal_tree_widget.dart`, new `test/quiet_room_nav_test.dart`, `test/quiet_room_today_links_test.dart`, `test/quiet_room_today_tonight_test.dart`
-- Plan slice: move `_bottomNav` out of Today into a shared Quiet Room nav bar with five items: Today, Goals (`/quietRoomGoalTree`, main goal), Library (`/quietRoomLibrary`), Progress (`/quietRoomGoals` with a Study record link to `/quietRoomStudyRecord`), You (the page from Task 2, route name only) (PIN-3). Put it on Today, the goal tree, the quest log and the Library. Tabs switch with `goNamed`, not `pushNamed`, so the back stack does not grow. On Today, retire the habit card, "Add a habit" and the 14-day dots (PIN-2), and show the main quest card in their place: the main goal's name, "N of M skills done", and a tap that opens the tree. Keep the Daily lesson card and the quiet links. Update the Today tests that assert the habit card.
+- Plan slice: match the Today and nav bar screens of the target design canvas. Move `_bottomNav` out of Today into a shared Quiet Room nav bar with five items: Today, Goals (`/quietRoomGoalTree`, main goal), Library (`/quietRoomLibrary`), Progress (`/quietRoomGoals` with a Study record link to `/quietRoomStudyRecord`), You (the page from Task 2, route name only) (PIN-3). Put it on Today, the goal tree, the quest log and the Library. Tabs switch with `goNamed`, not `pushNamed`, so the back stack does not grow. On Today, retire the habit card, "Add a habit" and the 14-day dots (PIN-2), and show the main quest card in their place: the main goal's name, "N of M skills done", and a tap that opens the tree. Keep the Daily lesson card and the quiet links. Update the Today tests that assert the habit card.
 - Done when: `/c/src/flutter/bin/flutter test test/quiet_room_nav_test.dart test/quiet_room_today_links_test.dart test/quiet_room_today_tonight_test.dart`
 - requiresTest: true
 - requiresPackaging: false
