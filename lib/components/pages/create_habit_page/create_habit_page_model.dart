@@ -32,8 +32,6 @@ class CreateHabitPageModel extends FlutterFlowModel<CreateHabitPageWidget> {
   late NewHabitComponentModel exisitingPromptComponentModel;
   // Model for exisitingCelebrationComponent.
   late NewHabitComponentModel exisitingCelebrationComponentModel;
-  // Model for existingGoalComponent.
-  late NewHabitComponentModel existingGoalComponentModel;
   // Model for existingWhyComponent.
   late NewHabitComponentModel existingWhyComponentModel;
   // Model for newBehaviorComponent.
@@ -42,22 +40,12 @@ class CreateHabitPageModel extends FlutterFlowModel<CreateHabitPageWidget> {
   late NewHabitComponentModel newPromptComponentModel;
   // Model for newCelebrationComponent.
   late NewHabitComponentModel newCelebrationComponentModel;
-  // Model for newGoalComponent.
-  late NewHabitComponentModel newGoalComponentModel;
   // Model for newWhyComponent.
   late NewHabitComponentModel newWhyComponentModel;
   // Stores action output result for [Firestore Query - Query a collection] action in Button widget.
   List<HabitsRecord>? existinghabits;
-  // Stores action output result for [Firestore Query - Query a collection] action in Button widget.
-  GoalsRecord? newGoal;
-  // Stores action output result for [Backend Call - Create Document] action in Button widget.
-  GoalsRecord? createdGoal;
-  // Stores action output result for [Firestore Query - Query a collection] action in Button widget.
-  GoalsRecord? goalCopy;
   // Stores action output result for [Backend Call - Create Document] action in Button widget.
   HabitsRecord? newHabit;
-  // Stores action output result for [Backend Call - Create Document] action in Button widget.
-  HabitsRecord? newHabitNoGoal;
 
   @override
   void initState(BuildContext context) {
@@ -68,8 +56,6 @@ class CreateHabitPageModel extends FlutterFlowModel<CreateHabitPageWidget> {
         createModel(context, () => NewHabitComponentModel());
     exisitingCelebrationComponentModel =
         createModel(context, () => NewHabitComponentModel());
-    existingGoalComponentModel =
-        createModel(context, () => NewHabitComponentModel());
     existingWhyComponentModel =
         createModel(context, () => NewHabitComponentModel());
     newBehaviorComponentModel =
@@ -77,8 +63,6 @@ class CreateHabitPageModel extends FlutterFlowModel<CreateHabitPageWidget> {
     newPromptComponentModel =
         createModel(context, () => NewHabitComponentModel());
     newCelebrationComponentModel =
-        createModel(context, () => NewHabitComponentModel());
-    newGoalComponentModel =
         createModel(context, () => NewHabitComponentModel());
     newWhyComponentModel = createModel(context, () => NewHabitComponentModel());
   }
@@ -89,91 +73,28 @@ class CreateHabitPageModel extends FlutterFlowModel<CreateHabitPageWidget> {
     exisitingBehaviorComponentModel.dispose();
     exisitingPromptComponentModel.dispose();
     exisitingCelebrationComponentModel.dispose();
-    existingGoalComponentModel.dispose();
     existingWhyComponentModel.dispose();
     newBehaviorComponentModel.dispose();
     newPromptComponentModel.dispose();
     newCelebrationComponentModel.dispose();
-    newGoalComponentModel.dispose();
     newWhyComponentModel.dispose();
   }
 
   /// Action blocks.
   Future updateHabit(BuildContext context) async {
-    GoalsRecord? existingGoal;
-    GoalsRecord? createdGoal;
+    logFirebaseEvent('updateHabit_backend_call');
 
-    logFirebaseEvent('updateHabit_firestore_query');
-    existingGoal = await queryGoalsRecordOnce(
-      queryBuilder: (goalsRecord) => goalsRecord
-          .where(
-            'name',
-            isEqualTo: existingGoalComponentModel.inputFieldTextController.text,
-          )
-          .where(
-            'user',
-            isEqualTo: currentUserReference,
-          ),
-      singleRecord: true,
-    ).then((s) => s.firstOrNull);
-    if (existingGoal != null) {
-      logFirebaseEvent('updateHabit_backend_call');
-
-      await widget!.existingHabit!.reference.update(createHabitsRecordData(
-        behavior: exisitingBehaviorComponentModel.inputFieldTextController.text,
-        celebration:
-            exisitingCelebrationComponentModel.inputFieldTextController.text,
-        goal: existingGoal?.reference,
-        prompt: exisitingPromptComponentModel.inputFieldTextController.text,
-        promptRemind: exisitingPromptComponentModel.switchValue,
-        why: existingWhyComponentModel.inputFieldTextController.text,
-        reminder: exisitingPromptComponentModel.switchValue!
-            ? FFAppState().tempReminderRef
-            : null,
-      ));
-    } else {
-      if (existingGoalComponentModel.inputFieldTextController.text == '') {
-        logFirebaseEvent('updateHabit_backend_call');
-
-        await widget!.existingHabit!.reference.update(createHabitsRecordData(
-          behavior:
-              exisitingBehaviorComponentModel.inputFieldTextController.text,
-          celebration:
-              exisitingCelebrationComponentModel.inputFieldTextController.text,
-          prompt: exisitingPromptComponentModel.inputFieldTextController.text,
-          promptRemind: exisitingPromptComponentModel.switchValue,
-          why: existingWhyComponentModel.inputFieldTextController.text,
-        ));
-      } else {
-        logFirebaseEvent('updateHabit_backend_call');
-
-        var goalsRecordReference = GoalsRecord.collection.doc();
-        await goalsRecordReference.set(createGoalsRecordData(
-          isPublic: false,
-          name: existingGoalComponentModel.inputFieldTextController.text,
-          user: currentUserReference,
-        ));
-        createdGoal = GoalsRecord.getDocumentFromData(
-            createGoalsRecordData(
-              isPublic: false,
-              name: existingGoalComponentModel.inputFieldTextController.text,
-              user: currentUserReference,
-            ),
-            goalsRecordReference);
-        logFirebaseEvent('updateHabit_backend_call');
-
-        await widget!.existingHabit!.reference.update(createHabitsRecordData(
-          behavior:
-              exisitingBehaviorComponentModel.inputFieldTextController.text,
-          celebration:
-              exisitingCelebrationComponentModel.inputFieldTextController.text,
-          goal: createdGoal?.reference,
-          prompt: exisitingPromptComponentModel.inputFieldTextController.text,
-          promptRemind: exisitingPromptComponentModel.switchValue,
-          why: existingWhyComponentModel.inputFieldTextController.text,
-        ));
-      }
-    }
+    await widget!.existingHabit!.reference.update(createHabitsRecordData(
+      behavior: exisitingBehaviorComponentModel.inputFieldTextController.text,
+      celebration:
+          exisitingCelebrationComponentModel.inputFieldTextController.text,
+      prompt: exisitingPromptComponentModel.inputFieldTextController.text,
+      promptRemind: exisitingPromptComponentModel.switchValue,
+      why: existingWhyComponentModel.inputFieldTextController.text,
+      reminder: exisitingPromptComponentModel.switchValue!
+          ? FFAppState().tempReminderRef
+          : null,
+    ));
 
     logFirebaseEvent('updateHabit_action_block');
     await action_blocks.clearTempValues(context);

@@ -1,6 +1,7 @@
-// Relaunch (Task 15, D9, PIN-9). Every case launches on a memory store and the shipped catalog
-// at an injected instant, and states one launch case: first launch, first launch then the
-// seed then today's plan, resume and done on the same day, the next day, one missed day, two
+// Relaunch (Task 15, D9, PIN-9; plan 2026-11-30, Task 6). Every case launches on a memory store
+// and the test course at an injected instant, and states one launch case: first launch,
+// first launch then the seed then today's daily lesson, the goals the lesson reads and a goal
+// source that fails, resume and done on the same day, the next day, one missed day, two
 // or more missed days as Welcome back with the return plan and no item reset, Welcome back
 // again until the first answer, an unanswered return or plan that is no session day (ASK-5),
 // a stored plan this build cannot read (unfinished, and finished so it stays done), and the
@@ -20,14 +21,18 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 
 import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 const int day0 = 300;
@@ -88,22 +93,77 @@ void main() {
   });
 
   test(
-      'first launch seeds, then plans: the launch after the seed is today with the '
-      'seeded items due', () async {
+      'first launch seeds, then plans: the launch after the seed is today with a '
+      'daily lesson from the studied lessons', () async {
     final store = JpStoreMemory();
     await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
     final launch = await onLaunch(at(day0), store, catalog);
     expect(launch.decision, LaunchDecision.today);
     expect(launch.daysMissed, 0);
     expect(launch.plan!.day, day0);
-    expect(launch.plan!.section(PlanSection.due), isNotEmpty);
-    expect(
-        launch.plan!.section(PlanSection.due).every((e) => e.seeded), isTrue);
+    expect(launch.plan!.section(PlanSection.practice), isNotEmpty);
+    // No goal yet (D14): the lesson draws from the studied lessons only.
+    final met = metItems(catalog.items, await studiedLessons(store));
+    expect(launch.plan!.entries.every((e) => met.contains(e.itemId)), isTrue);
     final stored = await store.day(day0);
     expect(stored, isNotNull);
     expect(DayPlan.decode(stored!.plan).toJson(), launch.plan!.toJson());
     expect(stored.position, 0);
     expect(stored.completed, isFalse);
+  });
+
+  test('the lesson reads the goals of the launch settings (D14)', () async {
+    final store = JpStoreMemory();
+    await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
+    final met = metItems(catalog.items, await studiedLessons(store));
+    final offSheets = [
+      for (final w in catalog.ofKind(ItemKind.word))
+        if (!met.contains(w.id) && w.scoredProbes.isNotEmpty) w.id
+    ].take(3).toList();
+    final source = _FixedGoals(GoalSnapshot(bigGoals: [
+      const BigGoal(
+        id: 'b',
+        why: 'To talk.',
+        endState: 'A chat.',
+        startDay: day0,
+        dueDay: day0 + 100,
+        checkInWeekday: DateTime.sunday,
+        ifThen: IfThen(cue: 'I am tired', action: 'do the lesson'),
+      ),
+    ], smallGoals: [
+      SmallGoal(
+        id: 's',
+        bigGoalId: 'b',
+        canDo: 'I can say three words.',
+        itemIds: offSheets,
+        startDay: day0,
+        endDay: day0 + 30,
+        milestoneDay: day0 + 28,
+        keyPhrase: 'こんにちは',
+        successQuestions: const ['One?', 'Two?', 'Three?'],
+      ),
+    ]));
+    final launch =
+        await onLaunch(at(day0), store, catalog, LaunchSettings(goals: source));
+    final fresh = launch.plan!.section(PlanSection.newItems);
+    expect([for (final e in fresh) e.itemId], offSheets.take(2));
+    expect(fresh.every((e) => e.teach), isTrue);
+  });
+
+  test('a goal source that fails is reported, and the lesson still builds',
+      () async {
+    final store = JpStoreMemory();
+    await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
+    final capture = ReportCapture();
+    final launch = await onLaunch(
+        at(day0), store, catalog, const LaunchSettings(goals: _FailingGoals()));
+    final reports = capture.stop();
+    expect(launch.decision, LaunchDecision.today);
+    expect(launch.plan!.entries, isNotEmpty);
+    expect(reports, hasLength(1));
+    expect(reports.single.library, kReportCaughtLibrary);
+    expect(reports.single.context.toString(),
+        contains('while loading the goals for the daily lesson'));
   });
 
   test(
@@ -128,15 +188,20 @@ void main() {
     expect(later.record!.completed, isTrue);
   });
 
-  test("the next day: today's plan, no day missed, yesterday's wrong in Repair",
-      () async {
+  test(
+      "the next day: today's lesson, no day missed, yesterday's wrong back in "
+      'Practice', () async {
     final store = await launchedStore();
+    final first = DayPlan.decode((await store.day(day0))!.plan);
+    final wrongId = first.entries[6].itemId;
     final launch = await onLaunch(at(day0 + 1), store, catalog);
     expect(launch.decision, LaunchDecision.today);
     expect(launch.daysMissed, 0);
     expect(launch.plan!.day, day0 + 1);
     expect(launch.plan!.returnMode, isFalse);
-    expect(launch.plan!.section(PlanSection.repair), hasLength(1));
+    expect(
+        [for (final e in launch.plan!.section(PlanSection.practice)) e.itemId],
+        contains(wrongId));
     expect(await store.lastDay(), day0 + 1);
   });
 
@@ -299,4 +364,20 @@ void main() {
     await onLaunch(at(day0 + 60), store, catalog);
     expect(await store.mastery(item.id), mastered);
   });
+}
+
+class _FixedGoals extends GoalSource {
+  const _FixedGoals(this.snapshot);
+
+  final GoalSnapshot snapshot;
+
+  @override
+  Future<GoalSnapshot> load() async => snapshot;
+}
+
+class _FailingGoals extends GoalSource {
+  const _FailingGoals();
+
+  @override
+  Future<GoalSnapshot> load() async => throw StateError('no goals today');
 }

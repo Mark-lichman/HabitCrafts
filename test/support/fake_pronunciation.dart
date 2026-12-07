@@ -55,6 +55,24 @@ class FakePronunciation extends PronunciationService {
   /// Ends the check the way a seam that throws does (the real check never throws).
   void fail(Object error) => checks.last.completeError(error);
 
+  /// The recording the next card reads as [lastRecording]; null is a check that kept none.
+  Uint8List? recording;
+  int plays = 0;
+
+  @override
+  Uint8List? get lastRecording => recording;
+
+  /// Drops [recording], as the real service drops its WAV.
+  @override
+  void forgetRecording() => recording = null;
+
+  @override
+  Future<bool> playRecording() async {
+    if (recording == null) return false;
+    plays++;
+    return true;
+  }
+
   int disposes = 0;
 
   @override

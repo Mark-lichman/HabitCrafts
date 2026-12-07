@@ -1,0 +1,286 @@
+{
+ "course": "Made-up test course",
+ "note": "A course written for the tests. It is not course material (plan 2026-11-30, D4): every word list below is made up, from common words. One word (w.ochiru) has no picture, so it keeps its own id, and はし is two words in two lessons.",
+ "lessonCount": 22,
+ "itemCount": 145,
+ "missingLessons": [1, 14, 15, 16, 18, 19, 20, 21, 23, 24, 31],
+ "lessons": [
+  {
+   "lesson": 2,
+   "source": "made-up",
+   "items": [
+    {"id": "L02_00", "kana": "ねこ", "gloss": "cat", "image": "img/L02_00.webp", "kanji": ["猫"]},
+    {"id": "L02_01", "kana": "いぬ", "gloss": "dog", "image": "img/L02_01.webp", "kanji": ["犬"]},
+    {"id": "L02_02", "kana": "いたいです", "gloss": "it hurts", "image": "img/L02_02.webp", "speech": ["頭{あたま}が 痛{いた}いです", "痛{いた}いです"], "context": "あたまが"},
+    {"id": "L02_03", "kana": "ほん", "gloss": "book", "image": "img/L02_03.webp", "kanji": ["本"]},
+    {"id": "L02_04", "kana": "かさ", "gloss": "umbrella", "image": "img/L02_04.webp", "kanji": ["傘"]},
+    {"id": "L02_05", "kana": "いす", "gloss": "chair", "image": "img/L02_05.webp"}
+   ]
+  },
+  {
+   "lesson": 3,
+   "source": "made-up",
+   "items": [
+    {"id": "L03_00", "kana": "のむ", "gloss": "to drink", "image": "img/L03_00.webp", "kanji": ["飲む"], "verbGroup": 1, "dictionary": "のむ", "teForm": "のんで"},
+    {"id": "L03_01", "kana": "あける", "gloss": "to open", "image": "img/L03_01.webp", "kanji": ["開ける"], "verbGroup": 2, "intransitive": "あく", "dictionary": "あける", "teForm": "あけて"},
+    {"id": "L03_02", "kana": "かえる", "gloss": "to go home", "image": "img/L03_02.webp", "verbGroup": 1, "groupUncertain": true, "dictionary": "かえる", "teForm": "かえって"},
+    {"id": "L03_03", "kana": "みず", "gloss": "water", "image": "img/L03_03.webp", "kanji": ["水"]},
+    {"id": "L03_04", "kana": "くつ", "gloss": "shoes", "image": "img/L03_04.webp", "kanji": ["靴"]},
+    {"id": "L03_05", "kana": "かぎ", "gloss": "key", "image": "img/L03_05.webp"}
+   ]
+  },
+  {
+   "lesson": 4,
+   "source": "made-up",
+   "items": [
+    {"id": "L04_00", "kana": "おきます", "gloss": "get up", "image": "img/L04_00.webp", "kanji": ["起きます"]},
+    {"id": "L04_01", "kana": "ねます", "gloss": "sleep", "image": "img/L04_01.webp", "kanji": ["寝ます"]},
+    {"id": "L04_02", "kana": "はたらきます", "gloss": "work", "image": "img/L04_02.webp", "kanji": ["働きます"]},
+    {"id": "L04_03", "kana": "やすみます", "gloss": "rest", "image": "img/L04_03.webp", "kanji": ["休みます"]},
+    {"id": "L04_04", "kana": "べんきょうします", "gloss": "study", "image": "img/L04_04.webp", "speech": ["勉強{べんきょう}します"]},
+    {"id": "L04_05", "kana": "けさ", "gloss": "this morning", "image": "img/L04_05.webp"}
+   ]
+  },
+  {
+   "lesson": 5,
+   "source": "made-up",
+   "items": [
+    {"id": "L05_00", "kana": "いきます", "gloss": "go", "image": "img/L05_00.webp", "kanji": ["行きます"]},
+    {"id": "L05_01", "kana": "きます", "gloss": "come", "image": "img/L05_01.webp", "kanji": ["来ます"]},
+    {"id": "L05_02", "kana": "がっこう", "gloss": "school", "image": "img/L05_02.webp", "kanji": ["学校"]},
+    {"id": "L05_03", "kana": "えき", "gloss": "station", "image": "img/L05_03.webp", "kanji": ["駅"]},
+    {"id": "L05_04", "kana": "ひこうき", "gloss": "airplane", "image": "img/L05_04.webp"},
+    {"id": "L05_05", "kana": "ともだち", "gloss": "friend", "image": "img/L05_05.webp", "kanji": ["友達"]}
+   ]
+  },
+  {
+   "lesson": 6,
+   "source": "made-up",
+   "items": [
+    {"id": "L06_00", "kana": "たべます", "gloss": "eat", "image": "img/L06_00.webp", "kanji": ["食べます"]},
+    {"id": "L06_01", "kana": "みます", "gloss": "see, watch", "image": "img/L06_01.webp", "kanji": ["見ます"]},
+    {"id": "L06_02", "kana": "すいます", "context": "たばこを", "gloss": "smoke (a cigarette)", "image": "img/L06_02.webp"},
+    {"id": "L06_03", "kana": "とります", "context": "しゃしんを", "gloss": "take (a photo)", "image": "img/L06_03.webp"},
+    {"id": "L06_04", "kana": "パン", "gloss": "bread", "image": "img/L06_04.webp"},
+    {"id": "L06_05", "kana": "たまご", "gloss": "egg", "image": "img/L06_05.webp", "kanji": ["卵"]},
+    {"id": "L06_06", "kana": "よみます", "gloss": "read", "image": "img/L06_06.webp", "kanji": ["読みます"]},
+    {"id": "L06_07", "kana": "かきます", "gloss": "write", "image": "img/L06_07.webp", "kanji": ["書きます"]},
+    {"id": "L06_08", "kana": "ききます", "gloss": "listen", "image": "img/L06_08.webp", "kanji": ["聞きます"]},
+    {"id": "L06_09", "kana": "かいます", "gloss": "buy", "image": "img/L06_09.webp", "kanji": ["買います"]},
+    {"id": "L06_10", "kana": "ジュース", "gloss": "juice", "image": "img/L06_10.webp"},
+    {"id": "L06_11", "kana": "ぎゅうにゅう", "gloss": "milk", "image": "img/L06_11.webp", "kanji": ["牛乳"]},
+    {"id": "L06_12", "kana": "さかな", "gloss": "fish", "image": "img/L06_12.webp", "kanji": ["魚"]},
+    {"id": "L06_13", "kana": "にく", "gloss": "meat", "image": "img/L06_13.webp", "kanji": ["肉"]}
+   ]
+  },
+  {
+   "lesson": 7,
+   "source": "made-up",
+   "items": [
+    {"id": "L07_00", "kana": "きります", "gloss": "cut", "image": "img/L07_00.webp", "kanji": ["切ります"]},
+    {"id": "L07_01", "kana": "おくります", "gloss": "send", "image": "img/L07_01.webp", "kanji": ["送ります"]},
+    {"id": "L07_02", "kana": "もらいます", "gloss": "receive", "image": "img/L07_02.webp"},
+    {"id": "L07_03", "kana": "かけます", "context": "でんわを", "gloss": "make (a phone call)", "image": "img/L07_03.webp", "speech": ["電話{でんわ}を かけます"]},
+    {"id": "L07_04", "kana": "はさみ", "gloss": "scissors", "image": "img/L07_04.webp"},
+    {"id": "L07_05", "kana": "てがみ", "gloss": "letter", "image": "img/L07_05.webp", "kanji": ["手紙"]}
+   ]
+  },
+  {
+   "lesson": 8,
+   "source": "made-up",
+   "items": [
+    {"id": "L08_00", "kana": "きれい", "gloss": "pretty, clean", "image": "img/L08_00.webp"},
+    {"id": "L08_01", "kana": "しずか", "gloss": "quiet", "image": "img/L08_01.webp", "kanji": ["静か"]},
+    {"id": "L08_02", "kana": "たかい", "gloss": "expensive, tall", "image": "img/L08_02.webp", "kanji": ["高い"]},
+    {"id": "L08_03", "kana": "やすい", "gloss": "cheap", "image": "img/L08_03.webp", "kanji": ["安い"]},
+    {"id": "L08_04", "kana": "あたらしい", "gloss": "new", "image": "img/L08_04.webp", "kanji": ["新しい"]},
+    {"id": "L08_05", "kana": "ふるい", "gloss": "old (thing)", "image": "img/L08_05.webp", "kanji": ["古い"]}
+   ]
+  },
+  {
+   "lesson": 9,
+   "source": "made-up",
+   "items": [
+    {"id": "L09_00", "kana": "わかります", "gloss": "understand", "image": "img/L09_00.webp", "kanji": ["分かります"]},
+    {"id": "L09_01", "kana": "あります", "gloss": "have", "image": "img/L09_01.webp"},
+    {"id": "L09_02", "kana": "すき", "gloss": "like", "image": "img/L09_02.webp", "kanji": ["好き"]},
+    {"id": "L09_03", "kana": "じょうず", "gloss": "good at", "image": "img/L09_03.webp", "kanji": ["上手"]},
+    {"id": "L09_04", "kana": "りょうり", "gloss": "cooking", "image": "img/L09_04.webp", "kanji": ["料理"]},
+    {"id": "L09_05", "kana": "おんがく", "gloss": "music", "image": "img/L09_05.webp", "kanji": ["音楽"]},
+    {"id": "L09_06", "kana": "ほんや", "gloss": "bookshop", "image": "img/L09_06.webp", "kanji": ["本屋"]}
+   ]
+  },
+  {
+   "lesson": 10,
+   "source": "made-up",
+   "items": [
+    {"id": "L10_00", "kana": "います", "gloss": "be (a living thing)", "image": "img/L10_00.webp"},
+    {"id": "L10_01", "kana": "うえ", "gloss": "on, above", "image": "img/L10_01.webp", "kanji": ["上"]},
+    {"id": "L10_02", "kana": "した", "gloss": "under, below", "image": "img/L10_02.webp", "kanji": ["下"]},
+    {"id": "L10_03", "kana": "まえ", "gloss": "front", "image": "img/L10_03.webp", "kanji": ["前"]},
+    {"id": "L10_04", "kana": "うしろ", "gloss": "back, behind", "image": "img/L10_04.webp"},
+    {"id": "L10_05", "kana": "はこ", "gloss": "box", "image": "img/L10_05.webp", "kanji": ["箱"]}
+   ]
+  },
+  {
+   "lesson": 11,
+   "source": "made-up",
+   "items": [
+    {"id": "L11_00", "kana": "りんご", "gloss": "apple", "image": "img/L11_00.webp"},
+    {"id": "L11_01", "kana": "みかん", "gloss": "mandarin orange", "image": "img/L11_01.webp"},
+    {"id": "L11_02", "kana": "きって", "gloss": "postage stamp", "image": "img/L11_02.webp", "kanji": ["切手"]},
+    {"id": "L11_03", "kana": "ふうとう", "gloss": "envelope", "image": "img/L11_03.webp"},
+    {"id": "L11_04", "kana": "あに", "gloss": "my older brother", "image": "img/L11_04.webp", "kanji": ["兄"]},
+    {"id": "L11_05", "kana": "あね", "gloss": "my older sister", "image": "img/L11_05.webp", "kanji": ["姉"]}
+   ]
+  },
+  {
+   "lesson": 12,
+   "source": "made-up",
+   "items": [
+    {"id": "L12_00", "kana": "あつい", "gloss": "hot", "image": "img/L12_00.webp", "kanji": ["暑い"]},
+    {"id": "L12_01", "kana": "さむい", "gloss": "cold (weather)", "image": "img/L12_01.webp", "kanji": ["寒い"]},
+    {"id": "L12_02", "kana": "あまい", "gloss": "sweet", "image": "img/L12_02.webp", "kanji": ["甘い"]},
+    {"id": "L12_03", "kana": "からい", "gloss": "spicy", "image": "img/L12_03.webp", "kanji": ["辛い"]},
+    {"id": "L12_04", "kana": "はやい", "gloss": "fast, early", "image": "img/L12_04.webp", "kanji": ["速い"]},
+    {"id": "L12_05", "kana": "おそい", "gloss": "slow, late", "image": "img/L12_05.webp", "kanji": ["遅い"]}
+   ]
+  },
+  {
+   "lesson": 13,
+   "source": "made-up",
+   "items": [
+    {"id": "L13_00", "kana": "あそびます", "gloss": "play", "image": "img/L13_00.webp", "kanji": ["遊びます"]},
+    {"id": "L13_01", "kana": "およぎます", "gloss": "swim", "image": "img/L13_01.webp", "kanji": ["泳ぎます"]},
+    {"id": "L13_02", "kana": "むかえます", "gloss": "meet, pick up", "image": "img/L13_02.webp", "kanji": ["迎えます"]},
+    {"id": "L13_03", "kana": "つかれます", "gloss": "get tired", "image": "img/L13_03.webp", "kanji": ["疲れます"]},
+    {"id": "L13_04", "kana": "プール", "gloss": "swimming pool", "image": "img/L13_04.webp"},
+    {"id": "L13_05", "kana": "かわ", "gloss": "river", "image": "img/L13_05.webp", "kanji": ["川"]}
+   ]
+  },
+  {
+   "lesson": 17,
+   "source": "made-up",
+   "items": [
+    {"id": "L17_00", "kana": "のど", "gloss": "throat", "image": "img/L17_00.webp"},
+    {"id": "L17_01", "kana": "せき", "gloss": "cough", "image": "img/L17_01.webp"},
+    {"id": "L17_02", "kana": "かぜ", "gloss": "a cold", "image": "img/L17_02.webp"},
+    {"id": "L17_03", "kana": "くすり", "gloss": "medicine", "image": "img/L17_03.webp", "kanji": ["薬"]},
+    {"id": "L17_04", "kana": "ねつ", "gloss": "fever", "image": "img/L17_04.webp", "kanji": ["熱"]},
+    {"id": "L17_05", "kana": "おなか", "gloss": "stomach", "image": "img/L17_05.webp"}
+   ]
+  },
+  {
+   "lesson": 22,
+   "source": "made-up",
+   "items": [
+    {"id": "L22_00", "kana": "うわぎ", "gloss": "jacket", "image": "img/L22_00.webp", "kanji": ["上着"]},
+    {"id": "L22_01", "kana": "ぼうし", "gloss": "hat, cap", "image": "img/L22_01.webp", "kanji": ["帽子"]},
+    {"id": "L22_02", "kana": "めがね", "gloss": "glasses", "image": "img/L22_02.webp"},
+    {"id": "L22_03", "kana": "ネクタイ", "gloss": "necktie", "image": "img/L22_03.webp"},
+    {"id": "L22_04", "kana": "スーツ", "gloss": "suit", "image": "img/L22_04.webp"},
+    {"id": "L22_05", "kana": "くつした", "gloss": "socks", "image": "img/L22_05.webp", "kanji": ["靴下"]}
+   ]
+  },
+  {
+   "lesson": 25,
+   "source": "made-up",
+   "items": [
+    {"id": "L25_00", "kana": "いなか", "gloss": "countryside", "image": "img/L25_00.webp", "kanji": ["田舎"]},
+    {"id": "L25_01", "kana": "やま", "gloss": "mountain", "image": "img/L25_01.webp", "kanji": ["山"]},
+    {"id": "L25_02", "kana": "うみ", "gloss": "sea", "image": "img/L25_02.webp", "kanji": ["海"]},
+    {"id": "L25_03", "kana": "そら", "gloss": "sky", "image": "img/L25_03.webp", "kanji": ["空"]},
+    {"id": "L25_04", "kana": "ほし", "gloss": "star", "image": "img/L25_04.webp", "kanji": ["星"]},
+    {"id": "L25_05", "kana": "つき", "gloss": "moon", "image": "img/L25_05.webp", "kanji": ["月"]}
+   ]
+  },
+  {
+   "lesson": 26,
+   "source": "made-up",
+   "items": [
+    {"id": "L26_00", "kana": "いれます", "gloss": "put in", "image": "img/L26_00.webp", "kanji": ["入れます"], "verbGroup": 2, "dictionary": "いれる", "teForm": "いれて", "groupUncertain": false},
+    {"id": "L26_01", "kana": "だします", "gloss": "take out", "image": "img/L26_01.webp", "kanji": ["出します"], "verbGroup": 1, "dictionary": "だす", "teForm": "だして", "groupUncertain": false},
+    {"id": "L26_02", "kana": "ごみ", "gloss": "garbage", "image": "img/L26_02.webp"},
+    {"id": "L26_03", "kana": "れんらく", "gloss": "contact, message", "image": "img/L26_03.webp", "kanji": ["連絡"]},
+    {"id": "L26_04", "kana": "ばしょ", "gloss": "place", "image": "img/L26_04.webp", "kanji": ["場所"]},
+    {"id": "L26_05", "kana": "ボランティア", "gloss": "volunteer", "image": "img/L26_05.webp"}
+   ]
+  },
+  {
+   "lesson": 27,
+   "source": "made-up",
+   "items": [
+    {"id": "L27_00", "kana": "はしります", "gloss": "run", "image": "img/L27_00.webp", "kanji": ["走ります"], "verbGroup": 1, "dictionary": "はしる", "teForm": "はしって", "groupUncertain": false},
+    {"id": "L27_01", "kana": "みえます", "gloss": "can be seen", "image": "img/L27_01.webp", "kanji": ["見えます"], "verbGroup": 2, "dictionary": "みえる", "teForm": "みえて", "groupUncertain": false},
+    {"id": "L27_02", "kana": "きこえます", "gloss": "can be heard", "image": "img/L27_02.webp", "kanji": ["聞こえます"], "verbGroup": 2, "dictionary": "きこえる", "teForm": "きこえて", "groupUncertain": false},
+    {"id": "L27_03", "kana": "にわ", "gloss": "garden", "image": "img/L27_03.webp", "kanji": ["庭"]},
+    {"id": "L27_04", "kana": "しま", "gloss": "island", "image": "img/L27_04.webp", "kanji": ["島"]},
+    {"id": "L27_05", "kana": "みなと", "gloss": "port", "image": "img/L27_05.webp", "kanji": ["港"]},
+    {"id": "L27_06", "kana": "てちょう", "gloss": "pocket notebook", "image": "img/L27_06.webp", "kanji": ["手帳"]}
+   ]
+  },
+  {
+   "lesson": 28,
+   "source": "made-up",
+   "items": [
+    {"id": "L28_00", "kana": "うれます", "gloss": "sell well", "image": "img/L28_00.webp", "kanji": ["売れます"], "verbGroup": 2, "dictionary": "うれる", "teForm": "うれて", "groupUncertain": false},
+    {"id": "L28_01", "kana": "おどります", "gloss": "dance", "image": "img/L28_01.webp", "kanji": ["踊ります"], "verbGroup": 1, "dictionary": "おどる", "teForm": "おどって", "groupUncertain": false},
+    {"id": "L28_02", "kana": "かみます", "gloss": "chew", "image": "img/L28_02.webp", "verbGroup": 1, "dictionary": "かむ", "teForm": "かんで", "groupUncertain": false},
+    {"id": "L28_03", "kana": "ねっしん", "gloss": "keen", "image": "img/L28_03.webp", "kanji": ["熱心"]},
+    {"id": "L28_04", "kana": "やさしい", "gloss": "kind, gentle", "image": "img/L28_04.webp", "kanji": ["優しい"]},
+    {"id": "L28_05", "kana": "ばんぐみ", "gloss": "programme", "image": "img/L28_05.webp", "kanji": ["番組"]}
+   ]
+  },
+  {
+   "lesson": 29,
+   "source": "made-up",
+   "items": [
+    {"id": "L29_00", "kana": "あきます", "gloss": "open (by itself)", "image": "img/L29_00.webp", "kanji": ["開きます"], "verbGroup": 1, "dictionary": "あく", "teForm": "あいて", "groupUncertain": false},
+    {"id": "L29_01", "kana": "しまります", "gloss": "close (by itself)", "image": "img/L29_01.webp", "kanji": ["閉まります"], "verbGroup": 1, "dictionary": "しまる", "teForm": "しまって", "groupUncertain": false},
+    {"id": "L29_02", "kana": "つきます", "gloss": "come on (a light)", "image": "img/L29_02.webp", "verbGroup": 1, "dictionary": "つく", "teForm": "ついて", "groupUncertain": false},
+    {"id": "L29_03", "kana": "われます", "gloss": "break (by itself)", "image": "img/L29_03.webp", "kanji": ["割れます"], "verbGroup": 2, "dictionary": "われる", "teForm": "われて", "groupUncertain": false},
+    {"id": "L29_04", "kana": "おれます", "gloss": "snap (by itself)", "image": "img/L29_04.webp", "kanji": ["折れます"], "verbGroup": 2, "dictionary": "おれる", "teForm": "おれて", "groupUncertain": false},
+    {"id": "L29_05", "kana": "まど", "gloss": "window", "image": "img/L29_05.webp", "kanji": ["窓"]}
+   ]
+  },
+  {
+   "lesson": 30,
+   "source": "made-up",
+   "items": [
+    {"id": "L30_00", "kana": "はります", "gloss": "stick, put up", "image": "img/L30_00.webp", "kanji": ["貼ります"], "verbGroup": 1, "dictionary": "はる", "teForm": "はって", "groupUncertain": false},
+    {"id": "L30_01", "kana": "かざります", "gloss": "decorate", "image": "img/L30_01.webp", "kanji": ["飾ります"], "verbGroup": 1, "dictionary": "かざる", "teForm": "かざって", "groupUncertain": false},
+    {"id": "L30_02", "kana": "ならべます", "gloss": "line up", "image": "img/L30_02.webp", "kanji": ["並べます"], "verbGroup": 2, "dictionary": "ならべる", "teForm": "ならべて", "groupUncertain": false, "intransitive": "ならびます"},
+    {"id": "L30_03", "kana": "しまいます", "gloss": "put away", "image": "img/L30_03.webp", "verbGroup": 1, "dictionary": "しまう", "teForm": "しまって", "groupUncertain": false},
+    {"id": "L30_04", "kana": "カレンダー", "gloss": "calendar", "image": "img/L30_04.webp"},
+    {"id": "L30_05", "kana": "ポスター", "gloss": "poster", "image": "img/L30_05.webp"}
+   ]
+  },
+  {
+   "lesson": 32,
+   "source": "made-up",
+   "items": [
+    {"id": "L32_00", "kana": "うんどう", "gloss": "exercise", "image": "img/L32_00.webp", "kanji": ["運動"]},
+    {"id": "L32_01", "kana": "せいこう", "gloss": "success", "image": "img/L32_01.webp", "kanji": ["成功"]},
+    {"id": "L32_02", "kana": "しっぱい", "gloss": "failure", "image": "img/L32_02.webp", "kanji": ["失敗"]},
+    {"id": "L32_03", "kana": "くもり", "gloss": "cloudy", "image": "img/L32_03.webp", "kanji": ["曇り"]},
+    {"id": "L32_04", "kana": "ゆき", "gloss": "snow", "image": "img/L32_04.webp", "kanji": ["雪"]},
+    {"id": "L32_05", "kana": "かみなり", "gloss": "thunder", "image": "img/L32_05.webp", "kanji": ["雷"]},
+    {"id": "L32_06", "kana": "はし", "gloss": "bridge", "image": "img/L32_06.webp", "kanji": ["橋"]}
+   ]
+  },
+  {
+   "lesson": 33,
+   "source": "made-up",
+   "items": [
+    {"id": "L33_00", "kana": "にげます", "gloss": "run away", "image": "img/L33_00.webp", "kanji": ["逃げます"]},
+    {"id": "L33_01", "kana": "さわぎます", "gloss": "make a fuss", "image": "img/L33_01.webp", "kanji": ["騒ぎます"]},
+    {"id": "L33_02", "kana": "あきらめます", "gloss": "give up", "image": "img/L33_02.webp"},
+    {"id": "L33_03", "kana": "なげます", "gloss": "throw", "image": "img/L33_03.webp", "kanji": ["投げます"]},
+    {"id": "L33_04", "kana": "ルール", "gloss": "rule", "image": "img/L33_04.webp"},
+    {"id": "L33_05", "kana": "マナー", "gloss": "manners", "image": "img/L33_05.webp"},
+    {"id": "L33_06", "kana": "はし", "gloss": "chopsticks", "image": "img/L33_06.webp", "kanji": ["箸"]},
+    {"id": "w.ochiru", "kana": "おちる", "gloss": "to fall", "kanji": ["落ちる"], "verbGroup": 2, "dictionary": "おちる", "teForm": "おちて"}
+   ]
+  }
+ ]
+}

@@ -80,6 +80,7 @@ import 'jp_store_sqlite.dart' show sharedJpStore;
 import 'jp_sync.dart';
 import 'scheduler.dart';
 import 'study_export.dart' show decodeStudyExport, encodeStudyExport;
+import 'studied.dart' show kStudiedFlag;
 
 /// The store flag that holds the uid whose record the store syncs. The web wipe clears it.
 const String kSyncOwnerMetaKey = 'sync.owner';
@@ -513,10 +514,22 @@ class JpSyncHost with WidgetsBindingObserver {
   /// events and the derived states go, and the sync cursor with them. The day plans go too
   /// (operator ruling b, Checkpoint 2026-11-21), so the new account receives no old plan. The
   /// replay flag is cleared, so the next sync pulls the whole record and replays only what it
-  /// pulls.
+  /// pulls. The switch time is kept ([kSyncSwitchedAtMetaKey]), so the backfill ignores the
+  /// studied toggles this device makes from then on. The first pull is marked pending
+  /// ([kSyncFirstPullPendingMetaKey]), so the backfill
+  /// (`backfillStudied`, studied.dart) waits until the new account's record has landed. The
+  /// studied flag is cleared after that mark: the import drops the old record's studied
+  /// events, and a new record from an older build (seeds, no studied event) needs the
+  /// backfill on a later launch. The mark comes before the clear because the backfill runs
+  /// outside the host's step queue: a reader that sees the cleared flag must also see the
+  /// pending mark, or it stamps the flag on the emptied record.
   Future<void> _empty(JpStore store) async {
     await store.importLog(const StudyLog(), await _loadLookup(), scheduler);
     await store.clearDays();
+    await store.putMeta(
+        kSyncSwitchedAtMetaKey, store.clock().toUtc().toIso8601String());
+    await store.putMeta(kSyncFirstPullPendingMetaKey, '1');
+    await store.putMeta(kStudiedFlag, '');
     await store.putMeta(kSyncReplayPendingMetaKey, '0');
   }
 

@@ -25,8 +25,9 @@ import 'jp_store_old_rows.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
 
 final t0 = DateTime.utc(2026, 3, 2, 12);
@@ -145,6 +146,12 @@ void main() {
             atUtc: at(6),
             kind: JpEventKind.lastLesson,
             body: {'lessonId': 'L26'}),
+        JpEvent(
+            eventId: newEventId(),
+            deviceId: 'web',
+            atUtc: at(7),
+            kind: JpEventKind.studied,
+            body: {'lessonKind': 'words', 'lesson': 12, 'on': true}),
       ];
       expect(events.map((e) => e.kind).toSet(), JpEventKind.known.toSet());
       for (final e in events) {
@@ -159,8 +166,17 @@ void main() {
         expect(back.sameContent(e), isTrue, reason: '$map');
         expect(back.atUtc, e.atUtc, reason: 'microseconds survive');
       }
-      expect([for (final k in JpEventKind.known) k.wire],
-          ['attempt', 'seed', 'note', 'discuss', 'speak_score', 'last_lesson']);
+      expect([
+        for (final k in JpEventKind.known) k.wire
+      ], [
+        'attempt',
+        'seed',
+        'note',
+        'discuss',
+        'speak_score',
+        'last_lesson',
+        'studied'
+      ]);
       expect(JpEventKind.values.toSet().difference(JpEventKind.known.toSet()),
           {JpEventKind.unknown});
       expect(attemptOfEvent(events[0]), attempt);

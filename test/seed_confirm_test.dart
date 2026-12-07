@@ -4,7 +4,8 @@
 // Beside each section heading (Vocabulary lessons, Grammar lessons) a toggle reads Select all
 // unless every lesson of that section is ticked, then Clear all. Each toggle ticks or unticks
 // only its own section; the ticked count follows; Confirm with no lesson ticked stays allowed
-// and seeds no lesson item (the level-0 items every seed holds still come in, End state 7).
+// and seeds nothing, not even the foundation items (seed.dart). The last test pins the same
+// rule in the first-launch seed section of docs/japanese-lessons.md.
 
 import 'dart:convert';
 import 'dart:io';
@@ -26,8 +27,9 @@ import 'jp_screen_harness.dart' show holdHttpRequests;
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 final wordLessons = catalogLessons(catalog, ItemKind.word);
 final grammarLessons = catalogLessons(catalog, ItemKind.grammar);
@@ -146,9 +148,8 @@ void main() {
     });
   }
 
-  testWidgets(
-      'Confirm with no lesson ticked is allowed and seeds nothing, so study starts from '
-      'the first lesson', (tester) async {
+  testWidgets('Confirm with no lesson ticked is allowed and seeds nothing',
+      (tester) async {
     final p = await pumpConfirm(tester);
     for (final key in ['word', 'grammar']) {
       if (p.toggleLabel(key) == kSeedSelectAll) await p.tapToggle(key);
@@ -166,5 +167,58 @@ void main() {
     expect(p.seeded, 1);
     expect(await p.store.seeds(), isEmpty);
     expect(await p.store.attempts(), isEmpty, reason: 'PIN-7');
+  });
+
+  testWidgets(
+      'the copy says an unticked lesson stays out of the daily lesson until it is ticked '
+      'or a goal uses it', (tester) async {
+    // buildPlan draws New and untouched Practice items from met items only (plan
+    // 2026-11-30, D14), so an unticked lesson's items never arrive on their own.
+    await pumpConfirm(tester);
+    expect(
+        find.text(
+            'Untick a lesson you have not studied. Its items stay out of your '
+            'daily lesson until you tick the lesson or a goal uses them.'),
+        findsOneWidget);
+    final shown = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .join('\n');
+    expect(shown, isNot(contains('arrive later')));
+    expect(shown, isNot(contains('a few new ones a day')));
+    expect(shown, isNot(contains('start from the first lesson')));
+  });
+
+  test(
+      'docs/japanese-lessons.md teaches the same rule in its first-launch seed section: '
+      'an unticked lesson stays out, and Clear all seeds nothing', () {
+    // The seed section runs from its heading to the next heading of the same level. Line
+    // breaks are folded, so a rewrap of the prose does not move the assertions.
+    final doc = File('docs/japanese-lessons.md').readAsStringSync();
+    const heading = '### The first-launch seed';
+    final start = doc.indexOf(heading);
+    expect(start, isNonNegative, reason: 'the seed section heading');
+    final end = doc.indexOf('\n### ', start + heading.length);
+    expect(end, greaterThan(start),
+        reason: 'the heading after the seed section');
+    final section = doc.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
+
+    expect(
+        section,
+        contains(
+            'its items stay New and out of the daily lesson until the lesson '
+            'is ticked or a goal uses them'));
+    expect(section, contains('**Clear all seeds nothing.**'));
+    // The old rule: unticked items arriving on their own, and Clear all opening on a lesson.
+    for (final stale in [
+      'daily intake',
+      'through the intake',
+      'skip it for now',
+      'from the first lesson',
+      'opens on the first word lesson',
+      'kFoundationNewPerDay',
+    ]) {
+      expect(section, isNot(contains(stale)), reason: stale);
+    }
   });
 }

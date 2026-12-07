@@ -8,6 +8,10 @@ under pipeline/jp/tanos/, so these tests check the file against its own recorded
 each level against the archived page's kanji table, and every twin against the file. A
 word with any other kanji is written in hiragana. No hiragana field prints kanji: Mari's
 sign in mari.L33.3 is written in hiragana since plan A7.
+
+The list is public and stays in the repo. The drafts sit in the course input folder
+(common.INPUT_DIR, outside the repo, plan 2026-11-30 Task 28): CI checks the made-up
+drafts in tests/fixtures/inputs/, and Mark's when JP_COURSE_INPUT_DIR names his folder.
 """
 
 from __future__ import annotations
@@ -15,11 +19,16 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 JP = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(JP))
+
+from common import INPUT_DIR  # noqa: E402
+
 KANJI_FILE = JP / "kanji_n5_n4.json"
 KANJI = re.compile(r"[一-鿿々]")
 # One row of the archived Tanos kanji table: the first cell links the kanji to its sentences.
@@ -37,7 +46,7 @@ def _allowed() -> set[str]:
 
 def _twins():
     """Every twin string, with its hiragana field and a readable place."""
-    for f in sorted((JP / "drafts").glob("L*.json")):
+    for f in sorted((INPUT_DIR / "drafts").glob("L*.json")):
         for p in json.loads(f.read_text(encoding="utf-8"))["points"]:
             for kind, items in (("ex", p.get("examples", [])), ("p", p.get("practice", []))):
                 for i, o in enumerate(items):
@@ -95,7 +104,9 @@ def test_watashi_kanji_is_allowed():
 def test_every_twin_kanji_is_in_the_list():
     ok = _allowed()
     bad = []
-    for where, twin, _ in _twins():
+    twins = list(_twins())
+    assert twins, f"no draft twins under {INPUT_DIR / 'drafts'}"
+    for where, twin, _ in twins:
         # No hiragana field prints a kanji (plan A7), so no field is exempt: every kanji
         # in a twin must be on the list.
         outside = {c for c in KANJI.findall(twin) if c not in ok}

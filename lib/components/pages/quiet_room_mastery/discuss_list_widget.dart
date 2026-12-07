@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'item_catalog.dart';
 import 'item_detail_widget.dart' show openItemDetail;
 import 'jp_store.dart';
@@ -267,7 +268,7 @@ class _DiscussListWidgetState extends State<DiscussListWidget> {
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item?.title ?? m.itemId,
+              Text(item == null ? m.itemId : itemHeading(item),
                   style: qrText(t,
                       size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
               if (item?.lesson != null)

@@ -1,0 +1,22 @@
+{
+ "lesson": 2,
+ "title": "Made-up signs",
+ "note": "A made-up draft written for the pipeline tests. It is not course material (plan 2026-11-30, D4).",
+ "points": [
+  {
+   "id": "made.L2.1",
+   "explain": "〜という いみです says what a word or a sign means.",
+   "form": "〜という いみです",
+   "examples": [
+    {"jp": "「いりぐち」は はいる ところという いみです。", "jp_ruby": "「いりぐち」は 入{はい}る ところという 意味{いみ}です。", "en": "\"Iriguchi\" means the way in."},
+    {"jp": "「でぐち」は でる ところという いみです。", "jp_ruby": "「出口{でぐち}」は 出{で}る ところという 意味{いみ}です。", "en": "\"Deguchi\" means the way out."}
+   ],
+   "practice": [
+    {"kind": "fill", "prompt": "「やすみ」は しごとが ない ひ＿＿ いみです。", "prompt_ruby": "「休{やす}み」は 仕事{しごと}が ない 日{ひ}＿＿ 意味{いみ}です。", "en": "\"Yasumi\" means a day with no work.", "answer": "という", "answer_ruby": "という", "accepted": [], "accepted_ruby": []},
+    {"kind": "fill", "prompt": "「ちゅうい」は きを つける＿＿ いみです。", "prompt_ruby": "「注意{ちゅうい}」は 気{き}を つける＿＿ 意味{いみ}です。", "en": "\"Chuui\" means take care.", "answer": "という", "answer_ruby": "という", "accepted": [], "accepted_ruby": []},
+    {"kind": "choose", "prompt": "「おしまい」は おわり＿＿ いみです。", "prompt_ruby": "「おしまい」は 終{お}わり＿＿ 意味{いみ}です。", "en": "\"Oshimai\" means the end.", "answer": "という", "answer_ruby": "という", "accepted": [], "accepted_ruby": [], "options": ["という", "とか", "とも"], "options_ruby": ["という", "とか", "とも"]},
+    {"kind": "choose", "prompt": "これは なんと ＿＿ いみですか。", "prompt_ruby": "これは 何{なん}と ＿＿ 意味{いみ}ですか。", "en": "What does this mean?", "answer": "いう", "answer_ruby": "言{い}う", "accepted": [], "accepted_ruby": [], "options": ["いう", "いった", "いって"], "options_ruby": ["言{い}う", "言{い}った", "言{い}って"]}
+   ]
+  }
+ ]
+}

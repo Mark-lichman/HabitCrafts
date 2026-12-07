@@ -1,10 +1,11 @@
-// Account delete removes the synced record (End states 8 and 17, PIN-13 and
-// PIN-14).
+// Account delete removes the synced record and the goals (End states 8 and 17,
+// PIN-13 and PIN-14; plan 2026-11-30, Task 14, D7).
 //
-// Runs under `firebase emulators:exec` with the Auth, Functions and Firestore
-// emulators (see package.json). The test deletes a real Auth user, so the real
-// `deleteAllUserData` trigger in custom_cloud_functions runs, and the test
-// waits until it has emptied users/{uid}/jp_events, jp_days and devices.
+// Runs under `firebase emulators:exec` with the Auth, Functions, Firestore and
+// Storage emulators (see package.json). The test deletes a real Auth user, so
+// the real `deleteAllUserData` trigger in custom_cloud_functions runs, and the
+// test waits until it has emptied users/{uid}/jp_events, jp_days, devices and
+// jp_goals.
 'use strict';
 
 const { test, before, after } = require('node:test');
@@ -126,7 +127,11 @@ function day() {
   };
 }
 
-/** A signed-up account that has synced from two devices. */
+function goal() {
+  return { kind: 'big', id: 'coffee', why: 'Talk with Takako-san.', status: 'active' };
+}
+
+/** A signed-up account that has synced from two devices and set a goal. */
 async function seedSyncedAccount(uid) {
   await createAuthUser(uid);
   await asAdmin((db) => setDoc(doc(db, 'users', uid), { uid, display_name: 'Learner' }));
@@ -137,6 +142,7 @@ async function seedSyncedAccount(uid) {
   await assertSucceeds(setDoc(doc(phone, 'users', uid, 'jp_days', '20411'), day()));
   await assertSucceeds(setDoc(doc(phone, 'users', uid, 'devices', 'device-a'), { lastSyncAt: 1 }));
   await assertSucceeds(setDoc(doc(browser, 'users', uid, 'devices', 'device-b'), { lastSyncAt: 1 }));
+  await assertSucceeds(setDoc(doc(phone, 'users', uid, 'jp_goals', 'big-coffee'), goal()));
 }
 
 async function cascadeState(uid) {
@@ -146,6 +152,7 @@ async function cascadeState(uid) {
     jp_events: await countDocs(uid, 'jp_events'),
     jp_days: await countDocs(uid, 'jp_days'),
     devices: await countDocs(uid, 'devices'),
+    jp_goals: await countDocs(uid, 'jp_goals'),
   });
 }
 
@@ -154,16 +161,18 @@ async function cascadeDone(uid) {
     !(await exists(`users/${uid}`)) &&
     (await countDocs(uid, 'jp_events')) === 0 &&
     (await countDocs(uid, 'jp_days')) === 0 &&
-    (await countDocs(uid, 'devices')) === 0
+    (await countDocs(uid, 'devices')) === 0 &&
+    (await countDocs(uid, 'jp_goals')) === 0
   );
 }
 
-test('deleting the Auth user empties jp_events, jp_days and devices (PIN-14)', async () => {
+test('deleting the Auth user empties jp_events, jp_days, devices and jp_goals (PIN-14, D7)', async () => {
   const uid = `cascade-${randomUUID()}`;
   await seedSyncedAccount(uid);
   assert.equal(await countDocs(uid, 'jp_events'), 2);
   assert.equal(await countDocs(uid, 'jp_days'), 1);
   assert.equal(await countDocs(uid, 'devices'), 2);
+  assert.equal(await countDocs(uid, 'jp_goals'), 1);
 
   await deleteAuthUser(uid);
 
@@ -189,6 +198,8 @@ test('after account delete, a device that recreates users/{uid} still cannot wri
   await assertFails(setDoc(doc(browser, 'users', uid, 'jp_events', 'late'), event('late')));
   await assertFails(setDoc(doc(browser, 'users', uid, 'jp_days', '20412'), { ...day(), day: 20412 }));
   await assertFails(setDoc(doc(browser, 'users', uid, 'devices', 'device-b'), { lastSyncAt: 2 }));
+  await assertFails(setDoc(doc(browser, 'users', uid, 'jp_goals', 'big-coffee'), goal()));
+  assert.equal(await countDocs(uid, 'jp_goals'), 0);
   assert.equal(await countDocs(uid, 'jp_events'), 0);
   assert.equal(await countDocs(uid, 'jp_days'), 0);
   assert.equal(await countDocs(uid, 'devices'), 0);

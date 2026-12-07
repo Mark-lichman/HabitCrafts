@@ -1,0 +1,562 @@
+// Tests for the goal tree, the skill detail and All goals (plan 2026-11-30, Task 15, End state
+// 16; spec docs/learning-and-mastery-pathways.md, "Completion self-assessment" rules and "Good
+// goals" rules): the crown shows skills done, a trunk runs to the roots, each skill is a branch
+// with one bar (its items past Learning), a locked skill is dashed and names its gate. Tapping a
+// skill shows each item as Mastered, waiting or learning. All goals lists the main goal and the
+// others, with the core skills panel.
+//
+// The goals and items are made up (D4).
+
+import 'dart:io';
+
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:habit_craft/auth/base_auth_user_provider.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
+    show kLearningLabel, kMasteredLabel, kWaitingLabel;
+import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_store.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
+
+import 'jp_screen_harness.dart' show holdHttpRequests;
+
+/// A goal source that holds [snapshot].
+class FakeGoals extends GoalSource {
+  const FakeGoals(this.snapshot);
+
+  final GoalSnapshot snapshot;
+
+  @override
+  Future<GoalSnapshot> load() async => snapshot;
+}
+
+BigGoal big(String id,
+        {int due = 100,
+        GoalStatus status = GoalStatus.active,
+        String? endState}) =>
+    BigGoal(
+      id: id,
+      why: 'Why $id.',
+      endState: endState ?? 'End state $id.',
+      startDay: 1,
+      dueDay: due,
+      checkInWeekday: DateTime.sunday,
+      ifThen: const IfThen(cue: 'it is Sunday', action: 'check in'),
+      status: status,
+    );
+
+SmallGoal small(String id,
+        {String bigId = 'coffee',
+        List<String> items = const [],
+        List<String> gate = const [],
+        Set<CoreSkill> roots = const {},
+        int endDay = 40,
+        int? doneDay}) =>
+    SmallGoal(
+      id: id,
+      bigGoalId: bigId,
+      canDo: 'I can $id.',
+      itemIds: items,
+      gate: gate,
+      roots: roots,
+      startDay: 1,
+      endDay: endDay,
+      milestoneDay: endDay - 2,
+      keyPhrase: 'こんにちは',
+      successQuestions: const ['One?', 'Two?', 'Three?'],
+      doneDay: doneDay,
+    );
+
+MasteryState state(String id, MasteryStatus status) => MasteryState(
+      itemId: id,
+      status: status,
+      leftLearningOn: status == MasteryStatus.learning ? null : 10,
+      masteredOn: status == MasteryStatus.mastered ? 30 : null,
+      checks: status == MasteryStatus.mastered ? 3 : 1,
+    );
+
+/// A made-up course: three words on lesson 1.
+final catalog = ItemCatalog.fromDocs({
+  'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+}, {
+  'lessons': [
+    {
+      'lesson': 1,
+      'items': [
+        {'id': 'mizu', 'kana': 'みず', 'gloss': 'water'},
+        {'id': 'ocha', 'kana': 'おちゃ', 'gloss': 'tea'},
+        {'id': 'pan', 'kana': 'ぱん', 'gloss': 'bread'},
+      ],
+    },
+  ],
+});
+
+/// The ids the made-up catalog gives the three words, in order.
+List<String> get wordIds => [for (final i in catalog.items) i.id];
+
+/// The coffee goal: greet (done), order (growing, 1 of 3 past Learning), chat (locked behind
+/// order). A paused goal and a goal due sooner but dropped sit beside it.
+GoalSnapshot coffeeGoals() {
+  final ids = wordIds;
+  return GoalSnapshot(bigGoals: [
+    big('coffee', due: 90, endState: 'Coffee with Takako-san.'),
+    big('trip', due: 200, status: GoalStatus.paused, endState: 'A trip.'),
+    big('exam', due: 50, status: GoalStatus.dropped, endState: 'An exam.'),
+  ], smallGoals: [
+    small('greet',
+        items: [ids[0]], roots: {CoreSkill.words}, endDay: 20, doneDay: 18),
+    small('order',
+        items: ids, roots: {CoreSkill.words, CoreSkill.grammar}, endDay: 30),
+    small('chat',
+        gate: ['order'],
+        items: [ids[1]],
+        roots: {CoreSkill.conversation},
+        endDay: 60),
+    small('pack', bigId: 'trip', items: [ids[2]]),
+  ]);
+}
+
+/// The first word Mastered, the second waiting for a surprise check, the third in Learning.
+Map<String, MasteryState> coffeeMastery() {
+  final ids = wordIds;
+  return {
+    ids[0]: state(ids[0], MasteryStatus.mastered),
+    ids[1]: state(ids[1], MasteryStatus.waiting),
+    ids[2]: state(ids[2], MasteryStatus.learning),
+  };
+}
+
+Future<JpStoreMemory> storeWith(Map<String, MasteryState> mastery) async {
+  final store = JpStoreMemory();
+  for (final s in mastery.values) {
+    await store.putMastery(s);
+  }
+  return store;
+}
+
+Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
+  tester.view.physicalSize = const Size(1000, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(home: screen));
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
+  await tester.pump();
+}
+
+/// Taps [target], lets the next screen load, and waits out the page transition.
+Future<void> tapThrough(WidgetTester tester, Finder target) async {
+  await tester.tap(target);
+  await tester.pump();
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
+  await tester.pumpAndSettle();
+}
+
+Finder dashedIn(Finder branch) => find.descendant(
+    of: branch,
+    matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is DashedBorderPainter));
+
+void main() {
+  setUpAll(holdHttpRequests);
+
+  group('the tree, pure', () {
+    test('the crown counts the skills done out of the goal\'s skills', () {
+      final goals = coffeeGoals();
+      final tree =
+          goalTreeOf(goals.bigGoals.first, goals.smallGoals, coffeeMastery());
+      expect(tree.branches.map((b) => b.skill.id), ['greet', 'order', 'chat']);
+      expect(tree.done, 1);
+      expect(crownLine(tree), '1 of 3 skills done');
+    });
+
+    test('each branch has one bar: its items past Learning', () {
+      final goals = coffeeGoals();
+      final tree =
+          goalTreeOf(goals.bigGoals.first, goals.smallGoals, coffeeMastery());
+      final order = tree.branches.firstWhere((b) => b.skill.id == 'order');
+      // Mastered and waiting have left Learning. Learning has not.
+      expect((order.past, order.total), (2, 3));
+      final chat = tree.branches.firstWhere((b) => b.skill.id == 'chat');
+      expect((chat.past, chat.total), (1, 1));
+    });
+
+    test('an item with no state yet is still in Learning', () {
+      final goals = coffeeGoals();
+      final tree = goalTreeOf(goals.bigGoals.first, goals.smallGoals, const {});
+      for (final b in tree.branches) {
+        expect(b.past, 0, reason: b.skill.id);
+      }
+      expect(leftLearning(null), isFalse);
+      expect(leftLearning(state('x', MasteryStatus.neu)), isFalse);
+      expect(leftLearning(state('x', MasteryStatus.learning)), isFalse);
+      expect(leftLearning(state('x', MasteryStatus.waiting)), isTrue);
+      expect(leftLearning(state('x', MasteryStatus.mastered)), isTrue);
+    });
+
+    test('a locked skill names the can-do of each gate skill not done', () {
+      final goals = coffeeGoals();
+      final tree =
+          goalTreeOf(goals.bigGoals.first, goals.smallGoals, coffeeMastery());
+      final chat = tree.branches.firstWhere((b) => b.skill.id == 'chat');
+      expect(chat.status, SkillStatus.locked);
+      expect(chat.gate, ['I can order.']);
+      expect(gateLine(chat), 'Opens after: I can order.');
+      final greet = tree.branches.firstWhere((b) => b.skill.id == 'greet');
+      expect(greet.status, SkillStatus.done);
+      expect(greet.gate, isEmpty);
+    });
+
+    test('a gate that names no skill stays shut and shows its id', () {
+      final s = small('solo', gate: ['gone']);
+      final tree = goalTreeOf(big('coffee'), [s], const {});
+      expect(tree.branches.single.status, SkillStatus.locked);
+      expect(tree.branches.single.gate, ['gone']);
+    });
+
+    test('the roots are the core skills the goal\'s skills build', () {
+      final goals = coffeeGoals();
+      final tree =
+          goalTreeOf(goals.bigGoals.first, goals.smallGoals, coffeeMastery());
+      expect(tree.roots,
+          [CoreSkill.words, CoreSkill.grammar, CoreSkill.conversation]);
+    });
+
+    test('the main goal is the active goal due first', () {
+      final goals = coffeeGoals();
+      expect(mainGoalOf(goals.bigGoals)?.id, 'coffee');
+      expect(
+          mainGoalOf([big('b', due: 80), big('a', due: 80), big('c', due: 70)])
+              ?.id,
+          'c');
+      expect(mainGoalOf([big('b', due: 80), big('a', due: 80)])?.id, 'a');
+      expect(mainGoalOf([big('x', status: GoalStatus.paused)]), isNull);
+    });
+
+    test('each item of a skill reads Mastered, waiting or learning', () {
+      expect(skillItemStateOf(state('x', MasteryStatus.mastered)),
+          SkillItemState.mastered);
+      expect(skillItemStateOf(state('x', MasteryStatus.shaky)),
+          SkillItemState.mastered);
+      expect(skillItemStateOf(state('x', MasteryStatus.waiting)),
+          SkillItemState.waiting);
+      expect(skillItemStateOf(state('x', MasteryStatus.learning)),
+          SkillItemState.learning);
+      expect(skillItemStateOf(state('x', MasteryStatus.neu)),
+          SkillItemState.learning);
+      expect(skillItemStateOf(null), SkillItemState.learning);
+      expect(skillItemLabel(SkillItemState.mastered), kMasteredLabel);
+      expect(skillItemLabel(SkillItemState.waiting), kWaitingLabel);
+      expect(skillItemLabel(SkillItemState.learning), kLearningLabel);
+    });
+  });
+
+  group('the tree screen', () {
+    testWidgets('shows the crown, the trunk, a branch per skill and the roots',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(coffeeGoals()),
+              store: store,
+              catalog: catalog));
+
+      expect(find.text('Coffee with Takako-san.'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('tree-crown')),
+              matching: find.text('1 of 3 skills done')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-trunk')), findsOneWidget);
+      for (final id in ['greet', 'order', 'chat']) {
+        expect(find.byKey(ValueKey('tree-branch-$id')), findsOneWidget);
+        expect(find.byKey(ValueKey('tree-bar-$id')), findsOneWidget);
+      }
+      // The other goal's skill is not on this tree.
+      expect(find.byKey(const ValueKey('tree-branch-pack')), findsNothing);
+      expect(find.text('2 of 3 past Learning'), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-roots')), findsOneWidget);
+      for (final r in ['words', 'grammar', 'conversation']) {
+        expect(find.byKey(ValueKey('tree-root-$r')), findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('tree-root-kanji')), findsNothing);
+    });
+
+    testWidgets('a locked skill is dashed and names its gate', (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(coffeeGoals()),
+              store: store,
+              catalog: catalog));
+
+      final chat = find.byKey(const ValueKey('tree-branch-chat'));
+      expect(dashedIn(chat), findsOneWidget);
+      expect(
+          find.descendant(
+              of: chat, matching: find.text('Opens after: I can order.')),
+          findsOneWidget);
+      for (final id in ['greet', 'order']) {
+        expect(dashedIn(find.byKey(ValueKey('tree-branch-$id'))), findsNothing,
+            reason: '$id is not locked');
+      }
+      expect(find.textContaining('Opens after'), findsOneWidget);
+    });
+
+    testWidgets('no goal id shows the main goal', (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goals: FakeGoals(coffeeGoals()), store: store, catalog: catalog));
+      expect(find.text('Coffee with Takako-san.'), findsOneWidget);
+    });
+
+    testWidgets('with no goals it says so', (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goals: const EmptyGoalSource(), store: store, catalog: catalog));
+      expect(find.text(kNoGoalLine), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-crown')), findsNothing);
+    });
+
+    testWidgets(
+        'tapping a skill shows each item as Mastered, waiting or learning',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(coffeeGoals()),
+              store: store,
+              catalog: catalog));
+
+      await tapThrough(tester, find.byKey(const ValueKey('tree-branch-order')));
+
+      expect(find.byType(SkillDetailWidget), findsOneWidget);
+      expect(find.text('I can order.'), findsOneWidget);
+      final ids = wordIds;
+      Finder row(String id) => find.byKey(ValueKey('skill-item-$id'));
+      expect(find.descendant(of: row(ids[0]), matching: find.text('みず')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: row(ids[0]), matching: find.text(kMasteredLabel)),
+          findsOneWidget);
+      expect(
+          find.descendant(of: row(ids[1]), matching: find.text(kWaitingLabel)),
+          findsOneWidget);
+      expect(
+          find.descendant(of: row(ids[2]), matching: find.text(kLearningLabel)),
+          findsOneWidget);
+    });
+  });
+
+  group('the skill detail screen', () {
+    testWidgets('an item not in the catalog shows its id, in Learning',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(
+          tester,
+          SkillDetailWidget(
+              skillId: 'odd',
+              goals: FakeGoals(GoalSnapshot(bigGoals: [
+                big('coffee')
+              ], smallGoals: [
+                small('odd', items: ['not-a-word'])
+              ])),
+              store: store,
+              catalog: catalog));
+      final row = find.byKey(const ValueKey('skill-item-not-a-word'));
+      expect(find.descendant(of: row, matching: find.text('not-a-word')),
+          findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text(kLearningLabel)),
+          findsOneWidget);
+    });
+
+    testWidgets('a skill that is not on the account says so', (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(
+          tester,
+          SkillDetailWidget(
+              skillId: 'gone',
+              goals: const EmptyGoalSource(),
+              store: store,
+              catalog: catalog));
+      expect(find.text(kNoSkillLine), findsOneWidget);
+    });
+  });
+
+  group('All goals', () {
+    testWidgets('lists the main goal, the others and the core skills',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          AllGoalsWidget(
+              goals: FakeGoals(coffeeGoals()), store: store, catalog: catalog));
+
+      final main = find.byKey(const ValueKey('goal-main'));
+      expect(
+          find.descendant(
+              of: main, matching: find.text('Coffee with Takako-san.')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: main, matching: find.text('1 of 3 skills done')),
+          findsOneWidget);
+      // The dropped exam is due sooner, but only an active goal is the main one.
+      final others = find.byKey(const ValueKey('goal-others'));
+      expect(find.descendant(of: others, matching: find.text('A trip.')),
+          findsOneWidget);
+      expect(find.descendant(of: others, matching: find.text('An exam.')),
+          findsOneWidget);
+      expect(find.descendant(of: others, matching: find.text('Paused')),
+          findsOneWidget);
+      expect(find.descendant(of: others, matching: find.text('Dropped')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('core-skills')), findsOneWidget);
+      expect(find.byKey(const ValueKey('core-words')), findsOneWidget);
+    });
+
+    testWidgets('tapping a goal opens its tree', (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          AllGoalsWidget(
+              goals: FakeGoals(coffeeGoals()), store: store, catalog: catalog));
+
+      await tapThrough(tester, find.byKey(const ValueKey('goal-row-trip')));
+
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-branch-pack')), findsOneWidget);
+      expect(find.text('0 of 1 skills done'), findsOneWidget);
+    });
+
+    testWidgets('with no goals it says so and still shows the core skills',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(
+          tester,
+          AllGoalsWidget(
+              goals: const EmptyGoalSource(), store: store, catalog: catalog));
+      expect(find.text(kNoGoalLine), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-main')), findsNothing);
+      expect(find.byKey(const ValueKey('core-skills')), findsOneWidget);
+    });
+  });
+
+  // Operator ruling (3) of the Phase 3 Checkpoint: one shared goal-source default. A goal
+  // screen given no source reads `sharedGoalSource` (goal_source.dart, Task 26), like the
+  // goal setup, the goal upkeep and "I did it".
+  group('a goal screen given no source reads the shared goal source', () {
+    tearDown(() {
+      debugSetSharedGoalSource(null);
+      debugSetGoalFirestore(null);
+      currentUser = null;
+    });
+
+    testWidgets('the goal tree', (tester) async {
+      debugSetSharedGoalSource(FakeGoals(coffeeGoals()));
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(tester, GoalTreeWidget(store: store, catalog: catalog));
+      expect(find.text('Coffee with Takako-san.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-branch-order')), findsOneWidget);
+    });
+
+    testWidgets('the skill detail', (tester) async {
+      debugSetSharedGoalSource(FakeGoals(coffeeGoals()));
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(tester,
+          SkillDetailWidget(skillId: 'order', store: store, catalog: catalog));
+      expect(find.text('I can order.'), findsOneWidget);
+      expect(find.text(kNoSkillLine), findsNothing);
+    });
+
+    testWidgets('All goals', (tester) async {
+      debugSetSharedGoalSource(FakeGoals(coffeeGoals()));
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(tester, AllGoalsWidget(store: store, catalog: catalog));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('goal-main')),
+              matching: find.text('Coffee with Takako-san.')),
+          findsOneWidget);
+    });
+
+    testWidgets('signed out, the goal tree says there is no goal',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(tester, GoalTreeWidget(store: store, catalog: catalog));
+      expect(find.text(kNoGoalLine), findsOneWidget);
+    });
+
+    testWidgets('signed in, All goals reads the goal store of that user',
+        (tester) async {
+      final db = FakeFirebaseFirestore();
+      debugSetGoalFirestore(db);
+      await tester.runAsync(() => GoalStore(firestore: db, uid: 'learner-1')
+          .saveBigGoal(big('coffee', endState: 'Coffee with Takako-san.')));
+      currentUser = _SignedIn('learner-1');
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(tester, AllGoalsWidget(store: store, catalog: catalog));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(find.text('Coffee with Takako-san.'), findsOneWidget);
+    });
+
+    // The oracle reads the source text, not the screens: a second default would have to
+    // build its own goal store.
+    test('only goal_source.dart builds the goal store of the signed-in user',
+        () {
+      final builds = RegExp(r'\bGoalStore\(');
+      final builders = [
+        for (final f in Directory('lib').listSync(recursive: true))
+          if (f is File &&
+              f.path.endsWith('.dart') &&
+              builds.hasMatch(f.readAsStringSync()))
+            f.path.replaceAll(r'\', '/')
+      ]..sort();
+      expect(builders, [
+        'lib/quiet_room/goals/goal_source.dart',
+        'lib/quiet_room/goals/goal_store.dart',
+      ]);
+    });
+  });
+}
+
+/// A signed-in user with a fixed uid.
+class _SignedIn extends BaseAuthUser {
+  _SignedIn(this.uid);
+
+  @override
+  final String uid;
+  @override
+  bool get loggedIn => true;
+  @override
+  bool get emailVerified => true;
+  @override
+  AuthUserInfo get authUserInfo => AuthUserInfo(uid: uid);
+  @override
+  Future? delete() => null;
+  @override
+  Future? updateEmail(String email) => null;
+  @override
+  Future? updatePassword(String newPassword) => null;
+  @override
+  Future? sendEmailVerification() => null;
+}

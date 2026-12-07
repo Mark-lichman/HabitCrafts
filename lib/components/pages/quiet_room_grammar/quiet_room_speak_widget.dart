@@ -46,7 +46,7 @@
 // The study record (plan 2026-11-02, Task 11). Each sentence belongs to a grammar point and
 // one of its examples (`ex<i>`) or practice items (`p<i>`). One `Attempt` per scored or
 // self-marked sentence goes to the [AttemptRecorder] with `Source.sayIt`, the Say-it track,
-// which never counts toward the four clears and never moves the schedule (D4). The grade is
+// which never earns credit and never moves the schedule (D4). The grade is
 // the score log's own (`sayItGrade`): correct is clear, close is hinted, wrong is wrong, all
 // written when the score lands; an unverified result writes only once marked, Got it as self
 // and Missed it as unscored, because unverified is never wrong. A self-mark after a close

@@ -3,8 +3,9 @@
 // `flutter test` skips this file.
 //
 // Firebase is faked at the platform interface, so the real app code runs unchanged: core,
-// Auth (a signed-in user), Firestore (an empty project plus the documents a route's URL
-// names), Analytics, Messaging and Functions. The routes come from the app's own router, so
+// Auth (a signed-in user, or nobody for the signed-out start screen of Task 29), Firestore
+// (an empty project plus the documents a route's URL names), Analytics, Messaging and
+// Functions. The routes come from the app's own router, so
 // a route added to `nav.dart` is opened here without editing this file.
 //
 // The same file proves the two web guards of Task 14: the contacts fetch returns nothing on
@@ -29,6 +30,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:habit_craft/app_state.dart';
 import 'package:habit_craft/backend/push_notifications/push_notifications_handler.dart';
+import 'package:habit_craft/components/pages/quiet_room_auth/quiet_room_login_widget.dart'
+    show QuietRoomLoginWidget;
+import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart'
+    show QuietRoomTodayWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show debugSetSharedJpStore;
@@ -41,6 +46,12 @@ import 'package:habit_craft/index.dart'
         ImageDetailsWidget,
         LibraryDetailPageWidget;
 import 'package:habit_craft/main.dart';
+import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
+import 'package:habit_craft/quiet_room/goals/big_goal_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart';
+import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 
 const _uid = 'smoke-user';
 
@@ -512,10 +523,11 @@ class _FakeFunctions extends FirebaseFunctionsPlatform
 }
 
 late _FakeMessaging _messaging;
+late _FakeAuth _auth;
 
 Future<void> _fakeFirebase() async {
   FirebasePlatform.instance = _FakeCore();
-  FirebaseAuthPlatform.instance = _FakeAuth();
+  FirebaseAuthPlatform.instance = _auth = _FakeAuth();
   FirebaseFirestorePlatform.instance = _FakeFirestore();
   FirebaseAnalyticsPlatform.instance = _FakeAnalytics();
   FirebaseMessagingPlatform.instance = _messaging = _FakeMessaging();
@@ -554,6 +566,23 @@ final _routeScreens = <String, Type>{
   ImageDetailsWidget.routePath: ImageDetailsWidget,
 };
 
+/// The goal screens (plan 2026-11-30, Tasks 15, 16, 17 and 24) and the line each shows once it
+/// has read an account with no goals. The line proves the screen loaded, not only that it was
+/// built: a screen still loading shows a spinner, and one whose load threw shows the error.
+final _goalScreens = <String, (Type, String)>{
+  AllGoalsWidget.routePath: (AllGoalsWidget, kNoGoalLine),
+  GoalTreeWidget.routePath: (GoalTreeWidget, kNoGoalLine),
+  SkillDetailWidget.routePath: (SkillDetailWidget, kNoSkillLine),
+  // Setting a small goal (Task 16): with no big goal it says to set one first.
+  GoalSetupWidget.routePath: (GoalSetupWidget, kNoBigGoalLine),
+  // Setting a big goal (Task 24): with no goal named it opens the setup.
+  BigGoalWidget.routePath: (BigGoalWidget, kBigGoalTitle),
+  // "I did it" (Task 17): with no skill named it says the skill is not on the goals.
+  SelfAssessmentWidget.routePath: (SelfAssessmentWidget, kNoSkillLine),
+  // Then-and-now (Task 17): with no goal named there is nothing to look back on.
+  ThenAndNowWidget.routePath: (ThenAndNowWidget, kNoCompleteGoalLine),
+};
+
 /// A layout overflow is a debug paint warning, not a thrown error, and the test font draws
 /// every glyph as a wide box, so text that fits in a real browser overflows here. Every
 /// other report fails the test.
@@ -561,7 +590,12 @@ bool _isOverflowWarning(FlutterErrorDetails details) =>
     details.exceptionAsString().startsWith('A RenderFlex overflowed');
 
 /// Opens the whole app, waits out the launch splash, then goes to [path].
-Future<void> _openRoute(WidgetTester tester, String path) async {
+///
+/// [shows] is the screen [path] must show, when the test names one. An [errorRoute] path
+/// matches no route, so the router's errorBuilder builds its screen with no route page and
+/// no push handler around it.
+Future<void> _openRoute(WidgetTester tester, String path,
+    {Type? shows, bool errorRoute = false}) async {
   final reportError = FlutterError.onError;
   FlutterError.onError = (details) {
     if (!_isOverflowWarning(details)) reportError!(details);
@@ -604,12 +638,26 @@ Future<void> _openRoute(WidgetTester tester, String path) async {
   // The notifier is shared by every test, so its flag can stay clear from an earlier test.
   // The widget tree is this test's own proof: the route page wraps its screen in this
   // handler, and the splash logo replaces both.
-  expect(find.byType(PushNotificationsHandler), findsWidgets,
-      reason: '$path showed the launch splash, not its screen');
+  if (!errorRoute) {
+    expect(find.byType(PushNotificationsHandler), findsWidgets,
+        reason: '$path showed the launch splash, not its screen');
+  }
+  if (shows != null) {
+    expect(find.byType(shows), findsOneWidget,
+        reason: '$path did not show $shows');
+  }
   final screen = _routeScreens[path];
   if (screen != null) {
     expect(find.byType(screen), findsOneWidget,
         reason: '$path showed its loading placeholder, not $screen');
+  }
+  final goalScreen = _goalScreens[path];
+  if (goalScreen != null) {
+    final (type, line) = goalScreen;
+    expect(find.byType(type), findsOneWidget,
+        reason: '$path did not build $type');
+    expect(find.text(line), findsOneWidget,
+        reason: '$path did not finish loading an account with no goals');
   }
 
   // Unmount the app so no screen's timer outlives the test.
@@ -648,9 +696,15 @@ void main() {
     final paths = _routerPaths();
 
     test('the router registers the app routes', () {
-      expect(paths.length, greaterThanOrEqualTo(36));
+      expect(paths.length, greaterThanOrEqualTo(41));
       expect(paths.toSet().length, paths.length,
           reason: 'a path is registered twice');
+    });
+
+    test('the router registers the goal screens', () {
+      for (final path in _goalScreens.keys) {
+        expect(paths, contains(path), reason: '$path is not a router path');
+      }
     });
 
     test('every route with a URL query names the screen it builds', () {
@@ -663,5 +717,28 @@ void main() {
     for (final path in paths) {
       testWidgets(path, (tester) => _openRoute(tester, path));
     }
+  });
+
+  // The course needs an account, so signed out the app opens on the login screen, and
+  // signed in on Today (plan 2026-11-30, Task 29, #306; signed_out_start_test.dart).
+  group('the start screen', () {
+    testWidgets('signed in, / opens Today',
+        (tester) => _openRoute(tester, '/', shows: QuietRoomTodayWidget));
+
+    group('signed out', () {
+      setUp(() {
+        final user = _auth.user;
+        _auth.user = null;
+        addTearDown(() => _auth.user = user);
+      });
+
+      testWidgets('/ opens the login',
+          (tester) => _openRoute(tester, '/', shows: QuietRoomLoginWidget));
+
+      testWidgets(
+          'the error route opens the login',
+          (tester) => _openRoute(tester, '/nowhere',
+              shows: QuietRoomLoginWidget, errorRoute: true));
+    });
   });
 }

@@ -71,20 +71,21 @@ session redirects to `/initialPage` and returns to the intended destination afte
 **Actor:** signed-in user · **Status:** UNVERIFIED
 
 **Steps:** `/homePage` → Create Habit (or `/exploreHabitsPage` → pick a suggestion) →
-`/createHabitPage` → set behaviour, why, celebration, goal, icon, category → optionally set a
+`/createHabitPage` → set behaviour, why, celebration, icon, category → optionally set a
 reminder → save.
 
 **Assertions:**
 1. Saving creates one `habits` document with `user` set to the caller's `users/{uid}` **reference**,
    not a uid string.
 2. `behavior`, `why`, `celebration`, `created_time` persist as entered.
-3. `goal`, `icon`, `category` are stored as DocumentReferences that resolve.
+3. `icon`, `category` are stored as DocumentReferences that resolve. No `goal` field is written,
+   and nothing is read from or written to the retired `goals` collection.
 4. `is_finished` is false on creation.
 5. Setting a reminder creates one `reminders` document with `hour_local` and `minute_local` — the
    fields the scheduler queries — and links it via `habits.reminder`.
 6. The new habit appears in the home list without a manual refresh.
 
-**Data:** `habits`, `goals`, `reminders`, `user_activity`
+**Data:** `habits`, `reminders`, `user_activity`
 
 ---
 
@@ -118,12 +119,13 @@ shows the first emoji while the stored value is whatever was last selected (#20)
 
 **Assertions:**
 1. `habits.is_finished` becomes true and `finished` is timestamped.
-2. The habit leaves the active list and appears under finished habits.
+2. The habit leaves the active list. The progress page no longer lists finished habits
+   (D12). The profile 'Your habits' panel still lists the habit with the user's other habits.
 3. An attached reminder is deleted, and no further notifications fire for it.
 4. The habit stays finished across a restart.
 
 **Currently fails for any habit with a reminder.** The reminders rule in `firestore.rules` denies
-reminder deletes, and the unguarded delete at `goal_habit_list_item_model.dart:68` aborts the
+reminder deletes, and the unguarded delete at `goal_habit_list_item_model.dart:60` aborts the
 action block before `is_finished` is ever written — so the habit reappears every session (#14).
 
 **Data:** `habits`, `reminders`
@@ -304,26 +306,39 @@ regulation.
 **Actor:** signed-in learner on the phone or the web · **Status:** UNVERIFIED (rewritten 2026-11-30
 for `docs/plans/2026-11-30-learning-mastery-build.md`)
 
-**Preconditions:** course material loaded on the account. Studied lessons set (first launch
-default: words 2 to 30, grammar 26 to 31). A goal with open small goals.
+**Preconditions:** course material loaded on the account. Studied lessons set (the first launch
+default runs from `kSeedFirstWordLesson` to `kSeedLastWordLesson` for words and from
+`kSeedFirstGrammarLesson` to `kSeedLastGrammarLesson` for grammar, in `seed.dart`). A goal with
+open small goals.
+
+The numbers below live in code, not here: the lesson size, the new items per lesson and per day,
+the studied-word places and the break threshold in `plan_builder.dart`, the credits per format in
+`attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery_rule.dart`
+(`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec
+is `docs/learning-and-mastery-pathways.md`.
 
 **Steps:** launch → the Japanese home → the hero's Start → the lesson: teach cards, then practice,
 then surprise checks → the done card → back to the home.
 
 **Assertions:**
-1. The hero shows one card count, then parts that add up to it: new (2 cards each), practice,
-   surprise checks. The home shows no session dots.
-2. New items come first. An item not on a studied lesson opens with a teach card (picture,
-   meaning, audio, Speak, and for a pattern its grammar point), then a pick of the same item.
-3. Practice follows: goal items from studied lessons, then taught goal items, plus up to 2
-   studied words that no goal uses, each labeled with its lesson.
-4. Surprise checks close the lesson. They look like any card with a small label. No check date
-   shows anywhere.
-5. A right answer without help earns one credit in its format, at most once a day. Hint, "Look
-   at lesson N" and reveal earn nothing and are not a miss. A wrong answer gets one more try.
+1. The hero shows one card count, then parts that add up to it: new (one card each, two for
+   an item not on a studied lesson: a teach card, then a pick), practice, surprise checks. The
+   home shows no session dots.
+2. New items come first, at most `kNewPerLesson`. An item not on a studied lesson opens with a
+   teach card (picture, meaning, audio, Speak, and for a pattern its grammar point), then a pick
+   of the same item.
+3. Practice follows: goal items from studied lessons, then taught goal items, plus up to
+   `kStudiedWordPlaces` studied words that no goal uses, each labeled with its lesson.
+4. Surprise checks close the lesson, at most `kChecksPerDay`. They look like any card with a
+   small label. No check date shows anywhere.
+5. A right answer without help earns one credit in its format, at most once per format a day.
+   Hint, "Look at lesson N" and reveal earn nothing and are not a miss. A wrong answer gets one
+   more try, then returns later in the session, at most `kMaxReturns` times.
 6. A say card that hears nothing, or hears what it cannot check, is unscored, never wrong.
-7. The done card shows the score and what the lesson moved on the goal.
-8. A launch after 2 or more missed days opens Welcome back with New paused.
+7. The end card shows the day's counts and the items mastered today. Back on the home, the done
+   card says "Done. Close the app." (`kDoneCloseApp`) and what the lesson moved on the goal
+   (`movedLine` in `tonight_card.dart`), and no check date shows.
+8. A launch after `kReturnModeDaysMissed` or more missed days opens Welcome back with New paused.
 
 **Data:** the JP event log (`jp_events`), the day plan (`jp_days`), course material on the
 account.
@@ -340,14 +355,18 @@ account.
 
 **Preconditions:** today's daily lesson is done.
 
-**Steps:** the home → "Want more today?" → Extra practice → the cards → the done card → the home.
+**Steps:** the home → the Extra practice card → Start extra practice → the cards → the done card →
+the home.
 
 **Assertions:**
-1. Extra practice appears only after the daily lesson and shows its card count.
+1. The Extra practice card (`kExtraPractice` in `tonight_card.dart`) appears only after the daily
+   lesson.
 2. It has new and practice cards, never a surprise check.
 3. Each card trains a format the item has not earned today. Right answers earn credit.
-4. New items in extra practice count toward the day's cap of 8.
-5. The home shows how many extra sessions ran today and their score.
+4. New items in extra practice count toward the day's cap of new items (`kNewPerDay`, or
+   `kNewPerDayFinished` when the previous lesson was finished, in `plan_builder.dart`).
+5. When every format is earned today, the card says nothing is left to practice
+   (`kExtraPracticeEmpty`).
 
 **Covered by:** `test/daily_lesson_test.dart`, `test/quiet_room_japanese_test.dart`.
 
@@ -379,10 +398,12 @@ account.
 phrase, success questions, end date, milestone, optional if-then → save → the tree.
 
 **Assertions:**
-1. At most 4 choices, each framed as something to gain.
+1. The recommended choices stay within the number the spec sets
+   (`docs/learning-and-mastery-pathways.md`, "Setting a small goal"), each framed as something
+   to gain.
 2. The tools list (words and grammar) shows before the can-do sentence.
-3. The key phrase, 3 yes or no success questions, end date and milestone date are required. The
-   if-then is one tap to skip.
+3. The key phrase, the yes or no success questions (spec, "Success questions"), end date and
+   milestone date are required. The if-then is one tap to skip.
 4. The pace line shows the math, and warns when open goals need more than the daily new limit.
 5. From "Have an exam?", the exam date becomes the end date.
 6. The new skill appears on the tree as growing, and its new items enter the next daily lesson.
@@ -433,9 +454,10 @@ Assertion 2 needs the phone (test plan section 6).
 
 ## Coverage summary
 
-Eighteen journeys. J13 to J18 follow the Learning and Mastery build plan. **Six are known broken** (J4, J5, J8, J10, J11, J12) and the remaining seven
-are unverified. J6, J7, and J9 each contain individual assertions that already fail. J13 is the
-only journey with no Firestore data: its record stays on the phone.
+Eighteen journeys. J13 to J18 follow the Learning and Mastery build plan. **Six are known broken**
+(J4, J5, J8, J10, J11, J12) and the remaining twelve are unverified. J6, J7, and J9 each contain
+individual assertions that already fail. The Japanese journeys (J13 to J18) keep the study record
+on the device and sync it to the account (`jp_events`, `jp_days`).
 
 Reading down the list, the pattern is that **the create paths mostly work and the lifecycle paths
 do not** — creating habits, check-ins, groups, and messages is intact, while finishing, editing,

@@ -22,21 +22,17 @@ class CreateHabitPageWidget extends StatefulWidget {
   const CreateHabitPageWidget({
     super.key,
     this.existingHabit,
-    this.prefillGoal,
     this.prefillWhy,
     this.prefillPrompt,
     String? prefillBehavior,
     this.prefillCelebration,
-    this.prefillGoalIcon,
   }) : this.prefillBehavior = prefillBehavior ?? '';
 
   final HabitsRecord? existingHabit;
-  final String? prefillGoal;
   final String? prefillWhy;
   final String? prefillPrompt;
   final String prefillBehavior;
   final String? prefillCelebration;
-  final DocumentReference? prefillGoalIcon;
 
   static String routeName = 'createHabitPage';
   static String routePath = '/createHabitPage';
@@ -130,9 +126,7 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                                 () {
                                   if (widget!.existingHabit != null) {
                                     return 'Edit a habit';
-                                  } else if ((widget!.prefillGoal != null &&
-                                          widget!.prefillGoal != '') ||
-                                      (widget!.prefillWhy != null &&
+                                  } else if ((widget!.prefillWhy != null &&
                                           widget!.prefillWhy != '') ||
                                       (widget!.prefillPrompt != null &&
                                           widget!.prefillPrompt != '') ||
@@ -192,9 +186,7 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                               if (() {
                                 if (widget!.existingHabit != null) {
                                   return false;
-                                } else if ((widget!.prefillGoal != null &&
-                                        widget!.prefillGoal != '') ||
-                                    (widget!.prefillWhy != null &&
+                                } else if ((widget!.prefillWhy != null &&
                                         widget!.prefillWhy != '') ||
                                     (widget!.prefillPrompt != null &&
                                         widget!.prefillPrompt != '') ||
@@ -323,57 +315,6 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                                               },
                                             ),
                                           ),
-                                          StreamBuilder<GoalsRecord>(
-                                            stream: GoalsRecord.getDocument(
-                                                widget!.existingHabit!.goal!),
-                                            builder: (context, snapshot) {
-                                              // Customize what your widget looks like when it's loading.
-                                              if (!snapshot.hasData) {
-                                                return Center(
-                                                  child: SizedBox(
-                                                    width: 40.0,
-                                                    height: 40.0,
-                                                    child:
-                                                        CircularProgressIndicator(
-                                                      valueColor:
-                                                          AlwaysStoppedAnimation<
-                                                              Color>(
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .primary,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-
-                                              final existingGoalComponentGoalsRecord =
-                                                  snapshot.data!;
-
-                                              return wrapWithModel(
-                                                model: _model
-                                                    .existingGoalComponentModel,
-                                                updateCallback: () =>
-                                                    safeSetState(() {}),
-                                                child: NewHabitComponentWidget(
-                                                  type: 'Goal',
-                                                  title:
-                                                      'What will success look like?',
-                                                  isPrompt: false,
-                                                  isCelebration: false,
-                                                  initialText:
-                                                      existingGoalComponentGoalsRecord
-                                                          .name,
-                                                  autoCompleteOptions:
-                                                      FFAppConstants
-                                                          .emptyStringList,
-                                                  promptRemind: false,
-                                                  isGoal: true,
-                                                  saveCallback: () async {},
-                                                ),
-                                              );
-                                            },
-                                          ),
                                           wrapWithModel(
                                             model: _model
                                                 .existingWhyComponentModel,
@@ -382,7 +323,7 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                                             child: NewHabitComponentWidget(
                                               type: 'Why',
                                               title:
-                                                  'Why is this goal important?',
+                                                  'Why is this habit important?',
                                               isPrompt: false,
                                               isCelebration: false,
                                               initialText:
@@ -651,72 +592,6 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                                               saveCallback: () async {},
                                             ),
                                           ),
-                                          StreamBuilder<List<GoalsRecord>>(
-                                            stream: queryGoalsRecord(
-                                              queryBuilder: (goalsRecord) =>
-                                                  goalsRecord
-                                                      .where(
-                                                        'user',
-                                                        isEqualTo:
-                                                            currentUserReference,
-                                                      )
-                                                      .where(
-                                                        'name',
-                                                        isNotEqualTo: '',
-                                                      ),
-                                            ),
-                                            builder: (context, snapshot) {
-                                              // Customize what your widget looks like when it's loading.
-                                              if (!snapshot.hasData) {
-                                                return Center(
-                                                  child: SizedBox(
-                                                    width: 40.0,
-                                                    height: 40.0,
-                                                    child:
-                                                        CircularProgressIndicator(
-                                                      valueColor:
-                                                          AlwaysStoppedAnimation<
-                                                              Color>(
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .primary,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                              List<GoalsRecord>
-                                                  newGoalComponentGoalsRecordList =
-                                                  snapshot.data!;
-
-                                              return wrapWithModel(
-                                                model: _model
-                                                    .newGoalComponentModel,
-                                                updateCallback: () =>
-                                                    safeSetState(() {}),
-                                                child: NewHabitComponentWidget(
-                                                  type: 'Goal',
-                                                  title:
-                                                      'What will success look like?',
-                                                  isPrompt: false,
-                                                  isCelebration: false,
-                                                  initialText:
-                                                      widget!.prefillGoal,
-                                                  autoCompleteOptions:
-                                                      newGoalComponentGoalsRecordList
-                                                          .map((e) => e.name)
-                                                          .toList()
-                                                          .where((e) =>
-                                                              e != null &&
-                                                              e != '')
-                                                          .toList(),
-                                                  promptRemind: false,
-                                                  isGoal: true,
-                                                  saveCallback: () async {},
-                                                ),
-                                              );
-                                            },
-                                          ),
                                           wrapWithModel(
                                             model: _model.newWhyComponentModel,
                                             updateCallback: () =>
@@ -724,7 +599,7 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                                             child: NewHabitComponentWidget(
                                               type: 'Why',
                                               title:
-                                                  'Why is this goal important?',
+                                                  'Why is this habit important?',
                                               isPrompt: false,
                                               isCelebration: false,
                                               initialText: widget!.prefillWhy,
@@ -759,12 +634,6 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                                                                   .newPromptComponentModel
                                                                   .inputFieldTextController
                                                                   .text ==
-                                                              '') &&
-                                                      (_model.newGoalComponentModel
-                                                                  .inputFieldSelectedOption ==
-                                                              null ||
-                                                          _model.newGoalComponentModel
-                                                                  .inputFieldSelectedOption ==
                                                               ''))
                                                   ? null
                                                   : () async {
@@ -835,263 +704,53 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                                                         }
                                                       }
                                                       logFirebaseEvent(
-                                                          'Button_firestore_query');
-                                                      _model.newGoal =
-                                                          await queryGoalsRecordOnce(
-                                                        queryBuilder:
-                                                            (goalsRecord) =>
-                                                                goalsRecord
-                                                                    .where(
-                                                                      'user',
-                                                                      isEqualTo:
-                                                                          currentUserReference,
-                                                                    )
-                                                                    .where(
-                                                                      'name',
-                                                                      isEqualTo: _model
-                                                                          .newGoalComponentModel
-                                                                          .inputFieldTextController
-                                                                          .text,
-                                                                    ),
-                                                        singleRecord: true,
-                                                      ).then((s) =>
-                                                              s.firstOrNull);
-                                                      _shouldSetState = true;
-                                                      if (!(_model.newGoal !=
-                                                          null)) {
-                                                        logFirebaseEvent(
-                                                            'Button_backend_call');
-
-                                                        var goalsRecordReference =
-                                                            GoalsRecord
-                                                                .collection
-                                                                .doc();
-                                                        await goalsRecordReference
-                                                            .set(
-                                                                createGoalsRecordData(
-                                                          isPublic: false,
-                                                          name: _model
-                                                              .newGoalComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          user:
-                                                              currentUserReference,
-                                                          icon: widget!
-                                                              .prefillGoalIcon,
-                                                        ));
-                                                        _model.createdGoal = GoalsRecord
-                                                            .getDocumentFromData(
-                                                                createGoalsRecordData(
-                                                                  isPublic:
-                                                                      false,
-                                                                  name: _model
-                                                                      .newGoalComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  user:
-                                                                      currentUserReference,
-                                                                  icon: widget!
-                                                                      .prefillGoalIcon,
-                                                                ),
-                                                                goalsRecordReference);
-                                                        _shouldSetState = true;
-                                                      }
-                                                      logFirebaseEvent(
-                                                          'Button_firestore_query');
-                                                      _model.goalCopy =
-                                                          await queryGoalsRecordOnce(
-                                                        queryBuilder:
-                                                            (goalsRecord) =>
-                                                                goalsRecord
-                                                                    .where(
-                                                                      'name',
-                                                                      isEqualTo: _model
-                                                                          .newGoalComponentModel
-                                                                          .inputFieldTextController
-                                                                          .text,
-                                                                    )
-                                                                    .where(
-                                                                      'user',
-                                                                      isEqualTo:
-                                                                          currentUserReference,
-                                                                    ),
-                                                        singleRecord: true,
-                                                      ).then((s) =>
-                                                              s.firstOrNull);
-                                                      _shouldSetState = true;
-                                                      // update the last used goal time. We're showing the three most recently used goal in the create habit screen
-                                                      logFirebaseEvent(
                                                           'Button_backend_call');
 
-                                                      await _model
-                                                          .goalCopy!.reference
-                                                          .update(
-                                                              createGoalsRecordData(
-                                                        lastUsed:
+                                                      var habitsRecordReference =
+                                                          HabitsRecord
+                                                              .collection
+                                                              .doc();
+                                                      final newHabitData =
+                                                          createHabitsRecordData(
+                                                        behavior: _model
+                                                            .newBehaviorComponentModel
+                                                            .inputFieldTextController
+                                                            .text,
+                                                        celebration: _model
+                                                            .newCelebrationComponentModel
+                                                            .inputFieldTextController
+                                                            .text,
+                                                        prompt: _model
+                                                            .newPromptComponentModel
+                                                            .inputFieldTextController
+                                                            .text,
+                                                        promptRemind: _model
+                                                            .newPromptComponentModel
+                                                            .switchValue,
+                                                        user:
+                                                            currentUserReference,
+                                                        why: _model
+                                                            .newWhyComponentModel
+                                                            .inputFieldTextController
+                                                            .text,
+                                                        createdTime:
                                                             getCurrentTimestamp,
-                                                      ));
-                                                      if (_model.goalCopy !=
-                                                          null) {
-                                                        logFirebaseEvent(
-                                                            'Button_backend_call');
-
-                                                        var habitsRecordReference1 =
-                                                            HabitsRecord
-                                                                .collection
-                                                                .doc();
-                                                        await habitsRecordReference1
-                                                            .set(
-                                                                createHabitsRecordData(
-                                                          behavior: _model
-                                                              .newBehaviorComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          celebration: _model
-                                                              .newCelebrationComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          goal: _model.goalCopy
-                                                              ?.reference,
-                                                          prompt: _model
-                                                              .newPromptComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          promptRemind: _model
-                                                              .newPromptComponentModel
-                                                              .switchValue,
-                                                          user:
-                                                              currentUserReference,
-                                                          why: _model
-                                                              .newWhyComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          createdTime:
-                                                              getCurrentTimestamp,
-                                                          isFinished: false,
-                                                          reminder: FFAppState()
-                                                              .tempReminderRef,
-                                                        ));
-                                                        _model.newHabit = HabitsRecord
-                                                            .getDocumentFromData(
-                                                                createHabitsRecordData(
-                                                                  behavior: _model
-                                                                      .newBehaviorComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  celebration: _model
-                                                                      .newCelebrationComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  goal: _model
-                                                                      .goalCopy
-                                                                      ?.reference,
-                                                                  prompt: _model
-                                                                      .newPromptComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  promptRemind: _model
-                                                                      .newPromptComponentModel
-                                                                      .switchValue,
-                                                                  user:
-                                                                      currentUserReference,
-                                                                  why: _model
-                                                                      .newWhyComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  createdTime:
-                                                                      getCurrentTimestamp,
-                                                                  isFinished:
-                                                                      false,
-                                                                  reminder:
-                                                                      FFAppState()
-                                                                          .tempReminderRef,
-                                                                ),
-                                                                habitsRecordReference1);
-                                                        _shouldSetState = true;
-                                                        logFirebaseEvent(
-                                                            'Button_update_page_state');
-                                                        _model.newHabitRef =
-                                                            _model.newHabit
-                                                                ?.reference;
-                                                      } else {
-                                                        logFirebaseEvent(
-                                                            'Button_backend_call');
-
-                                                        var habitsRecordReference2 =
-                                                            HabitsRecord
-                                                                .collection
-                                                                .doc();
-                                                        await habitsRecordReference2
-                                                            .set(
-                                                                createHabitsRecordData(
-                                                          behavior: _model
-                                                              .newBehaviorComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          celebration: _model
-                                                              .newCelebrationComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          prompt: _model
-                                                              .newPromptComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          promptRemind: _model
-                                                              .newPromptComponentModel
-                                                              .switchValue,
-                                                          user:
-                                                              currentUserReference,
-                                                          why: _model
-                                                              .newWhyComponentModel
-                                                              .inputFieldTextController
-                                                              .text,
-                                                          createdTime:
-                                                              getCurrentTimestamp,
-                                                          isFinished: false,
-                                                          reminder: FFAppState()
-                                                              .tempReminderRef,
-                                                        ));
-                                                        _model.newHabitNoGoal =
-                                                            HabitsRecord.getDocumentFromData(
-                                                                createHabitsRecordData(
-                                                                  behavior: _model
-                                                                      .newBehaviorComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  celebration: _model
-                                                                      .newCelebrationComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  prompt: _model
-                                                                      .newPromptComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  promptRemind: _model
-                                                                      .newPromptComponentModel
-                                                                      .switchValue,
-                                                                  user:
-                                                                      currentUserReference,
-                                                                  why: _model
-                                                                      .newWhyComponentModel
-                                                                      .inputFieldTextController
-                                                                      .text,
-                                                                  createdTime:
-                                                                      getCurrentTimestamp,
-                                                                  isFinished:
-                                                                      false,
-                                                                  reminder:
-                                                                      FFAppState()
-                                                                          .tempReminderRef,
-                                                                ),
-                                                                habitsRecordReference2);
-                                                        _shouldSetState = true;
-                                                        logFirebaseEvent(
-                                                            'Button_update_page_state');
-                                                        _model.newHabitRef =
-                                                            _model
-                                                                .newHabitNoGoal
-                                                                ?.reference;
-                                                      }
+                                                        isFinished: false,
+                                                        reminder: FFAppState()
+                                                            .tempReminderRef,
+                                                      );
+                                                      await habitsRecordReference
+                                                          .set(newHabitData);
+                                                      _model.newHabit = HabitsRecord
+                                                          .getDocumentFromData(
+                                                              newHabitData,
+                                                              habitsRecordReference);
+                                                      _shouldSetState = true;
+                                                      logFirebaseEvent(
+                                                          'Button_update_page_state');
+                                                      _model.newHabitRef =
+                                                          _model.newHabit
+                                                              ?.reference;
 
                                                       logFirebaseEvent(
                                                           'Button_backend_call');
@@ -1154,12 +813,8 @@ class _CreateHabitPageWidgetState extends State<CreateHabitPageWidget> {
                                                       if (_shouldSetState)
                                                         safeSetState(() {});
                                                     },
-                                              text: (widget!.prefillGoal !=
+                                              text: (widget!.prefillWhy !=
                                                               null &&
-                                                          widget!
-                                                                  .prefillGoal !=
-                                                              '') ||
-                                                      (widget!.prefillWhy != null &&
                                                           widget!.prefillWhy !=
                                                               '') ||
                                                       (widget!.prefillPrompt !=

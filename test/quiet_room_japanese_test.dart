@@ -1,13 +1,18 @@
-// Widget tests for the Japanese home, which is Today (plan 2026-11-02, Task 27, D20, End
-// state 14): the launch it resolves before it builds (the seed confirmation on a first launch,
-// the session card on today, resume and done), the launch it resolves again when a warm app
-// meets a new local day, the session card's section counts read from a memory store, the
-// mastered count, the kept rate and the 14 dots, the quiet links, the bottom nav of Today,
-// Lessons and Topics (a tab tap under the router is a `go` on the route the home is on, so
-// the State and a dismissed Welcome back survive it, a tap on the errorBuilder home lands on
-// `/`, and nav.dart's `/` route reads the tab like the named one), and the absence of the
-// old hub's hero, rows, number strip, search and use strip (search and By use live in
-// Topics, topics_widget_test.dart).
+// Widget tests for the Japanese home, which is Tonight (plan 2026-11-02, Task 27, D20; plan
+// 2026-11-30, Task 11, End state 15): the launch it resolves before it builds (the seed
+// confirmation on a first launch, the lesson card on today, resume and done), the launch it
+// resolves again when a warm app meets a new local day, the card count and its parts read from
+// a memory store, the done state ("Done. Close the app.", what the lesson moved on the goal,
+// and the Extra practice card), all drawn by the Tonight card it shares with the signed-in
+// Today (tonight_card.dart, Task 25; quiet_room_today_tonight_test.dart), the mastered count,
+// the kept rate and the study nights line (no session dots, D6), the core skills (Task 12:
+// Words and Grammar as Mastered and studied out of everything on the sheets, Listening and
+// Conversation at a named level), the quiet links, the bottom nav of Today, Lessons and Topics
+// (a tab tap under the router is a `go` on the route the home is on, so the State and a
+// dismissed Welcome back survive it, a tap on a home an errorBuilder serves lands on `/`, and
+// nav.dart's named route reads the tab), and the absence of the old hub's
+// hero, rows, number strip, search and use strip (search and By use live in Topics,
+// topics_widget_test.dart).
 
 import 'dart:convert';
 import 'dart:io';
@@ -21,7 +26,13 @@ import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drill
 import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/core_skills.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussListWidget, kDiscussWithMari;
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
+    show MasteryDebugWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/lessons_path_widget.dart';
@@ -32,19 +43,27 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
+    show StudiedKind, metItems, setStudied;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show kV2CanUseIt, kV2SelfCheckPrefix;
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show TonightCard, kTonightLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/topics_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/welcome_back_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/backend/push_notifications/push_notifications_handler.dart';
+import 'package:habit_craft/components/pages/quiet_room_auth/quiet_room_login_widget.dart'
+    show QuietRoomLoginWidget;
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
 
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart';
 
-/// Nobody signed in, with the app's splash off: `createRouter` then builds the signed-out
-/// home for a route instead of the splash image.
+/// Nobody signed in, with the app's splash off: `createRouter` then builds the login for `/`
+/// and the Japanese home only at its named route, instead of the splash image.
 class _SignedOut extends BaseAuthUser {
   @override
   bool get loggedIn => false;
@@ -65,8 +84,9 @@ class _SignedOut extends BaseAuthUser {
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 const int day0 = 300;
 
@@ -103,19 +123,71 @@ class _DayReadFailsStore extends JpStoreMemory {
       : super.day(day);
 }
 
+/// A memory store whose read of the `studied` events fails once [failing] is set, so the core
+/// skills cannot load.
+class _StudiedReadFailsStore extends JpStoreMemory {
+  bool failing = false;
+
+  @override
+  Future<List<JpEvent>> eventsOfKind(JpEventKind kind) =>
+      failing && kind == JpEventKind.studied
+          ? Future.error(StateError('jp store: database is locked'))
+          : super.eventsOfKind(kind);
+}
+
 /// Pumps the hub on [store] at [day], and lets the launch resolve. A test that moves the day
 /// under the warm hub passes its own [clock] and sets it later.
 Future<void> pumpHub(WidgetTester tester, JpStore store,
     {int day = day0,
     Map<String, Object> prefs = const {},
-    FixedClock? clock}) async {
+    FixedClock? clock,
+    GoalSource goals = const EmptyGoalSource()}) async {
   await pumpStudyScreen(
       tester,
       QuietRoomJapaneseWidget(
-          store: store, catalog: catalog, clock: clock ?? FixedClock(at(day))),
+          store: store,
+          catalog: catalog,
+          clock: clock ?? FixedClock(at(day)),
+          goals: goals),
       prefs: prefs);
   await settle(tester);
 }
+
+/// A goal source that hands back one fixed snapshot.
+class _FixedGoals extends GoalSource {
+  const _FixedGoals(this.snapshot);
+
+  final GoalSnapshot snapshot;
+
+  @override
+  Future<GoalSnapshot> load() async => snapshot;
+}
+
+/// One active big goal with one small goal over [itemIds], started on [day0].
+GoalSnapshot goalOver(List<String> itemIds, {String canDo = 'I can greet.'}) =>
+    GoalSnapshot(bigGoals: const [
+      BigGoal(
+        id: 'b',
+        why: 'To talk.',
+        endState: 'A chat.',
+        startDay: day0 - 30,
+        dueDay: day0 + 100,
+        checkInWeekday: DateTime.sunday,
+        ifThen: IfThen(cue: 'I am tired', action: 'do the lesson'),
+      ),
+    ], smallGoals: [
+      SmallGoal(
+        id: 's',
+        bigGoalId: 'b',
+        canDo: canDo,
+        itemIds: itemIds,
+        startDay: day0 - 30,
+        endDay: day0 + 30,
+        milestoneDay: day0 + 28,
+        keyPhrase: 'こんにちは',
+        successQuestions: const ['One?', 'Two?', 'Three?'],
+      ),
+    ]);
 
 /// Sends one lifecycle event to the app, as the OS would, and lets the hub react.
 Future<void> lifecycle(WidgetTester tester, AppLifecycleState state) async {
@@ -131,7 +203,7 @@ Future<JpStoreMemory> doneStore({JpStoreMemory? into}) async {
   return store;
 }
 
-/// Lets the store's futures and the asset loads finish.
+/// Lets the store's futures and the course loads finish.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -145,29 +217,40 @@ Finder seedPill(String kind, int lesson) =>
 bool pillOn(WidgetTester tester, String kind, int lesson) =>
     tester.widget<QrPill>(seedPill(kind, lesson)).on;
 
-/// A queue entry of [section], for a hand-built plan.
-Map<String, dynamic> entryJson(String id, PlanSection section) => {
+/// A queue entry of [section], for a hand-built plan. [teach] opens it with a teach card.
+Map<String, dynamic> entryJson(String id, PlanSection section,
+        {bool teach = false}) =>
+    {
       'itemId': id,
       'kind': ItemKind.word.name,
-      'section': section.name,
+      'part': section.name,
       'costSeconds': 15,
       'wasDue': true,
+      'teach': teach,
     };
 
-/// A plan with no entries, for the queue line's format.
+/// The cards the parts of a hero line name: a new part counts its "(N cards)" when it has
+/// one, else its items; practice and surprise checks count as they read.
+int cardParts(String line) {
+  final parts = line.substring(line.indexOf(': ') + 2).split(', ');
+  var sum = 0;
+  for (final p in parts) {
+    final cards = RegExp(r'\((\d+) cards?\)').firstMatch(p);
+    sum += int.parse(
+        cards?.group(1) ?? RegExp(r'^(\d+)').firstMatch(p)!.group(1)!);
+  }
+  return sum;
+}
+
+/// A plan with no entries, for the hero line's format.
 DayPlan emptyPlan() => DayPlan(
       day: day0,
       builtAtUtc: at(day0).toUtc(),
       entries: const [],
       daysMissed: 0,
-      backlogSeconds: 0,
       targetSeconds: kTargetSeconds,
       ceilingSeconds: kCeilingSeconds,
-      gateSeconds: 0,
-      repairSlotSeconds: kRepairSlotSeconds,
       newSkip: NewSkip.values.first,
-      keepSharpRan: false,
-      dueLeft: 0,
       stretchOffer: true,
       catchUpOffer: false,
     );
@@ -284,62 +367,86 @@ void main() {
 
   group('Today card', () {
     testWidgets(
-        'names the sections with the counts of the plan in the memory store, '
-        'the minutes line and Start', (tester) async {
+        'shows one card count, then its parts, from the plan in the memory store, '
+        'and Start; no minutes', (tester) async {
       final store = await seededStore();
       await pumpHub(tester, store);
 
       final plan = DayPlan.decode((await store.day(day0))!.plan);
       final line = todaySectionsLine(plan);
-      expect(line, contains('Due '));
-      final counts = plan.counts;
-      for (final s in PlanSection.values) {
-        final n = counts[s] ?? 0;
-        if (n > 0) {
-          expect(line, contains('${sectionLabel(s)} $n'), reason: s.name);
-        } else {
-          expect(line, isNot(contains(sectionLabel(s))), reason: s.name);
-        }
-      }
       final card = find.byKey(const ValueKey('today-card'));
       expect(
           find.descendant(of: card, matching: find.text(line)), findsOneWidget);
-      expect(
-          find.descendant(
-              of: card, matching: find.text(todayMinutesLine(plan))),
-          findsOneWidget);
+      // One card count, and parts that add up to it (End state 15).
+      final total = RegExp(r'^(\d+) cards?: ').firstMatch(line);
+      expect(total, isNotNull, reason: line);
+      final cards =
+          plan.entries.length + plan.entries.where((e) => e.teach).length;
+      expect(int.parse(total!.group(1)!), cards);
+      expect(cardParts(line), cards, reason: line);
       expect(find.descendant(of: card, matching: find.text('Start')),
           findsOneWidget);
       expect(find.text('Resume'), findsNothing);
+      expect(find.textContaining('minute'), findsNothing,
+          reason: 'no minutes anywhere');
     });
 
-    test('the queue line reads as the plan sections, then the stretch', () {
+    test(
+        'the hero line is one card count, then new (with its teach cards), practice '
+        'and surprise checks, and the parts add up', () {
       var n = 0;
-      List<Map<String, dynamic>> many(int count, PlanSection s) =>
-          [for (var i = 0; i < count; i++) entryJson('x${n++}', s)];
-      final plan = DayPlan.fromJson({
+      List<Map<String, dynamic>> many(int count, PlanSection s,
+              {bool teach = false}) =>
+          [
+            for (var i = 0; i < count; i++)
+              entryJson('x${n++}', s, teach: teach)
+          ];
+      DayPlan planOf(List<Map<String, dynamic>> entries) =>
+          DayPlan.fromJson({...emptyPlan().toJson(), 'entries': entries});
+
+      final plan = planOf([
+        ...many(2, PlanSection.newItems, teach: true),
+        ...many(5, PlanSection.practice),
+        ...many(3, PlanSection.keep),
+      ]);
+      expect(todaySectionsLine(plan),
+          '12 cards: 2 new (4 cards), 5 practice, 3 surprise checks');
+      // A stored stretch from before the daily lesson adds no part: the count is the plan's.
+      final stretched = DayPlan.fromJson({
         ...emptyPlan().toJson(),
-        'entries': [
-          ...many(3, PlanSection.repair),
-          ...many(42, PlanSection.due),
-          ...many(10, PlanSection.keepSharp),
-          ...many(8, PlanSection.newItems),
-        ],
+        'entries': many(2, PlanSection.practice),
         'stretchEntries': many(4, PlanSection.newItems),
       });
-      expect(todaySectionsLine(plan),
-          'Repair 3 · Due 42 · Keep-sharp 10 · New 8 · +4 stretch');
-      expect(todayMinutesLine(plan), '15 to 20 minutes');
+      expect(stretched.stretchOffer, isTrue);
+      expect(stretched.stretchEntries, hasLength(4));
+      expect(todaySectionsLine(stretched), '2 cards: 2 practice');
 
-      final noStretch =
-          DayPlan.fromJson({...plan.toJson(), 'stretchOffer': false});
-      expect(todaySectionsLine(noStretch),
-          'Repair 3 · Due 42 · Keep-sharp 10 · New 8');
-
-      final short = DayPlan.fromJson(
-          {...plan.toJson(), 'entries': many(6, PlanSection.due)});
+      // New on a sheet opens with no teach card: its cards are its items.
       expect(
-          todayMinutesLine(short), 'About 2 min, under the 15-minute target');
+          todaySectionsLine(planOf([
+            ...many(1, PlanSection.newItems, teach: true),
+            ...many(1, PlanSection.newItems),
+            ...many(1, PlanSection.keep),
+          ])),
+          '4 cards: 2 new (3 cards), 1 surprise check');
+      expect(
+          todaySectionsLine(planOf([
+            ...many(2, PlanSection.newItems),
+            ...many(6, PlanSection.practice),
+          ])),
+          '8 cards: 2 new, 6 practice');
+      expect(
+          todaySectionsLine(planOf(many(1, PlanSection.newItems, teach: true))),
+          '2 cards: 1 new (2 cards)');
+      expect(todaySectionsLine(emptyPlan()), '');
+
+      for (final line in [
+        todaySectionsLine(plan),
+        '4 cards: 2 new (3 cards), 1 surprise check',
+      ]) {
+        final total = int.parse(RegExp(r'^(\d+)').firstMatch(line)!.group(1)!);
+        expect(cardParts(line), total, reason: line);
+      }
     });
 
     testWidgets('a session already under way shows Resume', (tester) async {
@@ -350,17 +457,189 @@ void main() {
 
       expect(find.text('Resume'), findsOneWidget);
       expect(find.text('Start'), findsNothing);
-      expect(find.text('3 of ${launch.plan!.entries.length} answered'),
+      final cards = launch.plan!.entries.length +
+          launch.plan!.entries.where((e) => e.teach).length;
+      final before = launch.plan!.entries.take(3);
+      final answered = 3 + before.where((e) => e.teach).length;
+      expect(find.text('$answered of $cards answered'), findsOneWidget);
+    });
+
+    testWidgets(
+        'the resume line counts cards like the hero line: a teach entry passed is two',
+        (tester) async {
+      final store = await seededStore();
+      final launch = await onLaunch(at(day0), store, catalog);
+      final words =
+          catalog.items.where((i) => i.kind == ItemKind.word).toList();
+      final plan = DayPlan.fromJson({
+        ...emptyPlan().toJson(),
+        'entries': [
+          entryJson(words[0].id, PlanSection.newItems, teach: true),
+          entryJson(words[1].id, PlanSection.practice),
+          entryJson(words[2].id, PlanSection.keep),
+        ],
+      });
+      await store.putDay(launch.record!
+          .copyWith(plan: jsonEncode(plan.toJson()), position: 1));
+      await pumpHub(tester, store);
+
+      final card = find.byKey(const ValueKey('today-card'));
+      expect(
+          find.descendant(
+              of: card, matching: find.text(todaySectionsLine(plan))),
+          findsOneWidget);
+      expect(todaySectionsLine(plan), startsWith('4 cards: '));
+      // The teach entry passed is its teach card and its pick: 2 of the 4 cards.
+      expect(
+          tester.widget<Text>(find.byKey(const ValueKey('home-answered'))).data,
+          '2 of 4 answered');
+      expect(find.text('1 of 3 answered'), findsNothing,
+          reason: 'entries are no unit on the card');
+      expect(find.text('Resume'), findsOneWidget);
+    });
+
+    test('the resume line counts the cards before the position', () {
+      DayPlan planOf(List<Map<String, dynamic>> entries) =>
+          DayPlan.fromJson({...emptyPlan().toJson(), 'entries': entries});
+      final teachFirst = planOf([
+        entryJson('a', PlanSection.newItems, teach: true),
+        entryJson('b', PlanSection.newItems),
+        entryJson('c', PlanSection.practice),
+      ]);
+      expect(answeredLine(teachFirst, 0), '0 of 4 answered');
+      expect(answeredLine(teachFirst, 1), '2 of 4 answered');
+      expect(answeredLine(teachFirst, 3), '4 of 4 answered');
+      final teachLast = planOf([
+        entryJson('a', PlanSection.newItems),
+        entryJson('b', PlanSection.newItems, teach: true),
+        entryJson('c', PlanSection.practice),
+      ]);
+      expect(answeredLine(teachLast, 1), '1 of 4 answered');
+      expect(answeredLine(teachLast, 2), '3 of 4 answered');
+      // A position past the end reads every card, never more.
+      expect(answeredLine(teachLast, 9), '4 of 4 answered');
+      expect(answeredLine(emptyPlan(), 0), '0 of 0 answered');
+    });
+
+    testWidgets(
+        'a finished day shows "Done. Close the app.", what the lesson moved, and the '
+        'Extra practice card; no Start', (tester) async {
+      await pumpHub(tester, await doneStore());
+
+      final card = find.byKey(const ValueKey('today-card'));
+      expect(find.descendant(of: card, matching: find.text(kDoneCloseApp)),
+          findsOneWidget);
+      expect(find.text('Done for today'), findsNothing);
+      expect(
+          find.descendant(
+              of: card, matching: find.byKey(const ValueKey('home-moved'))),
+          findsOneWidget);
+      expect(find.text(movedLine(const LessonMoved())), findsOneWidget);
+      final extra = find.byKey(const ValueKey('extra-card'));
+      expect(extra, findsOneWidget);
+      expect(find.descendant(of: extra, matching: find.text(kExtraPractice)),
+          findsOneWidget);
+      expect(
+          find.descendant(of: extra, matching: find.text(kExtraPracticeStart)),
+          findsOneWidget);
+      expect(find.text('Start'), findsNothing);
+      expect(find.text('Resume'), findsNothing);
+    });
+
+    testWidgets(
+        'the lesson card and the Extra practice card are the shared Tonight card '
+        '(Task 25)', (tester) async {
+      await pumpHub(tester, await doneStore());
+      final tonight = find.byType(TonightCard);
+      expect(tonight, findsOneWidget);
+      for (final key in ['today-card', 'extra-card']) {
+        expect(
+            find.descendant(of: tonight, matching: find.byKey(ValueKey(key))),
+            findsOneWidget,
+            reason: key);
+      }
+      expect(find.descendant(of: tonight, matching: find.text(kTonightLabel)),
           findsOneWidget);
     });
 
-    testWidgets('a finished day shows the end state and no Start',
-        (tester) async {
-      await pumpHub(tester, await doneStore());
+    testWidgets('a day under way shows no Extra practice card', (tester) async {
+      await pumpHub(tester, await seededStore());
+      expect(find.byKey(const ValueKey('extra-card')), findsNothing);
+      expect(find.text(kDoneCloseApp), findsNothing);
+      expect(find.byKey(const ValueKey('home-moved')), findsNothing);
+    });
 
-      expect(find.text('Done for today'), findsOneWidget);
-      expect(find.text('Start'), findsNothing);
-      expect(find.text('Resume'), findsNothing);
+    testWidgets(
+        'Extra practice opens a session on an extra plan, and the day keeps its '
+        'finished daily lesson', (tester) async {
+      final store = await doneStore();
+      final before = (await store.day(day0))!;
+      await pumpHub(tester, store);
+
+      await tester.tap(find.text(kExtraPracticeStart));
+      await settle(tester);
+
+      final session = find.byType(SessionWidget);
+      expect(session, findsOneWidget);
+      final plan = tester.widget<SessionWidget>(session).plan;
+      expect(plan.extra, isTrue);
+      expect(plan.entries, isNotEmpty);
+      expect(plan.section(PlanSection.keep), isEmpty,
+          reason: 'extra practice has no surprise checks');
+      final after = (await store.day(day0))!;
+      expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+      expect(after.completed, isTrue);
+      expect(after.position, before.position);
+
+      Navigator.of(tester.element(session)).pop();
+      await settle(tester);
+      expect(find.text(kDoneCloseApp), findsOneWidget);
+    });
+
+    testWidgets(
+        'Extra practice with every format earned says so and opens no session',
+        (tester) async {
+      // A seed with no studied lesson: nothing to practice, so the extra plan is empty.
+      final store = JpStoreMemory();
+      await seedFromLessons(day0, store, catalog,
+          nowUtc: at(day0).toUtc(),
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      final launch = await onLaunch(at(day0), store, catalog);
+      await store.putDay(launch.record!.copyWith(completed: true));
+      await pumpHub(tester, store);
+
+      await tester.tap(find.text(kExtraPracticeStart));
+      await settle(tester);
+      expect(find.byType(SessionWidget), findsNothing);
+      expect(find.text(kExtraPracticeEmpty), findsOneWidget);
+    });
+
+    testWidgets(
+        'with a stored goal, the done card says what the lesson moved on it',
+        (tester) async {
+      final store = JpStoreMemory();
+      final item = catalog.ofKind(ItemKind.word).first;
+      final other = catalog.ofKind(ItemKind.word)[1];
+      // Every scored probe right on 3 days ends Learning on day0 (plan 2026-11-30, Task 3).
+      for (final it in [item, other]) {
+        for (final d in [day0 - 2, day0 - 1, day0]) {
+          for (final p in it.scoredProbes) {
+            await record(store, answer(it, d, Grade.clear, probe: p));
+          }
+        }
+      }
+      expect((await store.mastery(item.id))!.status, MasteryStatus.waiting);
+      await doneStore(into: store);
+      await pumpHub(tester, store,
+          goals: _FixedGoals(goalOver([item.id], canDo: 'I can say hi.')));
+
+      // The other word left Learning too, but it is on no goal.
+      expect(
+          find.text(movedLine(const LessonMoved(
+              onGoal: true, leftLearning: 1, ready: ['I can say hi.']))),
+          findsOneWidget);
+      expect(find.text('On your goal: 1 left Learning'), findsOneWidget);
+      expect(find.text('Ready: I can say hi.'), findsOneWidget);
     });
 
     testWidgets("Start opens the Review session on today's plan",
@@ -388,7 +667,7 @@ void main() {
       final store = await doneStore();
       final clock = FixedClock(at(day0));
       await pumpHub(tester, store, clock: clock);
-      expect(find.text('Done for today'), findsOneWidget);
+      expect(find.text(kDoneCloseApp), findsOneWidget);
 
       clock.set(at(day0 + 1));
       // The states on the way to the background and back, in the order the framework
@@ -398,12 +677,12 @@ void main() {
       await lifecycle(tester, AppLifecycleState.paused);
       await lifecycle(tester, AppLifecycleState.hidden);
       await lifecycle(tester, AppLifecycleState.inactive);
-      expect(find.text('Done for today'), findsOneWidget);
+      expect(find.text(kDoneCloseApp), findsOneWidget);
       expect(find.text('Start'), findsNothing);
       expect(await store.day(day0 + 1), isNull);
 
       await lifecycle(tester, AppLifecycleState.resumed);
-      expect(find.text('Done for today'), findsNothing);
+      expect(find.text(kDoneCloseApp), findsNothing);
       expect(find.text('Start'), findsOneWidget);
       final plan = DayPlan.decode((await store.day(day0 + 1))!.plan);
       expect(plan.returnMode, isFalse);
@@ -421,7 +700,7 @@ void main() {
       expect(reads, greaterThan(0), reason: 'the first launch read the record');
 
       await lifecycle(tester, AppLifecycleState.resumed);
-      expect(find.text('Done for today'), findsOneWidget);
+      expect(find.text(kDoneCloseApp), findsOneWidget);
       expect(find.text('Start'), findsNothing);
       expect(store.dayReads, reads, reason: 'no second launch resolution');
     });
@@ -469,7 +748,7 @@ void main() {
       addTearDown(router.dispose);
       await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
       await settle(tester);
-      expect(find.text('Done for today'), findsOneWidget);
+      expect(find.text(kDoneCloseApp), findsOneWidget);
 
       await tester.tap(find.text('Conjugation'));
       await tester.pumpAndSettle();
@@ -480,10 +759,74 @@ void main() {
       await tester.pumpAndSettle();
       await settle(tester);
       expect(find.text('the drills'), findsNothing);
-      expect(find.text('Done for today'), findsNothing);
+      expect(find.text(kDoneCloseApp), findsNothing);
       expect(find.text('Start'), findsOneWidget);
       expect(await store.day(day0 + 1), isNotNull);
     });
+  });
+
+  // The same day: a quiet link's screen can write attempts, so the done card reads the
+  // record again when it returns, as Today's card does (quiet_room_today_tonight_test.dart).
+  group('a quiet link reads the card again when its screen returns', () {
+    for (final label in [
+      'Conjugation',
+      'Verb pairs',
+      'Numbers and counters',
+      kDiscussWithMari,
+      'Study record',
+      'Sign in to sync',
+    ]) {
+      testWidgets(
+          '$label: an item that leaves Learning while it is up moves the done card',
+          (tester) async {
+        final store = JpStoreMemory();
+        final item = catalog.ofKind(ItemKind.word).first;
+        for (final d in [day0 - 2, day0 - 1]) {
+          for (final p in item.scoredProbes) {
+            await record(store, answer(item, d, Grade.clear, probe: p));
+          }
+        }
+        await doneStore(into: store);
+
+        GoRoute stub(String name, String path) => GoRoute(
+            name: name, path: path, builder: (_, __) => Text('opened $name'));
+        final router = GoRouter(routes: [
+          GoRoute(
+              path: '/',
+              builder: (_, __) => QuietRoomJapaneseWidget(
+                  store: store, catalog: catalog, clock: FixedClock(at(day0)))),
+          stub(MasteryDebugWidget.routeName, MasteryDebugWidget.routePath),
+          stub(DiscussListWidget.routeName, DiscussListWidget.routePath),
+          stub(
+              QuietRoomDrillsWidget.routeName, QuietRoomDrillsWidget.routePath),
+          stub(kSignInRouteName, '/quietRoomLogin'),
+        ]);
+        addTearDown(router.dispose);
+        await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
+        await settle(tester);
+        const before = 'Nothing left Learning today.';
+        expect(movedLine(const LessonMoved()), before);
+        expect(find.text(before), findsOneWidget);
+
+        final link = find.widgetWithText(TextButton, label);
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('opened '), findsOneWidget);
+
+        for (final p in item.scoredProbes) {
+          await record(store, answer(item, day0, Grade.clear, probe: p));
+        }
+        router.pop();
+        await tester.pumpAndSettle();
+        await settle(tester);
+
+        const after = 'Today: 1 left Learning';
+        expect(movedLine(const LessonMoved(leftLearning: 1)), after);
+        expect(find.text(after), findsOneWidget);
+        expect(find.text(before), findsNothing);
+      });
+    }
   });
 
   group('Today (D20)', () {
@@ -537,16 +880,19 @@ void main() {
       final store = JpStoreMemory();
       final item = catalog.ofKind(ItemKind.word).first;
       final probes = item.scoredProbes.toList();
-      // Four clears on four days, the fourth 22 days after the third: Mastered on day0 - 28.
-      final clears = [day0 - 60, day0 - 57, day0 - 50, day0 - 28];
-      for (var i = 0; i < clears.length; i++) {
-        await record(
-            store,
-            answer(item, clears[i], Grade.clear,
-                probe: probes[i % probes.length]));
+      // Every scored probe right on 3 days ends Learning on day0 - 58 (plan 2026-11-30,
+      // Task 3). Then 3 right surprise checks, one in each window: Mastered on day0 - 39.
+      for (final d in [day0 - 60, day0 - 59, day0 - 58]) {
+        for (final p in probes) {
+          await record(store, answer(item, d, Grade.clear, probe: p));
+        }
+      }
+      expect((await store.mastery(item.id))!.status, MasteryStatus.waiting);
+      for (final d in [day0 - 56, day0 - 51, day0 - 39]) {
+        await record(store, answer(item, d, Grade.clear, probe: probes.first));
       }
       expect((await store.mastery(item.id))!.status, MasteryStatus.mastered,
-          reason: 'the four clears master the word');
+          reason: 'the 3 surprise checks master the word');
       // Two maintenance reviews in the window, one clear and one hinted; an early clear
       // and a Say-it answer are no review.
       await record(store, answer(item, day0 - 20, Grade.clear));
@@ -576,24 +922,147 @@ void main() {
       expect(find.textContaining('%'), findsNothing);
     });
 
-    testWidgets('the 14 dots mark the days whose session completed',
-        (tester) async {
-      final store = await seededStore();
+    testWidgets(
+        'the habit line counts study nights from finished lessons, and no session '
+        'dots show (D6)', (tester) async {
+      final store = JpStoreMemory();
+      await seedFromLessons(day0 - 40, store, catalog,
+          nowUtc: at(day0 - 40).toUtc());
       final plan = jsonEncode(emptyPlan().toJson());
+      // Finished lessons 38 days ago (past any 14-day window), 3 days ago and yesterday; a
+      // lesson left under way 2 days ago is no study night.
+      await store
+          .putDay(DayRecord(day: day0 - 38, plan: plan, completed: true));
       await store.putDay(DayRecord(day: day0 - 3, plan: plan, completed: true));
       await store.putDay(DayRecord(day: day0 - 2, plan: plan, position: 4));
       await store.putDay(DayRecord(day: day0 - 1, plan: plan, completed: true));
       await pumpHub(tester, store);
 
-      final dots = (await loadHomeRecord(store, catalog.byId, day0)).dots;
-      expect(dots, [
-        for (var i = 0; i < kHomeDots; i++) i == 10 || i == 12,
-      ]);
+      expect((await loadHomeRecord(store, catalog.byId, day0)).studyNights, 3);
       expect(
-          find.descendant(
-              of: find.byKey(const ValueKey('home-dots')),
-              matching: find.text('2 of 14 days')),
-          findsOneWidget);
+          tester.widget<Text>(find.byKey(const ValueKey('home-nights'))).data,
+          '3 study nights');
+      expect(find.byKey(const ValueKey('home-dots')), findsNothing);
+      expect(find.textContaining(RegExp(r'of \d+ days')), findsNothing,
+          reason: 'no streak-like day count');
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).shape == BoxShape.circle),
+          findsNothing,
+          reason: 'no dots');
+
+      // Today's lesson finished makes one more night.
+      final launch = await onLaunch(at(day0), store, catalog);
+      await store.putDay(launch.record!.copyWith(completed: true));
+      expect((await loadHomeRecord(store, catalog.byId, day0)).studyNights, 4);
+    });
+
+    test('the study nights line', () {
+      expect(studyNightsLine(0), 'No study nights yet');
+      expect(studyNightsLine(1), '1 study night');
+      expect(studyNightsLine(12), '12 study nights');
+    });
+
+    testWidgets(
+        'shows Words and Grammar as Mastered and studied out of everything on the '
+        'sheets, and Listening and Conversation at a named level (Task 12)',
+        (tester) async {
+      final store = JpStoreMemory();
+      final item = catalog.ofKind(ItemKind.word).first;
+      expect(item.formats, contains(AttemptFormat.hear));
+      final probes = item.scoredProbes.toList();
+      // Learning ends on day0 - 58, and 3 right surprise checks master the word on day0 - 39.
+      for (final d in [day0 - 60, day0 - 59, day0 - 58]) {
+        for (final p in probes) {
+          await record(store, answer(item, d, Grade.clear, probe: p));
+        }
+      }
+      for (final d in [day0 - 56, day0 - 51, day0 - 39]) {
+        await record(store, answer(item, d, Grade.clear, probe: probes.first));
+      }
+      expect((await store.mastery(item.id))!.status, MasteryStatus.mastered);
+      await seededStore(into: store);
+      // One small goal marked done: its can-do is one Conversation point.
+      final goal = goalOver([item.id]);
+      final done = GoalSnapshot(
+          bigGoals: goal.bigGoals,
+          smallGoals: [goal.smallGoals.single.copyWith(doneDay: day0 - 1)]);
+      await pumpHub(tester, store, goals: _FixedGoals(done));
+
+      // Counted here from the catalog and the default studied set, not through core_skills.
+      final wordSheet = [
+        for (final i in catalog.items)
+          if (i.kind == ItemKind.word && i.lesson != null) i
+      ];
+      final grammarSheet = [
+        for (final i in catalog.items)
+          if ((i.kind == ItemKind.grammar || i.kind == ItemKind.particle) &&
+              i.lesson != null)
+            i
+      ];
+      final met = metItems(catalog.items, SeedLessons.standard());
+      final wordsStudied = wordSheet.where((i) => met.contains(i.id)).length;
+      final grammarStudied =
+          grammarSheet.where((i) => met.contains(i.id)).length;
+      expect(wordsStudied, greaterThan(0));
+      expect(wordsStudied, lessThan(wordSheet.length));
+
+      String text(String key) =>
+          tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+      expect(
+          text('core-words'),
+          'Words: 1 Mastered. Studied: $wordsStudied of the '
+          '${wordSheet.length} words on your sheets.');
+      expect(
+          text('core-grammar'),
+          'Grammar: 0 Mastered. Studied: $grammarStudied of the '
+          '${grammarSheet.length} patterns on your sheets.');
+      expect(text('core-listening'), 'Listening 1 / 10: a first word');
+      expect(
+          text('core-conversation'), 'Conversation 1 / 10: a first exchange');
+    });
+
+    testWidgets('studying one more word sheet raises studied and adds no point',
+        (tester) async {
+      final store = await seededStore();
+      final before = await loadCoreSkills(store, catalog);
+      final unstudied = catalog.items
+          .where((i) =>
+              i.kind == ItemKind.word &&
+              i.lesson != null &&
+              !SeedLessons.standard().wordLessons.contains(i.lesson))
+          .first
+          .lesson!;
+      await setStudied(store, StudiedKind.words, unstudied, true,
+          atUtc: at(day0).toUtc());
+      await pumpHub(tester, store);
+      final after = await loadCoreSkills(store, catalog);
+
+      expect(after.words.studied, greaterThan(before.words.studied));
+      expect(after.words.total, before.words.total);
+      expect(after.words.mastered, 0);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('core-words'))).data,
+          wordsLine(after.words));
+    });
+
+    testWidgets(
+        'a core skills read that fails is reported and Tonight still shows',
+        (tester) async {
+      final store = _StudiedReadFailsStore();
+      await seededStore(into: store);
+      // Today's plan is stored, so the launch reads no studied event: only the core skills do.
+      await onLaunch(at(day0), store, catalog);
+      store.failing = true;
+      final capture = CaughtCapture();
+      await pumpHub(tester, store);
+      capture.stop();
+
+      expect(capture.reasons,
+          contains('while loading the core skills for Tonight'));
+      expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('core-skills')), findsNothing);
     });
 
     testWidgets('a quiet link opens its screen over Today', (tester) async {
@@ -701,9 +1170,10 @@ void main() {
     testWidgets(
         'on the errorBuilder home a tab tap lands on /: Lessons shows on a real route',
         (tester) async {
-      // nav.dart's errorBuilder serves the signed-out home for an unmatched URL. go_router
-      // builds that page outside its State registry, so `GoRouterState.of` throws there,
-      // and a `go` on the bogus path would build a new State on every tap.
+      // A router whose errorBuilder serves the home for an unmatched URL (nav.dart's served
+      // it signed out until Task 29 made it the login). go_router builds that page outside
+      // its State registry, so `GoRouterState.of` throws there, and a `go` on the bogus path
+      // would build a new State on every tap.
       final store = await seededStore();
       Widget home(GoRouterState state) => QuietRoomJapaneseWidget(
           store: store,
@@ -760,7 +1230,7 @@ void main() {
     testWidgets(
         'from the root route, after Not now, a tab tap keeps the home: Lessons shows '
         'and Welcome back stays dismissed (End state 6)', (tester) async {
-      // nav.dart's shape: the app starts at `/`, and the home has a named route too. A
+      // A home on `/` with a named route too. A
       // `goNamed` from `/` builds a second page and a fresh State, which asks Welcome back
       // again; a `go` on `/` keeps the one State.
       final store = DayReadsStore();
@@ -822,20 +1292,18 @@ void main() {
     });
 
     testWidgets(
-        'nav.dart serves the signed-out home at / and by name as two pages, and '
-        'each reads the tab', (tester) async {
+        'nav.dart serves the Japanese home by name, and its page reads the tab; '
+        'signed out, / is the login (Task 29)', (tester) async {
       final router = createRouter(AppStateNotifier.instance);
       addTearDown(router.dispose);
       final config = router.configuration;
       RouteMatchList match(String location) => config.findMatch(location);
-      final root = match('/?tab=lessons');
       final named = match('${QuietRoomJapaneseWidget.routePath}?tab=topics');
-      expect(root.error, isNull);
       expect(named.error, isNull);
-      // The premise of the tab tap: `/?tab=...` is the same page as `/`, and the named
-      // route is another page, so only a `go` on the current path keeps the State.
-      expect(root.matches.single.pageKey, match('/').matches.single.pageKey);
-      expect(root.matches.single.pageKey, isNot(named.matches.single.pageKey));
+      // The premise of the tab tap: `?tab=...` keeps the page of its path, so a `go` on
+      // the current path keeps the State.
+      expect(named.matches.single.pageKey,
+          match(QuietRoomJapaneseWidget.routePath).matches.single.pageKey);
 
       // The page each route builds, with the splash off and nobody signed in.
       final app = AppStateNotifier.instance;
@@ -845,25 +1313,30 @@ void main() {
         app.user = null;
         app.showSplashImage = true;
       });
-      HomeTab? built(RouteMatchList list) {
+      Widget screen(RouteMatchList list) {
         final m = list.matches.single;
         final state = router.routerDelegate.builder.buildState(list, m);
-        HomeTab? tab;
         final context = tester.element(find.byType(SizedBox));
         final page = (m.route as GoRoute).pageBuilder!(context, state);
         final child = page is MaterialPage
             ? page.child
             : (page as CustomTransitionPage).child;
-        final home = (child as PushNotificationsHandler).child;
-        if (home is QuietRoomJapaneseWidget) tab = home.tab;
-        return tab;
+        return (child as PushNotificationsHandler).child;
+      }
+
+      HomeTab? built(RouteMatchList list) {
+        final home = screen(list);
+        return home is QuietRoomJapaneseWidget ? home.tab : null;
       }
 
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-      expect(built(root), HomeTab.lessons);
       expect(built(named), HomeTab.topics);
-      expect(built(match('/')), HomeTab.today);
+      expect(built(match('${QuietRoomJapaneseWidget.routePath}?tab=lessons')),
+          HomeTab.lessons);
       expect(built(match(QuietRoomJapaneseWidget.routePath)), HomeTab.today);
+      // The course needs an account, so signed out `/` opens the login, not the home
+      // (signed_out_start_test.dart).
+      expect(screen(match('/?tab=lessons')), isA<QuietRoomLoginWidget>());
     });
   });
 
@@ -889,17 +1362,18 @@ void main() {
         );
     ItemDefLike? lookup(String id) => id == 'w' ? w : null;
     final log = [
-      // Mastered by the clear on day 32.
-      for (final d in [0, 3, 10, 32]) bare(d, Grade.clear),
+      // A pick-only word: the pick on day 0 ends Learning, and the right checks on days 2,
+      // 7 and 19 (one in each window) master it on day 19 (plan 2026-11-30, Task 3).
+      for (final d in [0, 2, 7, 19]) bare(d, Grade.clear),
       bare(35, Grade.clear),
       bare(50, Grade.clear),
       bare(60, Grade.hinted),
       bare(65, Grade.clear, source: Source.early),
       bare(66, Grade.clear, source: Source.sayIt),
       bare(67, Grade.unscored),
-      bare(68,
-          Grade.wrong), // a review of a Mastered item: kept no, and now Shaky
-      bare(69, Grade.clear), // Shaky: no longer a kept review
+      // A review of a Mastered item: kept no. It resets the checks and keeps the label.
+      bare(68, Grade.wrong),
+      bare(69, Grade.clear), // still Mastered, so still a kept review
       bare(55, Grade.clear, id: 'unknown'),
     ];
 
@@ -907,14 +1381,14 @@ void main() {
         'counts the scored reviews of a Mastered item in the 30 days, and the clear ones',
         () {
       final r = keptRateOf(log, lookup, 70);
-      expect(r.reviews, 3, reason: 'days 50, 60 and 68');
-      expect(r.kept, 1, reason: 'day 50');
+      expect(r.reviews, 4, reason: 'days 50, 60, 68 and 69');
+      expect(r.kept, 2, reason: 'days 50 and 69');
     });
 
     test('never counts the answer that masters, nor one past the window', () {
       final r = keptRateOf(log, lookup, 70, days: 100);
-      expect(r.reviews, 4, reason: 'days 35, 50, 60 and 68; not day 32');
-      expect(r.kept, 2);
+      expect(r.reviews, 5, reason: 'days 35, 50, 60, 68 and 69; not day 19');
+      expect(r.kept, 3);
       expect(
           keptRateOf(log, lookup, 40),
           isA<KeptRate>()
@@ -929,13 +1403,48 @@ void main() {
       final mixed = [...log.skip(5), ...log.take(5)];
       for (final rows in [log.reversed.toList(), mixed]) {
         final r = keptRateOf(rows, lookup, 70);
-        expect(r.reviews, 3, reason: 'days 50, 60 and 68');
-        expect(r.kept, 1, reason: 'day 50');
+        expect(r.reviews, 4, reason: 'days 50, 60, 68 and 69');
+        expect(r.kept, 2, reason: 'days 50 and 69');
         final wide = keptRateOf(rows, lookup, 70, days: 100);
-        expect(wide.reviews, 4, reason: 'days 35, 50, 60 and 68; not day 32');
-        expect(wide.kept, 2);
+        expect(wide.reviews, 5,
+            reason: 'days 35, 50, 60, 68 and 69; not day 19');
+        expect(wide.kept, 3);
       }
       expect(keptRateOf(const [], lookup, 70).rate, isNull);
+    });
+
+    test(
+        'a keep-sharp answer on a Mastered item is a kept review though not due; a '
+        'not-due re-ask is not', () {
+      // The first 4 rows master the word on day 19, as in the log above.
+      final mastered = log.take(4).toList();
+      Attempt notDue(int day, Source source) {
+        final a = bare(day, Grade.clear, source: source);
+        return Attempt(
+          itemId: a.itemId,
+          probeId: a.probeId,
+          template: a.template,
+          production: a.production,
+          selfGraded: a.selfGraded,
+          atUtc: a.atUtc,
+          localDay: a.localDay,
+          grade: a.grade,
+          rating: a.rating,
+          hintLevel: a.hintLevel,
+          wasDue: false,
+          source: a.source,
+          sessionId: a.sessionId,
+        );
+      }
+
+      final sharp =
+          keptRateOf([...mastered, notDue(30, Source.keepSharp)], lookup, 40);
+      expect(sharp.reviews, 1, reason: 'the keep-sharp clear on day 30');
+      expect(sharp.kept, 1);
+      final reask =
+          keptRateOf([...mastered, notDue(30, Source.review)], lookup, 40);
+      expect(reask.reviews, 0,
+          reason: 'a not-due review answer is no kept review');
     });
 
     test('the line reads as a whole percent with its counts, or plainly', () {
@@ -944,6 +1453,93 @@ void main() {
       expect(const KeptRate(kept: 0, reviews: 0).rate, isNull);
       expect(keptRateLine(const KeptRate(kept: 0, reviews: 0)),
           'Kept rate: no reviews of mastered items in the last 30 days');
+    });
+  });
+
+  group('lessonMovedOf (what the lesson moved on the goal)', () {
+    Attempt pick(int day, String id, {Grade grade = Grade.clear}) => Attempt(
+          itemId: id,
+          probeId: 'p',
+          template: 'card',
+          production: false,
+          selfGraded: true,
+          atUtc: at(day).toUtc(),
+          localDay: day,
+          grade: grade,
+          rating: fsrsRatingFor(grade),
+          hintLevel: 0,
+          wasDue: true,
+          source: Source.review,
+          sessionId: 'test',
+        );
+    // Pick-only words: one right pick ends Learning, and right checks on days 2, 7 and 19
+    // master it (plan 2026-11-30, Task 3).
+    ItemDefLike? lookup(String id) => id == 'unknown' ? null : _Word(id);
+
+    test('counts the items that left Learning today, and only today', () {
+      final log = [pick(0, 'a'), pick(0, 'b'), pick(1, 'c')];
+      final m = lessonMovedOf(log, lookup, 0);
+      expect(m.leftLearning, 2);
+      expect(m.checksPassed, 0);
+      expect(m.mastered, 0);
+      expect(m.onGoal, isFalse);
+      expect(lessonMovedOf(log, lookup, 1).leftLearning, 1);
+      expect(movedLine(m), 'Today: 2 left Learning');
+      // Rows in reverse order fold the same (canonical replay order).
+      expect(lessonMovedOf(log.reversed.toList(), lookup, 0).leftLearning, 2);
+    });
+
+    test('counts the checks passed today, and an item Mastered today', () {
+      final log = [
+        for (final d in [0, 2, 7, 19]) pick(d, 'a'),
+        for (final d in [0, 2]) pick(d, 'b'),
+        pick(19, 'unknown'),
+      ];
+      final day2 = lessonMovedOf(log, lookup, 2);
+      expect(day2.checksPassed, 2);
+      expect(day2.leftLearning, 0);
+      expect(movedLine(day2), 'Today: 2 checks passed');
+
+      final day19 = lessonMovedOf(log, lookup, 19);
+      expect(day19.checksPassed, 1, reason: "a's third check");
+      expect(day19.mastered, 1);
+      expect(movedLine(day19), 'Today: 1 check passed · 1 Mastered');
+    });
+
+    test(
+        'a missed check is no move, and an item back in Learning is not counted',
+        () {
+      final log = [pick(0, 'a'), pick(3, 'a', grade: Grade.wrong)];
+      final m = lessonMovedOf(log, lookup, 3);
+      expect(m.leftLearning, 0);
+      expect(m.checksPassed, 0);
+      expect(movedLine(m), 'Nothing left Learning today.');
+    });
+
+    test(
+        'with a goal, only its items count, and a small goal that became ready today '
+        'is named', () {
+      final goals = goalOver(['a', 'b'], canDo: 'I can order food.');
+      final log = [pick(day0 - 1, 'a'), pick(day0, 'b'), pick(day0, 'c')];
+      final m = lessonMovedOf(log, lookup, day0, goals: goals);
+      expect(m.onGoal, isTrue);
+      expect(m.leftLearning, 1, reason: 'b only: c is on no goal');
+      expect(m.ready, ['I can order food.']);
+      expect(movedLine(m), 'On your goal: 1 left Learning');
+      expect(readyLine(m.ready.single), 'Ready: I can order food.');
+
+      // Ready yesterday already: not news today.
+      final next = lessonMovedOf(
+          [...log, pick(day0 + 1, 'c')], lookup, day0 + 1,
+          goals: goals);
+      expect(next.ready, isEmpty);
+      expect(movedLine(next), 'On your goal: nothing left Learning today.');
+
+      // A goal that is not ready names nothing.
+      final partial =
+          lessonMovedOf([pick(day0, 'a')], lookup, day0, goals: goals);
+      expect(partial.ready, isEmpty);
+      expect(partial.leftLearning, 1);
     });
   });
 }
@@ -962,9 +1558,12 @@ class _Word implements ItemDefLike {
   @override
   int get probeCount => 1;
 
-  // No moded card, so the three-mode clause (plan 2026-11-06, Task 7, PIN-7) never binds here.
   @override
   Set<ProbeMode> get modes => const {};
+
+  // One self-graded card: a pick, so one right pick ends Learning (plan 2026-11-30, Task 3).
+  @override
+  Set<AttemptFormat> get formats => const {AttemptFormat.pick};
 }
 
 /// An answer on [item] on [day], as the session writes it.

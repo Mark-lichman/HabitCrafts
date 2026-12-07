@@ -1,0 +1,5 @@
+[
+ {"id": "made.L1.1", "lesson": 1, "pattern": "ふつうForm＋んです（reason）", "example": "かぜで みっかも やすんだんです。", "goal": "Give a reason", "requires_forms": ["plain"]},
+ {"id": "made.L1.2", "lesson": 1, "pattern": "てForm＋ください（request）", "example": "まどを あけて ください。", "goal": "Ask someone to do something", "requires_forms": ["te"]},
+ {"id": "made.L2.1", "lesson": 2, "pattern": "〜という いみです（meaning）", "example": "「いりぐち」は はいる ところという いみです。", "goal": "Say what a sign means", "requires_forms": ["dictionary"]}
+]

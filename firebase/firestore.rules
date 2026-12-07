@@ -56,11 +56,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Retired (plan 2026-11-30, Task 18). No screen reads or writes the old
+    // habit goals. The operator exports and clears them with admin access.
     match /goals/{document} {
-      allow create: if true;
-      allow read: if signedIn();
-      allow write: if signedIn();
-      allow delete: if false;
+      allow read, write: if false;
     }
 
     match /group_member_state/{document} {
@@ -189,7 +188,8 @@ service cloud.firestore {
     // device still signed in cannot write after the cleanup (PIN-13).
     // The users rule still lets that device recreate users/{uid}, so the
     // account-delete cleanup also writes deleted_accounts/{uid} first, and
-    // no request passes while that marker exists.
+    // no request passes while that marker exists. The goals under
+    // users/{uid}/jp_goals use the same check.
     function jpOwner(uid) {
       return signedIn()
           && request.auth.uid == uid
@@ -230,6 +230,25 @@ service cloud.firestore {
     // Each device's last sync time, for the devices page.
     match /users/{uid}/devices/{deviceId} {
       allow read, write: if jpOwner(uid);
+    }
+
+    // The learner's goals: big goals, small goals and self-assessments
+    // (plan 2026-11-30, Task 14, D7). Goals are edited in place, so the owner
+    // may create, update and delete them. Only the owner, signed in with a
+    // real account, while users/{uid} exists and no deleted_accounts marker
+    // does. Account delete removes them with the rest of users/{uid}.
+    match /users/{uid}/jp_goals/{goalId} {
+      allow read, write: if jpOwner(uid);
+    }
+
+    // The manifest of the learner's course material, whose files sit in
+    // Storage under users/{uid}/course/ (plan 2026-11-30, Task 19, D4).
+    // pipeline/jp/publish.py writes it with the admin SDK, which skips
+    // rules, so a client only reads it: the owner, with the same check as
+    // the record. Account delete removes it with the rest of users/{uid}.
+    match /users/{uid}/jp_course/{docId} {
+      allow read: if jpOwner(uid);
+      allow write: if false;
     }
 
     match /ff_user_push_notifications/{id} {

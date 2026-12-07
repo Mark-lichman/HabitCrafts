@@ -2,6 +2,11 @@
 // (leitner.dart), so the store, the plan builder and the session never name an algorithm
 // (D12, D13).
 //
+// Under the Learning and Mastery rule (plan 2026-11-30, D9) the schedule no longer decides
+// Learning or Mastery. It spaces only a Mastered item with all its surprise checks, when it
+// resurfaces (`resurfacesByFsrs` in check_scheduler.dart). A waiting item comes back on its
+// seeded check day instead (`nextCheck`, `keepDay`), and the mastery fold reads the answers.
+//
 // Days are local day numbers: whole integers, one per 04:00-to-04:00 local day (D15). The
 // scheduler never reads a clock. Callers turn a moment into a day with `localDay()` and pass
 // the number in, which keeps every function here pure and replayable from the attempt log.

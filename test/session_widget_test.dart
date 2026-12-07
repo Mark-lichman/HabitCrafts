@@ -1,27 +1,36 @@
 // Widget tests for the Review session (plan 2026-11-02, Task 18, End state 10).
 //
-// The session walks a hand-built `DayPlan` over the shipped catalog on a memory store with an
+// The session walks a hand-built `DayPlan` over the test course on a memory store with an
 // injected clock. A fake probe builder stands in for the probe widgets (tested on their own in
 // probe_widgets_test.dart): it shows four buttons that hand on a clear, a hinted, a wrong or an
-// unscored draft. The cases: the section order and the "Due · 1 of 2" line, the attempt written
+// unscored draft. The cases: the part order and the "Practice · 1 of 3" line, the attempt written
 // at answer time with the entry's `wasDue` and source (ASK-6), the no-credit card (PIN-3), the
-// Clear and Mastered cards (the fourth clear, and a Shaky item's regain), a wrong with no card
+// Clear and Mastered cards (the third right surprise check, and a cached old-rule Shaky item's
+// regain), a wrong with no card
 // (straight on when the answer was on screen, else the probe held under one Next, with the
 // real probes) and its re-ask as the last entry of its section, not due (PIN-11, operator
 // ruling 2026-11-05), the skip that moves an entry to the end of its
 // section once, the soft stop at the target with Stop and Keep going, the end at the ceiling
 // with the rest left due (PIN-5), One more (10) inside the ceiling, the catch-up only when the
 // plan offers it and only on a tap (PIN-12), the stretch only under its conditions (PIN-6),
-// the 14 dots over the days whose session completed, the end card listing two mastered items
+// an end card with no session dots (D6), the end card listing two mastered items
 // that share a title (PIN-16), a resume (`position`) that carries the estimate (skips
 // included, a skipped re-ask among them), the day's counts, the mastered-today list and a
 // taken offer on instead of restarting them, and a double tap on a card's button that runs
 // its action once.
 //
-// Review the lesson (plan 2026-11-06, Task 2, End state 1, PIN-5): under the app's router the
-// link on an unanswered card pushes the item kind's lesson target, Back returns to the same
-// card unanswered and marked "Lesson reviewed", and a clear after it is written hinted at hint
-// level 1; wrong, hinted and unscored answers are untouched; the review covers that card only;
+// Help without penalty (plan 2026-11-30, Task 8, End state 9): a first wrong gets one more
+// try on the same card with the answer hidden, written not due; a right second try earns
+// nothing; the item returns later in the part, at most `kMaxReturns` times. On a due surprise
+// check, a plain wrong is a miss (the control), while Show answer, an answer after the hint
+// ladder's last rung and a wrong after Look at the sheet are help: no miss, no second try
+// after an answer the learner asked for, and the item still returns.
+//
+// Look at the sheet (plan 2026-11-06, Task 2, End state 1; plan 2026-11-30, Task 8): under the
+// app's router the link on an unanswered card pushes the item kind's lesson target, Back
+// returns to the same card unanswered and marked "Lesson reviewed", and every answer after it
+// is marked `lookedAtLesson`, help that earns nothing and is never a miss; a clear is written
+// hinted at its own hint level; the review covers that card only;
 // the link is gone once the card is answered; opening a lesson writes no attempt; an opener
 // that fails leaves the card unreviewed, so a clear after it stays clear, and a failure after
 // an earlier open of the same card keeps that mark; every item kind's link, and both a taught
@@ -32,8 +41,9 @@
 // with the real spoken probe and a fake PronunciationService, a word's spoken card is scored
 // against its hiragana; a correct score writes a spoken clear, a close writes hinted with
 // `spokenClose` and leaves the hinted row as it was, an unverified score writes unscored with
-// no self-mark and moves the entry back, a wrong holds the card under one Next, a close after
-// Review the lesson loses its mark, and Practice now scores through the same service. The
+// no self-mark and moves the entry back, a wrong asks once more with the answer hidden and a
+// second wrong holds the card under one Next, a close after Look at the sheet loses its mark,
+// and Practice now scores through the same service. The
 // grade cases build the spoken card directly, so they do not pin which probe the session
 // picks next (the "next card" group tests the pick). Two plumbing cases go through each
 // widget's own standardProbeBuilder: an injected service reaches the probe in the session
@@ -54,9 +64,18 @@
 // different card; the rotation is by attempts so far, not away from the card just missed),
 // while the held card keeps the probe it was answered on. A due entry, in the session or in
 // Practice now, keeps the first needed mode.
+//
+// Teach cards and hear cards (plan 2026-11-30, Task 7, End state 8): a teach entry opens with
+// a teach card that shows the item on its own, plays it, has a Speak that never grades and
+// writes no attempt, then asks a pick of the same item; an entry with no teach mark asks its
+// pick at once; a re-ask after a wrong and an entry moved back after an unscored pick come
+// back with no second teach card. An entry naming hear asks a word's hear card, which shows
+// no Japanese text and writes a hear clear. `nextProbe` asks a format the entry names, and a
+// word's hear card (no mode) is needed once every mode has a clear.
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,14 +109,19 @@ import 'support/fake_pronunciation.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+final catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 final words = catalog.ofKind(ItemKind.word);
 
 const int today = 300;
 
 /// 10:00 local on [day].
 DateTime at(int day) => dayStart(day).add(const Duration(hours: 6));
+
+/// The entries of a stretch offer in a hand-built plan ("4 more new"). The daily lesson
+/// makes no stretch (plan 2026-11-30, Task 6); a stored plan from before it can hold one.
+const int kStretchSize = 4;
 
 QueueEntry entryOf(ItemDef item, PlanSection section,
         {int cost = 10, bool wasDue = true}) =>
@@ -123,37 +147,45 @@ DayPlan planOf(
       builtAtUtc: at(today).toUtc(),
       entries: entries,
       daysMissed: 0,
-      backlogSeconds: 0,
       targetSeconds: target,
       ceilingSeconds: ceiling,
-      gateSeconds: (target * kGateFactor).round(),
-      repairSlotSeconds: kRepairSlotSeconds,
       newSkip: NewSkip.none,
-      keepSharpRan: false,
-      dueLeft: 0,
       stretchOffer: stretchOffer,
       stretchEntries: stretchEntries,
       catchUpOffer: catchUpOffer,
       catchUpEntries: catchUpEntries,
     );
 
-/// The fake probe: the item id and four answers.
+/// The fake probe: the item id and four answers, plus two helped wrongs (plan 2026-11-30,
+/// Task 8): Show answer on a machine-checked card ('answer revealed') and an answer after the
+/// ladder's last rung ('answer after the ladder'), both logged wrong.
 Widget fakeProbe(BuildContext context, SessionProbeRequest r) {
   final probe = r.item.scoredProbes.first;
-  DrillAnswer draft(Grade g) => DrillAnswer(
-      itemId: r.item.id,
-      probeId: probe.id,
-      template: probe.template,
-      production: probe.production,
-      selfGraded: probe.selfGraded,
-      grade: g,
-      hintLevel: g == Grade.hinted ? 1 : 0);
+  DrillAnswer draft(Grade g,
+          {bool revealed = false, int? hintLevel, bool answerShown = false}) =>
+      DrillAnswer(
+          itemId: r.item.id,
+          probeId: probe.id,
+          template: probe.template,
+          production: probe.production,
+          selfGraded: probe.selfGraded,
+          grade: g,
+          hintLevel: hintLevel ?? (g == Grade.hinted ? 1 : 0),
+          revealed: revealed,
+          answerShown: answerShown);
   return Column(children: [
     Text('probe ${r.item.id}'),
     for (final g in [Grade.clear, Grade.hinted, Grade.wrong, Grade.unscored])
       TextButton(
           onPressed: () => r.onAnswer(draft(g)),
           child: Text('answer ${g.name}')),
+    TextButton(
+        onPressed: () => r.onAnswer(draft(Grade.wrong, revealed: true)),
+        child: const Text('answer revealed')),
+    TextButton(
+        onPressed: () => r.onAnswer(draft(Grade.wrong,
+            revealed: true, hintLevel: 2, answerShown: true)),
+        child: const Text('answer after the ladder')),
   ]);
 }
 
@@ -177,9 +209,15 @@ class Harness {
     await settle();
   }
 
-  /// Answers the entry on screen with [g] and taps Next on the verdict card.
+  /// Answers the entry on screen with [g] and taps Next on the verdict card. A wrong is a
+  /// wrong card: the first wrong asks one more try (plan 2026-11-30, Task 8), the second
+  /// wrong holds the card under Next, so it writes two wrong attempts.
   Future<void> answer(Grade g) async {
     await tap('answer ${g.name}');
+    if (g == Grade.wrong) {
+      expect(shows(kOneMoreTry), isTrue, reason: 'a first wrong asks again');
+      await tap('answer wrong');
+    }
     await tap('Next');
   }
 
@@ -247,23 +285,69 @@ void main() {
   setUpAll(holdHttpRequests);
 
   testWidgets(
-      'walks the sections in plan order with the section line, and writes each answer '
-      'with the entry wasDue and source (ASK-6)', (tester) async {
+      "an extra practice writes its answers but never the day's record: the daily "
+      'lesson stays finished (plan 2026-11-30, Task 11)', (tester) async {
+    final daily = planOf([entryOf(words[0], PlanSection.practice)]);
+    final store = JpStoreMemory();
+    await store.putDay(DayRecord(
+        day: today, plan: daily.encode(), position: 1, completed: true));
+    final before = (await store.day(today))!;
+    final extra = DayPlan.fromJson({
+      ...planOf([
+        entryOf(words[1], PlanSection.practice),
+        entryOf(words[2], PlanSection.practice),
+      ]).toJson(),
+      'extra': true,
+    });
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SessionWidget(
+          plan: extra,
+          store: store,
+          clock: FixedClock(at(today)),
+          catalog: catalog,
+          probeBuilder: fakeProbe,
+        ),
+      ),
+    ));
+    final h = Harness(tester, store);
+    await h.settle();
+
+    await h.answer(Grade.clear);
+    expect((await store.day(today))!.plan, before.plan);
+    await h.answer(Grade.clear);
+    expect(h.shows('Done for today'), isTrue);
+
+    final after = (await store.day(today))!;
+    expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+    expect(after.position, 1);
+    expect(after.completed, isTrue);
+    expect([for (final a in await store.attempts()) a.itemId],
+        [words[1].id, words[2].id]);
+  });
+
+  testWidgets(
+      'walks the parts in plan order with the part line, and writes each answer '
+      'with the entry wasDue and source (ASK-6, plan 2026-11-30 Task 6)',
+      (tester) async {
     final plan = planOf([
-      entryOf(words[0], PlanSection.repair),
-      entryOf(words[1], PlanSection.due),
-      entryOf(words[2], PlanSection.due),
-      entryOf(words[3], PlanSection.keepSharp, wasDue: false),
       entryOf(words[4], PlanSection.newItems),
+      entryOf(words[0], PlanSection.practice),
+      entryOf(words[1], PlanSection.practice),
+      entryOf(words[2], PlanSection.practice),
+      entryOf(words[3], PlanSection.keep, wasDue: false),
     ]);
     final h = await pumpSession(tester, plan);
     final seen = <String>[];
     for (final label in [
-      'Repair · 1 of 1',
-      'Due · 1 of 2',
-      'Due · 2 of 2',
-      'Keep-sharp · 1 of 1',
       'New · 1 of 1',
+      'Practice · 1 of 3',
+      'Practice · 2 of 3',
+      'Practice · 3 of 3',
+      'Keep · 1 of 1',
     ]) {
       expect(h.shows(label), isTrue, reason: label);
       seen.add(h.onScreen!);
@@ -275,18 +359,12 @@ void main() {
     final attempts = await h.store.attempts();
     expect([for (final a in attempts) a.itemId], seen);
     expect(
-        [for (final a in attempts) a.wasDue], [true, true, true, false, true]);
-    expect([
-      for (final a in attempts) a.source
-    ], [
-      Source.review,
-      Source.review,
-      Source.review,
-      Source.keepSharp,
-      Source.review,
-    ]);
-    // The New entry's introduction clear is the first of the four (ASK-6).
-    expect((await h.store.mastery(words[4].id))!.clearCount, 1);
+        [for (final a in attempts) a.wasDue], [true, true, true, true, false]);
+    // Every part writes a review: the old keep-sharp source is no longer written.
+    expect([for (final a in attempts) a.source],
+        List.filled(plan.entries.length, Source.review));
+    // The New entry's introduction clear earns its first credit (ASK-6).
+    expect((await h.store.mastery(words[4].id))!.credits, hasLength(1));
     final record = await h.store.day(today);
     expect(record!.completed, isTrue);
     expect(record.position, plan.entries.length);
@@ -297,8 +375,8 @@ void main() {
     final h = await pumpSession(
         tester,
         planOf([
-          entryOf(words[0], PlanSection.due),
-          entryOf(words[1], PlanSection.due),
+          entryOf(words[0], PlanSection.practice),
+          entryOf(words[1], PlanSection.practice),
         ]));
     await h.tap('answer clear');
     expect(h.shows('Clear'), isTrue);
@@ -313,15 +391,15 @@ void main() {
     final h = await pumpSession(
         tester,
         planOf([
-          entryOf(words[0], PlanSection.due),
-          entryOf(words[1], PlanSection.due),
+          entryOf(words[0], PlanSection.practice),
+          entryOf(words[1], PlanSection.practice),
         ]));
     await h.tap('answer hinted');
     expect(h.shows('Right with a hint'), isTrue);
     expect(h.shows('No credit this time.'), isTrue);
     expect(h.shows('Clear'), isFalse);
     final hinted = await h.store.mastery(words[0].id);
-    expect(hinted!.clearCount, 0);
+    expect(hinted!.credits.length, 0);
     expect((await h.store.attempts()).single.grade, Grade.hinted);
     await h.tap('Next');
 
@@ -332,55 +410,165 @@ void main() {
         h.shows(
             'Next review in ${srs!.dueDay - today == 1 ? '1 day' : '${srs.dueDay - today} days'}.'),
         isTrue);
-    expect((await h.store.mastery(words[1].id))!.clearCount, 1);
+    expect((await h.store.mastery(words[1].id))!.credits.length, 1);
   });
 
   testWidgets(
-      'the fourth clear that completes the rule shows Mastered and the end card lists it',
+      'the third right surprise check shows Mastered and the end card lists it',
       (tester) async {
-    // Since its choose and say cards (plan 2026-11-06, Task 6) a particle needs two templates
-    // and a production clear, and a clear in each of its three modes (Task 7, PIN-7), so the
-    // seeded clears hold a choose clear (see it) and a say card clear (say it) beside the
-    // cloze (type it) that completes the rule. Since Task 9 it needs two sentences, so the
-    // first seeded clear is on its second sentence (`cloze.1`).
+    // A Waiting particle with 2 right checks, the last 12 days ago: today's due answer is
+    // the third check, inside its window (plan 2026-11-30, Task 3).
     final particle = catalog.ofKind(ItemKind.particle).first;
-    final probe = particle.scoredProbes.first;
-    final second =
-        particle.probes.firstWhere((p) => p.id == particleClozeId(1));
-    final choose = particle.probes.firstWhere((p) => p.id == kParticleChooseId);
-    final say = particle.probes.firstWhere((p) => p.id == sayCardId('cloze'));
-    ClearRef c(int day, [ProbeDef? on]) => ClearRef(
-        day: day,
-        template: (on ?? probe).template,
-        production: (on ?? probe).production,
-        probeId: (on ?? probe).id);
     final store = JpStoreMemory();
     await store.putMastery(MasteryState(
       itemId: particle.id,
-      status: MasteryStatus.learning,
-      clears: [
-        c(today - 70, second),
-        c(today - 50, choose),
-        c(today - 30, say)
-      ],
-      lastScoredDay: today - 30,
+      status: MasteryStatus.waiting,
+      leftLearningOn: today - 19,
+      checks: 2,
+      checkFrom: today - 12,
+      lastScoredDay: today - 12,
     ));
     final h = await pumpSession(
-        tester, planOf([entryOf(particle, PlanSection.due)]),
+        tester, planOf([entryOf(particle, PlanSection.practice)]),
         store: store);
     await h.tap('answer clear');
     expect(h.shows('Mastered'), isTrue);
-    expect(
-        h.shows('Four clears over time. It still comes back to keep it sharp.'),
-        isTrue);
+    expect(h.shows(kMasteredLine), isTrue);
     expect((await store.mastery(particle.id))!.status, MasteryStatus.mastered);
     await h.tap('Next');
     expect(h.shows('Mastered today'), isTrue);
     expect(h.shows(particle.title), isTrue);
   });
 
+  group('the Clear card names no surprise check day (End state 11)', () {
+    // An item with a format that needs more than one credit, whose first scored probe
+    // (the fake probe's answer) has a format.
+    final item = catalog.items.firstWhere((i) =>
+        i.scoredProbes.first.format != null &&
+        kFormatCreditsNeeded[i.scoredProbes.first.format]! > 1);
+    final answered = item.scoredProbes.first.format!;
+    final nextReview = find.textContaining('Next review');
+
+    /// The credits of [item] in every format, one short in the format the fake probe answers
+    /// when [short] is set, each on its own past day.
+    List<ClearRef> credits({required bool short}) {
+      final out = <ClearRef>[];
+      for (final f in item.formats) {
+        final p = item.scoredProbes.firstWhere((p) => p.format == f);
+        final n = kFormatCreditsNeeded[f]! - (short && f == answered ? 1 : 0);
+        for (var k = 0; k < n; k++) {
+          out.add(ClearRef(
+              day: today - 10 - out.length,
+              template: p.template,
+              production: p.production,
+              probeId: p.id));
+        }
+      }
+      return out;
+    }
+
+    Future<Harness> clearOn(WidgetTester tester, MasteryState state) async {
+      final store = JpStoreMemory();
+      await store.putMastery(state);
+      final h = await pumpSession(
+          tester, planOf([entryOf(item, PlanSection.practice)]),
+          store: store);
+      await h.tap('answer clear');
+      expect(h.shows('Clear'), isTrue);
+      return h;
+    }
+
+    testWidgets('a due right check on a Waiting item shows no next review',
+        (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+            itemId: item.id,
+            status: MasteryStatus.waiting,
+            leftLearningOn: today - 3,
+            checks: 0,
+            checkFrom: today - 3,
+            lastScoredDay: today - 3,
+          ));
+      final after = (await h.store.mastery(item.id))!;
+      expect(after.status, MasteryStatus.waiting);
+      expect(after.checks, 1, reason: 'the answer was a right surprise check');
+      expect(nextReview, findsNothing);
+    });
+
+    testWidgets(
+        'a right answer on a Mastered item whose checks a miss reset shows no next '
+        'review: it waits for a surprise check', (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+            itemId: item.id,
+            status: MasteryStatus.mastered,
+            leftLearningOn: today - 40,
+            checks: 0,
+            checkFrom: today - 3,
+            lastScoredDay: today - 3,
+          ));
+      final after = (await h.store.mastery(item.id))!;
+      expect(after.status, MasteryStatus.mastered, reason: 'keeps the label');
+      expect(after.checks, lessThan(3));
+      expect(nextReview, findsNothing);
+    });
+
+    testWidgets(
+        'a right answer on a Mastered item with all its checks still shows its '
+        'next review', (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+            itemId: item.id,
+            status: MasteryStatus.mastered,
+            leftLearningOn: today - 40,
+            checks: 3,
+            lastScoredDay: today - 10,
+          ));
+      final after = (await h.store.mastery(item.id))!;
+      expect([after.status, after.checks], [MasteryStatus.mastered, 3]);
+      final due = (await h.store.srs(item.id))!.dueDay - today;
+      expect(h.shows('Next review in ${due == 1 ? '1 day' : '$due days'}.'),
+          isTrue);
+    });
+
+    testWidgets(
+        'the right answer that ends Learning shows no next review: the item is Waiting',
+        (tester) async {
+      final before = credits(short: true);
+      expect(learningDone(item, before), isFalse);
+      final h = await clearOn(
+          tester,
+          MasteryState(
+              itemId: item.id,
+              status: MasteryStatus.learning,
+              credits: before,
+              lastScoredDay: today - 10));
+      expect((await h.store.mastery(item.id))!.status, MasteryStatus.waiting);
+      expect(nextReview, findsNothing);
+    });
+
+    testWidgets(
+        'a right answer that leaves the item in Learning still shows it',
+        (tester) async {
+      final h = await clearOn(
+          tester,
+          MasteryState(
+              itemId: item.id,
+              status: MasteryStatus.learning,
+              lastScoredDay: today - 10));
+      expect((await h.store.mastery(item.id))!.status, MasteryStatus.learning);
+      final due = (await h.store.srs(item.id))!.dueDay - today;
+      expect(nextReview, findsOneWidget);
+      expect(h.shows('Next review in ${due == 1 ? '1 day' : '$due days'}.'),
+          isTrue);
+    });
+  });
+
   testWidgets(
-      'the clear that regains a Shaky item shows Mastered without the four-clears line',
+      'the clear that regains a cached Shaky item shows Mastered without the three-checks line',
       (tester) async {
     final particle = catalog.ofKind(ItemKind.particle).first;
     final probe = particle.scoredProbes.first;
@@ -389,7 +577,7 @@ void main() {
     await store.putMastery(MasteryState(
       itemId: particle.id,
       status: MasteryStatus.shaky,
-      clears: [
+      credits: [
         ClearRef(
             day: today - 8,
             template: probe.template,
@@ -400,15 +588,13 @@ void main() {
       shakyOn: today - 20,
     ));
     final h = await pumpSession(
-        tester, planOf([entryOf(particle, PlanSection.due)]),
+        tester, planOf([entryOf(particle, PlanSection.practice)]),
         store: store);
     await h.tap('answer clear');
     expect(h.shows('Mastered'), isTrue);
     expect(h.shows('Back to mastered. It still comes back to keep it sharp.'),
         isTrue);
-    expect(
-        h.shows('Four clears over time. It still comes back to keep it sharp.'),
-        isFalse);
+    expect(h.shows(kMasteredLine), isFalse);
     expect((await store.mastery(particle.id))!.status, MasteryStatus.mastered);
     await h.tap('Next');
     expect(h.shows(particle.title), isTrue);
@@ -428,7 +614,7 @@ void main() {
           itemId: twin.id, status: MasteryStatus.mastered, masteredOn: today));
     }
     final h = await pumpSession(
-        tester, planOf([entryOf(words[0], PlanSection.due)]),
+        tester, planOf([entryOf(words[0], PlanSection.practice)]),
         store: store);
     await h.answer(Grade.clear);
     expect(h.shows('Mastered today'), isTrue);
@@ -436,22 +622,27 @@ void main() {
   });
 
   testWidgets(
-      'a wrong shows no card: the probe stays under one Next, and the item is re-asked '
-      'as the last entry of its section, not due (operator ruling 2026-11-05, PIN-11)',
-      (tester) async {
+      'a second wrong shows no card: the probe stays under one Next, and the item is '
+      're-asked as the last entry of its section, not due (operator ruling 2026-11-05, '
+      'PIN-11, plan 2026-11-30 Task 8)', (tester) async {
     final rest = [
       for (final w in words.skip(1).take(4))
-        entryOf(w, PlanSection.due, cost: 100)
+        entryOf(w, PlanSection.practice, cost: 100)
     ];
     final fresh = entryOf(words[5], PlanSection.newItems, cost: 100);
     final plan = planOf(
-        [entryOf(words[0], PlanSection.due, cost: 100), ...rest, fresh],
+        [entryOf(words[0], PlanSection.practice, cost: 100), ...rest, fresh],
         target: 10000, ceiling: 20000);
     final h = await pumpSession(tester, plan);
     await h.tap('answer wrong');
+    // The first wrong asks once more; the return is already queued, so the part has 6.
+    expect(h.shows(kOneMoreTry), isTrue);
+    expect(h.onScreen, words[0].id);
+    await h.tap('answer wrong');
     // The fake probe's draft does not say the answer was on screen, so the probe stays.
     expect(h.onScreen, words[0].id);
-    expect(h.shows('Due · 1 of 5'), isTrue);
+    expect(h.shows(kOneMoreTry), isFalse);
+    expect(h.shows('Practice · 1 of 6'), isTrue);
     for (final retired in [
       'Not this time',
       'Not quite',
@@ -467,24 +658,328 @@ void main() {
     }
     // The re-ask is the last entry of Due, before New.
     expect(h.onScreen, words[0].id);
-    expect(h.shows('Due · 6 of 6'), isTrue);
+    expect(h.shows('Practice · 6 of 6'), isTrue);
     final stored = DayPlan.decode((await h.store.day(today))!.plan)
-        .section(PlanSection.due);
+        .section(PlanSection.practice);
     expect(stored.last.itemId, words[0].id);
     expect(stored.last.reask, isTrue);
     await h.answer(Grade.clear);
     expect(h.onScreen, fresh.itemId);
     final onItem = await h.store.attempts(itemId: words[0].id);
-    expect([for (final a in onItem) a.grade], [Grade.wrong, Grade.clear]);
-    expect([for (final a in onItem) a.wasDue], [true, false]);
-    // The wrong scheduled it Again for another day, and a not-due clear starts no run of
-    // counting clears.
+    expect([for (final a in onItem) a.grade],
+        [Grade.wrong, Grade.wrong, Grade.clear]);
+    expect([for (final a in onItem) a.wasDue], [true, false, false],
+        reason: 'the second try and the return are never due');
+    // The wrong scheduled it Again for another day. A miss in Learning keeps the ticks, and
+    // the right re-ask earns one: Learning credit needs no due day (plan 2026-11-30, Task 3).
     expect((await h.store.srs(words[0].id))!.dueDay, greaterThan(today));
-    expect((await h.store.mastery(words[0].id))!.clearCount, 0);
+    expect((await h.store.mastery(words[0].id))!.credits.length, 1);
+  });
+
+  group('help without penalty (plan 2026-11-30, Task 8, End state 9)', () {
+    final particle = catalog.ofKind(ItemKind.particle).first;
+
+    /// A Waiting particle whose third surprise check is due today, inside its window: a
+    /// miss returns it to Learning from zero, a right answer makes it Mastered.
+    MasteryState checkDue() => MasteryState(
+          itemId: particle.id,
+          status: MasteryStatus.waiting,
+          leftLearningOn: today - 19,
+          checks: 2,
+          checkFrom: today - 12,
+          lastScoredDay: today - 12,
+        );
+
+    Future<Harness> onCheck(WidgetTester tester,
+        {LessonOpener? openLesson}) async {
+      final store = JpStoreMemory();
+      await store.putMastery(checkDue());
+      return pumpSession(
+          tester,
+          planOf([
+            entryOf(particle, PlanSection.keep),
+            entryOf(words[1], PlanSection.keep),
+          ]),
+          store: store,
+          openLesson: openLesson);
+    }
+
+    testWidgets(
+        'a first wrong gets one more try on the same card; a right second try earns '
+        'nothing, and the item still returns later (Learning rule 5)',
+        (tester) async {
+      final h = await pumpSession(
+          tester,
+          planOf([
+            entryOf(words[0], PlanSection.practice),
+            entryOf(words[1], PlanSection.practice),
+          ]));
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isTrue);
+      expect(h.onScreen, words[0].id, reason: 'the same card, asked again');
+      expect(h.shows('Next'), isFalse, reason: 'no answer shows yet');
+      expect((await h.store.day(today))!.position, 0,
+          reason: 'a relaunch resumes on the card still being tried');
+      await h.tap('answer clear');
+      expect(h.shows(kSecondTryRight), isTrue);
+      expect(h.shows('No credit this time.'), isTrue);
+      expect(h.shows('Clear'), isFalse);
+      final onItem = await h.store.attempts(itemId: words[0].id);
+      expect([for (final a in onItem) a.grade], [Grade.wrong, Grade.hinted]);
+      expect([for (final a in onItem) a.wasDue], [true, false],
+          reason: 'a second try is never due, so never a check');
+      expect([for (final a in onItem) creditOf(a)],
+          [AnswerCredit.miss, AnswerCredit.none]);
+      expect((await h.store.mastery(words[0].id))!.credits, isEmpty);
+      await h.tap('Next');
+      expect(h.onScreen, words[1].id);
+      await h.answer(Grade.clear);
+      expect(h.onScreen, words[0].id, reason: 'the return, later in the part');
+      expect(h.shows(kOneMoreTry), isFalse, reason: 'a fresh first try');
+      await h.answer(Grade.clear);
+      expect(h.shows('Done for today'), isTrue);
+    });
+
+    testWidgets(
+        'a check on its second try is stored not due, so an unscored move asks it as '
+        'no check again', (tester) async {
+      final h = await pumpSession(
+          tester,
+          planOf([
+            entryOf(words[0], PlanSection.keep).copyWith(check: true),
+            entryOf(words[1], PlanSection.keep),
+          ]));
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isTrue);
+      // A relaunch resumes on the stored entry at the stored position.
+      final record = (await h.store.day(today))!;
+      final resumed = DayPlan.decode(record.plan).entries[record.position];
+      expect(resumed.itemId, words[0].id);
+      expect(resumed.wasDue, isFalse,
+          reason: 'the first try wrote the due one');
+      expect(resumed.check, isFalse);
+      expect(resumed.teach, isFalse);
+      expect(resumed.secondTry, isTrue, reason: 'the second try is stored');
+      await h.answer(Grade.unscored);
+      expect(h.onScreen, words[1].id, reason: 'the unscored second try moved');
+      await h.answer(Grade.clear);
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('Done for today'), isTrue);
+      final onItem = await h.store.attempts(itemId: words[0].id);
+      expect(onItem.length, greaterThan(2),
+          reason: 'the moved entry was answered after the second try');
+      expect(onItem.first.wasDue, isTrue);
+      expect(onItem.skip(1).where((a) => a.wasDue), isEmpty,
+          reason: 'only the first try on the item is due');
+    });
+
+    testWidgets(
+        'an unscored second try comes back as the second try: a right answer earns '
+        'nothing', (tester) async {
+      final h = await pumpSession(
+          tester,
+          planOf([
+            entryOf(words[0], PlanSection.practice),
+            entryOf(words[1], PlanSection.practice),
+          ]));
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isTrue);
+      await h.answer(Grade.unscored);
+      expect(h.onScreen, words[1].id);
+      await h.answer(Grade.clear);
+      // The return queued by the first wrong is a fresh first try; a hinted answer keeps
+      // the credits empty, so only the moved second try can earn one.
+      expect(h.onScreen, words[0].id);
+      final record = (await h.store.day(today))!;
+      expect(record.position, 1);
+      final stored = DayPlan.decode(record.plan);
+      expect([for (final e in stored.entries) e.itemId],
+          [words[1].id, words[0].id, words[0].id]);
+      expect(stored.entries[1].reask, isTrue);
+      expect(stored.entries[1].secondTry, isFalse);
+      expect(stored.entries[2].secondTry, isTrue);
+      expect(stored.entries[2].requeued, isTrue);
+      await h.answer(Grade.hinted);
+      expect(h.onScreen, words[0].id, reason: 'the moved second try');
+      await h.tap('answer clear');
+      expect(h.shows(kSecondTryRight), isTrue);
+      expect(h.shows('No credit this time.'), isTrue);
+      final last = (await h.store.attempts(itemId: words[0].id)).last;
+      expect(last.grade, Grade.hinted);
+      expect(last.wasDue, isFalse);
+      expect(creditOf(last), AnswerCredit.none);
+      expect((await h.store.mastery(words[0].id))!.credits, isEmpty);
+    });
+
+    testWidgets(
+        'a relaunch on a stored second try asks it as the second try: a wrong adds '
+        'no return', (tester) async {
+      final plan = planOf([
+        entryOf(words[0], PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
+      ]).asSecondTry(0);
+      final h = await pumpSession(tester, plan);
+      expect(h.onScreen, words[0].id);
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isFalse, reason: 'no third try');
+      expect(h.shows('Next'), isTrue, reason: 'the card holds the answer');
+      final stored = DayPlan.decode((await h.store.day(today))!.plan);
+      expect(stored.entries.where((e) => e.reask), isEmpty,
+          reason: 'the first wrong queued the return before the relaunch');
+    });
+
+    testWidgets(
+        'control: a not-due entry with no second-try mark (a Phase 0 Keep sharp entry) '
+        'is a first try', (tester) async {
+      final h = await pumpSession(
+          tester,
+          planOf([
+            entryOf(words[0], PlanSection.keep, wasDue: false),
+            entryOf(words[1], PlanSection.keep),
+          ]));
+      await h.tap('answer clear');
+      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kSecondTryRight), isFalse);
+      expect((await h.store.attempts(itemId: words[0].id)).single.grade,
+          Grade.clear);
+    });
+
+    testWidgets('an item returns at most twice in one session', (tester) async {
+      final h = await pumpSession(
+          tester,
+          planOf([
+            entryOf(words[0], PlanSection.practice),
+            entryOf(words[1], PlanSection.practice),
+          ]));
+      final seen = <String?>[];
+      while (h.onScreen != null) {
+        final id = h.onScreen;
+        seen.add(id);
+        await h.answer(id == words[0].id ? Grade.wrong : Grade.clear);
+      }
+      expect(h.shows('Done for today'), isTrue);
+      expect(seen, [words[0].id, words[1].id, words[0].id, words[0].id],
+          reason: 'the first ask and $kMaxReturns returns, then no more');
+      final stored = DayPlan.decode((await h.store.day(today))!.plan);
+      expect(stored.entries.where((e) => e.reask && e.itemId == words[0].id),
+          hasLength(kMaxReturns));
+      expect(await h.store.attempts(itemId: words[0].id), hasLength(6),
+          reason: 'each of the 3 cards had its second try');
+    });
+
+    testWidgets(
+        'control: a wrong surprise check with no help is a miss: back to Learning',
+        (tester) async {
+      final h = await onCheck(tester);
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isTrue);
+      final after = (await h.store.mastery(particle.id))!;
+      expect(after.status, MasteryStatus.learning);
+      expect(after.checks, 0);
+      // Both unaided wrongs on the card are misses on the end card.
+      await h.tap('answer wrong');
+      await h.tap('Next');
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('4 answered · 2 clear · 0 with help · 2 missed'), isTrue);
+    });
+
+    testWidgets(
+        'Show answer on a check is help: no miss, no second try, and the item returns',
+        (tester) async {
+      final h = await onCheck(tester);
+      await h.tap('answer revealed');
+      expect(h.shows(kOneMoreTry), isFalse,
+          reason: 'the learner asked for the answer');
+      expect(h.shows('Next'), isTrue, reason: 'the card holds the answer');
+      final a = (await h.store.attempts(itemId: particle.id)).single;
+      expect(a.grade, Grade.wrong);
+      expect(a.revealed, isTrue);
+      expect(creditOf(a), AnswerCredit.none);
+      final after = (await h.store.mastery(particle.id))!;
+      expect(after.status, MasteryStatus.waiting, reason: 'not a miss');
+      expect(after.checks, 2);
+      final stored = DayPlan.decode((await h.store.day(today))!.plan);
+      expect(stored.entries.where((e) => e.reask && e.itemId == particle.id),
+          hasLength(1),
+          reason: 'the item stays in review: it returns later');
+      await h.tap('Next');
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('3 answered · 2 clear · 1 with help · 0 missed'), isTrue,
+          reason: 'Show answer is help, never a miss on the end card');
+    });
+
+    testWidgets(
+        'an answer after the hint ladder showed the answer is help: no miss, straight on',
+        (tester) async {
+      final h = await onCheck(tester);
+      await h.tap('answer after the ladder');
+      expect(h.shows(kOneMoreTry), isFalse);
+      expect(h.onScreen, words[1].id,
+          reason: 'the answer was on screen, so the session moves on');
+      final a = (await h.store.attempts(itemId: particle.id)).single;
+      expect(a.hintLevel, greaterThan(0));
+      expect(creditOf(a), AnswerCredit.none);
+      final after = (await h.store.mastery(particle.id))!;
+      expect(after.status, MasteryStatus.waiting, reason: 'not a miss');
+      expect(after.checks, 2);
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('3 answered · 2 clear · 1 with help · 0 missed'), isTrue,
+          reason: 'an answer after the ladder is help, never a miss');
+    });
+
+    testWidgets(
+        'a wrong after Look at the sheet is help: no miss, and the second try '
+        'returns to the same card', (tester) async {
+      final opened = <String>[];
+      final h = await onCheck(tester,
+          openLesson: (context, item) async => opened.add(item.id));
+      expect(find.text(kReviewTheLesson), findsOneWidget);
+      await h.tap(kReviewTheLesson);
+      expect(opened, [particle.id], reason: "the item's own lesson");
+      expect(h.onScreen, particle.id, reason: 'Back returns to the same card');
+      expect(find.text(kLessonReviewed), findsOneWidget);
+      await h.tap('answer wrong');
+      expect(h.shows(kOneMoreTry), isTrue);
+      final a = (await h.store.attempts(itemId: particle.id)).single;
+      expect(a.grade, Grade.wrong);
+      expect(a.lookedAtLesson, isTrue);
+      expect(creditOf(a), AnswerCredit.none);
+      final after = (await h.store.mastery(particle.id))!;
+      expect(after.status, MasteryStatus.waiting, reason: 'not a miss');
+      expect(after.checks, 2);
+      // The second try keeps the look, so its wrong is help too.
+      await h.tap('answer wrong');
+      await h.tap('Next');
+      while (h.onScreen != null) {
+        await h.answer(Grade.clear);
+      }
+      expect(h.shows('4 answered · 2 clear · 2 with help · 0 missed'), isTrue);
+    });
+
+    testWidgets('a right answer after Look at the sheet earns nothing',
+        (tester) async {
+      final h = await onCheck(tester, openLesson: (context, item) async {});
+      await h.tap(kReviewTheLesson);
+      await h.tap('answer clear');
+      expect(h.shows('Mastered'), isFalse);
+      expect(h.shows('No credit this time.'), isTrue);
+      final after = (await h.store.mastery(particle.id))!;
+      expect(after.status, MasteryStatus.waiting,
+          reason: 'a helped right answer is no right check');
+      expect(after.checks, 2);
+    });
   });
 
   group('the real probes after a wrong (operator ruling 2026-11-05)', () {
-    final grammar = _read('assets/lessons/jp_grammar.json');
+    final grammar = _read('test/fixtures/course/jp_grammar.json');
     final particle = catalog.ofKind(ItemKind.particle).first;
 
     Future<Harness> pumpReal(WidgetTester tester, DayPlan plan) async {
@@ -512,8 +1007,8 @@ void main() {
     testWidgets('Not yet on a word card moves straight on, with no card',
         (tester) async {
       final plan = planOf([
-        entryOf(words[0], PlanSection.due),
-        entryOf(words[1], PlanSection.due),
+        entryOf(words[0], PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
       ]);
       final h = await pumpReal(tester, plan);
       expect(h.shows(words[0].probes.first.text), isTrue,
@@ -521,7 +1016,7 @@ void main() {
       await h.tap('Show me');
       await h.tap('Not yet');
       // The next word's card, with no result card and no Next between.
-      expect(h.shows('Due · 2 of 3'), isTrue);
+      expect(h.shows('Practice · 2 of 3'), isTrue);
       expect(h.shows(words[1].probes.first.text), isTrue);
       expect(h.shows('Next'), isFalse);
       expect(h.shows('Not quite'), isFalse);
@@ -529,14 +1024,14 @@ void main() {
       expect([for (final a in onItem) a.grade], [Grade.wrong]);
       // The re-ask is the last entry of Due.
       final stored = DayPlan.decode((await h.store.day(today))!.plan);
-      expect(stored.section(PlanSection.due).last.itemId, words[0].id);
-      expect(stored.section(PlanSection.due).last.reask, isTrue);
+      expect(stored.section(PlanSection.practice).last.itemId, words[0].id);
+      expect(stored.section(PlanSection.practice).last.reask, isTrue);
     });
 
     testWidgets(
         'a particle card offers its English and its meaning as the grammar hint',
         (tester) async {
-      final plan = planOf([entryOf(particle, PlanSection.due)]);
+      final plan = planOf([entryOf(particle, PlanSection.practice)]);
       final h = await pumpReal(tester, plan);
       final row = (grammar['particles'] as List)
           .cast<Map>()
@@ -551,8 +1046,8 @@ void main() {
     testWidgets('Show answer shows the full answer and one Next',
         (tester) async {
       final plan = planOf([
-        entryOf(particle, PlanSection.due),
-        entryOf(words[1], PlanSection.due),
+        entryOf(particle, PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
       ]);
       final h = await pumpReal(tester, plan);
       final probe = particle.scoredProbes.first;
@@ -563,23 +1058,56 @@ void main() {
       expect(h.shows('Next'), isTrue);
       expect(h.shows('Not this time'), isFalse);
       // Still the particle, under its line from before the re-ask, until Next.
-      expect(h.shows('Due · 1 of 2'), isTrue);
+      expect(h.shows('Practice · 1 of 2'), isTrue);
       await h.tap('Next');
-      expect(h.shows('Due · 2 of 3'), isTrue);
+      expect(h.shows('Practice · 2 of 3'), isTrue);
       expect(h.shows(words[1].probes.first.text), isTrue);
     });
 
-    testWidgets('a wrong typed answer shows both answers under one Next',
+    testWidgets(
+        'a wrong typed answer gets one more try with the answer hidden; the second '
+        'wrong shows both answers under one Next (Learning rule 5)',
         (tester) async {
-      final plan = planOf([entryOf(particle, PlanSection.due)]);
+      final plan = planOf([entryOf(particle, PlanSection.practice)]);
+      final h = await pumpReal(tester, plan);
+      final probe = particle.scoredProbes.first;
+      final (before, filled, after) = fillBlank(probe.text, probe.answer);
+      await tester.enterText(find.byType(TextField), 'を');
+      await h.tap('Check');
+      // One more try before the answer shows: a fresh card, the same question.
+      expect(h.shows(kOneMoreTry), isTrue);
+      expect(h.shows('$before$filled$after'), isFalse,
+          reason: 'the answer stays hidden for the second try');
+      expect(h.shows('Your answer: を'), isFalse);
+      expect(h.shows(probe.text), isTrue, reason: 'the same question');
+      expect(h.shows('Next'), isFalse);
+      expect(find.byType(TextField), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'を');
+      await h.tap('Check');
+      expect(h.shows('Your answer: を'), isTrue);
+      expect(h.shows('$before$filled$after'), isTrue);
+      expect(h.shows('Next'), isTrue);
+      final onItem = await h.store.attempts(itemId: particle.id);
+      expect([for (final a in onItem) a.probeId], [probe.id, probe.id],
+          reason: 'the second try asks the same probe');
+      expect([for (final a in onItem) a.grade], [Grade.wrong, Grade.wrong]);
+    });
+
+    testWidgets('a right second try on the real card earns nothing',
+        (tester) async {
+      final plan = planOf([entryOf(particle, PlanSection.practice)]);
       final h = await pumpReal(tester, plan);
       final probe = particle.scoredProbes.first;
       await tester.enterText(find.byType(TextField), 'を');
       await h.tap('Check');
-      final (before, filled, after) = fillBlank(probe.text, probe.answer);
-      expect(h.shows('Your answer: を'), isTrue);
-      expect(h.shows('$before$filled$after'), isTrue);
-      expect(h.shows('Next'), isTrue);
+      expect(h.shows(kOneMoreTry), isTrue);
+      await tester.enterText(find.byType(TextField), probe.answer);
+      await h.tap('Check');
+      expect(h.shows(kSecondTryRight), isTrue);
+      expect(h.shows('No credit this time.'), isTrue);
+      final onItem = await h.store.attempts(itemId: particle.id);
+      expect([for (final a in onItem) a.grade], [Grade.wrong, Grade.hinted]);
+      expect((await h.store.mastery(particle.id))!.credits, isEmpty);
     });
   });
 
@@ -599,7 +1127,7 @@ void main() {
     /// One counting clear on the word's card, in the log and in the mastery state, so a
     /// widget's own standardProbeBuilder lands on `spoken` under the mode-aware pick
     /// (`nextProbe`, D19: the first scored probe whose mode has no counting clear, which reads
-    /// MasteryState.clears). The pick reads the probes in order, so the say card after them
+    /// MasteryState.credits). The pick reads the probes in order, so the say card after them
     /// (Task 6) never comes first.
     Future<JpStoreMemory> storeWithCardClear() async {
       final s = JpStoreMemory();
@@ -611,7 +1139,7 @@ void main() {
       await s.appendAttempt(seed,
           mastery: masteryAfter(MasteryState.initial(word.id), seed, word));
       final stored = await s.mastery(word.id);
-      expect(stored?.clears.map((c) => c.template).toList(), ['card'],
+      expect(stored?.credits.map((c) => c.template).toList(), ['card'],
           reason: 'the store holds the seed as a counting card clear');
       return s;
     }
@@ -628,8 +1156,8 @@ void main() {
       final s = JpStoreMemory();
       final pron = FakePronunciation();
       final plan = planOf([
-        entryOf(word, PlanSection.due),
-        entryOf(words[1], PlanSection.due),
+        entryOf(word, PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
       ]);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -639,6 +1167,8 @@ void main() {
             clock: FixedClock(at(today)),
             catalog: catalog,
             probeBuilder: spokenProbe(pron),
+            // The service that scored the card, so the verdict card can play it back.
+            pronunciation: pron,
             openLesson: openLesson,
           ),
         ),
@@ -648,14 +1178,14 @@ void main() {
       return (h, pron);
     }
 
-    /// Loads the shipped grammar in the real zone before a widget builds its own
+    /// Loads the course grammar in the real zone before a widget builds its own
     /// standardProbeBuilder. The load is cached for the whole run: a copy made under the
     /// test's fake clock would belong to that test's zone, and the next test that awaits it
     /// would never hear it complete (see jp_screen_harness.dart `pumpStudyScreen`).
     Future<void> loadGrammarInRealZone(WidgetTester tester) =>
         tester.runAsync(JpGrammarData.load);
 
-    /// Waits for the spoken card of a widget that loads the shipped grammar for its own
+    /// Waits for the spoken card of a widget that loads the course grammar for its own
     /// builder.
     Future<void> waitForSayIt(WidgetTester tester, Harness h) async {
       await tester.runAsync(() async {
@@ -712,9 +1242,10 @@ void main() {
       expect(h.shows('Close'), isTrue);
       expect(h.shows('No credit this time.'), isTrue);
       final after = (await h.store.mastery(word.id))!;
-      expect(after.hintStreak, before?.hintStreak ?? 0,
-          reason: 'a spoken close never counts toward the two-hinted reset');
-      expect(after.clearCount, 0, reason: 'and earns no credit');
+      expect(after.credits, before?.credits ?? const <ClearRef>[],
+          reason:
+              'a spoken close is help: it earns nothing and is never a miss');
+      expect(after.ticksByFormat, isEmpty, reason: 'and earns no credit');
     });
 
     testWidgets(
@@ -730,23 +1261,97 @@ void main() {
       expect(a.spokenClose, isFalse);
       expect(h.shows('Not counted'), isTrue);
       final stored = DayPlan.decode((await h.store.day(today))!.plan);
-      expect(stored.section(PlanSection.due).last.itemId, word.id,
+      expect(stored.section(PlanSection.practice).last.itemId, word.id,
           reason: 'unscored moves the entry to the end of its section');
     });
 
-    testWidgets('a wrong score holds the card with the answer under one Next',
+    testWidgets(
+        'an unscored spoken answer comes back in another format, and its recording '
+        'plays back (plan 2026-11-30, Task 9)', (tester) async {
+      final (h, pron) = await pumpSpoken(tester);
+      pron.recording = Uint8List.fromList([1, 2, 3]);
+      await say(h, pron, Judgement.unverified);
+      expect((await written(h)).grade, Grade.unscored);
+      final moved = DayPlan.decode((await h.store.day(today))!.plan)
+          .section(PlanSection.practice)
+          .last;
+      expect(moved.itemId, word.id);
+      expect(moved.formats, isNotEmpty);
+      expect(moved.formats, isNot(contains(AttemptFormat.say)),
+          reason: 'a say card Azure could not score asks another format');
+      expect(h.shows(kPlayRecordingLabel), isTrue);
+      await h.tap(kPlayRecordingLabel);
+      expect(pron.plays, 1);
+      expect(h.shows('Not counted'), isTrue,
+          reason: 'playing back leaves the verdict card up');
+    });
+
+    testWidgets(
+        "a Skip on the next say card never offers the last card's recording "
+        '(Learning rule 6)', (tester) async {
+      final (h, pron) = await pumpSpoken(tester);
+      pron.recording = Uint8List.fromList([1, 2, 3]);
+      await say(h, pron, Judgement.correct);
+      expect(h.shows(kPlayRecordingLabel), isTrue,
+          reason: 'the checked card keeps its recording');
+      await h.tap('Next');
+      expect(h.shows('Say it'), isTrue, reason: 'the next spoken card');
+      await h.tap('Skip');
+      final a = (await h.store.attempts(itemId: words[1].id)).last;
+      expect(a.template, 'spoken');
+      expect(a.grade, Grade.unscored);
+      expect(h.shows('Not counted'), isTrue);
+      expect(h.shows(kPlayRecordingLabel), isFalse,
+          reason: 'the Skip recorded nothing');
+      expect(pron.plays, 0);
+    });
+
+    testWidgets("a Skip on a second try never offers the first try's recording",
         (tester) async {
       final (h, pron) = await pumpSpoken(tester);
+      pron.recording = Uint8List.fromList([1, 2, 3]);
       await say(h, pron, Judgement.wrong);
+      expect(h.shows(kOneMoreTry), isTrue);
+      await h.tap('Skip');
+      expect((await written(h)).grade, Grade.unscored);
+      expect(h.shows('Not counted'), isTrue);
+      expect(h.shows(kPlayRecordingLabel), isFalse,
+          reason: 'the Skip recorded nothing');
+    });
+
+    testWidgets('a verdict with no kept recording offers no play-back',
+        (tester) async {
+      final (h, pron) = await pumpSpoken(tester);
+      await say(h, pron, Judgement.correct);
+      expect(h.shows('Clear'), isTrue);
+      expect(h.shows(kPlayRecordingLabel), isFalse);
+    });
+
+    testWidgets(
+        'a wrong score asks once more with the answer hidden; a second wrong holds '
+        'the card with the answer under one Next', (tester) async {
+      final (h, pron) = await pumpSpoken(tester);
+      await say(h, pron, Judgement.wrong);
+      expect((await written(h)).grade, Grade.wrong);
+      expect(h.shows(kOneMoreTry), isTrue);
+      expect(h.shows(spoken.answer), isFalse,
+          reason: 'one more try before the answer shows');
+      expect(h.shows('Next'), isFalse);
+      await h.tap('Say it');
+      expect(pron.referenceTexts, [spoken.answer, spoken.answer]);
+      pron.answer(Judgement.wrong);
+      await h.settle();
       final a = await written(h);
       expect(a.grade, Grade.wrong);
+      expect(a.wasDue, isFalse, reason: 'a second try is never due');
+      expect(await h.store.attempts(itemId: word.id), hasLength(2));
       expect(h.shows(spoken.answer), isTrue);
       expect(h.shows('Next'), isTrue);
     });
 
     testWidgets(
-        'a close after Review the lesson is an ordinary hinted answer, without the '
-        'close mark (PIN-5, PIN-10)', (tester) async {
+        'a close after Look at the sheet is an ordinary hinted answer, without the '
+        'close mark (PIN-10, Task 8)', (tester) async {
       final (h, pron) =
           await pumpSpoken(tester, openLesson: (context, item) async {});
       await h.tap(kReviewTheLesson);
@@ -754,7 +1359,8 @@ void main() {
       await say(h, pron, Judgement.close);
       final a = await written(h);
       expect(a.grade, Grade.hinted);
-      expect(a.hintLevel, 1);
+      expect(a.hintLevel, 0);
+      expect(a.lookedAtLesson, isTrue);
       expect(a.spokenClose, isFalse);
     });
 
@@ -794,7 +1400,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SessionWidget(
-            plan: planOf([entryOf(word, PlanSection.due)]),
+            plan: planOf([entryOf(word, PlanSection.practice)]),
             store: s,
             clock: FixedClock(at(today)),
             catalog: catalog,
@@ -842,10 +1448,10 @@ void main() {
         'shows Not counted, asks the item again at the end of its section, and counts '
         'as answered', (tester) async {
       final plan = planOf([
-        entryOf(words[0], PlanSection.due),
-        entryOf(words[1], PlanSection.due),
-        entryOf(words[2], PlanSection.due),
-        entryOf(words[3], PlanSection.keepSharp, wasDue: false),
+        entryOf(words[0], PlanSection.practice),
+        entryOf(words[1], PlanSection.practice),
+        entryOf(words[2], PlanSection.practice),
+        entryOf(words[3], PlanSection.keep, wasDue: false),
       ]);
       final h = await pumpSession(tester, plan);
       await h.tap('answer unscored');
@@ -853,11 +1459,12 @@ void main() {
       expect(h.shows('It comes back later in this part.'), isTrue);
       await h.tap('Next');
       expect(h.onScreen, words[1].id);
-      expect(h.shows('Due · 1 of 3'), isTrue);
+      expect(h.shows('Practice · 1 of 3'), isTrue);
       await h.answer(Grade.clear);
       await h.answer(Grade.clear);
-      expect(h.onScreen, words[0].id, reason: 'the skipped item, last in Due');
-      expect(h.shows('Due · 3 of 3'), isTrue);
+      expect(h.onScreen, words[0].id,
+          reason: 'the skipped item, last in Practice');
+      expect(h.shows('Practice · 3 of 3'), isTrue);
       await h.answer(Grade.clear);
       expect(h.onScreen, words[3].id);
       await h.answer(Grade.clear);
@@ -866,15 +1473,15 @@ void main() {
       expect(h.shows('5 answered · 4 clear · 0 with help · 0 missed'), isTrue);
       final onItem = await h.store.attempts(itemId: words[0].id);
       expect([for (final a in onItem) a.grade], [Grade.unscored, Grade.clear]);
-      expect((await h.store.mastery(words[0].id))!.clearCount, 1);
+      expect((await h.store.mastery(words[0].id))!.credits.length, 1);
     });
 
     testWidgets('a second skip on the same entry moves on', (tester) async {
       final h = await pumpSession(
           tester,
           planOf([
-            entryOf(words[0], PlanSection.due),
-            entryOf(words[1], PlanSection.due),
+            entryOf(words[0], PlanSection.practice),
+            entryOf(words[1], PlanSection.practice),
           ]));
       await h.answer(Grade.unscored);
       expect(h.onScreen, words[1].id);
@@ -898,7 +1505,8 @@ void main() {
       'the ceiling ends the session with the rest left due (PIN-5)',
       (tester) async {
     final entries = [
-      for (final w in words.take(15)) entryOf(w, PlanSection.due, cost: 100)
+      for (final w in words.take(15))
+        entryOf(w, PlanSection.practice, cost: 100)
     ];
     final h = await pumpSession(tester, planOf(entries));
     for (var i = 0; i < 9; i++) {
@@ -933,7 +1541,7 @@ void main() {
   testWidgets('Stop at the soft stop ends on the end card with One more (10)',
       (tester) async {
     final entries = [
-      for (final w in words.take(25)) entryOf(w, PlanSection.due, cost: 60)
+      for (final w in words.take(25)) entryOf(w, PlanSection.practice, cost: 60)
     ];
     final h = await pumpSession(tester, planOf(entries));
     for (var i = 0; i < 15; i++) {
@@ -960,10 +1568,11 @@ void main() {
       'the catch-up shows past the ceiling only when the plan offers it, and adds '
       'nothing until tapped (PIN-12)', (tester) async {
     final entries = [
-      for (final w in words.take(13)) entryOf(w, PlanSection.due, cost: 100)
+      for (final w in words.take(13))
+        entryOf(w, PlanSection.practice, cost: 100)
     ];
     final block = [
-      for (final w in words.skip(13).take(10)) entryOf(w, PlanSection.due)
+      for (final w in words.skip(13).take(10)) entryOf(w, PlanSection.practice)
     ];
     final h = await pumpSession(
         tester, planOf(entries, catchUpOffer: true, catchUpEntries: block));
@@ -991,10 +1600,12 @@ void main() {
     testWidgets('on Catch up: 10 more, the whole block is still asked',
         (tester) async {
       final entries = [
-        for (final w in words.take(13)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(13))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
-        for (final w in words.skip(13).take(10)) entryOf(w, PlanSection.due)
+        for (final w in words.skip(13).take(10))
+          entryOf(w, PlanSection.practice)
       ];
       final h = await pumpSession(
           tester, planOf(entries, catchUpOffer: true, catchUpEntries: block));
@@ -1023,7 +1634,8 @@ void main() {
     testWidgets('on Next at the target, the soft stop still shows',
         (tester) async {
       final entries = [
-        for (final w in words.take(10)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(10))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(tester, planOf(entries));
       for (var i = 0; i < 8; i++) {
@@ -1043,9 +1655,11 @@ void main() {
   });
 
   group('the stretch offer (PIN-6)', () {
-    final base = [for (final w in words.take(3)) entryOf(w, PlanSection.due)];
+    final base = [
+      for (final w in words.take(3)) entryOf(w, PlanSection.practice)
+    ];
     final stretch = [
-      for (final w in words.skip(3).take(kStretchNew))
+      for (final w in words.skip(3).take(kStretchSize))
         entryOf(w, PlanSection.newItems)
     ];
 
@@ -1062,7 +1676,7 @@ void main() {
       await h.tap('4 more new');
       final asked = <String>[];
       while (h.onScreen != null) {
-        expect(h.shows('New · ${asked.length + 1} of $kStretchNew'), isTrue);
+        expect(h.shows('New · ${asked.length + 1} of $kStretchSize'), isTrue);
         asked.add(h.onScreen!);
         await h.answer(Grade.clear);
       }
@@ -1096,7 +1710,8 @@ void main() {
 
     testWidgets('not offered after Stop with entries left', (tester) async {
       final entries = [
-        for (final w in words.take(12)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(12))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(
           tester, planOf(entries, stretchOffer: true, stretchEntries: stretch));
@@ -1111,7 +1726,8 @@ void main() {
     testWidgets('not offered when the ceiling leaves no room for the four',
         (tester) async {
       final full = [
-        for (final w in words.take(12)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(12))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(
           tester, planOf(full, stretchOffer: true, stretchEntries: stretch));
@@ -1128,21 +1744,28 @@ void main() {
   });
 
   testWidgets(
-      'the end card draws 14 dots over the days whose session completed',
-      (tester) async {
+      'the end card draws no session dots and no day count, even over finished days '
+      '(D6, no streaks)', (tester) async {
     final store = JpStoreMemory();
     for (final d in [today - 1, today - 2, today - 5, today - 20]) {
       await store.putDay(DayRecord(day: d, plan: '{}', completed: true));
     }
-    // A day planned and not finished is no dot.
     await store
         .putDay(const DayRecord(day: today - 3, plan: '{}', position: 4));
     final h = await pumpSession(
-        tester, planOf([entryOf(words[0], PlanSection.due)]),
+        tester, planOf([entryOf(words[0], PlanSection.practice)]),
         store: store);
     await h.answer(Grade.clear);
-    // Today, yesterday, two and five days ago; twenty days ago is outside the 14.
-    expect(h.shows('4 of 14 days'), isTrue);
+    expect(h.shows('Done for today'), isTrue);
+    expect(find.textContaining(RegExp(r'of \d+ days')), findsNothing,
+        reason: 'no streak-like day count');
+    expect(
+        find.byWidgetPredicate((w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle),
+        findsNothing,
+        reason: 'no dots');
   });
 
   group('a resume carries the day on (PIN-5)', () {
@@ -1150,7 +1773,8 @@ void main() {
         'at 900 seconds answered, the soft stop shows before the first resumed entry, and '
         'the ceiling still ends the session', (tester) async {
       final entries = [
-        for (final w in words.take(15)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(15))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(tester, planOf(entries), position: 9);
       expect(h.onScreen, isNull, reason: 'no entry before the soft stop');
@@ -1174,7 +1798,8 @@ void main() {
         'a skipped entry after the position still counts toward the estimate: at 800 '
         'answered and one skip, the soft stop shows first', (tester) async {
       final entries = [
-        for (final w in words.take(15)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(15))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       // The plan as a skip of the first entry left it: moved to the end of Due, requeued;
       // eight answered since.
@@ -1200,7 +1825,8 @@ void main() {
         'at 1200 seconds answered, the session ends on the ceiling card',
         (tester) async {
       final entries = [
-        for (final w in words.take(13)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(13))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(tester, planOf(entries), position: 12);
       expect(h.onScreen, isNull);
@@ -1216,7 +1842,8 @@ void main() {
     testWidgets('wrong answers after a resume re-ask inside the ceiling only',
         (tester) async {
       final entries = [
-        for (final w in words.take(12)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(12))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final h = await pumpSession(tester, planOf(entries), position: 10);
       await h.tap('Keep going');
@@ -1225,22 +1852,41 @@ void main() {
       await h.answer(Grade.clear);
       expect(h.onScreen, isNull);
       expect(h.shows("That is today's 20 minutes"), isTrue);
-      expect(await h.store.attempts(itemId: entries[10].itemId), hasLength(1));
+      expect(await h.store.attempts(itemId: entries[10].itemId), hasLength(2),
+          reason: 'the wrong and its second try');
     });
 
     testWidgets(
         'the end card counts the day\'s review answers and lists the items mastered today',
         (tester) async {
       final entries = [
-        for (final w in words.take(10)) entryOf(w, PlanSection.due, cost: 60)
+        for (final w in words.take(10))
+          entryOf(w, PlanSection.practice, cost: 60)
       ];
       final store = JpStoreMemory();
-      // Nine review answers today before the relaunch, one from a drill screen today and
-      // one review answer yesterday: only the nine count.
+      // Review answers today before the relaunch, one from a drill screen today and one
+      // review answer yesterday: only today's review answers count.
       for (var i = 0; i < 9; i++) {
         await store.appendAttempt(attemptOf(words[i], today,
             i == 7 ? Grade.hinted : (i == 8 ? Grade.wrong : Grade.clear)));
       }
+      // A wrong after a look at the sheet today is help: it counts with help, never missed.
+      final helped = attemptOf(words[22], today, Grade.wrong);
+      await store.appendAttempt(Attempt(
+        itemId: helped.itemId,
+        probeId: helped.probeId,
+        template: helped.template,
+        production: helped.production,
+        selfGraded: helped.selfGraded,
+        atUtc: helped.atUtc,
+        localDay: helped.localDay,
+        grade: helped.grade,
+        rating: helped.rating,
+        wasDue: helped.wasDue,
+        source: helped.source,
+        sessionId: helped.sessionId,
+        lookedAtLesson: true,
+      ));
       await store.appendAttempt(
           attemptOf(words[20], today, Grade.clear, sessionId: 'drill-1'));
       await store.appendAttempt(attemptOf(words[21], today - 1, Grade.clear));
@@ -1252,22 +1898,32 @@ void main() {
           itemId: words[31].id,
           status: MasteryStatus.mastered,
           masteredOn: today - 1));
+      // A grammar point mastered today is listed by its plain English name.
+      await store.putMastery(const MasteryState(
+          itemId: 'mari.L26.1',
+          status: MasteryStatus.mastered,
+          masteredOn: today));
       final h =
           await pumpSession(tester, planOf(entries), store: store, position: 9);
       expect(h.onScreen, entries[9].itemId);
       await h.answer(Grade.clear);
       expect(h.shows('Done for today'), isTrue);
-      expect(h.shows('10 answered · 8 clear · 1 with help · 1 missed'), isTrue);
+      expect(h.shows('11 answered · 8 clear · 2 with help · 1 missed'), isTrue);
       expect(h.shows('Mastered today'), isTrue);
       expect(h.shows(words[30].title), isTrue);
       expect(h.shows(words[31].title), isFalse);
+      expect(h.shows('plain form (ふつう)＋んです（explanation）'), isTrue);
+      expect(find.textContaining('ふつうForm'), findsNothing,
+          reason: 'the raw term is never on the end card');
     });
 
     testWidgets('a stretch already in the stored plan is not offered again',
         (tester) async {
-      final base = [for (final w in words.take(3)) entryOf(w, PlanSection.due)];
+      final base = [
+        for (final w in words.take(3)) entryOf(w, PlanSection.practice)
+      ];
       final stretch = [
-        for (final w in words.skip(3).take(kStretchNew))
+        for (final w in words.skip(3).take(kStretchSize))
           entryOf(w, PlanSection.newItems)
       ];
       // The plan as `4 more new` left it: the four after the base, all answered.
@@ -1284,10 +1940,12 @@ void main() {
         'a catch-up block in the stored plan keeps its lifted ceiling and is not offered '
         'again', (tester) async {
       final base = [
-        for (final w in words.take(13)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(13))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
-        for (final w in words.skip(13).take(10)) entryOf(w, PlanSection.due)
+        for (final w in words.skip(13).take(10))
+          entryOf(w, PlanSection.practice)
       ];
       // The plan as the tap left it: the block where the ceiling fell, three answered.
       final plan = planOf([...base.take(12), ...block, base[12]],
@@ -1311,10 +1969,11 @@ void main() {
         'a resumed catch-up block ends after the block even with room under its ceiling',
         (tester) async {
       final base = [
-        for (final w in words.take(5)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(5))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
-        for (final w in words.skip(5).take(10)) entryOf(w, PlanSection.due)
+        for (final w in words.skip(5).take(10)) entryOf(w, PlanSection.practice)
       ];
       // The plan finished under the ceiling, then the tap added the block; two answered.
       final h = await pumpSession(
@@ -1332,7 +1991,8 @@ void main() {
       }
       expect(more, 7);
       expect(h.shows('Done for today'), isTrue);
-      expect(await h.store.attempts(itemId: block[2].itemId), hasLength(1));
+      expect(await h.store.attempts(itemId: block[2].itemId), hasLength(2),
+          reason: 'the wrong and its second try');
       expect(h.shows('Catch up: 10 more'), isFalse);
       // One more runs the re-ask under the lifted ceiling and finishes the plan: the
       // catch-up, already in the plan, is still not offered again.
@@ -1347,17 +2007,18 @@ void main() {
         'a re-ask of a catch-up item in the stored plan is not part of the block: the '
         'block still ends after its own ten', (tester) async {
       final base = [
-        for (final w in words.take(5)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(5))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
-        for (final w in words.skip(5).take(10)) entryOf(w, PlanSection.due)
+        for (final w in words.skip(5).take(10)) entryOf(w, PlanSection.practice)
       ];
       // The plan as a wrong on the third block entry left it: its re-ask after the block.
       final plan = planOf([
         ...base,
         ...block,
-        block[2]
-            .copyWith(section: PlanSection.repair, wasDue: false, reask: true),
+        block[2].copyWith(
+            section: PlanSection.practice, wasDue: false, reask: true),
       ], catchUpOffer: true, catchUpEntries: block);
       final h = await pumpSession(tester, plan, position: 8);
       var more = 0;
@@ -1376,10 +2037,11 @@ void main() {
         'a skipped re-ask after the position counts toward the estimate: at 800 answered '
         'and its skip, the soft stop shows first', (tester) async {
       final entries = [
-        for (final w in words.take(15)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(15))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       QueueEntry reaskOf(QueueEntry e, {bool requeued = false}) => e.copyWith(
-          section: PlanSection.repair,
+          section: PlanSection.practice,
           wasDue: false,
           requeued: requeued,
           reask: true);
@@ -1411,11 +2073,12 @@ void main() {
         'the lifted ceiling is the block\'s cost over the plan\'s ceiling',
         (tester) async {
       final base = [
-        for (final w in words.take(12)) entryOf(w, PlanSection.due, cost: 100)
+        for (final w in words.take(12))
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       final block = [
         for (final w in words.skip(12).take(10))
-          entryOf(w, PlanSection.due, cost: 100)
+          entryOf(w, PlanSection.practice, cost: 100)
       ];
       // The plan as the tap left it at the ceiling, then a wrong on the first block entry
       // whose re-ask landed inside the block, skipped once (it stays put as the only
@@ -1424,7 +2087,7 @@ void main() {
         ...base,
         ...block.take(7),
         block[0].copyWith(
-            section: PlanSection.repair,
+            section: PlanSection.practice,
             wasDue: false,
             requeued: true,
             reask: true),
@@ -1441,16 +2104,23 @@ void main() {
     });
   });
 
-  test('the section line names the section and the place in it', () {
+  test(
+      'the part line names the part and the place in it (plan 2026-11-30, Task 6)',
+      () {
     final plan = planOf([
-      entryOf(words[0], PlanSection.repair),
-      for (final w in words.skip(1).take(42)) entryOf(w, PlanSection.due),
+      entryOf(words[0], PlanSection.newItems),
+      for (final w in words.skip(1).take(42)) entryOf(w, PlanSection.practice),
+      entryOf(words[43], PlanSection.keep),
     ]);
-    expect(sectionPosition(plan, 0), 'Repair · 1 of 1');
-    expect(sectionPosition(plan, 12), 'Due · 12 of 42');
+    expect(sectionPosition(plan, 0), 'New · 1 of 1');
+    expect(sectionPosition(plan, 12), 'Practice · 12 of 42');
+    expect(sectionPosition(plan, 43), 'Keep · 1 of 1');
+    expect([for (final s in PlanSection.values) sectionLabel(s)],
+        ['New', 'Practice', 'Keep']);
   });
 
-  group('Review the lesson (plan 2026-11-06, Task 2, PIN-5)', () {
+  group('Look at the sheet (plan 2026-11-06, Task 2; plan 2026-11-30, Task 8)',
+      () {
     final grammar = catalog.ofKind(ItemKind.grammar).first;
 
     /// The session under a router that knows every lesson target's route name. Each target is
@@ -1506,8 +2176,8 @@ void main() {
         'marked Lesson reviewed, and a clear after it is hinted (End state 1)',
         (tester) async {
       final plan = planOf([
-        entryOf(grammar, PlanSection.due),
-        entryOf(words[0], PlanSection.due),
+        entryOf(grammar, PlanSection.practice),
+        entryOf(words[0], PlanSection.practice),
       ]);
       final h = await pumpRouted(tester, plan);
       expect(h.onScreen, grammar.id);
@@ -1536,7 +2206,10 @@ void main() {
       final a = (await h.store.attempts()).single;
       expect(a.itemId, grammar.id);
       expect(a.grade, Grade.hinted);
-      expect(a.hintLevel, 1);
+      expect(a.hintLevel, 0,
+          reason: 'the look is its own mark, not a hint rung');
+      expect(a.lookedAtLesson, isTrue);
+      expect(creditOf(a), AnswerCredit.none);
       expect(a.rating, fsrsRatingFor(Grade.hinted));
       expect(find.text(kReviewTheLesson), findsNothing,
           reason: 'an answered card has no link');
@@ -1562,8 +2235,8 @@ void main() {
       ];
       for (final item in items) {
         final kind = item.kind.name;
-        final h =
-            await pumpRouted(tester, planOf([entryOf(item, PlanSection.due)]));
+        final h = await pumpRouted(
+            tester, planOf([entryOf(item, PlanSection.practice)]));
         expect(h.onScreen, item.id, reason: kind);
         expect(find.text(kLessonReviewed), findsNothing, reason: kind);
 
@@ -1587,7 +2260,7 @@ void main() {
         'a failed lesson open leaves the card unreviewed and a clear stays clear',
         (tester) async {
       final h = await pumpSession(
-          tester, planOf([entryOf(words[0], PlanSection.due)]),
+          tester, planOf([entryOf(words[0], PlanSection.practice)]),
           openLesson: (context, item) async => throw StateError('no route'));
       expect(h.onScreen, words[0].id);
       final capture = ReportCapture();
@@ -1607,6 +2280,7 @@ void main() {
       final a = (await h.store.attempts()).single;
       expect(a.grade, Grade.clear);
       expect(a.hintLevel, 0);
+      expect(a.lookedAtLesson, isFalse);
     });
 
     testWidgets(
@@ -1614,7 +2288,7 @@ void main() {
         (tester) async {
       var opens = 0;
       final h = await pumpSession(
-          tester, planOf([entryOf(words[0], PlanSection.due)]),
+          tester, planOf([entryOf(words[0], PlanSection.practice)]),
           openLesson: (context, item) async {
         if (++opens > 1) throw StateError('no route');
       });
@@ -1632,18 +2306,19 @@ void main() {
       expect(h.shows('Right with a hint'), isTrue);
       final a = (await h.store.attempts()).single;
       expect(a.grade, Grade.hinted);
-      expect(a.hintLevel, 1);
+      expect(a.lookedAtLesson, isTrue);
     });
 
-    testWidgets('wrong, hinted and unscored after a review are untouched',
+    testWidgets(
+        'wrong, hinted and unscored after a look keep their grade and are marked help',
         (tester) async {
       final opened = <String>[];
       final h = await pumpSession(
           tester,
           planOf([
-            entryOf(words[0], PlanSection.due),
-            entryOf(words[1], PlanSection.due),
-            entryOf(words[2], PlanSection.due),
+            entryOf(words[0], PlanSection.practice),
+            entryOf(words[1], PlanSection.practice),
+            entryOf(words[2], PlanSection.practice),
           ]),
           openLesson: (context, item) async => opened.add(item.id));
       Future<void> review() async {
@@ -1661,6 +2336,10 @@ void main() {
       expect(h.onScreen, words[2].id);
       await review();
       await h.tap('answer wrong');
+      // The second try keeps the look taken before the first wrong.
+      expect(h.shows(kOneMoreTry), isTrue);
+      expect(find.text(kLessonReviewed), findsOneWidget);
+      await h.tap('answer wrong');
       expect(find.text(kReviewTheLesson), findsNothing,
           reason: 'a held wrong has no link');
 
@@ -1668,16 +2347,22 @@ void main() {
       final byId = {for (final a in await h.store.attempts()) a.itemId: a};
       expect(byId[words[0].id]!.grade, Grade.hinted);
       expect(byId[words[0].id]!.hintLevel, 1,
-          reason: 'a hint and a review are not counted twice');
+          reason: 'a hint and a look are not counted twice');
       expect(byId[words[1].id]!.grade, Grade.unscored);
       expect(byId[words[1].id]!.hintLevel, 0);
-      expect(byId[words[2].id]!.grade, Grade.wrong);
-      expect(byId[words[2].id]!.hintLevel, 0);
+      final onWrong = await h.store.attempts(itemId: words[2].id);
+      expect([for (final a in onWrong) a.grade], [Grade.wrong, Grade.wrong]);
+      for (final a in [byId[words[0].id]!, byId[words[1].id]!, ...onWrong]) {
+        expect(a.lookedAtLesson, isTrue, reason: a.itemId);
+        expect(creditOf(a), AnswerCredit.none,
+            reason: '${a.itemId}: help is never a miss');
+      }
+      expect(onWrong.first.hintLevel, 0);
     });
 
     testWidgets('a review after the answer changes nothing', (tester) async {
       final h = await pumpSession(
-          tester, planOf([entryOf(words[0], PlanSection.due)]),
+          tester, planOf([entryOf(words[0], PlanSection.practice)]),
           openLesson: (context, item) async {});
       await h.tap('answer clear');
       expect(h.shows('Clear'), isTrue);
@@ -1689,7 +2374,7 @@ void main() {
     testWidgets('with no router and no opener the card shows no dead link',
         (tester) async {
       final h = await pumpSession(
-          tester, planOf([entryOf(words[0], PlanSection.due)]));
+          tester, planOf([entryOf(words[0], PlanSection.practice)]));
       expect(h.onScreen, words[0].id);
       expect(find.text(kReviewTheLesson), findsNothing);
     });
@@ -1712,7 +2397,7 @@ void main() {
     }
 
     MasteryState learning(ItemDef item, List<ClearRef> clears) => MasteryState(
-        itemId: item.id, status: MasteryStatus.learning, clears: clears);
+        itemId: item.id, status: MasteryStatus.learning, credits: clears);
 
     test('a new item asks its first scored probe', () {
       expect(nextProbe(word, MasteryState.initial(word.id), 0).id,
@@ -1811,11 +2496,28 @@ void main() {
       }
     });
 
-    test("once every mode has a clear, a word's scored probes take turns", () {
+    test(
+        "once every mode has a clear, a word's hear card is next "
+        '(plan 2026-11-30, Task 7)', () {
+      final modes = learning(word, [
+        clearOn(word, 'card', 1),
+        clearOn(word, 'spoken', 2),
+        clearOn(word, 'typed', 3),
+      ]);
+      for (var answered = 0; answered < 6; answered++) {
+        expect(nextProbe(word, modes, answered).id, kWordHearId,
+            reason: 'the hear card has no mode, so it needs its format');
+      }
+    });
+
+    test(
+        "once every mode and the hear format have a clear, a word's scored "
+        'probes take turns', () {
       final all = learning(word, [
         clearOn(word, 'card', 1),
         clearOn(word, 'spoken', 2),
         clearOn(word, 'typed', 3),
+        clearOn(word, kHearTemplate, 4),
       ]);
       final scored = word.scoredProbes.toList();
       for (var answered = 0; answered < scored.length * 2; answered++) {
@@ -1954,9 +2656,9 @@ void main() {
           nextProbe(word, fresh, 1, rotate: true).id, isNot(scored.first.id));
     });
 
-    final grammarDoc = _read('assets/lessons/jp_grammar.json');
+    final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
 
-    /// The shipped `jp_grammar.json` practice rows of the grammar point [id].
+    /// The test course `jp_grammar.json` practice rows of the grammar point [id].
     List<Map<String, dynamic>> practiceRowsOf(String id) {
       for (final lesson in (grammarDoc['grammar'] as List).cast<Map>()) {
         for (final point in (lesson['points'] as List).cast<Map>()) {
@@ -1968,7 +2670,7 @@ void main() {
       throw StateError('no grammar point $id in jp_grammar.json');
     }
 
-    /// The shipped `jp_grammar.json` row of the particle [id].
+    /// The test course `jp_grammar.json` row of the particle [id].
     Map<String, dynamic> particleRowOf(String id) =>
         (grammarDoc['particles'] as List)
             .cast<Map<String, dynamic>>()
@@ -1984,12 +2686,12 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SessionWidget(
-            plan: planOf([entryOf(item, PlanSection.due)]),
+            plan: planOf([entryOf(item, PlanSection.practice)]),
             store: s,
             clock: FixedClock(at(today)),
             catalog: catalog,
             probeBuilder: standardProbeBuilder(
-                grammar: _read('assets/lessons/jp_grammar.json'),
+                grammar: _read('test/fixtures/course/jp_grammar.json'),
                 pronunciation: pron),
           ),
         ),
@@ -2047,7 +2749,7 @@ void main() {
       expect(a.source, Source.review, reason: "the entry's source (D18)");
       expect(a.production, isTrue);
       final m = await h.store.mastery(particle.id);
-      expect(m!.clears.map((c) => c.template).toList(),
+      expect(m!.credits.map((c) => c.template).toList(),
           ['cloze', 'choose', kSayCardTemplate],
           reason: 'a say card clear counts toward Mastered');
     });
@@ -2148,13 +2850,13 @@ void main() {
     testWidgets(
         "a drafted sentence's own accepted form clears it, read from that row alone",
         (tester) async {
-      // The shipped rows carry the same accepted forms, so this copy gives sentence 1 a form
-      // its particle's `cloze` row lacks. Only a read of the drafted row accepts it: the
+      // The test course rows carry the same accepted forms, so this copy gives sentence 1 a
+      // form its particle's `cloze` row lacks. Only a read of the drafted row accepts it: the
       // fallback to the `cloze` row would mark it wrong.
       const onlyOnSentence = 'けども';
-      final grammar =
-          json.decode(File('assets/lessons/jp_grammar.json').readAsStringSync())
-              as Map<String, dynamic>;
+      final grammar = json.decode(
+              File('test/fixtures/course/jp_grammar.json').readAsStringSync())
+          as Map<String, dynamic>;
       final row = (grammar['particles'] as List)
           .cast<Map<String, dynamic>>()
           .firstWhere((p) => p['id'] == keredo.id);
@@ -2176,7 +2878,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SessionWidget(
-            plan: planOf([entryOf(keredo, PlanSection.due)]),
+            plan: planOf([entryOf(keredo, PlanSection.practice)]),
             store: s,
             clock: FixedClock(at(today)),
             catalog: catalog,
@@ -2349,7 +3051,7 @@ void main() {
           tester,
           s,
           (s) => SessionWidget(
-              plan: planOf([entryOf(word, PlanSection.due)]),
+              plan: planOf([entryOf(word, PlanSection.practice)]),
               store: s,
               clock: FixedClock(at(today)),
               catalog: catalog,
@@ -2372,13 +3074,17 @@ void main() {
           tester,
           s,
           (s) => SessionWidget(
-              plan: planOf([entryOf(word, PlanSection.due)]),
+              plan: planOf([entryOf(word, PlanSection.practice)]),
               store: s,
               clock: FixedClock(at(today)),
               catalog: catalog,
               probeBuilder: pickedProbe));
       final first = asked();
       expect(first, word.scoredProbes.first.id);
+      await h.tap('answer wrong');
+      // The second try asks the same card (plan 2026-11-30, Task 8).
+      expect(h.shows(kOneMoreTry), isTrue);
+      expect(asked(), first, reason: 'the second try keeps its probe');
       await h.tap('answer wrong');
       // The held card is the card just answered, though the plan already moved on to the
       // re-ask (a marker read from the live entry would change it here).
@@ -2392,7 +3098,7 @@ void main() {
       await h.tap('answer clear');
       final probes =
           (await s.attempts(itemId: word.id)).skip(1).map((a) => a.probeId);
-      expect(probes.toList(), [first, again]);
+      expect(probes.toList(), [first, first, again]);
     });
 
     // The real builder passes the rotate marker to `nextProbe` (plan 2026-11-06, ASK-5).
@@ -2429,21 +3135,33 @@ void main() {
         'with the real builder, a re-ask after a wrong shows a different card',
         (tester) async {
       final s = JpStoreMemory();
-      await s.appendAttempt(attemptOf(particle, today - 1, Grade.hinted));
+      // No prior attempt: the re-ask comes after the wrong and its second try (plan
+      // 2026-11-30, Task 8), so it rotates by 2 attempts, onto a card that is not typed.
+      // The rotation is by attempts so far, so the seeding decides where it lands.
+      expect(
+          nextProbe(particle, MasteryState.initial(particle.id), 2,
+                  rotate: true)
+              .template,
+          isNot(particle.scoredProbes.first.template),
+          reason: 'this seeding keeps the rotation off the first card');
       final pron = FakePronunciation();
       final h = await pumpWithPick(
           tester,
           s,
           (s) => SessionWidget(
-              plan: planOf([entryOf(particle, PlanSection.due)]),
+              plan: planOf([entryOf(particle, PlanSection.practice)]),
               store: s,
               clock: FixedClock(at(today)),
               catalog: catalog,
               probeBuilder: standardProbeBuilder(
-                  grammar: _read('assets/lessons/jp_grammar.json'),
+                  grammar: _read('test/fixtures/course/jp_grammar.json'),
                   pronunciation: pron)));
       final first = realCard(h);
       expect(first, 'typed', reason: 'a due review takes the D19 pick');
+      await answerReal(h, first, pron);
+      // The second try asks the same card; its wrong holds it under Next.
+      expect(h.shows(kOneMoreTry), isTrue);
+      expect(realCard(h), first);
       await answerReal(h, first, pron);
       expect((await s.attempts(itemId: particle.id)).last.grade, Grade.wrong);
       await h.tap('Next');
@@ -2473,7 +3191,7 @@ void main() {
                 catalog: catalog,
                 clock: FixedClock(at(today)),
                 probeBuilder: standardProbeBuilder(
-                    grammar: _read('assets/lessons/jp_grammar.json'),
+                    grammar: _read('test/fixtures/course/jp_grammar.json'),
                     pronunciation: pron)));
         final card = realCard(h);
         expect(card, isNot('none'), reason: 'practice card $i');
@@ -2489,4 +3207,234 @@ void main() {
       expect(written.every((a) => a.source == Source.early), isTrue);
     });
   });
+
+  group('teach cards and hear cards (plan 2026-11-30, Task 7, End state 8)',
+      () {
+    final heard =
+        words.firstWhere((w) => w.probes.any((p) => p.id == kWordHearId));
+    ProbeDef probeOf(ItemDef item, String id) =>
+        item.probes.firstWhere((p) => p.id == id);
+    String meaningOf(ItemDef word) => probeOf(word, 'card').text;
+
+    QueueEntry newEntry(ItemDef item,
+            {bool teach = true,
+            List<AttemptFormat> formats = const [AttemptFormat.pick]}) =>
+        QueueEntry(
+            itemId: item.id,
+            kind: item.kind,
+            section: PlanSection.newItems,
+            costSeconds: 20,
+            wasDue: true,
+            teach: teach,
+            fresh: true,
+            formats: formats,
+            lesson: item.lesson);
+
+    SessionProbeBuilder realBuilder(SpeakLog speak) => standardProbeBuilder(
+        grammar: _read('test/fixtures/course/jp_grammar.json'),
+        pronunciation: FakePronunciation(),
+        speak: speak.call);
+
+    /// The fake probe, keeping every request it was asked to build.
+    SessionProbeBuilder recording(List<SessionProbeRequest> log) =>
+        (context, r) {
+          log.add(r);
+          return fakeProbe(context, r);
+        };
+
+    Future<Harness> pumpTaught(WidgetTester tester, DayPlan plan,
+        {SessionProbeBuilder? builder, SpeakLog? speak}) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final s = JpStoreMemory();
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SessionWidget(
+            plan: plan,
+            store: s,
+            clock: FixedClock(at(today)),
+            catalog: catalog,
+            probeBuilder: builder ?? fakeProbe,
+            speak: (speak ?? SpeakLog()).call,
+          ),
+        ),
+      ));
+      final h = Harness(tester, s);
+      await h.settle();
+      return h;
+    }
+
+    bool teaching() => find.byType(TeachCard).evaluate().isNotEmpty;
+
+    testWidgets(
+        'an item not on a studied lesson opens with a teach card that earns '
+        'nothing, then a pick of the same item', (tester) async {
+      final word = words[0];
+      final speak = SpeakLog();
+      final h = await pumpTaught(tester, planOf([newEntry(word)]),
+          builder: realBuilder(speak), speak: speak);
+      expect(h.shows('New · 1 of 1'), isTrue);
+      expect(teaching(), isTrue, reason: 'the teach card comes first');
+      expect(h.shows(word.title), isTrue, reason: 'the item');
+      expect(h.shows(meaningOf(word)), isTrue, reason: 'its meaning');
+      expect(find.text('Think of the word, then check'), findsNothing,
+          reason: 'the item appears on its own, with no question');
+
+      await h.tap(kTeachPlay);
+      expect(speak.said, [word.title], reason: 'the audio plays the item');
+      await h.tap(kTeachSpeak);
+      expect(h.shows(kTeachSpeakLine), isTrue);
+      expect(await h.store.attempts(), isEmpty, reason: 'Speak never grades');
+
+      await h.tap(kTeachContinue);
+      expect(teaching(), isFalse);
+      expect(await h.store.attempts(), isEmpty,
+          reason: 'the teach card writes no attempt');
+      expect(await h.store.mastery(word.id), isNull,
+          reason: 'the teach card earns nothing');
+
+      // Then a pick of the same item, on the same entry.
+      expect(h.shows('New · 1 of 1'), isTrue);
+      expect(h.shows('Think of the word, then check'), isTrue);
+      await h.tap('Show me');
+      await h.tap('Knew it');
+      final a = (await h.store.attempts()).single;
+      expect(a.itemId, word.id);
+      expect(a.template, 'card');
+      expect(a.format, AttemptFormat.pick);
+      expect(a.grade, Grade.clear);
+      expect(a.wasDue, isTrue);
+      expect((await h.store.mastery(word.id))!.credits, hasLength(1),
+          reason: 'the pick earns its credit; the teach card added none');
+    });
+
+    testWidgets(
+        'an item on a studied lesson opens with its pick, no teach card',
+        (tester) async {
+      final log = <SessionProbeRequest>[];
+      final h = await pumpTaught(
+          tester, planOf([newEntry(words[1], teach: false)]),
+          builder: recording(log));
+      expect(teaching(), isFalse);
+      expect(h.onScreen, words[1].id);
+      expect(log.last.formats, [AttemptFormat.pick],
+          reason: 'the session asks the format the entry names');
+    });
+
+    testWidgets('a re-ask after a wrong opens with no teach card',
+        (tester) async {
+      final h = await pumpTaught(
+          tester,
+          planOf([
+            newEntry(words[0]),
+            newEntry(words[1], teach: false),
+          ]));
+      expect(teaching(), isTrue);
+      await h.tap(kTeachContinue);
+      expect(h.onScreen, words[0].id);
+      await h.tap('answer wrong');
+      expect(teaching(), isFalse, reason: 'the second try opens no teach card');
+      expect(h.shows(kOneMoreTry), isTrue);
+      await h.tap('answer wrong');
+      await h.tap('Next');
+      expect(teaching(), isFalse);
+      expect(h.onScreen, words[1].id);
+      await h.answer(Grade.clear);
+      expect(teaching(), isFalse, reason: 'the teach card opens an item once');
+      expect(h.onScreen, words[0].id, reason: 'the re-ask');
+      await h.answer(Grade.clear);
+      expect(h.shows('Done for today'), isTrue);
+    });
+
+    testWidgets('an unscored pick comes back with no second teach card',
+        (tester) async {
+      final h = await pumpTaught(
+          tester,
+          planOf([
+            newEntry(words[0]),
+            newEntry(words[1], teach: false),
+          ]));
+      await h.tap(kTeachContinue);
+      await h.answer(Grade.unscored);
+      expect(h.onScreen, words[1].id);
+      await h.answer(Grade.clear);
+      expect(teaching(), isFalse, reason: 'the item was taught this session');
+      expect(h.onScreen, words[0].id);
+      await h.answer(Grade.clear);
+      expect(h.shows('Done for today'), isTrue);
+    });
+
+    testWidgets(
+        'a hear card plays the word and shows no Japanese text, and a right '
+        'meaning writes a hear clear', (tester) async {
+      final speak = SpeakLog();
+      final hear = probeOf(heard, kWordHearId);
+      final h = await pumpTaught(
+          tester,
+          planOf([
+            QueueEntry(
+                itemId: heard.id,
+                kind: heard.kind,
+                section: PlanSection.keep,
+                costSeconds: 10,
+                wasDue: true,
+                check: true,
+                formats: const [AttemptFormat.hear],
+                lesson: heard.lesson),
+          ]),
+          builder: realBuilder(speak),
+          speak: speak);
+      expect(find.byType(HearProbe), findsOneWidget,
+          reason: 'the entry names hear, so the session asks a hear card');
+      expect(japaneseIn(find.byType(HearProbe)), isEmpty);
+      await h.tap(kHearPlay);
+      expect(speak.said, [heard.title]);
+      await h.tap(hear.answer);
+      final a = (await h.store.attempts()).single;
+      expect(a.probeId, kWordHearId);
+      expect(a.template, kHearTemplate);
+      expect(a.format, AttemptFormat.hear);
+      expect(a.grade, Grade.clear);
+    });
+
+    test('nextProbe asks a format the entry names, else its own pick', () {
+      final initial = MasteryState.initial(heard.id);
+      expect(
+          nextProbe(heard, initial, 0, formats: const [AttemptFormat.hear]).id,
+          kWordHearId);
+      expect(
+          nextProbe(heard, initial, 0, formats: const [AttemptFormat.write])
+              .template,
+          'typed');
+      expect(
+          nextProbe(heard, initial, 0, formats: const [AttemptFormat.pick]).id,
+          'card');
+      final particle = catalog.ofKind(ItemKind.particle).first;
+      expect(
+          nextProbe(particle, MasteryState.initial(particle.id), 0,
+              formats: const [AttemptFormat.hear]).id,
+          nextProbe(particle, MasteryState.initial(particle.id), 0).id,
+          reason: 'a format the item lacks leaves the pick to the session');
+    });
+  });
 }
+
+/// A speak seam that keeps what it was asked to say.
+class SpeakLog {
+  final List<String> said = [];
+  Future<String?> call(String text) async {
+    said.add(text);
+    return null;
+  }
+}
+
+/// Every text under [root] that holds Japanese.
+List<String> japaneseIn(Finder root) => [
+      for (final e in find
+          .descendant(of: root, matching: find.byType(RichText))
+          .evaluate())
+        if ((e.widget as RichText).text.toPlainText() case final s
+            when kJapaneseText.hasMatch(s))
+          s
+    ];

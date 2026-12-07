@@ -64,6 +64,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_catalog.dart';
 import '/quiet_room/report_caught.dart';
+import '../quiet_room_grammar/jp_study_kit.dart' show popOrGo;
 import '../quiet_room_mastery/attempt.dart';
 import '../quiet_room_mastery/fsrs.dart';
 import '../quiet_room_mastery/item_catalog.dart';
@@ -501,7 +502,8 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
       if (!mounted || attempt != _attempt) return;
       final r = await _speech.listenOnce(
         expectedKana: card['kana'] as String,
-        kanjiForms: ((card['kanji'] as List?) ?? const []).cast<String>(),
+        // The word's kanji spellings and its speech-only kanji forms (#88).
+        kanjiForms: wordKanjiForms(card),
       );
       // Stop or a pause retired this attempt while it ran: its result is dropped.
       if (!mounted || attempt != _attempt) return;
@@ -547,7 +549,8 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: t.ink, size: 22),
-          onPressed: () => Navigator.of(context).maybePop(),
+          // With no screen below (a direct load), go to the Japanese home (#266).
+          onPressed: () => popOrGo(context, '/'),
           tooltip: 'Back',
         ),
         title: Text(
@@ -672,9 +675,11 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
                     aspectRatio: 265 / 200,
                     // 🚨 Labelled as the PROMPT, never with the word. The gloss here would
                     // read the answer aloud to exactly the learner being asked for it.
-                    child: Image.asset(card['image'] as String,
+                    child: Image(
+                        image: coursePicture(card['image'] as String),
                         fit: BoxFit.contain,
-                        semanticLabel: 'Picture prompt for this word'),
+                        semanticLabel: 'Picture prompt for this word',
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                   ),
                 ),
               ),

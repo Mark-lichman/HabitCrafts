@@ -1,8 +1,9 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The study record debug page (Task 13, A2). A plain read of the store, for Mark and for tuning:
-//   * every catalog item under its state (New, Learning with n of 4, Mastered, Shaky) with its
-//     next due day, soonest first;
+//   * every catalog item under its state (New, Learning with its ticks per format, Waiting and
+//     Mastered with their checks, Shaky) with its next due day, soonest first. An item that
+//     waits for a surprise check shows no day: a check date is never shown;
 //   * the load of the next 14 days, today first, and the overdue count apart;
 //   * the attempt count;
 //   * the median answer time per item kind, shown only once the kind has
@@ -28,6 +29,7 @@ import 'package:intl/intl.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'attempt.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -36,6 +38,7 @@ import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
 import 'local_day.dart';
 import 'mastery_rule.dart';
+import 'probe_widgets.dart' show checksLabel, probeStateLabel;
 import 'scheduler.dart';
 import 'session_widget.dart' show kReviewSessionPrefix;
 import 'study_export.dart';
@@ -55,14 +58,15 @@ class RecordRow {
   const RecordRow(
       {required this.item,
       required this.status,
-      required this.clears,
+      required this.state,
       this.dueDay});
 
   final ItemDef item;
   final MasteryStatus status;
 
-  /// [MasteryState.clearCount]: n of 4 while Learning, the regain clears while Shaky.
-  final int clears;
+  /// The item's state: the row shows its ticks per format while Learning, then its checks
+  /// while it waits (`probeStateLabel`, plan 2026-11-30, Task 10).
+  final MasteryState state;
 
   /// The FSRS due day, else the seeded due day; null for an item with neither.
   final int? dueDay;
@@ -144,7 +148,7 @@ Future<RecordSummary> summarizeRecord(JpStore store, ItemCatalog catalog,
     byStatus[status]!.add(RecordRow(
         item: item,
         status: status,
-        clears: m?.clearCount ?? 0,
+        state: m ?? MasteryState.initial(item.id),
         dueDay: dueDay[item.id]));
   }
   for (final rows in byStatus.values) {
@@ -244,6 +248,7 @@ String _counts(int attempts, int seeds) =>
 
 const Map<MasteryStatus, String> _statusName = {
   MasteryStatus.learning: 'Learning',
+  MasteryStatus.waiting: 'Waiting',
   MasteryStatus.shaky: 'Shaky',
   MasteryStatus.mastered: 'Mastered',
   MasteryStatus.neu: 'New',
@@ -526,15 +531,16 @@ class _MasteryDebugWidgetState extends State<MasteryDebugWidget> {
       );
 
   Widget _item(QuietRoomTokens t, RecordRow row) {
-    final due =
-        row.dueDay == null ? null : 'due ${dueLabel(row.dueDay!, _today)}';
+    // While the item waits for a surprise check, its day is never shown.
+    final due = row.dueDay == null || row.state.waitsForCheck
+        ? null
+        : 'due ${dueLabel(row.dueDay!, _today)}';
     final detail = [
+      // Ticks per format while Learning, then the checks while it waits; a New item shows
+      // only its due day. The heading already names the state.
       if (row.status == MasteryStatus.learning)
-        '${row.clears} of $kClearsToMaster',
-      // A bare count: regaining also needs the kRegainGapDays gap (mastery_rule.dart), so
-      // an 'n of kRegainClears' denominator would promise what the gap clause still blocks.
-      if (row.status == MasteryStatus.shaky)
-        '${_plural(row.clears, 'clear')} toward regaining',
+        probeStateLabel(row.state, formats: row.item.formats),
+      if (row.state.waitsForCheck) checksLabel(row.state.checks),
       if (due != null) due,
     ].join(' · ');
     return InkWell(
@@ -544,13 +550,17 @@ class _MasteryDebugWidgetState extends State<MasteryDebugWidget> {
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-              child: Text(row.item.title,
+              child: Text(itemHeading(row.item),
                   style: qrText(t, size: 13, color: t.inkStrong))),
+          // Flexible: the ticks of four formats can be wider than half a narrow row.
           if (detail.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 10),
-              child:
-                  Text(detail, style: qrText(t, size: 12.5, color: t.inkMuted)),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Text(detail,
+                    textAlign: TextAlign.end,
+                    style: qrText(t, size: 12.5, color: t.inkMuted)),
+              ),
             ),
         ]),
       ),

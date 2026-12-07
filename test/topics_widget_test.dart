@@ -1,15 +1,15 @@
 // Tests for the Topics screen and the topic page (plan 2026-11-02, Task 23, End state 9).
 //
-// Both screens read a `TopicIndex` over the shipped catalog and a memory store, with an injected
-// clock. The cases: the Topics tab has one search box and the browse sets; a search result row
-// shows the item's state pill and its next review; a browse set lists its topics with counts by
-// state and a pill; a topic page shows its counts, its items with state and next due, Related
-// topics, and one loud Practice this topic; Practice this topic asks the due items first and
-// writes early answers per PIN-14 (a clear changes nothing, a wrong counts); a row opens the
-// item page; a query past kSearchMax ends with a line that says the list is cut; the app
-// router resolves the Topics, topic page and item page routes by name with their query keys;
-// and under a router a topic row pushes the topic route with its id. A fake probe builder
-// stands in for the probe widgets, as in item_detail_test.dart.
+// Both screens read a `TopicIndex` over the test course catalog and a memory store, with an
+// injected clock. The cases: the Topics tab has one search box and the browse sets; a search
+// result row shows the item's state pill and its next review; a browse set lists its topics
+// with counts by state and a pill; a topic page shows its counts, its items with state and
+// next due, Related topics, and one loud Practice this topic; Practice this topic asks the due
+// items first and writes early answers per PIN-14 (a clear changes nothing, a wrong counts); a
+// row opens the item page; a query past kSearchMax ends with a line that says the list is cut;
+// the app router resolves the Topics, topic page and item page routes by name with their query
+// keys; and under a router a topic row pushes the topic route with its id. A fake probe
+// builder stands in for the probe widgets, as in item_detail_test.dart.
 //
 // Plan 2026-11-06, Task 1: a particle that no Mari lesson teaches opens its topic page with
 // the particle block on top and never its example or cloze sentence (PIN-5, End state 2), and
@@ -42,6 +42,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
     show dueLabel;
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
+    show MasteryState, MasteryStatus;
+import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
+    show probeStateLabel;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart';
@@ -53,9 +57,9 @@ import 'jp_screen_harness.dart' show holdHttpRequests;
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammar = _read('assets/lessons/jp_grammar.json');
-final catalog =
-    ItemCatalog.fromDocs(grammar, _read('assets/lessons/jp_lessons.json'));
+final grammar = _read('test/fixtures/course/jp_grammar.json');
+final catalog = ItemCatalog.fromDocs(
+    grammar, _read('test/fixtures/course/jp_lessons.json'));
 
 const int today = 300;
 
@@ -171,6 +175,48 @@ const teIds = ['conj.te.g1', 'conj.te.g2', 'conj.te.g3'];
 void main() {
   setUpAll(holdHttpRequests);
 
+  group('nextReviewLine (End state 11)', () {
+    const base = MasteryState.initial('w');
+    MasteryState of(MasteryStatus s, {int checks = 0}) =>
+        base.copyWith(status: s, checks: checks);
+
+    test('a Waiting row has no line: its next review is a surprise check', () {
+      expect(
+          nextReviewLine(today + 3, today, of(MasteryStatus.waiting)), isNull);
+      expect(nextReviewLine(null, today, of(MasteryStatus.waiting)), isNull);
+    });
+
+    test(
+        'a Mastered or Shaky row whose checks a miss reset has no line: it waits '
+        'for a surprise check', () {
+      for (final s in [MasteryStatus.mastered, MasteryStatus.shaky]) {
+        for (var checks = 0; checks < 3; checks++) {
+          expect(
+              nextReviewLine(today + 3, today, of(s, checks: checks)), isNull,
+              reason: '${s.name} checks $checks');
+          expect(nextReviewLine(null, today, of(s, checks: checks)), isNull,
+              reason: '${s.name} checks $checks');
+        }
+      }
+    });
+
+    test('every other state names its next review, or says it is not queued',
+        () {
+      final others = [
+        of(MasteryStatus.neu),
+        of(MasteryStatus.learning),
+        of(MasteryStatus.mastered, checks: 3),
+        of(MasteryStatus.shaky, checks: 3),
+      ];
+      for (final s in others) {
+        expect(nextReviewLine(today + 1, today, s), 'Next review: tomorrow',
+            reason: '$s');
+        expect(nextReviewLine(null, today, s), 'Not in the queue yet',
+            reason: '$s');
+      }
+    });
+  });
+
   group('the Topics tab', () {
     testWidgets('has one search box and the browse sets, By use first',
         (tester) async {
@@ -197,15 +243,19 @@ void main() {
         'a search result row shows the item state pill and its next review',
         (tester) async {
       final store = JpStoreMemory();
-      final book = catalog.byId('L02_00')!;
+      final book = catalog.byId('L02_03')!;
       await record(store, answer(book, today - 2, Grade.clear));
       await pumpTopics(tester, store);
 
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
-      final row = find.byKey(const ValueKey('item-L02_00'));
+      final row = find.byKey(const ValueKey('item-L02_03'));
       expect(row, findsOneWidget);
-      expect(find.descendant(of: row, matching: find.text('1 of 4 clears')),
+      // One pick tick from the card (plan 2026-11-30, Task 10).
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('Pick ✓ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       final due = (await store.srs(book.id))!.dueDay;
       expect(
@@ -221,13 +271,95 @@ void main() {
       expect(find.byKey(const ValueKey('topic-use.condition')), findsOneWidget);
     });
 
+    testWidgets(
+        'a Waiting search result row shows no next review and never says not queued',
+        (tester) async {
+      final store = JpStoreMemory();
+      final book = catalog.byId('L02_03')!;
+      await record(store, answer(book, today - 2, Grade.clear));
+      expect((await store.srs(book.id))!.dueDay, isNotNull);
+      await store.putMastery(MasteryState(
+        itemId: book.id,
+        status: MasteryStatus.waiting,
+        leftLearningOn: today - 2,
+        checks: 0,
+        checkFrom: today - 2,
+        lastScoredDay: today - 2,
+      ));
+      await pumpTopics(tester, store);
+
+      await tester.enterText(find.byType(TextField), 'book');
+      await settle(tester);
+      final row = find.byKey(const ValueKey('item-L02_03'));
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(
+              of: row, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(find.descendant(of: row, matching: find.text(kNotQueuedShort)),
+          findsNothing);
+    });
+
+    testWidgets(
+        'a grammar search result is titled by its plain English name, and a '
+        'word result by its own title (plan 2026-11-30, Task 13)',
+        (tester) async {
+      await pumpTopics(tester, JpStoreMemory());
+
+      await tester.enterText(find.byType(TextField), 'Explain a reason');
+      await settle(tester);
+      final row = find.byKey(const ValueKey('item-mari.L26.1'));
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('plain form (ふつう)＋んです（explanation）')),
+          findsOneWidget);
+      expect(find.textContaining('ふつうForm'), findsNothing,
+          reason: 'no result shows the raw term');
+
+      await tester.enterText(find.byType(TextField), 'book');
+      await settle(tester);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('item-L02_03')),
+              matching: find.text(catalog.byId('L02_03')!.title)),
+          findsOneWidget,
+          reason: 'a word keeps its own title');
+    });
+
+    testWidgets(
+        'a search for the plain English grammar heading finds the row it titles',
+        (tester) async {
+      await pumpTopics(tester, JpStoreMemory());
+
+      await tester.enterText(find.byType(TextField), 'plain form');
+      await settle(tester);
+      final row = find.byKey(const ValueKey('item-mari.L26.1'));
+      expect(row, findsOneWidget,
+          reason: 'the search terms hold the heading the learner sees');
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('plain form (ふつう)＋んです（explanation）')),
+          findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'ふつうForm＋んです');
+      await settle(tester);
+      expect(find.byKey(const ValueKey('item-mari.L26.1')), findsOneWidget,
+          reason: 'the raw term stays searchable');
+    });
+
     testWidgets('a New result with no schedule says it is not in the queue',
         (tester) async {
       await pumpTopics(tester, JpStoreMemory());
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
-      final row = find.byKey(const ValueKey('item-L02_00'));
-      expect(find.descendant(of: row, matching: find.text('0 of 4 clears')),
+      final row = find.byKey(const ValueKey('item-L02_03'));
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       expect(find.descendant(of: row, matching: find.text(kNotQueuedShort)),
           findsOneWidget);
@@ -260,7 +392,7 @@ void main() {
       await pumpTopics(tester, JpStoreMemory());
       await tester.enterText(find.byType(TextField), 'book');
       await settle(tester);
-      await tapKey(tester, 'item-L02_00');
+      await tapKey(tester, 'item-L02_03');
       await settle(tester);
       expect(find.byType(ItemDetailWidget), findsOneWidget);
       expect(shows(kPracticeNow), isTrue);
@@ -315,8 +447,16 @@ void main() {
         expect(find.byKey(ValueKey('item-$id')), findsOneWidget, reason: id);
       }
       final row1 = find.byKey(ValueKey('item-${teIds[0]}'));
-      expect(find.descendant(of: row1, matching: find.text('1 of 4 clears')),
+      expect(
+          find.descendant(
+              of: row1,
+              matching: find.text(probeStateLabel(
+                  (await store.mastery(teIds[0]))!,
+                  formats: g1.formats))),
           findsOneWidget);
+      expect(find.descendant(of: row1, matching: find.textContaining('✓')),
+          findsOneWidget,
+          reason: 'the answer earned a tick');
       final due1 = (await store.srs(teIds[0]))!.dueDay;
       expect(
           find.descendant(
@@ -336,6 +476,45 @@ void main() {
           reason: 'one loud action');
     });
 
+    testWidgets(
+        'a Waiting row shows no next review, and a Learning row still does (End state 11)',
+        (tester) async {
+      // Both items hold a due day. The Waiting one's day is its next surprise check.
+      final store = JpStoreMemory();
+      final learning = catalog.byId(teIds[0])!;
+      final waiting = catalog.byId(teIds[1])!;
+      await record(store, answer(learning, today - 2, Grade.clear));
+      await record(store, answer(waiting, today - 2, Grade.clear));
+      expect((await store.srs(waiting.id))!.dueDay, isNotNull);
+      await store.putMastery(MasteryState(
+        itemId: waiting.id,
+        status: MasteryStatus.waiting,
+        leftLearningOn: today - 2,
+        checks: 0,
+        checkFrom: today - 2,
+        lastScoredDay: today - 2,
+      ));
+      await pumpTopic(tester, store, 'form.te');
+
+      final learningRow = find.byKey(ValueKey('item-${learning.id}'));
+      final due = (await store.srs(learning.id))!.dueDay;
+      expect(
+          find.descendant(
+              of: learningRow,
+              matching: find.text('Next review: ${dueLabel(due, today)}')),
+          findsOneWidget);
+      final waitingRow = find.byKey(ValueKey('item-${waiting.id}'));
+      expect(waitingRow, findsOneWidget);
+      expect(
+          find.descendant(
+              of: waitingRow, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(
+          find.descendant(of: waitingRow, matching: find.text(kNotQueuedShort)),
+          findsNothing,
+          reason: 'a Waiting item is queued: never say it is not');
+    });
+
     testWidgets('a related topic opens its own page', (tester) async {
       await pumpTopic(tester, JpStoreMemory(), 'form.te');
       await tapKey(tester, 'related-group.1');
@@ -347,6 +526,32 @@ void main() {
               (w) => w is TopicPageWidget && w.topicId == 'group.1',
               skipOffstage: false),
           findsOneWidget);
+    });
+
+    testWidgets(
+        'a grammar item row is titled by its plain English name, and a '
+        'conjugation row by its own title (plan 2026-11-30, Task 13)',
+        (tester) async {
+      await pumpTopic(tester, JpStoreMemory(), 'use.reason');
+      final row = find.byKey(const ValueKey('item-mari.L26.1'));
+      expect(row, findsOneWidget);
+      expect(
+          find.descendant(
+              of: row,
+              matching: find.text('plain form (ふつう)＋んです（explanation）')),
+          findsOneWidget);
+      expect(find.textContaining('ふつうForm'), findsNothing,
+          reason: 'no row shows the raw term');
+      expect(find.textContaining('ふつうFrom'), findsNothing,
+          reason: 'nor the sheet\'s misspelling of it');
+
+      await pumpTopic(tester, JpStoreMemory(), 'form.te');
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey('item-${teIds[0]}')),
+              matching: find.text(catalog.byId(teIds[0])!.title)),
+          findsOneWidget,
+          reason: 'a conjugation idea keeps its own title');
     });
 
     testWidgets('an item row opens the item page', (tester) async {
@@ -544,7 +749,7 @@ void main() {
       await settle(tester);
     }
 
-    test('the shipped particles include ones no Mari lesson teaches', () {
+    test('the test course particles include ones no Mari lesson teaches', () {
       expect(particlesUntaught(), isNotEmpty);
     });
 

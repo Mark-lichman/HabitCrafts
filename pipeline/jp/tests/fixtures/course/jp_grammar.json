@@ -1,0 +1,13 @@
+{
+ "note": "A small grammar file written for the pipeline tests. It is not course material (plan 2026-11-30, D4).",
+ "grammar": [
+  {"lesson": 26, "title": "Made-up lesson", "status": "draft", "points": [
+   {"id": "test.L26.1", "pattern": "ふつうForm＋んです", "example": "ねこが すきなんです。", "prereqs": [], "examples": [], "practice": []}
+  ]}
+ ],
+ "particles": [],
+ "pairs": [],
+ "reference": [],
+ "catalog": [],
+ "conjugation": {"forms": [], "verbs": []}
+}

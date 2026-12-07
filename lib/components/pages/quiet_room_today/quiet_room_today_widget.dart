@@ -15,9 +15,19 @@
 // No deep-blue hero here either [§4.8]: at ~51 dL it would outshout the habit that still
 // needs doing.
 //
-// The DAILY LESSON card ([DailyLessonCard]) opens the Japanese Review session
-// (`openReviewSession`, plan 2026-11-02, Task 27, D20). The signed-in shell gains no Japanese
-// entry of its own, and the card no longer opens a fixed vocabulary lesson.
+// The DAILY LESSON card ([DailyLessonCard]) is the Japanese home's Tonight card (TonightPanel,
+// tonight_card.dart, plan 2026-11-30, Task 25): one card count and its parts with Start or
+// Resume, which opens the Japanese Review session (`openReviewSession`, plan 2026-11-02, Task
+// 27, D20); on a finished day "Done. Close the app." with what the lesson moved, and the Extra
+// practice card. Signed in, nav.dart serves this screen, not the Japanese home, so the card is
+// the signed-in learner's only view of the daily lesson. It never opens a fixed vocabulary
+// lesson.
+//
+// Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
+// the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
+// signed out, so without them a signed-in user had no route to those screens. When a link's
+// screen returns, the card reads the record again, as the Japanese home does. The card and
+// the links also show while the habits load or after the habits fail to load.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -28,12 +38,47 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/index.dart';
 import '/components/pages/create_habit_page/create_habit_page_widget.dart';
-import '/components/pages/quiet_room_mastery/review_page.dart'
-    show openReviewSession;
+import '/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
+    show QuietRoomDrillsWidget;
+import '/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussListWidget, kDiscussWithMari;
+import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
+    show MasteryDebugWidget;
+import '/components/pages/quiet_room_mastery/item_catalog.dart'
+    show ItemCatalog;
+import '/components/pages/quiet_room_mastery/jp_store.dart' show JpStore;
+import '/components/pages/quiet_room_mastery/local_day.dart'
+    show Clock, SystemClock;
+import '/components/pages/quiet_room_mastery/tonight_card.dart'
+    show TonightPanel, TonightPanelState;
+import '/quiet_room/goals/goal_source.dart' show GoalSource, SharedGoalSource;
 import 'streak.dart';
 
 class QuietRoomTodayWidget extends StatefulWidget {
-  const QuietRoomTodayWidget({super.key});
+  const QuietRoomTodayWidget({
+    super.key,
+    this.habits,
+    this.store,
+    this.catalog,
+    this.clock = const SystemClock(),
+    this.goals = const SharedGoalSource(),
+  });
+
+  /// The habits to show in place of the Firestore query. Tests only: a widget test cannot
+  /// open Firestore. Null reads the signed-in user's open habits.
+  @visibleForTesting
+  final Stream<List<HabitsRecord>>? habits;
+
+  /// The Japanese record the Daily lesson card reads. Null uses the app's shared store.
+  final JpStore? store;
+
+  /// Null loads the shipped catalog.
+  final ItemCatalog? catalog;
+  final Clock clock;
+
+  /// The learner's goals, for the Daily lesson card. The default reads the signed-in learner's
+  /// goals.
+  final GoalSource goals;
 
   static String routeName = 'quietRoomToday';
   static String routePath = '/quietRoomToday';
@@ -52,13 +97,18 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
   /// call, so building it inside `build` resubscribed to Firestore on every setState.
   late Stream<List<HabitsRecord>> _habits;
 
+  /// The Daily lesson card's panel, read again when a quiet link's screen returns.
+  final _lesson = GlobalKey<TonightPanelState>();
+
   @override
   void initState() {
     super.initState();
     _habits = _habitsStream();
   }
 
-  Stream<List<HabitsRecord>> _habitsStream() => queryHabitsRecord(
+  Stream<List<HabitsRecord>> _habitsStream() =>
+      widget.habits ??
+      queryHabitsRecord(
         queryBuilder: (h) => h
             .where('user', isEqualTo: currentUserReference)
             .where('is_finished', isEqualTo: false),
@@ -68,6 +118,12 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
       );
 
   void _retry() => setState(() => _habits = _habitsStream());
+
+  /// A drill writes attempts, and the Study record's Import replaces them, so the done
+  /// card's moved line reads them again when the link's screen returns.
+  void _refreshLesson() => _lesson.currentState?.refresh();
+
+  Widget _links() => JapaneseQuietLinks(onReturn: _refreshLesson);
 
   @override
   Widget build(BuildContext context) {
@@ -79,8 +135,25 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         child: StreamBuilder<List<HabitsRecord>>(
           stream: _habits,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return _shell(t, [_problem(t)]);
-            if (!snapshot.hasData) return _shell(t, [_spinner(t)]);
+            // The Daily lesson card and the quiet links do not depend on the habits, so
+            // they show in every state. Offline the habits may never load, and the review
+            // session and the links must still be reachable.
+            if (snapshot.hasError) {
+              return _shell(t, [
+                _problem(t),
+                _dailyLesson(),
+                const SizedBox(height: 4),
+                _links(),
+              ]);
+            }
+            if (!snapshot.hasData) {
+              return _shell(t, [
+                _spinner(t),
+                _dailyLesson(),
+                const SizedBox(height: 4),
+                _links(),
+              ]);
+            }
 
             final habits = snapshot.data!;
             final today = DateTime.now();
@@ -95,8 +168,10 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
                   )),
               _addHabit(t, first: habits.isEmpty),
               const SizedBox(height: 9),
-              const DailyLessonCard(),
-              const SizedBox(height: 18),
+              _dailyLesson(),
+              const SizedBox(height: 4),
+              _links(),
+              const SizedBox(height: 14),
               _dayDots(t, habits),
               const SizedBox(height: 22),
             ]);
@@ -105,6 +180,17 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
       ),
     );
   }
+
+  /// The Daily lesson card. Its key keeps the card's resolved launch when the habits arrive
+  /// and the children around it change.
+  Widget _dailyLesson() => DailyLessonCard(
+        key: const ValueKey('daily-lesson'),
+        store: widget.store,
+        catalog: widget.catalog,
+        clock: widget.clock,
+        goals: widget.goals,
+        panelKey: _lesson,
+      );
 
   /// The frame every state shares: wordmark on top, nav pinned at the bottom.
   Widget _shell(QuietRoomTokens t, List<Widget> children) => Column(
@@ -588,74 +674,81 @@ class _GildPainter extends CustomPainter {
   bool shouldRepaint(_GildPainter old) => old.color != color;
 }
 
-/// The DAILY LESSON card: opens today's Japanese Review session.
+/// The DAILY LESSON card: the Tonight card the Japanese home shows (tonight_card.dart, Task
+/// 25), under its own label and title. One card count and its parts with Start or Resume,
+/// which opens today's Japanese Review session; on a finished day "Done. Close the app." with
+/// what the lesson moved, and the Extra practice card.
 class DailyLessonCard extends StatelessWidget {
-  const DailyLessonCard({super.key});
+  const DailyLessonCard({
+    super.key,
+    this.store,
+    this.catalog,
+    this.clock = const SystemClock(),
+    this.goals = const SharedGoalSource(),
+    this.panelKey,
+  });
 
   static const String label = 'DAILY LESSON';
   static const String title = 'Japanese review';
-  static const String line =
-      'The session for today: what is due, then new items';
+
+  /// The Japanese record. Null uses the app's shared store and the shipped catalog.
+  final JpStore? store;
+  final ItemCatalog? catalog;
+  final Clock clock;
+
+  /// The learner's goals, as on the Japanese home.
+  final GoalSource goals;
+
+  /// The panel's key, so the screen can call [TonightPanelState.refresh].
+  final GlobalKey<TonightPanelState>? panelKey;
+
+  @override
+  Widget build(BuildContext context) => TonightPanel(
+        key: panelKey,
+        store: store,
+        catalog: catalog,
+        clock: clock,
+        goals: goals,
+        label: label,
+        title: title,
+      );
+}
+
+/// The Japanese home's quiet links for the signed-in Today (#265): the Conjugation, Verb pairs
+/// and Numbers and counters drills, the Discuss with Mari list and the Study record, as plain
+/// text links under the Daily lesson card in every habits state (loading, failed or loaded). The
+/// home's Sign in to sync link stays off: this screen is signed in already.
+class JapaneseQuietLinks extends StatelessWidget {
+  const JapaneseQuietLinks({super.key, this.onReturn});
+
+  /// Runs when a link's screen returns, as the Japanese home reads Today again then.
+  final VoidCallback? onReturn;
 
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.schibstedGrotesk(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 11 * 0.07,
-            color: t.inkMuted,
-          ),
-        ),
-        const SizedBox(height: 7),
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => openReviewSession(context),
-            child: Container(
-              decoration: BoxDecoration(
-                color: t.surfaceTinted,
-                border: Border.all(color: t.border, width: 1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: GoogleFonts.schibstedGrotesk(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
-                            height: 1.3,
-                            color: t.inkStrong,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          line,
-                          style: GoogleFonts.schibstedGrotesk(
-                              fontSize: 12.5, color: t.inkMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, size: 18, color: t.brand600),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    Widget link(String label, String route,
+            [Map<String, dynamic> params = const {}]) =>
+        TextButton(
+          onPressed: () async {
+            await context.pushNamed(route, queryParameters: params);
+            if (!context.mounted) return;
+            onReturn?.call();
+          },
+          child: Text(label,
+              style: GoogleFonts.schibstedGrotesk(
+                  fontSize: 12.5, color: t.inkSubtle)),
+        );
+    return Center(
+      child: Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
+        link('Conjugation', QuietRoomDrillsWidget.routeName,
+            {'mode': 'conjugation'}),
+        link('Verb pairs', QuietRoomDrillsWidget.routeName, {'mode': 'pairs'}),
+        link('Numbers and counters', QuietRoomDrillsWidget.routeName,
+            {'mode': 'reference'}),
+        link(kDiscussWithMari, DiscussListWidget.routeName),
+        link('Study record', MasteryDebugWidget.routeName),
+      ]),
     );
   }
 }

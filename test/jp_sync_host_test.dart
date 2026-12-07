@@ -44,6 +44,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_web.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_sync.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_sync_host_service.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
+    show kStudiedFlag;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show decodeStudyExport, encodeStudyExport;
 
@@ -141,6 +143,21 @@ class _FailOnceStore extends JpStoreMemory {
     if (failNext == (key, value)) {
       failNext = null;
       throw StateError('write failed: $key');
+    }
+    return super.putMeta(key, value);
+  }
+}
+
+/// A [_FailOnceStore] that plays a reader outside the host's step queue: at each write that
+/// clears the studied flag, it records what the first-pull-pending meta key holds.
+class _FlagClearProbeStore extends _FailOnceStore {
+  /// The first-pull-pending value seen at each studied flag clear, in order; null for unset.
+  final List<String?> pendingAtFlagClear = [];
+
+  @override
+  Future<void> putMeta(String key, String value) async {
+    if (key == kStudiedFlag && value.isEmpty) {
+      pendingAtFlagClear.add(await meta(kSyncFirstPullPendingMetaKey));
     }
     return super.putMeta(key, value);
   }
@@ -778,6 +795,104 @@ void main() {
           expect(await store.allEvents(), hasLength(1),
               reason: 'only B\'s own');
           expect(rig.remote('b').events, hasLength(1), reason: 'none of A\'s');
+        });
+      }
+
+      // The studied flag belongs to the record that goes: the new account's record may come
+      // from an older build with seeds and no studied event, and needs the backfill
+      // (studied.dart) on its next launch.
+      for (final choice in const [
+        JpOwnerChoice.keepLocal,
+        JpOwnerChoice.startFresh,
+      ]) {
+        test('"${choice.name}" clears the studied flag with the record',
+            () async {
+          final rig = await phoneOfA(choice);
+          await rig.store.putMeta(kStudiedFlag, t0.toIso8601String());
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(rig.asked, ['a']);
+          expect(await rig.store.meta(kStudiedFlag) ?? '', isEmpty);
+          // The first pull for B completed in the same sync.
+          expect(await rig.store.meta(kSyncFirstPullPendingMetaKey), '0');
+          expect(rig.errors, isEmpty);
+        });
+
+        // Operator ruling 2026-12-04: the backfill ignores the studied toggles this device
+        // makes after the switch, so the switch keeps its time by the store's clock.
+        test('"${choice.name}" keeps the switch time for the studied backfill',
+            () async {
+          final rig = await phoneOfA(choice);
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(await rig.store.meta(kSyncSwitchedAtMetaKey),
+              '2026-11-20T09:00:00.000Z');
+          expect(rig.errors, isEmpty);
+        });
+
+        // Operator ruling 2026-12-02 (final): the studied backfill retries until the new
+        // account's first pull completes, so the switch marks that pull pending until it lands.
+        test(
+            '"${choice.name}" marks the first pull pending until a sync for the '
+            'new account pulls', () async {
+          final rig = await phoneOfA(choice);
+          rig.remote('b').online = false;
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(rig.errors.single, isA<JpRemoteUnavailable>());
+          expect(await rig.store.meta(kSyncOwnerMetaKey), 'b');
+          expect(await rig.store.meta(kSyncFirstPullPendingMetaKey), '1');
+
+          rig.remote('b').online = true;
+          await rig.host.resume();
+
+          expect(await rig.store.meta(kSyncFirstPullPendingMetaKey), '0');
+          expect(rig.errors, hasLength(1));
+        });
+
+        // The studied backfill runs from the launch, outside the host's step queue, so it can
+        // read between any two writes of the empty step. A cleared flag with no pending mark
+        // lets it stamp the flag on the emptied record, and the new account never backfills.
+        test(
+            '"${choice.name}" marks the first pull pending before it clears the '
+            'studied flag', () async {
+          final store = _FlagClearProbeStore();
+          final rig = await phoneOfA(choice, store: store);
+          await store.putMeta(kStudiedFlag, t0.toIso8601String());
+          expect(await store.meta(kSyncFirstPullPendingMetaKey), isNot('1'));
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(store.pendingAtFlagClear, ['1']);
+          expect(rig.errors, isEmpty);
+        });
+
+        // The other side of the same order: a step cut short between the two writes leaves
+        // the pending mark with the old flag, never a cleared flag with no mark.
+        test(
+            '"${choice.name}" cut short at the studied flag clear leaves the '
+            'first pull pending, and the retry clears the flag', () async {
+          final store = _FlagClearProbeStore();
+          final rig = await phoneOfA(choice, store: store);
+          await store.putMeta(kStudiedFlag, t0.toIso8601String());
+          store.failNext = (kStudiedFlag, '');
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(rig.errors.single, isA<StateError>());
+          expect(await store.meta(kSyncFirstPullPendingMetaKey), '1');
+          expect(await store.meta(kStudiedFlag), t0.toIso8601String());
+
+          await rig.host.resume();
+
+          expect(store.pendingAtFlagClear, ['1', '1']);
+          expect(await store.meta(kStudiedFlag) ?? '', isEmpty);
+          expect(await store.meta(kSyncFirstPullPendingMetaKey), '0');
+          expect(await store.meta(kSyncOwnerMetaKey), 'b');
+          expect(rig.errors, hasLength(1));
         });
       }
 

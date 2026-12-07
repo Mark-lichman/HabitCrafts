@@ -115,13 +115,13 @@ Mark wants all of this on `main` now, for Japanese only (user, 2026-11-30).
   17. A small goal can be set in the setup flow with key phrase, 3 success questions, end date and milestone, and an exam date becomes its end · check: `/c/src/flutter/bin/flutter test test/goal_setup_test.dart`.
   18. A big goal can be set by the guided path or free text, requires an if-then, sets a weekly check-in, and can be paused or dropped · check: `/c/src/flutter/bin/flutter test test/big_goal_test.dart`.
   19. "I did it" opens only when nothing in the small goal is in Learning. It offers "Do it again" and "Level up", and the whole goal can be marked complete at any time · check: `/c/src/flutter/bin/flutter test test/self_assessment_test.dart`.
-  20. A fresh clone holds no D4 path in any commit · check: `git log --all --oneline -- assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json | wc -l` (prints `0`) on a fresh clone.
+  20. A fresh clone holds no D4 path in any commit · backstop: row 5, Mark runs `git log --all --oneline -- assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json | wc -l` (prints `0`) on a fresh clone.
   21. Every new route opens in Chrome with no uncaught error · check: `/c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`.
   22. The whole suite stays green · gate: all 5 CI jobs.
 
 ## Build order
 
-Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (session) → Phase 3 (home and counts) → Phase 4 (goals) → Phase 5 (course material per account) → Phase 6 (history rewrite and ship).
+Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (session) → Phase 3 (home and counts) → Phase 4 (goals) → Phase 5 (course material per account) → Phase 6 (course removal, history rewrite and ship).
 
 ## Phase 0: Sync-safe release
 
@@ -253,21 +253,63 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Done when: `/c/src/flutter/bin/flutter test test/self_assessment_test.dart && /c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`
 - deps: [15, 16, 24]
 
+### Task 25: Tonight card on the signed-in Today screen
+- Files: `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart`, new `lib/components/pages/quiet_room_mastery/tonight_card.dart`, new `test/quiet_room_today_tonight_test.dart`, `test/quiet_room_japanese_test.dart`
+- Plan slice: a signed-in learner sees the Today screen, not the Japanese home. Move the Tonight hero card (one card count and its parts, "Done. Close the app." with what the lesson moved, and the Extra practice card) into one shared widget. The Japanese home and the signed-in Today Daily lesson card both use it, with the same behavior.
+- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_japanese_test.dart test/quiet_room_today_tonight_test.dart`
+- deps: []
+
+### Task 26: One shared goal source for every screen
+- Files: `lib/quiet_room/goals/goal_source.dart`, `lib/components/pages/quiet_room_mastery/relaunch.dart`, `lib/components/pages/quiet_room_mastery/studied_toggle.dart`, `lib/components/pages/quiet_room_mastery/lesson_page_widget.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart`, `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart`, `lib/components/pages/quiet_room_library/quiet_room_library_widget.dart`, new `test/goal_source_seam_test.dart`
+- Plan slice: one shared goal-source default in `goal_source.dart` (like `sharedJpStore`). It gives the Task 14 goal store when signed in, else `EmptyGoalSource`. Every screen that defaults to `EmptyGoalSource` reads it instead, so the daily lesson and the Studied notice name goal words. The `goal_source.dart` consumer list names every reader, the Japanese home included.
+- Done when: `/c/src/flutter/bin/flutter test test/goal_source_seam_test.dart test/studied_test.dart`
+- deps: [14, 25]
+
 ## Phase 5: Course material per account
 
 ### Task 19: Load course material from the account
 - Files: `lib/quiet_room/lesson_catalog.dart`, `probe_widgets.dart` (`wordImageAsset`), `firebase/storage.rules`, `firebase/firestore.rules`, `firebase/firebase.json` (Storage emulator), `firebase/rules-tests/package.json` (`--only auth,functions,firestore,storage`), `firebase/rules-tests/course_rules.test.js`, `test/lesson_catalog_test.dart`, `pipeline/jp/publish.py`, `pipeline/jp/catalog.py`, `pipeline/jp/vocab_clean.py`, `pipeline/jp/tests/*`, test fixtures under `test/fixtures/course/` and `pipeline/jp/tests/fixtures/`, the 30 tests that read `assets/lessons/*`, new `docs/runbooks/course-material-upload.md`
-- Plan slice: course files live under the account in Storage, with a manifest in Firestore. The catalog loads them once and caches them for offline use. Pictures load from the cache. Item ids stay the same (a word's id is its picture stem). Storage rules become owner-only. `publish.py` uploads to an account instead of writing assets, and the pipeline tests check against a made-up course. The upload runbook names the steps Mark runs.
+- Plan slice: course files live under the account in Storage, with a manifest in Firestore. The catalog loads them once and caches them for offline use. Pictures load from the cache. Item ids stay the same (a word's id is its picture stem). Storage rules become owner-only. `publish.py` uploads to an account instead of writing assets, and its upload tests check against a made-up course. The upload runbook names the steps Mark runs. Tests that read `assets/lessons` or the D4 pipeline inputs keep reading them until Tasks 27 and 28 move them (amended 2026-12-05).
 - Done when: `/c/src/flutter/bin/flutter test test/lesson_catalog_test.dart && npm --prefix firebase/rules-tests test`
 - deps: [13]
 
-### Task 20: Remove course material from the tree
-- Files: `pubspec.yaml`, every D4 path (deleted)
-- Plan slice: Mark uploads his course first (runbook, backstop row 3). Then delete every D4 path and the asset entries.
-- Done when: `test "$(git ls-files assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json | wc -l)" -eq 0`
+## Phase 6: Course removal, history rewrite and ship
+
+### Task 27: Flutter tests on a made-up course
+- Files: `test/fixtures/course/`, `test/flutter_test_config.dart`, the Dart files under `test/` that read `assets/lessons`, `tool/replay_report.dart`
+- Plan slice: grow the made-up course under `test/fixtures/course/` until every Flutter test runs on it, then point every test and `tool/replay_report.dart` at it. Rewrite assertions that name real course content to name made-up content. `test/speech_service_test.dart` keeps its 頭が痛いんです case only when `JP_COURSE_DIR` names a real course folder, and skips it otherwise (backstop 6).
+- Done when: `/c/src/flutter/bin/flutter test && test "$(grep -rl "assets/lessons" test tool | wc -l)" -eq 0`
 - deps: [19]
 
-## Phase 6: History rewrite and ship
+### Task 28: Pipeline inputs from a local folder
+- Files: `pipeline/jp/publish.py`, `pipeline/jp/catalog.py`, `pipeline/jp/common.py`, `pipeline/jp/tests/conftest.py`, the tests under `pipeline/jp/tests/` that read D4 inputs, new `pipeline/jp/tests/fixtures/inputs/`, `docs/runbooks/course-material-upload.md`
+- Plan slice: `publish.py` and `catalog.py` read their inputs (drafts, source bundles, corrections, particle files, uses, judge review) from the folder named by `JP_COURSE_INPUT_DIR`, outside the repo. Tests use a small made-up input set under `pipeline/jp/tests/fixtures/inputs/`. `docs/japanese-lessons.md` keeps Mark's course counts, and `test_catalog_sources.py` checks them only when `JP_COURSE_INPUT_DIR` names a real folder, and skips otherwise. Checks that prove real course content (頭が痛いんです) run the same way (backstop 6). The runbook names the variable.
+- Done when: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests -q`
+- deps: [19]
+
+### Task 29: Signed out, the app opens on the login screen
+- Files: `lib/flutter_flow/nav/nav.dart`, `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_auth/quiet_room_login_widget.dart`, new `test/signed_out_start_test.dart`, `test/web_routes_smoke_test.dart`
+- Plan slice: the course needs an account, so a signed-out launch opens the login screen, not the Japanese home (#306). `/` and the error route both open it, on the phone and the web. Sign-in still reaches Today. The Tonight card shows plain words when the course cannot load, never the `CourseUnavailable` type name.
+- Done when: `/c/src/flutter/bin/flutter test test/signed_out_start_test.dart && /c/src/flutter/bin/flutter test --platform chrome test/web_routes_smoke_test.dart`
+- deps: [27]
+
+### Task 30: Course cache key check and one download per path
+- Files: `lib/quiet_room/course_source.dart`, `lib/quiet_room/course_cache_io.dart`, new `test/course_cache_hardening_test.dart`
+- Plan slice: `CourseManifest.fromJson` keeps a `files` key only when it is `kCourseLessonsFile` or `kCourseGrammarFile`, and a picture key only when it is a plain `.webp` name with no `/`, `` or `..` (#297). `fetch` keeps one download in flight per path, so a shown picture and the picture prefetch share it and never write one `.part` file twice (#302).
+- Done when: `/c/src/flutter/bin/flutter test test/course_cache_hardening_test.dart`
+- deps: [19]
+
+### Task 31: The mastery rule rebuild retries after the course loads
+- Files: `lib/components/pages/quiet_room_mastery/jp_store_sqlite.dart`, new `test/mastery_rebuild_retry_test.dart`
+- Plan slice: when `upgradeMasteryRule` fails because the course is unavailable, the rebuild runs again in the same app run once the course loads, not only at the next launch (#303). Its comment names when it retries.
+- Done when: `/c/src/flutter/bin/flutter test test/mastery_rebuild_retry_test.dart`
+- deps: [19]
+
+### Task 20: Remove course material from the tree
+- Files: `pubspec.yaml`, every D4 path (deleted), `docs/standards.md`
+- Plan slice: Mark uploads his course first (runbook, backstop row 3). Then delete every D4 path and the asset entries. Point the "Verify a lesson file has one loader" command in `docs/standards.md` at the course loader (#304).
+- Done when: `test "$(git ls-files assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json | wc -l)" -eq 0`
+- deps: [19, 27, 28]
 
 ### Task 21: Rewrite history (operator, Mark confirms first)
 - Files: new `docs/runbooks/course-material-history.md`
@@ -275,11 +317,23 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 - Done when: None — Mark runs the history rewrite and End state 20's check by hand after this runbook merges (approval gate ruling, 2026-11-30)
 - deps: [20]
 
+### Task 32: CI fails if course material comes back
+- Files: new `test/course_material_absent_test.dart`
+- Plan slice: the test runs `git ls-files` over every D4 path (`assets/lessons pipeline/jp/drafts pipeline/jp/review 'pipeline/jp/fixtures/*/lesson_bundle.json' pipeline/jp/corrections.json pipeline/jp/particle_sentences.json pipeline/jp/particle_clozes.json pipeline/jp/particle_english.json pipeline/jp/uses.json`) and fails if git tracks any file there. The `analyze-and-test` CI job runs it through `flutter test`. Untracked files such as `assets/lessons/lab/` stay visible to `git status`, so add no `.gitignore` entry (operator ruling 2026-12-06).
+- Done when: `/c/src/flutter/bin/flutter test test/course_material_absent_test.dart`
+- deps: [20]
+
+### Task 33: The OPM model draws the Learning and Mastery rule
+- Files: `docs/opm-lesson-extraction.md`, `docs/opm-lesson-extraction.gen.js`, `docs/opm-lesson-extraction.drawio`
+- Plan slice: redraw the mastery part of the OPM model to the Learning and Mastery rule in `mastery_rule.dart`. Remove the old four-clears path and the two-clears regain. Edit the three files together: run the generator to write the `.drawio`, so `test_opm_sync.py` stays green (operator ruling 2026-12-06).
+- Done when: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_opm_sync.py -q && test "$(cat docs/opm-lesson-extraction.md docs/opm-lesson-extraction.gen.js docs/opm-lesson-extraction.drawio | grep -ciE "clears on four days|two clears|clears: 0 to 4|of 4 clears|2 clears")" -eq 0`
+- deps: [22]
+
 ### Task 22: Docs and ship
-- Files: `docs/japanese-lessons.md`, `docs/testing/journeys.md`
+- Files: `docs/japanese-lessons.md`, `docs/testing/journeys.md`, `mastery_rule.dart` (old-rule constants and comments), `plan_builder.dart` (comments), `quiet_room_japanese_widget.dart` (comments), `quiet_room_speak_widget.dart` (comments), `test/mastery_rule_test.dart`, `test/seed_test.dart`, `test/item_detail_test.dart`, `test/mastery_debug_test.dart`
 - Plan slice: rewrite both docs to the new rule and the daily lesson. Each number the docs mention (credits per format, check windows, daily caps) points at its constant in code or the spec section instead of restating the value. Remove every old-rule label and constant. Legacy wire values stay (D18). Deploy the web after CI. Install on the phone only after CI is all green.
-- Done when: `test "$(grep -rniE "(4|four)[[:space:]]+clears|kClearsToMaster|kFinalGapDays|kRegainClears|keep[-_ ]?sharp|warm[-_ ]?up" lib docs/japanese-lessons.md docs/testing/journeys.md --exclude=attempt.dart | wc -l)" -eq 0`
-- deps: [10, 11, 21]
+- Done when: `test "$(grep -rniE "(4|four)[[:space:]]+clears|kClearsToMaster|kFinalGapDays|kRegainClears|keep[-_ ]?sharp|warm[-_ ]?up" lib docs/japanese-lessons.md docs/testing/journeys.md --exclude=attempt.dart | grep -vE "Source\.keepSharp|'keepSharp'|keepSharpRan" | wc -l)" -eq 0`
+- deps: [10, 11, 21, 29, 30, 31]
 
 ## Deferred validations (backstops)
 
@@ -287,12 +341,20 @@ Phase 0 (sync-safe release) → Phase 1 (rule core and goal model) → Phase 2 (
 2. A week of real daily lessons feels right: about 15 minutes, new words each day, surprise checks never in a pile · why deferred: needs a week of real use, which no test can stand in for · runner: Mark, in the week after Phase 3 lands.
 3. Mark's course uploads to his account and the first load on mobile data is acceptable · why deferred: needs his account, his course files and a real phone network · runner: Mark, per `docs/runbooks/course-material-upload.md`, before Task 20 merges.
 4. On the phone, a say card scored by Azure feels fair, and the practice screen accepts 頭が痛いんです · why deferred: needs the real microphone and the live Azure function · runner: Mark, after Phase 2 lands.
+5. A fresh clone holds no D4 path in any commit (End state 20) · why deferred: the history rewrite force-pushes every branch, so it runs outside WAR · runner: Mark, per `docs/runbooks/course-material-history.md`, after the WAR run lands its last phase.
+6. 頭が痛いんです still matches on the practice screen against the real course, and the catalog counts in `docs/japanese-lessons.md` match it · why deferred: after Task 20 the real course lives only in Mark's local folder and account, which CI cannot reach · runner: Mark, after Task 20 lands, with `JP_COURSE_DIR` and `JP_COURSE_INPUT_DIR` set: `/c/src/flutter/bin/flutter test test/speech_service_test.dart` and `pytest pipeline/jp/tests`.
 
 ## Notes
 
 - This plan replaces the 11/02 mastery queue plan's rule (4 clears, 21-day gap) and its plan sections.
 - Files written by more than one task: `probe_widgets.dart` (Tasks 7, 8, 9, 10, 19), `jp_event.dart` (Tasks 1, 5), `jp_store.dart` (Tasks 1, 3), `item_catalog.dart` (Tasks 1, 2, 7), `firestore.rules` (Tasks 14, 18, 19), `quiet_room_japanese_widget.dart` (Tasks 11, 12), `test/studied_test.dart` (Tasks 5, 13), `goal_checks.dart` (Tasks 16, 24), `test/web_routes_smoke_test.dart` (Tasks 15, 16, 17, 24), `lesson_catalog.dart` and `publish.py` (Tasks 9, 19), `mastery_rule.dart` (Tasks 1, 3), `session_widget.dart` (Tasks 3, 6, 7, 8), `quiet_room_japanese_widget.dart` (Tasks 3, 6, 11, 12), `plan_builder.dart` (Tasks 3, 6), `test/mastery_rule_test.dart` (Tasks 1, 3). Same-phase writers carry a `deps` edge.
 - Tasks 23 and 24 were added at red-team round 1, so their numbers run out of order.
+- Amended 2026-12-03 (operator look-ahead): Task 20 moved to Phase 6 so the Phase 5 checkpoint waits for the course upload (backstop 3). Phase 6 claims End state 12. Task 22 owns the old-rule constants and comments, and its check skips the D18 wire values. End state 20 is backstop 5.
+- Amended 2026-12-04 (Phase 3 operator rulings): Tasks 25 and 26 join Phase 4. Task 25 brings the Tonight card to the signed-in Today screen. Task 26 adds one shared goal source. `quiet_room_japanese_widget.dart` and `quiet_room_today_widget.dart` are written by Tasks 25 and 26, joined by a `deps` edge.
+- Amended 2026-12-05 (Phase 5 hold, operator rulings): Task 19 lands without moving the tests. Tasks 27 and 28 join Phase 6 and move the Flutter tests and the pipeline inputs before Task 20. End state 10 keeps its Phase 2 proof, and its real-course part after Task 20 is backstop 6.
+- Amended 2026-12-05 (Phase 5 checkpoint, operator go): Tasks 29, 30 and 31 join Phase 6 for #306, #297, #302 and #303. Task 20 also fixes the `docs/standards.md` verify command (#304). Task 29 waits for Task 27 because both write `test/web_routes_smoke_test.dart`. Backstop 3: the course upload ran on 2026-12-05 (683 files), and the first load on mobile data took about 5 seconds.
+- Amended 2026-12-06 (Phase 6 hold, operator go): Task 28 Done when runs pytest through the pipeline venv, because no `pytest` is on the shell PATH.
+- Amended 2026-12-06 (second Phase 6 hold, operator rulings): Task 32 adds a CI test that fails if git tracks a D4 path. Task 33 redraws the OPM model to the new rule. Task 22 relaunches alone with its unaudited commit 6204f00 re-audited.
 - The prototype (`habitcrafts-prototype-study`, branch `study/students`) shows each screen. It stays local because it reads the course material from a git-ignored account file.
 
 ## Open decisions

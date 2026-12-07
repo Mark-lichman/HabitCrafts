@@ -27,8 +27,22 @@ STAGES: dict[str, tuple[str, ...]] = {
     "conjugate.py": ("ValidatingSources",),
     "catalog.py": ("Cataloging",),
     # check_draft() is the deterministic Validating gate for the LM drafts. It also runs
-    # the kanji twin checks (check_twin, ruby_errors) on every draft field.
+    # the kanji twin checks (check_twin, ruby_errors) on every draft field, and checks
+    # each spoken sentence's speech-only kanji form (check_speech). draft_speech() writes
+    # that form with any kanji from the vocabulary's spellings, its reading checked against
+    # the hiragana (plan 2026-11-30, Task 9). It calls no LM, so it is Kanji Validating's
+    # deterministic half, not Kanji Drafting. speech_spellings.json adds the spelling of a
+    # word the vocabulary gives none, and publish_word_speech() writes each vocabulary
+    # card's forms into jp_lessons.json the same way.
     "publish.py": ("Validating", "KanjiValidating", "PublishingApp"),
+    # Publishing's last step: the course folder goes to the learner's account (Storage
+    # files, then the Firestore manifest), never into the repo (plan 2026-11-30, Task 19).
+    "course_upload.py": ("PublishingApp",),
+    # The two review/ scripts move with the judge files and drafts to the course input
+    # folder, review/ under JP_COURSE_INPUT_DIR (plan 2026-11-30, Task 28, D4), so
+    # test_opm_sync.py looks for them there once they leave the repo. Both scripts are
+    # spent one-shot passes that resolve paths from their own folder, so they run only
+    # from a repo checkout, never from the input folder.
     # Applies the reviewed findings of the judge pass to the drafts.
     "review/apply_judge_fixes.py": ("Judging",),
     # Applies Mark's kanji rulings of 2026-10-26 (the strict kanji_n5_n4.json list,
@@ -42,6 +56,6 @@ STAGES: dict[str, tuple[str, ...]] = {
 HELPERS: dict[str, str] = {
     "stages.py": "this registry",
     "refresh_fixtures.py": "copies extractor output into the CI fixtures; runs no stage",
-    "vocab_clean.py": "cleans the committed vocabulary file after a re-extraction; the "
+    "vocab_clean.py": "cleans the course folder's vocabulary file after a re-extraction; the "
                       "word-list extractor is not part of this pipeline, so it runs no stage",
 }

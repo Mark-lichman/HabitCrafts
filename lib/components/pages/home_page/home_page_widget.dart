@@ -437,336 +437,136 @@ class _HomePageWidgetState extends State<HomePageWidget>
                                               padding: EdgeInsetsDirectional
                                                   .fromSTEB(
                                                       20.0, 10.0, 20.0, 0.0),
-                                              child: StreamBuilder<
-                                                  List<GoalsRecord>>(
-                                                stream: queryGoalsRecord(
-                                                  queryBuilder: (goalsRecord) =>
-                                                      goalsRecord.where(
-                                                    'user',
-                                                    isEqualTo:
-                                                        currentUserReference,
-                                                  ),
-                                                ),
-                                                builder: (context, snapshot) {
-                                                  // Customize what your widget looks like when it's loading.
-                                                  if (!snapshot.hasData) {
-                                                    return Center(
-                                                      child: SizedBox(
-                                                        width: 40.0,
-                                                        height: 40.0,
-                                                        child:
-                                                            CircularProgressIndicator(
-                                                          valueColor:
-                                                              AlwaysStoppedAnimation<
-                                                                  Color>(
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .primary,
+                                              child: Container(
+                                                decoration: BoxDecoration(),
+                                                child: SingleChildScrollView(
+                                                  child: Column(
+                                                    mainAxisSize:
+                                                        MainAxisSize.max,
+                                                    children: [
+                                                      if (homePageHabitsRecordList
+                                                              .length ==
+                                                          0)
+                                                        InkWell(
+                                                          splashColor: Colors
+                                                              .transparent,
+                                                          focusColor: Colors
+                                                              .transparent,
+                                                          hoverColor: Colors
+                                                              .transparent,
+                                                          highlightColor: Colors
+                                                              .transparent,
+                                                          onTap: () async {
+                                                            logFirebaseEvent(
+                                                                'HOME_welcomeToolipComponent_ON_TAP');
+                                                            logFirebaseEvent(
+                                                                'welcomeToolipComponent_navigate_to');
+
+                                                            context.goNamed(
+                                                              LibraryPageWidget
+                                                                  .routeName,
+                                                              extra: <String,
+                                                                  dynamic>{
+                                                                '__transition_info__':
+                                                                    TransitionInfo(
+                                                                  hasTransition:
+                                                                      true,
+                                                                  transitionType:
+                                                                      PageTransitionType
+                                                                          .fade,
+                                                                  duration: Duration(
+                                                                      milliseconds:
+                                                                          0),
+                                                                ),
+                                                              },
+                                                            );
+                                                          },
+                                                          child: wrapWithModel(
+                                                            model: _model
+                                                                .welcomeToolipComponentModel,
+                                                            updateCallback: () =>
+                                                                safeSetState(
+                                                                    () {}),
+                                                            child:
+                                                                ToolipComponentWidget(
+                                                              imagePath:
+                                                                  'https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/tiny-habits-jf61nl/assets/z1i7ccf2w5l7/inspiration_icon.png',
+                                                              text:
+                                                                  'Welcome! Click here to get started.',
+                                                            ),
                                                           ),
                                                         ),
+                                                      if (homePageHabitsRecordList
+                                                              .length ==
+                                                          1)
+                                                        wrapWithModel(
+                                                          model: _model
+                                                              .firstHabitLeftToolipComponentModel,
+                                                          updateCallback: () =>
+                                                              safeSetState(
+                                                                  () {}),
+                                                          child:
+                                                              ToolipComponentWidget(
+                                                            imagePath:
+                                                                'https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/tiny-habits-jf61nl/assets/8me8rb986pev/swipe_icon.png',
+                                                            text:
+                                                                'This is your first habit. Swipe left to complete.',
+                                                          ),
+                                                        ),
+                                                      Container(
+                                                        decoration:
+                                                            BoxDecoration(),
                                                       ),
-                                                    );
-                                                  }
-                                                  List<GoalsRecord>
-                                                      containerGoalsRecordList =
-                                                      snapshot.data!;
-
-                                                  return Container(
-                                                    decoration: BoxDecoration(),
-                                                    child:
-                                                        SingleChildScrollView(
-                                                      child: Column(
-                                                        mainAxisSize:
-                                                            MainAxisSize.max,
-                                                        children: [
-                                                          if (homePageHabitsRecordList
-                                                                  .length ==
-                                                              0)
-                                                            InkWell(
-                                                              splashColor: Colors
-                                                                  .transparent,
-                                                              focusColor: Colors
-                                                                  .transparent,
-                                                              hoverColor: Colors
-                                                                  .transparent,
-                                                              highlightColor:
-                                                                  Colors
-                                                                      .transparent,
-                                                              onTap: () async {
-                                                                logFirebaseEvent(
-                                                                    'HOME_welcomeToolipComponent_ON_TAP');
-                                                                logFirebaseEvent(
-                                                                    'welcomeToolipComponent_navigate_to');
-
-                                                                context.goNamed(
-                                                                  LibraryPageWidget
-                                                                      .routeName,
-                                                                  extra: <String,
-                                                                      dynamic>{
-                                                                    '__transition_info__':
-                                                                        TransitionInfo(
-                                                                      hasTransition:
-                                                                          true,
-                                                                      transitionType:
-                                                                          PageTransitionType
-                                                                              .fade,
-                                                                      duration: Duration(
-                                                                          milliseconds:
-                                                                              0),
-                                                                    ),
-                                                                  },
-                                                                );
-                                                              },
-                                                              child:
-                                                                  wrapWithModel(
-                                                                model: _model
-                                                                    .welcomeToolipComponentModel,
-                                                                updateCallback: () =>
-                                                                    safeSetState(
-                                                                        () {}),
-                                                                child:
-                                                                    ToolipComponentWidget(
-                                                                  imagePath:
-                                                                      'https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/tiny-habits-jf61nl/assets/z1i7ccf2w5l7/inspiration_icon.png',
-                                                                  text:
-                                                                      'Welcome! Click here to get started.',
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          if (homePageHabitsRecordList
-                                                                  .length ==
-                                                              1)
-                                                            wrapWithModel(
-                                                              model: _model
-                                                                  .firstHabitLeftToolipComponentModel,
-                                                              updateCallback: () =>
-                                                                  safeSetState(
-                                                                      () {}),
-                                                              child:
-                                                                  ToolipComponentWidget(
-                                                                imagePath:
-                                                                    'https://storage.googleapis.com/flutterflow-io-6f20.appspot.com/projects/tiny-habits-jf61nl/assets/8me8rb986pev/swipe_icon.png',
-                                                                text:
-                                                                    'This is your first habit. Swipe left to complete.',
-                                                              ),
-                                                            ),
-                                                          Container(
-                                                            decoration:
-                                                                BoxDecoration(),
+                                                      if (homePageHabitsRecordList
+                                                              .length ==
+                                                          0)
+                                                        Container(
+                                                          width:
+                                                              double.infinity,
+                                                          height: 98.0,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: Colors
+                                                                .transparent,
                                                           ),
-                                                          if (homePageHabitsRecordList
-                                                                  .length ==
-                                                              0)
-                                                            Container(
-                                                              width: double
-                                                                  .infinity,
-                                                              height: 98.0,
-                                                              decoration:
-                                                                  BoxDecoration(
-                                                                color: Colors
-                                                                    .transparent,
-                                                              ),
-                                                              child: Column(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .max,
-                                                                mainAxisAlignment:
-                                                                    MainAxisAlignment
-                                                                        .end,
-                                                                children: [
-                                                                  Text(
-                                                                    'No Active Habits',
-                                                                    style: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.poppins(
-                                                                            fontWeight:
-                                                                                FontWeight.bold,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).alternate,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight:
-                                                                              FontWeight.bold,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .bodyMedium
-                                                                              .fontStyle,
-                                                                        ),
-                                                                  ),
-                                                                  Text(
-                                                                    'Create a new habit. Tap on \"+\"',
-                                                                    style: FlutterFlowTheme.of(
-                                                                            context)
-                                                                        .bodyMedium
-                                                                        .override(
-                                                                          font:
-                                                                              GoogleFonts.poppins(
-                                                                            fontWeight:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                                                                            fontStyle:
-                                                                                FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                          ),
-                                                                          color:
-                                                                              FlutterFlowTheme.of(context).alternate,
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          fontWeight: FlutterFlowTheme.of(context)
-                                                                              .bodyMedium
-                                                                              .fontWeight,
-                                                                          fontStyle: FlutterFlowTheme.of(context)
-                                                                              .bodyMedium
-                                                                              .fontStyle,
-                                                                        ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                          Builder(
-                                                            builder: (context) {
-                                                              final containerVar =
-                                                                  containerGoalsRecordList
-                                                                      .toList();
-
-                                                              return Column(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .max,
-                                                                children: List.generate(
-                                                                    containerVar
-                                                                        .length,
-                                                                    (containerVarIndex) {
-                                                                  final containerVarItem =
-                                                                      containerVar[
-                                                                          containerVarIndex];
-                                                                  return Builder(
-                                                                    builder:
-                                                                        (context) =>
-                                                                            GoalHabitListItemWidget(
-                                                                      key: Key(
-                                                                          'Key310_${containerVarIndex}_of_${containerVar.length}'),
-                                                                      goal:
-                                                                          containerVarItem,
-                                                                      showFinishedSnackbarAction:
-                                                                          () async {
-                                                                        logFirebaseEvent(
-                                                                            'HOME_Container_310gtu9u_CALLBACK');
-                                                                        logFirebaseEvent(
-                                                                            'goalHabitListItem_bottom_sheet');
-                                                                        await showModalBottomSheet(
-                                                                          isScrollControlled:
-                                                                              true,
-                                                                          backgroundColor:
-                                                                              Colors.transparent,
-                                                                          enableDrag:
-                                                                              false,
-                                                                          context:
-                                                                              context,
-                                                                          builder:
-                                                                              (context) {
-                                                                            return Padding(
-                                                                              padding: MediaQuery.viewInsetsOf(context),
-                                                                              child: HabitCompletedSnackBarWidget(
-                                                                                title: 'Habit Removed!',
-                                                                                isCompletedType: false,
-                                                                                addNotesCallback: () async {
-                                                                                  logFirebaseEvent('_bottom_sheet');
-                                                                                  Navigator.pop(context);
-                                                                                  logFirebaseEvent('_alert_dialog');
-                                                                                  await showDialog(
-                                                                                    barrierDismissible: false,
-                                                                                    context: context,
-                                                                                    builder: (dialogContext) {
-                                                                                      return Dialog(
-                                                                                        elevation: 0,
-                                                                                        insetPadding: EdgeInsets.zero,
-                                                                                        backgroundColor: Colors.transparent,
-                                                                                        alignment: AlignmentDirectional(0.0, 0.0).resolve(Directionality.of(context)),
-                                                                                        child: NotesModalComponentWidget(
-                                                                                          activityRef: FFAppState().tempActivityRef!,
-                                                                                        ),
-                                                                                      );
-                                                                                    },
-                                                                                  );
-                                                                                },
-                                                                              ),
-                                                                            );
-                                                                          },
-                                                                        ).then((value) =>
-                                                                            safeSetState(() {}));
-                                                                      },
-                                                                      showCompletedSnackbarAction:
-                                                                          () async {
-                                                                        logFirebaseEvent(
-                                                                            'HOME_Container_310gtu9u_CALLBACK');
-                                                                        logFirebaseEvent(
-                                                                            'goalHabitListItem_bottom_sheet');
-                                                                        await showModalBottomSheet(
-                                                                          isScrollControlled:
-                                                                              true,
-                                                                          backgroundColor:
-                                                                              Colors.transparent,
-                                                                          enableDrag:
-                                                                              false,
-                                                                          context:
-                                                                              context,
-                                                                          builder:
-                                                                              (context) {
-                                                                            return Padding(
-                                                                              padding: MediaQuery.viewInsetsOf(context),
-                                                                              child: HabitCompletedSnackBarWidget(
-                                                                                title: 'Habit Completed!',
-                                                                                isCompletedType: true,
-                                                                                addNotesCallback: () async {
-                                                                                  logFirebaseEvent('_bottom_sheet');
-                                                                                  Navigator.pop(context);
-                                                                                  logFirebaseEvent('_alert_dialog');
-                                                                                  await showDialog(
-                                                                                    barrierDismissible: false,
-                                                                                    context: context,
-                                                                                    builder: (dialogContext) {
-                                                                                      return Dialog(
-                                                                                        elevation: 0,
-                                                                                        insetPadding: EdgeInsets.zero,
-                                                                                        backgroundColor: Colors.transparent,
-                                                                                        alignment: AlignmentDirectional(0.0, 0.0).resolve(Directionality.of(context)),
-                                                                                        child: NotesModalComponentWidget(
-                                                                                          activityRef: FFAppState().tempActivityRef!,
-                                                                                        ),
-                                                                                      );
-                                                                                    },
-                                                                                  );
-                                                                                },
-                                                                              ),
-                                                                            );
-                                                                          },
-                                                                        ).then((value) =>
-                                                                            safeSetState(() {}));
-                                                                      },
+                                                          child: Column(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .max,
+                                                            mainAxisAlignment:
+                                                                MainAxisAlignment
+                                                                    .end,
+                                                            children: [
+                                                              Text(
+                                                                'No Active Habits',
+                                                                style: FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .override(
+                                                                      font: GoogleFonts
+                                                                          .poppins(
+                                                                        fontWeight:
+                                                                            FontWeight.bold,
+                                                                        fontStyle: FlutterFlowTheme.of(context)
+                                                                            .bodyMedium
+                                                                            .fontStyle,
+                                                                      ),
+                                                                      color: FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .alternate,
+                                                                      letterSpacing:
+                                                                          0.0,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                      fontStyle: FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .bodyMedium
+                                                                          .fontStyle,
                                                                     ),
-                                                                  );
-                                                                }),
-                                                              );
-                                                            },
-                                                          ),
-                                                          Align(
-                                                            alignment:
-                                                                AlignmentDirectional(
-                                                                    -1.0, 0.0),
-                                                            child: Padding(
-                                                              padding:
-                                                                  EdgeInsetsDirectional
-                                                                      .fromSTEB(
-                                                                          0.0,
-                                                                          40.0,
-                                                                          0.0,
-                                                                          0.0),
-                                                              child: Text(
-                                                                'Daily Lesson',
+                                                              ),
+                                                              Text(
+                                                                'Create a new habit. Tap on \"+\"',
                                                                 style: FlutterFlowTheme.of(
                                                                         context)
                                                                     .bodyMedium
@@ -783,8 +583,6 @@ class _HomePageWidgetState extends State<HomePageWidget>
                                                                       color: FlutterFlowTheme.of(
                                                                               context)
                                                                           .alternate,
-                                                                      fontSize:
-                                                                          13.0,
                                                                       letterSpacing:
                                                                           0.0,
                                                                       fontWeight: FlutterFlowTheme.of(
@@ -797,313 +595,558 @@ class _HomePageWidgetState extends State<HomePageWidget>
                                                                           .fontStyle,
                                                                     ),
                                                               ),
-                                                            ),
+                                                            ],
                                                           ),
-                                                          Column(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .max,
-                                                            children: [
-                                                              Padding(
-                                                                padding:
-                                                                    EdgeInsetsDirectional
-                                                                        .fromSTEB(
-                                                                            0.0,
-                                                                            0.0,
-                                                                            0.0,
-                                                                            10.0),
-                                                                child: InkWell(
-                                                                  splashColor:
-                                                                      Colors
-                                                                          .transparent,
-                                                                  focusColor: Colors
+                                                        ),
+                                                      Builder(
+                                                        builder: (context) =>
+                                                            GoalHabitListItemWidget(
+                                                          showFinishedSnackbarAction:
+                                                              () async {
+                                                            logFirebaseEvent(
+                                                                'HOME_Container_310gtu9u_CALLBACK');
+                                                            logFirebaseEvent(
+                                                                'goalHabitListItem_bottom_sheet');
+                                                            await showModalBottomSheet(
+                                                              isScrollControlled:
+                                                                  true,
+                                                              backgroundColor:
+                                                                  Colors
                                                                       .transparent,
-                                                                  hoverColor: Colors
-                                                                      .transparent,
-                                                                  highlightColor:
-                                                                      Colors
-                                                                          .transparent,
-                                                                  onTap:
-                                                                      () async {
-                                                                    logFirebaseEvent(
-                                                                        'HOME_PAGE_PAGE_Container_dg5kahah_ON_TAP');
-                                                                  },
+                                                              enableDrag: false,
+                                                              context: context,
+                                                              builder:
+                                                                  (context) {
+                                                                return Padding(
+                                                                  padding: MediaQuery
+                                                                      .viewInsetsOf(
+                                                                          context),
                                                                   child:
-                                                                      Container(
-                                                                    width: double
-                                                                        .infinity,
-                                                                    height:
-                                                                        50.0,
-                                                                    decoration:
-                                                                        BoxDecoration(
-                                                                      color: Color(
-                                                                          0xFF69849F),
-                                                                      borderRadius:
-                                                                          BorderRadius.circular(
-                                                                              valueOrDefault<double>(
-                                                                        FFAppConstants
-                                                                            .borderRadius,
-                                                                        0.0,
-                                                                      )),
-                                                                    ),
-                                                                    alignment:
-                                                                        AlignmentDirectional(
-                                                                            -1.0,
-                                                                            0.0),
-                                                                    child: Row(
-                                                                      mainAxisSize:
-                                                                          MainAxisSize
-                                                                              .max,
-                                                                      mainAxisAlignment:
-                                                                          MainAxisAlignment
-                                                                              .center,
-                                                                      children: [
-                                                                        if (false)
-                                                                          FFButtonWidget(
-                                                                            onPressed: (_model.weekIndex == 0)
-                                                                                ? null
-                                                                                : () async {
-                                                                                    logFirebaseEvent('HOME_PAGE_PAGE__BTN_ON_TAP');
-                                                                                  },
-                                                                            text:
-                                                                                '',
-                                                                            icon:
-                                                                                Icon(
-                                                                              Icons.arrow_circle_left_outlined,
-                                                                              size: 30.0,
+                                                                      HabitCompletedSnackBarWidget(
+                                                                    title:
+                                                                        'Habit Removed!',
+                                                                    isCompletedType:
+                                                                        false,
+                                                                    addNotesCallback:
+                                                                        () async {
+                                                                      logFirebaseEvent(
+                                                                          '_bottom_sheet');
+                                                                      Navigator.pop(
+                                                                          context);
+                                                                      logFirebaseEvent(
+                                                                          '_alert_dialog');
+                                                                      await showDialog(
+                                                                        barrierDismissible:
+                                                                            false,
+                                                                        context:
+                                                                            context,
+                                                                        builder:
+                                                                            (dialogContext) {
+                                                                          return Dialog(
+                                                                            elevation:
+                                                                                0,
+                                                                            insetPadding:
+                                                                                EdgeInsets.zero,
+                                                                            backgroundColor:
+                                                                                Colors.transparent,
+                                                                            alignment:
+                                                                                AlignmentDirectional(0.0, 0.0).resolve(Directionality.of(context)),
+                                                                            child:
+                                                                                NotesModalComponentWidget(
+                                                                              activityRef: FFAppState().tempActivityRef!,
                                                                             ),
-                                                                            options:
-                                                                                FFButtonOptions(
-                                                                              width: 30.0,
-                                                                              height: 30.0,
-                                                                              padding: EdgeInsetsDirectional.fromSTEB(2.0, 0.0, 0.0, 0.0),
-                                                                              iconPadding: EdgeInsetsDirectional.fromSTEB(6.0, 0.0, 0.0, 0.0),
-                                                                              iconColor: _model.weekIndex == 0 ? Color(0x80FFFFFF) : FlutterFlowTheme.of(context).alternate,
-                                                                              color: Colors.transparent,
-                                                                              textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                    font: GoogleFonts.poppins(
-                                                                                      fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                                      fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                                    ),
-                                                                                    color: Colors.white,
-                                                                                    letterSpacing: 0.0,
+                                                                          );
+                                                                        },
+                                                                      );
+                                                                    },
+                                                                  ),
+                                                                );
+                                                              },
+                                                            ).then((value) =>
+                                                                safeSetState(
+                                                                    () {}));
+                                                          },
+                                                          showCompletedSnackbarAction:
+                                                              () async {
+                                                            logFirebaseEvent(
+                                                                'HOME_Container_310gtu9u_CALLBACK');
+                                                            logFirebaseEvent(
+                                                                'goalHabitListItem_bottom_sheet');
+                                                            await showModalBottomSheet(
+                                                              isScrollControlled:
+                                                                  true,
+                                                              backgroundColor:
+                                                                  Colors
+                                                                      .transparent,
+                                                              enableDrag: false,
+                                                              context: context,
+                                                              builder:
+                                                                  (context) {
+                                                                return Padding(
+                                                                  padding: MediaQuery
+                                                                      .viewInsetsOf(
+                                                                          context),
+                                                                  child:
+                                                                      HabitCompletedSnackBarWidget(
+                                                                    title:
+                                                                        'Habit Completed!',
+                                                                    isCompletedType:
+                                                                        true,
+                                                                    addNotesCallback:
+                                                                        () async {
+                                                                      logFirebaseEvent(
+                                                                          '_bottom_sheet');
+                                                                      Navigator.pop(
+                                                                          context);
+                                                                      logFirebaseEvent(
+                                                                          '_alert_dialog');
+                                                                      await showDialog(
+                                                                        barrierDismissible:
+                                                                            false,
+                                                                        context:
+                                                                            context,
+                                                                        builder:
+                                                                            (dialogContext) {
+                                                                          return Dialog(
+                                                                            elevation:
+                                                                                0,
+                                                                            insetPadding:
+                                                                                EdgeInsets.zero,
+                                                                            backgroundColor:
+                                                                                Colors.transparent,
+                                                                            alignment:
+                                                                                AlignmentDirectional(0.0, 0.0).resolve(Directionality.of(context)),
+                                                                            child:
+                                                                                NotesModalComponentWidget(
+                                                                              activityRef: FFAppState().tempActivityRef!,
+                                                                            ),
+                                                                          );
+                                                                        },
+                                                                      );
+                                                                    },
+                                                                  ),
+                                                                );
+                                                              },
+                                                            ).then((value) =>
+                                                                safeSetState(
+                                                                    () {}));
+                                                          },
+                                                        ),
+                                                      ),
+                                                      Align(
+                                                        alignment:
+                                                            AlignmentDirectional(
+                                                                -1.0, 0.0),
+                                                        child: Padding(
+                                                          padding:
+                                                              EdgeInsetsDirectional
+                                                                  .fromSTEB(
+                                                                      0.0,
+                                                                      40.0,
+                                                                      0.0,
+                                                                      0.0),
+                                                          child: Text(
+                                                            'Daily Lesson',
+                                                            style: FlutterFlowTheme
+                                                                    .of(context)
+                                                                .bodyMedium
+                                                                .override(
+                                                                  font: GoogleFonts
+                                                                      .poppins(
+                                                                    fontWeight: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .bodyMedium
+                                                                        .fontWeight,
+                                                                    fontStyle: FlutterFlowTheme.of(
+                                                                            context)
+                                                                        .bodyMedium
+                                                                        .fontStyle,
+                                                                  ),
+                                                                  color: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .alternate,
+                                                                  fontSize:
+                                                                      13.0,
+                                                                  letterSpacing:
+                                                                      0.0,
+                                                                  fontWeight: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontWeight,
+                                                                  fontStyle: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodyMedium
+                                                                      .fontStyle,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.max,
+                                                        children: [
+                                                          Padding(
+                                                            padding:
+                                                                EdgeInsetsDirectional
+                                                                    .fromSTEB(
+                                                                        0.0,
+                                                                        0.0,
+                                                                        0.0,
+                                                                        10.0),
+                                                            child: InkWell(
+                                                              splashColor: Colors
+                                                                  .transparent,
+                                                              focusColor: Colors
+                                                                  .transparent,
+                                                              hoverColor: Colors
+                                                                  .transparent,
+                                                              highlightColor:
+                                                                  Colors
+                                                                      .transparent,
+                                                              onTap: () async {
+                                                                logFirebaseEvent(
+                                                                    'HOME_PAGE_PAGE_Container_dg5kahah_ON_TAP');
+                                                              },
+                                                              child: Container(
+                                                                width: double
+                                                                    .infinity,
+                                                                height: 50.0,
+                                                                decoration:
+                                                                    BoxDecoration(
+                                                                  color: Color(
+                                                                      0xFF69849F),
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              valueOrDefault<double>(
+                                                                    FFAppConstants
+                                                                        .borderRadius,
+                                                                    0.0,
+                                                                  )),
+                                                                ),
+                                                                alignment:
+                                                                    AlignmentDirectional(
+                                                                        -1.0,
+                                                                        0.0),
+                                                                child: Row(
+                                                                  mainAxisSize:
+                                                                      MainAxisSize
+                                                                          .max,
+                                                                  mainAxisAlignment:
+                                                                      MainAxisAlignment
+                                                                          .center,
+                                                                  children: [
+                                                                    if (false)
+                                                                      FFButtonWidget(
+                                                                        onPressed: (_model.weekIndex ==
+                                                                                0)
+                                                                            ? null
+                                                                            : () async {
+                                                                                logFirebaseEvent('HOME_PAGE_PAGE__BTN_ON_TAP');
+                                                                              },
+                                                                        text:
+                                                                            '',
+                                                                        icon:
+                                                                            Icon(
+                                                                          Icons
+                                                                              .arrow_circle_left_outlined,
+                                                                          size:
+                                                                              30.0,
+                                                                        ),
+                                                                        options:
+                                                                            FFButtonOptions(
+                                                                          width:
+                                                                              30.0,
+                                                                          height:
+                                                                              30.0,
+                                                                          padding: EdgeInsetsDirectional.fromSTEB(
+                                                                              2.0,
+                                                                              0.0,
+                                                                              0.0,
+                                                                              0.0),
+                                                                          iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                              6.0,
+                                                                              0.0,
+                                                                              0.0,
+                                                                              0.0),
+                                                                          iconColor: _model.weekIndex == 0
+                                                                              ? Color(0x80FFFFFF)
+                                                                              : FlutterFlowTheme.of(context).alternate,
+                                                                          color:
+                                                                              Colors.transparent,
+                                                                          textStyle: FlutterFlowTheme.of(context)
+                                                                              .titleSmall
+                                                                              .override(
+                                                                                font: GoogleFonts.poppins(
+                                                                                  fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                                                                                  fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                                ),
+                                                                                color: Colors.white,
+                                                                                letterSpacing: 0.0,
+                                                                                fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
+                                                                              ),
+                                                                          elevation:
+                                                                              0.0,
+                                                                          borderRadius:
+                                                                              BorderRadius.circular(20.0),
+                                                                          disabledColor:
+                                                                              Color(0x002A405D),
+                                                                          disabledTextColor:
+                                                                              FlutterFlowTheme.of(context).primaryText,
+                                                                        ),
+                                                                      ),
+                                                                    Align(
+                                                                      alignment:
+                                                                          AlignmentDirectional(
+                                                                              -1.0,
+                                                                              0.0),
+                                                                      child:
+                                                                          Text(
+                                                                        _model.weekIndex >
+                                                                                4
+                                                                            ? 'Lessons'
+                                                                            : 'Week ${_model.weekIndex.toString()}',
+                                                                        style: FlutterFlowTheme.of(context)
+                                                                            .titleMedium
+                                                                            .override(
+                                                                              font: GoogleFonts.poppins(
+                                                                                fontWeight: FlutterFlowTheme.of(context).titleMedium.fontWeight,
+                                                                                fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                                              ),
+                                                                              letterSpacing: 0.0,
+                                                                              fontWeight: FlutterFlowTheme.of(context).titleMedium.fontWeight,
+                                                                              fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                                            ),
+                                                                      ),
+                                                                    ),
+                                                                    if (false)
+                                                                      Padding(
+                                                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                                                            10.0,
+                                                                            0.0,
+                                                                            10.0,
+                                                                            0.0),
+                                                                        child:
+                                                                            FFButtonWidget(
+                                                                          onPressed: (_model.weekIndex == functions.lastIndex(homePageHabitsRecordList.length))
+                                                                              ? null
+                                                                              : () async {
+                                                                                  logFirebaseEvent('HOME_PAGE_PAGE__BTN_ON_TAP');
+                                                                                },
+                                                                          text:
+                                                                              '',
+                                                                          icon:
+                                                                              Icon(
+                                                                            Icons.arrow_circle_right_outlined,
+                                                                            size:
+                                                                                30.0,
+                                                                          ),
+                                                                          options:
+                                                                              FFButtonOptions(
+                                                                            width:
+                                                                                30.0,
+                                                                            height:
+                                                                                30.0,
+                                                                            padding: EdgeInsetsDirectional.fromSTEB(
+                                                                                0.0,
+                                                                                0.0,
+                                                                                0.0,
+                                                                                0.0),
+                                                                            iconPadding: EdgeInsetsDirectional.fromSTEB(
+                                                                                6.0,
+                                                                                0.0,
+                                                                                0.0,
+                                                                                0.0),
+                                                                            iconColor: _model.weekIndex == functions.lastIndex(homePageHabitsRecordList.length)
+                                                                                ? Color(0x80FFFFFF)
+                                                                                : FlutterFlowTheme.of(context).alternate,
+                                                                            color:
+                                                                                Colors.transparent,
+                                                                            textStyle: FlutterFlowTheme.of(context).titleSmall.override(
+                                                                                  font: GoogleFonts.poppins(
                                                                                     fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
                                                                                     fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                   ),
-                                                                              elevation: 0.0,
-                                                                              borderRadius: BorderRadius.circular(20.0),
-                                                                              disabledColor: Color(0x002A405D),
-                                                                              disabledTextColor: FlutterFlowTheme.of(context).primaryText,
-                                                                            ),
-                                                                          ),
-                                                                        Align(
-                                                                          alignment: AlignmentDirectional(
-                                                                              -1.0,
-                                                                              0.0),
-                                                                          child:
-                                                                              Text(
-                                                                            _model.weekIndex > 4
-                                                                                ? 'Lessons'
-                                                                                : 'Week ${_model.weekIndex.toString()}',
-                                                                            style: FlutterFlowTheme.of(context).titleMedium.override(
-                                                                                  font: GoogleFonts.poppins(
-                                                                                    fontWeight: FlutterFlowTheme.of(context).titleMedium.fontWeight,
-                                                                                    fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle,
-                                                                                  ),
+                                                                                  color: Colors.white,
                                                                                   letterSpacing: 0.0,
-                                                                                  fontWeight: FlutterFlowTheme.of(context).titleMedium.fontWeight,
-                                                                                  fontStyle: FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                                                  fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
+                                                                                  fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
                                                                                 ),
+                                                                            elevation:
+                                                                                0.0,
+                                                                            borderRadius:
+                                                                                BorderRadius.circular(20.0),
                                                                           ),
                                                                         ),
-                                                                        if (false)
-                                                                          Padding(
-                                                                            padding: EdgeInsetsDirectional.fromSTEB(
-                                                                                10.0,
-                                                                                0.0,
-                                                                                10.0,
-                                                                                0.0),
-                                                                            child:
-                                                                                FFButtonWidget(
-                                                                              onPressed: (_model.weekIndex == functions.lastIndex(homePageHabitsRecordList.length))
-                                                                                  ? null
-                                                                                  : () async {
-                                                                                      logFirebaseEvent('HOME_PAGE_PAGE__BTN_ON_TAP');
-                                                                                    },
-                                                                              text: '',
-                                                                              icon: Icon(
-                                                                                Icons.arrow_circle_right_outlined,
-                                                                                size: 30.0,
-                                                                              ),
-                                                                              options: FFButtonOptions(
-                                                                                width: 30.0,
-                                                                                height: 30.0,
-                                                                                padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0),
-                                                                                iconPadding: EdgeInsetsDirectional.fromSTEB(6.0, 0.0, 0.0, 0.0),
-                                                                                iconColor: _model.weekIndex == functions.lastIndex(homePageHabitsRecordList.length) ? Color(0x80FFFFFF) : FlutterFlowTheme.of(context).alternate,
-                                                                                color: Colors.transparent,
-                                                                                textStyle: FlutterFlowTheme.of(context).titleSmall.override(
-                                                                                      font: GoogleFonts.poppins(
-                                                                                        fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                                        fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                                      ),
-                                                                                      color: Colors.white,
-                                                                                      letterSpacing: 0.0,
-                                                                                      fontWeight: FlutterFlowTheme.of(context).titleSmall.fontWeight,
-                                                                                      fontStyle: FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                                                                                    ),
-                                                                                elevation: 0.0,
-                                                                                borderRadius: BorderRadius.circular(20.0),
-                                                                              ),
-                                                                            ),
-                                                                          ),
-                                                                      ],
-                                                                    ),
-                                                                  ),
+                                                                      ),
+                                                                  ],
                                                                 ),
                                                               ),
-                                                              Builder(
-                                                                builder:
-                                                                    (context) {
-                                                                  if (_model
-                                                                          .weekIndex <
-                                                                      4) {
-                                                                    return StreamBuilder<
-                                                                        List<
-                                                                            CategoriesRecord>>(
-                                                                      stream:
-                                                                          queryCategoriesRecord(
-                                                                        queryBuilder: (categoriesRecord) => categoriesRecord
+                                                            ),
+                                                          ),
+                                                          Builder(
+                                                            builder: (context) {
+                                                              if (_model
+                                                                      .weekIndex <
+                                                                  4) {
+                                                                return StreamBuilder<
+                                                                    List<
+                                                                        CategoriesRecord>>(
+                                                                  stream:
+                                                                      queryCategoriesRecord(
+                                                                    queryBuilder: (categoriesRecord) =>
+                                                                        categoriesRecord
                                                                             .where(
                                                                               'lesson',
                                                                               isEqualTo: containerLessonsRecordList.elementAtOrNull(_model.weekIndex)?.reference,
                                                                             )
                                                                             .orderBy('order'),
-                                                                      ),
-                                                                      builder:
-                                                                          (context,
-                                                                              snapshot) {
-                                                                        // Customize what your widget looks like when it's loading.
-                                                                        if (!snapshot
-                                                                            .hasData) {
-                                                                          return Center(
-                                                                            child:
-                                                                                SizedBox(
-                                                                              width: 40.0,
-                                                                              height: 40.0,
-                                                                              child: CircularProgressIndicator(
-                                                                                valueColor: AlwaysStoppedAnimation<Color>(
-                                                                                  FlutterFlowTheme.of(context).primary,
-                                                                                ),
-                                                                              ),
-                                                                            ),
-                                                                          );
-                                                                        }
-                                                                        List<CategoriesRecord>
-                                                                            columnCategoriesRecordList =
-                                                                            snapshot.data!;
-
-                                                                        return Column(
-                                                                          mainAxisSize:
-                                                                              MainAxisSize.max,
-                                                                          children: List.generate(
-                                                                              columnCategoriesRecordList.length,
-                                                                              (columnIndex) {
-                                                                            final columnCategoriesRecord =
-                                                                                columnCategoriesRecordList[columnIndex];
-                                                                            return LessonCategoryListItemWidget(
-                                                                              key: Key('Keyxfe_${columnIndex}_of_${columnCategoriesRecordList.length}'),
-                                                                              category: columnCategoriesRecord,
-                                                                            );
-                                                                          }).divide(
-                                                                              SizedBox(height: 5.0)),
-                                                                        );
-                                                                      },
-                                                                    );
-                                                                  } else {
-                                                                    return Align(
-                                                                      alignment:
-                                                                          AlignmentDirectional(
-                                                                              0.0,
-                                                                              0.0),
-                                                                      child:
-                                                                          InkWell(
-                                                                        splashColor:
-                                                                            Colors.transparent,
-                                                                        focusColor:
-                                                                            Colors.transparent,
-                                                                        hoverColor:
-                                                                            Colors.transparent,
-                                                                        highlightColor:
-                                                                            Colors.transparent,
-                                                                        onTap:
-                                                                            () async {
-                                                                          logFirebaseEvent(
-                                                                              'HOME_PAGE_PAGE_Container_22c9l46d_ON_TAP');
-                                                                          logFirebaseEvent(
-                                                                              'Container_navigate_to');
-
-                                                                          context
-                                                                              .goNamed(
-                                                                            LibraryPageWidget.routeName,
-                                                                            extra: <String,
-                                                                                dynamic>{
-                                                                              '__transition_info__': TransitionInfo(
-                                                                                hasTransition: true,
-                                                                                transitionType: PageTransitionType.fade,
-                                                                                duration: Duration(milliseconds: 0),
-                                                                              ),
-                                                                            },
-                                                                          );
-                                                                        },
+                                                                  ),
+                                                                  builder: (context,
+                                                                      snapshot) {
+                                                                    // Customize what your widget looks like when it's loading.
+                                                                    if (!snapshot
+                                                                        .hasData) {
+                                                                      return Center(
                                                                         child:
-                                                                            Container(
+                                                                            SizedBox(
                                                                           width:
-                                                                              double.infinity,
+                                                                              40.0,
                                                                           height:
-                                                                              50.0,
-                                                                          decoration:
-                                                                              BoxDecoration(
-                                                                            color:
-                                                                                FlutterFlowTheme.of(context).tertiary,
-                                                                            borderRadius:
-                                                                                BorderRadius.circular(valueOrDefault<double>(
-                                                                              FFAppConstants.borderRadius,
-                                                                              0.0,
-                                                                            )),
-                                                                          ),
+                                                                              40.0,
                                                                           child:
-                                                                              Align(
-                                                                            alignment:
-                                                                                AlignmentDirectional(0.0, 0.0),
-                                                                            child:
-                                                                                Text(
-                                                                              'View All Lessons',
-                                                                              style: FlutterFlowTheme.of(context).bodyMedium.override(
-                                                                                    font: GoogleFonts.poppins(
-                                                                                      fontWeight: FontWeight.w500,
-                                                                                      fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                                    ),
-                                                                                    letterSpacing: 0.0,
-                                                                                    fontWeight: FontWeight.w500,
-                                                                                    fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                                                                                  ),
+                                                                              CircularProgressIndicator(
+                                                                            valueColor:
+                                                                                AlwaysStoppedAnimation<Color>(
+                                                                              FlutterFlowTheme.of(context).primary,
                                                                             ),
                                                                           ),
                                                                         ),
-                                                                      ),
+                                                                      );
+                                                                    }
+                                                                    List<CategoriesRecord>
+                                                                        columnCategoriesRecordList =
+                                                                        snapshot
+                                                                            .data!;
+
+                                                                    return Column(
+                                                                      mainAxisSize:
+                                                                          MainAxisSize
+                                                                              .max,
+                                                                      children: List.generate(
+                                                                          columnCategoriesRecordList
+                                                                              .length,
+                                                                          (columnIndex) {
+                                                                        final columnCategoriesRecord =
+                                                                            columnCategoriesRecordList[columnIndex];
+                                                                        return LessonCategoryListItemWidget(
+                                                                          key: Key(
+                                                                              'Keyxfe_${columnIndex}_of_${columnCategoriesRecordList.length}'),
+                                                                          category:
+                                                                              columnCategoriesRecord,
+                                                                        );
+                                                                      }).divide(SizedBox(
+                                                                          height:
+                                                                              5.0)),
                                                                     );
-                                                                  }
-                                                                },
-                                                              ),
-                                                            ],
+                                                                  },
+                                                                );
+                                                              } else {
+                                                                return Align(
+                                                                  alignment:
+                                                                      AlignmentDirectional(
+                                                                          0.0,
+                                                                          0.0),
+                                                                  child:
+                                                                      InkWell(
+                                                                    splashColor:
+                                                                        Colors
+                                                                            .transparent,
+                                                                    focusColor:
+                                                                        Colors
+                                                                            .transparent,
+                                                                    hoverColor:
+                                                                        Colors
+                                                                            .transparent,
+                                                                    highlightColor:
+                                                                        Colors
+                                                                            .transparent,
+                                                                    onTap:
+                                                                        () async {
+                                                                      logFirebaseEvent(
+                                                                          'HOME_PAGE_PAGE_Container_22c9l46d_ON_TAP');
+                                                                      logFirebaseEvent(
+                                                                          'Container_navigate_to');
+
+                                                                      context
+                                                                          .goNamed(
+                                                                        LibraryPageWidget
+                                                                            .routeName,
+                                                                        extra: <String,
+                                                                            dynamic>{
+                                                                          '__transition_info__':
+                                                                              TransitionInfo(
+                                                                            hasTransition:
+                                                                                true,
+                                                                            transitionType:
+                                                                                PageTransitionType.fade,
+                                                                            duration:
+                                                                                Duration(milliseconds: 0),
+                                                                          ),
+                                                                        },
+                                                                      );
+                                                                    },
+                                                                    child:
+                                                                        Container(
+                                                                      width: double
+                                                                          .infinity,
+                                                                      height:
+                                                                          50.0,
+                                                                      decoration:
+                                                                          BoxDecoration(
+                                                                        color: FlutterFlowTheme.of(context)
+                                                                            .tertiary,
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(valueOrDefault<double>(
+                                                                          FFAppConstants
+                                                                              .borderRadius,
+                                                                          0.0,
+                                                                        )),
+                                                                      ),
+                                                                      child:
+                                                                          Align(
+                                                                        alignment: AlignmentDirectional(
+                                                                            0.0,
+                                                                            0.0),
+                                                                        child:
+                                                                            Text(
+                                                                          'View All Lessons',
+                                                                          style: FlutterFlowTheme.of(context)
+                                                                              .bodyMedium
+                                                                              .override(
+                                                                                font: GoogleFonts.poppins(
+                                                                                  fontWeight: FontWeight.w500,
+                                                                                  fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+                                                                                ),
+                                                                                letterSpacing: 0.0,
+                                                                                fontWeight: FontWeight.w500,
+                                                                                fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+                                                                              ),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                );
+                                                              }
+                                                            },
                                                           ),
-                                                        ].addToEnd(SizedBox(
-                                                            height: 120.0)),
+                                                        ],
                                                       ),
-                                                    ),
-                                                  );
-                                                },
+                                                    ].addToEnd(SizedBox(
+                                                        height: 120.0)),
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                             Padding(

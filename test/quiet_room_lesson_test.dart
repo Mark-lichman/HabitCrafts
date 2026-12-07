@@ -29,7 +29,7 @@ import 'jp_screen_harness.dart';
 
 /// The word file, read straight from disk to derive what each test expects.
 Map<String, dynamic> readWordFile() =>
-    json.decode(File('assets/lessons/jp_lessons.json').readAsStringSync())
+    json.decode(File('test/fixtures/course/jp_lessons.json').readAsStringSync())
         as Map<String, dynamic>;
 
 /// The words of lesson [no], in screen order.
@@ -50,7 +50,7 @@ List<Map<String, dynamic>> wordsOf(int no) =>
   throw StateError('no word carries a context line');
 }
 
-/// The real catalog, built from the shipped assets.
+/// The test course catalog, built from its files on disk.
 ItemCatalog catalog() => ItemCatalog.fromDocs(readLessonFile(), readWordFile());
 
 /// A store whose writes fail, for the S4 message.
@@ -64,8 +64,8 @@ class FailingStore extends JpStoreMemory {
 /// 10:00 on 2026-11-03, well clear of the 04:00 day boundary.
 final DateTime kNow = DateTime(2026, 11, 3, 10);
 
-/// Pumps the screen. The word file is warmed under `runAsync` first: a large `loadString`
-/// decodes on another isolate, which the fake clock never advances.
+/// Pumps the screen. The word file is warmed under `runAsync` first, outside the fake
+/// clock, so its cached future belongs to the real zone.
 Future<void> pumpLesson(WidgetTester tester, QuietRoomLessonWidget screen,
     {Size size = const Size(1200, 12000),
     Map<String, Object> prefs = const {}}) async {
@@ -164,7 +164,7 @@ void main() {
     expect(await store.srs(id), isNotNull);
     final m = await store.mastery(id);
     expect(m!.status, MasteryStatus.learning);
-    expect(m.clears, hasLength(1));
+    expect(m.credits, hasLength(1));
     // One grade per reveal: the pills stop taking taps.
     await tester.tap(notYet);
     await tester.pumpAndSettle();
@@ -244,7 +244,7 @@ void main() {
     );
     final srsBefore = (await store.srs(id))!;
     expect(srsBefore.dueDay, today + 1);
-    final clearsBefore = (await store.mastery(id))!.clears;
+    final clearsBefore = (await store.mastery(id))!.credits;
 
     await pumpLesson(tester, screen(lesson: 30, store: store));
     await reveal(tester, word['kana'] as String);
@@ -259,7 +259,7 @@ void main() {
     expect(a.source, Source.early);
     // PIN-14: the early clear moved neither the schedule nor the clears.
     expect((await store.srs(id))!.dueDay, srsBefore.dueDay);
-    expect((await store.mastery(id))!.clears, clearsBefore);
+    expect((await store.mastery(id))!.credits, clearsBefore);
   });
 
   testWidgets(

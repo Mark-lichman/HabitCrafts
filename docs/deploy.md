@@ -140,6 +140,50 @@ every row — the first caller would wipe the entire `user_group_search` collect
 
 It needs deleting or securing. Not repairing.
 
+## Retiring the old `goals` collection
+
+The habit screens no longer read or write the top-level `goals` collection, and the rules
+close it to every client (plan 2026-11-30, Task 18). The Japanese goals live in
+`users/{uid}/jp_goals` and are not part of this.
+
+The rules file deploys whole, so the `goals` rule cannot be held back. The first rules
+deploy of this release also carries the `users/{uid}/jp_goals` rules it needs to save
+goals, and that same deploy closes `goals`. From then on, an older build shows a spinner on
+home and profile where its habits used to be. It also cannot create a habit, because its
+Create Habit reads `goals` before the habit write.
+
+Only the steps below wait for the release without `goals` to be on every device. Do them
+in order:
+
+1. Export the old documents first. Admin access skips the rules. The export goes to
+   `gs://tiny-habits-jf61nl-admin-exports`, a bucket outside Firebase Storage. No Firebase
+   client rule covers it, and only project IAM grants access. Do not export to the default
+   `tiny-habits-jf61nl.appspot.com` bucket: `firebase/storage.rules` lets every signed-in
+   user read it. Create the bucket once if it is missing:
+
+   ```sh
+   gcloud storage buckets create gs://tiny-habits-jf61nl-admin-exports \
+     --uniform-bucket-level-access --project tiny-habits-jf61nl
+   gcloud firestore export gs://tiny-habits-jf61nl-admin-exports/goals-$(date +%F) \
+     --collection-ids=goals --project tiny-habits-jf61nl
+   ```
+
+2. Check that the export folder exists in that bucket and is not empty.
+3. Delete the collection:
+
+   ```sh
+   firebase firestore:delete goals --recursive --project tiny-habits-jf61nl
+   ```
+
+4. Once the delete is confirmed and the export is no longer needed, delete the export:
+
+   ```sh
+   gcloud storage rm --recursive gs://tiny-habits-jf61nl-admin-exports/goals-<date>
+   ```
+
+`deleteAllUserData` still deletes a user's `goals` documents, so an account deleted before
+step 3 leaves nothing behind there.
+
 ## Rollback
 
 * **Rules:** console → Firestore → Rules → History → pick the previous version → Publish.

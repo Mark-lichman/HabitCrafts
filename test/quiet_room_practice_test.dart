@@ -1,9 +1,9 @@
 // Tests for the vocabulary speaking screen (plan 2026-11-02, Tasks 2 and 10).
 //
 // The screen runs a real SpeechService on fake engines (SpeechService.withEngines), so the
-// listen, Stop, pause and error paths are the ones the screen ships with. The deck is the real
-// lesson 25 of assets/lessons/jp_lessons.json, read through LessonCatalog as the screen
-// reads it.
+// listen, Stop, pause and error paths are the ones the screen ships with. The deck is lesson
+// 25 of the made-up test course, test/fixtures/course/jp_lessons.json, read through
+// LessonCatalog as the screen reads it.
 //
 // What is pinned (End state 11, PIN-3):
 //   * an unverified listen never counts by itself; it asks Got it or Missed it, as the speak
@@ -36,7 +36,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
@@ -50,22 +49,24 @@ import 'package:habit_craft/components/pages/quiet_room_practice/speech_service.
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
 
+import 'course_fixture.dart' show TestCoursePicture;
 import 'jp_screen_harness.dart';
 import 'speech_service_test.dart' show FakeStt, FakeTts;
 
 const _lesson = 25;
-const _lessonFile = 'assets/lessons/jp_lessons.json';
+const _lessonFile = 'test/fixtures/course/jp_lessons.json';
 
-/// Lesson 25's illustrated words, read straight from disk, keyed by image path.
-Map<String, Map<String, dynamic>> lessonWords() {
+/// The illustrated words of [lesson] (lesson 25 unless a test names another), read straight
+/// from disk, keyed by picture file name (`L25_00.webp`).
+Map<String, Map<String, dynamic>> lessonWords([int lesson = _lesson]) {
   final d =
       json.decode(File(_lessonFile).readAsStringSync()) as Map<String, dynamic>;
   final l = (d['lessons'] as List)
       .cast<Map<String, dynamic>>()
-      .firstWhere((l) => l['lesson'] == _lesson);
+      .firstWhere((l) => l['lesson'] == lesson);
   return {
     for (final i in (l['items'] as List).cast<Map<String, dynamic>>())
-      if (i['image'] != null) i['image'] as String: i,
+      if (i['image'] != null) (i['image'] as String).split('/').last: i,
   };
 }
 
@@ -87,6 +88,11 @@ class _Word implements ItemDefLike {
   // No moded card, so the three-mode clause (plan 2026-11-06, Task 7, PIN-7) never binds here.
   @override
   Set<ProbeMode> get modes => const {};
+
+  // Card, spoken and typed: pick, say and write (plan 2026-11-30, Task 2).
+  @override
+  Set<AttemptFormat> get formats =>
+      const {AttemptFormat.pick, AttemptFormat.say, AttemptFormat.write};
 }
 
 /// A store whose attempt write always fails, as a disk I/O error would.
@@ -101,12 +107,14 @@ class _FailingStore extends JpStoreMemory {
 final DateTime _now = DateTime(2026, 11, 3, 10);
 
 class Rig {
-  Rig({bool mic = true, JpStoreMemory? store})
+  Rig({bool mic = true, JpStoreMemory? store, this.lesson = _lesson})
       : store = store ?? JpStoreMemory() {
     service = SpeechService.withEngines(
         stt: stt, tts: tts, micPermission: () async => mic);
   }
 
+  /// The lesson whose deck the screen opens.
+  final int lesson;
   final FakeStt stt = FakeStt();
   final FakeTts tts = FakeTts();
   late final SpeechService service;
@@ -122,18 +130,17 @@ class Rig {
 
   /// The item id of the word on screen.
   String shownId(WidgetTester tester) =>
-      practiceItemId(lessonWords()[shownImage(tester)]!);
+      practiceItemId(lessonWords(lesson)[shownImage(tester)]!);
 
   Future<void> open(WidgetTester tester) async {
     // A future cached by an earlier test's fake clock never reaches this one: load afresh,
     // in the real zone, before the screen asks LessonCatalog for it.
-    rootBundle.evict(_lessonFile);
     LessonCatalog.resetForTest();
     await tester.runAsync(LessonCatalog.lessons);
     await pumpStudyScreen(
       tester,
       QuietRoomPracticeWidget(
-        lesson: _lesson,
+        lesson: lesson,
         speech: service,
         random: Random(7),
         onResult: results.add,
@@ -142,7 +149,7 @@ class Rig {
         clock: clock,
       ),
     );
-    // The lesson file is large, so its load decodes off the fake clock.
+    // The lesson file's cached future belongs to the real zone, so wait in real time.
     for (var i = 0;
         i < 50 && find.text('What is this?').evaluate().isEmpty;
         i++) {
@@ -153,13 +160,14 @@ class Rig {
     expect(find.text('What is this?'), findsOneWidget);
   }
 
-  /// The image path of the word on screen.
+  /// The picture file of the word on screen, from the test course (course_fixture.dart).
   String shownImage(WidgetTester tester) =>
-      (tester.widget<Image>(find.byType(Image)).image as AssetImage).assetName;
+      (tester.widget<Image>(find.byType(Image)).image as TestCoursePicture)
+          .file;
 
   /// The kana of the word on screen.
   String shownKana(WidgetTester tester) =>
-      lessonWords()[shownImage(tester)]!['kana'] as String;
+      lessonWords(lesson)[shownImage(tester)]!['kana'] as String;
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 8; i++) {
@@ -184,6 +192,15 @@ class Rig {
         find.text('Next word').evaluate().isNotEmpty ? 'Next word' : 'Finish';
     await tester.tap(find.text(label));
     await settle(tester);
+  }
+
+  /// Steps through the deck to the card whose picture is [id]'s, and fails if it never shows.
+  Future<void> seek(WidgetTester tester, String id) async {
+    final deck = lessonWords(lesson).length;
+    for (var i = 0; i < deck && shownImage(tester) != '$id.webp'; i++) {
+      await next(tester);
+    }
+    expect(shownImage(tester), '$id.webp');
   }
 }
 
@@ -392,6 +409,36 @@ void main() {
       expect(find.text('Can’t check this one'), findsOneWidget);
       expect(
           await finish(tester, rig), '0 on your own · 0 with help · 0 missed');
+    });
+
+    testWidgets(
+        'the headache card hands its speech-only kanji forms to the judge (#88)',
+        (tester) async {
+      // Lesson 2 of the test course holds the card: いたいです, context あたまが, and no
+      // kanji spelling. Only its `speech` forms can match a kanji transcript.
+      final rig = Rig(lesson: 2);
+      await rig.open(tester);
+      await rig.seek(tester, 'L02_02');
+      expect(rig.shownKana(tester), 'いたいです');
+      await rig.say(tester, '頭が痛いです');
+      expect(rig.results.last.speech.heard, '頭が痛いです');
+      expect(rig.results.last.speech.judgement, Judgement.correct);
+      expect(find.text('That’s it'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a card with only a context form still takes its own kana (#88)',
+        (tester) async {
+      // Lesson 7 of the test course holds the card: かけます, context でんわを, and one
+      // speech form, 電話{でんわ}を かけます, which holds the kana and more.
+      final rig = Rig(lesson: 7);
+      await rig.open(tester);
+      await rig.seek(tester, 'L07_03');
+      expect(rig.shownKana(tester), 'かけます');
+      await rig.say(tester, 'かけます');
+      expect(rig.results.last.speech.heard, 'かけます');
+      expect(rig.results.last.speech.judgement, Judgement.correct);
+      expect(find.text('That’s it'), findsOneWidget);
     });
 
     testWidgets('Next is disabled while listening, and Stop drops the result',
@@ -648,8 +695,8 @@ void main() {
       Map<String, dynamic> read(String path) =>
           json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
       final lessons = read(_lessonFile);
-      final catalog =
-          ItemCatalog.fromDocs(read('assets/lessons/jp_grammar.json'), lessons);
+      final catalog = ItemCatalog.fromDocs(
+          read('test/fixtures/course/jp_grammar.json'), lessons);
       // Every illustrated word of every lesson, so lesson 25's deck is a subset.
       final words = [
         for (final l
@@ -711,7 +758,7 @@ void main() {
       expect(await rig.store.srs(id), isNull,
           reason: 'only Azure scoring counts a spoken answer');
       final m = await rig.store.mastery(id);
-      expect(m == null || m.clearCount == 0, isTrue,
+      expect(m == null || m.credits.isEmpty, isTrue,
           reason: 'an on-device clear never counts toward Mastered');
     });
 

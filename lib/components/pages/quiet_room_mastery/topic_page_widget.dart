@@ -32,6 +32,7 @@ import 'package:go_router/go_router.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'item_catalog.dart';
 import 'item_detail_widget.dart';
 import 'jp_store.dart';
@@ -63,6 +64,7 @@ const int kRelatedMax = 8;
 String topicPillLabel(MasteryStatus s) => switch (s) {
       MasteryStatus.neu => 'New',
       MasteryStatus.learning => 'Learning',
+      MasteryStatus.waiting => 'Waiting',
       MasteryStatus.mastered => 'Mastered',
       MasteryStatus.shaky => 'Shaky',
     };
@@ -121,9 +123,15 @@ List<Topic> relatedTopics(TopicIndex index, Topic topic,
   return [for (final id in ids.take(max)) first[id]!];
 }
 
-/// The next-review line of a row.
-String nextReviewLine(int? due, int today) =>
-    due == null ? kNotQueuedShort : 'Next review: ${dueLabel(due, today)}';
+/// The next-review line of a row, or null for an item that waits for a surprise check
+/// (`MasteryState.waitsForCheck`: Waiting, or Mastered after a miss reset its checks). Its next
+/// review is a surprise check, and its day is never shown.
+String? nextReviewLine(int? due, int today, MasteryState state) =>
+    state.waitsForCheck
+        ? null
+        : due == null
+            ? kNotQueuedShort
+            : 'Next review: ${dueLabel(due, today)}';
 
 /// Whether [context] should open a page by route name: under the app's router, when the
 /// caller injected no store of its own.
@@ -240,7 +248,10 @@ class TopicPill extends StatelessWidget {
     final t = QuietRoomTokens.of(context);
     final (fill, ink) = switch (status) {
       MasteryStatus.neu => (t.surface, t.inkMuted),
-      MasteryStatus.learning => (t.surfaceTinted, t.brand600),
+      MasteryStatus.learning || MasteryStatus.waiting => (
+          t.surfaceTinted,
+          t.brand600
+        ),
       MasteryStatus.mastered => (t.sage100, t.sage700),
       MasteryStatus.shaky => (t.amberSurface, t.amber700),
     };
@@ -268,7 +279,9 @@ class TopicListRow extends StatelessWidget {
   });
 
   final String title;
-  final String line;
+
+  /// The line under the title, or null for no line.
+  final String? line;
   final Widget pill;
   final VoidCallback onTap;
 
@@ -291,13 +304,17 @@ class TopicListRow extends StatelessWidget {
                 Text(title,
                     style: qrText(t,
                         size: 16, weight: FontWeight.w600, color: t.inkStrong)),
-                const SizedBox(height: 2),
-                Text(line, style: qrText(t, size: 13, color: t.inkMuted)),
+                if (line != null) ...[
+                  const SizedBox(height: 2),
+                  Text(line!, style: qrText(t, size: 13, color: t.inkMuted)),
+                ],
               ],
             ),
           ),
           const SizedBox(width: 10),
-          pill,
+          // Flexible: a pill with the ticks of four formats, or a waiting pill with its
+          // checks, can be wider than half a phone row; its text wraps instead.
+          Flexible(child: pill),
         ]),
       ),
     );
@@ -508,9 +525,11 @@ class _TopicPageWidgetState extends State<TopicPageWidget> {
       for (final id in topic.itemIds)
         () => TopicListRow(
               key: ValueKey('item-$id'),
-              title: catalog.byId(id)!.title,
-              line: nextReviewLine(index.nextDue(id), index.today),
-              pill: ProbeStatePill(state: index.stateOf(id)),
+              title: itemHeading(catalog.byId(id)!),
+              line: nextReviewLine(
+                  index.nextDue(id), index.today, index.stateOf(id)),
+              pill: ProbeStatePill(
+                  state: index.stateOf(id), formats: catalog.byId(id)!.formats),
               onTap: () => _openItem(id),
             ),
       if (_related.isNotEmpty)

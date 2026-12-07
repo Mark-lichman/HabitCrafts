@@ -230,8 +230,8 @@ it. The list is short on purpose, and an unlisted unreachable file is a finding.
   `tiny-habits-jf61nl` in the test entry point, not a warning in a README.
 
 `test/` exists and CI runs `flutter test` over it, so the unit and widget tiers assert something on
-every push. `firebase/rules-tests/` proves the Firestore rules on the emulator, and CI runs it in the
-`firestore-rules-tests` job. There is still no `integration_test/` tier, so no end-to-end journey
+every push. `firebase/rules-tests/` proves the Firestore and Storage rules on the emulators, and CI
+runs it in the `firestore-rules-tests` job. There is still no `integration_test/` tier, so no end-to-end journey
 runs against an emulator. Only one Cloud Function is proven on one:
 `firebase/rules-tests/delete_cascade.test.js` runs the real `deleteAllUserData` trigger on the
 Functions emulator. No other function has an emulator test. CI's test step still carries
@@ -291,7 +291,7 @@ not from its implementation (S7 covers the names a user sees).
   words someone would use to ask for it.
 
 > Verify a lesson file has one loader:
-> `grep -rlE "loadString\(.assets/lessons/jp_lessons\.json" lib | wc -l` prints `1`.
+> `grep -rlE "readFile\(kCourseLessonsFile\)" lib | wc -l` prints `1`.
 
 ---
 

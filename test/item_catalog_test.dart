@@ -1,7 +1,8 @@
 // Tests for the item catalog (D1, D19, Task 5). Every expected count is re-measured from the
-// shipped assets on each run, never hard-coded, so a regenerated asset moves the snapshot and
-// the catalog together. What stays fixed is the shape: stable unique ids, at least one probe
-// per item, at least three sentence probes per grammar point, and prerequisites that resolve.
+// made-up test course on each run, never hard-coded, so a changed course file moves the
+// snapshot and the catalog together. What stays fixed is the shape: stable unique ids, at least
+// one probe per item, at least three sentence probes per grammar point, and prerequisites that
+// resolve.
 //
 // New cards (plan 2026-11-06, Task 6, End state 5): every kind has a scored say card that
 // shows the prompt only (PIN-12), twins the probe it asks and hears the prompt with its blank
@@ -11,7 +12,7 @@
 // the plan's D18 row, and every scored probe the catalog builds has a mode (D19). A particle
 // whose wrong-option pool runs short gets no choose card, at and under the boundary. Each item
 // names the modes it has a scored card for (plan 2026-11-06, Task 7, PIN-7), pinned per kind.
-// A particle asks each shipped sentence as its own cloze, and a replay over the real particles
+// A particle asks each course sentence as its own cloze, and a replay over the course particles
 // stays Learning on one sentence and masters on two (plan 2026-11-06, Task 9, D4).
 
 import 'dart:convert';
@@ -21,16 +22,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart'
-    show remainingFor;
+    show formatLeftLine, kThenChecksLine, remainingFor;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-final grammarDoc = _read('assets/lessons/jp_grammar.json');
-final lessonsDoc = _read('assets/lessons/jp_lessons.json');
+final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
+final lessonsDoc = _read('test/fixtures/course/jp_lessons.json');
 
-/// The per-kind counts measured straight from the raw assets, independent of the catalog code.
+/// The per-kind counts measured straight from the raw course docs, independent of the catalog code.
 Map<ItemKind, int> measuredCounts() {
   final points = [
     for (final l in grammarDoc['grammar'] as List) ...(l['points'] as List)
@@ -58,7 +59,7 @@ Map<ItemKind, int> measuredCounts() {
   };
 }
 
-/// The shipped `sentences` of the particle [id], straight from the raw asset.
+/// The `sentences` of the particle [id], straight from the raw course file.
 List<Map<String, dynamic>> particleSentencesOf(String id) =>
     ((grammarDoc['particles'] as List)
                 .cast<Map<String, dynamic>>()
@@ -69,7 +70,7 @@ List<Map<String, dynamic>> particleSentencesOf(String id) =>
 void main() {
   final catalog = ItemCatalog.fromDocs(grammarDoc, lessonsDoc);
 
-  test('the counts per kind match a re-measure of the shipped assets', () {
+  test('the counts per kind match a re-measure of the course files', () {
     final measured = measuredCounts();
     final built = {
       for (final k in ItemKind.values) k: catalog.ofKind(k).length,
@@ -103,22 +104,35 @@ void main() {
       ItemKind.pair: RegExp(r'^s0[23]_pairs_[a-z]+\.[\d.]+$'),
       ItemKind.tableRow: RegExp(r'^ref\.[a-z]+\..+$'),
     };
+    // A word with no picture keys by its own id (JpWord.itemId); the next test pins it.
+    final ownIds = {
+      for (final l in lessonsDoc['lessons'] as List)
+        for (final w in (l['items'] as List).cast<Map<String, dynamic>>())
+          if (w['image'] == null) w['id'] as String
+    };
     for (final item in catalog.items) {
+      if (item.kind == ItemKind.word && ownIds.contains(item.id)) continue;
       expect(scheme[item.kind]!.hasMatch(item.id), isTrue,
           reason: '${item.id} does not fit the ${item.kind} id scheme');
     }
   });
 
-  test('every word id is its image stem (D19)', () {
+  test('every word id is its image stem (D19), else its own id', () {
+    var ownId = 0;
     for (final l in lessonsDoc['lessons'] as List) {
       for (final w in (l['items'] as List).cast<Map<String, dynamic>>()) {
-        final stem = (w['image'] as String).split('/').last.split('.').first;
+        final image = w['image'] as String?;
+        if (image == null) ownId++;
+        final stem =
+            image?.split('/').last.split('.').first ?? w['id'] as String;
         final item = catalog.byId(stem);
         expect(item, isNotNull, reason: 'no item for word $stem');
         expect(item!.kind, ItemKind.word);
         expect(item.lesson, l['lesson']);
       }
     }
+    // The course holds both kinds, so each branch above is met.
+    expect(ownId, greaterThan(0));
   });
 
   test('pairs carry their catalog id, in the order the catalog lists them', () {
@@ -168,7 +182,7 @@ void main() {
     final choose = item.probes.where((p) => p.template == 'choose');
     expect(fill.every((p) => p.production), isTrue);
     expect(choose.every((p) => !p.production), isTrue);
-    // Examples are the Say-it sentences: they never count toward the four clears (D4).
+    // Examples are the Say-it sentences: they never earn Learning or Mastery credit (D4).
     final say = item.probes.where((p) => p.template == kSayItTemplate);
     expect(say.length, examples.length);
     expect(say.every((p) => !p.scored), isTrue);
@@ -186,7 +200,7 @@ void main() {
     }
     final word = catalog.ofKind(ItemKind.word).first;
     expect(word.probes.map((p) => p.template).toList(),
-        ['card', 'spoken', 'typed', kSayCardTemplate]);
+        ['card', 'spoken', 'typed', kSayCardTemplate, kHearTemplate]);
     expect(word.hasProductionProbe, isTrue);
     expect(
         word.probes.firstWhere((p) => p.template == 'card').selfGraded, isTrue);
@@ -462,9 +476,17 @@ void main() {
         expect(modeOfTemplate(e.key), e.value, reason: e.key);
       }
       // Every scored probe the catalog builds lands in a mode, so the session's pick never
-      // leaves a counting card to the rotation fallback (D19).
+      // leaves a counting card to the rotation fallback (D19). The one exception is a word's
+      // hear card (plan 2026-11-30, Task 7): it has no mode, and the pick needs its format
+      // instead (`nextProbe`, tested in session_widget_test.dart), so it needs a format.
       for (final item in catalog.items) {
         for (final p in item.scoredProbes) {
+          if (p.template == kHearTemplate) {
+            expect(modeOfTemplate(p.template), isNull);
+            expect(p.format, AttemptFormat.hear,
+                reason: '${item.id} ${p.id} needs its format');
+            continue;
+          }
           expect(modeOfTemplate(p.template), isNotNull,
               reason: '${item.id} ${p.id} (${p.template}) has no mode');
         }
@@ -706,10 +728,11 @@ void main() {
         ], unorderedEquals(['fill', kSayCardTemplate]),
             reason: '${item.id}: no choose card twins p0');
         final s = replay(item, ['p0', 'say.p0', 'p0', 'say.p0']);
-        expect(missingModes(item, s.clears), [ProbeMode.recognition],
+        expect(missingModes(item, s.credits), [ProbeMode.recognition],
             reason: '${item.id}: one sentence clears typed and spoken only');
         expect(s.status, MasteryStatus.learning, reason: item.id);
-        expect(s.clears.length, 4, reason: '${item.id}: all four clears count');
+        expect(s.credits.length, 4,
+            reason: '${item.id}: all four clears count');
       }
     });
 
@@ -722,35 +745,49 @@ void main() {
       for (final item in grammar) {
         final see = chooseOtherThan(item, 'p0');
         final s = replay(item, ['p0', 'say.p0', see, sayCardId(see)]);
-        expect(missingModes(item, s.clears), isEmpty,
+        expect(missingModes(item, s.credits), isEmpty,
             reason: '${item.id}: only the transfer clause may block');
         expect(s.status, MasteryStatus.learning, reason: item.id);
-        expect(s.clears.length, 4, reason: '${item.id}: all four clears count');
+        expect(s.credits.length, 4,
+            reason: '${item.id}: all four clears count');
       }
     });
 
-    test('a third sentence, with one of them a say card, is Mastered', () {
+    test(
+        'three sentences, one a say card, tick their formats and stay Learning '
+        '(plan 2026-11-30, Task 3)', () {
+      // The old rule mastered these four clears (D4 clause 5). Under the Learning rule each
+      // right answer ticks its card's format once a day, and Mastered needs 3 surprise
+      // checks after Learning, so four clears never master an item.
       for (final item in grammar) {
         expect(probe(item, 'p0').template, 'fill', reason: item.id);
         expect([
           for (final id in ['p1', 'p2']) probe(item, id).template
         ], contains('choose'),
             reason: '${item.id}: p0 to p2 clear type it and see it');
-        expect(replay(item, ['p0', 'say.p0', 'p1', 'p2']).status,
-            MasteryStatus.mastered,
-            reason: item.id);
-        // The say card alone as the third sentence counts as that sentence too. The second
-        // clear is a choose card other than p2 (p1, else p3 where p1 is a fill), so the
-        // recognition mode is cleared on a sentence the say card does not ask.
+        final s = replay(item, ['p0', 'say.p0', 'p1', 'p2']);
+        expect(s.status, MasteryStatus.learning, reason: item.id);
+        expect(s.credits.length, 4,
+            reason: '${item.id}: four days, four ticks');
+        expect(s.ticks(AttemptFormat.say), 1,
+            reason: '${item.id}: the say card ticks say');
         final see = chooseOtherThan(item, 'p2');
-        expect(replay(item, ['p0', see, 'say.p2', 'p0']).status,
-            MasteryStatus.mastered,
+        final t = replay(item, ['p0', see, 'say.p2', 'p0']);
+        expect(t.status, MasteryStatus.learning, reason: item.id);
+        expect(
+            t.ticksByFormat,
+            {
+              AttemptFormat.pick: 1,
+              AttemptFormat.say: 1,
+              AttemptFormat.write: 2,
+            },
             reason: item.id);
       }
     });
 
-    test('what remains after a say card on the same sentence does not move',
-        () {
+    test(
+        'what remains after a say card on the same sentence moves only say (plan '
+        '2026-11-30, Task 10)', () {
       final item = grammar.first;
       ClearRef ref(String id, int day) {
         final p = probe(item, id);
@@ -764,30 +801,38 @@ void main() {
       MasteryState learning(List<ClearRef> clears) =>
           MasteryState.initial(item.id).copyWith(
               status: MasteryStatus.learning,
-              clears: clears,
+              credits: clears,
               lastScoredDay: clears.last.day);
 
-      const twoMore = 'clears on 2 more different sentences';
+      // p0 is a fill (write); say.p0 is its say card (say).
+      expect(probe(item, 'p0').template, 'fill');
+      expect(probe(item, 'say.p0').template, kSayCardTemplate);
+      final writeTwoMore = formatLeftLine(AttemptFormat.write, 2);
+      final sayThree = formatLeftLine(AttemptFormat.say, 3);
+      expect(
+          writeTwoMore, '2 more right answers in write, each on its own day');
       final afterP0 = remainingFor(item, learning([ref('p0', 0)]));
-      expect(afterP0, contains(twoMore));
+      expect(afterP0, containsAll([writeTwoMore, sayThree]));
       final afterTwin =
           remainingFor(item, learning([ref('p0', 0), ref('say.p0', 2)]));
-      expect(afterTwin, contains(twoMore),
-          reason: 'say.p0 is the sentence p0 already cleared');
-      final afterSecond =
-          remainingFor(item, learning([ref('p0', 0), ref('p1', 2)]));
-      expect(afterSecond, contains('clears on 1 more different sentence'));
-      expect(afterSecond, isNot(contains(twoMore)));
+      expect(afterTwin, contains(writeTwoMore),
+          reason: 'the say card earns no write tick');
+      expect(afterTwin, contains(formatLeftLine(AttemptFormat.say, 2)));
+      expect(afterTwin, isNot(contains(sayThree)));
+      for (final l in [...afterP0, ...afterTwin]) {
+        expect(l, isNot(contains('sentence')),
+            reason: 'sentence variety is deferred (D16, #146)');
+      }
     });
   });
 
-  // Sentence variety (plan 2026-11-06, Task 9, D4, PIN-4): a particle asks each of its shipped
+  // Sentence variety (plan 2026-11-06, Task 9, D4, PIN-4): a particle asks each of its course
   // sentences as its own cloze, and the rule needs clears on two of them.
   group('a particle carries one cloze per sentence (plan 2026-11-06, Task 9)',
       () {
     final particles = catalog.ofKind(ItemKind.particle).toList();
 
-    test('every shipped sentence is a scored cloze, the first one keeps its id',
+    test('every course sentence is a scored cloze, the first one keeps its id',
         () {
       expect(particles, isNotEmpty);
       for (final item in particles) {
@@ -860,8 +905,9 @@ void main() {
             clear(item, probeIds[i], days[i]),
         ]);
 
-    test('the real particles replay: one sentence stays Learning, two master',
-        () {
+    test(
+        'the course particles replay: the item page names the formats still short, and '
+        'four clears never master under the Learning rule', () {
       for (final item in particles) {
         expect(item.probes.any((p) => p.id == kParticleChooseId), isTrue,
             reason: '${item.id}: the fixture clears see it on the choose card');
@@ -872,27 +918,49 @@ void main() {
           sayCardId(kParticleClozeId),
           kParticleClozeId,
         ]);
-        expect(missingModes(item, one.clears), isEmpty, reason: item.id);
-        expect(one.clears.length, 4, reason: '${item.id}: all four count');
+        expect(missingModes(item, one.credits), isEmpty, reason: item.id);
+        expect(one.credits.length, 4, reason: '${item.id}: all four count');
         expect(one.status, MasteryStatus.learning,
             reason:
                 '${item.id}: one sentence asked three ways is one sentence');
-        expect(remainingFor(item, one),
-            contains('clears on 1 more different sentence'),
-            reason: '${item.id}: the item page names the missing sentence');
-        // The fourth clear on a second sentence masters it.
+        // The item page names the formats still short, then the checks (plan 2026-11-30,
+        // Task 10). Sentence variety is deferred (D16, #146), so it names no sentence.
+        expect(
+            remainingFor(item, one),
+            [
+              for (final f in formatsShort(item, one))
+                formatLeftLine(f, kFormatCreditsNeeded[f]! - one.ticks(f)),
+              kThenChecksLine,
+            ],
+            reason: item.id);
+        expect(
+            remainingFor(item, one).any((l) => l.contains('in pick')), isFalse,
+            reason: '${item.id}: the choose card filled pick');
+        expect(
+            remainingFor(item, one).any((l) => l.contains('sentence')), isFalse,
+            reason: item.id);
+        // The old rule mastered it on a fourth clear on a second sentence. The Learning
+        // rule (plan 2026-11-30, Task 3) needs 3 ticks in write and say first.
         final two = replay(item, [
           kParticleClozeId,
           kParticleChooseId,
           sayCardId(kParticleClozeId),
           particleClozeId(1),
         ]);
-        expect(two.status, MasteryStatus.mastered, reason: item.id);
+        expect(two.status, MasteryStatus.learning, reason: item.id);
+        expect(
+            two.ticksByFormat,
+            {
+              AttemptFormat.pick: 1,
+              AttemptFormat.say: 1,
+              AttemptFormat.write: 2,
+            },
+            reason: item.id);
       }
     });
   });
 
-  testWidgets('load() reads the bundled assets and caches one catalog',
+  testWidgets('load() reads the course source and caches one catalog',
       (tester) async {
     late ItemCatalog loaded;
     await tester.runAsync(() async {

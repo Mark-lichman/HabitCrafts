@@ -15,6 +15,12 @@
 // library that omits the only content actually shipped with the app is a library in name
 // only. The card ([JapaneseLibraryCard]) opens the Japanese Review session
 // (`openReviewSession`, plan 2026-11-02, Task 27, D20), not a fixed vocabulary lesson.
+//
+// The Sheets tab lists every Japanese word list and grammar lesson, each with its Studied
+// toggle (`StudiedSheetsList`, plan 2026-11-30, Task 13, D10). A toggle says what it moved,
+// and names the signed-in learner's goal words first: the list's default goal source is the
+// shared one (`SharedGoalSource`, goal_source.dart, Task 26).
+// The search box filters the sheets by title or item count line.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -25,6 +31,8 @@ import '/flutter_flow/quiet_room.dart';
 import '/components/pages/library_detail_page/library_detail_page_widget.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart'
     show openReviewSession;
+import '/components/pages/quiet_room_mastery/studied_toggle.dart'
+    show StudiedSheetsList;
 import '/quiet_room/lesson_catalog.dart';
 import '/quiet_room/report_caught.dart';
 
@@ -39,7 +47,7 @@ class QuietRoomLibraryWidget extends StatefulWidget {
 }
 
 class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
-  int _tab = 0; // 0 lessons, 1 resources
+  int _tab = 0; // 0 lessons, 1 resources, 2 sheets
   String _query = '';
   JpLessonsDoc? _jp;
 
@@ -99,12 +107,19 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
                     _tabChip(t, 'Lessons', 0),
                     const SizedBox(width: 8),
                     _tabChip(t, 'Resources', 1),
+                    const SizedBox(width: 8),
+                    _tabChip(t, 'Sheets', 2),
                   ]),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            Expanded(child: _tab == 0 ? _lessons(t) : _resources(t)),
+            Expanded(
+                child: switch (_tab) {
+              0 => _lessons(t),
+              1 => _resources(t),
+              _ => StudiedSheetsList(query: _query),
+            }),
           ],
         ),
       ),

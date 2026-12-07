@@ -6,16 +6,19 @@
 // two logs drops a duplicate by id alone. Two events are equal when their ids are (operator
 // ruling, Checkpoint 2026-11-19).
 //
-// Six kinds:
+// Seven kinds:
 //   attempt      one answer (attempt.dart); the body is the attempt's JSON without ids
 //   seed         one seeded item (jp_store.dart `SeedEvent`): itemId, dueDay, atUtc
 //   note         a learner note set or cleared: itemId, note (null clears it)
 //   discuss      a Discuss mark set or cleared: itemId, note (when set with one), cleared
 //   speak_score  one say-it score; the body is the score log's own entry
 //   last_lesson  the last grammar lesson opened: lessonId
-// Attempts and seeds are the replayed log. The other four never reach the replay: a note, a
-// Discuss mark and the last lesson resolve to the event with the latest event time, ties broken
-// by the larger event id, so every device lands on the same value (last write wins).
+//   studied      one lesson marked studied or not (plan 2026-11-30, Task 5, D10): lessonKind
+//                (`words` or `grammar`), lesson (its number), on (true or false); studied.dart
+// Attempts and seeds are the replayed log. The other five never reach the replay: a note, a
+// Discuss mark, the last lesson and a studied lesson resolve to the event with the latest event
+// time, ties broken by the larger event id, so every device lands on the same value (last write
+// wins).
 //
 // An unknown kind (plan 2026-11-30, Task 1, D3): a kind a later build writes reads as
 // `JpEventKind.unknown`, never a throw. The event keeps its raw wire name ([JpEvent.wire]) and
@@ -49,7 +52,24 @@ const int kJpEventMapVersion = 1;
 /// The subject every `last_lesson` event shares: there is one last lesson per learner.
 const String kLastLessonSubject = 'last_lesson';
 
-/// The six event kinds and their wire names, plus [unknown]: a kind this build does not know.
+/// The `lessonKind` of a `studied` event for a word lesson.
+const String kStudiedWords = 'words';
+
+/// The `lessonKind` of a `studied` event for a grammar lesson.
+const String kStudiedGrammar = 'grammar';
+
+/// The subject of a `studied` event's [body]: its lesson kind and number (`words:12`), or null
+/// when the body names no lesson kind this build knows or no whole lesson number. Such an event
+/// is kept unchanged and moves nothing.
+String? studiedSubjectOf(Map<String, dynamic> body) {
+  final kind = body['lessonKind'];
+  final lesson = body['lesson'];
+  if (kind != kStudiedWords && kind != kStudiedGrammar) return null;
+  if (lesson is! int) return null;
+  return '$kind:$lesson';
+}
+
+/// The seven event kinds and their wire names, plus [unknown]: a kind this build does not know.
 enum JpEventKind {
   attempt('attempt'),
   seed('seed'),
@@ -57,6 +77,7 @@ enum JpEventKind {
   discuss('discuss'),
   speakScore('speak_score'),
   lastLesson('last_lesson'),
+  studied('studied'),
 
   /// A kind a later build writes. It has no wire name of its own: the event keeps the raw
   /// name it arrived with ([JpEvent.wire]).
@@ -67,7 +88,7 @@ enum JpEventKind {
   /// The name written to the map form and the export. Empty for [unknown].
   final String wire;
 
-  /// The six kinds this build knows, without [unknown].
+  /// The seven kinds this build knows, without [unknown].
   static List<JpEventKind> get known => [
         for (final k in values)
           if (k != unknown) k
@@ -160,11 +181,13 @@ class JpEvent {
   final Map<String, dynamic> body;
 
   /// What a later event of the same kind replaces: the item for a note or a Discuss mark, the
-  /// one [kLastLessonSubject] for the last lesson. Null for a say-it score, which replaces
-  /// nothing, and for an unknown kind, whose body this build does not read. An attempt or a
-  /// seed names its item but replaces nothing either.
+  /// one [kLastLessonSubject] for the last lesson, the lesson for a studied mark
+  /// ([studiedSubjectOf]). Null for a say-it score, which replaces nothing, and for an unknown
+  /// kind, whose body this build does not read. An attempt or a seed names its item but
+  /// replaces nothing either.
   String? get subject => switch (kind) {
         JpEventKind.lastLesson => kLastLessonSubject,
+        JpEventKind.studied => studiedSubjectOf(body),
         JpEventKind.speakScore || JpEventKind.unknown => null,
         _ => switch (body['itemId']) { final String id => id, _ => null },
       };

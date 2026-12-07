@@ -25,9 +25,10 @@
 // browser's read of it are the same bytes (operator ruling, Checkpoint 2026-11-20).
 // Replay, rebuild and import apply the log in one canonical order, event time then event id
 // (`replayLog`), whatever order the rows were appended in. A note, a Discuss
-// mark, a say-it score and the last lesson are side events: each change is a timestamped
-// `JpEvent`, and the note, the mark and the last lesson shown are the latest event by event time
-// (last write wins, PIN-12, PIN-16). A local change always lands after the subject's latest
+// mark, a say-it score, the last lesson and a studied lesson are side events: each change is a
+// timestamped `JpEvent`, and the note, the mark, the last lesson shown and each lesson's studied
+// state are the latest event by event time (last write wins, PIN-12, PIN-16).
+// A local change always lands after the subject's latest
 // event, so a clock behind an earlier event never hides the change just made. Every event starts
 // unpushed; `unpushedEvents`, `markPushed` and `appendRemoteEvents` are the sync seam. A remote
 // event is appended once, by id; the caller rebuilds after appending attempts or seeds. Day
@@ -40,15 +41,17 @@
 //     counts as a real Again and the item is due tomorrow;
 //   * anything else: the scheduler's first or review, then `nextDue` spreads the due day over
 //     the load of every other item.
-// Mastery is `masteryAfter` (mastery_rule.dart), which owns PIN-3, PIN-4 and PIN-14.
+// Mastery is `masteryAfter` (mastery_rule.dart), the Learning and Mastery fold (plan
+// 2026-11-30, Task 3). The cached `mastery` table is rebuilt from the log once when the rule
+// changes ([JpStore.rebuildForMasteryRule], [kMasteryRuleMetaKey]).
 //
-// 🚨 HAZARD FOR THE INTAKE (Task 14), THE TOPIC INDEX (Task 22) AND THE PRACTICE-NOW ENTRY
-// POINTS (Tasks 23, 24); the rule lives in mastery_rule.dart (Task 6): `masteryAfter` leaves
-// an early clear, hinted or self answer alone, the same set `srsAfter` leaves alone (ASK-2), so
-// an early answer short of a wrong never moves an item out of New without a schedule. Still
-// select New intake items by "no SrsState and no seed", never by MasteryStatus.neu, and build
-// the Not yet known and Due today sets from SrsState and seeds, not from MasteryStatus: the
-// schedule, not the badge, decides what is due.
+// 🚨 HAZARD FOR THE INTAKE, THE TOPIC INDEX AND THE PRACTICE-NOW ENTRY POINTS: `masteryAfter`
+// leaves an early clear, hinted or self answer alone, the same set `srsAfter` leaves alone
+// (PIN-14, ASK-2). An early wrong moves a New item to Learning, and `srsAfter` makes it due
+// tomorrow. So an early answer short of a wrong never moves an item out of New without a
+// schedule. Still select New intake items by "no SrsState and no seed", never by
+// MasteryStatus.neu, and build the Not yet known and Due today sets from SrsState and seeds,
+// not from MasteryStatus: the schedule, not the badge, decides what is due.
 //
 // `rebuild` reads the log across several awaits before it writes, `importLog` replaces the
 // whole record, and `mergeImport` does both, so all of them run on the same chain as
@@ -73,6 +76,18 @@ const String kDeviceIdMetaKey = 'sync.deviceId';
 /// clears it).
 const String kSyncCursorMetaKey = 'sync.cursor';
 
+/// The store flag set to `1` while an account switch waits for the new account's first pull:
+/// the phone's switch that empties the record writes it (jp_sync_host_service.dart), and a sync
+/// that completes its pull sets it to `0` (jp_sync.dart). Until then the studied backfill
+/// waits (`backfillStudied`, studied.dart). Any other value reads as no pull pending.
+const String kSyncFirstPullPendingMetaKey = 'sync.firstPullPending';
+
+/// The store flag that holds the time of the last account switch that emptied the record, UTC
+/// ISO 8601 by the store's clock (jp_sync_host_service.dart). The studied backfill ignores the
+/// `studied` events this device wrote at or after it (`backfillStudied`, studied.dart, operator
+/// ruling 2026-12-04). A missing or unreadable value reads as no switch time.
+const String kSyncSwitchedAtMetaKey = 'sync.switchedAt';
+
 /// The event time of a note written before event ids, whose own time was never kept: the Unix
 /// epoch. A fixed time keeps a legacy note the same event on every device, and any later note
 /// change wins over it (PIN-12).
@@ -82,6 +97,12 @@ final DateTime kLegacyNoteAtUtc = DateTime.utc(1970);
 /// web store's sign-out wipe keeps these flags, so a browser's old study keys are never
 /// imported again into the next account (operator ruling, Checkpoint 2026-11-20).
 const String kMigrationMetaPrefix = 'migration.';
+
+/// The store flag that holds the mastery rule the cached `mastery` table was built under
+/// ([kMasteryRuleVersion]). A store without it rebuilds on first open
+/// ([JpStore.rebuildForMasteryRule]). A migration flag, so the sign-out wipe keeps it: a wiped
+/// store holds no state the old rule wrote.
+const String kMasteryRuleMetaKey = '${kMigrationMetaPrefix}masteryRule';
 
 /// How far a local change moves past its subject's latest event when the clock is not after
 /// it. A millisecond, because a DateTime on some web runtimes keeps no finer time (#193).
@@ -373,9 +394,9 @@ class DayRecord {
 /// Everything export writes and import reads: the two event logs, the notes, the Discuss marks
 /// and the side events behind them. The replay reads only the two logs.
 ///
-/// [events] holds every side event: note, Discuss, say-it score and last-lesson changes, and
-/// any event of a kind a later build writes (kept opaque, D3), oldest
-/// first. [notes] and [discuss] are what those events resolve to. A log from before event ids
+/// [events] holds every side event: note, Discuss, say-it score, last-lesson and studied-lesson
+/// changes, and any event of a kind a later build writes (kept opaque, D3), oldest first.
+/// [notes] and [discuss] are what those events resolve to. A log from before event ids
 /// (an old export, or one built by hand) has notes and marks with no event; the store gives
 /// each one an event when it imports the log ([JpStore.prepareLog]).
 class StudyLog {
@@ -844,7 +865,7 @@ abstract class JpStore {
 
   /// Every item due on or before [day]: stateful items by their FSRS due day, and seeded
   /// items with no FSRS state by their seeded due day (D26). Sorted by due day, stateful
-  /// before seeded, then by item id. The plan builder orders them for the session.
+  /// before seeded, then by item id.
   Future<List<DueItem>> dueOnOrBefore(int day);
 
   /// Local day to the number of items due on it, by the same rule as [dueOnOrBefore].
@@ -888,9 +909,8 @@ abstract class JpStore {
 
   // --- side events and sync ----------------------------------------------------
 
-  /// Every side event (note, Discuss, say-it score, last lesson, and an unknown kind kept
-  /// opaque, D3), oldest first by
-  /// [compareEvents].
+  /// Every side event (note, Discuss, say-it score, last lesson, studied lesson, and an unknown
+  /// kind kept opaque, D3), oldest first by [compareEvents].
   Future<List<JpEvent>> sideEvents();
 
   /// The side events of [kind] alone, oldest first by [compareEvents]: empty for an attempt or
@@ -903,8 +923,9 @@ abstract class JpStore {
   Future<void> writeSideEvent(JpEvent event);
 
   /// Appends a side event of [kind] written on this device, at [atUtc] or the [clock]'s time.
-  /// An event that replaces (a note, a mark, the last lesson) lands at least [kLocalTieBump]
-  /// after its subject's latest event, so a change made here always shows here. Returns it.
+  /// An event that replaces (a note, a mark, the last lesson, a studied lesson) lands at least
+  /// [kLocalTieBump] after its subject's latest event, so a change made here always shows here.
+  /// Returns it.
   Future<JpEvent> appendLocalEvent(JpEventKind kind, Map<String, dynamic> body,
       {DateTime? atUtc}) async {
     var at = (atUtc ?? _nowUtc()).toUtc();
@@ -1162,6 +1183,28 @@ abstract class JpStore {
         final result = replayLog(await exportLog(), lookup, scheduler);
         await replaceDerived(result);
         return result;
+      });
+
+  /// Rebuilds the derived states once after the mastery rule changes (plan 2026-11-30,
+  /// Task 3): the cached `mastery` table holds states the old rule wrote, so the first open
+  /// under a new rule replays the log ([rebuild]) and then records [kMasteryRuleVersion] under
+  /// [kMasteryRuleMetaKey]. The flag is written last, so a rebuild cut short runs again on the
+  /// next open. A store with no attempt has nothing to replay and only takes the flag, so
+  /// [lookup] (the catalog, which loads its files) is called only when there is a log to
+  /// replay. Runs on the [recordAnswer] chain. Returns whether it rebuilt.
+  Future<bool> rebuildForMasteryRule(
+          Future<ItemLookup> Function() lookup, Scheduler scheduler) =>
+      _serialized(() async {
+        if (await meta(kMasteryRuleMetaKey) == kMasteryRuleVersion) {
+          return false;
+        }
+        final log = await exportLog();
+        final replay = log.attempts.isNotEmpty;
+        if (replay) {
+          await replaceDerived(replayLog(log, await lookup(), scheduler));
+        }
+        await putMeta(kMasteryRuleMetaKey, kMasteryRuleVersion);
+        return replay;
       });
 
   /// Replaces the record with [log] (an import) and the derived states with its replay, in

@@ -1,6 +1,6 @@
 // The item catalog: every mastery item the record tracks, with a stable id and its probes.
 // Source plan: docs/plans/2026-11-02-jp-mastery-queue.md. The app tracks the idea, not the
-// lesson (D1), and a word's id is its image stem (D19). Built once per app run from the two
+// lesson (D1), and a word's id is its image stem (D19). Built once per loaded course from the two
 // lesson assets, `jp_grammar.json` and the word file `jp_lessons.json`, both read through
 // `LessonCatalog` (lib/quiet_room/). Nothing here is stored: the ids are the join key
 // between the catalog, the attempt log and the scheduler, so they must never change for the
@@ -10,7 +10,7 @@
 // |-------------|----------------------------|----------------------------------------------|
 // | grammar     | `mari.L31.3`               | its practice items, a say card per item, then its examples (Say-it) |
 // | particle    | `mari.particle.14`         | its cloze, a choose card over it, a say card over it, then a cloze per drafted sentence |
-// | word        | image stem, `L30_02`       | card recall, spoken recall, reading typed, a say card |
+// | word        | image stem, `L30_02`       | card recall, spoken recall, reading typed, a say card, a hear card |
 // | conjugation | `conj.<form>.g<group>`     | the verbs of that group that have the form, a say card per verb |
 // | pair        | the catalog id             | both directions, a say card per direction    |
 // | tableRow    | `ref.<table>.<row>`        | the cells of the row, irregular ones flagged, a say card per cell |
@@ -35,10 +35,19 @@
 // rows; 1 for the words of a lesson; 2 for the grammar of a lesson. A grammar point's `prereqs`
 // are the conjugation ideas of the forms it uses, one per verb group.
 //
-// A probe is `scored` when an answer on it can count toward the four clears. A grammar
+// A probe is `scored` when an answer on it can count toward Mastered: a tick in Learning or a
+// surprise check (mastery_rule.dart). A grammar
 // point's examples are the Say-it sentences, which never count (D4), so they are probes for
 // lookup and practice but not scored; `templateCount`, `probeCount`, `hasProductionProbe` and
 // `modes` (type it, see it, say it: PIN-7) cover scored probes only.
+//
+// Every probe names its format, pick, hear, say or write (`ProbeDef.format`, plan 2026-11-30,
+// Task 2, from `AttemptTemplate.format` in attempt.dart), and an item names the formats of its
+// scored probes (`ItemDef.formats`).
+//
+// The hear card (plan 2026-11-30, Task 7) is a word's: the card plays the word's hiragana and
+// shows only English meanings to pick from ([wordHearOptions]). Its `text` is what it plays,
+// never what it shows. A word whose file has too few different meanings gets none.
 
 import '/quiet_room/lesson_catalog.dart';
 import 'attempt.dart';
@@ -51,6 +60,41 @@ const String kSayItTemplate = 'say';
 /// spoken answer scored by Azure that counts, unlike [kSayItTemplate]. Its attempts carry the
 /// session's source, never `Source.sayIt`.
 const String kSayCardTemplate = 'sayCard';
+
+/// The template of a hear card: audio only, then the meaning (plan 2026-11-30, Task 2). Its
+/// format is hear ([AttemptFormat.hear]). A word has one ([kWordHearId], Task 7).
+const String kHearTemplate = 'hear';
+
+/// The id of a word's one hear card (plan 2026-11-30, Task 7).
+const String kWordHearId = 'hear';
+
+/// The meanings a word's hear card offers: 3, the right one once among them.
+const int kHearOptions = 3;
+
+/// Hiragana, katakana (full and half width) and kanji: text a hear card must never show.
+final RegExp kJapaneseText = RegExp('[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ]');
+
+/// The options of the hear card for the word at [index] in [glosses] (every word's meaning,
+/// in word-file order), or null when fewer than [kHearOptions] different meanings exist or
+/// the word's own meaning holds Japanese. The wrong meanings are the next words' in file
+/// order (the same lesson first, so they are words the learner meets together), skipping an
+/// empty one, one with Japanese in it, one equal to the answer and a repeat. The answer's
+/// place moves with [index], so the same data always builds the same card.
+List<String>? wordHearOptions(int index, List<String> glosses) {
+  final answer = glosses[index].trim();
+  if (answer.isEmpty || kJapaneseText.hasMatch(answer)) return null;
+  final seen = {answer.toLowerCase()};
+  final wrong = <String>[];
+  for (var k = 1; k < glosses.length && wrong.length < kHearOptions - 1; k++) {
+    final g = glosses[(index + k) % glosses.length].trim();
+    if (g.isEmpty || kJapaneseText.hasMatch(g)) continue;
+    if (!seen.add(g.toLowerCase())) continue;
+    wrong.add(g);
+  }
+  if (wrong.length < kHearOptions - 1) return null;
+  final at = index % kHearOptions;
+  return [...wrong.take(at), answer, ...wrong.skip(at)];
+}
 
 /// The id of the say card that twins the probe [probeId] (`say.p0`); see `transferKeyOf`.
 String sayCardId(String probeId) => 'say.$probeId';
@@ -223,7 +267,7 @@ class ProbeDef {
   /// (PIN-13).
   final bool selfGraded;
 
-  /// Whether an answer on this probe can count toward the four clears.
+  /// Whether an answer on this probe can count toward Mastered: a tick or a check.
   final bool scored;
 
   /// A table cell whose reading is not the regular one (a sound change or a special reading).
@@ -232,6 +276,10 @@ class ProbeDef {
   /// The options of a choose card the catalog builds itself (a particle's); empty otherwise,
   /// where the host reads them from the lesson data.
   final List<String> options;
+
+  /// The format of [template] (pick, hear, say or write), or null for a template this build
+  /// does not know.
+  AttemptFormat? get format => formatOfTemplate(template);
 }
 
 /// The say card that twins [base]: it shows [base]'s text, never the answer (PIN-12), and
@@ -271,9 +319,9 @@ class ItemDef implements ItemDefLike {
   /// 0 particles, conjugation ideas, pairs and table rows; 1 words; 2 grammar.
   final int prereqLevel;
 
-  /// A level-0 item that every learner gets, whatever lessons they tick: everything at level 0
-  /// except a particle a Mari lesson teaches, which follows that lesson (operator ruling,
-  /// 2026-11-05).
+  /// A level-0 item that every learner gets, whatever lessons they tick, once any lesson is
+  /// ticked (seed.dart): everything at level 0 except a particle a Mari lesson teaches, which
+  /// follows that lesson (operator ruling, 2026-11-05).
   bool get isFoundation =>
       prereqLevel == 0 && !(kind == ItemKind.particle && lesson != null);
 
@@ -303,6 +351,14 @@ class ItemDef implements ItemDefLike {
         for (final p in scoredProbes)
           if (modeOfTemplate(p.template) case final m?) m
       };
+
+  /// The formats of the scored probes (plan 2026-11-30, Task 2): the Learning rule asks only
+  /// for the formats an item has.
+  @override
+  Set<AttemptFormat> get formats => {
+        for (final p in scoredProbes)
+          if (p.format case final f?) f
+      };
 }
 
 /// Every mastery item, in a stable order: grammar, particles, words, conjugation ideas, pairs,
@@ -317,17 +373,37 @@ class ItemCatalog {
   final List<ItemDef> items;
   final Map<String, ItemDef> _byId;
 
-  static Future<ItemCatalog>? _loaded;
+  /// The catalog last built, with the parsed files it was built from.
+  static ({
+    JpGrammarDoc grammar,
+    JpLessonsDoc lessons,
+    ItemCatalog catalog
+  })? _built;
 
-  /// Loaded once per app run.
-  static Future<ItemCatalog> load() => _loaded ??= () async {
-        final grammar = await LessonCatalog.grammar();
-        final lessons = await LessonCatalog.lessons();
-        return ItemCatalog._build(grammar.raw, [
-          for (final l in lessons.lessons)
-            for (final w in l.items) (lesson: l.lesson, word: w),
-        ]);
-      }();
+  /// The catalog of the course [LessonCatalog] holds now, built once per parsed course.
+  ///
+  /// Nothing here outlives [LessonCatalog]'s own cache. A failed course load throws and
+  /// stores nothing, so the next call retries. When the account changes, [LessonCatalog]
+  /// parses the new account's files, and this builds a new catalog from them.
+  static Future<ItemCatalog> load() async {
+    final owner = LessonCatalog.source.owner;
+    final grammar = await LessonCatalog.grammar();
+    final lessons = await LessonCatalog.lessons();
+    // The account changed during the load, so the two files may belong to two accounts.
+    if (LessonCatalog.source.owner != owner) return load();
+    final built = _built;
+    if (built != null &&
+        identical(built.grammar, grammar) &&
+        identical(built.lessons, lessons)) {
+      return built.catalog;
+    }
+    final catalog = ItemCatalog._build(grammar.raw, [
+      for (final l in lessons.lessons)
+        for (final w in l.items) (lesson: l.lesson, word: w),
+    ]);
+    _built = (grammar: grammar, lessons: lessons, catalog: catalog);
+    return catalog;
+  }
 
   ItemDef? byId(String id) => _byId[id];
 
@@ -487,44 +563,62 @@ int? _firstLesson(Object? taughtIn) {
 /// One word of the word file with the number of the lesson that lists it.
 typedef _LessonWord = ({int? lesson, JpWord word});
 
-List<ItemDef> _words(List<_LessonWord> words) => [
-      for (final (:lesson, word: w) in words)
-        ItemDef(
-          id: w.itemId,
-          kind: ItemKind.word,
-          title: w.kana,
-          lesson: lesson,
-          prereqLevel: 1,
-          probes: [
-            // The picture and meaning, then the learner reveals and grades (PIN-13).
-            ProbeDef(
-                id: 'card',
-                template: 'card',
-                text: w.gloss,
-                answer: w.kana,
-                selfGraded: true),
-            ProbeDef(
-                id: 'spoken',
-                template: 'spoken',
-                text: w.gloss,
-                answer: w.kana,
-                production: true),
-            ProbeDef(
-                id: 'typed',
-                template: 'typed',
-                text: w.gloss,
-                answer: w.kana,
-                production: true),
-            // Say the word from its picture and meaning.
-            ProbeDef(
-                id: kWordSayCardId,
-                template: kSayCardTemplate,
-                text: w.gloss,
-                answer: w.kana,
-                production: true),
-          ],
-        ),
-    ];
+List<ItemDef> _words(List<_LessonWord> words) {
+  final glosses = [for (final x in words) x.word.gloss];
+  return [
+    for (var i = 0; i < words.length; i++)
+      _word(words[i], wordHearOptions(i, glosses)),
+  ];
+}
+
+/// One word's item. [hearOptions] null builds no hear card.
+ItemDef _word(_LessonWord lw, List<String>? hearOptions) {
+  final (:lesson, word: w) = lw;
+  return ItemDef(
+    id: w.itemId,
+    kind: ItemKind.word,
+    title: w.kana,
+    lesson: lesson,
+    prereqLevel: 1,
+    probes: [
+      // The picture and meaning, then the learner reveals and grades (PIN-13).
+      ProbeDef(
+          id: 'card',
+          template: 'card',
+          text: w.gloss,
+          answer: w.kana,
+          selfGraded: true),
+      ProbeDef(
+          id: 'spoken',
+          template: 'spoken',
+          text: w.gloss,
+          answer: w.kana,
+          production: true),
+      ProbeDef(
+          id: 'typed',
+          template: 'typed',
+          text: w.gloss,
+          answer: w.kana,
+          production: true),
+      // Say the word from its picture and meaning.
+      ProbeDef(
+          id: kWordSayCardId,
+          template: kSayCardTemplate,
+          text: w.gloss,
+          answer: w.kana,
+          production: true),
+      // Hear the word, then pick its meaning (plan 2026-11-30, Task 7). The text is what
+      // the card plays, never what it shows: a hear card shows no Japanese.
+      if (hearOptions != null && w.kana.isNotEmpty)
+        ProbeDef(
+            id: kWordHearId,
+            template: kHearTemplate,
+            text: w.kana,
+            answer: w.gloss.trim(),
+            options: hearOptions),
+    ],
+  );
+}
 
 List<ItemDef> _conjugationIdeas(
     List<String> forms, List<Map<String, dynamic>> verbs) {

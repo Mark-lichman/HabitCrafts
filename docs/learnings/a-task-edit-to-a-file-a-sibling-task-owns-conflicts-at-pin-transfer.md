@@ -3,7 +3,7 @@ name: a-task-edit-to-a-file-a-sibling-task-owns-conflicts-at-pin-transfer
 description: Task 3 edited a file Task 5 owns, and Task 5's rebase conflicted so the phase held
 metadata:
   type: project
-  keywords: [pin-transfer conflict, rebase conflict, file ownership, jp_store_sqlite.dart, Task 5, Task 3, held:escalation, format commit, plan file map, sibling task]
+  keywords: [pin-transfer conflict, rebase conflict, file ownership, jp_store_sqlite.dart, Task 5, Task 3, held:escalation, format commit, plan file map, sibling task, stale branch base, resumed branch, seed-13, seed-7]
   provenance: agent-unverified
   slug: a-task-edit-to-a-file-a-sibling-task-owns-conflicts-at-pin-transfer
   phase: 2
@@ -37,6 +37,18 @@ Task 16's own audit was clean, with one Nit about an ownerless record claimable 
 Rule addition: a plan's append-only register or index file is a shared file even when each task edits a different row.
 Sequence the tasks that add or rewrite rows in it, or let one task own all its rows.
 A Nit that says "may need a rebase" on such a file is a real warning.
+
+Recurred in learning-mastery phase 1 on a resumed task branch (task seed-13).
+Task seed-7 landed new header-comment words in `lib/components/pages/quiet_room_mastery/seed_confirm_widget.dart` and a new PIN-12 title and header in `test/seed_test.dart`.
+Task seed-13 rewrote the same lines in both files, on a branch cut at `51e2c2e`, before seed-7 landed.
+A plan ruling had said a fresh worker redoes seed-13 on the current integration tip. The worker report says the branch was resumed and no rebase was asked for, so the old base stayed.
+One audit seat rated this a Major "branch base predates sibling edits" finding. The fix round count stayed 0, and the final verdict was approve with only a cosmetic Nit.
+The audit did not repair the base. The pin-transfer rebase then conflicted at commit 1 of 8 on those two files, aborted, and escalated seed-13 as `conflict`. The phase held with `held:escalation`.
+Cause is from the audit rationale and the engine record. I did not read the conflict hunks.
+
+Rule addition: a resumed task branch keeps its old base. Before the audit, merge the integration tip into it, or re-cut it, whenever a sibling has landed on the same files.
+An approve verdict does not mean the branch will rebase.
+Related: [[a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff]].
 
 Related: [[ci-runs-dart-format-check-that-no-worker-gate-runs]], [[adopted-files-row-ordered-before-the-code-it-describes-reads-false-at-an-older-pin]].
 Absence note: root cause not confirmed by reading the conflict; the conflict file name is from the engine record.

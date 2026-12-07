@@ -9,7 +9,8 @@
 // Learning when any has an attempt, New otherwise. An item's state is its own (PIN-1): the
 // index reads `MasteryState`, never a lesson number.
 //
-// Search covers the catalog rows' titles, summaries and search terms, the words' readings and
+// Search covers the catalog rows' titles, the grammar points' plain English headings
+// (`itemHeading`), the rows' summaries and search terms, the words' readings and
 // glosses, the verb form names and the counters. A hit is an item or a topic, ranked exact,
 // then prefix, then contains, over text with case and spaces ignored; a gloss with several
 // meanings ("watch, clock") matches each meaning exactly. On a tie a topic comes first, then
@@ -19,6 +20,7 @@
 // MasteryStatus (the hazard in jp_store.dart): an early hinted answer can make an item
 // Learning with no schedule, and it is still not yet known.
 
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'attempt.dart';
 import 'item_catalog.dart';
 import 'jp_store.dart';
@@ -145,9 +147,11 @@ class _TopicDef {
   final List<String> itemIds;
 }
 
-/// Text that a search matches, with the pieces that count as an exact match.
+/// Text that a search matches, with the pieces that count as an exact match. A [whole]
+/// field has no pieces: only the full text matches.
 class _Field {
-  _Field(String text) : norm = _norm(text) {
+  _Field(String text, {bool whole = false}) : norm = _norm(text) {
+    if (whole) return;
     for (final piece in text.split(RegExp(r'[,;/()（）、]'))) {
       final p = _norm(piece);
       if (p.isNotEmpty) pieces.add(p);
@@ -262,7 +266,10 @@ class TopicIndex {
       switch (s) {
         case MasteryStatus.neu:
           neu++;
+        // A Waiting item is past Learning but not yet Mastered: it counts as not mastered,
+        // under learning, in the topic counts.
         case MasteryStatus.learning:
+        case MasteryStatus.waiting:
           learning++;
         case MasteryStatus.mastered:
           mastered++;
@@ -385,9 +392,11 @@ class TopicIndex {
     ];
   }
 
-  void _addItemField(String itemId, String text) {
+  /// Adds [text] as a search field of [itemId]. With [whole], the text matches only as one
+  /// piece, never by its comma or bracket parts.
+  void _addItemField(String itemId, String text, {bool whole = false}) {
     if (text.trim().isEmpty || catalog.byId(itemId) == null) return;
-    (_itemFields[itemId] ??= []).add(_Field(text));
+    (_itemFields[itemId] ??= []).add(_Field(text, whole: whole));
   }
 
   void _build(Map<String, dynamic> grammar) {
@@ -545,10 +554,16 @@ class TopicIndex {
           ['第$n課 words', '第$n課', 'lesson $n', row['title'] as String? ?? '']);
     }
 
-    // The items' own fields: the title (pattern, reading, expression, pair), the catalog
-    // row's summary and search terms, and a word's gloss.
+    // The items' own fields: the title (pattern, reading, expression, pair), a grammar
+    // point's plain English heading (the name its result row shows), the catalog row's
+    // summary and search terms, and a word's gloss. The heading matches as one text only:
+    // its bracketed kana, "dictionary form (じしょ)", must not be an exact hit that ranks
+    // the point above the word じしょ.
     for (final item in catalog.items) {
       _addItemField(item.id, item.title);
+      if (item.kind == ItemKind.grammar) {
+        _addItemField(item.id, itemHeading(item), whole: true);
+      }
     }
     for (final row in rows) {
       final type = row['type'];

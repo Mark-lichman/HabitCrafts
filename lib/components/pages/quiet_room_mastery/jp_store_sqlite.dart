@@ -15,8 +15,9 @@
 //             and time that built the plan
 //   meta      store-level flags, such as the one-time v2 migration and the device id
 //   discuss   per item: the Discuss mark (PIN-6), its optional note and when it was set
-//   events    the side events (jp_event.dart): note, Discuss, say-it score and last-lesson
-//             changes, each with its event time in microseconds, its subject and a pushed flag
+//   events    the side events (jp_event.dart): note, Discuss, say-it score, last-lesson
+//             and studied-lesson changes, and any kind a later build writes, each with its
+//             event time in microseconds, its subject and a pushed flag
 // Indexes on `srs.dueDay`, `attempts.itemId`, `events (kind, subject)`, and unique ones on
 // `attempts.eventId` and `seeds.eventId`. `attempts`, `seeds` and `events` are the record;
 // `items.note` and `discuss` are the latest side event per item; `srs`, `mastery` and
@@ -34,13 +35,17 @@
 // Reads take every column, so a file a test opens below the current version reads with no
 // event ids. Writes need version 3.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common/sqlite_api.dart';
 
+import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
+import 'fsrs.dart';
+import 'item_catalog.dart' show ItemCatalog;
 import 'jp_event.dart';
 import 'jp_store.dart';
 import 'jp_store_web.dart';
@@ -257,13 +262,111 @@ Future<JpStore>? _sharedStore;
 /// holds one web store. A failed open is not kept, so the next call tries again. Each
 /// caller reports its own failed open.
 ///
+/// On first open under a new mastery rule (plan 2026-11-30, Task 3), the store rebuilds its
+/// cached states from the log ([upgradeMasteryRule]) before any screen reads them. A failed
+/// rebuild is reported and the store still opens.
+///
+/// The rebuild needs the course, which can be missing at the first open (signed out, or
+/// offline before the first load). Then it retries in the same app run, not only at the next
+/// launch (Task 31, #303). It tries again on each later call here, which a screen makes
+/// as it opens and loads the course, and after each wait of [retryAfter]. The retry stops once
+/// the rebuild finishes, or fails for a reason other than the course, or the shared store is
+/// replaced.
+///
 /// [open] is a seam for the retry test; the app passes nothing and opens the platform's store.
+/// [retryAfter] is a test seam for the wait before retry n (0, 1, ...).
 Future<JpStore> sharedJpStore(
-        {Future<JpStore> Function() open = openJpStore}) =>
-    _sharedStore ??= open().catchError((Object e) {
-      _sharedStore = null;
-      throw e;
-    });
+    {Future<JpStore> Function() open = openJpStore,
+    Duration Function(int retry) retryAfter = masteryRuleRetryWait}) {
+  _wakeMasteryRetry();
+  return _sharedStore ??= open().then((store) async {
+    if (await upgradeMasteryRule(store) == MasteryRuleUpgrade.noCourse) {
+      unawaited(_retryMasteryRule(store, retryAfter));
+    }
+    return store;
+  }).catchError((Object e) {
+    _sharedStore = null;
+    throw e;
+  });
+}
+
+/// The wait before mastery rule retry [retry]: 15 seconds, doubling up to 5 minutes.
+Duration masteryRuleRetryWait(int retry) =>
+    Duration(seconds: retry >= 5 ? 300 : 15 << retry);
+
+/// The running mastery rule retry, if any: replacing the shared store clears it, which stops
+/// the retry at its next wake.
+Object? _masteryRetry;
+
+/// Wakes the running mastery rule retry before its wait ends.
+Completer<void>? _masteryRetryWake;
+
+void _wakeMasteryRetry() {
+  final wake = _masteryRetryWake;
+  if (wake != null && !wake.isCompleted) wake.complete();
+}
+
+/// Runs [upgradeMasteryRule] on [store] again after each wait of [retryAfter], or sooner when
+/// [sharedJpStore] is called, until it no longer fails for want of the course.
+Future<void> _retryMasteryRule(
+    JpStore store, Duration Function(int retry) retryAfter) async {
+  final token = _masteryRetry = Object();
+  for (var n = 0;; n++) {
+    // A stale loop (its store replaced while it ran the rebuild) must not take the wake
+    // completer of the loop that replaced it, or that loop never wakes.
+    if (_masteryRetry != token) return;
+    final wake = _masteryRetryWake = Completer<void>();
+    final timer = Timer(retryAfter(n), _wakeMasteryRetry);
+    await wake.future;
+    timer.cancel();
+    if (_masteryRetry != token) return;
+    if (await upgradeMasteryRule(store, reportNoCourse: false) !=
+        MasteryRuleUpgrade.noCourse) {
+      if (_masteryRetry == token) _masteryRetry = null;
+      return;
+    }
+  }
+}
+
+/// How [upgradeMasteryRule] ended.
+enum MasteryRuleUpgrade {
+  /// The store holds states under the current rule.
+  done,
+
+  /// The course could not load, so the log was not replayed.
+  noCourse,
+
+  /// The rebuild failed for another reason.
+  failed,
+}
+
+/// Rebuilds [store]'s cached states once under the current mastery rule
+/// ([JpStore.rebuildForMasteryRule]), with the item catalog and the app's scheduler. Never
+/// throws: a failure is reported ([reportCaught]) and leaves the flag unset, so a later call
+/// tries again ([sharedJpStore] retries in the same run when the course was missing). A
+/// course that could not load is reported only when [reportNoCourse] is true, so a retry
+/// does not report it each time. [lookup] is a test seam; the app loads the catalog.
+Future<MasteryRuleUpgrade> upgradeMasteryRule(JpStore store,
+    {Future<ItemLookup> Function()? lookup, bool reportNoCourse = true}) async {
+  final load = lookup ?? () async => (await ItemCatalog.load()).byId;
+  var noCourse = false;
+  try {
+    await store.rebuildForMasteryRule(() async {
+      try {
+        return await load();
+      } catch (_) {
+        noCourse = true;
+        rethrow;
+      }
+    }, const FsrsScheduler());
+    return MasteryRuleUpgrade.done;
+  } catch (e, st) {
+    if (!noCourse || reportNoCourse) {
+      reportCaught(e, st, reason: 'jp store: mastery rule rebuild failed');
+    }
+    return noCourse ? MasteryRuleUpgrade.noCourse : MasteryRuleUpgrade.failed;
+  }
+}
 
 /// Runs the steps in [upgrades] that take a file at [from] to [to], in order. Throws a
 /// [StateError], inside the open's transaction, when a step is missing.
@@ -280,10 +383,13 @@ Future<void> _upgrade(Database db, int from, int to,
 
 /// Replaces the store [sharedJpStore] hands out, for widget tests that cannot open SQLite.
 /// Null forgets it. It replaces the cached store; the [open] parameter of sharedJpStore only
-/// swaps how a missing store is opened.
+/// swaps how a missing store is opened. It stops a mastery rule retry for the old store.
 @visibleForTesting
-void debugSetSharedJpStore(JpStore? store) =>
-    _sharedStore = store == null ? null : Future.value(store);
+void debugSetSharedJpStore(JpStore? store) {
+  _sharedStore = store == null ? null : Future.value(store);
+  _masteryRetry = null;
+  _wakeMasteryRetry();
+}
 
 class JpStoreSqlite extends JpStore {
   JpStoreSqlite._(this._db, {super.clock});
@@ -795,6 +901,7 @@ class JpStoreSqlite extends JpStore {
             case JpEventKind.discuss:
             case JpEventKind.speakScore:
             case JpEventKind.lastLesson:
+            case JpEventKind.studied:
             // A later build's kind: kept as an opaque side event, unchanged (D3).
             case JpEventKind.unknown:
               await _insertEvent(txn, e, pushed: true);

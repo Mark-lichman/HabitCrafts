@@ -19,15 +19,25 @@
 // | unscored | nothing heard, an error, a cancel, before any reveal           | none        |
 // | self     | the learner overrides a machine check (Got it on unverified)   | Hard        |
 //
-// 🚨 A HINTED ANSWER EARNS ZERO MASTERY CREDIT (PIN-3). Only `clear` counts toward the four
-// clears; see [earnsMasteryCredit] and mastery_rule.dart.
+// 🚨 A HINTED ANSWER EARNS ZERO MASTERY CREDIT (PIN-3). Only `clear` earns Learning or Mastery
+// credit; see [earnsMasteryCredit], the per-format credit below and mastery_rule.dart.
 //
 // Unknown values (plan 2026-11-30, Task 1, D3): a grade, source or template a later build
 // writes reads as an `unknown` member ([Grade.unknown], [Source.unknown],
 // [AttemptTemplate.unknown]) and never throws. The raw string is kept ([Attempt.rawGrade],
 // [Attempt.rawSource], [Attempt.template]) and written back unchanged. Such an attempt
 // ([Attempt.hasUnknownValue]) moves neither the schedule nor the mastery state. A body field
-// this build does not know is kept too ([Attempt.extra]) and written back unchanged.
+// this build does not know is kept too ([Attempt.extra]) and written back unchanged, except
+// that the export drops a field named `type` (see the [Attempt.extra] doc).
+//
+// Formats and per-format credit (plan 2026-11-30, Task 2): every template names one of the 4
+// formats ([AttemptFormat]: pick, hear, say, write). Under the Learning rule an answer earns
+// a credit, nothing, or a miss ([creditOf]). A right answer without help earns one credit in
+// its format, at most once per format per local day ([formatCredits]). A hint, "Look at
+// lesson N" ([Attempt.lookedAtLesson]) and a reveal earn nothing and are never a miss, even
+// when the grade above logs the reveal as wrong. "Show English" ([Attempt.englishShown]) is
+// free in write and say and voids the credit in pick and hear. A pick needs 1 credit, the
+// other formats 3 ([kFormatCreditsNeeded]).
 
 import 'dart:convert';
 
@@ -69,10 +79,27 @@ enum Source {
       .firstWhere((s) => s != unknown && s.name == name, orElse: () => unknown);
 }
 
+/// The 4 formats of the Learning rule (plan 2026-11-30, Task 2): what the learner does.
+///
+/// * [pick]: picks the answer from choices, or recalls it and grades it on a self-graded card;
+/// * [hear]: hears audio only, then gives the meaning;
+/// * [say]: says the answer aloud;
+/// * [write]: types the answer, or recalls a form on a self-graded conjugation card.
+enum AttemptFormat { pick, hear, say, write }
+
+/// The right answers each format needs, each on its own local day: 1 for pick, 3 for the rest.
+const Map<AttemptFormat, int> kFormatCreditsNeeded = {
+  AttemptFormat.pick: 1,
+  AttemptFormat.hear: 3,
+  AttemptFormat.say: 3,
+  AttemptFormat.write: 3,
+};
+
 /// Every question template this build writes, by its wire name, plus [unknown]: a template a
 /// later build writes. The attempt keeps the template as its raw string ([Attempt.template]);
-/// this enum only says whether this build knows it. Grammar practice templates come from the
-/// lesson data (`fill`, `choose`); the rest are item_catalog.dart's constants.
+/// this enum only says whether this build knows it, and its [format]. Grammar practice
+/// templates come from the lesson data (`fill`, `choose`); the rest are item_catalog.dart's
+/// constants.
 enum AttemptTemplate {
   fill,
   cloze,
@@ -86,16 +113,106 @@ enum AttemptTemplate {
   spoken,
   sayCard,
   say,
+  hear,
   unknown;
 
   /// The template named [name], or [unknown] for a name this build does not write.
   static AttemptTemplate fromWire(String name) => values
       .firstWhere((t) => t != unknown && t.name == name, orElse: () => unknown);
+
+  /// The format of this template, or null for [unknown]. The switch is exhaustive, so a new
+  /// template must name its format here. The Say-it template (`say`) is a say format but
+  /// never earns a credit (D4, [creditOf]).
+  AttemptFormat? get format => switch (this) {
+        fill || cloze || typed || conjugate => AttemptFormat.write,
+        choose ||
+        card ||
+        transitive ||
+        intransitive ||
+        cell =>
+          AttemptFormat.pick,
+        spoken || sayCard || say => AttemptFormat.say,
+        hear => AttemptFormat.hear,
+        unknown => null,
+      };
 }
 
 /// Whether this build knows [template] ([AttemptTemplate]).
 bool isKnownTemplate(String template) =>
     AttemptTemplate.fromWire(template) != AttemptTemplate.unknown;
+
+/// The format of [template], or null for a template this build does not know.
+AttemptFormat? formatOfTemplate(String template) =>
+    AttemptTemplate.fromWire(template).format;
+
+/// Whether "Show English" counts as help in [format]: free in write and say, help in pick
+/// and hear, where the English gives the answer away.
+bool englishIsHelpIn(AttemptFormat format) =>
+    format == AttemptFormat.pick || format == AttemptFormat.hear;
+
+/// What one answer counts for under the Learning rule ([creditOf]).
+enum AnswerCredit {
+  /// A right answer without help: one credit in its format, once per local day.
+  earned,
+
+  /// Nothing: help was used, the answer was unscored, or the value is unknown. Never a miss.
+  none,
+
+  /// A wrong answer without help.
+  miss,
+}
+
+/// What [a] counts for under the Learning rule (plan 2026-11-30, Task 2).
+///
+/// An unknown grade, source or template, the Say-it track (D4) and a template with no format
+/// count for nothing. Help counts for nothing whatever the grade, so it is never a miss: a
+/// hint, a look at the lesson, a reveal on a machine-checked card (a self-graded card reveals
+/// by design), and "Show English" in pick and hear. Otherwise a clear earns a credit, a wrong
+/// is a miss, and every other grade (hinted, self, unscored) counts for nothing.
+AnswerCredit creditOf(Attempt a) {
+  final format = a.format;
+  if (format == null || a.hasUnknownValue) return AnswerCredit.none;
+  if (a.source == Source.sayIt || a.template == AttemptTemplate.say.name) {
+    return AnswerCredit.none;
+  }
+  if (a.usedHelp) return AnswerCredit.none;
+  return switch (a.grade) {
+    Grade.clear => AnswerCredit.earned,
+    Grade.wrong => AnswerCredit.miss,
+    Grade.hinted ||
+    Grade.self ||
+    Grade.unscored ||
+    Grade.unknown =>
+      AnswerCredit.none,
+  };
+}
+
+/// The local days on which item [itemId] earned a credit, per format, from [log]. A format
+/// earns at most one credit a day, so a day is counted once however many right answers it
+/// holds. Attempts of other items are skipped.
+Map<AttemptFormat, Set<int>> formatCreditDays(
+    String itemId, Iterable<Attempt> log) {
+  final days = <AttemptFormat, Set<int>>{};
+  for (final a in log) {
+    if (a.itemId != itemId || creditOf(a) != AnswerCredit.earned) continue;
+    (days[a.format!] ??= <int>{}).add(a.localDay);
+  }
+  return days;
+}
+
+/// The credits item [itemId] holds per format in [log]: one per format per local day.
+Map<AttemptFormat, int> formatCredits(String itemId, Iterable<Attempt> log) => {
+      for (final e in formatCreditDays(itemId, log).entries)
+        e.key: e.value.length
+    };
+
+/// The formats item [itemId] earned a credit in on [localDay]: extra practice skips them.
+Set<AttemptFormat> formatsEarnedOn(
+        String itemId, Iterable<Attempt> log, int localDay) =>
+    {
+      for (final e in formatCreditDays(itemId, log).entries)
+        if (e.value.contains(localDay)) e.key
+    };
 
 /// What the check (or the learner, on a self-graded probe) said about the answer itself.
 ///
@@ -125,7 +242,7 @@ int? fsrsRatingFor(Grade grade) {
   }
 }
 
-/// Whether a grade can count toward the four clears. Hinted, self and unknown never do (PIN-3).
+/// Whether a grade can earn Learning or Mastery credit. Hinted, self and unknown never do (PIN-3).
 bool earnsMasteryCredit(Grade grade) => grade == Grade.clear;
 
 /// Grades one answer (D17, D22, PIN-3, PIN-13).
@@ -193,6 +310,8 @@ class Attempt {
     this.durationMs = 0,
     required this.sessionId,
     this.spokenClose = false,
+    this.lookedAtLesson = false,
+    this.englishShown = false,
     this.eventId,
     this.deviceId,
     String? rawGrade,
@@ -248,6 +367,15 @@ class Attempt {
   /// the log only when true, so a record from before the mark exports byte for byte as it was.
   final bool spokenClose;
 
+  /// Whether the learner opened the item's lesson ("Look at lesson N") before answering. It
+  /// is help: the answer earns nothing and is never a miss ([creditOf]). Written to the log
+  /// only when true, so an older record writes back byte for byte as it was.
+  final bool lookedAtLesson;
+
+  /// Whether the learner tapped "Show English" before answering. Free in write and say, help
+  /// in pick and hear ([englishIsHelpIn]). Written to the log only when true.
+  final bool englishShown;
+
   /// The global event id (jp_event.dart), the same on every device. The store assigns it on
   /// append when it is null; a store migrated from before event ids assigned one to every row.
   final String? eventId;
@@ -266,6 +394,9 @@ class Attempt {
   /// The body fields this build does not know, as read: a later build may add fields to an
   /// attempt. They are kept and written back unchanged on the local store, sync and export
   /// (D3, #261), before the event fields. They never change a grade, a schedule or mastery.
+  /// The exception is a field named `type`: the store and sync keep it, but the export does
+  /// not write it, because the export line type wins and import strips it
+  /// (study_export.dart, `encodeStudyExport` and `decodeStudyExport`).
   final Map<String, dynamic> extra;
 
   /// Every field [toJson] writes. [fromJson] keeps any other field in [extra].
@@ -292,12 +423,28 @@ class Attempt {
     'durationMs',
     'sessionId',
     'spokenClose',
+    'lookedAtLesson',
+    'englishShown',
     'eventId',
     'deviceId',
   };
 
   /// What this build knows of [template]: [AttemptTemplate.unknown] for a later build's.
   AttemptTemplate get templateKind => AttemptTemplate.fromWire(template);
+
+  /// The format of [template], or null for a template this build does not know.
+  AttemptFormat? get format => templateKind.format;
+
+  /// Whether the learner used help on this answer: a hint, a look at the lesson, a reveal on
+  /// a machine-checked card, or "Show English" in pick or hear. Help earns nothing and is
+  /// never a miss ([creditOf]).
+  bool get usedHelp {
+    final f = format;
+    return hintLevel > 0 ||
+        lookedAtLesson ||
+        (revealed && !selfGraded) ||
+        (englishShown && f != null && englishIsHelpIn(f));
+  }
 
   /// Whether the grade, the source or the template is one this build does not know. Such an
   /// attempt moves neither the schedule nor the mastery state (D3).
@@ -339,6 +486,8 @@ class Attempt {
         'durationMs': durationMs,
         'sessionId': sessionId,
         if (spokenClose) 'spokenClose': true,
+        if (lookedAtLesson) 'lookedAtLesson': true,
+        if (englishShown) 'englishShown': true,
         ...extra,
         if (eventId != null) 'eventId': eventId,
         if (deviceId != null) 'deviceId': deviceId,
@@ -378,6 +527,8 @@ class Attempt {
         // Read only on a hinted row, so a hand-edited import cannot trip the assert.
         spokenClose:
             j['spokenClose'] == true && j['grade'] == Grade.hinted.name,
+        lookedAtLesson: j['lookedAtLesson'] == true,
+        englishShown: j['englishShown'] == true,
         eventId: j['eventId'] as String?,
         deviceId: j['deviceId'] as String?,
       );
@@ -407,6 +558,8 @@ class Attempt {
         durationMs,
         sessionId,
         spokenClose,
+        lookedAtLesson,
+        englishShown,
         rawGrade,
         rawSource,
         // Compared by content: a map compares by identity. Always present, so both

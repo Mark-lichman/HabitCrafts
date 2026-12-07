@@ -4,19 +4,21 @@ Covers the red-team's cases (PIN-5, PIN-9, PIN-11): one bracket per kanji word w
 okurigana outside, `買い物{かいもの}` rejected, a `_ruby` twin beside every Japanese
 draft field, why_wrong keyed by the hiragana option, and twins carried into the app
 file.
+
+The drafts and bundles come from the course input folder (common.INPUT_DIR), the made-up
+set in tests/fixtures/inputs/ unless JP_COURSE_INPUT_DIR names Mark's folder. The tests
+marked `real_course` check his course's own text (plan 2026-11-30, Task 28).
 """
 
 from __future__ import annotations
 
 import copy
 import json
-import os
 import shutil
 import sys
 from pathlib import Path
 
 JP = Path(__file__).resolve().parents[1]
-os.environ["JP_OUT_DIR"] = str(JP / "fixtures")
 sys.path.insert(0, str(JP))
 sys.path.insert(0, str(JP.parent))
 
@@ -26,9 +28,10 @@ import publish  # noqa: E402
 import ruby  # noqa: E402
 import s03_pairs_textbook  # noqa: E402
 import stages  # noqa: E402
-from ruby import kana_of, plain_of, ruby_errors  # noqa: E402
+from common import BUNDLE_DIR, INPUT_DIR  # noqa: E402
+from ruby import HAS_KANJI, kana_of, plain_of, ruby_errors  # noqa: E402
 
-FIX = JP / "fixtures"
+DRAFTS = INPUT_DIR / "drafts"
 
 
 # ───────────── reading-of and the bracket rule ─────────────
@@ -120,9 +123,10 @@ def test_s03_imports_the_helpers_from_ruby():
     assert not hasattr(s03_pairs_textbook, "RUBY")
 
 
+@pytest.mark.real_course
 def test_s03_transcription_reads_the_same_as_its_bundle():
-    # The move must not change any textbook reading already extracted and committed.
-    items = json.loads((FIX / "s03_pairs_textbook" / "lesson_bundle.json")
+    # The move must not change any textbook reading already extracted and reviewed.
+    items = json.loads((BUNDLE_DIR / "s03_pairs_textbook" / "lesson_bundle.json")
                        .read_text(encoding="utf-8"))["items"]
     by_id = {i["id"]: i for i in items}
     for n, (tr, intr) in enumerate(s03_pairs_textbook.TRANSCRIPTION["pairs"], start=1):
@@ -147,14 +151,21 @@ def test_publish_claims_kanji_validating_for_its_twin_checks():
 @pytest.fixture(scope="module")
 def mari():
     # Mari's points as publish.run() sees them: with the reviewed corrections applied.
-    review = json.loads((JP / "corrections.json").read_text(encoding="utf-8"))
+    review = json.loads(publish.CORRECTIONS.read_text(encoding="utf-8"))
     bundles = {s: publish.load(s) for s in review["approved_sources"]}
     publish.apply_corrections(bundles, review)
     return {p["id"]: p for p in bundles["s04_mari_checklist"]["items"]}
 
 
-def _draft(n: int = 26) -> dict:
-    return json.loads((JP / "drafts" / f"L{n}.json").read_text(encoding="utf-8"))
+def _draft_files() -> list[Path]:
+    return sorted(DRAFTS.glob("L*.json"), key=lambda f: int(f.stem[1:]))
+
+
+def _draft(n: int | None = None) -> dict:
+    """Lesson [n]'s draft, or the first lesson's. Its first practice item is a fill with no
+    accepted spelling and its third a choose with three options, as the tests below use."""
+    f = DRAFTS / f"L{n}.json" if n is not None else _draft_files()[0]
+    return json.loads(f.read_text(encoding="utf-8"))
 
 
 def drop_twins(d: dict) -> dict:
@@ -191,7 +202,9 @@ def test_drafts_without_twins_pass_while_twins_are_optional(mari, monkeypatch):
 def test_every_committed_draft_passes_under_the_shipped_flag(mari):
     # Holds before Task 5 (twins optional, none present) and after it (twins required,
     # all present). It fails if REQUIRE_RUBY flips before every draft carries valid twins.
-    for f in sorted((JP / "drafts").glob("L*.json")):
+    files = _draft_files()
+    assert files, "the input folder holds drafts"
+    for f in files:
         d = json.loads(f.read_text(encoding="utf-8"))
         assert publish.check_draft(d, mari) == [], f.name
 
@@ -212,15 +225,34 @@ def test_missing_twins_fail_when_required(mari, monkeypatch):
     assert publish.check_draft(add_twins(_draft()), mari) == []
 
 
+def _kanji_example(d: dict) -> tuple[int, int, str]:
+    """The point and example index of the first example whose twin holds a kanji, and
+    that twin."""
+    return next((i, j, e["jp_ruby"]) for i, p in enumerate(d["points"])
+                for j, e in enumerate(p["examples"]) if HAS_KANJI.search(e.get("jp_ruby", "")))
+
+
 def test_kanji_twins_pass(mari, monkeypatch):
     monkeypatch.setattr(publish, "REQUIRE_RUBY", True)
+    i, j, twin = _kanji_example(_draft())
     d = add_twins(_draft())
+    ex = d["points"][i]["examples"][j]
+    assert ex["jp_ruby"] == ex["jp"] != twin
+    ex["jp_ruby"] = twin
+    assert publish.check_draft(d, mari) == []
+
+
+@pytest.mark.real_course
+def test_the_course_88_example_takes_its_kanji_twin(mari, monkeypatch):
+    monkeypatch.setattr(publish, "REQUIRE_RUBY", True)
+    d = add_twins(_draft(26))
     ex = d["points"][0]["examples"][0]
     assert ex["jp"] == "あたまが いたいんです。"
     ex["jp_ruby"] = "頭{あたま}が 痛{いた}いんです。"
     assert publish.check_draft(d, mari) == []
 
 
+@pytest.mark.real_course
 def test_the_sign_example_is_hiragana_and_no_example_is_exempt(mari, monkeypatch):
     # Plan A7: mari.L33.3's first example quoted the sign 「立入禁止」 in kanji, behind a
     # hard-coded exemption. A reviewed correction now writes the sign in hiragana, the
@@ -294,11 +326,15 @@ def test_malformed_twin_shapes_name_the_shape(mari, monkeypatch, where, field, v
 
 def test_why_wrong_stays_keyed_by_the_hiragana_option(mari, monkeypatch):
     monkeypatch.setattr(publish, "REQUIRE_RUBY", True)
-    d = add_twins(_draft())
-    q = d["points"][0]["practice"][2]
-    q["options_ruby"] = ["静{しず}かだ", "静{しず}か", "静{しず}かな"]
+    d = _draft()
+    # A choose item whose twin writes an option in kanji, so its twin and hiragana differ.
+    q = next(q for p in d["points"] for q in p["practice"]
+             if q.get("kind") == "choose" and q["options_ruby"] != q["options"])
     assert publish.check_draft(d, mari) == []
-    q["why_wrong"] = {"静{しず}かだ": "x", "しずか": "y"}
+    ruby_option = next(r for r, o in zip(q["options_ruby"], q["options"])
+                       if r != o and o != q["answer"])
+    plain_option = next(o for o in q["options"] if o != q["answer"])
+    q["why_wrong"] = {ruby_option: "x", plain_option: "y"}
     errs = publish.check_draft(d, mari)
     assert any("why_wrong" in e for e in errs), errs
 
@@ -307,17 +343,20 @@ def test_why_wrong_stays_keyed_by_the_hiragana_option(mari, monkeypatch):
 
 def test_publish_carries_twins_into_the_app_file(tmp_path, monkeypatch):
     drafts = tmp_path / "drafts"
-    shutil.copytree(JP / "drafts", drafts)
+    shutil.copytree(DRAFTS, drafts)
+    i, j, twin = _kanji_example(_draft())
     d = add_twins(_draft())
-    d["points"][0]["examples"][0]["jp_ruby"] = "頭{あたま}が 痛{いた}いんです。"
-    (drafts / "L26.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    d["points"][i]["examples"][j]["jp_ruby"] = twin
+    (drafts / _draft_files()[0].name).write_text(json.dumps(d, ensure_ascii=False),
+                                                 encoding="utf-8")
     monkeypatch.setattr(publish, "DRAFTS", drafts)
     out = tmp_path / "jp_grammar.json"
     doc, skipped = publish.run(out)
     assert skipped == []
     app = json.loads(out.read_text(encoding="utf-8"))
-    p = next(p for g in app["grammar"] for p in g["points"] if p["id"] == "mari.L26.1")
-    assert p["examples"][0]["jp_ruby"] == "頭{あたま}が 痛{いた}いんです。"
-    q = p["practice"][2]
+    pid = d["points"][i]["id"]
+    p = next(p for g in app["grammar"] for p in g["points"] if p["id"] == pid)
+    assert p["examples"][j]["jp_ruby"] == twin
+    q = next(q for q in p["practice"] if q.get("kind") == "choose")
     assert q["options_ruby"] == q["options"] and q["answer_ruby"] == q["answer"]
     assert q["prompt_ruby"] == q["prompt"] and q["accepted_ruby"] == q["accepted"]

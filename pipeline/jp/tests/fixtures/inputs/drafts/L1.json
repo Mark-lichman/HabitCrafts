@@ -1,0 +1,37 @@
+{
+ "lesson": 1,
+ "title": "Made-up reasons and requests",
+ "note": "A made-up draft written for the pipeline tests. It is not course material (plan 2026-11-30, D4).",
+ "points": [
+  {
+   "id": "made.L1.1",
+   "explain": "んです after a plain form gives a reason.",
+   "form": "ふつうForm + んです",
+   "examples": [
+    {"jp": "かぜで みっかも やすんだんです。", "jp_ruby": "かぜで 三日{みっか}も 休{やす}んだんです。", "en": "I had a cold and was off for three whole days, you see."},
+    {"jp": "あさ ごはんを たべなかったんです。", "jp_ruby": "朝{あさ} ごはんを 食{た}べなかったんです。", "en": "I did not eat breakfast, you see."}
+   ],
+   "practice": [
+    {"kind": "fill", "prompt": "きょうは バイトが やすみ＿＿。", "prompt_ruby": "今日{きょう}は バイトが 休{やす}み＿＿。", "en": "I have no shift today, you see.", "answer": "なんです", "answer_ruby": "なんです", "accepted": [], "accepted_ruby": [], "hint": "A noun takes な before んです."},
+    {"kind": "fill", "prompt": "にほんごが よく ＿＿んです。", "prompt_ruby": "日本語{にほんご}が よく ＿＿んです。", "en": "I understand Japanese well, you see.", "answer": "わかる", "answer_ruby": "分{わ}かる", "accepted": [], "accepted_ruby": []},
+    {"kind": "choose", "prompt": "この みせは ＿＿んです。", "prompt_ruby": "この 店{みせ}は ＿＿んです。", "en": "This shop is famous, you see.", "answer": "ゆうめいな", "answer_ruby": "有名{ゆうめい}な", "accepted": [], "accepted_ruby": [], "options": ["ゆうめいだ", "ゆうめい", "ゆうめいな"], "options_ruby": ["有名{ゆうめい}だ", "有名{ゆうめい}", "有名{ゆうめい}な"], "why_wrong": {"ゆうめいだ": "だ becomes な before んです.", "ゆうめい": "A な-adjective needs な before んです."}},
+    {"kind": "choose", "prompt": "きのう えいがを ＿＿んです。", "prompt_ruby": "きのう 映画{えいが}を ＿＿んです。", "en": "I saw a film yesterday, you see.", "answer": "みた", "answer_ruby": "見{み}た", "accepted": [], "accepted_ruby": [], "options": ["みました", "みた", "みて"], "options_ruby": ["見{み}ました", "見{み}た", "見{み}て"]}
+   ]
+  },
+  {
+   "id": "made.L1.2",
+   "explain": "てForm + ください asks someone to do something.",
+   "form": "てForm + ください",
+   "examples": [
+    {"jp": "まどを あけて ください。", "jp_ruby": "まどを 開{あ}けて ください。", "en": "Please open the window."},
+    {"jp": "みずを のんで ください。", "jp_ruby": "水{みず}を 飲{の}んで ください。", "en": "Please drink some water."}
+   ],
+   "practice": [
+    {"kind": "fill", "prompt": "ここに なまえを ＿＿ ください。", "prompt_ruby": "ここに 名前{なまえ}を ＿＿ ください。", "en": "Please write your name here.", "answer": "かいて", "answer_ruby": "書{か}いて", "accepted": [], "accepted_ruby": []},
+    {"kind": "fill", "prompt": "ちょっと ＿＿ ください。", "prompt_ruby": "ちょっと ＿＿ ください。", "en": "Please wait a moment.", "answer": "まって", "answer_ruby": "待{ま}って", "accepted": [], "accepted_ruby": []},
+    {"kind": "choose", "prompt": "ゆっくり ＿＿ ください。", "prompt_ruby": "ゆっくり ＿＿ ください。", "en": "Please speak slowly.", "answer": "はなして", "answer_ruby": "話{はな}して", "accepted": [], "accepted_ruby": [], "options": ["はなして", "はなす", "はなした"], "options_ruby": ["話{はな}して", "話{はな}す", "話{はな}した"]},
+    {"kind": "choose", "prompt": "でんきを ＿＿ ください。", "prompt_ruby": "電気{でんき}を ＿＿ ください。", "en": "Please turn on the light.", "answer": "つけて", "answer_ruby": "つけて", "accepted": [], "accepted_ruby": [], "options": ["つけて", "つける", "つけた"], "options_ruby": ["つけて", "つける", "つけた"]}
+   ]
+  }
+ ]
+}

@@ -7,11 +7,12 @@
 //   * every particle a ticked grammar lesson teaches (its first `taught_in` lesson);
 //   * every foundation item (`ItemDef.isFoundation`): conjugation ideas, verb pairs, table rows
 //     and the particles no Mari lesson names, but only when at least one lesson is ticked.
-// An unticked lesson seeds nothing. With no lesson ticked the seed writes nothing at all, so the
-// learner starts from the first lesson: the daily intake brings the first lesson's words and a
-// few foundation items each day, exactly as for a learner new to the course. Seeding the
-// foundations there would put te-form, ta-form and the rest due on day one.: its items stay New and arrive through the daily intake in
-// lesson order (`newIntakeOrder` in plan_builder.dart takes every item with no state and no seed).
+// An unticked lesson seeds nothing. With no lesson ticked the seed writes nothing at all, and
+// seeding the foundations there would put te-form, ta-form and the rest due on day one. The
+// daily lesson (plan_builder.dart, plan 2026-11-30 Task 6) draws New only from studied lessons
+// and the learner's goals, so with no lesson ticked and no goal it holds no New item until a
+// lesson is ticked on the sheets or a goal is set. Practice and Keep still take items in
+// Learning and due checks.
 //
 // 🚨 A SEED IS NOT AN ANSWER (PIN-7, D26). Each seeded item gets one `seed` event in the log: an
 // item id and a due day. It writes no attempt, no FSRS state and no clear, so no seeded item is
@@ -27,6 +28,14 @@
 // a point it marks due today keeps that earlier day, because the store keeps each item's
 // earliest seeded due day. The seed itself runs once per store: a flag in the store's meta
 // records it, written last.
+//
+// The ticked lessons are kept (plan 2026-11-30, Task 5, D10): the seed writes a `studied` event
+// for each lesson whose tick differs from the studied set the store already holds
+// (`recordStudiedSet` in studied.dart), so a first launch writes the default set unless the
+// learner changed it, and a set synced from another device is not written twice. Clear all on a
+// fresh store writes no `studied` event either. A held lesson the confirmation could not show
+// (one this build's catalog lacks, `withHeldOutsideCatalog`) keeps its state: the seed never
+// writes `off` for a lesson the learner could not untick.
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,6 +43,7 @@ import 'attempt.dart' show ItemKind;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'study_export.dart';
+import 'studied.dart' show kStudiedFlag, recordStudiedSet, studiedLessons;
 
 /// The store flag set once the first-launch seed is written.
 const String kSeedFlag = 'seed.v1';
@@ -47,8 +57,9 @@ const int kSeedLastWordLesson = 30;
 const int kSeedFirstGrammarLesson = 26;
 const int kSeedLastGrammarLesson = 31;
 
-/// The lessons ticked at the seed confirmation. A word lesson and a grammar lesson with the
-/// same number are separate ticks (word lessons 26 to 30 and grammar lessons 26 to 30 overlap).
+/// The lessons ticked at the seed confirmation, and the studied set the `studied` events resolve
+/// to (studied.dart). A word lesson and a grammar lesson with the same number are separate ticks
+/// (word lessons 26 to 30 and grammar lessons 26 to 30 overlap).
 class SeedLessons {
   const SeedLessons({required this.wordLessons, required this.grammarLessons});
 
@@ -76,7 +87,7 @@ class SeedLessons {
         grammarLessons: {...grammarLessons}..remove(grammarLesson),
       );
 
-  /// No lesson ticked: the learner starts from the first lesson.
+  /// No lesson ticked: nothing is seeded, and with no goal the daily lesson draws no New item.
   bool get isEmpty => wordLessons.isEmpty && grammarLessons.isEmpty;
 
   /// Whether [item] is seeded under this set. Foundation items are, unless no lesson is ticked.
@@ -112,6 +123,34 @@ class SeedReport {
 
   /// The v2 migration's report, when the v2 keys were passed.
   final V2MigrationReport? migration;
+}
+
+/// The lesson numbers the catalog holds for [kind], ascending: the lessons the seed
+/// confirmation shows (seed_confirm_widget.dart).
+List<int> catalogLessons(ItemCatalog catalog, ItemKind kind) => ({
+      for (final i in catalog.items)
+        if (i.kind == kind && i.lesson != null && i.prereqLevel != 0) i.lesson!
+    }.toList()
+      ..sort());
+
+/// [ticked] plus every lesson of [held] (the studied set the store holds) that the seed
+/// confirmation could not show: a word lesson or grammar lesson [catalogLessons] lacks, for
+/// example one from a newer build's catalog on another device. The seed only turns off a
+/// lesson the learner could untick. Pure.
+SeedLessons withHeldOutsideCatalog(
+    ItemCatalog catalog, SeedLessons ticked, SeedLessons held) {
+  final words = catalogLessons(catalog, ItemKind.word).toSet();
+  final grammar = catalogLessons(catalog, ItemKind.grammar).toSet();
+  return SeedLessons(
+    wordLessons: {
+      ...ticked.wordLessons,
+      ...held.wordLessons.where((l) => !words.contains(l)),
+    },
+    grammarLessons: {
+      ...ticked.grammarLessons,
+      ...held.grammarLessons.where((l) => !grammar.contains(l)),
+    },
+  );
 }
 
 /// The items [lessons] seeds, in seed order: the lesson items in lesson order (each lesson's
@@ -189,7 +228,14 @@ Future<SeedReport> seedFromLessons(
 
   spread(order.lessonItems);
   spread(order.foundations);
+  // The ticked lessons stay a stored fact (studied.dart, plan 2026-11-30 D10).
+  await recordStudiedSet(
+      store,
+      withHeldOutsideCatalog(catalog, lessons ?? SeedLessons.standard(),
+          await studiedLessons(store)),
+      atUtc: at);
   await store.appendSeeds(events);
+  await store.putMeta(kStudiedFlag, at.toIso8601String());
   await store.putMeta(kSeedFlag, at.toIso8601String());
   return SeedReport(
       seeded: events.length, keptSchedule: kept, migration: migration);

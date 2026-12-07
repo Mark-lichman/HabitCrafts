@@ -21,6 +21,12 @@ and is not searched.
 No app screen searches by `from` or opens a `source_file` entry. Each data file has a
 `source_file` entry of its own: its role, its origin and counts computed from the file
 at build time, so the counts live here and nowhere in prose (PIN-13).
+
+The inputs come from the course input folder (common.INPUT_DIR, JP_COURSE_INPUT_DIR) and
+the word file from the course folder (common.COURSE_DIR, JP_COURSE_DIR), both outside
+the repo (plan 2026-11-30-learning-mastery-build, Task 28, D4). Only the kanji list is
+read from the repo. A `source_file` entry's `file` names its folder by that variable, as
+in `JP_COURSE_INPUT_DIR/uses.json`, and a repo file by its repo path.
 """
 
 from __future__ import annotations
@@ -28,11 +34,19 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from common import OUT_DIR, write
+from common import BUNDLE_DIR, COURSE_DIR, INPUT_DIR, write
 
 HERE = Path(__file__).parent
-ASSETS = HERE.parents[1] / "assets" / "lessons"
-DRAFTS = HERE / "drafts"
+# The course folder the word file is read from (common.COURSE_DIR, outside the repo).
+ASSETS = COURSE_DIR
+DRAFTS = INPUT_DIR / "drafts"
+USES = INPUT_DIR / "uses.json"
+CORRECTIONS = INPUT_DIR / "corrections.json"
+CLOZES = INPUT_DIR / "particle_clozes.json"
+PARTICLE_SENTENCES = INPUT_DIR / "particle_sentences.json"
+# How a source_file entry names the folder a file sits in.
+INPUT_LABEL = "JP_COURSE_INPUT_DIR"
+COURSE_LABEL = "JP_COURSE_DIR"
 
 TYPES = {
     "grammar_point": "Grammar",
@@ -44,7 +58,7 @@ TYPES = {
     "source_file": "Data file",
 }
 
-# The five extraction bundles, in stage order. Their committed copies are the fixtures.
+# The five extraction bundles, in stage order. Their reviewed copies sit in BUNDLE_DIR.
 SOURCE_BUNDLES = {
     "s01_number": ("counters, months, dates and lengths of time",
                    "number.pdf, a picture of a table with an OCR layer"),
@@ -68,7 +82,7 @@ FORM_LABELS = {
 
 
 def _bundle(source: str) -> dict:
-    return json.loads((OUT_DIR / source / "lesson_bundle.json").read_text(encoding="utf-8"))
+    return json.loads((BUNDLE_DIR / source / "lesson_bundle.json").read_text(encoding="utf-8"))
 
 
 def _from(e: dict, corrections: dict, drafted_points: set[str]) -> list[str]:
@@ -138,17 +152,17 @@ def source_files(uses: dict, corrections: dict, points_file: list, vocab: dict) 
         counts = {"items": len(b["items"])}
         if src == "s04_mari_checklist":
             counts |= {"particles": len(b["particles"]), "lessons": len(b["lessons"])}
-        out.append(_source_entry(src, f"pipeline/jp/fixtures/{src}/lesson_bundle.json",
+        out.append(_source_entry(src, f"{INPUT_LABEL}/bundles/{src}/lesson_bundle.json",
                                  f"{src}/lesson_bundle.json", role, origin, counts))
     out.append(_source_entry(
-        "_points.json", "pipeline/jp/drafts/_points.json", "_points.json",
+        "_points.json", f"{INPUT_LABEL}/drafts/_points.json", "_points.json",
         "the grammar points handed to LM Drafting", "Mari's N4 sheet, Checklist tab",
         {"points": len(points_file)}))
     for f in sorted(DRAFTS.glob("L*.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
         pts = d["points"]
         out.append(_source_entry(
-            f.name, f"pipeline/jp/drafts/{f.name}", f.name,
+            f.name, f"{INPUT_LABEL}/drafts/{f.name}", f.name,
             "a short lesson per grammar point: explanation, second example, practice",
             "LM Drafting, checked by publish.check_draft() and a judge pass",
             {"points": len(pts),
@@ -156,7 +170,7 @@ def source_files(uses: dict, corrections: dict, points_file: list, vocab: dict) 
              "practice items": sum(len(p.get("practice", [])) for p in pts)},
             lesson=d["lesson"]))
     out.append(_source_entry(
-        "uses.json", "pipeline/jp/uses.json", "uses.json",
+        "uses.json", f"{INPUT_LABEL}/uses.json", "uses.json",
         "the uses each grammar point serves", "LM Use Tagging, kept as reviewable data",
         {"uses": len(uses["uses"]), "points tagged": len(uses["points"]),
          "particles tagged": len(uses.get("particles", {}))}))
@@ -167,25 +181,25 @@ def source_files(uses: dict, corrections: dict, points_file: list, vocab: dict) 
         {"N5 kanji": len(kanji["N5"]), "N4 kanji": len(kanji["N4"]),
          "operator additions": len(kanji.get("operator_additions", {}))}))
     out.append(_source_entry(
-        "corrections.json", "pipeline/jp/corrections.json", "corrections.json",
+        "corrections.json", f"{INPUT_LABEL}/corrections.json", "corrections.json",
         "approved sources and reviewed corrections", "Mark's review",
         {"approved sources": len(corrections["approved_sources"]),
          "corrections": len(corrections["corrections"])}))
-    clozes = json.loads((HERE / "particle_clozes.json").read_text(encoding="utf-8"))
+    clozes = json.loads(CLOZES.read_text(encoding="utf-8"))
     out.append(_source_entry(
-        "particle_clozes.json", "pipeline/jp/particle_clozes.json", "particle_clozes.json",
+        "particle_clozes.json", f"{INPUT_LABEL}/particle_clozes.json", "particle_clozes.json",
         "a cloze for each particle whose example does not hold it verbatim",
         "hand-written from Mari's particle examples", {"clozes": len(clozes["clozes"])}))
-    sentences = json.loads((HERE / "particle_sentences.json").read_text(encoding="utf-8"))
+    sentences = json.loads(PARTICLE_SENTENCES.read_text(encoding="utf-8"))
     out.append(_source_entry(
-        "particle_sentences.json", "pipeline/jp/particle_sentences.json",
+        "particle_sentences.json", f"{INPUT_LABEL}/particle_sentences.json",
         "particle_sentences.json",
         "more cloze sentences for each particle, with English, beside its lesson example",
         "LM Drafting, checked by publish.particle_sentences() and a judge pass",
         {"particles": len(sentences["sentences"]),
          "sentences": sum(len(v) for v in sentences["sentences"].values())}))
     out.append(_source_entry(
-        "jp_lessons.json", "assets/lessons/jp_lessons.json", "jp_lessons.json",
+        "jp_lessons.json", f"{COURSE_LABEL}/jp_lessons.json", "jp_lessons.json",
         "vocabulary, lesson by lesson", "Langoal word-list PDFs",
         {"lessons": len(vocab["lessons"]),
          "words": sum(len(l["items"]) for l in vocab["lessons"]),
@@ -203,7 +217,7 @@ def words(vocab: dict) -> list[dict]:
 def build(save: bool = False, bundles: dict | None = None) -> dict:
     """`bundles` are the bundles publish.py already corrected; without them the checklist
     is read and corrected here, so a search term is the text the app shows."""
-    uses = json.loads((HERE / "uses.json").read_text(encoding="utf-8"))
+    uses = json.loads(USES.read_text(encoding="utf-8"))
     tags = uses["points"]
     entries: list[dict] = []
 
@@ -212,7 +226,7 @@ def build(save: bool = False, bundles: dict | None = None) -> dict:
     else:
         from publish import apply_corrections  # publish imports this module
         s04 = _bundle("s04_mari_checklist")
-        review = json.loads((HERE / "corrections.json").read_text(encoding="utf-8"))
+        review = json.loads(CORRECTIONS.read_text(encoding="utf-8"))
         apply_corrections({"s04_mari_checklist": s04},
                           {"corrections": [c for c in review["corrections"]
                                            if c["source"] == "s04_mari_checklist"]})
@@ -283,7 +297,7 @@ def build(save: bool = False, bundles: dict | None = None) -> dict:
             "open": {"screen": "vocabulary", "lesson": l["lesson"]},
         })
 
-    corrections = json.loads((HERE / "corrections.json").read_text(encoding="utf-8"))
+    corrections = json.loads(CORRECTIONS.read_text(encoding="utf-8"))
     points_file = json.loads((DRAFTS / "_points.json").read_text(encoding="utf-8"))
     entries = [_with_from(e, corrections, {p["id"] for p in points_file}) for e in entries]
     entries += source_files(uses, corrections, points_file, vocab)

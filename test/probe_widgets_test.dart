@@ -3,7 +3,8 @@
 // Each probe kind is driven to each grade it can report, with a fake pronunciation service,
 // and the test reads the `DrillAnswer` draft the widget hands on: the grade, the
 // template, the hint level, the revealed flag, the Say-it flag and whether the answer was
-// already on screen. Every widget shows the item's state pill as "n of 4 clears".
+// already on screen. Every widget shows the item's state pill: ticks per format while
+// Learning, then checks while it waits, never a date (plan 2026-11-30, Task 10, End state 11).
 //
 // The rules under test: a hinted answer is hinted, never clear (PIN-3); a hint ladder's
 // revealing rung grades any answer wrong (D17); on a self-graded probe Got it after the
@@ -12,9 +13,16 @@
 // is no attempt; a wrong never hides the answer, and a typed one shows the learner's too
 // (operator ruling 2026-11-05); every typed answer box reads "Type in hiragana".
 //
-// Review the lesson (plan 2026-11-06, Task 2, PIN-5): a clear after a review is hinted and
-// every other field of the draft is kept, at its default and at its set value; the link
-// names the lesson of each kind and never prints a card's answer, over the whole catalog.
+// Look at the sheet (plan 2026-11-06, Task 2; plan 2026-11-30, Task 8, End state 9): every
+// draft after a look is marked `lookedAtLesson`, so a clear or a wrong after it earns nothing
+// and is not a miss (`creditOf`); a clear is hinted at its own hint level and every other
+// field of the draft is kept, at its default and at its set value; the link names the lesson
+// of each kind and never prints a card's answer, over the whole catalog.
+//
+// Help without penalty (plan 2026-11-30, Task 8, End state 9): the word ladder runs a partial
+// hint (the first hiragana), then the full answer; a fill-in offers its grammar hint, then
+// Show answer. An answer after the last rung or Show answer says it earns nothing and is not
+// a miss ([kAnswerShownVerdict]); a wrong after a partial hint reads as a plain wrong.
 //
 // Spoken answers through Azure (plan 2026-11-06, Task 5, PIN-2, PIN-10, D10): a word's spoken
 // answer is scored by a fake PronunciationService (test/support/fake_pronunciation.dart)
@@ -27,9 +35,17 @@
 // answer, is scored through the same fake against its hiragana with the same grades, never
 // writes on the Say-it track, and names what to say for each kind; a particle's choose card
 // grades its one right option clear and the others wrong.
+//
+// Teach cards and hear cards (plan 2026-11-30, Task 7, End state 8): a word's teach card shows
+// the item, its picture and meaning, plays it, and its Speak hands on nothing; a pattern's
+// shows its grammar point and one example sentence; every course item has a teach card. A
+// hear card plays the word's hiragana and shows no Japanese text before or after the answer;
+// the right meaning is clear on the hear template and a wrong one is wrong; every course
+// word has a hear card with 3 different English meanings.
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +58,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/listening_bars.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart'
+    show coursePicture, wordPicture;
 
 import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 import 'support/fake_pronunciation.dart';
@@ -51,9 +69,10 @@ import 'support/fake_pronunciation.dart';
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-/// The real catalog, the oracle for what a link line may show.
-final _catalog = ItemCatalog.fromDocs(_read('assets/lessons/jp_grammar.json'),
-    _read('assets/lessons/jp_lessons.json'));
+/// The test course catalog, the oracle for what a link line may show.
+final _catalog = ItemCatalog.fromDocs(
+    _read('test/fixtures/course/jp_grammar.json'),
+    _read('test/fixtures/course/jp_lessons.json'));
 
 final _grammar = ItemDef(
   id: 'mari.L26.1',
@@ -176,9 +195,24 @@ const _sayWord = ProbeDef(
 MasteryState _learning(String id, int n) => MasteryState(
       itemId: id,
       status: MasteryStatus.learning,
-      clears: [
+      credits: [
         for (var i = 0; i < n; i++)
           ClearRef(day: i, template: 't', production: false, probeId: 'p$i'),
+      ],
+    );
+
+/// A Learning state with [ticks] credits on each template, each on its own day.
+MasteryState _ticked(String id, Map<String, int> ticks) => MasteryState(
+      itemId: id,
+      status: MasteryStatus.learning,
+      credits: [
+        for (final e in ticks.entries)
+          for (var i = 0; i < e.value; i++)
+            ClearRef(
+                day: i,
+                template: e.key,
+                production: false,
+                probeId: '${e.key}$i'),
       ],
     );
 
@@ -241,27 +275,129 @@ void _expectDraft(
 
 void main() {
   group('state pill', () {
+    const all = {
+      AttemptFormat.pick,
+      AttemptFormat.hear,
+      AttemptFormat.say,
+      AttemptFormat.write
+    };
+
     test(
-        'New and Learning show only the n of 4 clears; Mastered and Shaky keep their '
-        'marker (operator ruling 2026-11-05)', () {
-      expect(probeStateLabel(const MasteryState.initial('x')), '0 of 4 clears');
-      expect(probeStateLabel(_learning('x', 2)), '2 of 4 clears');
+        'New and Learning show ticks per format, only the formats the item has, and no '
+        'state word (plan 2026-11-30, Task 10; operator ruling 2026-11-05)',
+        () {
+      expect(probeStateLabel(const MasteryState.initial('x'), formats: all),
+          'Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○');
       expect(
-          probeStateLabel(const MasteryState(
-              itemId: 'x', status: MasteryStatus.mastered, masteredOn: 40)),
-          'Mastered · 4 of 4');
+          probeStateLabel(_ticked('x', {'card': 1, 'typed': 2, 'spoken': 3}),
+              formats: all),
+          'Pick ✓ · Hear ○○○ · Say ✓✓✓ · Write ✓✓○');
+      // A format the item does not have is not shown.
       expect(
-          probeStateLabel(const MasteryState(
-              itemId: 'x',
-              status: MasteryStatus.shaky,
-              clears: [
-                ClearRef(day: 3, template: 't', production: false, probeId: 'p')
-              ])),
-          'Shaky · 1 clear toward regaining');
+          probeStateLabel(_ticked('x', {'typed': 1}),
+              formats: {AttemptFormat.say, AttemptFormat.write}),
+          'Say ○○○ · Write ✓○○');
+      // A credit on a template this build does not know ticks no format.
+      expect(probeStateLabel(_learning('x', 2), formats: {AttemptFormat.pick}),
+          'Pick ○');
+      expect(probeStateLabel(_ticked('x', {'card': 1}), formats: const {}),
+          kLearningLabel,
+          reason: 'an item with no format shows its state word');
+      expect(
+          probeStateLabel(const MasteryState.initial('x'), formats: const {}),
+          kNewLabel);
+      for (final s in [
+        const MasteryState.initial('x'),
+        _ticked('x', {'card': 1, 'typed': 2}),
+      ]) {
+        expect(probeStateLabel(s, formats: all), isNot(contains(' of 4')),
+            reason: 'the old rule\'s n of 4 clears is gone');
+      }
     });
 
-    testWidgets('every probe widget shows the pill', (tester) async {
-      final state = _learning('any', 3);
+    test('formatTicks: earned ticks first, then open ones, never past the need',
+        () {
+      expect(formatTicks(0, 3), '○○○');
+      expect(formatTicks(2, 3), '✓✓○');
+      expect(formatTicks(5, 3), '✓✓✓');
+      expect(formatTicks(1, 1), '✓');
+    });
+
+    test(
+        'a Waiting item shows its checks and never a date (plan 2026-11-30, Task 10)',
+        () {
+      const waiting = MasteryState(
+          itemId: 'x',
+          status: MasteryStatus.waiting,
+          checks: 2,
+          leftLearningOn: 30,
+          checkFrom: 37,
+          credits: [
+            ClearRef(day: 30, template: 't', production: false, probeId: 'p')
+          ]);
+      expect(kWaitingLabel, 'Waiting for a surprise check');
+      expect(probeStateLabel(waiting, formats: all),
+          'Waiting for a surprise check · 2 of 3 checks');
+      expect(probeStateLabel(waiting.copyWith(checks: 0), formats: all),
+          'Waiting for a surprise check · 0 of 3 checks');
+      // The only digits are the check count: no day, no date.
+      expect(
+          probeStateLabel(waiting, formats: all).replaceAll(checksLabel(2), ''),
+          isNot(matches(RegExp(r'\d'))));
+    });
+
+    test(
+        'a Mastered item says Mastered, with its checks while a miss has reset them; a '
+        'cached Shaky item reads as Mastered', () {
+      const mastered = MasteryState(
+          itemId: 'x',
+          status: MasteryStatus.mastered,
+          masteredOn: 40,
+          checks: 3,
+          leftLearningOn: 20,
+          checkFrom: 40);
+      expect(probeStateLabel(mastered, formats: all), 'Mastered');
+      expect(probeStateLabel(mastered.copyWith(checks: 0), formats: all),
+          'Mastered · 0 of 3 checks');
+      expect(
+          probeStateLabel(
+              const MasteryState(
+                  itemId: 'x',
+                  status: MasteryStatus.shaky,
+                  credits: [
+                    ClearRef(
+                        day: 3, template: 't', production: false, probeId: 'p')
+                  ]),
+              formats: all),
+          'Mastered · 0 of 3 checks');
+      for (final s in MasteryStatus.values) {
+        expect(
+            probeStateLabel(const MasteryState.initial('x').copyWith(status: s),
+                formats: all),
+            isNot(contains('Shaky')),
+            reason: '$s: the old rule\'s labels are gone');
+      }
+    });
+
+    test(
+        'itemStateLabel: Mastered, waiting for a surprise check, Learning or New',
+        () {
+      MasteryState of(MasteryStatus s, {int checks = 0}) =>
+          const MasteryState.initial('x').copyWith(status: s, checks: checks);
+      expect(itemStateLabel(of(MasteryStatus.mastered, checks: 3)), 'Mastered');
+      expect(itemStateLabel(of(MasteryStatus.mastered)), 'Mastered',
+          reason: 'a miss after Mastered keeps the label');
+      expect(itemStateLabel(of(MasteryStatus.shaky)), 'Mastered');
+      expect(itemStateLabel(of(MasteryStatus.waiting, checks: 1)),
+          'Waiting for a surprise check');
+      expect(itemStateLabel(of(MasteryStatus.learning)), 'Learning');
+      expect(itemStateLabel(of(MasteryStatus.neu)), 'New');
+    });
+
+    testWidgets('every probe widget shows the pill with the ticks of its item',
+        (tester) async {
+      // One pick tick and two write ticks.
+      final state = _ticked('any', {'card': 1, 'typed': 2});
       final pron = FakePronunciation();
       final widgets = <Widget>[
         ChooseProbe(
@@ -310,16 +446,38 @@ void main() {
             pronunciation: pron,
             onAnswer: (_) {}),
       ];
-      for (final w in widgets) {
+      final items = [
+        _grammar,
+        _grammar,
+        _word,
+        _conj,
+        _pair,
+        _row,
+        _grammar,
+        _word
+      ];
+      expect(items, hasLength(widgets.length));
+      for (final (i, w) in widgets.indexed) {
         await _pump(tester, w);
-        expect(find.text('3 of 4 clears'), findsOneWidget,
+        final label = probeStateLabel(state, formats: items[i].formats);
+        expect(label, contains(kTickDone),
+            reason: '${w.runtimeType}: the fixture item has a ticked format');
+        expect(find.text(label), findsOneWidget,
             reason: '${w.runtimeType} shows the pill');
+        expect(find.textContaining('of 4'), findsNothing,
+            reason: '${w.runtimeType}: the old n of 4 is gone');
         expect(find.textContaining('Learning'), findsNothing,
             reason: '${w.runtimeType}: no state word beside the section line');
       }
+      // The literal oracle on the word fixture, which has no hear card: no Hear ticks.
+      expect(_word.formats,
+          {AttemptFormat.pick, AttemptFormat.say, AttemptFormat.write});
+      await _pump(tester, widgets[2]);
+      expect(find.text('Pick ✓ · Say ○○○ · Write ✓✓○'), findsOneWidget);
     });
 
-    testWidgets('a new item reads 0 of 4 clears', (tester) async {
+    testWidgets('a new item reads its open ticks and no state word',
+        (tester) async {
       await _pump(
           tester,
           ConjugationProbe(
@@ -327,8 +485,29 @@ void main() {
               probe: _conj.probes.single,
               state: const MasteryState.initial('conj.te.g1'),
               onAnswer: (_) {}));
-      expect(find.text('0 of 4 clears'), findsOneWidget);
+      expect(
+          find.text(probeStateLabel(const MasteryState.initial('conj.te.g1'),
+              formats: _conj.formats)),
+          findsOneWidget);
+      expect(find.textContaining(kTickOpen), findsOneWidget);
       expect(find.textContaining('New'), findsNothing);
+    });
+
+    testWidgets('a Waiting item shows its checks and no date', (tester) async {
+      await _pump(
+          tester,
+          ConjugationProbe(
+              item: _conj,
+              probe: _conj.probes.single,
+              state: const MasteryState(
+                  itemId: 'conj.te.g1',
+                  status: MasteryStatus.waiting,
+                  checks: 1,
+                  leftLearningOn: 30,
+                  checkFrom: 34),
+              onAnswer: (_) {}));
+      expect(find.text('Waiting for a surprise check · 1 of 3 checks'),
+          findsOneWidget);
     });
   });
 
@@ -543,6 +722,30 @@ void main() {
       expect(find.textContaining('Your answer'), findsNothing,
           reason: 'nothing was typed');
       expect(a.single.answerShown, isFalse);
+      // A reveal is help: the card says it earns nothing and is not a miss (Task 8).
+      expect(find.text(kAnswerShownVerdict), findsOneWidget);
+      expect(find.text('Not quite.'), findsNothing);
+      expect(a.single.revealed && !a.single.selfGraded, isTrue,
+          reason: 'logged as a reveal on a machine-checked card: usedHelp');
+    });
+
+    testWidgets(
+        'the ladder on a fill-in: the grammar hint (partial) comes before Show answer '
+        '(full), and a wrong after the hint still reads as a plain wrong',
+        (tester) async {
+      final a = await open(tester);
+      expect(find.text('Show grammar hint'), findsOneWidget);
+      await _tap(tester, 'Show grammar hint');
+      expect(find.text('Show answer'), findsOneWidget,
+          reason: 'the full answer is the next rung');
+      await _type(tester, 'です');
+      await _tap(tester, 'Check');
+      expect(a.single.grade, Grade.wrong);
+      expect(a.single.hintLevel, 1);
+      expect(find.text('Not quite.'), findsOneWidget,
+          reason:
+              'the learner answered; only the answer itself was not asked for');
+      expect(find.text(kAnswerShownVerdict), findsNothing);
     });
 
     test('the blank is filled with the answer, the parts around it kept', () {
@@ -644,11 +847,12 @@ void main() {
       expect(find.text('bag'), findsOneWidget);
     });
 
-    testWidgets('the picture shows when an image asset is given',
+    testWidgets('the picture shows from the course when a picture is given',
         (tester) async {
-      expect(wordImageAsset('L30_02'), 'assets/lessons/img/L30_02.webp');
+      expect(wordPicture('L30_02'), 'L30_02.webp');
       await open(tester);
-      expect(find.byType(Image), findsNothing, reason: 'no asset, no picture');
+      expect(find.byType(Image), findsNothing,
+          reason: 'no picture file, no picture');
       await _pump(
           tester,
           WordRecallProbe(
@@ -656,9 +860,11 @@ void main() {
               probe: _probe(_word, 'spoken'),
               state: _learning('L30_02', 1),
               pronunciation: pron,
-              imageAsset: wordImageAsset('L30_02'),
+              picture: wordPicture('L30_02'),
               onAnswer: answers.call));
-      expect(find.byType(Image), findsOneWidget);
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, coursePicture('L30_02.webp'),
+          reason: 'the course source gives the picture, not the app bundle');
     });
 
     testWidgets('a correct Azure score with no hint is clear', (tester) async {
@@ -751,6 +957,42 @@ void main() {
           grade: Grade.wrong,
           hintLevel: 3,
           revealed: true);
+      // The last rung showed the answer: help, no credit and no miss (Task 8).
+      expect(find.text(kAnswerShownVerdict), findsOneWidget);
+      expect(find.text('Not quite.'), findsNothing);
+      expect(answers.single.answerShown, isTrue,
+          reason: 'the session gives no second try after the answer showed');
+    });
+
+    testWidgets(
+        'the ladder runs partial hint, then the full answer (Learning rule 4)',
+        (tester) async {
+      answers = Answers();
+      // The app's own ladder: no hintSteps, so the card uses wordHintSteps.
+      await _pump(
+          tester,
+          WordRecallProbe(
+              item: _word,
+              probe: _probe(_word, 'spoken'),
+              state: _learning('L30_02', 1),
+              pronunciation: FakePronunciation(),
+              onAnswer: answers.call));
+      final steps = wordHintSteps(_probe(_word, 'spoken'));
+      expect(steps, hasLength(2));
+      expect(steps.last, _probe(_word, 'spoken').answer,
+          reason: 'the last rung is the full answer');
+      expect(steps.first, startsWith('Starts with'),
+          reason: 'the first rung is partial: the first hiragana');
+      await _tap(tester, 'Give me a hint');
+      expect(find.text(steps.first), findsOneWidget);
+      expect(find.text(steps.last), findsNothing,
+          reason: 'the partial hint hides the answer');
+      for (var i = 1; i < steps.length; i++) {
+        await _tap(tester, 'More');
+      }
+      expect(find.text(steps.last), findsOneWidget);
+      expect(find.text('More'), findsNothing);
+      expect(answers.list, isEmpty, reason: 'a hint is no answer');
     });
 
     testWidgets(
@@ -1469,6 +1711,30 @@ void main() {
       expectSay(Grade.unscored);
       expect(pron.checks, isEmpty);
       expect(find.text(sayGrammar.answer), findsNothing);
+      expect(find.text(kPlayRecordingLabel), findsNothing);
+    });
+
+    // Plan 2026-11-30, Task 9, Learning rule 6: the learner hears themselves.
+    for (final j in [Judgement.correct, Judgement.unverified]) {
+      testWidgets('a kept recording plays back after a ${j.name} check',
+          (tester) async {
+        await open(tester);
+        pron.recording = Uint8List.fromList([1, 2, 3]);
+        expect(find.text(kPlayRecordingLabel), findsNothing,
+            reason: 'nothing to play before the card is answered');
+        await say(tester, j);
+        expect(find.text(kPlayRecordingLabel), findsOneWidget);
+        await _tap(tester, kPlayRecordingLabel);
+        expect(pron.plays, 1);
+        expect(answers.list, hasLength(1),
+            reason: 'playing back writes no second answer');
+      });
+    }
+
+    testWidgets('a check that kept no recording offers none', (tester) async {
+      await open(tester);
+      await say(tester, Judgement.unverified);
+      expect(find.text(kPlayRecordingLabel), findsNothing);
     });
 
     testWidgets('the controls are disabled while the check runs',
@@ -1506,7 +1772,7 @@ void main() {
               probe: _sayWord,
               state: _learning(_word.id, 0),
               pronunciation: pron,
-              imageAsset: wordImageAsset(_word.id),
+              picture: wordPicture(_word.id),
               onAnswer: answers.call));
       expect(find.byType(Image), findsOneWidget);
       expect(find.text('Say the word'), findsOneWidget);
@@ -1671,10 +1937,47 @@ void main() {
             answerShown: answerShown,
             atUtc: atUtc);
 
-    test('a clear after a review is hinted at hint level 1, the rest kept', () {
+    /// The attempt [d] would log, so `creditOf` can read it (plan 2026-11-30, Task 8).
+    Attempt logged(DrillAnswer d, {bool wasDue = true}) => Attempt(
+          itemId: d.itemId,
+          probeId: d.probeId,
+          template: d.template,
+          production: d.production,
+          selfGraded: d.selfGraded,
+          atUtc: DateTime.utc(2026, 12, 3, 10),
+          localDay: 300,
+          grade: d.grade,
+          rating: fsrsRatingFor(d.grade),
+          hintLevel: d.hintLevel,
+          revealed: d.revealed,
+          wasDue: wasDue,
+          source: Source.review,
+          sessionId: 'test',
+          lookedAtLesson: d.lookedAtLesson,
+        );
+
+    test(
+        'a look at the sheet is help: the draft is marked, and a clear or a wrong after it '
+        'earns nothing and is not a miss (Task 8, End state 9)', () {
+      for (final g in [Grade.clear, Grade.wrong]) {
+        final plain = drawn(_grammar, 'p1', g);
+        expect(plain.lookedAtLesson, isFalse);
+        expect(creditOf(logged(plain)),
+            g == Grade.clear ? AnswerCredit.earned : AnswerCredit.miss,
+            reason: 'control: ${g.name} with no look');
+        final d = afterLessonReview(plain);
+        expect(d.lookedAtLesson, isTrue, reason: g.name);
+        expect(creditOf(logged(d)), AnswerCredit.none, reason: g.name);
+      }
+    });
+
+    test('a clear after a look is hinted at its own hint level, the rest kept',
+        () {
       final d = afterLessonReview(drawn(_grammar, 'p1', Grade.clear));
       expect(d.grade, Grade.hinted);
-      expect(d.hintLevel, 1);
+      expect(d.hintLevel, 0,
+          reason: 'the look is its own mark (lookedAtLesson), not a hint rung');
+      expect(d.lookedAtLesson, isTrue);
       expect(d.itemId, _grammar.id);
       expect(d.probeId, 'p1');
       expect(d.template, 'fill');
@@ -1698,7 +2001,8 @@ void main() {
           answerShown: false,
           atUtc: at));
       expect(d.grade, Grade.hinted);
-      expect(d.hintLevel, 1);
+      expect(d.hintLevel, 0);
+      expect(d.lookedAtLesson, isTrue);
       expect(d.sayIt, isTrue, reason: 'still the spoken track (Source.sayIt)');
       expect(d.revealed, isTrue);
       expect(d.selfGraded, isTrue);
@@ -1709,11 +2013,14 @@ void main() {
       expect(d.template, kSayItTemplate);
     });
 
-    test('a choose clear after a review is hinted (a choose card has no hint)',
+    test(
+        'a choose clear after a look is hinted and marked (a choose card has no hint)',
         () {
       final d = afterLessonReview(drawn(_grammar, 'p0', Grade.clear));
       expect(d.grade, Grade.hinted);
-      expect(d.hintLevel, 1);
+      expect(d.hintLevel, 0, reason: 'no hint was taken on a choose card');
+      expect(d.lookedAtLesson, isTrue);
+      expect(creditOf(logged(d)), AnswerCredit.none);
       expect(d.template, 'choose');
       expect(d.production, isFalse,
           reason: 'production is copied from a non-production probe');
@@ -1724,11 +2031,12 @@ void main() {
       final d = afterLessonReview(hinted);
       expect(d.grade, Grade.hinted);
       expect(d.hintLevel, 1);
+      expect(d.lookedAtLesson, isTrue);
     });
 
     test(
-        'a spoken close after a review loses its close mark: the review is a hint '
-        '(PIN-5, PIN-10)', () {
+        'a spoken close after a look loses its close mark: the look is help '
+        '(PIN-10, Task 8)', () {
       final close = DrillAnswer(
           itemId: _word.id,
           probeId: 'spoken',
@@ -1739,7 +2047,8 @@ void main() {
           spokenClose: true);
       final d = afterLessonReview(close);
       expect(d.grade, Grade.hinted);
-      expect(d.hintLevel, 1);
+      expect(d.hintLevel, 0);
+      expect(d.lookedAtLesson, isTrue);
       expect(d.spokenClose, isFalse,
           reason: 'a close with the lesson open counts like any hinted answer');
       expect(d.probeId, 'spoken');
@@ -1749,13 +2058,21 @@ void main() {
           isFalse);
     });
 
-    test('wrong, self and unscored are untouched', () {
+    test(
+        'wrong, self and unscored keep their grade and every field, and gain the mark',
+        () {
       for (final g in [Grade.wrong, Grade.self, Grade.unscored]) {
         final before = drawn(_word, 'typed', g, revealed: g == Grade.wrong);
         final d = afterLessonReview(before);
-        expect(identical(d, before), isTrue, reason: g.name);
         expect(d.grade, g);
         expect(d.hintLevel, 0);
+        expect(d.revealed, before.revealed, reason: g.name);
+        expect(d.answerShown, before.answerShown, reason: g.name);
+        expect(d.itemId, before.itemId);
+        expect(d.probeId, before.probeId);
+        expect(d.lookedAtLesson, isTrue, reason: g.name);
+        expect(creditOf(logged(d)), AnswerCredit.none,
+            reason: '${g.name} after a look is never a miss');
       }
     });
 
@@ -1925,4 +2242,231 @@ void main() {
       }
     });
   });
+
+  group('teach card (plan 2026-11-30, Task 7, End state 8)', () {
+    final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
+    final word = _catalog.ofKind(ItemKind.word).first;
+    final point = _catalog.byId('mari.L26.1')!;
+
+    Future<({_SpeakLog speak, List<int> done})> pumpTeach(
+        WidgetTester tester, ItemDef item) async {
+      final speak = _SpeakLog();
+      final done = <int>[];
+      await _pump(
+          tester,
+          TeachCard(
+              item: item,
+              content: teachContentOf(item, grammarDoc),
+              speak: speak.call,
+              onDone: () => done.add(1)));
+      return (speak: speak, done: done);
+    }
+
+    testWidgets(
+        "a word's teach card shows the item, its picture and meaning, plays it, "
+        'and Speak never grades', (tester) async {
+      final r = await pumpTeach(tester, word);
+      final meaning = word.probes.firstWhere((p) => p.template == 'card').text;
+      expect(find.text(kTeachLabel), findsOneWidget);
+      expect(find.text(word.title), findsOneWidget);
+      expect(find.text(meaning), findsOneWidget);
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, coursePicture(wordPicture(word.id)));
+      expect(find.text('Check'), findsNothing, reason: 'no question');
+
+      await _tap(tester, kTeachPlay);
+      expect(r.speak.said, [word.title]);
+      await _tap(tester, kTeachSpeak);
+      expect(find.text(kTeachSpeakLine), findsOneWidget);
+      expect(r.done, isEmpty, reason: 'Speak hands on nothing');
+
+      await _tap(tester, kTeachContinue);
+      await tester.tap(find.text(kTeachContinue));
+      await tester.pump();
+      expect(r.done, [1], reason: 'Continue hands on once');
+    });
+
+    testWidgets(
+        "a pattern's teach card shows its grammar point and one example "
+        'sentence, and plays the sentence', (tester) async {
+      final r = await pumpTeach(tester, point);
+      expect(find.text('plain form (ふつう)＋んです（explanation）'), findsOneWidget,
+          reason: 'the heading names the form in plain English');
+      expect(find.text(point.title), findsNothing,
+          reason: 'the raw pattern is never the heading');
+      expect(find.text('Explain a reason'), findsOneWidget,
+          reason: 'what the pattern is for');
+      expect(find.text('ふつうForm + んです'), findsOneWidget,
+          reason: 'the grammar point: its form');
+      expect(find.textContaining('んです after a plain form'), findsOneWidget,
+          reason: 'the grammar point: what it means');
+      expect(find.text('あたまが いたいんです。'), findsOneWidget);
+      expect(find.text('I have a headache, you see.'), findsOneWidget);
+      expect(find.text('ねこが すきなんです。'), findsNothing,
+          reason: 'one example sentence');
+      await _tap(tester, kTeachPlay);
+      expect(r.speak.said, ['あたまが いたいんです。']);
+    });
+
+    test('every course item has a teach card with a title and audio', () {
+      for (final item in _catalog.items) {
+        final c = teachContentOf(item, grammarDoc);
+        expect(c.title, isNotEmpty, reason: item.id);
+        expect(c.audio, isNotEmpty, reason: item.id);
+        if (item.kind == ItemKind.word) {
+          expect(c.meaning, isNotNull, reason: item.id);
+          if (c.exampleJp != null) {
+            expect(c.exampleJp, contains(item.title),
+                reason: '${item.id}: the example holds the word');
+          }
+        }
+        if (item.kind == ItemKind.grammar) {
+          expect(c.grammarExplain, isNotNull, reason: item.id);
+          expect(c.exampleJp, isNotNull, reason: item.id);
+        }
+      }
+    });
+
+    test('with no lesson data, a teach card still has the item and its audio',
+        () {
+      final c = teachContentOf(word, const {});
+      expect(c.title, word.title);
+      expect(c.audio, word.title);
+      expect(c.exampleJp, isNull);
+    });
+  });
+
+  group('hear card (plan 2026-11-30, Task 7, End state 8)', () {
+    final word =
+        _catalog.ofKind(ItemKind.word).firstWhere((w) => w.formats.contains(
+              AttemptFormat.hear,
+            ));
+    final hear = word.probes.firstWhere((p) => p.id == kWordHearId);
+
+    Future<(Answers, _SpeakLog)> pumpHear(WidgetTester tester) async {
+      final answers = Answers();
+      final speak = _SpeakLog();
+      await _pump(
+          tester,
+          HearProbe(
+              item: word,
+              probe: hear,
+              state: MasteryState.initial(word.id),
+              speak: speak.call,
+              onAnswer: answers.call));
+      return (answers, speak);
+    }
+
+    testWidgets('plays the word and shows no Japanese text before the answer',
+        (tester) async {
+      final (_, speak) = await pumpHear(tester);
+      expect(find.text(kHearLabel), findsOneWidget);
+      expect(_japanese(find.byType(HearProbe)), isEmpty);
+      await _tap(tester, kHearPlay);
+      expect(speak.said, [word.title], reason: 'Play says the hiragana');
+      expect(_japanese(find.byType(HearProbe)), isEmpty);
+    });
+
+    testWidgets('the right meaning is clear, on the hear template',
+        (tester) async {
+      final (answers, _) = await pumpHear(tester);
+      await _tap(tester, hear.answer);
+      _expectDraft(answers.single,
+          itemId: word.id,
+          probeId: kWordHearId,
+          template: kHearTemplate,
+          grade: Grade.clear,
+          selfGraded: false);
+      expect(_japanese(find.byType(HearProbe)), isEmpty);
+    });
+
+    testWidgets(
+        'a wrong meaning is wrong, locks the options and shows the right '
+        'meaning in English only', (tester) async {
+      final (answers, _) = await pumpHear(tester);
+      final wrong = hear.options.firstWhere((o) => o != hear.answer);
+      await _tap(tester, wrong);
+      _expectDraft(answers.single,
+          itemId: word.id,
+          probeId: kWordHearId,
+          template: kHearTemplate,
+          grade: Grade.wrong);
+      expect(find.text('Your answer: $wrong'), findsOneWidget);
+      expect(find.text('It means: ${hear.answer}'), findsOneWidget);
+      expect(_japanese(find.byType(HearProbe)), isEmpty,
+          reason: 'not even after the answer');
+      await tester.tap(find.text(hear.answer));
+      await tester.pump();
+      expect(answers.list, hasLength(1), reason: 'one answer per probe');
+    });
+
+    testWidgets('the Japanese check sees Japanese where a card shows it',
+        (tester) async {
+      // A control for `_japanese`: the teach card of the same word shows its hiragana.
+      await _pump(
+          tester,
+          TeachCard(
+              item: word,
+              content: teachContentOf(word, const {}),
+              speak: _SpeakLog().call,
+              onDone: () {}));
+      expect(_japanese(find.byType(TeachCard)), contains(word.title));
+    });
+
+    test(
+        "every course word's hear card plays its hiragana and offers its "
+        'meaning among 3 different English meanings', () {
+      final all = _catalog.ofKind(ItemKind.word);
+      final heard = [
+        for (final w in all)
+          if (w.probes.any((p) => p.id == kWordHearId)) w
+      ];
+      expect(heard, hasLength(all.length), reason: 'every word has one');
+      for (final w in heard) {
+        final p = w.probes.firstWhere((p) => p.id == kWordHearId);
+        expect(p.template, kHearTemplate);
+        expect(p.format, AttemptFormat.hear);
+        expect(p.scored, isTrue);
+        expect(p.text, w.title, reason: '${w.id}: Play says the hiragana');
+        expect(p.answer,
+            w.probes.firstWhere((x) => x.template == 'card').text.trim());
+        expect(p.options, hasLength(kHearOptions), reason: w.id);
+        expect(p.options.toSet(), hasLength(kHearOptions), reason: w.id);
+        expect(p.options.where((o) => o == p.answer), hasLength(1));
+        for (final o in p.options) {
+          expect(kJapaneseText.hasMatch(o), isFalse, reason: '${w.id}: $o');
+        }
+        expect(w.formats, contains(AttemptFormat.hear));
+      }
+    });
+
+    test('wordHearOptions skips a repeat and a Japanese meaning', () {
+      expect(wordHearOptions(0, ['dog', 'Dog', 'いぬ', 'cat', 'bird']),
+          ['dog', 'cat', 'bird']);
+      expect(
+          wordHearOptions(1, ['dog', 'cat', 'bird']), ['bird', 'cat', 'dog']);
+      expect(wordHearOptions(0, ['dog', 'dog', 'cat']), isNull,
+          reason: 'too few different meanings');
+      expect(wordHearOptions(0, ['いぬ', 'cat', 'bird']), isNull);
+    });
+  });
 }
+
+/// A speak seam that keeps what it was asked to say.
+class _SpeakLog {
+  final List<String> said = [];
+  Future<String?> call(String text) async {
+    said.add(text);
+    return null;
+  }
+}
+
+/// Every text under [root] that holds Japanese.
+List<String> _japanese(Finder root) => [
+      for (final e in find
+          .descendant(of: root, matching: find.byType(RichText))
+          .evaluate())
+        if ((e.widget as RichText).text.toPlainText() case final s
+            when kJapaneseText.hasMatch(s))
+          s
+    ];
