@@ -65,7 +65,7 @@ The Learning and Mastery build shipped the rules and the goal screens, but the a
 
 ## Commander's Intent
 
-- **Purpose:** the app looks and moves like the design canvas, and every right answer that moves a word forward feels like progress.
+- **Purpose:** the app looks and moves like the design canvas, and every right answer that moves a word forward feels like progress. The right-answer card shipped in #319, and this plan carries the same marks onto the item page, the goal screens and the session end (operator, 2026-12-07).
 - **Method:** one shared nav bar on every main screen, the goal screens restyled to rows 8 and 9 of the canvas, Schibsted Grotesk body text, the designed tick dots and check circles, and no dates on learning items.
 - **Mechanism latitude:** widget structure, animation curves, where the shared widgets live inside `lib/quiet_room/`, and test fixture shapes are the implementer's choice. Substituting any of these mechanisms while the End states and binding guardrails hold is not a plan deviation and warrants no issue.
 - **Binding guardrails:** no data model or wire schema change (PIN-5) · no server work · the rules in `mastery_rule.dart` stay as they are · sign out reuses today's call path (PIN-7) · no dates or countdowns on a learning item.
@@ -74,20 +74,22 @@ The Learning and Mastery build shipped the rules and the goal screens, but the a
   2. Today shows no habit card, no "Add a habit" and no 14-day dots · check: `/c/src/flutter/bin/flutter test test/quiet_room_nav_test.dart`.
   3. The item page and the result cards show no review date and no "Seen clear", and the item page shows tick dots per format and check circles · check: `/c/src/flutter/bin/flutter test test/item_path_marks_test.dart`.
   4. Body text uses Schibsted Grotesk and headings use Fraunces · check: `/c/src/flutter/bin/flutter test test/theme_font_test.dart`.
-  5. The goal screens follow the MTQuestTree, MTQuestLog, FFSkillDetail and FFAssess boards · backstop: row 1.
+  5. The goal screens show the board elements: tree nodes with what they add, core-skill bars with Kanji, skill detail in three sections, and "I did it" as four pages · check: `/c/src/flutter/bin/flutter test test/goal_tree_test.dart test/quest_log_test.dart test/skill_detail_sections_test.dart test/i_did_it_pages_test.dart`.
   6. The whole suite stays green · gate: all CI jobs.
-  7. Every fill card shows the plain title of the grammar point it practices, and never the answer · check: `/c/src/flutter/bin/flutter test test/fill_card_cue_test.dart`.
+  7. Every fill card whose item has a grammar point shows the plain title of the grammar point it practices, and never the answer · check: `/c/src/flutter/bin/flutter test test/fill_card_cue_test.dart`.
   8. A tap on a word in a card's sentence shows its English and marks the card hinted, and never shows the card's answer · check: `/c/src/flutter/bin/flutter test test/word_gloss_test.dart`.
+  9. The goal screens, Today and the item page look like their boards on the phone · backstop: row 1.
+  10. A Daily lesson card with one part shows its count once · check: `/c/src/flutter/bin/flutter test test/lesson_card_count_test.dart`.
 
 ## Build order (for /war)
 
-Phase 1 (nav bar, Today, You page, font, item page marks, fill card cue) → Phase 2 (goal screens visual pass) → Phase 3 (moments and goal setup).
+Phase 1 (Tasks 1 to 5, 13 and 14: nav bar, Today, You page, font, item page marks, fill card cue, lesson card count) → Phase 2 (Tasks 6 to 9 and 15: goal screens visual pass, word taps) → Phase 3 (Tasks 10 to 12: moments and goal setup).
 
 ## Phase 1 — A way in, and the designed marks
 
 ### Task 1: Shared nav bar and Today
 - Files: new `lib/quiet_room/quiet_room_nav_bar.dart`, `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart`, `lib/components/pages/quiet_room_library/quiet_room_library_widget.dart`, `lib/quiet_room/goals/all_goals_widget.dart`, `lib/quiet_room/goals/goal_tree_widget.dart`, new `test/quiet_room_nav_test.dart`, `test/quiet_room_today_links_test.dart`, `test/quiet_room_today_tonight_test.dart`
-- Plan slice: move `_bottomNav` out of Today into a shared Quiet Room nav bar with five items: Today, Goals (`/quietRoomGoalTree`, main goal), Library (`/quietRoomLibrary`), Progress (`/quietRoomGoals` with a Study record link), You (the page from Task 2, route name only) (PIN-3). Put it on Today, the goal tree, the quest log and the Library. Tabs switch with `goNamed`, not `pushNamed`, so the back stack does not grow. On Today, retire the habit card, "Add a habit" and the 14-day dots (PIN-2), and show the main quest card in their place: the main goal's name, "N of M skills done", and a tap that opens the tree. Keep the Daily lesson card and the quiet links. Update the Today tests that assert the habit card.
+- Plan slice: move `_bottomNav` out of Today into a shared Quiet Room nav bar with five items: Today, Goals (`/quietRoomGoalTree`, main goal), Library (`/quietRoomLibrary`), Progress (`/quietRoomGoals` with a Study record link to `/quietRoomStudyRecord`), You (the page from Task 2, route name only) (PIN-3). Put it on Today, the goal tree, the quest log and the Library. Tabs switch with `goNamed`, not `pushNamed`, so the back stack does not grow. On Today, retire the habit card, "Add a habit" and the 14-day dots (PIN-2), and show the main quest card in their place: the main goal's name, "N of M skills done", and a tap that opens the tree. Keep the Daily lesson card and the quiet links. Update the Today tests that assert the habit card.
 - Done when: `/c/src/flutter/bin/flutter test test/quiet_room_nav_test.dart test/quiet_room_today_links_test.dart test/quiet_room_today_tonight_test.dart`
 - requiresTest: true
 - requiresPackaging: false
@@ -122,18 +124,18 @@ Phase 1 (nav bar, Today, You page, font, item page marks, fill card cue) → Pha
 - target repo: superproject
 
 ### Task 5: Item page path
-- Files: `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`, new `test/item_path_marks_test.dart`, `test/item_detail_test.dart`
-- Plan slice: follow the FFItemPath board. Remove "Next review: <date>" and "Seen clear: N of 5". In Learning, show the tick dots per format and "One tick a day per format, only when you answer without help. N to go." While the item waits for a check, show the check circles and "The next comes on a day you do not know." Once Mastered, show "You know <word> for good." Keep the #319 result card, and drop its "Next review in N days." line (#324).
-- Done when: `/c/src/flutter/bin/flutter test test/item_path_marks_test.dart test/item_detail_test.dart`
+- Files: `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`, `lib/components/pages/quiet_room_mastery/topic_page_widget.dart`, new `test/item_path_marks_test.dart`, `test/item_detail_test.dart`, `test/lesson_page_test.dart`, `test/topics_widget_test.dart`
+- Plan slice: follow the FFItemPath board. Remove "Next review: <date>" and "Seen clear: N of 5". In Learning, show the tick dots per format and "One tick a day per format, only when you answer without help. N to go." While the item waits for a check, show the check circles and "The next comes on a day you do not know." Once Mastered, show "You know <word> for good." Keep the #319 result card, and drop its "Next review in N days." line (#324). Also make `nextReviewLine` in `topic_page_widget.dart` show no date, so the topic page, the lesson page and the topics list rows drop "Next review: <date>" too (operator, 2026-12-07). The debug study record keeps its dates.
+- Done when: `/c/src/flutter/bin/flutter test test/item_path_marks_test.dart test/item_detail_test.dart test/lesson_page_test.dart test/topics_widget_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: [4]
 - target repo: superproject
 
 ### Task 13: Every fill card names what it practices
-- Files: `lib/components/pages/quiet_room_mastery/probe_widgets.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, new `test/fill_card_cue_test.dart`
+- Files: `lib/components/pages/quiet_room_mastery/probe_widgets.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, new `test/fill_card_cue_test.dart`, `test/session_widget_test.dart`
 - Plan slice: a fill card can have more than one correct answer. For example, きょうは しごとが やすみ＿＿。 takes ます as well as the target なんです (operator report, 2026-12-06). So every fill card shows its target up front, free: the grammar point's plain title from the catalog (for example "〜んです: giving a reason") under "Fill in the missing part". The cue never shows the answer, and it reveals less than "Show grammar hint", which stays the paid hint (a right answer after it earns no tick). "Show English" keeps its current rule. A card whose item has no grammar point shows no cue line. Also drop the "Next review in N days." line from the session result card (#324).
-- Done when: `/c/src/flutter/bin/flutter test test/fill_card_cue_test.dart`
+- Done when: `/c/src/flutter/bin/flutter test test/fill_card_cue_test.dart test/session_widget_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
@@ -232,6 +234,8 @@ Phase 1 (nav bar, Today, You page, font, item page marks, fill card cue) → Pha
 
 - The boards are 1280 px desktop pages, and the app runs mainly on a phone, so each task matches the layout intent and the components, not the pixel size.
 - Task 2 waits for Task 1 because the You page shows the shared nav bar.
+- Phases land in order, so a task may use any earlier phase's merged code (for example Task 6 uses Task 4's progress marks, and Task 12 edits Task 9's celebration) with no `deps` edge. A `deps` edge orders tasks inside one phase only, and no two tasks in one phase share a file.
+- The font change in Task 3 also restyles the old FlutterFlow pages that read the theme. That is intended.
 
 ## Open decisions
 
