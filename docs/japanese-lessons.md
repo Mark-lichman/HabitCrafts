@@ -284,6 +284,16 @@ screen, a topic page or the item page). It is recorded. Its wrong counts as a re
 item is due tomorrow, and a New item moves to Learning. It earns no credit and is never a
 surprise check.
 
+**A right answer** on the daily lesson's verdict card or the Practice now card (#319) reads
+"正解! Nice." under a check that pops in, with a light haptic tap and a soft chime
+(`right_answer.dart`, `assets/sounds/right_answer_chime.wav`); no confetti and no streak. The
+cards never say "Clear"; the stored grade is still `clear`. When the answer moved the item, a
++1 line says how: `+1 toward Learning` with that format's tick dots, or `+1 toward Mastered` with
+the check count. The card reads it from the fold's state before and after the answer
+(`answerProgressOf` in `mastery_rule.dart`). A right early answer keeps the cheer and names the
+day it counts (`Right again. It counts on Thu 17 Dec.`). A right answer after a hint or a look
+at the sheet says plainly that it earns no tick.
+
 ### The Learning and Mastery rule
 
 The spec is `docs/learning-and-mastery-pathways.md`. Each item shows its state: **New**,

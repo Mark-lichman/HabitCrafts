@@ -309,7 +309,8 @@ const String kPlayRecordingLabel = 'Hear my recording';
 
 /// The line an answered probe leaves behind.
 String _verdictText(Grade g) => switch (g) {
-      Grade.clear => 'Clear.',
+      // The learner reads "Right"; the wire grade stays `clear` (#319).
+      Grade.clear => 'Right.',
       Grade.hinted => 'Right with help. No credit this time.',
       Grade.wrong => 'Not quite.',
       // Never graded on this build: unknown is a later build's grade (D3).

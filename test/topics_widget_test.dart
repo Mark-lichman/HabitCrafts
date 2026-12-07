@@ -46,6 +46,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
     show MasteryState, MasteryStatus;
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
     show probeStateLabel;
+import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart';
@@ -628,7 +629,10 @@ void main() {
 
       expect(shows('probe ${teIds[0]}'), isTrue);
       await tapText(tester, 'answer clear');
-      expect(shows(kEarlyNoChange), isTrue);
+      // Early practice keeps the cheer and says the day it counts (#319).
+      expect(shows(kRightTitle), isTrue);
+      expect(find.textContaining('Right again. It counts'), findsOneWidget);
+      expect(find.textContaining(kTowardLearning), findsNothing);
       final early = (await store.attempts(itemId: g1.id)).last;
       expect(early.source, Source.early);
       expect(await store.srs(g1.id), srs1);

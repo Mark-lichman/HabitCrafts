@@ -39,9 +39,16 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
-    show kLessonReviewed, kReviewTheLesson, reviewLessonDetail;
+    show
+        formatTicks,
+        kFormatNames,
+        kLessonReviewed,
+        kReviewTheLesson,
+        reviewLessonDetail;
+import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 
+import 'flutter_test_config.dart' show SilentAnswerChime;
 import 'jp_screen_harness.dart'
     show ReportCapture, holdHttpRequests, kReportCaughtLibrary;
 
@@ -540,7 +547,7 @@ void main() {
       await record(store, answer(word, today - 1, Grade.clear, probe: say));
       await pumpItem(tester, store, word);
 
-      expect(showsPart('Clear · Say it from the picture'), isTrue);
+      expect(showsPart('Right · Say it from the picture'), isTrue);
       expect(shows('✓ Say it from the picture'), isTrue);
       expect(shows('· Say the word'), isTrue,
           reason: 'the spoken card is still unseen');
@@ -593,8 +600,8 @@ void main() {
       expect(
           shows(DateFormat('EEE d MMM').format(dateOfDay(today - 12))), isTrue);
       expect(showsPart('With a hint · hint 1 · Type the reading'), isTrue);
-      expect(showsPart('Clear · Type the reading'), isTrue);
-      expect(showsPart('Clear · Recall card'), isTrue);
+      expect(showsPart('Right · Type the reading'), isTrue);
+      expect(showsPart('Right · Recall card'), isTrue);
       expect(find.textContaining('counted'), findsNWidgets(3));
       expect(find.textContaining('not counted'), findsOneWidget);
       expect(shows(kPracticeNow), isTrue);
@@ -842,7 +849,16 @@ void main() {
       await tapText(tester, kPracticeNow);
       expect(shows('probe ${word.id}'), isTrue);
       await tapText(tester, 'answer clear');
-      expect(shows(kEarlyNoChange), isTrue);
+      // Early practice keeps the cheer, says the day it counts, and shows no +1 (#319).
+      expect(shows(kRightTitle), isTrue);
+      expect(shows(earlyCountsLine(srsBefore.dueDay)), isTrue);
+      expect(
+          shows('Right again. It counts on '
+              '${DateFormat('EEE d MMM').format(dateOfDay(srsBefore.dueDay))}.'),
+          isTrue);
+      expect(find.textContaining(kTowardLearning), findsNothing);
+      expect(find.textContaining(kTowardMastered), findsNothing);
+      expect(find.textContaining('changes nothing'), findsNothing);
 
       final written = (await store.attempts(itemId: word.id)).last;
       expect(written.source, Source.early);
@@ -976,13 +992,63 @@ void main() {
       await pumpItem(tester, store, word);
       await tapText(tester, kPracticeNow);
       await tapText(tester, 'answer clear');
-      expect(shows('Clear'), isTrue);
-
+      expect(shows(kRightTitle), isTrue);
+      // The tick it earned shows as a +1 with the format's dot filled in (#319).
       final written = (await store.attempts(itemId: word.id)).single;
+      final format = written.format!;
+      expect(shows('$kTowardLearning · ${kFormatNames[format]}'), isTrue);
+      expect(
+          find.byKey(ValueKey(
+              'progress-marks ${formatTicks(1, kFormatCreditsNeeded[format]!)}')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('right-answer-check')), findsOneWidget);
+      expect(find.text('Clear'), findsNothing);
+
       expect(written.source, Source.review);
       expect(written.wasDue, isTrue);
       await tapText(tester, 'Done');
       expect(shows(kOnePickTick), isTrue);
+      // The history reads Right, never the old rule's Clear; the wire grade stays clear.
+      expect(showsPart('Right · Recall card'), isTrue);
+      expect(find.textContaining('Clear'), findsNothing);
+      expect(written.grade, Grade.clear);
+    });
+
+    testWidgets('a chime that fails never breaks the right answer card (#319)',
+        (tester) async {
+      debugAnswerChimeOverride = _FailingChime();
+      addTearDown(() => debugAnswerChimeOverride = SilentAnswerChime());
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      await store.appendSeed(word.id, today, atUtc: at(today - 1).toUtc());
+      await pumpItem(tester, store, word);
+      await tapText(tester, kPracticeNow);
+      await tapText(tester, 'answer clear');
+      expect(shows(kRightTitle), isTrue);
+      expect(find.textContaining(kTowardLearning), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('the chime is a bundled asset the app registers (#319)', () {
+      expect(File(kRightChimeAsset).existsSync(), isTrue);
+      expect(File('pubspec.yaml').readAsStringSync(),
+          contains('- assets/sounds/'));
+    });
+
+    test('no result card or history row says Clear to the learner (#319)', () {
+      expect(gradeLabel(Grade.clear), 'Right');
+      expect(Grade.clear.name, 'clear', reason: 'the wire value stays');
+      // The source of every card that shows a verdict holds no Clear string literal.
+      for (final path in [
+        'lib/components/pages/quiet_room_mastery/item_detail_widget.dart',
+        'lib/components/pages/quiet_room_mastery/session_widget.dart',
+        'lib/components/pages/quiet_room_mastery/probe_widgets.dart',
+        'lib/components/pages/quiet_room_mastery/right_answer.dart',
+      ]) {
+        final src = File(path).readAsStringSync();
+        expect(RegExp(r"'Clear").hasMatch(src), isFalse, reason: path);
+        expect(RegExp(r"\$clear clear").hasMatch(src), isFalse, reason: path);
+      }
     });
 
     testWidgets(
@@ -1003,14 +1069,14 @@ void main() {
       await pumpItem(tester, store, word);
       await tapText(tester, kPracticeNow);
       await tapText(tester, 'answer clear');
-      expect(shows('Clear'), isTrue);
+      expect(shows(kRightTitle), isTrue);
       expect(find.textContaining('Next review in'), findsOneWidget);
       await tapText(tester, 'Done');
 
       await pumpItem(tester, store, waiting);
       await tapText(tester, kPracticeNow);
       await tapText(tester, 'answer clear');
-      expect(shows('Clear'), isTrue);
+      expect(shows(kRightTitle), isTrue);
       final written = (await store.attempts(itemId: waiting.id)).last;
       expect(written.source, isNot(Source.early));
       expect((await store.mastery(waiting.id))!.status, MasteryStatus.waiting);
@@ -1127,7 +1193,7 @@ void main() {
           reason: 'the link stays for another try');
 
       await tapText(tester, 'answer clear');
-      expect(shows('Clear'), isTrue);
+      expect(shows(kRightTitle), isTrue);
       final written = (await store.attempts(itemId: word.id)).single;
       expect(written.grade, Grade.clear);
       expect(written.hintLevel, 0);
@@ -1169,7 +1235,11 @@ void main() {
       await tapText(tester, kPracticeNow);
       await tapText(tester, 'answer hinted');
       expect(shows('Right with a hint'), isTrue);
-      expect(shows('No credit this time.'), isTrue);
+      expect(find.textContaining(kTowardLearning), findsNothing);
+      expect(shows(kHintNoTick), isTrue,
+          reason:
+              'a hint says plainly, and kindly, that it earns no tick (#319)');
+      expect(shows(kRightTitle), isFalse);
       await tapText(tester, 'Done');
       expect(shows(kNoTicks), isTrue);
     });
@@ -1194,4 +1264,10 @@ void main() {
     expect(find.byType(ItemDetailWidget), findsOneWidget);
     expect(shows(kOnePickTick), isTrue);
   });
+}
+
+/// A chime whose sound fails, as on a device with no audio output.
+class _FailingChime implements AnswerChime {
+  @override
+  Future<void> play() => Future.error(StateError('no audio output'));
 }

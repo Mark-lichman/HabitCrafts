@@ -48,6 +48,10 @@
 // A due item keeps the session's pick (`nextProbe`, D19, D11). The marker is set in `_show`
 // with the attempt count, so a held card keeps the marker it was asked with.
 //
+// A right answer's card shows the right-answer moment (right_answer.dart, #319): the cheer, a
+// +1 line when the answer moved the item (`answerProgressOf` over the state before and after),
+// and on early practice the day it counts. History rows read a clear as Right.
+//
 // [openItemDetail] opens the page from any list (the study record page's rows, Topics, a topic
 // page, a lesson page, the Discuss with Mari list).
 
@@ -73,6 +77,7 @@ import 'mastery_debug_widget.dart' show dueLabel;
 import 'mastery_rule.dart';
 import 'probe_widgets.dart';
 import 'review_page.dart' show QrLoudButton, qrLoadingOr;
+import 'right_answer.dart';
 import 'scheduler.dart';
 import 'session_widget.dart';
 
@@ -111,9 +116,6 @@ const String kSayItNeverCounts = 'Saying it never counts toward mastered.';
 /// The heading over a word's practice-screen listens (`Source.sayIt`), which never count
 /// (ASK-4, operator ruling 2026-11-06).
 const String kPracticeListensHeading = 'Practice listens, not counted';
-
-/// The practice verdict on an early clear, hinted or self answer (PIN-14).
-const String kEarlyNoChange = 'Not due yet, so this practice changes nothing.';
 
 /// One row of the attempt history.
 class HistoryRow {
@@ -218,8 +220,8 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
   for (final a in canonicalAttempts(attempts)) {
     if (a.itemId != item.id) continue;
     final next = masteryAfter(state, a, item);
-    final counted = next.credits.length > state.credits.length ||
-        next.checks > state.checks ||
+    // The same read the result cards use for their +1 line (#319).
+    final counted = answerProgressOf(state, next) != null ||
         (next.status == MasteryStatus.mastered &&
             state.status != MasteryStatus.mastered);
     rows.add(HistoryRow(attempt: a, counted: counted));
@@ -271,7 +273,8 @@ String probeLabel(ItemDef item, String probeId) {
 }
 
 String gradeLabel(Grade g) => switch (g) {
-      Grade.clear => 'Clear',
+      // The learner reads "Right"; the wire value stays `clear` (#319).
+      Grade.clear => 'Right',
       Grade.hinted => 'With a hint',
       Grade.wrong => 'Missed',
       Grade.unscored => 'Not scored',
@@ -590,6 +593,16 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
   bool _justMastered = false;
   int? _interval;
 
+  /// What the answer on screen moved: a tick or a right surprise check (#319); null for none.
+  AnswerProgress? _progress;
+
+  /// The item answered on screen, for the Mastered line that names it.
+  ItemDef? _answeredItem;
+
+  /// The next review day of the item on screen when it was asked: an early right answer says
+  /// it counts on that day (#319).
+  int? _due;
+
   /// The probe held on screen after a wrong.
   ItemDef? _heldItem;
 
@@ -649,6 +662,7 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     setState(() {
       _state = state;
       _answered = answered;
+      _due = due;
       _rotate = early;
       _presentation++;
       _phase = _PracticePhase.asking;
@@ -704,6 +718,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
       _justMastered = after != null &&
           after.status == MasteryStatus.mastered &&
           before.status != MasteryStatus.mastered;
+      _progress = after == null ? null : answerProgressOf(before, after);
+      _answeredItem = item;
       _interval = interval;
       _heldItem = hold ? item : null;
       _index++;
@@ -865,23 +881,38 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     if (_lost || w == null) {
       lines = [_title(t, kAnswerNotSaved)];
     } else if (_justMastered) {
+      final progress = _progress;
+      final item = _answeredItem;
       lines = [
+        const RightAnswerBadge(),
         _title(t, 'Mastered', color: t.sage700),
+        if (item != null) _line(t, masteredForGoodLine(itemHeading(item))),
+        if (progress != null) ProgressGainLine(progress: progress),
         _line(t, 'It still comes back to keep it sharp.'),
       ];
     } else {
       final early = w.source == Source.early;
+      final progress = _progress;
       lines = switch (w.grade) {
+        // Early practice moves nothing, so it says the day it counts (#319).
         Grade.clear => [
-            _title(t, 'Clear', color: t.sage700),
-            if (early) _line(t, kEarlyNoChange),
+            const RightAnswerBadge(),
+            _title(t, kRightTitle, color: t.sage700),
+            if (early) _line(t, earlyCountsLine(_due)),
+            if (!early && progress != null)
+              ProgressGainLine(progress: progress),
             if (!early && _interval != null)
               _line(t,
                   'Next review in ${_interval == 1 ? '1 day' : '$_interval days'}.'),
           ],
+        // A spoken close took no hint, so only a real help reads the hint line.
         Grade.hinted => [
             _title(t, w.spokenClose ? 'Close' : 'Right with a hint'),
-            _line(t, 'No credit this time.'),
+            _line(
+                t,
+                helpedRightLine(
+                    lookedAtLesson: w.lookedAtLesson,
+                    spokenClose: w.spokenClose)),
           ],
         Grade.self => [
             _title(t, 'Marked as got it'),
