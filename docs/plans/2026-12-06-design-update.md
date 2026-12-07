@@ -139,12 +139,12 @@ Phase 1 (nav bar, Today, You page, font, item page marks, fill card cue) → Pha
 - target repo: superproject
 
 ### Task 14: The Daily lesson card counts once
-- Files: `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `test/quiet_room_today_tonight_test.dart`
+- Files: `lib/components/pages/quiet_room_mastery/tonight_card.dart`, new `test/lesson_card_count_test.dart`
 - Plan slice: when the lesson holds only one part, the parts line shows it once, for example "4 cards: 2 new items to learn", not "4 cards: 2 new (4 cards)" (#323). With several parts, keep the full form.
-- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_today_tonight_test.dart`
+- Done when: `/c/src/flutter/bin/flutter test test/lesson_card_count_test.dart`
 - requiresTest: true
 - requiresPackaging: false
-- deps: [1]
+- deps: []
 - target repo: superproject
 
 ## Phase 2 — The goal screens, as drawn
