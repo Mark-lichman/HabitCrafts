@@ -77,6 +77,7 @@ The Learning and Mastery build shipped the rules and the goal screens, but the a
   5. The goal screens follow the MTQuestTree, MTQuestLog, FFSkillDetail and FFAssess boards · backstop: row 1.
   6. The whole suite stays green · gate: all CI jobs.
   7. Every fill card shows the plain title of the grammar point it practices, and never the answer · check: `/c/src/flutter/bin/flutter test test/fill_card_cue_test.dart`.
+  8. A tap on a word in a card's sentence shows its English and marks the card hinted, and never shows the card's answer · check: `/c/src/flutter/bin/flutter test test/word_gloss_test.dart`.
 
 ## Build order (for /war)
 
@@ -180,6 +181,15 @@ Phase 1 (nav bar, Today, You page, font, item page marks, fill card cue) → Pha
 - Files: `lib/quiet_room/goals/self_assessment_widget.dart`, new `test/i_did_it_pages_test.dart`
 - Plan slice: follow FFAssess. Four one-tap pages: your questions ("Yes" or "Not yet"), help and English, feeling, celebration. The starter feeling words are Nervous, Fun, Proud, Hard, Easy, Surprised and Close to her, plus "+ Add your own", saved where feelings save today. The celebration names the event, quotes the key phrase and the feeling, lists the +1 lines with skill colour dots, and ends on "Back to the quest". No confetti, no streak. Save the same fields as today's form.
 - Done when: `/c/src/flutter/bin/flutter test test/i_did_it_pages_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 15: Tap a word for its English
+- Files: new `lib/quiet_room/word_gloss.dart`, `lib/components/pages/quiet_room_mastery/probe_widgets.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, new `test/word_gloss_test.dart`
+- Plan slice: in a Japanese sentence on a card, each word is tappable and shows its English in a small popup (#325). Sentences already space their words, so each chunk looks up the course word it starts with, after a trailing particle or verb ending is stripped. A chunk with no match is plain text. A tap never shows the card's own answer: the blank on a fill card and the target word on a recall card stay plain. A tap marks the card hinted, in every format, so a right answer after it earns no tick. This uses the existing hinted state, with no new field and no change to `mastery_rule.dart`. The result card then shows the #319 hinted line.
+- Done when: `/c/src/flutter/bin/flutter test test/word_gloss_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
