@@ -102,7 +102,7 @@ void main() {
     expect(launch.daysMissed, 0);
     expect(launch.plan!.day, day0);
     expect(launch.plan!.section(PlanSection.practice), isNotEmpty);
-    // No goal yet (D14): the lesson draws from the studied lessons only.
+    // No goal yet and lessons studied (D14): the lesson draws from the studied lessons only.
     final met = metItems(catalog.items, await studiedLessons(store));
     expect(launch.plan!.entries.every((e) => met.contains(e.itemId)), isTrue);
     final stored = await store.day(day0);

@@ -171,14 +171,17 @@ void main() {
 
   testWidgets(
       'the copy says an unticked lesson stays out of the daily lesson until it is ticked '
-      'or a goal uses it', (tester) async {
-    // buildPlan draws New and untouched Practice items from met items only (plan
-    // 2026-11-30, D14), so an unticked lesson's items never arrive on their own.
+      'or a goal uses it, and that no tick teaches the first lessons',
+      (tester) async {
+    // buildPlan draws New and untouched Practice items from met items (plan 2026-11-30,
+    // D14), so an unticked lesson's items never arrive on their own while another lesson is
+    // ticked. With none ticked, New teaches the course's first lessons (#322).
     await pumpConfirm(tester);
     expect(
         find.text(
             'Untick a lesson you have not studied. Its items stay out of your '
-            'daily lesson until you tick the lesson or a goal uses them.'),
+            'daily lesson until you tick the lesson or a goal uses them. With no '
+            "lesson ticked, the daily lesson teaches the course's first lessons."),
         findsOneWidget);
     final shown = tester
         .widgetList<Text>(find.byType(Text))
@@ -209,6 +212,8 @@ void main() {
             'its items stay New and out of the daily lesson until the lesson '
             'is ticked or a goal uses them'));
     expect(section, contains('**Clear all seeds nothing.**'));
+    // With no lesson ticked, the daily lesson teaches the first lessons (#322).
+    expect(section, contains("teaches the course's first lessons"));
     // The old rule: unticked items arriving on their own, and Clear all opening on a lesson.
     for (final stale in [
       'daily intake',

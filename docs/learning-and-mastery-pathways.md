@@ -146,7 +146,7 @@ material. The lesson does not name the goal. The goal's progress shows after the
 
 | Part | What it is | Share of the items | Source |
 | --- | --- | --- | --- |
-| New | Items the learner has not met. Each opens with a teach card. | About 20%, at most 2 | The goal's open small goals, nearest due date first |
+| New | Items the learner has not practiced. One not on a sheet opens with a teach card. | About 20%, at most 2 | The goal's open small goals, nearest due date first. With no goal, the studied lessons in lesson order. With no goal and nothing studied, the first lessons of the course (rule 8) |
 | Practice | Items in Learning | About 50% | Goal items from sheets, then goal items the lesson taught, plus 2 places for studied words no goal uses |
 | Keep | Surprise checks, and Mastered items resurfacing as occasional surprises | About 30% | What the schedule picks for today |
 
@@ -174,7 +174,15 @@ material. The lesson does not name the goal. The goal's progress shows after the
 7. **Extra practice.** After the daily lesson, the learner can start extra practice as often as
    they want. It counts toward Learning. A format still earns credit once a day (Learning rule 2),
    so extra practice trains formats the item has not earned today. Extra practice has no surprise
-   checks. Its new items count toward the daily cap of 8.
+   checks. Its new items count toward the daily cap of 8. A tap that finds nothing to practice
+   says why, for example that today's new items are all used.
+8. **A first lesson with nothing studied.** With no goal and no lesson marked studied (a new
+   learner, or one after a reset), New takes words and grammar from the first lessons of the
+   course, a word then a grammar point in turn, lowest lesson first. None is on a sheet, so each
+   opens with a teach card, and the caps of rule 5 hold. Once a lesson is marked studied or a
+   goal supplies items, New comes from them again (operator ruling 2026-12-06, #322).
+9. **Never done with nothing to do.** A day whose lesson held nothing is never shown as done. If
+   the course is empty, or did not load, the lesson card says so.
 
 **Known gap.** Goals with aggressive dates should allow the learner to focus more on new material,
 as a tradeoff against practice and mastery. The shares above are fixed for now. A later version

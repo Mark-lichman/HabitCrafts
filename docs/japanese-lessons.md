@@ -436,7 +436,9 @@ only when the pools run short. The session shows its three parts in this order
 
 - **New**: at most `kNewPerLesson` items the learner has not practiced. With a goal, they come
   from the goal's open small goals, nearest due date first. With no goal, they come from the
-  studied lessons in lesson order (`metItems` in `studied.dart`). An item not on a studied lesson
+  studied lessons in lesson order (`metItems` in `studied.dart`). With no goal and no studied
+  lesson, they come from the first lessons of the course (`firstLessonsIntake`, #322): a word
+  then a grammar point in turn, lowest lesson first. An item not on a studied lesson
   opens with a **teach card**, then a pick of the same item. The teach card shows the item, its
   picture, meaning, audio, a Speak button that never grades, and for a pattern its grammar
   point. It writes nothing, so it earns nothing and is never a miss.
@@ -471,7 +473,9 @@ more** (`kOneMoreBlock` more, in `session_widget.dart`) runs only on a tap, and 
 next item fits inside the ceiling. On a finished day the home shows "Done. Close the app." with
 what the lesson moved on the goal, and the **Extra practice** card: `buildPlan(extra: true)`
 builds New and Practice only, never a surprise check, and each card asks only the formats the
-item has not earned a credit in today. Its new items count toward the same daily cap.
+item has not earned a credit in today. Its new items count toward the same daily cap. A tap
+that opens nothing says why (`extraPracticeEmptyLine` in `tonight_card.dart`). A day whose plan
+held nothing is never shown done: the card says the course is empty, or that nothing is due.
 
 ### The first-launch seed
 
@@ -481,9 +485,10 @@ run from `kSeedFirstWordLesson` to `kSeedLastWordLesson` for words and from
 `kSeedFirstGrammarLesson` to `kSeedLastGrammarLesson` for grammar (`seed.dart`). The grammar
 ticks extend to the last grammar lesson opened when it is past `kSeedLastGrammarLesson`
 (`defaultSeedLessons` in `seed_confirm_widget.dart`); it never unticks one. Any lesson can
-be unticked: its items stay New and out of the daily lesson until the lesson is ticked or a
-goal uses them. With no goal, the daily lesson draws New from the studied lessons only
-(`metItems` in `studied.dart`).
+be unticked: while another lesson is ticked, its items stay New and out of the daily lesson
+until the lesson is ticked or a goal uses them. With no goal, the daily lesson draws New from
+the studied lessons (`metItems` in `studied.dart`), or, when no lesson is studied, from the
+course's first lessons.
 
 `seedFromLessons` gives every word and grammar point of the ticked lessons, every particle a
 ticked grammar lesson teaches (its first `taught_in` lesson), and every foundation item
@@ -492,9 +497,10 @@ lesson names), a due day spread over `kSeedSpreadDays` days in lesson order. An 
 lesson's particle stays out with that lesson.
 
 **Clear all seeds nothing.** When no lesson is ticked, the seed writes nothing, not even the
-foundation items, and it stores no studied lesson. With no goal, the daily lesson then stays
-empty. A foundation item counts as met once any lesson is ticked, so the foundation items
-arrive only after that, or through a goal that uses them.
+foundation items, and it stores no studied lesson. With no goal, the daily lesson then teaches
+the course's first lessons, each item opened with a teach card, under the day's teach cap
+(`kTeachPerDay`). A foundation item counts as met once any lesson is ticked, so the foundation
+items arrive only after that, or through a goal that uses them.
 
 The ticked lessons are stored as `studied` events, one per lesson change, and the studied set is
 the latest event per lesson, so the last write wins on every device (`studied.dart`). A Studied

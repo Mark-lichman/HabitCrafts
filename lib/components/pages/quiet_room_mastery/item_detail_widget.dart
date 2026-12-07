@@ -94,7 +94,8 @@ const String kOneTemplateLine =
     'One question kind only, so no second kind is needed.';
 
 /// The next-review line of an item with no schedule and no seed. It promises no arrival:
-/// with no goal, the daily lesson draws New from studied lessons only.
+/// with no goal, the daily lesson draws New from studied lessons, or from the course's first
+/// lessons only while no lesson is studied (#322).
 const String kNotQueuedLine =
     'Not in your daily lesson yet. It joins once its lesson is studied or a '
     'goal uses it.';

@@ -3,7 +3,8 @@
 // 10 items, fewer only when the pools run short; at most 2 New; the order New, Practice, Keep;
 // at most 3 surprise checks; Keep first when space is short; 2 places for studied words no
 // goal uses, latest lesson first; New from the goal's open small goals, nearest due date first,
-// with a teach card for an item not on a sheet; with no goal, studied lessons only; a break of
+// with a teach card for an item not on a sheet; with no goal, studied lessons; with no goal and
+// nothing studied, the first lessons of the course, each taught (#322); a break of
 // 2 or more days pauses New; New pauses past the target and at the day's cap (8, or 12 after a
 // finished day); extra practice has no check, asks only the formats not earned today, and its
 // new items count toward the cap; a studied toggle moves a goal item between New and Practice.
@@ -218,12 +219,151 @@ void main() {
     expect(p.builtAtUtc, clock.now().toUtc());
   });
 
-  group('with no goals, studied lessons only (D14)', () {
-    test('no studied lesson and no goal: an empty lesson', () async {
+  group('with no goal and nothing studied, the first lessons (#322)', () {
+    final askableWords = [
+      for (final w in catalog.ofKind(ItemKind.word))
+        if (w.lesson != null && w.scoredProbes.isNotEmpty) w
+    ];
+    final askableGrammar = [
+      for (final i in catalog.items)
+        if (i.kind != ItemKind.word &&
+            i.lesson != null &&
+            !i.isFoundation &&
+            i.scoredProbes.isNotEmpty)
+          i
+    ];
+    int lowest(List<ItemDef> items) =>
+        items.map((i) => i.lesson!).reduce((a, b) => a < b ? a : b);
+
+    test(
+        'empty history: New teaches a word and a grammar point from the lowest '
+        'lessons, within the caps', () async {
       final p = await lesson(JpStoreMemory());
+      final fresh = p.section(PlanSection.newItems);
+      expect(fresh, hasLength(kNewPerLesson));
+      expect(fresh.length, lessThanOrEqualTo(kTeachPerDay));
+      expect(fresh.every((e) => e.teach && e.fresh), isTrue,
+          reason:
+              'none is on a studied lesson, so each opens with a teach card');
+      expect(
+          fresh.every((e) => e.formats.contains(AttemptFormat.pick)), isTrue);
+      expect(p.newSkip, NewSkip.none);
+      // Mixed kinds: a word first, then a grammar point, not all words.
+      expect(fresh.first.kind, ItemKind.word);
+      expect(fresh.last.kind, isNot(ItemKind.word));
+      expect(fresh.first.lesson, lowest(askableWords));
+      expect(fresh.last.lesson, lowest(askableGrammar));
+      // Nothing in Learning and nothing studied: no Practice and no Keep.
+      expect(p.entries, hasLength(fresh.length));
+      expectPartOrder(p);
+    });
+
+    test(
+        'the intake runs each kind in lesson order, a word then a grammar point in '
+        'turn, and leaves out the foundation items', () {
+      final order = firstLessonsIntake(catalog, const {}, 40);
+      expect(order, hasLength(40));
+      for (var i = 0; i < order.length; i++) {
+        expect(order[i].kind == ItemKind.word, i.isEven, reason: '$i');
+      }
+      expect(order.any((i) => i.isFoundation || i.lesson == null), isFalse);
+      for (final ofKind in [
+        order.where((i) => i.kind == ItemKind.word).toList(),
+        order.where((i) => i.kind != ItemKind.word).toList(),
+      ]) {
+        final lessons = [for (final i in ofKind) i.lesson!];
+        expect(lessons, [...lessons]..sort());
+      }
+      // A left-out item is skipped and the next one takes its place.
+      final skipped = firstLessonsIntake(catalog, {order.first.id}, 1);
+      expect(skipped.single.id, isNot(order.first.id));
+    });
+
+    test('the next day brings the next items: what was taught is not new',
+        () async {
+      final store = JpStoreMemory();
+      final first = await lesson(store, day: today - 1);
+      for (final e in first.section(PlanSection.newItems)) {
+        await answer(store, catalog.byId(e.itemId)!, today - 1);
+      }
+      final p = await lesson(store);
+      final fresh = p.section(PlanSection.newItems);
+      expect(fresh, hasLength(kNewPerLesson));
+      expect(fresh.every((e) => e.teach), isTrue);
+      final taught = {for (final e in first.entries) e.itemId};
+      expect(fresh.any((e) => taught.contains(e.itemId)), isFalse);
+      // Yesterday's items are in Learning now, so Practice takes them.
+      expect({for (final e in p.section(PlanSection.practice)) e.itemId},
+          containsAll(taught));
+    });
+
+    test(
+        'the teach cap holds: after 2 taught items today, extra practice teaches '
+        'none', () async {
+      final store = JpStoreMemory();
+      final p = await lesson(store);
+      for (final e in p.section(PlanSection.newItems)) {
+        await answer(store, catalog.byId(e.itemId)!, today);
+      }
+      final extra = await lesson(store, extra: true);
+      expect(extra.extra, isTrue);
+      expect(extra.entries.any((e) => e.teach), isFalse);
+      expect(extra.section(PlanSection.newItems), isEmpty);
+      expect(extra.section(PlanSection.keep), isEmpty);
+    });
+
+    test('extra practice on an empty history teaches the first lessons too',
+        () async {
+      final extra = await lesson(JpStoreMemory(), extra: true);
+      final fresh = extra.section(PlanSection.newItems);
+      expect(fresh, hasLength(kNewPerLesson));
+      expect(fresh.every((e) => e.teach), isTrue);
+      expect({for (final e in fresh) e.kind == ItemKind.word}, {true, false});
+    });
+
+    test('a break of 2 or more days still pauses New', () async {
+      final p =
+          await lesson(JpStoreMemory(), daysMissed: kReturnModeDaysMissed);
+      expect(p.newSkip, NewSkip.daysMissed);
       expect(p.entries, isEmpty);
     });
 
+    test('a spent day cap still pauses New', () async {
+      final store = JpStoreMemory();
+      // 8 items first answered today, the day's cap.
+      for (final w in askableWords.skip(20).take(kNewPerDay)) {
+        await answer(store, w, today);
+      }
+      final p = await lesson(store);
+      expect(p.newSkip, NewSkip.capReached);
+      expect(p.section(PlanSection.newItems), isEmpty);
+    });
+
+    test('a studied lesson switches back to the studied rule', () async {
+      final store = JpStoreMemory();
+      await study(store, {studiedLesson});
+      final met = metItems(catalog.items, await studiedLessons(store));
+      final p = await lesson(store);
+      final fresh = p.section(PlanSection.newItems);
+      expect(fresh, isNotEmpty);
+      expect(fresh.every((e) => met.contains(e.itemId) && !e.teach), isTrue);
+    });
+
+    test('a goal that supplies items switches back to the goal rule', () async {
+      final store = JpStoreMemory();
+      final goalWords = wordsOf(unstudiedLesson).take(3).toList();
+      final goals = GoalSnapshot(
+          bigGoals: [bigGoal()],
+          smallGoals: [smallGoal('a', goalWords, endDay: today + 20)]);
+      final p = await lesson(store, goals: goals);
+      final ids = {for (final w in goalWords) w.id};
+      final fresh = p.section(PlanSection.newItems);
+      expect(fresh, isNotEmpty);
+      expect(fresh.every((e) => ids.contains(e.itemId)), isTrue);
+    });
+  });
+
+  group('with no goals and a lesson studied, studied lessons only (D14)', () {
     test(
         'New and Practice draw from studied lessons only: 10 items, 2 new, no '
         'teach card', () async {
@@ -1023,7 +1163,10 @@ void main() {
           leftLearningOn: today - 10,
           checkFrom: today - 10));
       final p = await lesson(store);
-      expect(p.entries, isEmpty);
+      // Nothing studied, so New teaches the first lessons (#322); neither gone id joins.
+      expect(p.entries.any((e) => e.itemId.startsWith('gone:')), isFalse);
+      expect(p.section(PlanSection.keep), isEmpty);
+      expect(p.section(PlanSection.practice), isEmpty);
     });
 
     test('building a lesson writes nothing to the record', () async {

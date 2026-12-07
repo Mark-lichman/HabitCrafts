@@ -60,6 +60,8 @@ import '/components/pages/quiet_room_mastery/lessons_path_widget.dart';
 import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart';
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
+import '/components/pages/quiet_room_mastery/plan_builder.dart'
+    show courseIsEmpty;
 import '/components/pages/quiet_room_mastery/relaunch.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart';
 import '/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
@@ -82,6 +84,9 @@ export '/components/pages/quiet_room_mastery/tonight_card.dart'
         kExtraPracticeAbout,
         kExtraPracticeStart,
         kExtraPracticeEmpty,
+        kExtraPracticeCapSpent,
+        kNothingDueToday,
+        kTonightCourseEmpty,
         todaySectionsLine,
         cardsOf,
         answeredLine,
@@ -289,7 +294,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   bool _extraBusy = false;
 
   /// The last Extra practice tap found nothing to practice.
-  bool _extraEmpty = false;
+  String? _extraNote;
 
   /// "Not now" on Welcome back: the home for the rest of this visit.
   bool _pastWelcome = false;
@@ -356,7 +361,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           _record = record;
           _skills = skills;
           _goals = goals;
-          _extraEmpty = false;
+          _extraNote = null;
           _launchError = null;
         });
       }
@@ -399,7 +404,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   }
 
   /// Opens an extra practice for today over the home ([openExtraPractice]), then reads Tonight
-  /// again. An empty plan opens nothing and says so.
+  /// again. An empty plan opens nothing and says why, and so does a failed build (#322).
   Future<void> _startExtra() async {
     final launch = _launch;
     final store = _store;
@@ -409,20 +414,21 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     }
     setState(() => _extraBusy = true);
     try {
-      final opened = await openExtraPractice(context,
+      final note = await openExtraPractice(context,
           launch: launch,
           store: store,
           catalog: catalog,
           goals: _goals,
           clock: widget.clock);
       if (!mounted) return;
-      if (!opened) {
-        setState(() => _extraEmpty = true);
+      if (note != null) {
+        setState(() => _extraNote = note);
         return;
       }
       _refreshToday();
     } catch (e, s) {
       reportCaught(e, s, reason: 'while building the extra practice');
+      if (mounted) setState(() => _extraNote = extraPracticeErrorLine(e));
     } finally {
       if (mounted) setState(() => _extraBusy = false);
     }
@@ -579,7 +585,8 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
             onStart: _startSession,
             onExtra: _startExtra,
             extraBusy: _extraBusy,
-            extraEmpty: _extraEmpty,
+            extraNote: _extraNote,
+            courseEmpty: _catalog != null && courseIsEmpty(_catalog!),
           ),
           const SizedBox(height: 18),
           if (_record != null) ..._recordLines(t, _record!),
