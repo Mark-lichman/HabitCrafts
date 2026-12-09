@@ -744,7 +744,15 @@ void main() {
               goals: goals,
               clock: FixedClock(now),
               store: JpStoreMemory()));
-      expect(find.text('How much English, oldest first: A lot, A little.'),
+      // A small chart (design update plan Task 12), read aloud as the trend in words.
+      expect(
+          tester
+              .widget<EnglishTrendChart>(find.byType(EnglishTrendChart))
+              .trend,
+          [EnglishLevel.aLot, EnglishLevel.aLittle]);
+      expect(
+          find.bySemanticsLabel(
+              'How much English, oldest first: A lot, A little.'),
           findsOneWidget);
       // A lot of English never stops completion.
       expect(enabled(tester, 'big-complete'), isTrue);
