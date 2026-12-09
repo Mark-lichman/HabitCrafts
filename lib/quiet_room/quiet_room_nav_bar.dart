@@ -11,6 +11,11 @@
 //
 // A tab switches with `goNamed`, not `pushNamed`, so moving between tabs never grows the back
 // stack. The current tab does nothing when tapped.
+//
+// A screen opened with `Navigator.push` (a goal's tree from All goals, All goals from the tree)
+// sits over the router's page as a route with no page. The router does not know that route, so
+// `goNamed` to the location under it changes nothing. A tab tap therefore first pops every such
+// route, then goes to the tab's route.
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +41,17 @@ enum QuietRoomTab {
 
   /// The route name the tab goes to.
   final String routeName;
+}
+
+/// Switches to [tab] from any screen that shows the bar.
+///
+/// Pops the routes that `Navigator.push` put over the router's page, then goes to the tab's
+/// route. Without the pop, a tab for the location under a pushed screen is a dead tap: go_router
+/// skips a `go` to the location it already holds, and the pushed screen stays on top.
+void goToQuietRoomTab(BuildContext context, QuietRoomTab tab) {
+  final router = GoRouter.of(context);
+  Navigator.of(context).popUntil((route) => route.settings is Page);
+  router.goNamed(tab.routeName);
 }
 
 /// The shared bottom nav bar. [current] is the tab the screen belongs to.
@@ -83,7 +99,7 @@ class QuietRoomNavBar extends StatelessWidget {
       button: true,
       child: InkWell(
         key: ValueKey('nav-${tab.name}'),
-        onTap: active ? null : () => context.goNamed(tab.routeName),
+        onTap: active ? null : () => goToQuietRoomTab(context, tab),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(

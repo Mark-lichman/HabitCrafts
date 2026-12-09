@@ -196,6 +196,29 @@ Future<void> tapTab(WidgetTester tester, QuietRoomTab tab) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps the control keyed [key], which opens a screen with Navigator.push.
+Future<void> openPushed(WidgetTester tester, String key) async {
+  final control = find.byKey(ValueKey(key));
+  await tester.ensureVisible(control);
+  await tester.tap(control);
+  await tester.pump();
+  await settle(tester);
+  await tester.pumpAndSettle();
+}
+
+/// The router's navigator, read from the router's own key and not from the nav bar's code.
+NavigatorState rootNavigator(TabApp app) =>
+    app.router.routerDelegate.navigatorKey.currentState!;
+
+/// The path the router holds.
+String location(TabApp app) =>
+    app.router.routerDelegate.currentConfiguration.uri.path;
+
+/// The coffee goal, paused: no goal is active, so the Goals tab shows "See all goals".
+GoalSnapshot pausedCoffee() => GoalSnapshot(bigGoals: [
+      coffee().bigGoals.single.copyWith(status: GoalStatus.paused),
+    ], smallGoals: coffee().smallGoals);
+
 void main() {
   setUpAll(holdHttpRequests);
 
@@ -404,6 +427,115 @@ void main() {
       await tapTab(tester, QuietRoomTab.today);
       expect(app.depth, 1);
       expect(find.byType(QuietRoomTodayWidget), findsOneWidget);
+    });
+  });
+
+  // A goal's tree opened from All goals, and All goals opened from the tree, are routes that
+  // Navigator.push put over the router's page. The router's location does not change.
+  group('a tab tapped on a screen opened by Navigator.push', () {
+    testWidgets(
+        'Progress on a goal opened from All goals closes the tree and shows All goals',
+        (tester) async {
+      final app = await pumpTabs(tester, goals: coffee());
+      await tapTab(tester, QuietRoomTab.progress);
+      await openPushed(tester, 'goal-row-coffee');
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(location(app), AllGoalsWidget.routePath);
+      expect(rootNavigator(app).canPop(), isTrue);
+
+      await tapTab(tester, QuietRoomTab.progress);
+
+      expect(find.byType(GoalTreeWidget), findsNothing);
+      expect(find.byType(AllGoalsWidget), findsOneWidget);
+      expect(currentTab(tester), QuietRoomTab.progress);
+      expect(location(app), AllGoalsWidget.routePath);
+      expect(rootNavigator(app).canPop(), isFalse);
+    });
+
+    testWidgets(
+        'Goals on All goals opened from the tree closes All goals and shows the tree',
+        (tester) async {
+      final app = await pumpTabs(tester, goals: pausedCoffee());
+      await tapTab(tester, QuietRoomTab.goals);
+      await openPushed(tester, 'tree-all-goals');
+      expect(find.byType(AllGoalsWidget), findsOneWidget);
+      expect(location(app), GoalTreeWidget.routePath);
+      expect(rootNavigator(app).canPop(), isTrue);
+
+      await tapTab(tester, QuietRoomTab.goals);
+
+      expect(find.byType(AllGoalsWidget), findsNothing);
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(find.text(kNoActiveGoalLine), findsOneWidget);
+      expect(currentTab(tester), QuietRoomTab.goals);
+      expect(location(app), GoalTreeWidget.routePath);
+      expect(rootNavigator(app).canPop(), isFalse);
+    });
+
+    testWidgets(
+        'a tab for another route leaves the pushed screen and opens that route',
+        (tester) async {
+      final app = await pumpTabs(tester, goals: coffee());
+      await tapTab(tester, QuietRoomTab.progress);
+      await openPushed(tester, 'goal-row-coffee');
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
+
+      await tapTab(tester, QuietRoomTab.today);
+
+      expect(find.byType(GoalTreeWidget), findsNothing);
+      expect(find.byType(AllGoalsWidget), findsNothing);
+      expect(find.byType(QuietRoomTodayWidget), findsOneWidget);
+      expect(currentTab(tester), QuietRoomTab.today);
+      expect(location(app), HomePageWidget.routePath);
+      expect(app.depth, 1);
+      expect(rootNavigator(app).canPop(), isFalse);
+    });
+
+    testWidgets(
+        'with pushed screens stacked, a tab closes each of them, not only the top one',
+        (tester) async {
+      final app = await pumpTabs(tester, goals: pausedCoffee());
+      await tapTab(tester, QuietRoomTab.goals);
+      await openPushed(tester, 'tree-all-goals');
+      await openPushed(tester, 'goal-row-coffee');
+      // The paused goal's tree, over All goals, over the tree page.
+      expect(find.text(goalName), findsOneWidget);
+      expect(find.byType(AllGoalsWidget), findsNothing);
+      expect(location(app), GoalTreeWidget.routePath);
+
+      await tapTab(tester, QuietRoomTab.progress);
+
+      expect(find.byType(GoalTreeWidget), findsNothing);
+      expect(find.byType(AllGoalsWidget), findsOneWidget);
+      expect(currentTab(tester), QuietRoomTab.progress);
+      expect(location(app), AllGoalsWidget.routePath);
+      expect(app.depth, 1);
+      expect(rootNavigator(app).canPop(), isFalse);
+    });
+
+    testWidgets(
+        'goToQuietRoomTab closes each pushed screen over the location it goes to',
+        (tester) async {
+      final app = await pumpTabs(tester, goals: pausedCoffee());
+      await tapTab(tester, QuietRoomTab.goals);
+      await openPushed(tester, 'tree-all-goals');
+      await openPushed(tester, 'goal-row-coffee');
+      // The top screen is a tree, so its own Goals tab is the current tab and takes no tap.
+      // The call goes to the location under both pushed screens.
+      expect(find.text(goalName), findsOneWidget);
+      expect(location(app), GoalTreeWidget.routePath);
+
+      goToQuietRoomTab(tester.element(navBar), QuietRoomTab.goals);
+      await tester.pump();
+      await settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AllGoalsWidget), findsNothing);
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(find.text(kNoActiveGoalLine), findsOneWidget);
+      expect(find.text(goalName), findsNothing);
+      expect(location(app), GoalTreeWidget.routePath);
+      expect(rootNavigator(app).canPop(), isFalse);
     });
   });
 }
