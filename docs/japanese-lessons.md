@@ -150,7 +150,10 @@ help, so a right answer after it earns no credit (`creditOf` in `attempt.dart`).
 In a Review session, a fill-in card offers two taps under Check. "Show English" shows the whole
 sentence in English and is free in write and say: a right answer after it still earns its
 credit. "Show grammar hint" shows the rule without the answer: a right answer after it is
-hinted, earns nothing and is never a miss. A particle card's
+hinted, earns nothing and is never a miss. A grammar point's fill-in card also shows the
+point's plain heading and goal under "Fill in the missing part", free and never the answer; a
+particle card shows none (plan 2026-12-06, Task 13). A heading or a goal that holds an accepted
+answer is left out (`fillCueOf` in `probe_widgets.dart`). A particle card's
 grammar hint is the particle's meaning, and its English comes from
 `pipeline/jp/particle_english.json`, which is AI-drafted and not yet reviewed.
 
@@ -460,8 +463,7 @@ median answer time per kind, which is how the estimates get retuned by hand.
 
 The **Review session** (`session_widget.dart`) walks the lesson one item per screen under a line
 such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
-with a hint and no credit, or Mastered. Clear shows the new interval, except when the item waits
-for a surprise check: then no day shows.
+with a hint and no credit, or Mastered. Clear shows no review date (#324).
 A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
 One more try." A right second try earns nothing. After the second try, or when the answer was
 already on screen (Not yet, Missed it), the item returns at the end of its part, at most

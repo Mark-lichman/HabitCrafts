@@ -228,4 +228,47 @@ void main() {
       expect(a.hintLevel, 1);
     });
   });
+
+  group('the lesson doc teaches the cue and no review date on a result card',
+      () {
+    // docs/japanese-lessons.md is in no plan task's file list, so this scan keeps it with the
+    // code: the result card names no next review (#324) and the fill card shows a free cue.
+    // The doc wraps its lines, so the scan reads it with every run of white space as one space.
+    String flat(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
+    final dated = RegExp(
+        r'shows the (new |next )?interval|next review in|no day shows',
+        caseSensitive: false);
+    final doc = flat(File('docs/japanese-lessons.md').readAsStringSync());
+
+    test('the doc claims no interval and no review day on a result card', () {
+      expect(dated.allMatches(doc).map((m) => m.group(0)), isEmpty);
+      expect(doc, contains('Clear shows no review date (#324).'));
+    });
+
+    test('the doc names the free cue under the card label', () {
+      expect(doc, contains('under "Fill in the missing part", free'));
+      expect(doc, contains('never the answer; a particle card shows none'));
+      expect(doc, contains('`fillCueOf`'));
+    });
+
+    test('the scan catches a dated line across a line break and passes #324',
+        () {
+      for (final line in [
+        'Clear shows the new interval, except when the item waits\n'
+            'for a surprise check: then no day shows.',
+        'Clear shows the\nnew interval',
+        'the card says "Next review in 3 days."',
+        'then no day\nshows',
+      ]) {
+        expect(dated.hasMatch(flat(line)), isTrue, reason: line);
+      }
+      for (final line in [
+        'No result card names a next review (#324): a learning item shows no dates.',
+        'Clear shows no review date (#324).',
+        'within `loadSpreadFraction` of the interval',
+      ]) {
+        expect(dated.hasMatch(flat(line)), isFalse, reason: line);
+      }
+    });
+  });
 }
