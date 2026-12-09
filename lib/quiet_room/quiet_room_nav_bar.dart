@@ -10,7 +10,10 @@
 //   * You: the You page (`quietRoomYou`, Task 2).
 //
 // A tab switches with `goNamed`, not `pushNamed`, so moving between tabs never grows the back
-// stack. The current tab does nothing when tapped.
+// stack. The current tab does nothing when tapped. A screen that belongs to no tab passes no
+// current tab, so every tab takes a tap: a goal's tree for a goal that is not the main goal is
+// not the Goals tab, and its Goals tab opens the main goal's tree (design update Phase 1
+// ruling, Task 6).
 //
 // A screen opened with `Navigator.push` (a goal's tree from All goals, All goals from the tree)
 // sits over the router's page as a route with no page. The router does not know that route, so
@@ -54,11 +57,12 @@ void goToQuietRoomTab(BuildContext context, QuietRoomTab tab) {
   router.goNamed(tab.routeName);
 }
 
-/// The shared bottom nav bar. [current] is the tab the screen belongs to.
+/// The shared bottom nav bar. [current] is the tab the screen belongs to, or null for a screen
+/// that belongs to no tab.
 class QuietRoomNavBar extends StatelessWidget {
   const QuietRoomNavBar({super.key, required this.current});
 
-  final QuietRoomTab current;
+  final QuietRoomTab? current;
 
   @override
   Widget build(BuildContext context) {
@@ -124,11 +128,12 @@ class QuietRoomNavBar extends StatelessWidget {
 }
 
 /// [child] with the shared nav bar under it, for a screen that builds its own scaffold.
+/// [current] null marks no tab current.
 class QuietRoomNavFrame extends StatelessWidget {
   const QuietRoomNavFrame(
       {super.key, required this.current, required this.child});
 
-  final QuietRoomTab current;
+  final QuietRoomTab? current;
   final Widget child;
 
   @override
