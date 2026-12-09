@@ -1,0 +1,124 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// The shared Quiet Room nav bar (plan 2026-12-06 design update, Task 1, D1 and D3). One bar,
+// five tabs, on every main screen:
+//   * Today: the signed-in home, served at `homePage` (nav.dart has no `quietRoomToday` route);
+//   * Goals: the main goal's tree, `/quietRoomGoalTree` with no goal named;
+//   * Library: the Quiet Room Library, served at `libraryPage` (nav.dart registers no
+//     `/quietRoomLibrary` route; `libraryPage` builds QuietRoomLibraryWidget);
+//   * Progress: the quest log, `/quietRoomGoals`, which carries the Study record link;
+//   * You: the You page (`quietRoomYou`, Task 2).
+//
+// A tab switches with `goNamed`, not `pushNamed`, so moving between tabs never grows the back
+// stack. The current tab does nothing when tapped.
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '/flutter_flow/quiet_room.dart';
+
+/// The You page's route name (Task 2 registers the route).
+const String kQuietRoomYouRoute = 'quietRoomYou';
+
+/// The five tabs, in bar order.
+enum QuietRoomTab {
+  today('Today', Icons.home_outlined, 'homePage'),
+  goals('Goals', Icons.flag_outlined, 'quietRoomGoalTree'),
+  library('Library', Icons.menu_book_outlined, 'libraryPage'),
+  progress('Progress', Icons.bar_chart_outlined, 'quietRoomGoals'),
+  you('You', Icons.person_outline, kQuietRoomYouRoute);
+
+  const QuietRoomTab(this.label, this.icon, this.routeName);
+
+  final String label;
+  final IconData icon;
+
+  /// The route name the tab goes to.
+  final String routeName;
+}
+
+/// The shared bottom nav bar. [current] is the tab the screen belongs to.
+class QuietRoomNavBar extends StatelessWidget {
+  const QuietRoomNavBar({super.key, required this.current});
+
+  final QuietRoomTab current;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return Material(
+      color: t.surface,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: t.border, width: 1)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 64,
+            child: Center(
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
+                child: Row(
+                  children: [
+                    for (final tab in QuietRoomTab.values)
+                      Expanded(child: _item(context, t, tab)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(BuildContext context, QuietRoomTokens t, QuietRoomTab tab) {
+    final active = tab == current;
+    final c = active ? t.ink : t.inkMuted;
+    return Semantics(
+      selected: active,
+      button: true,
+      child: InkWell(
+        key: ValueKey('nav-${tab.name}'),
+        onTap: active ? null : () => context.goNamed(tab.routeName),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(tab.icon, size: 20, color: c),
+              const SizedBox(height: 3),
+              Text(tab.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.schibstedGrotesk(
+                      fontSize: 11,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      color: c)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [child] with the shared nav bar under it, for a screen that builds its own scaffold.
+class QuietRoomNavFrame extends StatelessWidget {
+  const QuietRoomNavFrame(
+      {super.key, required this.current, required this.child});
+
+  final QuietRoomTab current;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: QuietRoomTokens.of(context).canvas,
+        body: child,
+        bottomNavigationBar: QuietRoomNavBar(current: current),
+      );
+}

@@ -21,6 +21,9 @@
 // and names the signed-in learner's goal words first: the list's default goal source is the
 // shared one (`SharedGoalSource`, goal_source.dart, Task 26).
 // The search box filters the sheets by title or item count line.
+//
+// The Library is the Library tab (plan 2026-12-06 design update, Task 1): it shows the shared
+// Quiet Room nav bar ([QuietRoomNavBar]). nav.dart serves it at `libraryPage`.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -34,10 +37,18 @@ import '/components/pages/quiet_room_mastery/review_page.dart'
 import '/components/pages/quiet_room_mastery/studied_toggle.dart'
     show StudiedSheetsList;
 import '/quiet_room/lesson_catalog.dart';
+import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 
 class QuietRoomLibraryWidget extends StatefulWidget {
-  const QuietRoomLibraryWidget({super.key});
+  const QuietRoomLibraryWidget({super.key, this.lessons, this.articles});
+
+  /// The lessons and the resources to show in place of the Firestore queries. Tests only: a
+  /// widget test cannot open Firestore. Null reads Firestore.
+  @visibleForTesting
+  final Stream<List<LessonsRecord>>? lessons;
+  @visibleForTesting
+  final Stream<List<ArticlesRecord>>? articles;
 
   static String routeName = 'quietRoomLibrary';
   static String routePath = '/quietRoomLibrary';
@@ -81,7 +92,9 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
     final t = QuietRoomTokens.of(context);
     return Scaffold(
       backgroundColor: t.canvas,
+      bottomNavigationBar: const QuietRoomNavBar(current: QuietRoomTab.library),
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -179,7 +192,8 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
 
   Widget _lessons(QuietRoomTokens t) {
     return StreamBuilder<List<LessonsRecord>>(
-      stream: queryLessonsRecord(queryBuilder: (q) => q.orderBy('order')),
+      stream: widget.lessons ??
+          queryLessonsRecord(queryBuilder: (q) => q.orderBy('order')),
       builder: (context, snapshot) {
         final lessons = (snapshot.data ?? const <LessonsRecord>[])
             .where((l) => _matches(l.title, l.description))
@@ -230,7 +244,8 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
 
   Widget _resources(QuietRoomTokens t) {
     return StreamBuilder<List<ArticlesRecord>>(
-      stream: queryArticlesRecord(queryBuilder: (q) => q.orderBy('order')),
+      stream: widget.articles ??
+          queryArticlesRecord(queryBuilder: (q) => q.orderBy('order')),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return Center(
