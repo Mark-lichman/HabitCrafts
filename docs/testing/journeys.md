@@ -70,8 +70,9 @@ session redirects to `/initialPage` and returns to the intended destination afte
 
 **Actor:** signed-in user · **Status:** UNVERIFIED
 
-**Steps:** `/exploreHabitsPage` → pick a suggestion (or Create Habit) → `/createHabitPage` → set behaviour, why, celebration, icon, category → optionally set a
-reminder → save.
+**Steps:** `/exploreHabitsPage` → pick a suggestion → `/createHabitPage` → set behaviour, why,
+celebration, icon, category → optionally set a reminder → save. The plus button on the bottom nav
+of `/libraryPage` and `/progressPage` opens `/createHabitPage` directly.
 
 **Assertions:**
 1. Saving creates one `habits` document with `user` set to the caller's `users/{uid}` **reference**,
@@ -93,8 +94,8 @@ reminder → save.
 
 **Actor:** signed-in user · **Status:** BROKEN (#20)
 
-**Steps:** `/groupsPage` → check-in → set feeling on the slider → enter what went well and what needs
-improvement → optionally share to group → submit.
+**Steps:** `/groupsPage` → check-in → set feeling on the slider → enter what went well and what
+needs improvement → optionally share to group → submit.
 
 **Assertions:**
 1. Submitting creates one `checkins` document with `user` as a reference and `date` set.
