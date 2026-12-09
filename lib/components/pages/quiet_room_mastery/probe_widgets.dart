@@ -580,8 +580,51 @@ class _ChooseProbeState extends State<ChooseProbe> {
 
 // --- typed fill ----------------------------------------------------------------
 
+/// The key of a fill card's cue line ([TypedFillProbe.cue]).
+const Key kFillCueKey = ValueKey('fill-card-cue');
+
+/// The cue a grammar fill card shows free under "Fill in the missing part" (plan
+/// 2026-12-06, Task 13): what the card practices, since a blank can take more than one
+/// right answer (やすみ＿＿ takes ます as well as the target なんです). It is the point's
+/// plain heading ([itemHeading]) and its [goal] from the catalog, "plain form (ふつう)＋
+/// んです（explanation）: explain a reason". The cue never gives the answer away: a part that
+/// holds any of [answers] (the answer and its accepted forms, spaces ignored) is dropped, so
+/// めいし＋なら, which asks なら, shows its goal alone. Null when nothing is left, and for an
+/// item that is not a grammar point (a particle cloze), which has no cue line. Pure.
+String? fillCueOf(ItemDef item,
+    {String? goal, Iterable<String> answers = const []}) {
+  if (item.kind != ItemKind.grammar) return null;
+  String squash(String s) => s.replaceAll(RegExp(r'\s'), '');
+  final hidden = [
+    for (final a in answers)
+      if (squash(a).isNotEmpty) squash(a)
+  ];
+  bool safe(String? s) =>
+      s != null &&
+      s.trim().isNotEmpty &&
+      !hidden.any((a) => squash(s).contains(a));
+  final heading = itemHeading(item).trim();
+  final what = goal?.trim();
+  final headingOk = safe(heading), goalOk = safe(what);
+  if (headingOk && goalOk) return '$heading: ${_lowerFirst(what!)}';
+  if (headingOk) return heading;
+  if (goalOk) return what;
+  return null;
+}
+
+/// [s] with its first letter lower case, unless its first word is "I" or an acronym.
+String _lowerFirst(String s) {
+  final first = s.split(' ').first;
+  if (first == 'I' || (first.length > 1 && first == first.toUpperCase())) {
+    return s;
+  }
+  return s[0].toLowerCase() + s.substring(1);
+}
+
 /// A fill-in item or a particle cloze, typed on the Japanese keyboard and judged by
-/// `checkTypedAnswer`. The [hint] names the rule, never the answer, and sits behind a
+/// `checkTypedAnswer`. A grammar point's card shows its [cue] ([fillCueOf]) under the label,
+/// free: it names the target, never the answer, so a right answer with it on screen is still
+/// a clear. The [hint] names the rule, never the answer, and sits behind a
 /// "Show grammar hint" tap: a right answer after it is hinted. The [english] sentence sits
 /// behind "Show English" and is free: a right answer after it is still a clear (operator
 /// ruling, 2026-11-05). "Show answer" is wrong and is recorded
@@ -597,6 +640,7 @@ class TypedFillProbe extends StatefulWidget {
     required this.checkItem,
     this.hint,
     this.english,
+    this.cue,
   });
 
   final ItemDef item;
@@ -607,6 +651,10 @@ class TypedFillProbe extends StatefulWidget {
 
   /// The whole sentence in English. Seeing it changes no grade.
   final String? english;
+
+  /// What the card practices ([fillCueOf]), shown from the start. Seeing it changes no
+  /// grade. Null shows no cue line.
+  final String? cue;
 
   /// The practice item `checkTypedAnswer` judges against, with its accepted forms and ruby
   /// twins. Required, because a [ProbeDef] carries no accepted forms and a catalog fill item
@@ -694,6 +742,14 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
     final open = _grade == null && !_selfCheck;
     return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, 'Fill in the missing part'),
+      if (widget.cue != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(widget.cue!,
+              key: kFillCueKey,
+              style:
+                  qrText(t, size: 14, weight: FontWeight.w600, color: t.ink)),
+        ),
       _prompt(t, widget.probe.text),
       TextField(
         controller: _typed,
