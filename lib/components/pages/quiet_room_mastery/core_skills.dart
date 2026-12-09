@@ -382,7 +382,10 @@ class CoreSkillBars extends StatelessWidget {
             container: true,
             label: '$name: ${r.value}',
             child: ExcludeSemantics(
+              // The track is the full row width, so an empty bar still draws its track. With
+              // no width, the track would shrink to its widest fill.
               child: Container(
+                width: double.infinity,
                 height: 6,
                 decoration: BoxDecoration(
                     color: t.canvasSunken,
