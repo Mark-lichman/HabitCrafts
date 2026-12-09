@@ -1233,14 +1233,18 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   Future<void> _finish(SessionEnd end) async {
     await _saveDay(_index, completed: true);
-    final moments = await _loadMoments();
     if (!mounted) return;
+    // The card shows at once. The moments wait on a goal read that can be slow on a poor
+    // network, so they fill in when it returns.
     setState(() {
       _end = end;
       _stopAt = null;
-      _moments = moments;
+      _moments = SessionMoments.none;
       _phase = _Phase.end;
     });
+    final moments = await _loadMoments();
+    if (!mounted || _phase != _Phase.end) return;
+    setState(() => _moments = moments);
   }
 
   /// The end card's moments ([sessionMomentsOf]) over the goals and the mastery states now. A
