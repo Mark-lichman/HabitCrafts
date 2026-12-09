@@ -114,10 +114,10 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | --- | --- | --- |
 | Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the lesson card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the lesson moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
 | Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path: one row per grammar lesson with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before the first grammar lesson: a lesson with a word sheet shows its words and counts, and one without says it has no word sheet. A row opens the lesson page |
-| Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and its next review, shown only while it is not waiting for a surprise check (never a check date), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
+| Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and no date (only an item not yet queued says so), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
 | Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
-| Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and its next review, shown only while it is not waiting for a surprise check (never a check date), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
-| Item page | `quiet_room_mastery/item_detail_widget.dart` | one item: its state pill, its ticks per format while Learning, then its checks while waiting or Mastered, never a check date, the Say-it counts on a grammar point, its attempt history newest first, the Discuss with Mari toggle, and Practice now. On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
+| Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
+| Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as the FFItemPath board draws it: its state chip; in Learning the tick dots per format and "One tick a day per format, only when you answer without help. N to go."; while it waits for a surprise check the check circles and "The next comes on a day you do not know."; once Mastered "You know (the word) for good." It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Say-it counts on a grammar point, its attempt history newest first, the Discuss with Mari toggle, and Practice now. On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
 | Review session | `quiet_room_mastery/review_page.dart`, `session_widget.dart` | the day's review queue, one item per screen, then the end card (see "The study record and the daily review"). Every unanswered card shows Review the lesson, and every card shows the Discuss with Mari toggle |
 | Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Today's quiet links: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
 | Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items in today's lesson, New paused, and Start |
@@ -150,7 +150,10 @@ help, so a right answer after it earns no credit (`creditOf` in `attempt.dart`).
 In a Review session, a fill-in card offers two taps under Check. "Show English" shows the whole
 sentence in English and is free in write and say: a right answer after it still earns its
 credit. "Show grammar hint" shows the rule without the answer: a right answer after it is
-hinted, earns nothing and is never a miss. A particle card's
+hinted, earns nothing and is never a miss. A grammar point's fill-in card also shows the
+point's plain heading and goal under "Fill in the missing part", free and never the answer; a
+particle card shows none (plan 2026-12-06, Task 13). A heading or a goal that holds an accepted
+answer is left out (`fillCueOf` in `probe_widgets.dart`). A particle card's
 grammar hint is the particle's meaning, and its English comes from
 `pipeline/jp/particle_english.json`, which is AI-drafted and not yet reviewed.
 
@@ -290,9 +293,10 @@ surprise check.
 cards never say "Clear"; the stored grade is still `clear`. When the answer moved the item, a
 +1 line says how: `+1 toward Learning` with that format's tick dots, or `+1 toward Mastered` with
 the check count. The card reads it from the fold's state before and after the answer
-(`answerProgressOf` in `mastery_rule.dart`). A right early answer keeps the cheer and names the
-day it counts (`Right again. It counts on Thu 17 Dec.`). A right answer after a hint or a look
-at the sheet says plainly that it earns no tick.
+(`answerProgressOf` in `mastery_rule.dart`). A right early answer keeps the cheer and says it
+counts later, with no day (`Right again. It counts when it comes up in your daily lesson.`).
+No result card names a next review (#324): a learning item shows no dates. A right answer after
+a hint or a look at the sheet says plainly that it earns no tick.
 
 ### The Learning and Mastery rule
 
@@ -459,8 +463,7 @@ median answer time per kind, which is how the estimates get retuned by hand.
 
 The **Review session** (`session_widget.dart`) walks the lesson one item per screen under a line
 such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
-with a hint and no credit, or Mastered. Clear shows the new interval, except when the item waits
-for a surprise check: then no day shows.
+with a hint and no credit, or Mastered. Clear shows no review date (#324).
 A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
 One more try." A right second try earns nothing. After the second try, or when the answer was
 already on screen (Not yet, Missed it), the item returns at the end of its part, at most

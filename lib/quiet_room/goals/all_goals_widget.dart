@@ -10,8 +10,13 @@
 // Tapping a goal opens its tree. With no goal the screen says so and still shows the core
 // skills. "Set a big goal" opens the big goal setup (big_goal_widget.dart, Task 24). No check
 // date is shown.
+//
+// All goals is the quest log and the Progress tab (plan 2026-12-06 design update, Task 1): it
+// shows the shared Quiet Room nav bar ([QuietRoomNavBar]) in every state, and a "Study record"
+// link that opens the Study record (`/quietRoomStudyRecord`).
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
 import '/components/pages/quiet_room_mastery/core_skills.dart';
@@ -19,9 +24,12 @@ import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
+import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
+    show MasteryDebugWidget;
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 import 'big_goal_widget.dart';
 import 'goal_model.dart';
@@ -143,8 +151,17 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens the Study record, then reads the goals again: its Import can replace the record.
+  Future<void> _openStudyRecord() async {
+    await context.pushNamed(MasteryDebugWidget.routeName);
+    if (mounted) await _load();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => QuietRoomNavFrame(
+      current: QuietRoomTab.progress, child: _screen(context));
+
+  Widget _screen(BuildContext context) {
     if (!_loaded) {
       return QrStudyScaffold(
           child: qrLoadingOr(context, _error, 'Could not open your goals:'));
@@ -194,6 +211,15 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
             _heading(t, 'Core skills'),
             CoreSkillsPanel(skills: skills),
           ],
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const ValueKey('goals-study-record'),
+              onPressed: _openStudyRecord,
+              child: const Text('Study record'),
+            ),
+          ),
         ],
       ),
     );
