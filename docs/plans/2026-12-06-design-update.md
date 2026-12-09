@@ -41,6 +41,9 @@ The Learning and Mastery build shipped the rules and the goal screens, but the a
 | D6 | Coffee boards | Not in this plan | (user) | PIN-6→non-goal |
 | D7 | Sign out on the new You page | Reuse today's sign-out call path (`JpSyncHost.instance.signOut` then `authManager.signOut`), never a new one | [assumed: safest — if wrong: a second sign-out path skips the last sync] | PIN-7→guardrail ‡ |
 | D8 | Milestone event and person, drafted success questions | Event and person need new goal fields, so they wait. Success questions and the if-then are drafted on the device from the chosen can-do | (user: no model change) | PIN-8→slice (T10) |
+| D9 | Class review list (Granola notes, Nov 8 to Dec 8) | Revise Mark's course for the concepts he forgets: potential form, verb forms, と / ば / たら, とおりに, sequence and "without", commands and relayed speech, and the class words. Course content only: no new event kind and no review-order change, because of PIN-5 | (user, 2026-12-08) | PIN-9→slice (T16, T17) |
+| D10 | Where new grammar points sit | と and たら join Lesson 35 beside ば as one contrast point. まえに joins Lesson 34 beside あとで. No new lesson numbers, so the Lessons path keeps its shape | [assumed: the notes pair と and たら with ば, and まえに with あとで — if wrong: a separate review lesson needs a new path row] | PIN-10→slice (T16) |
+| D11 | Where new words sit | The class words go into word lists for Lessons 34 and 35, which have no word sheet today. Words from earlier lessons stay where they are | [assumed: the "latest lesson's new words" are the Lesson 35 words — if wrong: the operator moves each word's lesson number in the input file] | PIN-11→slice (T16) |
 
 ## Assumptions ledger
 
@@ -88,10 +91,12 @@ The Learning and Mastery build shipped the rules and the goal screens, but the a
   8. A tap on a word in a card's sentence shows its English and marks the card hinted, and never shows the card's answer · check: `/c/src/flutter/bin/flutter test test/word_gloss_test.dart`.
   9. The goal screens, Today and the item page look like their boards on the phone · backstop: row 1.
   10. A Daily lesson card with one part shows its count once · check: `/c/src/flutter/bin/flutter test test/lesson_card_count_test.dart`.
+  11. The pipeline publishes class-note grammar points and class words from the course input folder, and the app shows them in Lessons 34 and 35 · check: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_class_notes.py` and `/c/src/flutter/bin/flutter test test/class_notes_course_test.dart`.
+  12. Mark's account holds the revised course: more practice on the review concepts, the と / ば / たら and まえに points, and the class words · backstop: row 2.
 
 ## Build order (for /war)
 
-Phase 1 (Tasks 1 to 5, 13 and 14: nav bar, Today, You page, font, item page marks, fill card cue, lesson card count) → Phase 2 (Tasks 6 to 9 and 15: goal screens visual pass, word taps) → Phase 3 (Tasks 10 to 12: moments and goal setup).
+Phase 1 (Tasks 1 to 5, 13 and 14: nav bar, Today, You page, font, item page marks, fill card cue, lesson card count) → Phase 2 (Tasks 6 to 9, 15 and 18: goal screens visual pass, word taps, Phase 1 follow-ups) → Phase 3 (Tasks 10 to 12: moments and goal setup) → Phase 4 (Tasks 16 and 17: class review list).
 
 ## Phase 1 — A way in, and the designed marks
 
@@ -162,7 +167,7 @@ Phase 1 (Tasks 1 to 5, 13 and 14: nav bar, Today, You page, font, item page mark
 
 ### Task 6: Quest tree
 - Files: `lib/quiet_room/goals/goal_tree_widget.dart`, `test/goal_tree_test.dart`
-- Plan slice: follow MTQuestTree. Each skill node shows one bar and what it adds ("adds 3 Grammar, 1 Conversation") from the existing points data. A done node shows its date, the feeling picked in "I did it" and a "you said" tag. A ready skill gets the gold outline and an inline "I did it". A locked skill stays dashed with "Opens after …". Add "+ New small goal" at the bottom. Use the progress marks from Task 4.
+- Plan slice: follow MTQuestTree. Each skill node shows one bar and what it adds ("adds 3 Grammar, 1 Conversation") from the existing points data. A done node shows its date, the feeling picked in "I did it" and a "you said" tag. A ready skill gets the gold outline and an inline "I did it". A locked skill stays dashed with "Opens after …". Add "+ New small goal" at the bottom. Use the progress marks from Task 4. On a tree opened for a goal that is not the main goal, the Goals tab is not the current tab: a tap on it opens the main goal's tree (Phase 1 ruling, End state 1). Add a test: Progress, a goal row for a second goal, then Goals, shows the main goal's tree.
 - Done when: `/c/src/flutter/bin/flutter test test/goal_tree_test.dart`
 - requiresTest: true
 - requiresPackaging: false
@@ -205,6 +210,15 @@ Phase 1 (Tasks 1 to 5, 13 and 14: nav bar, Today, You page, font, item page mark
 - deps: []
 - target repo: superproject
 
+### Task 18: Phase 1 follow-ups
+- Files: `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart`, `docs/testing/journeys.md`, new `test/today_ready_line_test.dart`
+- Plan slice: the ready line on Today's MAIN QUEST card reads "Ready: <can-do>", because a can-do is a full sentence (Phase 1 ruling). In `docs/testing/journeys.md`, J3, J4 and J5 no longer start a habit from `/homePage`, because Today has no habit card: J3 starts at `/exploreHabitsPage`, J3 assertion 6 names the profile "Your habits" panel, and J5 starts at `/profilePage`.
+- Done when: `/c/src/flutter/bin/flutter test test/today_ready_line_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
 ## Phase 3 — Moments and goal setup
 
 ### Task 10: Small goal setup in four steps
@@ -234,15 +248,43 @@ Phase 1 (Tasks 1 to 5, 13 and 14: nav bar, Today, You page, font, item page mark
 - deps: []
 - target repo: superproject
 
+## Phase 4 — Class review list
+
+Source: Mark's Granola review list of his classes from Nov 8 to Dec 8 (D9). The course lives in Mark's account and in `JP_COURSE_INPUT_DIR`, outside git (`docs/runbooks/course-material-upload.md`). So the tasks change only the pipeline and its tests. The content itself is backstop row 2.
+
+### Task 16: Class notes as a course input
+- Files: `pipeline/jp/publish.py`, `pipeline/jp/catalog.py`, `pipeline/jp/vocab_clean.py`, new `pipeline/jp/tests/test_class_notes.py`, new `pipeline/jp/tests/fixtures/inputs/class_notes.json`, `docs/japanese-lessons.md`, `docs/runbooks/course-material-upload.md`
+- Plan slice: today `check_draft` refuses any point that is not one of Mari's points, and words come only from the Langoal sheets. Add one optional input, `class_notes.json` at the top of `JP_COURSE_INPUT_DIR`, with a `points` list and a `words` list and a `reviewed` flag. A class point has an id `class.L<n>.<k>`, a lesson number, a pattern, a goal, uses and an example, and it is checked by the same draft rules as Mari's points (two examples, at least 2 practice items, kana and kanji twins). It publishes inside its lesson's `points`, after Mari's points (D10). A class word has kana, kanji, gloss, an optional context and a lesson number, and joins that lesson's word list with an `id` of `class_L<n>_<k>` and no image (D11). The catalog gives each class point and word an entry whose `from` names `class_notes.json`. A missing file publishes the course as it is today. Add `class_notes.json` to the files the runbook copies in step 3.
+- Done when: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 17: The app reads class points and words
+- Files: new `test/class_notes_course_test.dart`, plus any app file the test shows needs a change
+- Plan slice: load a course fixture holding a `class.L35.1` point and Lesson 34 and 35 words. Check that the lesson page, the Topics search, the item page and a Review session show them like Mari's points and Langoal words, and that the Lessons path shows words under Lessons 34 and 35. Expected: no app change, because the catalog drives every screen. If a screen parses the `mari.` prefix or needs a word image, fix it there without a model change (PIN-5).
+- Done when: `/c/src/flutter/bin/flutter test test/class_notes_course_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
 ## Deferred validations (backstops)
 
 1. The goal screens, Today and the item page look like their boards on the phone · why deferred: a visual match needs eyes on a real screen · runner: Mark, on the phone after each phase lands, with the canvas open beside it.
+2. Mark's revised course is in his account · why deferred: the course input sits outside git, and the upload needs his account · runner: Claude drafts, Mark reviews, after Phase 4 lands:
+   - Write `class_notes.json`: one contrast point for と / ば / たら in Lesson 35, one まえに point in Lesson 34, and the class words with an example sentence each (Lesson 34: 組み立てる, 図, 矢印, 説明書, 故障中, 準備中, 質問, 眠い. Lesson 35: 蓋, 夜行バス, 旅行会社, スキー場, 珍しい, 島, 港, 海外, 山登り, 紐, 咲く, 変わる, 困る).
+   - Add practice items to the existing drafts: Lesson 27 potential pairs (食べます / 食べられます, 起きます / 起きられます), Lesson 34 とおりに with the main action last (説明書のとおりに組み立ててください), Lesson 35 ば forms (行けば, 食べれば, 来れば, すれば, 行かなければ), and Lesson 33 signs and relayed speech.
+   - Run `publish.py`, the `real_course` tests, then `publish.py --upload <uid>`.
+   - On the phone, use Seed confirmation to mark the lessons already studied, and set Discuss with Mari on the five priority concepts.
 
 ## Notes / conscious deviations
 
 - The boards are 1280 px desktop pages, and the app runs mainly on a phone, so each task matches the layout intent and the components, not the pixel size.
 - Task 2 waits for Task 1 because the You page shows the shared nav bar.
 - Phases land in order, so a task may use any earlier phase's merged code (for example Task 6 uses Task 4's progress marks, and Task 12 edits Task 9's celebration) with no `deps` edge. A `deps` edge orders tasks inside one phase only, and no two tasks in one phase share a file.
+- Phase 4 was added on 2026-12-08, while Phase 1 ran. It shares no file with Phases 1 to 3.
 - The font change in Task 3 also restyles the old FlutterFlow pages that read the theme. That is intended.
 
 ## Open decisions
