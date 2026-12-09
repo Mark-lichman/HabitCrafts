@@ -46,7 +46,7 @@ catalog entry names a file by the variable of its folder, for example
 
 | File | Role | Origin | Produced by |
 | --- | --- | --- | --- |
-| `jp_lessons.json` | vocabulary, lesson by lesson; the file states its own missing lessons | Langoal word-list PDFs | an extractor run from a scratchpad (see Regenerating), then `pipeline/jp/vocab_clean.py` |
+| `jp_lessons.json` | vocabulary, lesson by lesson; the file states its own missing lessons | Langoal word-list PDFs, plus the class words of `class_notes.json` | an extractor run from a scratchpad (see Regenerating), then `pipeline/jp/vocab_clean.py`; `publish.py` then adds the class words |
 | `jp_grammar.json` | grammar lessons, particles, number tables, verb pairs, conjugation drill, and the catalog | everything below, merged | **only** `pipeline/jp/publish.py`, never by hand |
 | `bundles/s01_number/` | counters, months, dates and lengths of time | `number.pdf`, a picture of a table with an OCR layer | `s01_counters.py` |
 | `bundles/s02_pairs_mari/` | transitive and intransitive verb pairs with examples | Mari's Canva table | `s02_pairs_mari.py` |
