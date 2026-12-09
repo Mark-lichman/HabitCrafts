@@ -315,12 +315,16 @@ void main() {
           findsOneWidget);
       expect(find.descendant(of: row, matching: find.textContaining('✓')),
           findsOneWidget);
+      // A queued row names no date (operator, 2026-12-07): no next review line at all.
       final due = (await store.srs(g.first.id))!.dueDay;
       expect(
           find.descendant(
-              of: row,
-              matching: find.text('Next review: ${dueLabel(due, today)}')),
-          findsOneWidget);
+              of: row, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: row, matching: find.textContaining(dueLabel(due, today))),
+          findsNothing);
       final word = find.byKey(ValueKey('item-${w.first.id}'));
       expect(
           find.descendant(
@@ -328,8 +332,12 @@ void main() {
               matching: find.text('Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○')),
           findsOneWidget);
       expect(
-          find.descendant(of: word, matching: find.text('Next review: today')),
-          findsOneWidget);
+          find.descendant(
+              of: word, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(find.descendant(of: word, matching: find.text(kNotQueuedShort)),
+          findsNothing,
+          reason: 'a seeded item is queued: never say it is not');
       expect(shows(dueTodayLine(1)), isTrue);
       expect(find.text(kReviewThese), findsOneWidget,
           reason: 'one loud action');
@@ -337,9 +345,9 @@ void main() {
     });
 
     testWidgets(
-        'a Waiting row shows no next review, and a Learning row still does (End state 11)',
-        (tester) async {
-      // Both items hold a due day. The Waiting one's day is its next surprise check.
+        'a Waiting row and a Learning row both show no next review (End state 11; '
+        'operator, 2026-12-07)', (tester) async {
+      // Both items hold a due day. Neither row names it: a learning item shows no dates.
       final store = JpStoreMemory();
       final g = grammarOf(30);
       final learning = g[0];
@@ -358,12 +366,15 @@ void main() {
       await pumpLesson(tester, store, 30);
 
       final learningRow = find.byKey(ValueKey('item-${learning.id}'));
-      final due = (await store.srs(learning.id))!.dueDay;
+      expect(learningRow, findsOneWidget);
       expect(
           find.descendant(
-              of: learningRow,
-              matching: find.text('Next review: ${dueLabel(due, today)}')),
-          findsOneWidget);
+              of: learningRow, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: learningRow, matching: find.text(kNotQueuedShort)),
+          findsNothing);
       final waitingRow = find.byKey(ValueKey('item-${waiting.id}'));
       expect(waitingRow, findsOneWidget);
       expect(

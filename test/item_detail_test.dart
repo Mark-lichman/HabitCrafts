@@ -5,9 +5,10 @@
 // PIN-1; the probes seen clear; what remains: the right answers still needed per format, then
 // the surprise checks, with no date (plan 2026-11-30, Task 10); the Say-it counts; the
 // history newest first with whether each answer counted), the page's state word (Mastered,
-// waiting for a surprise check, Learning or New) and its pill with ticks per format while
-// Learning, then checks while it waits, never a check date (plan 2026-11-30, Task 10), next
-// review, history rows, a word's practice listens under their own heading and a grammar
+// waiting for a surprise check, Learning or New), its tick dots per format while Learning,
+// then its check circles and state chip while it waits (plan 2026-12-06, Task 5; the path
+// itself is in item_path_marks_test.dart), never a review date and never "Seen clear",
+// history rows, a word's practice listens under their own heading and a grammar
 // point's Say-it counts with the never-counts line (plan 2026-11-06, ASK-4), the two notes
 // from `itemNotesOf` on synthetic items, neither the "no production probe yet" line (A8) nor
 // the "one question kind only" line (PIN-15) on a course item since every kind has a say card
@@ -47,6 +48,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.da
         reviewLessonDetail;
 import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
+import 'package:habit_craft/quiet_room/progress_marks.dart'
+    show CheckCircles, FormatTickDots, StateChip;
 
 import 'flutter_test_config.dart' show SilentAnswerChime;
 import 'jp_screen_harness.dart'
@@ -168,12 +171,24 @@ Future<void> pumpItem(WidgetTester tester, JpStore store, ItemDef item) async {
   await settle(tester);
 }
 
-/// The pill of a word, which has every format, with no tick yet and with the one pick tick of
-/// its first scored probe, the card (plan 2026-11-30, Task 10).
-const String kNoTicks = 'Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○';
-const String kOnePickTick = 'Pick ✓ · Hear ○○○ · Say ○○○ · Write ○○○';
-
 bool shows(String text) => find.text(text).evaluate().isNotEmpty;
+
+/// Whether the item page shows the tick dots of a word, which has every format, with [ticks]
+/// per format (a format left out has none). The dots replaced the text pill on the item page
+/// (design update plan 2026-12-06, Task 5).
+bool showsTicks([Map<AttemptFormat, int> ticks = const {}]) =>
+    AttemptFormat.values.every((f) => find
+        .byWidgetPredicate((w) =>
+            w is FormatTickDots &&
+            w.format == f &&
+            !w.lacks &&
+            w.ticks == (ticks[f] ?? 0))
+        .evaluate()
+        .isNotEmpty);
+
+/// The word with no tick yet, and with the one pick tick of its first scored probe, the card.
+bool showsNoTicks() => showsTicks();
+bool showsOnePickTick() => showsTicks({AttemptFormat.pick: 1});
 bool showsPart(String text) => find.textContaining(text).evaluate().isNotEmpty;
 
 void main() {
@@ -539,7 +554,7 @@ void main() {
 
   group('the item page', () {
     testWidgets(
-        'a word say card clear is listed as seen clear and in the history (Task 6)',
+        'a word say card clear is in the history and fills a Say tick (Task 6)',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
@@ -548,9 +563,10 @@ void main() {
       await pumpItem(tester, store, word);
 
       expect(showsPart('Right · Say it from the picture'), isTrue);
-      expect(shows('✓ Say it from the picture'), isTrue);
-      expect(shows('· Say the word'), isTrue,
-          reason: 'the spoken card is still unseen');
+      expect(showsTicks({AttemptFormat.say: 1}), isTrue);
+      // The page lists no probes seen clear (the FFItemPath board has no "Seen clear").
+      expect(find.textContaining('Seen clear'), findsNothing);
+      expect(shows('✓ Say it from the picture'), isFalse);
     });
 
     testWidgets(
@@ -576,8 +592,8 @@ void main() {
     });
 
     testWidgets(
-        'shows the state word, the pill with ticks per format, the next review, the '
-        'probes seen clear and the history (plan 2026-11-30, Task 10)',
+        'shows the state word, the tick dots per format, no review date, no probes '
+        'seen clear, and the history (plan 2026-11-30, Task 10; plan 2026-12-06, Task 5)',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
@@ -589,11 +605,13 @@ void main() {
 
       expect(shows(word.title), isTrue);
       expect(shows('Learning'), isTrue);
-      expect(shows('Pick ✓ · Hear ○○○ · Say ○○○ · Write ✓○○'), isTrue);
+      expect(
+          showsTicks({AttemptFormat.pick: 1, AttemptFormat.write: 1}), isTrue);
       expect(find.textContaining(' of 4'), findsNothing);
-      final due = (await store.srs(word.id))!.dueDay;
-      expect(shows('Next review: ${dueLabel(due, today)}'), isTrue);
-      expect(shows('Seen clear: 2 of ${word.probeCount}'), isTrue);
+      expect(await store.srs(word.id), isNotNull,
+          reason: 'a due day exists, and the page still names none');
+      expect(find.textContaining('Next review'), findsNothing);
+      expect(find.textContaining('Seen clear'), findsNothing);
       // Each history row: date, grade, hint level, probe, and whether it counted.
       expect(
           shows(DateFormat('EEE d MMM').format(dateOfDay(today - 5))), isTrue);
@@ -632,7 +650,7 @@ void main() {
       final word = firstOf(ItemKind.word);
       await pumpItem(tester, store, word);
       expect(shows('New'), isTrue);
-      expect(shows(kNoTicks), isTrue);
+      expect(showsNoTicks(), isTrue);
       // The literal, not the constant: the screen must name the two ways in (a studied
       // lesson, a goal), so a reworded constant cannot pass by matching itself.
       expect(
@@ -647,12 +665,17 @@ void main() {
       expect(shows(kNoAnswersLine), isTrue);
     });
 
-    testWidgets('a seeded item shows its seeded due day', (tester) async {
+    testWidgets(
+        'a seeded item shows no day: it is queued, so it never says not queued',
+        (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
       await store.appendSeed(word.id, today + 2, atUtc: at(today).toUtc());
       await pumpItem(tester, store, word);
-      expect(shows('Next review: ${dueLabel(today + 2, today)}'), isTrue);
+      expect(find.textContaining('Next review'), findsNothing);
+      expect(shows(dueLabel(today + 2, today)), isFalse);
+      expect(shows(kNotQueuedLine), isFalse);
+      expect(showsNoTicks(), isTrue);
     });
 
     testWidgets('a Waiting item shows no next-review date (surprise checks)',
@@ -670,8 +693,12 @@ void main() {
 
       expect(shows('Waiting for a surprise check'), isTrue,
           reason: 'the state word');
-      expect(shows('Waiting for a surprise check · 0 of 3 checks'), isTrue,
-          reason: 'the pill shows the checks');
+      expect(shows('0 of 3 checks'), isTrue,
+          reason: 'the state chip shows the checks');
+      expect(find.byType(StateChip), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is CheckCircles && w.checks == 0),
+          findsOneWidget,
+          reason: 'the check circles, all still to come');
       expect(find.textContaining('Next review'), findsNothing);
       expect(shows(kNotQueuedLine), isFalse);
       expect(
@@ -728,7 +755,10 @@ void main() {
       await pumpItem(tester, store, word);
 
       expect(stateWord(tester), 'Mastered');
-      expect(shows('Mastered · 0 of 3 checks'), isTrue);
+      expect(shows('0 of 3 checks'), isTrue,
+          reason: 'the state chip shows the checks it waits for');
+      expect(find.byWidgetPredicate((w) => w is CheckCircles && w.checks == 0),
+          findsOneWidget);
       expect(find.textContaining('Next review'), findsNothing);
       expect(
           shows('3 more right surprise checks, on days the app picks'), isTrue);
@@ -849,13 +879,19 @@ void main() {
       await tapText(tester, kPracticeNow);
       expect(shows('probe ${word.id}'), isTrue);
       await tapText(tester, 'answer clear');
-      // Early practice keeps the cheer, says the day it counts, and shows no +1 (#319).
+      // Early practice keeps the cheer, says it counts later with no day, and shows no +1
+      // (#319, #324).
       expect(shows(kRightTitle), isTrue);
       expect(shows(earlyCountsLine(srsBefore.dueDay)), isTrue);
       expect(
-          shows('Right again. It counts on '
-              '${DateFormat('EEE d MMM').format(dateOfDay(srsBefore.dueDay))}.'),
+          shows(
+              'Right again. It counts when it comes up in your daily lesson.'),
           isTrue);
+      expect(
+          find.textContaining(
+              DateFormat('EEE d MMM').format(dateOfDay(srsBefore.dueDay))),
+          findsNothing,
+          reason: 'a learning item shows no dates');
       expect(find.textContaining(kTowardLearning), findsNothing);
       expect(find.textContaining(kTowardMastered), findsNothing);
       expect(find.textContaining('changes nothing'), findsNothing);
@@ -871,7 +907,7 @@ void main() {
 
       await tapText(tester, 'Done');
       expect(shows(kPracticeNow), isTrue, reason: 'back on the item page');
-      expect(shows(kOnePickTick), isTrue);
+      expect(showsOnePickTick(), isTrue);
       expect(find.textContaining('not counted'), findsOneWidget);
     });
 
@@ -906,7 +942,7 @@ void main() {
 
       await tapText(tester, 'Next');
       await tapText(tester, 'Done');
-      expect(shows(kOnePickTick), isTrue);
+      expect(showsOnePickTick(), isTrue);
       // The history labels a wrong answer Missed (ASK-9).
       expect(showsPart('Missed · early · Recall card'), isTrue);
       expect(find.textContaining('Wrong'), findsNothing);
@@ -980,7 +1016,7 @@ void main() {
           (await store.attempts(itemId: word.id)).single.source, Source.early);
       expect(await store.srs(word.id), isNull);
       await tapText(tester, 'Done');
-      expect(shows(kNoTicks), isTrue);
+      expect(showsNoTicks(), isTrue);
       expect(shows(kNotQueuedLine), isTrue);
     });
 
@@ -1007,7 +1043,7 @@ void main() {
       expect(written.source, Source.review);
       expect(written.wasDue, isTrue);
       await tapText(tester, 'Done');
-      expect(shows(kOnePickTick), isTrue);
+      expect(showsOnePickTick(), isTrue);
       // The history reads Right, never the old rule's Clear; the wire grade stays clear.
       expect(showsPart('Right · Recall card'), isTrue);
       expect(find.textContaining('Clear'), findsNothing);
@@ -1052,8 +1088,8 @@ void main() {
     });
 
     testWidgets(
-        'a due clear names its next review on a Learning item, never on a Waiting '
-        'one (surprise checks)', (tester) async {
+        'a due clear names no next review, on a Learning item or a Waiting one '
+        '(#324, surprise checks)', (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
       final waiting = catalog.ofKind(ItemKind.word).elementAt(1);
@@ -1065,12 +1101,14 @@ void main() {
       expect((await store.srs(waiting.id))!.dueDay, lessThanOrEqualTo(today),
           reason: 'due, so the clear is not early practice');
 
-      // The mirror: a Learning item's due clear still names its next review.
+      // A Learning item's due clear names no next review either: a learning item shows no
+      // dates (#324).
       await pumpItem(tester, store, word);
       await tapText(tester, kPracticeNow);
       await tapText(tester, 'answer clear');
       expect(shows(kRightTitle), isTrue);
-      expect(find.textContaining('Next review in'), findsOneWidget);
+      expect(find.textContaining(kTowardLearning), findsOneWidget);
+      expect(find.textContaining('Next review'), findsNothing);
       await tapText(tester, 'Done');
 
       await pumpItem(tester, store, waiting);
@@ -1241,7 +1279,7 @@ void main() {
               'a hint says plainly, and kindly, that it earns no tick (#319)');
       expect(shows(kRightTitle), isFalse);
       await tapText(tester, 'Done');
-      expect(shows(kNoTicks), isTrue);
+      expect(showsNoTicks(), isTrue);
     });
   });
 
@@ -1262,7 +1300,7 @@ void main() {
     await settle(tester);
     await settle(tester);
     expect(find.byType(ItemDetailWidget), findsOneWidget);
-    expect(shows(kOnePickTick), isTrue);
+    expect(showsOnePickTick(), isTrue);
   });
 }
 

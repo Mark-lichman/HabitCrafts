@@ -10,8 +10,8 @@
 // surprise check shows the check circles. What moved is read off the mastery fold's own states
 // before and after the answer (`answerProgressOf`, mastery_rule.dart), never a second rule.
 //
-// Early practice moves nothing, so it keeps the cheer and says the day it counts
-// ([earlyCountsLine]). A right answer with a hint says plainly, and kindly, that a hint earns
+// Early practice moves nothing, so it keeps the cheer and says it counts later, never on
+// which day ([earlyCountsLine], #324). A right answer with a hint says plainly, and kindly, that a hint earns
 // no tick ([kHintNoTick]).
 //
 // The chime is decoration: it never blocks the card, and a sound that fails to load or play
@@ -23,13 +23,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
-import 'package:intl/intl.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '../quiet_room_grammar/jp_study_kit.dart' show qrText;
 import 'attempt.dart';
-import 'local_day.dart';
 import 'mastery_rule.dart';
 import 'probe_widgets.dart' show checksLabel, formatTicks, kFormatNames;
 
@@ -75,11 +73,15 @@ const String kEarlyCountsLater =
 /// The bundled chime of a right answer: a soft two-note sine, about 0.4 s.
 const String kRightChimeAsset = 'assets/sounds/right_answer_chime.wav';
 
-/// The line of a right early answer: when it would count, by the item's next review [dueDay].
-String earlyCountsLine(int? dueDay) => dueDay == null
-    ? kEarlyCountsLater
-    : 'Right again. It counts on '
-        '${DateFormat('EEE d MMM').format(dateOfDay(dueDay))}.';
+/// The early-practice line of an item in the daily lesson: it counts when it comes up there.
+/// No day: a learning item shows no dates (#324).
+const String kEarlyCountsWhenDue =
+    'Right again. It counts when it comes up in your daily lesson.';
+
+/// The line of a right early answer: whether it would count later, by whether the item has a
+/// next review [dueDay]. It never names the day (#324).
+String earlyCountsLine(int? dueDay) =>
+    dueDay == null ? kEarlyCountsLater : kEarlyCountsWhenDue;
 
 /// The line on the third right surprise check, naming the item.
 String masteredForGoodLine(String heading) => 'You know $heading for good.';

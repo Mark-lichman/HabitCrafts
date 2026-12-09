@@ -3,12 +3,18 @@
 // The item page (plan 2026-11-02, Task 24, End state 9). One mastery item, read from its own
 // attempts only (PIN-1):
 //   * the state word, Mastered, waiting for a surprise check, Learning or New
-//     (probe_widgets.dart `itemStateLabel`, plan 2026-11-30, Task 10), and the state pill: the
-//     ticks per format while Learning, then the checks while it waits (`probeStateLabel`);
-//   * the next review day (the FSRS due day, else the seeded one; an item with neither is not
-//     in the queue yet). None while the item waits for a surprise check
-//     (`MasteryState.waitsForCheck`): a check date is never shown;
-//   * the probes seen clear: the scored probes with at least one clear answer;
+//     (probe_widgets.dart `itemStateLabel`, plan 2026-11-30, Task 10), and the state chip
+//     (progress_marks.dart): Learning, the checks while it waits, or Mastered;
+//   * the path, from the FFItemPath board (design update plan 2026-12-06, Task 5): in Learning
+//     (and New) the tick dots per format and the tick rule with the ticks to go
+//     ([tickRuleLine]); while the item waits for a surprise check
+//     (`MasteryState.waitsForCheck`) the check circles and [kNextCheckLine]; once Mastered
+//     with all its checks, "You know <word> for good." The page shows no date and no
+//     countdown: no next review day, no check day. An item with no schedule and no seed says
+//     it is not in the daily lesson yet ([kNotQueuedLine]);
+//   * "Part of: <skill>" for each open skill the item is a tool of ([openSkillsOf]), read from
+//     the loaded goals, each a link to that skill's detail. A goal load that fails is reported
+//     and shows no such line;
 //   * what remains: for an item in Learning, the right answers still needed in each format it
 //     has, each on its own day, then the 3 surprise checks; for an item that waits, the right
 //     surprise checks left, with no date; for a Mastered item with all its checks, nothing;
@@ -50,7 +56,8 @@
 //
 // A right answer's card shows the right-answer moment (right_answer.dart, #319): the cheer, a
 // +1 line when the answer moved the item (`answerProgressOf` over the state before and after),
-// and on early practice the day it counts. History rows read a clear as Right.
+// and on early practice that it counts later, with no day. It names no next review (#324): a
+// learning item shows no dates. History rows read a clear as Right.
 //
 // [openItemDetail] opens the page from any list (the study record page's rows, Topics, a topic
 // page, a lesson page, the Discuss with Mari list).
@@ -61,6 +68,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/goals/goal_model.dart' show SmallGoal;
+import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/goals/skill_detail_widget.dart' show SkillDetailWidget;
+import '/quiet_room/progress_marks.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
@@ -73,7 +84,6 @@ import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
 import 'local_day.dart';
-import 'mastery_debug_widget.dart' show dueLabel;
 import 'mastery_rule.dart';
 import 'probe_widgets.dart';
 import 'review_page.dart' show QrLoudButton, qrLoadingOr;
@@ -93,12 +103,32 @@ const String kNoProductionProbeLine = 'No production probe yet.';
 const String kOneTemplateLine =
     'One question kind only, so no second kind is needed.';
 
-/// The next-review line of an item with no schedule and no seed. It promises no arrival:
-/// with no goal, the daily lesson draws New from studied lessons, or from the course's first
-/// lessons only while no lesson is studied (#322).
+/// The line of an item with no schedule and no seed. It promises no arrival: with no goal,
+/// the daily lesson draws New from studied lessons, or from the course's first lessons only
+/// while no lesson is studied (#322).
 const String kNotQueuedLine =
     'Not in your daily lesson yet. It joins once its lesson is studied or a '
     'goal uses it.';
+
+/// The line under the check circles while the item waits for a surprise check. No day.
+const String kNextCheckLine = 'The next comes on a day you do not know.';
+
+/// The line under the tick dots in Learning, with the ticks still [toGo] across the formats.
+String tickRuleLine(int toGo) =>
+    'One tick a day per format, only when you answer without help. $toGo to go.';
+
+/// The ticks [item] still needs to leave Learning, summed over the formats it has.
+int ticksToGo(ItemDefLike item, MasteryState state) => [
+      for (final f in formatsShort(item, state))
+        kFormatCreditsNeeded[f]! - state.ticks(f),
+    ].fold(0, (a, b) => a + b);
+
+/// The open skills (`GoalSnapshot.openSmallGoals`) that hold [itemId] as a tool, nearest end
+/// day first. A locked, done or paused skill is not open, so it is left out. Pure.
+List<SmallGoal> openSkillsOf(String itemId, GoalSnapshot goals) => [
+      for (final s in goals.openSmallGoals())
+        if (s.itemIds.contains(itemId)) s
+    ];
 
 /// The history of an item never answered.
 const String kNoAnswersLine = 'No answers yet.';
@@ -145,10 +175,12 @@ class ItemDetail {
   final ItemDef item;
   final MasteryState state;
 
-  /// The FSRS due day, else the seeded due day; null for neither.
+  /// The FSRS due day, else the seeded due day; null for neither. The page never shows it:
+  /// it only tells whether the item is in the daily lesson yet.
   final int? dueDay;
 
-  /// The ids of the scored probes with a clear answer.
+  /// The ids of the scored probes with a clear answer. The page no longer shows it (the
+  /// FFItemPath board has no "Seen clear").
   final Set<String> seenClear;
   final List<String> remaining;
   final int sayItTries;
@@ -198,7 +230,7 @@ List<String> remainingFor(ItemDef item, MasteryState state) {
   }
 }
 
-/// The notes under the next-review line: [kNoProductionProbeLine] where [item] has no
+/// The notes under the path: [kNoProductionProbeLine] where [item] has no
 /// production probe (A8) and [kOneTemplateLine] where its scored probes share one template
 /// (PIN-15). Every shipped kind has a say card (plan 2026-11-06, Task 6), so neither shows on
 /// the shipped catalog today. Pure.
@@ -289,7 +321,8 @@ Future<void> openItemDetail(BuildContext context, String itemId,
     {JpStore? store,
     ItemCatalog? catalog,
     Clock clock = const SystemClock(),
-    SessionProbeBuilder? probeBuilder}) {
+    SessionProbeBuilder? probeBuilder,
+    GoalSource? goals}) {
   return Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => ItemDetailWidget(
       itemId: itemId,
@@ -297,6 +330,7 @@ Future<void> openItemDetail(BuildContext context, String itemId,
       catalog: catalog,
       clock: clock,
       probeBuilder: probeBuilder,
+      goals: goals,
     ),
   ));
 }
@@ -309,6 +343,7 @@ class ItemDetailWidget extends StatefulWidget {
     this.catalog,
     this.clock = const SystemClock(),
     this.probeBuilder,
+    this.goals,
   });
 
   static String routeName = 'quietRoomItem';
@@ -326,6 +361,10 @@ class ItemDetailWidget extends StatefulWidget {
   /// Null loads the session's [standardProbeBuilder] for Practice now.
   final SessionProbeBuilder? probeBuilder;
 
+  /// The goals the "Part of" lines read. Null reads the app's goal source
+  /// ([sharedGoalSource]).
+  final GoalSource? goals;
+
   @override
   State<ItemDetailWidget> createState() => _ItemDetailWidgetState();
 }
@@ -335,6 +374,13 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   ItemCatalog? _catalog;
   ItemDetail? _detail;
   Object? _error;
+
+  /// The goal source the open skills were read from, handed on to a skill's detail.
+  GoalSource? _source;
+
+  /// The open skills that hold the item ([openSkillsOf]); empty until the goals load, or when
+  /// they fail to.
+  List<SmallGoal> _skills = const [];
 
   /// Bumped per load, so a load for an item no longer shown is dropped.
   int _loads = 0;
@@ -351,17 +397,22 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     super.didUpdateWidget(old);
     if (old.itemId != widget.itemId ||
         old.store != widget.store ||
-        old.catalog != widget.catalog) {
+        old.catalog != widget.catalog ||
+        old.goals != widget.goals) {
       _store = null;
       _catalog = null;
       _detail = null;
       _error = null;
+      _skills = const [];
       _load();
     }
   }
 
   Future<void> _load() async {
     final load = ++_loads;
+    // Best effort: the goals only add the "Part of" lines, so their load never holds or
+    // fails the page.
+    unawaited(_loadSkills(load));
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
@@ -380,6 +431,38 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           reason: 'while loading the item page of ${widget.itemId}');
       if (mounted && load == _loads) setState(() => _error = e);
     }
+  }
+
+  /// Reads the open skills that hold the item from the goals (no model change). A failure is
+  /// reported and leaves no "Part of" line.
+  Future<void> _loadSkills(int load) async {
+    try {
+      final source = widget.goals ?? sharedGoalSource();
+      final goals = await source.load();
+      if (mounted && load == _loads) {
+        setState(() {
+          _source = source;
+          _skills = openSkillsOf(widget.itemId, goals);
+        });
+      }
+    } catch (e, s) {
+      reportCaught(e, s,
+          reason: 'while loading the goals of the item page of '
+              '${widget.itemId}');
+      if (mounted && load == _loads) setState(() => _skills = const []);
+    }
+  }
+
+  Future<void> _openSkill(SmallGoal skill) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SkillDetailWidget(
+        skillId: skill.id,
+        goals: _source,
+        store: _store,
+        catalog: _catalog,
+      ),
+    ));
+    if (mounted) await _load();
   }
 
   Future<void> _practice() async {
@@ -408,8 +491,6 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     }
     final t = QuietRoomTokens.of(context);
     final item = d.item;
-    final today = widget.clock.today();
-    final scored = item.scoredProbes.toList();
     final hasSayIt = item.probes.any((p) => p.template == kSayItTemplate);
     return QrStudyScaffold(
       child: ListView(
@@ -427,17 +508,15 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
               style: qrText(t,
                   size: 15, weight: FontWeight.w600, color: t.inkStrong)),
           const SizedBox(height: 6),
-          Align(
-              alignment: Alignment.centerLeft,
-              child: ProbeStatePill(state: d.state, formats: item.formats)),
-          const SizedBox(height: 10),
-          // While the item waits for a surprise check, its day is never shown.
-          if (!d.state.waitsForCheck)
-            Text(
-                d.dueDay == null
-                    ? kNotQueuedLine
-                    : 'Next review: ${dueLabel(d.dueDay!, today)}',
-                style: qrText(t, size: 14, color: t.ink)),
+          Align(alignment: Alignment.centerLeft, child: _chip(d.state)),
+          const SizedBox(height: 12),
+          ..._path(t, d),
+          // No date: an item in the queue shows no day, and one not yet in it says so.
+          if (!d.state.waitsForCheck && d.dueDay == null) ...[
+            const SizedBox(height: 8),
+            Text(kNotQueuedLine, style: qrText(t, size: 14, color: t.ink)),
+          ],
+          for (final s in _skills) _partOf(t, s),
           for (final note in itemNotesOf(item)) _note(t, note),
           // Keyed per load, so a return from practice reads a mark changed there.
           DiscussToggle(
@@ -449,10 +528,6 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           QrLoudButton(label: kPracticeNow, onPressed: _practice),
           _heading(t, 'Still to do'),
           for (final line in d.remaining) _line(t, line),
-          _heading(t, 'Seen clear: ${d.seenClear.length} of ${scored.length}'),
-          for (final p in scored)
-            _line(t,
-                '${d.seenClear.contains(p.id) ? '✓' : '·'} ${probeLabel(item, p.id)}'),
           // A word's practice listens never read as its counting Say the word card (plan
           // 2026-11-06, ASK-4).
           if (item.kind == ItemKind.word && d.sayItTries > 0) ...[
@@ -473,6 +548,64 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       ),
     );
   }
+
+  /// The state chip: the checks while the item waits for one (a miss after Mastered
+  /// included), Mastered with all its checks, else Learning (a New item too).
+  Widget _chip(MasteryState s) => s.waitsForCheck
+      ? StateChip.checks(s.checks)
+      : s.status == MasteryStatus.mastered || s.status == MasteryStatus.shaky
+          ? const StateChip.mastered()
+          : const StateChip.learning();
+
+  /// The item's path, from the FFItemPath board. No line names a date or a countdown.
+  List<Widget> _path(QuietRoomTokens t, ItemDetail d) {
+    final s = d.state;
+    final item = d.item;
+    final Widget marks;
+    final String line;
+    if (s.waitsForCheck) {
+      marks = CheckCircles(checks: s.checks);
+      line = kNextCheckLine;
+    } else if (s.status == MasteryStatus.mastered ||
+        s.status == MasteryStatus.shaky) {
+      marks = const CheckCircles(checks: kChecksToMaster);
+      line = masteredForGoodLine(itemHeading(item));
+    } else {
+      marks = FormatTickRow(
+          ticks: {for (final f in AttemptFormat.values) f: s.ticks(f)},
+          formats: item.formats);
+      line = tickRuleLine(ticksToGo(item, s));
+    }
+    return [
+      Align(alignment: Alignment.centerLeft, child: marks),
+      const SizedBox(height: 8),
+      Text(line,
+          key: const ValueKey('item-path-line'),
+          style: qrText(t, size: 14, color: t.ink)),
+    ];
+  }
+
+  /// "Part of: <skill>", a link to the skill's detail.
+  Widget _partOf(QuietRoomTokens t, SmallGoal skill) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: InkWell(
+            onTap: () => _openSkill(skill),
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                widthFactor: 1,
+                child: Text('Part of: ${skill.canDo}',
+                    style: qrText(t,
+                        size: 14, weight: FontWeight.w600, color: t.brand600)),
+              ),
+            ),
+          ),
+        ),
+      );
 
   Widget _note(QuietRoomTokens t, String text) => Padding(
         padding: const EdgeInsets.only(top: 6),
@@ -592,7 +725,6 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
   Attempt? _written;
   bool _lost = false;
   bool _justMastered = false;
-  int? _interval;
 
   /// What the answer on screen moved: a tick or a right surprise check (#319); null for none.
   AnswerProgress? _progress;
@@ -600,8 +732,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
   /// The item answered on screen, for the Mastered line that names it.
   ItemDef? _answeredItem;
 
-  /// The next review day of the item on screen when it was asked: an early right answer says
-  /// it counts on that day (#319).
+  /// The next review day of the item on screen when it was asked. An early right answer reads
+  /// only whether there is one, to say it counts later; it never shows the day (#324).
   int? _due;
 
   /// The probe held on screen after a wrong.
@@ -695,18 +827,7 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     final before = _state ?? MasteryState.initial(item.id);
     setState(() => _phase = _PracticePhase.saving);
     final written = await _recorder.record(d);
-    MasteryState? after;
-    int? interval;
-    if (written != null) {
-      after = await widget.store.mastery(item.id);
-      final srs = await widget.store.srs(item.id);
-      // While the item waits for a surprise check, its next review day is never shown.
-      if (srs != null &&
-          written.source != Source.early &&
-          !(after?.waitsForCheck ?? false)) {
-        interval = srs.dueDay - written.localDay;
-      }
-    }
+    final after = written == null ? null : await widget.store.mastery(item.id);
     if (!mounted) return;
     // A saved wrong shows no card (ASK-9): straight on when the answer was already on
     // screen, else the probe stays with the answer under one Next.
@@ -721,7 +842,6 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
           before.status != MasteryStatus.mastered;
       _progress = after == null ? null : answerProgressOf(before, after);
       _answeredItem = item;
-      _interval = interval;
       _heldItem = hold ? item : null;
       _index++;
       _phase = moveOn
@@ -895,16 +1015,14 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
       final early = w.source == Source.early;
       final progress = _progress;
       lines = switch (w.grade) {
-        // Early practice moves nothing, so it says the day it counts (#319).
+        // Early practice moves nothing, so it says it counts later, with no day (#319, #324).
         Grade.clear => [
             const RightAnswerBadge(),
             _title(t, kRightTitle, color: t.sage700),
             if (early) _line(t, earlyCountsLine(_due)),
+            // No "Next review in N days.": a learning item shows no dates (#324).
             if (!early && progress != null)
               ProgressGainLine(progress: progress),
-            if (!early && _interval != null)
-              _line(t,
-                  'Next review in ${_interval == 1 ? '1 day' : '$_interval days'}.'),
           ],
         // A spoken close took no hint, so only a real help reads the hint line.
         Grade.hinted => [
