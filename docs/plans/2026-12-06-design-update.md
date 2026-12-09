@@ -241,7 +241,7 @@ Phase 1 (Tasks 1 to 5, 13 and 14: nav bar, Today, You page, font, item page mark
 
 ### Task 12: Skill done unlocks and the English trend
 - Files: `lib/quiet_room/goals/self_assessment_widget.dart`, `lib/quiet_room/goals/big_goal_widget.dart`, new `test/goal_moments_test.dart`
-- Plan slice: the "I did it" celebration adds "Unlocks …" with the skills that open next and a "See the branch" link to the tree. The big goal page draws How much English as a small trend chart, oldest first, from the saved answers, in place of the text line.
+- Plan slice: the "I did it" celebration adds "Unlocks …" with the skills that open next and a "See the branch" link to the tree. It also lists the skill's Words and Grammar lines with their colour dots, as the FFAssess board does, counted from the skill's items and their Mastered state, with the board copy "The rest count the day each is Mastered" (Phase 2 ruling, Mark, 2026-12-09). The big goal page draws How much English as a small trend chart, oldest first, from the saved answers, in place of the text line.
 - Done when: `/c/src/flutter/bin/flutter test test/goal_moments_test.dart`
 - requiresTest: true
 - requiresPackaging: false
