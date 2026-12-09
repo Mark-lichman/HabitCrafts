@@ -136,7 +136,12 @@
 // one store write runs the action once: a second Catch up never ends the block unasked, and a
 // second Next at the target never skips the soft stop.
 //
-// The end card is quiet: the day's counts, the items mastered today, no session dots (D6, no
+// The end card follows the MTMoments board (design update plan 2026-12-06, Task 11). It leads
+// with the goal line, the main goal's first open skill with its items past Learning and what
+// is to go ("I can talk about food · 31 of 40 · 9 to go", [goalLineOf]). Then come "Words +N
+// today" (words first Mastered today), the count waiting for a surprise check, the items
+// mastered today, and one level-up line when Listening or Conversation crossed a level today
+// ([sessionMomentsOf]). The day's counts follow. It shows no date, no session dots (D6, no
 // streaks anywhere), and up to three offers, each only on a tap:
 //   * One more (10): the next ten planned entries, while the ceiling leaves room;
 //   * Catch up: 10 more: the plan's catch-up block past the ceiling, only when the plan's
@@ -150,12 +155,26 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/goals/goal_model.dart'
+    show PointKind, SkillStatus, pointsAcrossGoals;
+import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/goals/goal_tree_widget.dart'
+    show SkillBranch, goalTreeOf, mainGoalOf;
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/word_gloss.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/pronunciation_service.dart';
 import 'attempt.dart';
+import 'core_skills.dart'
+    show
+        LevelStep,
+        SkillLevel,
+        kConversationLevels,
+        kListeningLevels,
+        levelLine,
+        levelOf,
+        onWordSheet;
 import 'discuss_list_widget.dart' show DiscussToggle;
 import 'drill_recorder.dart' show DrillAnswer, kAnswerNotSaved;
 import 'fsrs.dart';
@@ -559,6 +578,121 @@ SessionProbeBuilder standardProbeBuilder({
 /// Why the session ended.
 enum SessionEnd { finished, stopped, ceiling }
 
+/// What the end card shows above the day's counts (design update plan 2026-12-06, Task 11,
+/// board MTMoments). Read from the goals and the mastery states at the end. Writes nothing.
+class SessionMoments {
+  const SessionMoments(
+      {this.goalLine, this.wordsToday = 0, this.waiting = 0, this.levelUp});
+
+  /// Nothing to show: before the end, or with nothing loaded.
+  static const SessionMoments none = SessionMoments();
+
+  /// "I can talk about food · 31 of 40 · 9 to go" ([goalLineOf]), or null with no open skill
+  /// on the main goal.
+  final String? goalLine;
+
+  /// The words on a word sheet first Mastered today: the Words points of the day.
+  final int wordsToday;
+
+  /// Every item that waits for a surprise check now.
+  final int waiting;
+
+  /// One "Level up: …" line ([levelUpLine]), or null when no core skill crossed a level today.
+  final String? levelUp;
+}
+
+/// "Words +3 today".
+String wordsTodayLine(int n) => 'Words +$n today';
+
+/// "12 waiting for a surprise check". No date: a check is a surprise.
+String waitingLine(int n) => '$n waiting for a surprise check';
+
+/// "Level up: Listening 3 / 10: short phrases".
+String levelUpLine(String skill, SkillLevel level) =>
+    'Level up: ${levelLine(skill, level)}';
+
+/// The skill name in a goal line: the can-do with its closing period trimmed. A can-do is a
+/// full sentence, and the model has no short skill name (PIN-5).
+String skillNameOf(String canDo) {
+  final s = canDo.trim();
+  return s.endsWith('.') ? s.substring(0, s.length - 1).trimRight() : s;
+}
+
+/// The goal line of [b]: "I can talk about food · 31 of 40 · 9 to go", its items past
+/// Learning out of all of them, as the tree's bar counts. A skill with nothing to go reads
+/// "ready": it waits for "I did it".
+String goalLineOf(SkillBranch b) {
+  final toGo = b.total - b.past;
+  return '${skillNameOf(b.skill.canDo)} · ${b.past} of ${b.total} · '
+      '${toGo > 0 ? '$toGo to go' : 'ready'}';
+}
+
+/// The moments of a session that ended on [day], over [catalog], the mastery states [mastery]
+/// and the learner's [goals]. Pure.
+///
+/// The goal line reads the main goal ([mainGoalOf]) and its first skill, end day first, that
+/// is open (growing or ready) and holds items. The level-up line compares each level skill,
+/// Listening then Conversation, before [day] and with it, and names the first that crossed a
+/// level: one line, never two.
+SessionMoments sessionMomentsOf({
+  required int day,
+  required ItemCatalog catalog,
+  required Map<String, MasteryState> mastery,
+  GoalSnapshot goals = GoalSnapshot.empty,
+}) {
+  String? goalLine;
+  final main = mainGoalOf(goals.bigGoals);
+  if (main != null) {
+    final open = goalTreeOf(main, goals.smallGoals, mastery)
+        .branches
+        .where((b) =>
+            b.total > 0 &&
+            (b.status == SkillStatus.growing || b.status == SkillStatus.ready))
+        .firstOrNull;
+    if (open != null) goalLine = goalLineOf(open);
+  }
+
+  var wordsToday = 0, heardBefore = 0, heardNow = 0, waiting = 0;
+  for (final s in mastery.values) {
+    if (s.waitsForCheck) waiting++;
+    final on = s.masteredOn;
+    if (on == null || on > day) continue;
+    final item = catalog.byId(s.itemId);
+    if (item == null) continue;
+    if (on == day && onWordSheet(item)) wordsToday++;
+    if (item.formats.contains(AttemptFormat.hear)) {
+      heardNow++;
+      if (on < day) heardBefore++;
+    }
+  }
+  final masteredOn = {
+    for (final s in mastery.values)
+      if (s.masteredOn case final d?) s.itemId: d
+  };
+  final canDoDays = [
+    for (final p in pointsAcrossGoals(goals.bigGoals, goals.smallGoals,
+        masteredOn: masteredOn))
+      if (p.kind == PointKind.canDo && p.day <= day) p.day
+  ];
+  String? crossed(String skill, int before, int now, List<LevelStep> ladder) {
+    final after = levelOf(now, ladder);
+    return after.level > levelOf(before, ladder).level
+        ? levelUpLine(skill, after)
+        : null;
+  }
+
+  final levelUp =
+      crossed('Listening', heardBefore, heardNow, kListeningLevels) ??
+          crossed('Conversation', canDoDays.where((d) => d < day).length,
+              canDoDays.length, kConversationLevels);
+  return SessionMoments(
+    goalLine: goalLine,
+    wordsToday: wordsToday,
+    waiting: waiting,
+    levelUp: levelUp,
+  );
+}
+
 /// `held`: a wrong whose answer was not on screen; the probe stays, showing it, under Next.
 /// `teach`: the teach card before a New entry's pick (plan 2026-11-30, Task 7).
 enum _Phase { loading, teach, asking, saving, verdict, held, softStop, end }
@@ -580,6 +714,7 @@ class SessionWidget extends StatefulWidget {
     this.pronunciation,
     this.teachBuilder,
     this.speak,
+    this.goals,
   });
 
   final DayPlan plan;
@@ -619,6 +754,11 @@ class SessionWidget extends StatefulWidget {
   /// Says the teach card's audio and the session's own hear cards; null uses
   /// `SpeechService.instance.speak`.
   final SpeakText? speak;
+
+  /// The learner's goals, for the end card's goal line and level-up line (Task 11). Null reads
+  /// the app's goal source ([SharedGoalSource]). A load that fails is reported, and the end
+  /// card shows no goal line.
+  final GoalSource? goals;
 
   @override
   State<SessionWidget> createState() => _SessionWidgetState();
@@ -732,6 +872,9 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// share a title (a word listed twice, PIN-16), so the end card lists each item.
   final Set<String> _masteredIds = {};
   final List<String> _masteredToday = [];
+
+  /// The end card's goal line, Words, waiting count and level-up line, read at each end.
+  SessionMoments _moments = SessionMoments.none;
 
   @override
   void dispose() {
@@ -1091,11 +1234,41 @@ class _SessionWidgetState extends State<SessionWidget> {
   Future<void> _finish(SessionEnd end) async {
     await _saveDay(_index, completed: true);
     if (!mounted) return;
+    // The card shows at once. The moments wait on a goal read that can be slow on a poor
+    // network, so they fill in when it returns.
     setState(() {
       _end = end;
       _stopAt = null;
+      _moments = SessionMoments.none;
       _phase = _Phase.end;
     });
+    final moments = await _loadMoments();
+    if (!mounted || _phase != _Phase.end) return;
+    setState(() => _moments = moments);
+  }
+
+  /// The end card's moments ([sessionMomentsOf]) over the goals and the mastery states now. A
+  /// goal load that fails is reported and read as no goals, so the card shows no goal line. A
+  /// mastery read that fails is reported and shows no moments. Neither stops the end.
+  Future<SessionMoments> _loadMoments() async {
+    final Map<String, MasteryState> mastery;
+    try {
+      mastery = await widget.store.allMastery();
+    } catch (e, s) {
+      reportCaught(e, s, reason: "while reading the session end's moments");
+      return SessionMoments.none;
+    }
+    var goals = GoalSnapshot.empty;
+    try {
+      goals = await (widget.goals ?? const SharedGoalSource()).load();
+    } catch (e, s) {
+      reportCaught(e, s, reason: "while loading the goals of the session end");
+    }
+    return sessionMomentsOf(
+        day: _plan.day,
+        catalog: widget.catalog,
+        mastery: mastery,
+        goals: goals);
   }
 
   /// Runs [go] for a tap on the card of [from], after leaving that card for loading. A tap
@@ -1433,7 +1606,17 @@ class _SessionWidgetState extends State<SessionWidget> {
     final hinted = (_counts[Grade.hinted] ?? 0) + (_counts[Grade.self] ?? 0);
     final wrong = _counts[Grade.wrong] ?? 0;
     final left = _plan.entries.length - _index;
+    final m = _moments;
     return _card(t, [
+      // The card leads with the goal line (board MTMoments).
+      if (m.goalLine case final goal?)
+        Padding(
+          key: const ValueKey('session-goal-line'),
+          padding: const EdgeInsets.only(bottom: QuietRoomMetrics.space8),
+          child: Text(goal,
+              style: qrText(t,
+                  size: 14, weight: FontWeight.w600, color: t.brand600)),
+        ),
       _title(
           t,
           _end == SessionEnd.ceiling
@@ -1441,12 +1624,29 @@ class _SessionWidgetState extends State<SessionWidget> {
               : 'Done for today'),
       if (_end == SessionEnd.ceiling && left > 0)
         _line(t, 'The rest is due tomorrow.'),
-      _line(t,
-          '$answered answered · $clear right · $hinted with help · $wrong missed'),
+      if (m.wordsToday > 0)
+        Padding(
+          key: const ValueKey('session-words-today'),
+          padding: const EdgeInsets.only(bottom: QuietRoomMetrics.space8),
+          child: Text(wordsTodayLine(m.wordsToday),
+              style: qrText(t,
+                  size: 15, weight: FontWeight.w600, color: t.sage700)),
+        ),
+      if (m.waiting > 0) _line(t, waitingLine(m.waiting)),
       if (_masteredToday.isNotEmpty) ...[
         _line(t, 'Mastered today'),
         for (final title in _masteredToday) _line(t, title),
       ],
+      if (m.levelUp case final up?)
+        Padding(
+          key: const ValueKey('session-level-up'),
+          padding: const EdgeInsets.only(bottom: QuietRoomMetrics.space8),
+          child: Text(up,
+              style: qrText(t,
+                  size: 15, weight: FontWeight.w600, color: t.sage700)),
+        ),
+      _line(t,
+          '$answered answered · $clear right · $hinted with help · $wrong missed'),
       if (_oneMoreFits) _action(t, 'One more (10)', _oneMore),
       if (_catchUpOffered) _action(t, 'Catch up: 10 more', _catchUp),
       if (_stretchOffered) _action(t, '4 more new', _stretch),
