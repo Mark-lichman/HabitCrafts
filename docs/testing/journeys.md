@@ -335,7 +335,9 @@ then surprise checks → the done card → back to the home.
    Hint, "Look at lesson N" and reveal earn nothing and are not a miss. A wrong answer gets one
    more try, then returns later in the session, at most `kMaxReturns` times.
 6. A say card that hears nothing, or hears what it cannot check, is unscored, never wrong.
-7. The end card shows the day's counts and the items mastered today. Back on the home, the done
+7. The end card leads with the goal line, then shows "Words +N today", the count waiting for a
+   surprise check, the items mastered today, one level-up line when a core skill crossed a level,
+   and the day's counts. Back on the home, the done
    card says "Done. Close the app." (`kDoneCloseApp`) and what the lesson moved on the goal
    (`movedLine` in `tonight_card.dart`), and no check date shows.
 8. A launch after `kReturnModeDaysMissed` or more missed days opens Welcome back with New paused.
@@ -394,9 +396,10 @@ the home.
 
 **Actor:** signed-in learner with a big goal · **Status:** UNVERIFIED
 
-**Steps:** the goal → New small goal → pick a recommended goal or "Write my own" → four steps:
-pick the can-do, why (borrowed from the big goal), done looks like (3 drafted "Did I" questions),
-plan (end date, milestone, suggested if-then) → summary card → Save → the tree.
+**Steps:** the goal → New small goal → four steps: pick the can-do (a recommended goal or
+"Write my own", then the tools, can-do and key phrase), why (borrowed from the big goal), done
+looks like (3 drafted "Did I" questions), plan (end date, milestone, suggested if-then) → summary
+card → Save → the tree.
 
 **Assertions:**
 1. The recommended choices stay within the number the spec sets
