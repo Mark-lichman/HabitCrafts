@@ -21,8 +21,9 @@
 // goal can also be marked complete at any time (Task 17): its study state is left as it is, so an
 // item still in Learning stays there and can join a new goal, and then-and-now
 // (self_assessment_widget.dart) opens. A complete goal offers then-and-now and no other change.
-// A goal with a status a later build wrote offers no change. The upkeep shows How much English
-// across the goal's "I did it" answers as a trend, never a gate.
+// A goal with a status a later build wrote offers no change. The upkeep draws How much English
+// across the goal's "I did it" answers as a small trend chart, oldest first ([EnglishTrendChart],
+// design update plan 2026-12-06, Task 12), never a gate.
 //
 // A save goes to the signed-in account's goal store (goal_store.dart), like the small goal
 // setup (goal_setup_widget.dart).
@@ -46,9 +47,124 @@ import 'self_assessment_widget.dart'
     show
         ThenAndNowWidget,
         assessmentsOf,
+        englishLabel,
         englishTrend,
         englishTrendLine,
         kThenAndNowTitle;
+
+/// How much English as a small trend chart: one dot per "I did it" answer, oldest on the left,
+/// joined by a line. A lot sits at the top, None at the bottom. Screen readers hear the trend in
+/// words ([englishTrendLine]).
+class EnglishTrendChart extends StatelessWidget {
+  const EnglishTrendChart({super.key, required this.trend});
+
+  /// The answers, oldest first ([englishTrend]).
+  final List<EnglishLevel> trend;
+
+  /// The levels the chart draws, top row first.
+  static const List<EnglishLevel> rows = [
+    EnglishLevel.aLot,
+    EnglishLevel.aLittle,
+    EnglishLevel.none,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return Semantics(
+      container: true,
+      label: englishTrendLine(trend),
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: 72,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final r in rows)
+                  Text(englishLabel(r),
+                      style: qrText(t, size: 11, color: t.inkMuted)),
+              ],
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: CustomPaint(
+                painter: _EnglishTrendPainter(
+                    trend: trend,
+                    line: t.inkStrong,
+                    grid: t.border,
+                    dot: t.inkStrong),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _EnglishTrendPainter extends CustomPainter {
+  _EnglishTrendPainter(
+      {required this.trend,
+      required this.line,
+      required this.grid,
+      required this.dot});
+
+  final List<EnglishLevel> trend;
+  final Color line;
+  final Color grid;
+  final Color dot;
+
+  /// The height of a row's middle line, top row first, in a box [height] tall. Each row is
+  /// as tall as a label, so the dots sit level with the labels beside them.
+  static double rowY(int row, double height) {
+    const label = 14.0;
+    final step = (height - label) / (EnglishTrendChart.rows.length - 1);
+    return label / 2 + row * step;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = grid
+      ..strokeWidth = 1;
+    for (var r = 0; r < EnglishTrendChart.rows.length; r++) {
+      final y = rowY(r, size.height);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+    const pad = 6.0;
+    final points = [
+      for (var i = 0; i < trend.length; i++)
+        Offset(
+          trend.length == 1
+              ? size.width / 2
+              : pad + i * (size.width - 2 * pad) / (trend.length - 1),
+          rowY(EnglishTrendChart.rows.indexOf(trend[i]), size.height),
+        ),
+    ];
+    final linePaint = Paint()
+      ..color = line
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    if (points.length > 1) {
+      canvas.drawPath(Path()..addPolygon(points, false), linePaint);
+    }
+    final dotPaint = Paint()..color = dot;
+    for (final p in points) {
+      canvas.drawCircle(p, 4, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EnglishTrendPainter old) =>
+      old.line != line ||
+      old.grid != grid ||
+      old.dot != dot ||
+      old.trend.length != trend.length ||
+      [for (var i = 0; i < trend.length; i++) old.trend[i] != trend[i]]
+          .any((d) => d);
+}
 
 /// The setup screen's title.
 const String kBigGoalTitle = 'Set a big goal';
@@ -815,11 +931,10 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
             ),
         ]),
       ],
-      if (englishTrendLine(_trend) case final trend?) ...[
+      if (_trend.isNotEmpty) ...[
         _heading(t, 'How much English'),
-        Text(trend,
-            key: const ValueKey('big-english-trend'),
-            style: qrText(t, size: 15, color: t.ink)),
+        EnglishTrendChart(
+            key: const ValueKey('big-english-trend'), trend: _trend),
       ],
       if (canComplete) ...[
         const SizedBox(height: 20),
