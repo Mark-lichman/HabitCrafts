@@ -172,6 +172,62 @@ void main() {
           'Next: every word on your sheets is Mastered');
     });
 
+    test('a Mastered item on an unstudied lesson does not hide a studied one',
+        () {
+      // Lesson 1 is studied and holds mizu, not yet Mastered. Lesson 2 is not studied, and its
+      // ocha reached Mastered as a goal item.
+      final twoLessons = ItemCatalog.fromDocs({
+        'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+      }, {
+        'lessons': [
+          {
+            'lesson': 1,
+            'items': [
+              {'id': 'mizu', 'kana': 'みず', 'gloss': 'water'},
+            ],
+          },
+          {
+            'lesson': 2,
+            'items': [
+              {'id': 'ocha', 'kana': 'おちゃ', 'gloss': 'tea'},
+            ],
+          },
+        ],
+      });
+      MasteryState mastered(String id) => MasteryState(
+          itemId: id,
+          status: MasteryStatus.mastered,
+          masteredOn: 40,
+          leftLearningOn: 20,
+          checks: 3);
+      const lessonOne = SeedLessons(wordLessons: {1}, grammarLessons: {});
+      final s = coreSkillsOf(
+        items: twoLessons.items,
+        mastery: {'ocha': mastered('ocha')},
+        studied: lessonOne,
+      );
+      expect((s.words.mastered, s.words.studied, s.words.total), (1, 1, 2));
+      expect(s.words.waiting, 1);
+      expect(sheetNext(s.words, 'word', 'words'),
+          'Next: 1 studied word on the way to Mastered');
+
+      // The mirror: the Mastered item sits on the studied lesson, so none wait.
+      final both = coreSkillsOf(
+        items: twoLessons.items,
+        mastery: {'mizu': mastered('mizu')},
+        studied: lessonOne,
+      );
+      expect(both.words.waiting, 0);
+      expect(sheetNext(both.words, 'word', 'words'),
+          'Next: study a lesson for 1 more word');
+    });
+
+    test('a hand-made count with no waiting reads studied less Mastered', () {
+      expect(
+          const SheetCount(mastered: 4, studied: 547, total: 632).waiting, 543);
+      expect(const SheetCount(mastered: 5, studied: 2, total: 9).waiting, 0);
+    });
+
     test('a level skill names the units to the next level', () {
       expect(
           levelNext(levelOf(0, kConversationLevels), kConversationLevels,
