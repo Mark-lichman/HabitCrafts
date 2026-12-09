@@ -186,7 +186,7 @@ Future<TabApp> pumpTabs(WidgetTester tester,
 
 Finder get navBar => find.byType(QuietRoomNavBar);
 
-QuietRoomTab currentTab(WidgetTester tester) =>
+QuietRoomTab? currentTab(WidgetTester tester) =>
     tester.widget<QuietRoomNavBar>(navBar).current;
 
 Future<void> tapTab(WidgetTester tester, QuietRoomTab tab) async {
@@ -520,8 +520,8 @@ void main() {
       await tapTab(tester, QuietRoomTab.goals);
       await openPushed(tester, 'tree-all-goals');
       await openPushed(tester, 'goal-row-coffee');
-      // The top screen is a tree, so its own Goals tab is the current tab and takes no tap.
-      // The call goes to the location under both pushed screens.
+      // The top screen is the paused goal's tree. The call goes to the location under both
+      // pushed screens.
       expect(find.text(goalName), findsOneWidget);
       expect(location(app), GoalTreeWidget.routePath);
 

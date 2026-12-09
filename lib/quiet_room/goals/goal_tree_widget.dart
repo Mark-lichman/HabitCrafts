@@ -6,15 +6,31 @@
 //   * the crown: the goal's end state and its skills done, "2 of 7 skills done";
 //   * the trunk: a line from the crown down to the roots;
 //   * a branch per goal skill (small goal): its can-do, one bar of its items past Learning
-//     ("2 of 3 past Learning"), and its status. A locked skill is drawn dashed and names its
-//     gate: "Opens after: I can order." A gate id that names no skill stays shut and shows the
-//     id;
+//     ("2 of 3 past Learning"), what it adds, and its status. A locked skill is drawn dashed
+//     and names its gate: "Opens after: I can order." A gate id that names no skill stays shut
+//     and shows the id;
 //   * the roots: the core skills the goal's skills build.
+// The quest tree board (MTQuestTree, plan 2026-12-06 design update, Task 6) draws each node:
+//   * what it adds ([addsLine]): "adds 3 Grammar, 1 Conversation", each core skill with its
+//     colour dot ([SkillDot], progress_marks.dart). The points rules (goal_model.dart) count
+//     each item once, Words for a word and Grammar for any other item, as the small goal
+//     setup names the roots (`rootsOf`), and 1 Conversation for the can-do;
+//   * a done node: its day, the feeling picked in its latest "I did it" ([doneLine]), and the
+//     "you said" tag of the self-reported can-do point;
+//   * a ready node: a gold outline and an inline "I did it", which opens the self-assessment
+//     (self_assessment_widget.dart);
+//   * a status mark from the progress marks: a filled check when done, a ring while open, a
+//     dashed ring while locked.
 // Tapping a branch opens the skill detail (skill_detail_widget.dart): each item as Mastered,
-// waiting or learning. On an active goal, "Add a small goal" opens the small goal setup
-// (goal_setup_widget.dart, Task 16). "Pause or drop" ("Take it up again or drop" on a paused
-// goal, "Take it up again" on a dropped one) opens the goal's upkeep (big_goal_widget.dart,
-// Task 24).
+// waiting or learning. On an active goal, "+ New small goal" at the bottom opens the small goal
+// setup (goal_setup_widget.dart, Task 16). "Pause or drop" ("Take it up again or drop" on a
+// paused goal, "Take it up again" on a dropped one) opens the goal's upkeep
+// (big_goal_widget.dart, Task 24).
+//
+// The item kinds come from the course catalog. With no catalog passed, the tree shows first
+// and loads the shipped catalog after, like the skill detail. Until it loads, or if it fails, no
+// node says what it adds. The feelings come from the goal store's self-assessments; a source
+// that is not a goal store has none, and a failed read shows no feeling.
 //
 // An item has left Learning when it waits for a surprise check or is Mastered ([leftLearning]).
 // An item with no state yet, or a New one, is still in Learning, as in the goal model
@@ -29,12 +45,18 @@
 // Room nav bar ([QuietRoomNavBar]) in every state. With no goal named and no big goal at all,
 // it says so and offers "Set your first goal", which opens the big goal setup. With big goals
 // but none active, "See all goals" opens All goals. So the tab is never blank.
+//
+// Only the main goal's tree is the Goals tab: no goal named, or the main goal named. A tree for
+// any other goal (a paused goal, a second goal, a goal not on the account) marks no tab
+// current, so its Goals tab takes a tap and opens the main goal's tree (Phase 1 ruling, End
+// state 1).
 
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
+import '/components/pages/quiet_room_mastery/attempt.dart' show ItemKind;
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
@@ -42,6 +64,7 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/progress_marks.dart' show MarkDot, MarkKind, SkillDot;
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 import 'all_goals_widget.dart' show AllGoalsWidget;
@@ -49,6 +72,8 @@ import 'big_goal_widget.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart';
 import 'goal_source.dart';
+import 'self_assessment_widget.dart'
+    show SelfAssessmentWidget, assessmentsOf, kYouSaidTag;
 import 'skill_detail_widget.dart';
 
 /// Shown when the account holds no goal to draw.
@@ -63,6 +88,12 @@ const String kNoActiveGoalLine = 'No goal is active.';
 /// Shown when the goal the link names is not on the account.
 const String kGoalMissingLine = 'This goal is not on your account.';
 
+/// The button at the bottom of an active goal's tree that opens the small goal setup.
+const String kNewSmallGoalLine = '+ New small goal';
+
+/// The inline button on a ready skill that opens its self-assessment.
+const String kIDidItLine = 'I did it';
+
 /// Whether an item in [state] has left Learning: waiting for a surprise check, or Mastered. A
 /// cached old-rule Shaky item reads as Mastered. No state yet is still Learning.
 bool leftLearning(MasteryState? state) => switch (state?.status) {
@@ -73,13 +104,16 @@ bool leftLearning(MasteryState? state) => switch (state?.status) {
       _ => false,
     };
 
-/// One branch of the tree: a goal skill, its status, its bar and its open gate.
+/// One branch of the tree: a goal skill, its status, its bar, its open gate, what it adds and,
+/// once done, its latest self-assessment.
 class SkillBranch {
   const SkillBranch({
     required this.skill,
     required this.status,
     required this.past,
     required this.gate,
+    this.adds,
+    this.assessment,
   });
 
   final SmallGoal skill;
@@ -92,8 +126,35 @@ class SkillBranch {
   /// [status] is [SkillStatus.locked].
   final List<String> gate;
 
+  /// The points the skill adds per core skill, in [CoreSkill] order ([addsOf]). Null when no
+  /// item kinds were known.
+  final Map<CoreSkill, int>? adds;
+
+  /// The latest "I did it" of a done skill (the highest day). Null unless [status] is
+  /// [SkillStatus.done], or when the account holds none.
+  final SelfAssessment? assessment;
+
   /// The skill's items: the full length of its bar.
   int get total => skill.itemIds.length;
+}
+
+/// The points [skill] adds per core skill, in [CoreSkill] order: one per item, Words for a word
+/// and Grammar for any other kind ([kindOf]), and 1 Conversation for its can-do. An item listed
+/// twice counts once. An item with no known kind adds nothing. Pure.
+Map<CoreSkill, int> addsOf(
+    SmallGoal skill, ItemKind? Function(String itemId) kindOf) {
+  final counts = <CoreSkill, int>{};
+  for (final id in skill.itemIds.toSet()) {
+    final kind = kindOf(id);
+    if (kind == null) continue;
+    final core = kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar;
+    counts[core] = (counts[core] ?? 0) + 1;
+  }
+  counts[CoreSkill.conversation] = (counts[CoreSkill.conversation] ?? 0) + 1;
+  return {
+    for (final c in CoreSkill.values)
+      if (counts[c] case final n?) c: n
+  };
 }
 
 /// One big goal as a tree.
@@ -114,11 +175,19 @@ class GoalTree {
 }
 
 /// The tree of [goal] over every small goal in [smallGoals] and the item states [mastery].
-/// Pure.
+/// [kindOf] names each item's kind for what a node adds; null leaves [SkillBranch.adds] null.
+/// [assessments] give each done skill its latest "I did it". Pure.
 GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
-    Map<String, MasteryState> mastery) {
+    Map<String, MasteryState> mastery,
+    {ItemKind? Function(String itemId)? kindOf,
+    Iterable<SelfAssessment> assessments = const []}) {
   final all = smallGoals.toList();
   final byId = {for (final s in all) s.id: s};
+  final latest = <String, SelfAssessment>{};
+  for (final a in assessments) {
+    final seen = latest[a.smallGoalId];
+    if (seen == null || a.day > seen.day) latest[a.smallGoalId] = a;
+  }
   bool left(String id) => leftLearning(mastery[id]);
   final skills = [
     for (final s in all)
@@ -138,6 +207,8 @@ GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
           gate: status == SkillStatus.locked
               ? [for (final id in openGates(s, all)) byId[id]?.canDo ?? id]
               : const [],
+          adds: kindOf == null ? null : addsOf(s, kindOf),
+          assessment: status == SkillStatus.done ? latest[s.id] : null,
         );
       }(),
   ];
@@ -184,12 +255,32 @@ String coreSkillName(CoreSkill s) => switch (s) {
       CoreSkill.conversation => 'Conversation',
     };
 
-/// The status words under a branch. A growing skill has none: its bar says it.
+/// What a node adds: "adds 3 Grammar, 1 Conversation". Null when no item kinds were known.
+String? addsLine(SkillBranch b) => switch (b.adds) {
+      final adds? => 'adds ${[
+          for (final e in adds.entries) '${e.value} ${coreSkillName(e.key)}'
+        ].join(', ')}',
+      null => null,
+    };
+
+/// A done node's line: "Done Thu, Dec 4 · felt proud", or "Done Thu, Dec 4" with no feeling
+/// on record. Null for a skill not done.
+String? doneLine(SkillBranch b) {
+  final day = b.skill.doneDay;
+  if (b.status != SkillStatus.done || day == null) return null;
+  final feeling = b.assessment?.feeling.trim() ?? '';
+  return feeling.isEmpty
+      ? 'Done ${dayLabel(day)}'
+      : 'Done ${dayLabel(day)} · felt $feeling';
+}
+
+/// The status words under a branch. A growing skill has none: its bar says it. A done skill
+/// shows [doneLine].
 String? statusLine(SkillBranch b) => switch (b.status) {
       SkillStatus.locked => gateLine(b),
       SkillStatus.growing => null,
       SkillStatus.ready => 'Every item has left Learning',
-      SkillStatus.done => 'Done',
+      SkillStatus.done => doneLine(b),
     };
 
 /// Draws a dashed rounded border: the outline of a locked skill.
@@ -279,19 +370,32 @@ class GoalTreeWidget extends StatefulWidget {
 class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   GoalSource? _source;
   JpStore? _store;
+  ItemCatalog? _catalog;
   GoalTree? _tree;
+
+  /// What the tree was drawn from, kept so the catalog's late load can redraw it.
+  BigGoal? _goal;
+  List<SmallGoal> _smallGoals = const [];
+  Map<String, MasteryState> _mastery = const {};
+  List<SelfAssessment> _assessments = const [];
 
   /// Whether the account holds any big goal, active or not.
   bool _anyGoal = false;
+
+  /// Whether this screen is the Goals tab: no goal named, or the main goal named.
+  bool _isMain = false;
   bool _loaded = false;
   Object? _error;
 
   /// Bumped per load, so a load for a goal no longer shown is dropped.
   int _loads = 0;
 
+  static bool _noGoalNamed(String? id) => id == null || id.isEmpty;
+
   @override
   void initState() {
     super.initState();
+    _isMain = _noGoalNamed(widget.goalId);
     _load();
   }
 
@@ -300,10 +404,13 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     super.didUpdateWidget(old);
     if (old.goalId != widget.goalId ||
         old.goals != widget.goals ||
-        old.store != widget.store) {
+        old.store != widget.store ||
+        old.catalog != widget.catalog) {
       _source = null;
       _store = null;
+      _catalog = null;
       _tree = null;
+      _isMain = _noGoalNamed(widget.goalId);
       _loaded = false;
       _error = null;
       _load();
@@ -318,20 +425,71 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       final goals = await source.load();
       final mastery = await store.allMastery();
       final id = widget.goalId;
-      final goal = id == null || id.isEmpty
-          ? mainGoalOf(goals.bigGoals)
+      final main = mainGoalOf(goals.bigGoals);
+      final goal = _noGoalNamed(id)
+          ? main
           : goals.bigGoals.where((b) => b.id == id).firstOrNull;
+      final assessments =
+          goal == null ? const <SelfAssessment>[] : await _feelings(source);
       if (mounted && load == _loads) {
         setState(() {
-          _tree =
-              goal == null ? null : goalTreeOf(goal, goals.smallGoals, mastery);
+          _catalog ??= widget.catalog;
+          _goal = goal;
+          _smallGoals = goals.smallGoals;
+          _mastery = mastery;
+          _assessments = assessments;
+          _tree = _draw();
           _anyGoal = goals.bigGoals.isNotEmpty;
+          _isMain = _noGoalNamed(id) || (main != null && main.id == id);
           _loaded = true;
         });
+      }
+      final anyItem = goals.smallGoals
+          .any((s) => s.bigGoalId == goal?.id && s.itemIds.isNotEmpty);
+      if (goal != null && anyItem && _catalog == null) {
+        await _loadCatalog(load);
       }
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the goal tree');
       if (mounted && load == _loads) setState(() => _error = e);
+    }
+  }
+
+  /// The tree of the loaded goal, or null with none.
+  GoalTree? _draw() {
+    final goal = _goal;
+    final catalog = _catalog;
+    return goal == null
+        ? null
+        : goalTreeOf(goal, _smallGoals, _mastery,
+            kindOf: catalog == null ? null : (id) => catalog.byId(id)?.kind,
+            assessments: _assessments);
+  }
+
+  /// The account's self-assessments, for the feeling on each done node. A failed read shows no
+  /// feeling and still draws the tree.
+  Future<List<SelfAssessment>> _feelings(GoalSource source) async {
+    try {
+      return await assessmentsOf(source);
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the goal tree feelings');
+      return const [];
+    }
+  }
+
+  /// Loads the shipped catalog for what each node adds, after the tree shows. Until it loads, or
+  /// if it fails, no node says what it adds.
+  Future<void> _loadCatalog(int load) async {
+    try {
+      final catalog = await ItemCatalog.load();
+      if (mounted && load == _loads) {
+        setState(() {
+          _catalog = catalog;
+          _tree = _draw();
+        });
+      }
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the goal tree catalog');
     }
   }
 
@@ -341,7 +499,20 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         skillId: b.skill.id,
         goals: _source,
         store: _store,
-        catalog: widget.catalog,
+        catalog: _catalog,
+      ),
+    ));
+    if (mounted) await _load();
+  }
+
+  /// Opens "I did it" for a ready skill (self_assessment_widget.dart).
+  Future<void> _openIDidIt(SkillBranch b) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SelfAssessmentWidget(
+        skillId: b.skill.id,
+        goals: _source,
+        store: _store,
+        catalog: _catalog,
       ),
     ));
     if (mounted) await _load();
@@ -354,7 +525,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         bigGoalId: goal.id,
         goals: _source,
         store: _store,
-        catalog: widget.catalog,
+        catalog: _catalog,
       ),
     ));
     if (mounted) await _load();
@@ -395,8 +566,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      QuietRoomNavFrame(current: QuietRoomTab.goals, child: _screen(context));
+  Widget build(BuildContext context) => QuietRoomNavFrame(
+      current: _isMain ? QuietRoomTab.goals : null, child: _screen(context));
 
   Widget _screen(BuildContext context) {
     if (!_loaded) {
@@ -453,15 +624,6 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
           Text(tree.goal.endState, style: qrTitle(t, size: 24)),
-          if (tree.goal.status == GoalStatus.active)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                key: const ValueKey('tree-add-small'),
-                onPressed: () => _addSmall(tree.goal),
-                child: const Text('Add a small goal'),
-              ),
-            ),
           if (_upkeepLabel(tree.goal.status) case final label?)
             Align(
               alignment: Alignment.centerLeft,
@@ -496,6 +658,20 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
               ),
             ),
           ]),
+          if (tree.goal.status == GoalStatus.active) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                key: const ValueKey('tree-add-small'),
+                onPressed: () => _addSmall(tree.goal),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, QuietRoomMetrics.targetMin),
+                ),
+                child: const Text(kNewSmallGoalLine),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -517,19 +693,69 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         ),
       );
 
+  /// The node's status mark, from the progress marks: a filled check when done, a gold ring
+  /// when ready, a ring while growing, a dashed ring while locked.
+  Widget _mark(QuietRoomTokens t, SkillBranch b) => switch (b.status) {
+        SkillStatus.done => MarkDot(
+            kind: MarkKind.filled,
+            // The hero pair holds in both palettes.
+            color: t.heroFill,
+            size: 20,
+            child: Icon(Icons.check, size: 12, color: t.heroInk)),
+        SkillStatus.ready =>
+          MarkDot(kind: MarkKind.ring, color: t.gold500, size: 20),
+        SkillStatus.growing =>
+          MarkDot(kind: MarkKind.ring, color: t.sage600, size: 20),
+        SkillStatus.locked =>
+          MarkDot(kind: MarkKind.dashed, color: t.borderControl, size: 20),
+      };
+
+  Widget _adds(QuietRoomTokens t, SkillBranch b) {
+    final line = addsLine(b);
+    final adds = b.adds;
+    if (line == null || adds == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(children: [
+        for (final s in adds.keys) ...[
+          SkillDot(skill: s),
+          const SizedBox(width: 3),
+        ],
+        const SizedBox(width: 3),
+        Flexible(
+            child: Text(line, style: qrText(t, size: 13, color: t.inkMuted))),
+      ]),
+    );
+  }
+
   Widget _branch(QuietRoomTokens t, SkillBranch b) {
     final locked = b.status == SkillStatus.locked;
+    final ready = b.status == SkillStatus.ready;
+    final done = b.status == SkillStatus.done;
     final status = statusLine(b);
     final body = Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(b.skill.canDo,
-              style: qrText(t,
-                  size: 15,
-                  weight: FontWeight.w600,
-                  color: locked ? t.inkMuted : t.inkStrong)),
+          Row(children: [
+            Semantics(
+                label: switch (b.status) {
+                  SkillStatus.done => 'Done',
+                  SkillStatus.ready => 'Ready',
+                  SkillStatus.growing => 'Growing',
+                  SkillStatus.locked => 'Locked',
+                },
+                child: ExcludeSemantics(child: _mark(t, b))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(b.skill.canDo,
+                  style: qrText(t,
+                      size: 15,
+                      weight: FontWeight.w600,
+                      color: locked ? t.inkMuted : t.inkStrong)),
+            ),
+          ]),
           const SizedBox(height: 8),
           SkillBar(
               key: ValueKey('tree-bar-${b.skill.id}'),
@@ -537,23 +763,56 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
               total: b.total),
           const SizedBox(height: 4),
           Text(pastLine(b), style: qrText(t, size: 13, color: t.inkMuted)),
+          _adds(t, b),
           if (status != null) ...[
             const SizedBox(height: 4),
             Text(status,
-                style: qrText(t,
-                    size: 13,
-                    color: b.status == SkillStatus.done ? t.sage700 : t.ink)),
+                style: qrText(t, size: 13, color: done ? t.sage700 : t.ink)),
+          ],
+          if (done) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                key: ValueKey('tree-you-said-${b.skill.id}'),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  border: Border.all(color: t.border),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(kYouSaidTag,
+                    style: qrText(t, size: 12, color: t.inkMuted)),
+              ),
+            ),
+          ],
+          if (ready) ...[
+            const SizedBox(height: 10),
+            FilledButton(
+              key: ValueKey('tree-did-it-${b.skill.id}'),
+              onPressed: () => _openIDidIt(b),
+              style: FilledButton.styleFrom(
+                backgroundColor: t.brand600,
+                foregroundColor: t.onBrand,
+                minimumSize: const Size(0, QuietRoomMetrics.targetMin),
+              ),
+              child: const Text(kIDidItLine),
+            ),
           ],
         ],
       ),
     );
     final card = locked
         ? CustomPaint(
-            painter: DashedBorderPainter(color: t.borderControl), child: body)
+            key: ValueKey('tree-card-${b.skill.id}'),
+            painter: DashedBorderPainter(color: t.borderControl),
+            child: body)
         : DecoratedBox(
+            key: ValueKey('tree-card-${b.skill.id}'),
             decoration: BoxDecoration(
-              color: t.surface,
-              border: Border.all(color: t.border),
+              color: ready ? t.goldSurface : t.surface,
+              border: ready
+                  ? Border.all(color: t.gold500, width: 2)
+                  : Border.all(color: t.border),
               borderRadius: BorderRadius.circular(12),
             ),
             child: body);
