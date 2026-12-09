@@ -28,6 +28,8 @@
 // A save goes to the signed-in account's goal store (goal_store.dart), like the small goal
 // setup (goal_setup_widget.dart).
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
@@ -68,23 +70,59 @@ class EnglishTrendChart extends StatelessWidget {
     EnglishLevel.none,
   ];
 
+  /// The chart's height at text scale 1.
+  static const double minHeight = 72;
+
+  /// The least gap between two labels.
+  static const double labelGap = 8;
+
+  /// The height of the tallest row label in [style] under [scaler], laid out the way the
+  /// label's [Text] lays it out. The app does not clamp the text scale, so this grows with it.
+  static double labelHeight(TextStyle style, TextScaler scaler) {
+    var tallest = 0.0;
+    for (final r in rows) {
+      final painter = TextPainter(
+          text: TextSpan(text: englishLabel(r), style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler)
+        ..layout();
+      tallest = math.max(tallest, painter.height);
+      painter.dispose();
+    }
+    return tallest;
+  }
+
+  /// The chart's height for labels [label] tall: [minHeight], or more when the labels and the
+  /// gaps between them need it.
+  static double heightFor(double label) =>
+      math.max(minHeight, rows.length * label + (rows.length - 1) * labelGap);
+
+  /// The height of a row's middle line, top row first, in a box [height] tall with labels
+  /// [label] tall. Each row is as tall as a label, so the dots sit level with the labels beside
+  /// them.
+  static double rowY(int row, double height, double label) {
+    final step = (height - label) / (rows.length - 1);
+    return label / 2 + row * step;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
+    final style = qrText(t, size: 11, color: t.inkMuted);
+    final label = labelHeight(DefaultTextStyle.of(context).style.merge(style),
+        MediaQuery.textScalerOf(context));
     return Semantics(
       container: true,
       label: englishTrendLine(trend),
       child: ExcludeSemantics(
         child: SizedBox(
-          height: 72,
+          height: heightFor(label),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (final r in rows)
-                  Text(englishLabel(r),
-                      style: qrText(t, size: 11, color: t.inkMuted)),
+                for (final r in rows) Text(englishLabel(r), style: style),
               ],
             ),
             const SizedBox(width: 10),
@@ -92,6 +130,7 @@ class EnglishTrendChart extends StatelessWidget {
               child: CustomPaint(
                 painter: _EnglishTrendPainter(
                     trend: trend,
+                    label: label,
                     line: t.inkStrong,
                     grid: t.border,
                     dot: t.inkStrong),
@@ -107,22 +146,21 @@ class EnglishTrendChart extends StatelessWidget {
 class _EnglishTrendPainter extends CustomPainter {
   _EnglishTrendPainter(
       {required this.trend,
+      required this.label,
       required this.line,
       required this.grid,
       required this.dot});
 
   final List<EnglishLevel> trend;
+
+  /// The height of one row label ([EnglishTrendChart.labelHeight]).
+  final double label;
   final Color line;
   final Color grid;
   final Color dot;
 
-  /// The height of a row's middle line, top row first, in a box [height] tall. Each row is
-  /// as tall as a label, so the dots sit level with the labels beside them.
-  static double rowY(int row, double height) {
-    const label = 14.0;
-    final step = (height - label) / (EnglishTrendChart.rows.length - 1);
-    return label / 2 + row * step;
-  }
+  double _rowY(int row, double height) =>
+      EnglishTrendChart.rowY(row, height, label);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -130,7 +168,7 @@ class _EnglishTrendPainter extends CustomPainter {
       ..color = grid
       ..strokeWidth = 1;
     for (var r = 0; r < EnglishTrendChart.rows.length; r++) {
-      final y = rowY(r, size.height);
+      final y = _rowY(r, size.height);
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
     const pad = 6.0;
@@ -140,7 +178,7 @@ class _EnglishTrendPainter extends CustomPainter {
           trend.length == 1
               ? size.width / 2
               : pad + i * (size.width - 2 * pad) / (trend.length - 1),
-          rowY(EnglishTrendChart.rows.indexOf(trend[i]), size.height),
+          _rowY(EnglishTrendChart.rows.indexOf(trend[i]), size.height),
         ),
     ];
     final linePaint = Paint()
@@ -158,6 +196,7 @@ class _EnglishTrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_EnglishTrendPainter old) =>
+      old.label != label ||
       old.line != line ||
       old.grid != grid ||
       old.dot != dot ||
