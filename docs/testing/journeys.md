@@ -70,8 +70,7 @@ session redirects to `/initialPage` and returns to the intended destination afte
 
 **Actor:** signed-in user · **Status:** UNVERIFIED
 
-**Steps:** `/homePage` → Create Habit (or `/exploreHabitsPage` → pick a suggestion) →
-`/createHabitPage` → set behaviour, why, celebration, icon, category → optionally set a
+**Steps:** `/exploreHabitsPage` → pick a suggestion (or Create Habit) → `/createHabitPage` → set behaviour, why, celebration, icon, category → optionally set a
 reminder → save.
 
 **Assertions:**
@@ -83,7 +82,8 @@ reminder → save.
 4. `is_finished` is false on creation.
 5. Setting a reminder creates one `reminders` document with `hour_local` and `minute_local` — the
    fields the scheduler queries — and links it via `habits.reminder`.
-6. The new habit appears in the home list without a manual refresh.
+6. The new habit appears in the profile 'Your habits' panel without a manual refresh. Today
+   (`/homePage`) has no habit card, so it does not list the habit.
 
 **Data:** `habits`, `reminders`, `user_activity`
 
@@ -93,7 +93,7 @@ reminder → save.
 
 **Actor:** signed-in user · **Status:** BROKEN (#20)
 
-**Steps:** `/homePage` → check-in → set feeling on the slider → enter what went well and what needs
+**Steps:** `/groupsPage` → check-in → set feeling on the slider → enter what went well and what needs
 improvement → optionally share to group → submit.
 
 **Assertions:**
@@ -115,7 +115,7 @@ shows the first emoji while the stored value is whatever was last selected (#20)
 
 **Actor:** signed-in user · **Status:** BROKEN (#14)
 
-**Steps:** `/homePage` or `/profilePage` → open a habit → Finish.
+**Steps:** `/profilePage` → open a habit in the 'Your habits' panel → Finish.
 
 **Assertions:**
 1. `habits.is_finished` becomes true and `finished` is timestamped.

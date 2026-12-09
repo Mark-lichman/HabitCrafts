@@ -435,7 +435,11 @@ void main() {
 
       // The other word left Learning too, but it is on no goal.
       expect(find.text('On your goal: 1 left Learning'), findsOneWidget);
-      expect(find.text(readyLine('I can say hi.')), findsOneWidget);
+      // The MAIN QUEST card shows the same ready line, so look inside the lesson card.
+      expect(
+          find.descendant(
+              of: lessonCard, matching: find.text(readyLine('I can say hi.'))),
+          findsOneWidget);
     });
 
     testWidgets("Start opens the Review session on today's plan",
