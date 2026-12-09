@@ -899,13 +899,17 @@ void main() {
           'If I freeze when the chance comes, then I will say one word I know first.');
     });
 
-    test('already yours counts the tools Mastered so far', () {
+    test('already yours counts the tools Mastered before today', () {
       final mastery = {
         'みず': const MasteryState(
             itemId: 'みず', status: MasteryStatus.mastered, masteredOn: 3),
         'おちゃ': state('おちゃ', MasteryStatus.waiting),
+        // Mastered today: a goal saved today starts today, so skill detail does not count it.
+        'ごはん': MasteryState(
+            itemId: 'ごはん', status: MasteryStatus.mastered, masteredOn: today),
       };
-      expect(alreadyYoursOf(['みず', 'おちゃ', 'すし'], mastery), 1);
+      expect(alreadyYoursOf(['みず', 'おちゃ', 'すし', 'ごはん'], mastery, today), 1);
+      expect(alreadyYoursOf(['ごはん'], mastery, today + 1), 1);
       expect(alreadyYoursOfLine(1, 2), '1 of its 2 already yours');
     });
 
@@ -1100,13 +1104,23 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('goal-if-then')));
       await tap(tester, find.byKey(const ValueKey('goal-next')));
       await tap(tester, find.byKey(const ValueKey('goal-save')));
-      final before = small('x', ['a'], endDay: today + 14);
-      final withIfThen = SmallGoal.fromMap({
-        ...before.toMap(),
-        'ifThen': const IfThen(cue: 'a', action: 'b').toMap(),
+      // A literal set, not one built from SmallGoal: a new goal field fails here.
+      expect(saved.single.toMap().keys.toSet(), {
+        'id',
+        'bigGoalId',
+        'canDo',
+        'itemIds',
+        'gate',
+        'roots',
+        'startDay',
+        'endDay',
+        'milestoneDay',
+        'keyPhrase',
+        'successQuestions',
+        'ifThen',
+        'measures',
+        'status',
       });
-      expect(
-          saved.single.toMap().keys.toSet(), withIfThen.toMap().keys.toSet());
     });
   });
 }

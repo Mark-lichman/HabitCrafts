@@ -12,7 +12,7 @@
 // ([recommendSmallGoals]) and "Write my own". A recommendation is one lesson sheet: its words or
 // grammar are the tools, with a can-do, a key phrase, 3 success questions, an end date 2 weeks
 // out and a milestone on the end date already filled in. Each shows "N of its M already yours":
-// its tools Mastered so far ([alreadyYoursOf]). A sheet whose every item has left Learning, or
+// its tools Mastered before today ([alreadyYoursOf]). A sheet whose every item has left Learning, or
 // sits in an open goal, is not recommended. Once picked, step 1 holds the tools (the tools list
 // shows before the can-do), the can-do and the key phrase.
 //
@@ -147,9 +147,16 @@ IfThen suggestIfThen(String canDo, String keyPhrase) {
   );
 }
 
-/// How many of [ids] are Mastered so far: the tools already yours. Pure.
-int alreadyYoursOf(Iterable<String> ids, Map<String, MasteryState> mastery) =>
-    ids.where((id) => mastery[id]?.masteredOn != null).length;
+/// How many of [ids] were Mastered before [today]: the tools already yours. A goal saved today
+/// starts today, so this matches skill detail's [alreadyYours] (Mastered before startDay). Pure.
+int alreadyYoursOf(
+        Iterable<String> ids, Map<String, MasteryState> mastery, int today) =>
+    ids
+        .where((id) => switch (mastery[id]?.masteredOn) {
+              final int day => day < today,
+              null => false,
+            })
+        .length;
 
 /// "N of its M already yours", on a recommendation.
 String alreadyYoursOfLine(int n, int m) => '$n of its $m already yours';
@@ -912,7 +919,8 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
                             color: t.inkStrong)),
                     const SizedBox(height: 4),
                     Text(
-                        alreadyYoursOfLine(alreadyYoursOf(r.toolIds, _mastery),
+                        alreadyYoursOfLine(
+                            alreadyYoursOf(r.toolIds, _mastery, _today),
                             r.toolIds.length),
                         key: ValueKey('goal-rec-yours-$i'),
                         style: qrText(t,
