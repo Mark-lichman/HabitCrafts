@@ -54,6 +54,14 @@
 // Opening a lesson writes no attempt. With no router and no injected opener the card shows
 // no link. [PracticeSessionWidget] (item_detail_widget.dart) follows the same rule.
 //
+// Tap a word for its English (plan 2026-12-06, Task 15, #325): the probe sits under a
+// `WordGlossScope` over the catalog's words (word_gloss.dart), so each course word of the
+// card's sentence shows its English in a small popup. The card's own answers stay plain
+// (`glossHiddenOf`), and so does the blank. A tap before the answer marks the card, and
+// `_onAnswer` passes its draft through `afterWordGloss`: a clear is written hinted, in every
+// format, so it earns no tick and the card says "Right with a hint". A second try keeps the
+// mark of a tap taken before the first wrong.
+//
 // Teach cards and hear cards (plan 2026-11-30, Task 7): a New entry marked `teach` (an item
 // not on a studied lesson) opens with its teach card ([standardTeachBuilder], `TeachCard` in
 // probe_widgets.dart), the item on its own with no question. The card writes nothing, so it
@@ -143,6 +151,7 @@ import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/word_gloss.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/pronunciation_service.dart';
@@ -661,6 +670,28 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// (`afterLessonReview`), so it earns nothing and is never a miss.
   int? _reviewedPresentation;
 
+  /// The presentation on which a word of the sentence was tapped for its English before the
+  /// answer (Task 15): its draft is hinted (`afterWordGloss`), so a right answer earns no tick.
+  int? _glossedPresentation;
+
+  /// The course words a card's sentence is looked up in, built once per catalog.
+  WordGlossary? _glossary;
+  ItemCatalog? _glossaryOf;
+
+  WordGlossary get _words {
+    if (_glossary == null || !identical(_glossaryOf, widget.catalog)) {
+      _glossary = WordGlossary.fromCatalog(widget.catalog);
+      _glossaryOf = widget.catalog;
+    }
+    return _glossary!;
+  }
+
+  /// A tap on a word of the card on screen, before its answer: the card is hinted.
+  void _onGloss() {
+    if (_phase != _Phase.asking) return;
+    _glossedPresentation = _presentation;
+  }
+
   /// The card on screen is the second try after a wrong (Learning rule 5): its right answer
   /// is hinted (`afterSecondTry`), it is written not due, and its wrong adds no re-ask.
   bool _secondTry = false;
@@ -904,9 +935,13 @@ class _SessionWidgetState extends State<SessionWidget> {
   Future<void> _onAnswer(DrillAnswer answer) async {
     if (_phase != _Phase.asking) return;
     // A look at the sheet before the answer is help: no credit, never a miss.
-    final looked = _reviewedPresentation == _presentation
+    final reviewed = _reviewedPresentation == _presentation
         ? afterLessonReview(answer)
         : answer;
+    // A tap on a word for its English is a hint: a right answer after it earns no tick.
+    final looked = _glossedPresentation == _presentation
+        ? afterWordGloss(reviewed)
+        : reviewed;
     final secondTry = _secondTry;
     final d = secondTry ? afterSecondTry(looked) : looked;
     final entry = _entry;
@@ -1024,11 +1059,13 @@ class _SessionWidgetState extends State<SessionWidget> {
     await _saveDay(_index);
     if (!mounted) return;
     final looked = _reviewedPresentation == _presentation;
+    final glossed = _glossedPresentation == _presentation;
     // A second try's Skip must not offer the first try's WAV.
     _pronunciation?.forgetRecording();
     setState(() {
       _presentation++;
       if (looked) _reviewedPresentation = _presentation;
+      if (glossed) _glossedPresentation = _presentation;
       _shownAt = widget.clock.now();
       _secondTry = true;
       _phase = _Phase.asking;
@@ -1218,15 +1255,22 @@ class _SessionWidgetState extends State<SessionWidget> {
         const SizedBox(height: QuietRoomMetrics.space8),
         KeyedSubtree(
           key: ValueKey('session-probe-$_presentation'),
-          child: _builder!(
-            context,
-            SessionProbeRequest(
-              item: item,
-              state: _state ?? MasteryState.initial(item.id),
-              answered: _answered,
-              rotate: _rotate,
-              formats: _formats,
-              onAnswer: _onAnswer,
+          // Each course word of the card's sentence is tappable for its English (Task 15);
+          // the card's own answers stay plain.
+          child: WordGlossScope(
+            glossary: _words,
+            hidden: glossHiddenOf(item),
+            onGloss: _onGloss,
+            child: _builder!(
+              context,
+              SessionProbeRequest(
+                item: item,
+                state: _state ?? MasteryState.initial(item.id),
+                answered: _answered,
+                rotate: _rotate,
+                formats: _formats,
+                onAnswer: _onAnswer,
+              ),
             ),
           ),
         ),
