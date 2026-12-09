@@ -220,12 +220,49 @@ void main() {
       expect(both.words.waiting, 0);
       expect(sheetNext(both.words, 'word', 'words'),
           'Next: study a lesson for 1 more word');
+
+      // Both are Mastered, and ocha's lesson is not studied. Nothing is left to learn, so the
+      // line must not ask for a lesson.
+      final all = coreSkillsOf(
+        items: twoLessons.items,
+        mastery: {'mizu': mastered('mizu'), 'ocha': mastered('ocha')},
+        studied: lessonOne,
+      );
+      expect(
+          (all.words.mastered, all.words.studied, all.words.total), (2, 1, 2));
+      expect(all.words.waiting, 0);
+      expect(sheetNext(all.words, 'word', 'words'),
+          'Next: every word on your sheets is Mastered');
+
+      // No lesson is studied and ocha is Mastered: mizu alone is left to study.
+      final none = coreSkillsOf(
+        items: twoLessons.items,
+        mastery: {'ocha': mastered('ocha')},
+        studied: const SeedLessons(wordLessons: {}, grammarLessons: {}),
+      );
+      expect((none.words.mastered, none.words.studied, none.words.total),
+          (1, 0, 2));
+      expect(sheetNext(none.words, 'word', 'words'),
+          'Next: study a lesson for 1 more word');
     });
 
     test('a hand-made count with no waiting reads studied less Mastered', () {
       expect(
           const SheetCount(mastered: 4, studied: 547, total: 632).waiting, 543);
       expect(const SheetCount(mastered: 5, studied: 2, total: 9).waiting, 0);
+    });
+
+    test('a hand-made count with more Mastered than studied leaves them out',
+        () {
+      // 9 on the sheets, 5 Mastered, none waiting: 4 are left to study, not 9 less 2.
+      expect(
+          sheetNext(const SheetCount(mastered: 5, studied: 2, total: 9), 'word',
+              'words'),
+          'Next: study a lesson for 4 more words');
+      expect(
+          sheetNext(const SheetCount(mastered: 9, studied: 2, total: 9), 'word',
+              'words'),
+          'Next: every word on your sheets is Mastered');
     });
 
     test('a level skill names the units to the next level', () {
@@ -305,6 +342,9 @@ void main() {
       final bar =
           tester.getSemantics(find.byKey(const ValueKey('core-bar-words')));
       expect(bar.label, contains('1 Mastered'));
+      // The Mastered word is not left to study, though its lesson is not studied.
+      expect(textOf(tester, 'core-next-words'),
+          'Next: study a lesson for 2 more words');
 
       // The fills are a share of the full track: Mastered is 1 of 3, studied is 0 of 3.
       final track = find.byKey(const ValueKey('core-bar-words'));

@@ -243,7 +243,8 @@ String levelLine(String skill, SkillLevel l) =>
     '$skill ${l.level} / $kLevelTop: ${l.name}';
 
 /// The Next line of a sheet count: the studied [plural] still on the way to Mastered first, then
-/// the ones not yet studied. [singular] names one.
+/// the ones neither studied nor Mastered. A Mastered item on an unstudied lesson is not left to
+/// study, so it is not in that count. [singular] names one.
 String sheetNext(SheetCount c, String singular, String plural) {
   String noun(int n) => n == 1 ? singular : plural;
   if (c.total == 0) return 'Next: load a sheet with $plural';
@@ -251,7 +252,8 @@ String sheetNext(SheetCount c, String singular, String plural) {
   if (waiting > 0) {
     return 'Next: $waiting studied ${noun(waiting)} on the way to Mastered';
   }
-  final unstudied = c.total - c.studied;
+  // Mastered items and waiting items are disjoint, so the rest are unstudied and not Mastered.
+  final unstudied = c.total - c.mastered - waiting;
   if (unstudied > 0) {
     return 'Next: study a lesson for $unstudied more ${noun(unstudied)}';
   }
