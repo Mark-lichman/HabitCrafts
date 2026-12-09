@@ -227,7 +227,8 @@ def add_class_words(doc: dict, words: list[dict]) -> dict:
     and a word taken out of class_notes.json leaves the file. Each word then joins its
     lesson's list after the sheet's words, in the order of [words], with the id
     `class_L<n>_<k>`, its kanji spelling as the one-item `kanji` list, its context when it
-    has one, and no image. A lesson with no list gets one, placed by its number, so the
+    has one, and no image. The id counts the word's place among its lesson's class words,
+    so removing or moving a word gives its study record to the next word. A lesson with no list gets one, placed by its number, so the
     file's own lesson order stays. `itemCount` and `lessonCount` follow, where the file
     carries them."""
     lessons = []

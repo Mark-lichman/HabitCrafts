@@ -8,10 +8,10 @@ uses come from uses.json (Use Tagging, an LM judgment kept as reviewable data).
 Output: out/catalog/catalog.json, one entry per findable thing:
   {id, type, source, lesson?, title, summary, uses[], search, from[], open: {screen, params}}
 and, beside the entries, one row per word of jp_lessons.json (`words`), for the mastery
-queue: {id (the image stem), reading, gloss, lesson, verbGroup}, and `from` for a class
-word. The words are not
-entries: the per-lesson `vocabulary` entry stands for a lesson's words, and the app
-finds a word by its reading or gloss.
+queue: {id (the image stem, or the word's own id when it has no image), reading, gloss,
+lesson, verbGroup}, and `from` for a class word. The words are not entries: the
+per-lesson `vocabulary` entry stands for a lesson's words, and the app finds a word by
+its reading or gloss.
 
 The Topics search (lib/components/pages/quiet_room_mastery/topic_index.dart) reads the
 rows that stand for items (grammar_point, particle, verb_pair, conjugation,
@@ -147,6 +147,9 @@ def load_class_notes(path: Path | None = None) -> dict:
         where = f"word {i + 1}"
         if not _text(w.get("kana")) or not is_kana_text(w["kana"]):
             errs.append(f"{where}: kana missing or not kana")
+        for field in ("kana", "context"):
+            if isinstance(w.get(field), str) and HYPHEN_OR_BRACKET.search(w[field]):
+                errs.append(f"{where}: {field} holds a hyphen or bracket")
         for field in ("kanji", "gloss"):
             if not _text(w.get(field)):
                 errs.append(f"{where}: no {field}")
@@ -162,6 +165,10 @@ def load_class_notes(path: Path | None = None) -> dict:
 # What a hiragana sentence may hold beside kana (publish.JP_PUNCT, kept here so this
 # module does not import publish).
 _PUNCT = re.compile(r"[。、！？「」／・＿\s0-9０-９ー〜～（）()]")
+# What a word's kana or context may not hold. A sheet word gets its bracket split into
+# context by vocab_clean.clean_item, but add_class_words copies a class word as given, and
+# test_vocab_clean.py refuses a reading or context that holds one of these.
+HYPHEN_OR_BRACKET = re.compile(r"[-－‐\[\]［］()（）]")
 
 
 def is_kana_text(s: str) -> bool:
@@ -320,8 +327,8 @@ def source_files(uses: dict, corrections: dict, points_file: list, vocab: dict,
 
 
 def words(vocab: dict) -> list[dict]:
-    """One row per word: its image-stem id, reading, gloss, lesson and verb group (null
-    for a word that is not a verb). A class word's row adds a `from` of class_notes.json."""
+    """One row per word: its id (the image stem, or its own id for a word with no image),
+    reading, gloss, lesson and verb group (null for a word that is not a verb). A class word's row adds a `from` of class_notes.json."""
     return [{"id": w["id"], "reading": w["kana"], "gloss": w["gloss"], "lesson": l["lesson"],
              "verbGroup": w.get("verbGroup"),
              **({"from": [CLASS_KEY]} if is_class_word(w) else {})}

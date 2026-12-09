@@ -52,6 +52,8 @@ RUN_ON_ANY_INPUTS = {
     "test_a_missing_file_publishes_the_course_as_today",
     "test_the_runbook_copies_class_notes_in_step_3",
     "test_the_lesson_doc_names_class_notes",
+    "test_the_catalog_punctuation_set_is_publishs",
+    "test_the_catalog_bracket_set_is_the_word_file_tests",
 }
 
 
@@ -164,13 +166,28 @@ def _set(field, value, where="points", **more):
     (_set("gloss", "", "words"), "no gloss"),
     (_set("kanji", "", "words"), "no kanji"),
     (_set("lesson", "2", "words"), "no lesson number"),
+    (_set("kana", "（お）さけ", "words"), "kana holds a hyphen or bracket"),
+    (_set("context", "(drink)", "words"), "context holds a hyphen or bracket"),
+    (_set("context", "to drink - casual", "words"), "context holds a hyphen or bracket"),
 ], ids=["id-lesson-differs", "id-not-class", "lesson-not-in-checklist", "no-goal",
         "no-uses", "unknown-use", "word-not-kana", "word-no-gloss", "word-no-kanji",
-        "word-lesson-not-a-number"])
+        "word-lesson-not-a-number", "word-kana-bracket", "word-context-bracket",
+        "word-context-hyphen"])
 def test_a_malformed_class_note_fails_the_publish(tmp_path, monkeypatch, edit, why):
     _write_notes(tmp_path, monkeypatch, edit)
     with pytest.raises(SystemExit, match=why):
         publish.run(tmp_path / "jp_grammar.json")
+
+
+def test_the_catalog_punctuation_set_is_publishs():
+    # catalog._PUNCT mirrors publish.JP_PUNCT, so a class example passes the same check.
+    assert catalog._PUNCT.pattern == publish.JP_PUNCT.pattern
+
+
+def test_the_catalog_bracket_set_is_the_word_file_tests():
+    # catalog.HYPHEN_OR_BRACKET mirrors the set test_vocab_clean.py refuses in a word file.
+    from test_vocab_clean import HYPHEN_OR_BRACKET
+    assert catalog.HYPHEN_OR_BRACKET.pattern == HYPHEN_OR_BRACKET.pattern
 
 
 @made_up
