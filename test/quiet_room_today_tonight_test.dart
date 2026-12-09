@@ -193,9 +193,13 @@ List<String?> tonightTexts(WidgetTester tester) {
 }
 
 /// The cards the parts of a hero line name: a new part counts its "(N cards)" when it has
-/// one, else its items; practice and surprise checks count as they read.
+/// one, else its items; practice and surprise checks count as they read. A line with one part
+/// names the count once (#323): that part is the whole count.
 int cardParts(String line) {
   final parts = line.substring(line.indexOf(': ') + 2).split(', ');
+  if (parts.length == 1) {
+    return int.parse(RegExp(r'^(\d+)').firstMatch(line)!.group(1)!);
+  }
   var sum = 0;
   for (final p in parts) {
     final cards = RegExp(r'\((\d+) cards?\)').firstMatch(p);

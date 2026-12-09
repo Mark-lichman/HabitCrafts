@@ -12,7 +12,8 @@
 //
 // The card holds:
 //   * the lesson card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
-//     practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume. No minutes.
+//     practice, 3 surprise checks", [todaySectionsLine]; one part names the count once, "4
+//     cards: 2 new items to learn"), and Start or Resume. No minutes.
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the lesson moved
 //     on the goal ([lessonMovedOf]). A day whose plan held nothing is never done (#322): the
 //     card says the course is empty ([kTonightCourseEmpty]) or that nothing is due
@@ -134,6 +135,9 @@ String _cards(int n) => n == 1 ? '1 card' : '$n cards';
 /// surprise checks: its Mastered items resurface as surprises too. The parts add up to the
 /// count. A stored stretch from before the daily lesson adds nothing: it is no card of the
 /// plan. Empty when the plan holds nothing.
+///
+/// A plan that holds one part names the card count once (plan 2026-12-06, Task 14, #323):
+/// "4 cards: 2 new items to learn", "5 cards: all practice", "3 cards: all surprise checks".
 String todaySectionsLine(DayPlan plan) {
   final fresh = plan.section(PlanSection.newItems);
   final newItems = {for (final e in fresh) e.itemId}.length;
@@ -142,6 +146,15 @@ String todaySectionsLine(DayPlan plan) {
   final keep = plan.section(PlanSection.keep).length;
   final total = newCards + practice + keep;
   if (total == 0) return '';
+  if (newCards == total) {
+    return '${_cards(total)}: $newItems new '
+        '${newItems == 1 ? 'item' : 'items'} to learn';
+  }
+  if (practice == total) return '${_cards(total)}: all practice';
+  if (keep == total) {
+    return '${_cards(total)}: '
+        '${keep == 1 ? 'a surprise check' : 'all surprise checks'}';
+  }
   return '${_cards(total)}: ${[
     if (newCards > 0)
       newCards == newItems
