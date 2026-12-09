@@ -427,8 +427,9 @@ class SelfAssessmentWidget extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Handed to the small goal setup that "Do it again" and "Level up" open. Null loads the
-  /// shipped catalog there.
+  /// Handed to the small goal setup that "Do it again" and "Level up" open. It also names the
+  /// item kinds for the celebration's Words and Grammar lines. Null loads the shipped catalog
+  /// in the setup, and here after the save.
   final ItemCatalog? catalog;
   final Clock clock;
 

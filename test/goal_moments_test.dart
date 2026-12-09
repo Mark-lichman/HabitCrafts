@@ -25,8 +25,13 @@ import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
 import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart';
+import 'package:habit_craft/quiet_room/course_source.dart'
+    show kCourseLessonsFile;
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/progress_marks.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
+import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
 Map<String, dynamic> _read(String path) =>
@@ -151,7 +156,9 @@ Future<GoalStore> goalStore(List<SmallGoal> smalls,
 }
 
 /// Pumps "I did it" for food, answers every page and saves, so the celebration shows.
-Future<void> celebrate(WidgetTester tester, List<SmallGoal> smalls) async {
+/// With [passCatalog] false the widget gets no catalog, as the nav.dart route gives it none.
+Future<void> celebrate(WidgetTester tester, List<SmallGoal> smalls,
+    {bool passCatalog = true}) async {
   tester.view.physicalSize = const Size(1000, 3000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -168,7 +175,7 @@ Future<void> celebrate(WidgetTester tester, List<SmallGoal> smalls) async {
         skillId: 'food',
         goals: goals,
         store: store,
-        catalog: catalog,
+        catalog: passCatalog ? catalog : null,
         clock: FixedClock(now)),
   ));
   await settle(tester);
@@ -288,6 +295,42 @@ void main() {
       await celebrate(tester, [food(), trip(), order()]);
       expect(find.textContaining('Unlocks'), findsNothing);
       expect(find.byKey(const ValueKey('ia-see-branch')), findsNothing);
+    });
+
+    // The nav.dart route passes no catalog, so the widget loads the shipped one after the
+    // save. In a test that is the course fixture (flutter_test_config.dart).
+    testWidgets('with no catalog passed, loads the shipped one for the lines',
+        (tester) async {
+      await celebrate(tester, [food(), chat()], passCatalog: false);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('ia-point-words')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ia-point-grammar')), findsOneWidget);
+      expect(find.text(restLine(1)), findsOneWidget);
+    });
+
+    testWidgets(
+        'with no catalog passed and the load failing, reports it and shows '
+        'only Conversation', (tester) async {
+      final reports = <String>[];
+      debugIsWebOverride = false;
+      debugCrashRecorderOverride =
+          (error, stack, {required String reason, required bool fatal}) async {
+        reports.add(reason);
+      };
+      LessonCatalog.useSourceForTest(
+          const FixtureCourseSource(files: {kCourseLessonsFile: null}));
+      addTearDown(() {
+        debugIsWebOverride = null;
+        debugCrashRecorderOverride = null;
+        LessonCatalog.useSourceForTest(const FixtureCourseSource());
+      });
+      await celebrate(tester, [food(), chat()], passCatalog: false);
+      await settle(tester);
+      expect(reports, contains('while loading the "I did it" catalog'));
+      expect(find.byKey(const ValueKey('ia-point-words')), findsNothing);
+      expect(find.byKey(const ValueKey('ia-point-grammar')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('ia-point-conversation')), findsOneWidget);
     });
   });
 
