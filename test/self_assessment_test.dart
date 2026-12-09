@@ -4,7 +4,7 @@
 //
 // "I did it" opens only when nothing in the small goal is in Learning. It asks the 3 success
 // questions, how much help, how much English and one feeling word (a starter or the learner's
-// own). The celebration quotes the key phrase, the can-do adds 1 Conversation point tagged "you
+// own), on the pages that i_did_it_pages_test.dart covers. The celebration quotes the key phrase, the can-do adds 1 Conversation point tagged "you
 // said", and the done moment reports units so far and units still waiting. A "Not yet" or "A
 // lot" never blocks completion: the screen offers "Do it again" and "Level up". The whole big
 // goal can be marked complete at any time, its unfinished items stay in Learning and can join a
@@ -215,17 +215,19 @@ bool enabled(WidgetTester tester, String key) {
   return button.onPressed != null;
 }
 
-/// Answers every question of the "I did it" form.
+/// Answers every question of "I did it", page by page, and stops on the feeling page.
 Future<void> answerAll(WidgetTester tester,
     {List<String> answers = const ['yes', 'yes', 'yes'],
     String help = 'none',
     String english = 'aLittle',
-    String feeling = 'proud'}) async {
+    String feeling = 'Proud'}) async {
   for (var i = 0; i < answers.length; i++) {
     await tapKey(tester, 'ia-q$i-${answers[i]}');
   }
+  await tapKey(tester, 'ia-next');
   await tapKey(tester, 'ia-help-$help');
   await tapKey(tester, 'ia-english-$english');
+  await tapKey(tester, 'ia-next');
   await tapKey(tester, 'ia-feeling-$feeling');
 }
 
@@ -416,7 +418,8 @@ void main() {
               store: store,
               clock: FixedClock(now)));
       expect(find.textContaining('Opens after'), findsNothing);
-      expect(find.byKey(const ValueKey('ia-submit')), findsOneWidget);
+      // The first of the four pages: the learner's own questions.
+      expect(find.byKey(const ValueKey('ia-q0-yes')), findsOneWidget);
     });
 
     testWidgets('a done skill opened again says it is done, not Learning',
@@ -463,18 +466,16 @@ void main() {
               goals: goals,
               store: store,
               clock: FixedClock(now)));
-      // The 3 success questions, help, How much English and the feeling word.
+      // The 3 success questions first; help, How much English and the feeling word follow on
+      // their own pages (i_did_it_pages_test.dart).
       for (final q in food().successQuestions) {
         expect(find.text(q), findsOneWidget);
       }
-      expect(find.text(kHelpQuestion), findsOneWidget);
-      expect(find.text(kEnglishQuestion), findsOneWidget);
+      await answerAll(tester);
       expect(find.text(kFeelingQuestion), findsOneWidget);
       for (final w in kFeelingStarters) {
         expect(find.byKey(ValueKey('ia-feeling-$w')), findsOneWidget);
       }
-      expect(enabled(tester, 'ia-submit'), isFalse);
-      await answerAll(tester);
       expect(enabled(tester, 'ia-submit'), isTrue);
       await tapKey(tester, 'ia-submit');
 
@@ -485,7 +486,7 @@ void main() {
       expect(a.answers, List.filled(3, SuccessAnswer.yes));
       expect(a.help, HelpLevel.none);
       expect(a.english, EnglishLevel.aLittle);
-      expect(a.feeling, 'proud');
+      expect(a.feeling, 'Proud');
       final stored = await tester.runAsync(goals.load);
       expect(stored!.smallGoals.single.doneDay, today);
 
@@ -596,6 +597,7 @@ void main() {
               store: store,
               clock: FixedClock(now)));
       await answerAll(tester);
+      await tapKey(tester, 'ia-add-own');
       await tester.enterText(
           find.byKey(const ValueKey('ia-feeling-own')), '  giddy ');
       await tester.pump();
@@ -623,6 +625,7 @@ void main() {
               goals: goals,
               store: store,
               clock: FixedClock(now)));
+      await answerAll(tester);
       expect(find.byKey(const ValueKey('ia-feeling-giddy')), findsOneWidget);
     });
 
@@ -852,7 +855,8 @@ void main() {
       await tester.pumpAndSettle();
       await settle(tester);
       expect(find.byType(SelfAssessmentWidget), findsOneWidget);
-      expect(find.byKey(const ValueKey('ia-submit')), findsOneWidget);
+      // Open on its first page, the learner's own questions.
+      expect(find.byKey(const ValueKey('ia-q0-yes')), findsOneWidget);
     });
 
     testWidgets('"Not yet" puts the question away', (tester) async {
