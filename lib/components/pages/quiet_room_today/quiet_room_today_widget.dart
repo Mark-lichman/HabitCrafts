@@ -9,8 +9,8 @@
 // habits. The MAIN QUEST card ([MainQuestCard]) shows the main goal ([mainGoalOf]): its name,
 // its skills done ("2 of 7 skills done"), and the first skill ready for "I did it" when one is.
 // A can-do is a full sentence, so that line reads "Ready: I can order food." ([readyLine]), the
-// Daily lesson card's done-card line. A tap opens the goal tree. With no big goal it reads "Set your first
-// goal" and opens the big goal setup. With goals but none active it opens All goals.
+// Daily lesson card's done-card line. A tap opens the goal tree. With no big goal it reads "Set
+// your first goal" and opens the big goal setup. With goals but none active it opens All goals.
 //
 // The DAILY LESSON card ([DailyLessonCard]) is the Japanese home's Tonight card (TonightPanel,
 // tonight_card.dart, plan 2026-11-30, Task 25): one card count and its parts with Start or
