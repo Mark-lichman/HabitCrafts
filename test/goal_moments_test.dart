@@ -325,6 +325,57 @@ void main() {
       expect(find.bySemanticsLabel(line), findsOneWidget);
     });
 
+    // The oracle is the laid-out label, never the chart's own label height: each grid line
+    // must sit level with the middle of its label, and the labels must fit the box.
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('at text scale $scale the labels fit and the rows sit level',
+          (tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!),
+          home: const Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                child: EnglishTrendChart(
+                    key: ValueKey('chart'),
+                    trend: [EnglishLevel.aLot, EnglishLevel.none]),
+              ),
+            ),
+          ),
+        ));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final chart = find.byKey(const ValueKey('chart'));
+        final top = tester.getTopLeft(chart).dy;
+        final height = tester.getSize(chart).height;
+        final labels = [
+          for (final r in EnglishTrendChart.rows)
+            find.descendant(of: chart, matching: find.text(englishLabel(r)))
+        ];
+        final label = tester.getSize(labels.first).height;
+        expect(height, greaterThanOrEqualTo(3 * label + 2 * 8 - 0.01));
+        if (scale == 1.0) expect(height, 72);
+        for (var r = 0; r < labels.length; r++) {
+          final mid = tester.getCenter(labels[r]).dy - top;
+          expect(EnglishTrendChart.rowY(r, height, label), closeTo(mid, 0.01),
+              reason: 'row $r at scale $scale');
+        }
+        // The painter draws its rows with the laid-out label height, so its grid lines and
+        // dots sit at the rowY values checked above.
+        final paint = tester.widget<CustomPaint>(find
+            .descendant(of: chart, matching: find.byType(CustomPaint))
+            .last);
+        expect(
+            (paint.painter as dynamic).label as double, closeTo(label, 0.01));
+      });
+    }
+
     testWidgets('with no answers yet, no chart', (tester) async {
       final goals = (await tester.runAsync(() => goalStore([food()])))!;
       await tester.pumpWidget(MaterialApp(
