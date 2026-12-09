@@ -33,7 +33,8 @@ fails if this doc restates one.
 🚨 **Course material never enters the repo** (plan 2026-11-30-learning-mastery-build, D4). The
 pipeline's inputs sit in the course input folder that `JP_COURSE_INPUT_DIR` names: `bundles/`,
 `drafts/`, `review/`, `corrections.json`, `particle_clozes.json`, `particle_english.json`,
-`particle_sentences.json` and `uses.json`. The course the app loads sits in the course folder
+`particle_sentences.json`, `uses.json` and, when there are class notes, `class_notes.json`.
+The course the app loads sits in the course folder
 that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json` and `img/`. Only
 `kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo. A
 catalog entry names a file by the variable of its folder, for example
@@ -59,6 +60,7 @@ catalog entry names a file by the variable of its folder, for example
 | `corrections.json` | approved sources and reviewed corrections | Mark's review | by hand |
 | `particle_clozes.json` | a cloze for each particle whose example does not hold it verbatim | hand-written from Mari's particle examples | by hand; `publish.py` blanks the rest itself |
 | `particle_sentences.json` | more cloze sentences for each particle, with English, beside its lesson example; published in each particle's `sentences` with the file's `reviewed` flag | LM Drafting, checked by `publish.particle_sentences()` and a judge pass recorded in the file | an LM, then Mark's review |
+| `class_notes.json` | optional: grammar points and words from Mark's classes, with a `reviewed` flag. A class point (`class.L<n>.<k>`) passes the same draft rules as Mari's points and publishes in its lesson's `points` after Mari's. A class word joins its lesson's word list in `jp_lessons.json` as `class_L<n>_<k>`, with no picture. Each one's catalog entry has a `from` of `class_notes.json`. With no file, the course publishes as before | Mark's class notes, drafted by an LM | an LM, then Mark's review; `publish.py` checks it and writes the words into `jp_lessons.json` |
 | `img/` | illustrations for the speaking drill | embedded images in the Langoal sheets | the vocabulary extractor |
 
 The `jp_lessons.json`, `jp_grammar.json` and `img/` rows sit in the course folder

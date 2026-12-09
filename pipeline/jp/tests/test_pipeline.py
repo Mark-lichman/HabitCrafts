@@ -62,6 +62,12 @@ def vocabulary() -> dict:
     return json.loads((COURSE_DIR / "jp_lessons.json").read_text(encoding="utf-8"))
 
 
+def class_points() -> list[dict]:
+    """The grammar points of class_notes.json (Task 16), none when the file is absent."""
+    path = INPUT_DIR / "class_notes.json"
+    return json.loads(path.read_text(encoding="utf-8"))["points"] if path.exists() else []
+
+
 def blankable(s04: dict) -> dict:
     """The first particle whose example holds its expression, so publish blanks it."""
     return next(pa for pa in s04["particles"] if pa["expression"] in pa["example"])
@@ -160,7 +166,10 @@ def test_catalog_types_and_uses():
         by_type[e["type"]] = by_type.get(e["type"], 0) + 1
     # One vocabulary entry per word lesson, measured from the file so a new lesson moves both.
     word_lessons = len(vocabulary()["lessons"])
-    assert by_type == {**TYPE_COUNTS, "vocabulary": word_lessons}
+    # TYPE_COUNTS pins Mari's points. The class points (Task 16) add theirs, measured from
+    # class_notes.json, which is optional.
+    assert by_type == {**TYPE_COUNTS, "vocabulary": word_lessons,
+                       "grammar_point": TYPE_COUNTS["grammar_point"] + len(class_points())}
 
 
 # ───────────── publishing ─────────────
@@ -378,7 +387,8 @@ def test_catalog_search_terms_are_the_corrected_text():
 def test_every_point_carries_its_form_prereqs(doc):
     import publish
     conj = {e["id"] for e in doc["catalog"] if e["type"] == "conjugation"}
-    forms = {p["id"]: p.get("requires_forms") or [] for p in bundle("s04_mari_checklist")["items"]}
+    forms = {p["id"]: p.get("requires_forms") or []
+             for p in [*bundle("s04_mari_checklist")["items"], *class_points()]}
     points = [p for g in doc["grammar"] for p in g["points"]]
     assert len(points) == len(forms)
     for p in points:

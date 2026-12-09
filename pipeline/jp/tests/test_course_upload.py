@@ -195,16 +195,18 @@ def test_publish_word_speech_runs_on_the_made_up_course(course):
 def test_publish_upload_flag_uploads_the_course_folder(monkeypatch, tmp_path):
     accounts = FakeAccounts()
     calls = []
+    # The class words join the word file before its speech forms (Task 16).
+    monkeypatch.setattr(publish, "publish_class_words", lambda: calls.append("class words"))
     monkeypatch.setattr(publish, "publish_word_speech", lambda: calls.append("words"))
     monkeypatch.setattr(publish, "run", lambda: calls.append("grammar"))
     monkeypatch.setattr(course_upload, "FirebaseCourseClient", lambda bucket: accounts)
     monkeypatch.setattr(publish, "COURSE_DIR", COURSE)
     assert publish.main(["--upload", "alice", "--bucket", "demo"]) == 0
-    assert calls == ["words", "grammar"]
+    assert calls == ["class words", "words", "grammar"]
     assert accounts.log[-1] == ("manifest", "alice")
 
     accounts.log.clear()
     calls.clear()
     assert publish.main([]) == 0
-    assert calls == ["words", "grammar"]
+    assert calls == ["class words", "words", "grammar"]
     assert accounts.log == [], "no upload without --upload"

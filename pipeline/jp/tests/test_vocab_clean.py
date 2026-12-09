@@ -183,6 +183,10 @@ def test_every_word_has_its_image_stem_as_id(words):
     all_words = _words()
     assert len(words) == len(all_words), "two words share an id"
     for w in all_words:
+        if w.get("id", "").startswith("class_"):
+            # A class word (Task 16, D11) has no picture: its id names its lesson.
+            assert "image" not in w and re.fullmatch(r"class_L\d+_\d+", w["id"]), w["id"]
+            continue
         assert w.get("id") == Path(w["image"]).stem, w["image"]
         assert re.fullmatch(r"L\d\d_\d\d", w["id"]), w["id"]
 
@@ -226,6 +230,14 @@ def test_two_bracketed_parts_join_into_one_context():
     item = clean_item({"kana": "あいます[ともだち]（に）", "gloss": "meet",
                        "image": "x/L13_03.webp"})
     assert item["kana"] == "あいます" and item["context"] == "ともだち・に"
+
+
+def test_a_word_with_no_image_keeps_its_id():
+    # A class word (Task 16, D11) has no picture, so its id stays as written.
+    item = {"id": "class_L35_1", "kana": "しま", "gloss": "island", "kanji": ["島"]}
+    assert clean_item(item) == item
+    with pytest.raises(SystemExit, match="has no image and no id"):
+        clean_item({"kana": "しま", "gloss": "island"})
 
 
 def test_a_repeated_id_fails_the_pass():
