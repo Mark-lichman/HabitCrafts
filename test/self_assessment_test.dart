@@ -349,7 +349,7 @@ void main() {
               clock: FixedClock(now)));
       expect(find.text(kNotReadyLine), findsOneWidget);
       expect(find.text('1 item is still in Learning.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('ia-submit')), findsNothing);
+      expect(find.byKey(const ValueKey('ia-q0-yes')), findsNothing);
     });
 
     testWidgets(
@@ -371,7 +371,7 @@ void main() {
       expect(words, isNot(contains('still in learning')));
       expect(words, isNot(contains('has left learning')));
       expect(words, isNot(contains('already did')));
-      expect(find.byKey(const ValueKey('ia-submit')), findsNothing);
+      expect(find.byKey(const ValueKey('ia-q0-yes')), findsNothing);
     });
 
     testWidgets('a locked skill with an item in Learning names only its gate',
@@ -388,7 +388,7 @@ void main() {
               clock: FixedClock(now)));
       expect(find.text('Opens after: $orderCanDo'), findsOneWidget);
       expect(screenWords(tester), isNot(contains('still in learning')));
-      expect(find.byKey(const ValueKey('ia-submit')), findsNothing);
+      expect(find.byKey(const ValueKey('ia-q0-yes')), findsNothing);
     });
 
     testWidgets('a gate that names no skill shows its id', (tester) async {
@@ -402,7 +402,7 @@ void main() {
               store: store,
               clock: FixedClock(now)));
       expect(find.text('Opens after: gone'), findsOneWidget);
-      expect(find.byKey(const ValueKey('ia-submit')), findsNothing);
+      expect(find.byKey(const ValueKey('ia-q0-yes')), findsNothing);
     });
 
     testWidgets('once the gate skill is done, the locked skill opens',
@@ -440,7 +440,7 @@ void main() {
       expect(words, isNot(contains('still in learning')));
       expect(words, isNot(contains('has left learning')));
       expect(words, isNot(contains('opens after')));
-      expect(find.byKey(const ValueKey('ia-submit')), findsNothing);
+      expect(find.byKey(const ValueKey('ia-q0-yes')), findsNothing);
     });
 
     testWidgets('a skill not on the account says so', (tester) async {

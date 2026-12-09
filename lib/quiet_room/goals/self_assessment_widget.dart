@@ -736,7 +736,7 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
             forward: FilledButton(
               key: const ValueKey('ia-submit'),
               onPressed: _complete && !_saving ? _submit : null,
-              child: Text(_saving ? 'Saving…' : 'I did it'),
+              child: Text(_saving ? 'Saving…' : 'Finish'),
             )),
         if (_saveError != null)
           Padding(
