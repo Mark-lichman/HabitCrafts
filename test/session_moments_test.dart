@@ -8,6 +8,7 @@
 //
 // The goals are made up. The items come from the test course fixture.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -66,6 +67,14 @@ class FailingGoals extends GoalSource {
   const FailingGoals();
   @override
   Future<GoalSnapshot> load() async => throw StateError('no goals');
+}
+
+/// A goal read that returns only when the test completes [done], like a slow network.
+class SlowGoals extends GoalSource {
+  SlowGoals();
+  final done = Completer<GoalSnapshot>();
+  @override
+  Future<GoalSnapshot> load() => done.future;
 }
 
 const bigGoal = BigGoal(
@@ -352,6 +361,39 @@ void main() {
       expect(find.text('Done for today'), findsOneWidget);
       expect(find.textContaining(' to go'), findsNothing);
       expect(find.text('Words +1 today'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a slow goal load shows the end card at once and the moments when it returns',
+        (tester) async {
+      final slow = SlowGoals();
+      await pumpEnd(tester, slow, states());
+      expect(find.text('Done for today'), findsOneWidget,
+          reason: 'the card does not wait on the goal read');
+      expect(find.textContaining(' to go'), findsNothing);
+      expect(find.text('Words +1 today'), findsNothing,
+          reason: 'no moments until the goal read returns');
+      slow.done.complete(goals());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      expect(find.text('I can talk about food · 3 of 5 · 2 to go'),
+          findsOneWidget);
+      expect(find.text('Words +1 today'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a goal load that returns after the session closes changes nothing',
+        (tester) async {
+      final slow = SlowGoals();
+      await pumpEnd(tester, slow, states());
+      await tester.pumpWidget(const SizedBox());
+      slow.done.complete(goals());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      expect(tester.takeException(), isNull,
+          reason: 'no setState after the session is gone');
     });
 
     testWidgets('a quiet day shows no Words line and no level-up line',
