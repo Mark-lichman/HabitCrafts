@@ -9,14 +9,20 @@ each class point and word an entry whose `from` names `class_notes.json`. With n
 course publishes as it did before.
 
 CI runs these on the made-up class notes in tests/fixtures/inputs/class_notes.json.
+
+A test marked `made_up` pins those notes, so it skips when JP_COURSE_INPUT_DIR names a real
+folder (course_mode.REAL_INPUTS). The file is optional there, and Mark's own notes hold
+other values. The tests in RUN_ON_ANY_INPUTS carry no mark and run on a real folder too.
 """
 
 from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -29,12 +35,24 @@ import pytest  # noqa: E402
 import catalog  # noqa: E402
 import publish  # noqa: E402
 from common import COURSE_DIR, INPUT_DIR, is_kana  # noqa: E402
+from course_mode import COURSE_FIXTURE, INPUT_FIXTURE, REAL_INPUTS  # noqa: E402
 from vocab_clean import add_class_words, clean  # noqa: E402
 
 REPO = JP.parents[1]
 RUNBOOK = REPO / "docs" / "runbooks" / "course-material-upload.md"
 LESSON_DOC = REPO / "docs" / "japanese-lessons.md"
 NOTES = INPUT_DIR / "class_notes.json"
+
+# A test that reads the made-up class notes or pins a value of them. On a real course input
+# folder the file may be absent, and Mark's notes hold other lessons and another flag.
+made_up = pytest.mark.skipif(
+    REAL_INPUTS, reason="pins the made-up class notes in tests/fixtures/inputs/")
+# The tests with no `made_up` mark: they hold on any input folder, with or without the file.
+RUN_ON_ANY_INPUTS = {
+    "test_a_missing_file_publishes_the_course_as_today",
+    "test_the_runbook_copies_class_notes_in_step_3",
+    "test_the_lesson_doc_names_class_notes",
+}
 
 
 def _read(path: Path):
@@ -75,6 +93,7 @@ def merged_course(tmp_path, monkeypatch) -> Path:
 
 # ───────────── the input ─────────────
 
+@made_up
 def test_the_made_up_notes_hold_points_and_words():
     doc = notes()
     assert doc["points"] and doc["words"]
@@ -84,6 +103,7 @@ def test_the_made_up_notes_hold_points_and_words():
     assert loaded["reviewed"] is False
 
 
+@made_up
 def test_class_points_pass_the_draft_rules():
     pts = catalog.load_class_notes()["points"]
     assert publish.check_draft({"points": pts}, {p["id"]: p for p in pts}) == []
@@ -109,6 +129,7 @@ def _first_example_not_its_own(doc):
     doc["points"][0]["example"] = "ねる まえに ほんを よみます。"
 
 
+@made_up
 @pytest.mark.parametrize("edit, why", [
     (_drop_second_example, "first example must be"),
     (_one_practice_item, "at least 2 practice items"),
@@ -131,6 +152,7 @@ def _set(field, value, where="points", **more):
     return edit
 
 
+@made_up
 @pytest.mark.parametrize("edit, why", [
     (_set("id", "class.L1.1"), "is not class.L2.<k>"),
     (_set("id", "made.L2.9"), "is not class.L2.<k>"),
@@ -151,6 +173,7 @@ def test_a_malformed_class_note_fails_the_publish(tmp_path, monkeypatch, edit, w
         publish.run(tmp_path / "jp_grammar.json")
 
 
+@made_up
 def test_two_class_points_with_one_id_fail(tmp_path, monkeypatch):
     _write_notes(tmp_path, monkeypatch,
                  lambda doc: doc["points"].append(copy.deepcopy(doc["points"][0])))
@@ -160,11 +183,13 @@ def test_two_class_points_with_one_id_fail(tmp_path, monkeypatch):
 
 # ───────────── the grammar file ─────────────
 
+@made_up
 def test_no_class_point_is_skipped(published):
     _, skipped = published
     assert skipped == []
 
 
+@made_up
 def test_class_points_publish_after_maris_points_in_their_lesson(published):
     doc, _ = published
     s04 = _read(INPUT_DIR / "bundles" / "s04_mari_checklist" / "lesson_bundle.json")
@@ -176,6 +201,7 @@ def test_class_points_publish_after_maris_points_in_their_lesson(published):
         assert p["id"] in ids[len(mari):]
 
 
+@made_up
 def test_a_class_point_carries_its_draft_uses_prereqs_and_review_flag(published):
     doc, _ = published
     src = notes()["points"][0]
@@ -193,6 +219,7 @@ def test_a_class_point_carries_its_draft_uses_prereqs_and_review_flag(published)
     assert any("jp_speech" in e for e in p["examples"])
 
 
+@made_up
 def test_the_catalog_gives_each_class_point_an_entry_from_class_notes(published):
     doc, _ = published
     entries = {e["id"]: e for e in doc["catalog"]}
@@ -205,6 +232,7 @@ def test_the_catalog_gives_each_class_point_an_entry_from_class_notes(published)
         assert e["open"] == {"screen": "grammar", "lesson": p["lesson"], "point": p["id"]}
 
 
+@made_up
 def test_class_notes_has_a_source_entry_with_live_counts(published):
     doc, _ = published
     src = notes()
@@ -216,6 +244,7 @@ def test_class_notes_has_a_source_entry_with_live_counts(published):
 
 # ───────────── the word file ─────────────
 
+@made_up
 def test_class_words_join_their_lesson_with_class_ids_and_no_image(merged_course):
     vocab = _read(merged_course / "jp_lessons.json")
     before = _read(COURSE_DIR / "jp_lessons.json")
@@ -240,6 +269,7 @@ def test_class_words_join_their_lesson_with_class_ids_and_no_image(merged_course
     assert vocab["lessonCount"] == len(vocab["lessons"])
 
 
+@made_up
 def test_the_word_merge_is_a_no_op_on_its_own_output(merged_course):
     path = merged_course / "jp_lessons.json"
     once = path.read_text(encoding="utf-8")
@@ -249,12 +279,14 @@ def test_the_word_merge_is_a_no_op_on_its_own_output(merged_course):
     assert clean(doc) == doc, "vocab_clean keeps a class word's id and adds no image"
 
 
+@made_up
 def test_the_word_merge_drops_a_class_word_the_notes_no_longer_hold():
     before = _read(COURSE_DIR / "jp_lessons.json")
     merged = add_class_words(before, catalog.load_class_notes()["words"])
     assert add_class_words(merged, []) == before
 
 
+@made_up
 def test_the_catalog_gives_each_class_word_an_entry_from_class_notes(merged_course):
     cat = catalog.build()
     rows = {w["id"]: w for w in cat["words"]}
@@ -293,11 +325,72 @@ def test_a_missing_file_publishes_the_course_as_today(tmp_path, monkeypatch, pub
     with_notes, _ = published
     # The uses list is the same file either way, so the rest matches the run with notes.
     assert bare == _without_class(with_notes)
+    # The made-up word file holds no class word, whichever course folder the run reads. A
+    # real word file may hold some, and the merge would then take them out.
     words = tmp_path / "jp_lessons.json"
-    shutil.copy(COURSE_DIR / "jp_lessons.json", words)
+    shutil.copy(COURSE_FIXTURE / "jp_lessons.json", words)
     text = words.read_text(encoding="utf-8")
     assert publish.publish_class_words(words) == 0
     assert words.read_text(encoding="utf-8") == text, "the word file is not rewritten"
+
+
+# ───────────── a real course input folder ─────────────
+
+def _real_folders(tmp_path, edit_notes, class_word) -> dict:
+    """A copy of the made-up inputs and course outside tests/fixtures/, so course_mode
+    reads it as a real folder. [edit_notes] returns the class notes to write, or None for
+    no file. [class_word] joins the word file's first lesson, as a publish wrote it."""
+    inputs, course = tmp_path / "inputs", tmp_path / "course"
+    shutil.copytree(INPUT_FIXTURE, inputs)
+    shutil.copytree(COURSE_FIXTURE, course)
+    doc = edit_notes(_read(inputs / "class_notes.json"))
+    (inputs / "class_notes.json").unlink()
+    if doc is not None:
+        (inputs / "class_notes.json").write_text(
+            json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+    if class_word:
+        vocab = _read(course / "jp_lessons.json")
+        vocab["lessons"][0]["items"].append(class_word)
+        vocab["itemCount"] += 1
+        (course / "jp_lessons.json").write_text(
+            json.dumps(vocab, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {**os.environ, "JP_COURSE_INPUT_DIR": str(inputs), "JP_COURSE_DIR": str(course)}
+
+
+def _no_file(doc):
+    return None
+
+
+def _reviewed_notes_with_one_word_in_a_sheet_lesson(doc):
+    # Mark's notes after his review: the flag is set, and no word opens a new word lesson.
+    sheet_lesson = _read(COURSE_FIXTURE / "jp_lessons.json")["lessons"][0]["lesson"]
+    return {**doc, "reviewed": True,
+            "words": [w for w in doc["words"] if w["lesson"] == sheet_lesson][:1]}
+
+
+@made_up
+@pytest.mark.parametrize("edit_notes, class_word", [
+    (_no_file, None),
+    (_reviewed_notes_with_one_word_in_a_sheet_lesson,
+     {"id": "class_L2_1", "kana": "やじるし", "gloss": "arrow", "kanji": ["矢印"]}),
+], ids=["no-class-notes", "reviewed-notes-and-a-published-class-word"])
+def test_this_file_passes_on_a_real_course_input_folder(tmp_path, edit_notes, class_word):
+    # Backstop 6 runs the whole suite with JP_COURSE_INPUT_DIR naming the real folder
+    # (docs/runbooks/course-material-upload.md). This runs this file that way, in a child
+    # pytest, and reads each test's result from its own report line. The child leaves this
+    # test out by name, so a lost `made_up` mark here cannot start a child of the child.
+    env = _real_folders(tmp_path, edit_notes, class_word)
+    run = subprocess.run(
+        [sys.executable, "-m", "pytest", str(Path(__file__).resolve()), "-v",
+         "-p", "no:cacheprovider",
+         "-k", "not test_this_file_passes_on_a_real_course_input_folder"],
+        cwd=REPO, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)
+    results = dict(re.findall(r"::(\w+)(?:\[[^\]]*\])? (PASSED|SKIPPED|FAILED|ERROR)",
+                              run.stdout))
+    assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-1000:]
+    assert {name for name, result in results.items() if result == "PASSED"} == RUN_ON_ANY_INPUTS
+    assert set(results.values()) == {"PASSED", "SKIPPED"}
+    assert "test_the_made_up_notes_hold_points_and_words" in results, "the child ran this file"
 
 
 # ───────────── the docs ─────────────
