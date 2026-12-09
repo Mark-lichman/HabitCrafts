@@ -12,7 +12,9 @@
 // - a particle cloze has no grammar point, so it shows no cue line;
 // - the cue is free: a right answer with the cue on screen is a clear with no hint, and
 //   so is one after Show English (its rule is unchanged), while Show grammar hint stays the
-//   paid hint, after which a right answer is hinted and earns no tick.
+//   paid hint, after which a right answer is hinted and earns no tick;
+// - the lesson doc names the free cue under the card label and claims no interval or review
+//   day on a result card, and the scan catches a dated line across a line break.
 
 import 'dart:convert';
 import 'dart:io';

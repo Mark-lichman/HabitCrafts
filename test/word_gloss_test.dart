@@ -13,7 +13,10 @@
 //   say and a self-graded reveal; the same right answer with no tap is a clear (the
 //   control); the blank is no tap target; a tap after a first wrong carries to the second
 //   try; and a probe with no scope draws plain text;
-// - `afterWordGloss` turns a clear into hinted at hint level 1 and keeps every other grade.
+// - `afterWordGloss` turns a clear into hinted at hint level 1 and keeps every other grade;
+// - the lesson doc and the attempt.dart header name the word tap as a hint, the scan fails on
+//   the rows as they stood before the word tap, and only the Review session builds a
+//   WordGlossScope.
 
 import 'dart:convert';
 import 'dart:io';

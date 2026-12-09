@@ -804,7 +804,7 @@ is empty until set. So `SpeechService.checkSpeechSupport` asks the page once per
 `listening_bars.dart` is a symmetric bar row, the shape of podcast and voice-recording
 visualisers. Those references are **loops**: they animate on a timer over a finished recording,
 whether or not anyone is speaking. This one must not, so silence collapses every bar to a flat row
-of dots, the same small mark as the dots of the Today day row.
+of small dots.
 
 The **amount** of movement is measured amplitude. The **spread across the bars is invented**, from
 a fixed per-bar envelope and phase offset, because one scalar is not a spectrum. That is why the
