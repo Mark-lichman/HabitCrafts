@@ -5,8 +5,11 @@
 //     skills done ("2 of 7 skills done");
 //   * the other goals, each with its skills done, and "Paused", "Dropped" or "Complete" when it
 //     is not active. Pausing or dropping is a normal choice, so the words stay plain;
-//   * the core skills panel ([CoreSkillsPanel], core_skills.dart, Task 12): Words and Grammar
-//     as Mastered and studied out of the sheets, Listening and Conversation as levels.
+//   * the core skills panel ([CoreSkillBars], core_skills.dart; design update plan 2026-12-06,
+//     Task 7, board MTQuestLog): a bar per skill, Kanji included. Words, Kanji and Grammar read
+//     as Mastered and studied out of the sheets, Listening and Conversation as N of 10, and
+//     each skill has a "Next: …" line.
+// The main goal always comes first in the quest list, above the other goals.
 // Tapping a goal opens its tree. With no goal the screen says so and still shows the core
 // skills. "Set a big goal" opens the big goal setup (big_goal_widget.dart, Task 24). No check
 // date is shown.
@@ -209,7 +212,7 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
           ],
           if (skills != null) ...[
             _heading(t, 'Core skills'),
-            CoreSkillsPanel(skills: skills),
+            CoreSkillBars(skills: skills),
           ],
           const SizedBox(height: 12),
           Align(
