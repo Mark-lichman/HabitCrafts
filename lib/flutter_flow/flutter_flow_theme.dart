@@ -317,9 +317,10 @@ abstract class Typography {
 ///
 /// Fraunces is a DAILY voice, not an event voice: it takes page titles, streak numerals,
 /// milestone headlines and empty-state headings. Body, labels, buttons and nav are
-/// strictly Figtree. The mapping below is display*/headline* -> Fraunces,
-/// title*/label*/body* -> Figtree, because in this codebase `title*` is what buttons and
-/// list rows use.
+/// strictly Schibsted Grotesk, the body face of the design canvas and of the Quiet Room
+/// pages. The mapping below is display*/headline* -> Fraunces,
+/// title*/label*/body* -> Schibsted Grotesk, because in this codebase `title*` is what
+/// buttons and list rows use. test/theme_font_test.dart pins this mapping.
 ///
 /// MINIMUM TEXT SIZE IS 13px, NO EXCEPTIONS. [D §6] That rule moves `labelMedium` from
 /// 12px and `labelSmall` from 11px up to 13px; they now differ from `bodySmall` by
@@ -335,7 +336,7 @@ class ThemeTypography extends Typography {
   final FlutterFlowTheme theme;
 
   static const _display = 'Fraunces';
-  static const _ui = 'Figtree';
+  static const _ui = 'Schibsted Grotesk';
 
   String get displayLargeFamily => _display;
   bool get displayLargeIsCustom => false;
@@ -399,7 +400,7 @@ class ThemeTypography extends Typography {
 
   String get titleLargeFamily => _ui;
   bool get titleLargeIsCustom => false;
-  TextStyle get titleLarge => GoogleFonts.figtree(
+  TextStyle get titleLarge => GoogleFonts.schibstedGrotesk(
         color: theme.primaryText,
         fontWeight: FontWeight.w600,
         fontSize: 20.0,
@@ -409,7 +410,7 @@ class ThemeTypography extends Typography {
 
   String get titleMediumFamily => _ui;
   bool get titleMediumIsCustom => false;
-  TextStyle get titleMedium => GoogleFonts.figtree(
+  TextStyle get titleMedium => GoogleFonts.schibstedGrotesk(
         color: theme.secondaryText,
         fontWeight: FontWeight.w600,
         fontSize: 17.0,
@@ -418,7 +419,7 @@ class ThemeTypography extends Typography {
 
   String get titleSmallFamily => _ui;
   bool get titleSmallIsCustom => false;
-  TextStyle get titleSmall => GoogleFonts.figtree(
+  TextStyle get titleSmall => GoogleFonts.schibstedGrotesk(
         color: theme.alternate,
         fontWeight: FontWeight.w600,
         fontSize: 15.0,
@@ -427,7 +428,7 @@ class ThemeTypography extends Typography {
 
   String get labelLargeFamily => _ui;
   bool get labelLargeIsCustom => false;
-  TextStyle get labelLarge => GoogleFonts.figtree(
+  TextStyle get labelLarge => GoogleFonts.schibstedGrotesk(
         color: theme.primaryText,
         fontWeight: FontWeight.w600,
         fontSize: 13.0,
@@ -437,7 +438,7 @@ class ThemeTypography extends Typography {
 
   String get labelMediumFamily => _ui;
   bool get labelMediumIsCustom => false;
-  TextStyle get labelMedium => GoogleFonts.figtree(
+  TextStyle get labelMedium => GoogleFonts.schibstedGrotesk(
         color: theme.primaryText,
         fontWeight: FontWeight.w500,
         fontSize: 13.0,
@@ -447,7 +448,7 @@ class ThemeTypography extends Typography {
 
   String get labelSmallFamily => _ui;
   bool get labelSmallIsCustom => false;
-  TextStyle get labelSmall => GoogleFonts.figtree(
+  TextStyle get labelSmall => GoogleFonts.schibstedGrotesk(
         color: theme.primaryText,
         fontWeight: FontWeight.w500,
         fontSize: 13.0,
@@ -457,7 +458,7 @@ class ThemeTypography extends Typography {
 
   String get bodyLargeFamily => _ui;
   bool get bodyLargeIsCustom => false;
-  TextStyle get bodyLarge => GoogleFonts.figtree(
+  TextStyle get bodyLarge => GoogleFonts.schibstedGrotesk(
         color: theme.primaryText,
         fontWeight: FontWeight.normal,
         fontSize: 17.0,
@@ -466,7 +467,7 @@ class ThemeTypography extends Typography {
 
   String get bodyMediumFamily => _ui;
   bool get bodyMediumIsCustom => false;
-  TextStyle get bodyMedium => GoogleFonts.figtree(
+  TextStyle get bodyMedium => GoogleFonts.schibstedGrotesk(
         color: theme.primaryText,
         fontWeight: FontWeight.normal,
         fontSize: 15.0,
@@ -475,7 +476,7 @@ class ThemeTypography extends Typography {
 
   String get bodySmallFamily => _ui;
   bool get bodySmallIsCustom => false;
-  TextStyle get bodySmall => GoogleFonts.figtree(
+  TextStyle get bodySmall => GoogleFonts.schibstedGrotesk(
         color: theme.secondaryText,
         fontWeight: FontWeight.normal,
         fontSize: 13.0,
