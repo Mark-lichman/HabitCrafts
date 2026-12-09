@@ -169,6 +169,50 @@ void main() {
           reason: 'one spelling, two words');
     });
 
+    test("a verb's other reading never shadows a real form, in either order",
+        () {
+      // かいます (buy) may read as the ichidan かいる, whose て form かいて is the real て
+      // form of かきます (write). かえります (go home) may read as godan かえる and as
+      // ichidan かえる, whose かえて is the real て form of かえます (change).
+      for (final words in const [
+        [
+          (kana: 'かいます', gloss: 'buy'),
+          (kana: 'かきます', gloss: 'write'),
+          (kana: 'かえります', gloss: 'go home'),
+          (kana: 'かえます', gloss: 'change'),
+        ],
+        [
+          (kana: 'かきます', gloss: 'write'),
+          (kana: 'かいます', gloss: 'buy'),
+          (kana: 'かえます', gloss: 'change'),
+          (kana: 'かえります', gloss: 'go home'),
+        ],
+      ]) {
+        final g = WordGlossary(words);
+        final order = words.map((w) => w.kana).join(', ');
+        expect(g.lookup('かいて')?.gloss, 'write', reason: order);
+        expect(g.lookup('かって')?.gloss, 'buy', reason: order);
+        expect(g.lookup('かえて')?.gloss, 'change', reason: order);
+        expect(g.lookup('かえって')?.gloss, 'go home', reason: order);
+      }
+      // A dictionary-form かえる (go home) may be godan or ichidan, so neither reading is
+      // its own: the real かえて of かえます wins, listed after it.
+      final dict = WordGlossary(const [
+        (kana: 'かえる', gloss: 'to go home'),
+        (kana: 'かえます', gloss: 'change'),
+      ]);
+      expect(dict.lookup('かえて')?.gloss, 'change');
+      expect(dict.lookup('かえって')?.gloss, 'to go home');
+      expect(dict.lookup('かえる')?.gloss, 'to go home',
+          reason: 'its own kana is the first tier');
+      // An unclaimed form of the other reading still names its verb.
+      expect(
+          WordGlossary(const [(kana: 'かいます', gloss: 'buy')])
+              .lookup('かいて')
+              ?.gloss,
+          'buy');
+    });
+
     test('a chunk with no course word is plain', () {
       expect(_glossary.lookup('ください'), isNull);
       expect(_glossary.lookup('この'), isNull);

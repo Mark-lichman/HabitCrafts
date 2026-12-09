@@ -1047,7 +1047,8 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// end of its part (`afterWrong`, at most [kMaxReturns] a session), and the same entry is
   /// asked once more on a fresh card under [kOneMoreTry], with the answer still hidden. The
   /// card keeps the state, attempt count, rotate marker and formats it was asked with, so the
-  /// builder picks the same probe, and a look at the sheet before the wrong carries over. The
+  /// builder picks the same probe, and a look at the sheet or a tap on a word before the
+  /// wrong carries over. The
   /// day record keeps this entry's position, and the budget is charged once, on the second
   /// try's answer, as a resume rebuilds it. The stored entry turns not due and carries the
   /// second-try mark (`DayPlan.asSecondTry`), so a relaunch or an unscored move never asks the

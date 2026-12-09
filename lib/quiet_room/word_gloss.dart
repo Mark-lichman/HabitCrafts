@@ -94,18 +94,32 @@ typedef GlossMatch = ({String kana, String gloss});
 
 /// The course words a sentence's chunks are looked up in.
 class WordGlossary {
+  ///
+  /// A form goes to the first word that claims it, in tiers ([_formTiers]): every word's own
+  /// kana and base first, then the forms of its own reading, and last the forms of a verb's
+  /// other reading, which only fill forms no word claimed. So the phantom かいて of かいます
+  /// never shadows the real て form of かきます, in either course order.
   WordGlossary(Iterable<GlossWord> words) {
-    for (final w in words) {
-      final kana = w.kana.trim();
-      final gloss = w.gloss.trim();
-      if (kana.isEmpty || gloss.isEmpty) continue;
-      for (final f in _formsOf(kana, gloss)) {
-        final at = _forms[f];
-        if (at == null) {
-          _forms[f] = (kana: kana, gloss: gloss);
-        } else if (at.kana == kana && !at.gloss.split(' / ').contains(gloss)) {
-          // One spelling, two words (はし: bridge, chopsticks): both meanings.
-          _forms[f] = (kana: kana, gloss: '${at.gloss} / $gloss');
+    final entries = [
+      for (final w in words)
+        if (w.kana.trim().isNotEmpty && w.gloss.trim().isNotEmpty)
+          (
+            kana: w.kana.trim(),
+            gloss: w.gloss.trim(),
+            tiers: _formTiers(w.kana.trim(), w.gloss.trim()),
+          ),
+    ];
+    for (var t = 0; t < 3; t++) {
+      for (final (:kana, :gloss, :tiers) in entries) {
+        for (final f in tiers[t]) {
+          final at = _forms[f];
+          if (at == null) {
+            _forms[f] = (kana: kana, gloss: gloss);
+          } else if (at.kana == kana &&
+              !at.gloss.split(' / ').contains(gloss)) {
+            // One spelling, two words (はし: bridge, chopsticks): both meanings.
+            _forms[f] = (kana: kana, gloss: '${at.gloss} / $gloss');
+          }
         }
       }
     }
@@ -164,55 +178,77 @@ class WordGlossary {
   }
 }
 
-/// The forms a course word takes in a sentence: its own kana, without a trailing です, and
-/// for a verb or an い adjective its other forms.
-Set<String> _formsOf(String kana, String gloss) {
-  final out = <String>{kana};
+/// The forms a course word takes in a sentence, in the three tiers [WordGlossary] registers
+/// in order: its own kana and its base (without a trailing です); the forms of its own
+/// reading (an い adjective's forms, a ます form's first reading, a dictionary form with one
+/// reading); the forms of every other verb reading, which may be phantom forms of a reading
+/// the verb does not have.
+List<Set<String>> _formTiers(String kana, String gloss) {
   final base = kana.endsWith('です') && kana.length > 2
       ? kana.substring(0, kana.length - 2)
       : kana;
-  out.add(base);
+  final own = <String>{};
+  final other = <String>{};
   final verb = base.endsWith('ます') || gloss.toLowerCase().startsWith('to ');
   if (verb) {
-    for (final d in _dictionaryForms(base)) {
-      out.addAll(_verbForms(d));
+    // A ます form's first reading is its own. A dictionary form with two readings (かえる:
+    // godan go home, ichidan change) has no own reading, so both fill only unclaimed forms.
+    final readings = _readings(base);
+    final sure = base.endsWith('ます') || readings.length == 1;
+    for (final (i, r) in readings.indexed) {
+      (i == 0 && sure ? own : other)
+          .addAll(_verbForms(r.dict, ichidan: r.ichidan));
     }
   } else if (base.endsWith('い') && base.length >= 2) {
     final stem = base.substring(0, base.length - 1);
     for (final e in const ['く', 'くない', 'くなかった', 'かった', 'くて', 'ければ', 'くありません']) {
-      out.add('$stem$e');
+      own.add('$stem$e');
     }
   }
-  return out;
+  return [
+    {kana, base},
+    own,
+    other,
+  ];
 }
 
-/// The dictionary forms a verb written [v] may have: itself, or from its ます form both the
-/// godan and the ichidan reading (のみます → のむ, たべます → たべる). Irregular: きます is
-/// くる, します is する.
-List<String> _dictionaryForms(String v) {
-  if (!v.endsWith('ます')) return [v];
+/// The readings a verb written [v] may have, its likelier one first. From a ます form: an
+/// e-row stem is ichidan (たべます → たべる), and an i-row stem is godan first, then ichidan
+/// (のみます → のむ, のみる). A dictionary form ending in る after an e-row or i-row kana is
+/// ichidan first, then godan (たべる, かえる). Irregular: きます is くる, します is する.
+List<({String dict, bool ichidan})> _readings(String v) {
+  if (!v.endsWith('ます')) {
+    final ambiguous = v.length >= 2 &&
+        v.endsWith('る') &&
+        !v.endsWith('する') &&
+        !v.endsWith('くる') &&
+        _kIchidanRow.contains(v.substring(v.length - 2, v.length - 1));
+    return [
+      if (ambiguous) (dict: v, ichidan: true),
+      (dict: v, ichidan: false),
+    ];
+  }
   final stem = v.substring(0, v.length - 2);
   if (stem.isEmpty) return const [];
-  if (stem == 'き') return const ['くる'];
+  if (stem == 'き') return const [(dict: 'くる', ichidan: false)];
   if (stem.endsWith('し')) {
     return [
-      '${stem.substring(0, stem.length - 1)}する',
-      if (stem.length > 1) '$stemる'
+      (dict: '${stem.substring(0, stem.length - 1)}する', ichidan: false),
+      if (stem.length > 1) (dict: '$stemる', ichidan: true),
     ];
   }
   final last = stem.substring(stem.length - 1);
   final head = stem.substring(0, stem.length - 1);
   return [
     if (_kGodanFromI.containsKey(last) && head.isNotEmpty)
-      '$head${_kGodanFromI[last]}',
-    if (_kIchidanRow.contains(last)) '$stemる',
+      (dict: '$head${_kGodanFromI[last]}', ichidan: false),
+    if (_kIchidanRow.contains(last)) (dict: '$stemる', ichidan: true),
   ];
 }
 
-/// The forms of the verb whose dictionary form is [d]. Short phantom forms of a reading that
-/// is not the verb's (the ichidan reading of a godan verb) are harmless: a sentence rarely
-/// holds them, and they still name this verb.
-Set<String> _verbForms(String d) {
+/// The forms of the verb whose dictionary form is [d], read as an ichidan verb when
+/// [ichidan], else as a godan verb (する and くる verbs are irregular either way).
+Set<String> _verbForms(String d, {required bool ichidan}) {
   final out = <String>{d};
   if (d.endsWith('する')) {
     final p = d.substring(0, d.length - 2);
@@ -238,13 +274,16 @@ Set<String> _verbForms(String d) {
   final last = d.substring(d.length - 1);
   final head = d.substring(0, d.length - 1);
   // Ichidan: drop る. Every る verb whose kana before る is on the e or i row may be one.
-  if (last == 'る' && _kIchidanRow.contains(head.substring(head.length - 1))) {
-    for (final e in [
-      ..._kMasuEndings, 'る', 'て', 'た', 'たら', 'ない', 'なかった', 'なくて', 'れば', //
-      'られる', 'られます', 'させる', 'よう',
-    ]) {
-      out.add('$head$e');
+  if (ichidan) {
+    if (last == 'る' && _kIchidanRow.contains(head.substring(head.length - 1))) {
+      for (final e in [
+        ..._kMasuEndings, 'る', 'て', 'た', 'たら', 'ない', 'なかった', 'なくて', 'れば', //
+        'られる', 'られます', 'させる', 'よう',
+      ]) {
+        out.add('$head$e');
+      }
     }
+    return out;
   }
   final stems = _kGodanStems[last];
   if (stems == null) return out;
