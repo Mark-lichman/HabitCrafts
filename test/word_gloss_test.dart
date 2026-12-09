@@ -440,4 +440,84 @@ void main() {
       expect(close.spokenClose, isFalse);
     });
   });
+
+  group('the lesson doc and the grades table name the word tap as a hint', () {
+    // docs/japanese-lessons.md is in no plan task's file list, so this scan keeps it with the
+    // code. The doc wraps its lines, so the scan reads every run of white space as one space.
+    String flat(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
+    // One row of a Markdown table, by the text of its first cell.
+    String rowOf(String text, String firstCell) => text
+        .split('\n')
+        .map((l) => l.trim())
+        .singleWhere((l) => l.startsWith('| $firstCell |'));
+    bool namesWordTap(String row) =>
+        RegExp(r'\b(tap on a word|word tap)\b').hasMatch(row);
+    final raw = File('docs/japanese-lessons.md').readAsStringSync();
+    final doc = flat(raw);
+
+    test('the hinted row of the grades table lists a tap on a word', () {
+      final row = rowOf(raw, 'hinted');
+      expect(row, contains('a tap on a word for its English'));
+      expect(row, contains('**never** a credit, and never a miss'));
+    });
+
+    test('the Azure correct row lists a word tap', () {
+      expect(rowOf(raw, 'correct'),
+          contains('clear, or hinted after a hint, a word tap or a lesson'));
+    });
+
+    test('the doc describes the tap, what stays plain and its cost', () {
+      expect(doc, contains('`lib/quiet_room/word_gloss.dart`'));
+      expect(doc, contains('`WordGlossScope`'));
+      expect(doc, contains('`afterWordGloss`'));
+      expect(doc, contains('The blank and the card\'s own answers stay plain'));
+      expect(doc, contains('hinted at hint level 1, in every format'));
+      expect(doc, contains('Practice now cards have no `WordGlossScope`'));
+    });
+
+    test('the header of attempt.dart lists the word tap in its hinted row', () {
+      final header =
+          File('lib/components/pages/quiet_room_mastery/attempt.dart')
+              .readAsStringSync()
+              .split('\n')
+              .takeWhile((l) => l.trimRight().isEmpty || l.startsWith('//'))
+              .join('\n');
+      final from = header.indexOf('// | hinted');
+      final to = header.indexOf('// | wrong');
+      expect(from, greaterThanOrEqualTo(0));
+      expect(to, greaterThan(from));
+      final hinted = flat(header.substring(from, to).replaceAll('// |', ' '));
+      expect(namesWordTap(hinted), isTrue, reason: hinted);
+      expect(hinted, contains('`afterWordGloss`'));
+    });
+
+    test('the scan fails on the rows as they stood before the word tap', () {
+      // The scan must be able to fail: the old rows name no word tap.
+      const oldHinted = '| hinted | right after a hint short of the answer, '
+          'a second try, a right answer after Review the lesson, or a spoken '
+          'close | **never** a credit, and never a miss |';
+      const oldCorrect =
+          '| correct | clear, or hinted after a hint or a lesson review |';
+      expect(namesWordTap(rowOf(oldHinted, 'hinted')), isFalse);
+      expect(namesWordTap(rowOf(oldCorrect, 'correct')), isFalse);
+      expect(namesWordTap(rowOf(raw, 'hinted')), isTrue);
+      expect(namesWordTap(rowOf(raw, 'correct')), isTrue);
+    });
+
+    test(
+        'only the Review session builds a WordGlossScope, so Practice now is plain',
+        () {
+      // The oracle is the source tree, not the widget under test: the doc says a Practice
+      // now card stays plain, and that holds while no other host builds the scope.
+      final hosts = [
+        for (final e in Directory('lib').listSync(recursive: true))
+          if (e is File &&
+              e.path.endsWith('.dart') &&
+              e.uri.pathSegments.last != 'word_gloss.dart' &&
+              RegExp(r'\bWordGlossScope\(').hasMatch(e.readAsStringSync()))
+            e.uri.pathSegments.last,
+      ];
+      expect(hosts, ['session_widget.dart']);
+    });
+  });
 }

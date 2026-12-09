@@ -157,6 +157,13 @@ answer is left out (`fillCueOf` in `probe_widgets.dart`). A particle card's
 grammar hint is the particle's meaning, and its English comes from
 `pipeline/jp/particle_english.json`, which is AI-drafted and not yet reviewed.
 
+In a Review session each course word of a card's sentence is tappable and shows its English in
+a small popup (`lib/quiet_room/word_gloss.dart`, plan 2026-12-06, Task 15, #325). The host
+wraps the card in a `WordGlossScope`. The blank and the card's own answers stay plain, so a tap
+never shows the answer. 🚨 **A word tap is a hint and costs the tick**: the host passes the
+answer through `afterWordGloss`, which writes a right answer as hinted at hint level 1, in
+every format. Practice now cards have no `WordGlossScope`, so their sentences stay plain.
+
 ### The 漢字 toggle and the reading hint
 
 Hiragana is the default. The 漢字 toggle on the grammar screen swaps every sentence, option and
@@ -264,7 +271,7 @@ Every answer gets one grade, and the grades are the same on every screen (`Grade
 | Grade | When | Under the Learning and Mastery rule |
 | --- | --- | --- |
 | clear | right with no hint and nothing revealed, or Got it (Knew it) after the reveal on a probe with no machine check | one credit in its format, or a right surprise check |
-| hinted | right after a hint short of the answer, a second try, a right answer after Review the lesson, or a spoken close | **never** a credit, and never a miss |
+| hinted | right after a hint short of the answer, a tap on a word for its English, a second try, a right answer after Review the lesson, or a spoken close | **never** a credit, and never a miss |
 | wrong | wrong, Missed it (Not yet), a hint that reveals the answer, a reveal on a machine-checked probe, or a spoken check Azure could not score given after the reveal | a miss, unless help came first: a reveal or a hint is help, never a miss |
 | unscored | nothing heard, an error, a cancel, or a spoken check Azure could not score given before the reveal | nothing. It is wrong only after the reveal (plan 2026-11-06, ASK-3) |
 | self | the learner overrides a check that could not score (Got it on unverified) | nothing |
@@ -357,7 +364,7 @@ sets the grade:
 
 | Azure says | Grade |
 | --- | --- |
-| correct | clear, or hinted after a hint or a lesson review |
+| correct | clear, or hinted after a hint, a word tap or a lesson review |
 | close | hinted, no credit (see the spoken close above) |
 | wrong | wrong |
 | could not score (no connection, no microphone, a failed sign-in or call) | unscored at once, with no Got it or Missed it, so it never earns a say credit and is never a miss. The session asks the item again the same day in another format (`formatsAfterUnscoredSay` in `plan_builder.dart`). After the reveal it is graded wrong (plan 2026-11-06, ASK-3), and the reveal is help, so it is still no miss |
