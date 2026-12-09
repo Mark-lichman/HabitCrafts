@@ -4,13 +4,13 @@
 //
 // "I did it" opens only when nothing in the small goal is in Learning. It asks the 3 success
 // questions, how much help, how much English and one feeling word (a starter or the learner's
-// own), on the pages that i_did_it_pages_test.dart covers. The celebration quotes the key phrase, the can-do adds 1 Conversation point tagged "you
-// said", and the done moment reports units so far and units still waiting. A "Not yet" or "A
-// lot" never blocks completion: the screen offers "Do it again" and "Level up". The whole big
-// goal can be marked complete at any time, its unfinished items stay in Learning and can join a
-// new goal, and then-and-now follows. How much English is a trend on the big goal, never a gate.
-// The day before the milestone a reminder shows the key phrase; on the day the app asks "Did it
-// happen?".
+// own), on the pages that i_did_it_pages_test.dart covers. The celebration quotes the key phrase,
+// the can-do adds 1 Conversation point tagged "you said", and the done moment reports units so far
+// and units still waiting. A "Not yet" or "A lot" never blocks completion: the screen offers "Do it
+// again" and "Level up". The whole big goal can be marked complete at any time, its unfinished
+// items stay in Learning and can join a new goal, and then-and-now follows. How much English is a
+// trend on the big goal, never a gate. The day before the milestone a reminder shows the key
+// phrase; on the day the app asks "Did it happen?".
 //
 // The goals and items are made up (D4).
 
