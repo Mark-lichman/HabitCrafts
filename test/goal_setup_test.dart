@@ -5,6 +5,12 @@
 // its pace math and the warning above the daily new limit), C5 and C7 run, and the AI checks
 // run only behind their flag (D13).
 //
+// Design update plan 2026-12-06, Task 10 (the FFGoalSet board): the setup runs in four steps,
+// each with its C-tags: pick the can-do (C2), why with the borrowed-why banner (C1), done looks
+// like with 3 "Did I" questions drafted on the device from the can-do (C3), and plan with the
+// end date, the milestone and a suggested if-then (C4 to C7). It ends on a summary card that
+// holds Save. A recommendation shows "N of its M already yours". No new goal fields (PIN-8).
+//
 // The goals and the course are made up (D4).
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -152,6 +158,16 @@ Future<void> tap(WidgetTester tester, Finder target) async {
   await tester.pump();
 }
 
+/// Opens step [step] (0 to 3) of the setup.
+Future<void> toStep(WidgetTester tester, int step) =>
+    tap(tester, find.byKey(ValueKey('goal-step-$step')));
+
+/// Opens the summary card: the plan step, then Next.
+Future<void> toSummary(WidgetTester tester) async {
+  await toStep(tester, 3);
+  await tap(tester, find.byKey(const ValueKey('goal-next')));
+}
+
 /// Picks day [dayOfMonth] in the open date picker and confirms it.
 Future<void> pickDate(WidgetTester tester, int dayOfMonth) async {
   await tester.pumpAndSettle();
@@ -202,7 +218,9 @@ void main() {
       expect(r.toolIds, wordsOf(1));
       expect(r.canDo, 'I can use the words of lesson 1 in a short talk.');
       expect(r.keyPhrase, 'みず');
-      expect(r.successQuestions, kDefaultSuccessQuestions);
+      expect(r.successQuestions, draftSuccessQuestions(r.canDo));
+      expect(r.successQuestions.first,
+          'Did I use the words of lesson 1 in a short talk, outside the app?');
       expect(r.successQuestions, hasLength(kSuccessQuestionCount));
       expect(r.endDay, today + 14);
       expect(r.milestoneDay, r.endDay);
@@ -258,7 +276,7 @@ void main() {
       expect(goal.bigGoalId, 'coffee');
       expect(goal.itemIds, wordsOf(1));
       expect(goal.keyPhrase, 'みず');
-      expect(goal.successQuestions, kDefaultSuccessQuestions);
+      expect(goal.successQuestions, draftSuccessQuestions(draft.canDo));
       expect(goal.startDay, today);
       expect(goal.endDay, today + 14);
       expect(goal.milestoneDay, today + 9);
@@ -537,13 +555,20 @@ void main() {
       expect(find.text(kWriteMyOwn), findsOneWidget);
     });
 
-    testWidgets('a recommendation saves in two taps with every field set',
+    testWidgets(
+        'a recommendation saves after Next through the four steps, every field set',
         (tester) async {
       final saved = <SmallGoal>[];
       await pumpScreen(tester, setup(saved));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
       // The goal still shows the big goal it serves.
       expect(find.text('Serves: Coffee with Takako-san.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-save')), findsNothing,
+          reason: 'Save sits on the summary card');
+      for (var i = 0; i < 4; i++) {
+        await tap(tester, find.byKey(const ValueKey('goal-next')));
+      }
+      expect(find.byKey(const ValueKey('goal-summary')), findsOneWidget);
       await tap(tester, find.byKey(const ValueKey('goal-save')));
 
       expect(saved, hasLength(1));
@@ -553,7 +578,7 @@ void main() {
       expect(g.canDo, 'I can use the words of lesson 1 in a short talk.');
       expect(g.itemIds, wordsOf(1));
       expect(g.keyPhrase, 'みず');
-      expect(g.successQuestions, kDefaultSuccessQuestions);
+      expect(g.successQuestions, draftSuccessQuestions(g.canDo));
       expect(g.endDay, today + 14);
       expect(g.milestoneDay, today + 14);
       expect(find.text(kGoalSavedLine), findsOneWidget);
@@ -575,6 +600,7 @@ void main() {
             newId: () => 'new-goal',
           ));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toSummary(tester);
       await tap(tester, find.byKey(const ValueKey('goal-save')));
       expect(find.text(kGoalSavedLine), findsOneWidget);
 
@@ -597,10 +623,21 @@ void main() {
       expect(canDo.dy, lessThan(keyPhrase.dy));
     });
 
-    testWidgets('the rule checks C2, C4, C5 and C7 show under the goal',
+    testWidgets(
+        'the rule checks show in their own step, and all four on the summary',
         (tester) async {
       await pumpScreen(tester, setup([]));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      // Step 1 answers C2. Step 4 answers C4, C5 and C7.
+      expect(find.byKey(const ValueKey('goal-check-C2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-check-C4')), findsNothing);
+      await toStep(tester, 3);
+      expect(find.byKey(const ValueKey('goal-check-C2')), findsNothing);
+      for (final id in ['C4', 'C5', 'C7']) {
+        expect(find.byKey(ValueKey('goal-check-$id')), findsOneWidget,
+            reason: id);
+      }
+      await toSummary(tester);
       for (final id in ['C2', 'C4', 'C5', 'C7']) {
         expect(find.byKey(ValueKey('goal-check-$id')), findsOneWidget,
             reason: id);
@@ -623,8 +660,10 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('goal-own')));
 
       Finder save = find.byKey(const ValueKey('goal-save'));
+      await toSummary(tester);
       expect(tester.widget<FilledButton>(save).onPressed, isNull);
 
+      await toStep(tester, 0);
       await tap(tester, find.byKey(const ValueKey('goal-sheet-words-2')));
       expect(find.text('すし  ぱん'), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('goal-can-do')),
@@ -633,9 +672,11 @@ void main() {
       // An avoidance asks for the gain. It never stops the save.
       expect(find.textContaining('Something to gain: Ask.'), findsOneWidget);
       await tap(tester, find.byKey(const ValueKey('goal-phrase-0')));
+      await toSummary(tester);
       expect(tester.widget<FilledButton>(save).onPressed, isNull,
           reason: 'no milestone yet');
 
+      await toStep(tester, 3);
       await tap(tester, find.byKey(const ValueKey('goal-milestone')));
       await pickDate(tester, 10);
       expect(find.text(dayLabel(dayOfDate(DateTime(2026, 12, 10)))),
@@ -648,6 +689,7 @@ void main() {
           find.byKey(const ValueKey('goal-then')), 'point and say すし');
       await tester.pump();
 
+      await tap(tester, find.byKey(const ValueKey('goal-next')));
       await tap(tester, save);
       expect(saved, hasLength(1));
       final g = saved.single;
@@ -669,17 +711,21 @@ void main() {
       await tester.enterText(
           find.byKey(const ValueKey('goal-key-phrase')), 'おちゃ');
       await tester.pump();
+      expect(find.text('No tools yet. Add a sheet below.'), findsOneWidget);
+      await toStep(tester, 3);
       await tap(tester, find.byKey(const ValueKey('goal-milestone')));
       await pickDate(tester, 10);
 
       final save = find.byKey(const ValueKey('goal-save'));
-      expect(find.text('No tools yet. Add a sheet below.'), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('goal-next')));
       expect(tester.widget<FilledButton>(save).onPressed, isNull,
           reason: 'a small goal needs its tools');
       expect(find.textContaining('Add the tools'), findsOneWidget);
 
       // The mirror: the same goal with a sheet opens Save.
+      await toStep(tester, 0);
       await tap(tester, find.byKey(const ValueKey('goal-sheet-words-1')));
+      await toSummary(tester);
       expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
       await tap(tester, save);
       expect(saved.single.itemIds, wordsOf(1));
@@ -689,11 +735,13 @@ void main() {
       final saved = <SmallGoal>[];
       await pumpScreen(tester, setup(saved));
       await tap(tester, find.byKey(const ValueKey('goal-rec-1')));
+      await toStep(tester, 3);
       await tap(tester, find.byKey(const ValueKey('goal-exam')));
       await pickDate(tester, 28);
       final exam = dayOfDate(DateTime(2026, 12, 28));
       expect(find.text('Exam on ${dayLabel(exam)}. It is the end date.'),
           findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('goal-next')));
       await tap(tester, find.byKey(const ValueKey('goal-save')));
       expect(saved.single.endDay, exam);
       expect(saved.single.milestoneDay, exam);
@@ -704,12 +752,14 @@ void main() {
       final saved = <SmallGoal>[];
       await pumpScreen(tester, setup(saved));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toStep(tester, 3);
       for (var w = 2; w <= 6; w++) {
         expect(find.byKey(ValueKey('goal-weeks-$w')), findsOneWidget);
       }
       expect(find.byKey(const ValueKey('goal-weeks-1')), findsNothing);
       expect(find.byKey(const ValueKey('goal-weeks-7')), findsNothing);
       await tap(tester, find.byKey(const ValueKey('goal-weeks-6')));
+      await tap(tester, find.byKey(const ValueKey('goal-next')));
       await tap(tester, find.byKey(const ValueKey('goal-save')));
       expect(saved.single.endDay, today + 42);
     });
@@ -724,6 +774,7 @@ void main() {
               goals:
                   GoalSnapshot(bigGoals: [big('coffee')], smallGoals: [busy])));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toStep(tester, 3);
       expect(find.byKey(const ValueKey('goal-pace-warning')), findsOneWidget);
       expect(find.textContaining('The daily limit is 8'), findsOneWidget);
     });
@@ -733,6 +784,7 @@ void main() {
       await store.putMastery(state(wordsOf(1).first, MasteryStatus.learning));
       await pumpScreen(tester, setup([], store: store));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toStep(tester, 3);
       expect(find.textContaining('1 of 2 known. 1 new fit'), findsOneWidget);
     });
 
@@ -742,6 +794,7 @@ void main() {
       final ai = FakeAi(const [GoalCheck('C1', CheckOutcome.fail, 'No why.')]);
       await pumpScreen(tester, setup(saved, ai: ai));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toSummary(tester);
       await tap(tester, find.byKey(const ValueKey('goal-save')));
       expect(ai.calls, 0);
       expect(saved, hasLength(1));
@@ -753,6 +806,7 @@ void main() {
       final ai = FakeAi(const [GoalCheck('C1', CheckOutcome.fail, 'No why.')]);
       await pumpScreen(tester, setup(saved, ai: ai, aiOn: true));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toSummary(tester);
       await tap(tester, find.byKey(const ValueKey('goal-save')));
       expect(ai.calls, 1);
       expect(saved, isEmpty);
@@ -766,12 +820,15 @@ void main() {
       await pumpScreen(tester, setup(saved, ai: ai, aiOn: true));
       await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
       final save = find.byKey(const ValueKey('goal-save'));
+      await toSummary(tester);
       await tap(tester, save);
       expect(saved, isEmpty);
 
+      await toStep(tester, 0);
       await tester.enterText(find.byKey(const ValueKey('goal-can-do')),
           'I can order water and tea at a cafe.');
       await tester.pump();
+      await toSummary(tester);
       expect(tester.widget<FilledButton>(save).onPressed, isNotNull,
           reason: 'an AI fail must not close Save for good');
 
@@ -795,6 +852,261 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(GoalSetupWidget), findsOneWidget);
       expect(find.text('Serves: Coffee with Takako-san.'), findsOneWidget);
+    });
+  });
+
+  group('the four steps (FFGoalSet)', () {
+    test('the steps run can-do, why, done looks like, plan, with their C-tags',
+        () {
+      expect(kGoalSetupSteps,
+          ['Pick the can-do', 'Why', 'Done looks like', 'Plan']);
+      expect(kGoalSetupStepTags, [
+        ['C2'],
+        ['C1'],
+        ['C3'],
+        ['C4', 'C5', 'C6', 'C7'],
+      ]);
+      expect(kGoalSummaryStep, kGoalSetupSteps.length);
+    });
+
+    test('3 "Did I" questions are drafted from an "I can" can-do', () {
+      final qs =
+          draftSuccessQuestions('I can talk about food with Takako-san.');
+      expect(qs, [
+        'Did I talk about food with Takako-san, outside the app?',
+        'Did I say my key phrase and understand the reply?',
+        'Did I get through it with at most a couple of English words?',
+      ]);
+      expect(qs, hasLength(kSuccessQuestionCount));
+      for (final q in qs) {
+        expect(q, startsWith('Did I '));
+        expect(q, endsWith('?'));
+      }
+      // Any other can-do keeps the starter questions.
+      expect(draftSuccessQuestions('I will stop freezing.'),
+          kDefaultSuccessQuestions);
+      expect(draftSuccessQuestions("I can't order yet."),
+          kDefaultSuccessQuestions);
+      expect(draftSuccessQuestions(''), kDefaultSuccessQuestions);
+      expect(draftSuccessQuestions('i can order tea!').first,
+          'Did I order tea, outside the app?');
+    });
+
+    test('the suggested if-then is drafted from the can-do and key phrase', () {
+      expect(suggestIfThen('I can order tea.', 'おちゃ').sentence,
+          'If I freeze when I get the chance to order tea, then I will say おちゃ first.');
+      expect(suggestIfThen('Order tea', '  ').sentence,
+          'If I freeze when the chance comes, then I will say one word I know first.');
+    });
+
+    test('already yours counts the tools Mastered so far', () {
+      final mastery = {
+        'みず': const MasteryState(
+            itemId: 'みず', status: MasteryStatus.mastered, masteredOn: 3),
+        'おちゃ': state('おちゃ', MasteryStatus.waiting),
+      };
+      expect(alreadyYoursOf(['みず', 'おちゃ', 'すし'], mastery), 1);
+      expect(alreadyYoursOfLine(1, 2), '1 of its 2 already yours');
+    });
+
+    testWidgets('a recommendation shows N of its M already yours',
+        (tester) async {
+      final store = JpStoreMemory();
+      await store.putMastery(MasteryState(
+          itemId: wordsOf(1).first,
+          status: MasteryStatus.mastered,
+          leftLearningOn: today - 30,
+          masteredOn: today - 3,
+          checks: 3));
+      await pumpScreen(tester, setup([], store: store));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('goal-rec-0')),
+              matching: find.text('1 of its 2 already yours')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('goal-rec-1')),
+              matching: find.text('0 of its 2 already yours')),
+          findsOneWidget);
+    });
+
+    testWidgets('the chooser is step 1, pick the can-do, tagged C2',
+        (tester) async {
+      await pumpScreen(tester, setup([]));
+      expect(find.text('Step 1 of 4'), findsOneWidget);
+      expect(find.text('Pick the can-do'), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-tag-C2')), findsOneWidget);
+    });
+
+    testWidgets('Next walks the four steps with their tags, then the summary',
+        (tester) async {
+      await pumpScreen(tester, setup([]));
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      final next = find.byKey(const ValueKey('goal-next'));
+
+      expect(find.text('Step 1 of 4'), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-tag-C2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-can-do')), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-key-phrase')), findsOneWidget);
+
+      await tap(tester, next);
+      expect(find.text('Step 2 of 4'), findsOneWidget);
+      expect(find.text('Why'), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-tag-C1')), findsOneWidget);
+      final banner = find.byKey(const ValueKey('goal-why-banner'));
+      expect(banner, findsOneWidget);
+      expect(find.descendant(of: banner, matching: find.text('Why coffee.')),
+          findsOneWidget,
+          reason: 'the small goal borrows the big goal\'s why');
+      expect(find.descendant(of: banner, matching: find.text(kBorrowedWhyLine)),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-can-do')), findsNothing);
+
+      await tap(tester, next);
+      expect(find.text('Step 3 of 4'), findsOneWidget);
+      expect(find.text('Done looks like'), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-tag-C3')), findsOneWidget);
+      for (var i = 0; i < kSuccessQuestionCount; i++) {
+        expect(find.byKey(ValueKey('goal-question-$i')), findsOneWidget);
+      }
+
+      await tap(tester, next);
+      expect(find.text('Step 4 of 4'), findsOneWidget);
+      expect(find.text('Plan'), findsOneWidget);
+      for (final id in ['C4', 'C5', 'C6', 'C7']) {
+        expect(find.byKey(ValueKey('goal-tag-$id')), findsOneWidget,
+            reason: id);
+      }
+      expect(find.byKey(const ValueKey('goal-weeks-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('goal-milestone')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('goal-if-then-suggested')), findsOneWidget);
+
+      await tap(tester, next);
+      final summary = find.byKey(const ValueKey('goal-summary'));
+      expect(summary, findsOneWidget);
+      expect(next, findsNothing);
+      for (final text in [
+        'I can use the words of lesson 1 in a short talk.',
+        'Why coffee.',
+        'みず',
+        'Did I use the words of lesson 1 in a short talk, outside the app?',
+        'Ends ${dayLabel(today + 14)}.',
+        'Milestone: ${dayLabel(today + 14)}',
+        'No if-then',
+      ]) {
+        expect(find.descendant(of: summary, matching: find.text(text)),
+            findsOneWidget,
+            reason: text);
+      }
+
+      // Back returns to the plan step.
+      await tap(tester, find.byKey(const ValueKey('goal-back')));
+      expect(find.text('Step 4 of 4'), findsOneWidget);
+    });
+
+    testWidgets(
+        'the questions follow the can-do until the learner edits one, then stay',
+        (tester) async {
+      final saved = <SmallGoal>[];
+      await pumpScreen(tester, setup(saved));
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await tester.enterText(find.byKey(const ValueKey('goal-can-do')),
+          'I can order tea at a cafe.');
+      await tester.pump();
+      await toStep(tester, 2);
+      String question(int i) => tester
+          .widget<TextField>(find.byKey(ValueKey('goal-question-$i')))
+          .controller!
+          .text;
+      expect(question(0), 'Did I order tea at a cafe, outside the app?');
+
+      await tester.enterText(find.byKey(const ValueKey('goal-question-1')),
+          'Did I ask for it cold?');
+      await tester.pump();
+      await toStep(tester, 0);
+      await tester.enterText(
+          find.byKey(const ValueKey('goal-can-do')), 'I can order coffee.');
+      await tester.pump();
+      await toStep(tester, 2);
+      expect(question(0), 'Did I order tea at a cafe, outside the app?',
+          reason: 'an edited set is the learner\'s own');
+      expect(question(1), 'Did I ask for it cold?');
+
+      await toSummary(tester);
+      await tap(tester, find.byKey(const ValueKey('goal-save')));
+      expect(saved.single.successQuestions, [
+        'Did I order tea at a cafe, outside the app?',
+        'Did I ask for it cold?',
+        'Did I get through it with at most a couple of English words?',
+      ]);
+    });
+
+    testWidgets('the suggested if-then takes one tap and saves on the goal',
+        (tester) async {
+      final saved = <SmallGoal>[];
+      await pumpScreen(tester, setup(saved));
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toStep(tester, 3);
+      final suggested = suggestIfThen(
+          'I can use the words of lesson 1 in a short talk.', 'みず');
+      expect(find.text('Suggested: ${suggested.sentence}'), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('goal-if-then')));
+      expect(
+          tester
+              .widget<TextField>(find.byKey(const ValueKey('goal-if')))
+              .controller!
+              .text,
+          suggested.cue);
+      await tap(tester, find.byKey(const ValueKey('goal-next')));
+      expect(find.text(suggested.sentence), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('goal-save')));
+      expect(saved.single.ifThen?.sentence, suggested.sentence);
+    });
+
+    testWidgets('Do it again keeps the done skill\'s own questions',
+        (tester) async {
+      final done = small('order', wordsOf(2), endDay: today - 1);
+      await pumpScreen(
+          tester,
+          GoalSetupWidget(
+            againSkillId: 'order',
+            goals: FakeGoals(
+                GoalSnapshot(bigGoals: [big('coffee')], smallGoals: [done])),
+            store: JpStoreMemory(),
+            catalog: catalog,
+            clock: FixedClock(now),
+          ));
+      expect(find.text('Step 1 of 4'), findsOneWidget);
+      await tester.enterText(
+          find.byKey(const ValueKey('goal-can-do')), 'I can order sushi.');
+      await tester.pump();
+      await toStep(tester, 2);
+      expect(
+          tester
+              .widget<TextField>(find.byKey(const ValueKey('goal-question-0')))
+              .controller!
+              .text,
+          'One?');
+    });
+
+    testWidgets('a saved goal holds only the fields a small goal had (PIN-8)',
+        (tester) async {
+      final saved = <SmallGoal>[];
+      await pumpScreen(tester, setup(saved));
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toStep(tester, 3);
+      await tap(tester, find.byKey(const ValueKey('goal-if-then')));
+      await tap(tester, find.byKey(const ValueKey('goal-next')));
+      await tap(tester, find.byKey(const ValueKey('goal-save')));
+      final before = small('x', ['a'], endDay: today + 14);
+      final withIfThen = SmallGoal.fromMap({
+        ...before.toMap(),
+        'ifThen': const IfThen(cue: 'a', action: 'b').toMap(),
+      });
+      expect(
+          saved.single.toMap().keys.toSet(), withIfThen.toMap().keys.toSet());
     });
   });
 }
