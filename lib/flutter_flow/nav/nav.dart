@@ -47,6 +47,7 @@ import '/quiet_room/goals/goal_setup_widget.dart';
 import '/quiet_room/goals/goal_tree_widget.dart';
 import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
+import '/quiet_room/you_widget.dart' show YouWidget;
 
 export 'package:go_router/go_router.dart';
 export 'serialization_util.dart';
@@ -380,6 +381,13 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => BigGoalWidget(
             goalId: params.getParam('goal', ParamType.String),
           ),
+        ),
+        // The You page, the nav bar's You tab (plan 2026-12-06 design update, Task 2). It
+        // links to the old profile page, which stays routed.
+        FFRoute(
+          name: YouWidget.routeName,
+          path: YouWidget.routePath,
+          builder: (context, params) => const YouWidget(),
         ),
         FFRoute(
           name: LibraryDetailPageWidget.routeName,
