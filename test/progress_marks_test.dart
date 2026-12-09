@@ -165,6 +165,28 @@ void main() {
       semantics.dispose();
       expect(find.byIcon(Icons.check), findsNWidgets(3));
     });
+
+    // WCAG contrast ratio, computed here so the oracle does not share the widget's tokens.
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    for (final (name, brightness) in [
+      ('Daylight', Brightness.light),
+      ('Nightfall', Brightness.dark),
+    ]) {
+      testWidgets('in $name the check mark stands out from its filled circle',
+          (tester) async {
+        await pump(tester, const CheckCircles(checks: 1),
+            brightness: brightness);
+        final fill = dots(tester, find.byType(CheckCircles)).first.color;
+        final mark = tester.widget<Icon>(find.byIcon(Icons.check)).color!;
+        expect(mark, isNot(fill));
+        expect(contrast(mark, fill), greaterThanOrEqualTo(4.5));
+      });
+    }
   });
 
   group('state chips', () {

@@ -111,7 +111,8 @@ class DashedCirclePainter extends CustomPainter {
   final Color color;
   final double strokeWidth;
 
-  /// The dashes around the circle. A small dot gets fewer so each dash still reads.
+  /// The base dash count. Below 20 px the painter caps it at 6, so each dash still reads.
+  /// At 20 px and above it draws twice the base.
   final int dashes;
 
   @override
@@ -237,9 +238,11 @@ class CheckCircles extends StatelessWidget {
               i < done
                   ? MarkDot(
                       kind: MarkKind.filled,
-                      color: t.brand700,
+                      // The hero pair holds in both palettes. In Nightfall, onBrand on
+                      // brand700 is dark on dark.
+                      color: t.heroFill,
                       size: kCheckCircleSize,
-                      child: Icon(Icons.check, size: 16, color: t.onBrand))
+                      child: Icon(Icons.check, size: 16, color: t.heroInk))
                   : MarkDot(
                       kind: MarkKind.dashed,
                       color: t.borderControl,
