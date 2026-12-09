@@ -249,6 +249,42 @@ void main() {
       final bar =
           tester.getSemantics(find.byKey(const ValueKey('core-bar-words')));
       expect(bar.label, contains('1 Mastered'));
+
+      // The fills are a share of the full track: Mastered is 1 of 3, studied is 0 of 3.
+      final track = find.byKey(const ValueKey('core-bar-words'));
+      final fills = find.descendant(
+          of: track, matching: find.byType(FractionallySizedBox));
+      final trackWidth = tester.getSize(track).width;
+      expect(trackWidth,
+          tester.getSize(find.byKey(const ValueKey('core-words'))).width);
+      expect([for (final e in fills.evaluate()) e.size!.width],
+          [0.0, closeTo(trackWidth / 3, 1e-6)]);
+    });
+
+    testWidgets('every bar draws a full-width track, the empty ones included',
+        (tester) async {
+      // Kanji has no items and Conversation is at level 0, so both fills are empty. Words is
+      // partly filled and Listening is the widest fill. The track must not follow the fill.
+      await pumpScreen(
+          tester,
+          const Scaffold(
+              body: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 40),
+                  child: CoreSkillBars(skills: skills))));
+
+      // The oracle is the row the bar sits in, which the stretched panel column lays out.
+      const rowWidth = 1000.0 - 2 * 40;
+      for (final s in CoreSkill.values) {
+        final row = tester.getSize(find.byKey(ValueKey('core-${s.name}')));
+        final bar = tester.getSize(find.byKey(ValueKey('core-bar-${s.name}')));
+        expect(row.width, rowWidth, reason: s.name);
+        expect(bar.width, rowWidth, reason: s.name);
+        expect(bar.height, 6, reason: s.name);
+      }
+      final rows = {for (final r in coreSkillRows(skills)) r.skill: r};
+      expect(rows[CoreSkill.kanji]!.studied, 0);
+      expect(rows[CoreSkill.conversation]!.studied, 0);
+      expect(rows[CoreSkill.words]!.studied, inExclusiveRange(0, 1));
     });
 
     testWidgets('keeps the main goal first, above the other goals',
