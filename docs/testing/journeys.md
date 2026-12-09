@@ -394,8 +394,9 @@ the home.
 
 **Actor:** signed-in learner with a big goal · **Status:** UNVERIFIED
 
-**Steps:** the goal → New small goal → pick a recommended goal or "Write my own" → edit → key
-phrase, success questions, end date, milestone, optional if-then → save → the tree.
+**Steps:** the goal → New small goal → pick a recommended goal or "Write my own" → four steps:
+pick the can-do, why (borrowed from the big goal), done looks like (3 drafted "Did I" questions),
+plan (end date, milestone, suggested if-then) → summary card → Save → the tree.
 
 **Assertions:**
 1. The recommended choices stay within the number the spec sets
