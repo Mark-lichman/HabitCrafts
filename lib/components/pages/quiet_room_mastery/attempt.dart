@@ -8,7 +8,8 @@
 // |----------|----------------------------------------------------------------|-------------|
 // | clear    | right, no hint, nothing revealed (machine-checked), or Got it  | Good        |
 // |          | after the reveal on a self-graded probe                        |             |
-// | hinted   | right after a hint below the revealing level, a second try, a  | Hard        |
+// | hinted   | right after a hint below the revealing level, a tap on a word  | Hard        |
+// |          | for its English (`afterWordGloss`, #325), a second try, a      |             |
 // |          | right answer after a lesson review (PIN-5), a speech `close`   |             |
 // |          | (marked [Attempt.spokenClose] when no hint and no lesson       |             |
 // |          | review came first: neutral for the two-hinted reset, PIN-10;   |             |

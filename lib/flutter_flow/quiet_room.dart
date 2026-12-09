@@ -538,7 +538,7 @@ abstract final class QuietRoomMetrics {
 
   static const radiusXs = 8.0;
   static const radiusSm = 12.0;
-  static const radiusMd = 16.0; // habit card, all cards
+  static const radiusMd = 16.0; // all cards
   static const radiusLg = 24.0; // sheets, modals, floating nav bar
   static const radiusXl = 32.0;
   static const radiusFull = 999.0;

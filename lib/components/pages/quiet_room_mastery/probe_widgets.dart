@@ -91,6 +91,12 @@
 // opened. A probe never sees the look: the host passes each draft through
 // [afterLessonReview], which marks it `lookedAtLesson`, help that earns nothing and is never a
 // miss, wrong included. Show English stays free in write and say.
+//
+// Tap a word for its English (plan 2026-12-06, Task 15, #325): every card draws its question
+// through [GlossedText] (word_gloss.dart). Under the host's `WordGlossScope` each course word
+// in the sentence is tappable and shows its English in a small popup; the blank and the
+// card's own answer stay plain. A probe never sees the tap either: the host marks the card
+// and passes its draft through `afterWordGloss`, so a right answer after it is hinted.
 
 import 'dart:async';
 
@@ -99,6 +105,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_catalog.dart' show coursePicture, wordPicture;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/word_gloss.dart' show GlossedText, WordGlossScope;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/listening_bars.dart';
@@ -355,9 +362,11 @@ Widget _label(QuietRoomTokens t, String text) => Padding(
       child: Text(text, style: qrText(t, size: 13, color: t.inkMuted)),
     );
 
+/// The card's question. Under a [WordGlossScope] each course word in it is tappable for its
+/// English ([GlossedText], Task 15); with none it is plain text.
 Widget _prompt(QuietRoomTokens t, String text) => Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Text(text,
+      child: GlossedText(text,
           style:
               qrText(t, size: 22, weight: FontWeight.w600, color: t.inkStrong)),
     );
@@ -509,9 +518,10 @@ Widget _ladder(
 // --- choose --------------------------------------------------------------------
 
 /// A choice item: tap one of [options]. The right option is clear, any other is wrong. A
-/// choice item has no hint before the pick (the grammar screen's rule), so a pick is never
-/// hinted. The [english] sentence sits behind a free "Show English" tap, as on a fill-in card:
-/// a right pick after it is still a clear (operator ruling, 2026-11-06).
+/// choice item has no hint button before the pick (the grammar screen's rule); its one hint
+/// is a tap on a word of the sentence, which the host marks (`afterWordGloss`, Task 15). The
+/// [english] sentence sits behind a free "Show English" tap, as on a fill-in card: a right
+/// pick after it is still a clear (operator ruling, 2026-11-06).
 class ChooseProbe extends StatefulWidget {
   const ChooseProbe({
     super.key,

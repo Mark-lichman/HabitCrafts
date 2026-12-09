@@ -5,6 +5,12 @@
 // skill shows each item as Mastered, waiting or learning. All goals lists the main goal and the
 // others, with the core skills panel.
 //
+// The quest tree (plan 2026-12-06 design update, Task 6, End states 1 and 5; board
+// MTQuestTree): each node says what it adds, a done node shows its day, the feeling picked in
+// "I did it" and a "you said" tag, a ready skill has a gold outline and an inline "I did it",
+// "+ New small goal" sits at the bottom, and on a tree for a goal that is not the main goal
+// the Goals tab opens the main goal's tree.
+//
 // The goals and items are made up (D4).
 
 import 'dart:io';
@@ -12,19 +18,29 @@ import 'dart:io';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
+    show ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart'
     show kLearningLabel, kMasteredLabel, kWaitingLabel;
+import 'package:habit_craft/flutter_flow/quiet_room.dart';
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart'
+    show dayLabel;
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart'
+    show SelfAssessmentWidget, kYouSaidTag;
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
+import 'package:habit_craft/quiet_room/progress_marks.dart' show SkillDot;
+import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -166,6 +182,89 @@ Finder dashedIn(Finder branch) => find.descendant(
     matching: find.byWidgetPredicate(
         (w) => w is CustomPaint && w.painter is DashedBorderPainter));
 
+/// The coffee goal with one more skill, tea, whose two words have left Learning: ready.
+GoalSnapshot readyGoals() {
+  final ids = wordIds;
+  final goals = coffeeGoals();
+  return GoalSnapshot(bigGoals: goals.bigGoals, smallGoals: [
+    ...goals.smallGoals,
+    small('tea', items: [ids[0], ids[1]], roots: {CoreSkill.words}, endDay: 35),
+  ]);
+}
+
+/// The coffee goals with a second active goal, kyoto, due after coffee.
+GoalSnapshot twoActiveGoals() {
+  final goals = coffeeGoals();
+  return GoalSnapshot(bigGoals: [
+    ...goals.bigGoals,
+    big('kyoto', due: 150, endState: 'A day in Kyoto.'),
+  ], smallGoals: [
+    ...goals.smallGoals,
+    small('ask', bigId: 'kyoto', items: [wordIds[2]]),
+  ]);
+}
+
+/// One "I did it" of [skillId] on [day], with [feeling].
+SelfAssessment felt(String skillId, int day, String feeling) => SelfAssessment(
+      smallGoalId: skillId,
+      day: day,
+      answers: const [SuccessAnswer.yes, SuccessAnswer.yes, SuccessAnswer.yes],
+      help: HelpLevel.none,
+      english: EnglishLevel.aLittle,
+      feeling: feeling,
+    );
+
+/// The nav bar's current tab on the screen in front.
+QuietRoomTab? navCurrent(WidgetTester tester) =>
+    tester.widget<QuietRoomNavBar>(find.byType(QuietRoomNavBar)).current;
+
+/// The quest log (Progress) and the goal tree (Goals) under one router, opened on the quest
+/// log. Today, Library and You are stubs.
+Future<GoRouter> pumpGoalTabs(
+    WidgetTester tester, GoalSource source, JpStoreMemory store) async {
+  tester.view.physicalSize = const Size(1000, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(
+    initialLocation: AllGoalsWidget.routePath,
+    routes: [
+      GoRoute(
+        name: GoalTreeWidget.routeName,
+        path: GoalTreeWidget.routePath,
+        builder: (_, state) => GoalTreeWidget(
+          goalId: state.uri.queryParameters['goal'],
+          goals: source,
+          store: store,
+          catalog: catalog,
+        ),
+      ),
+      GoRoute(
+        name: AllGoalsWidget.routeName,
+        path: AllGoalsWidget.routePath,
+        builder: (_, __) =>
+            AllGoalsWidget(goals: source, store: store, catalog: catalog),
+      ),
+      for (final tab in [
+        QuietRoomTab.today,
+        QuietRoomTab.library,
+        QuietRoomTab.you
+      ])
+        GoRoute(
+          name: tab.routeName,
+          path: '/${tab.routeName}',
+          builder: (_, __) => Scaffold(body: Text('opened ${tab.name}')),
+        ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+  return router;
+}
+
 void main() {
   setUpAll(holdHttpRequests);
 
@@ -257,6 +356,62 @@ void main() {
       expect(skillItemLabel(SkillItemState.mastered), kMasteredLabel);
       expect(skillItemLabel(SkillItemState.waiting), kWaitingLabel);
       expect(skillItemLabel(SkillItemState.learning), kLearningLabel);
+    });
+
+    test(
+        'a node adds one point per item to its core skill and one Conversation '
+        'for its can-do', () {
+      const kinds = {
+        'g1': ItemKind.grammar,
+        'g2': ItemKind.particle,
+        'g3': ItemKind.conjugation,
+        'w1': ItemKind.word,
+      };
+      final tree = goalTreeOf(
+          big('coffee'),
+          [
+            small('verbs', items: ['g1', 'g2', 'g3']),
+            small('mixed', items: ['w1', 'g1', 'not-in-course'], endDay: 50),
+          ],
+          const {},
+          kindOf: (id) => kinds[id]);
+      expect(addsLine(tree.branches[0]), 'adds 3 Grammar, 1 Conversation');
+      expect(addsLine(tree.branches[1]),
+          'adds 1 Words, 1 Grammar, 1 Conversation');
+      expect(tree.branches[0].adds?.keys,
+          [CoreSkill.grammar, CoreSkill.conversation]);
+    });
+
+    test('with no course to read, a node does not guess what it adds', () {
+      final tree = goalTreeOf(big('coffee'), [
+        small('verbs', items: ['g1'])
+      ], const {});
+      expect(tree.branches.single.adds, isNull);
+      expect(addsLine(tree.branches.single), isNull);
+    });
+
+    test('a done node reads its day and the feeling of its latest "I did it"',
+        () {
+      final goals = coffeeGoals();
+      final tree = goalTreeOf(
+          goals.bigGoals.first, goals.smallGoals, coffeeMastery(),
+          assessments: [
+            felt('greet', 18, 'proud'),
+            felt('greet', 17, 'nervous'),
+            felt('order', 19, 'calm'),
+          ]);
+      final greet = tree.branches.firstWhere((b) => b.skill.id == 'greet');
+      expect(greet.assessment?.feeling, 'proud');
+      expect(doneLine(greet), 'Done ${dayLabel(18)} · felt proud');
+      // A skill not done has no done line, whatever it holds.
+      final order = tree.branches.firstWhere((b) => b.skill.id == 'order');
+      expect(order.assessment, isNull);
+      expect(doneLine(order), isNull);
+
+      final bare =
+          goalTreeOf(goals.bigGoals.first, goals.smallGoals, coffeeMastery());
+      expect(doneLine(bare.branches.firstWhere((b) => b.skill.id == 'greet')),
+          'Done ${dayLabel(18)}');
     });
   });
 
@@ -365,6 +520,210 @@ void main() {
           find.descendant(of: row(ids[2]), matching: find.text(kLearningLabel)),
           findsOneWidget);
     });
+  });
+
+  group('the quest tree, as drawn', () {
+    testWidgets('each node shows what it adds, with skill colour dots',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(coffeeGoals()),
+              store: store,
+              catalog: catalog));
+
+      final order = find.byKey(const ValueKey('tree-branch-order'));
+      expect(
+          find.descendant(
+              of: order, matching: find.text('adds 3 Words, 1 Conversation')),
+          findsOneWidget);
+      final dots = tester
+          .widgetList<SkillDot>(
+              find.descendant(of: order, matching: find.byType(SkillDot)))
+          .map((d) => d.skill);
+      expect(dots, [CoreSkill.words, CoreSkill.conversation]);
+      final greet = find.byKey(const ValueKey('tree-branch-greet'));
+      expect(
+          find.descendant(
+              of: greet, matching: find.text('adds 1 Words, 1 Conversation')),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'a done node shows its day, the feeling picked in "I did it" and a '
+        '"you said" tag', (tester) async {
+      final db = FakeFirebaseFirestore();
+      final goals = GoalStore(firestore: db, uid: 'learner-1');
+      await tester.runAsync(() async {
+        final snapshot = coffeeGoals();
+        for (final b in snapshot.bigGoals) {
+          await goals.saveBigGoal(b);
+        }
+        for (final s in snapshot.smallGoals) {
+          await goals.saveSmallGoal(s);
+        }
+        await goals.saveAssessment(felt('greet', 17, 'nervous'));
+        await goals.saveAssessment(felt('greet', 18, 'proud'));
+      });
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee', goals: goals, store: store, catalog: catalog));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+
+      final greet = find.byKey(const ValueKey('tree-branch-greet'));
+      expect(
+          find.descendant(
+              of: greet,
+              matching: find.text('Done ${dayLabel(18)} · felt proud')),
+          findsOneWidget);
+      expect(find.descendant(of: greet, matching: find.text(kYouSaidTag)),
+          findsOneWidget);
+      // Only the done skill carries them.
+      expect(find.text(kYouSaidTag), findsOneWidget);
+      expect(find.textContaining('felt '), findsOneWidget);
+    });
+
+    testWidgets('a ready skill has a gold outline and an inline "I did it"',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(readyGoals()),
+              store: store,
+              catalog: catalog));
+
+      final tea = find.byKey(const ValueKey('tree-branch-tea'));
+      final t = QuietRoomTokens.of(tester.element(tea));
+      Color outline(String id) {
+        final card =
+            tester.widget<DecoratedBox>(find.byKey(ValueKey('tree-card-$id')));
+        return ((card.decoration as BoxDecoration).border as Border).top.color;
+      }
+
+      expect(outline('tea'), t.gold500);
+      for (final id in ['greet', 'order']) {
+        expect(outline(id), isNot(t.gold500), reason: '$id is not ready');
+      }
+      expect(find.descendant(of: tea, matching: find.text(kIDidItLine)),
+          findsOneWidget);
+      expect(find.text(kIDidItLine), findsOneWidget,
+          reason: 'only the ready skill offers "I did it"');
+
+      await tapThrough(tester, find.byKey(const ValueKey('tree-did-it-tea')));
+      expect(
+          tester
+              .widget<SelfAssessmentWidget>(find.byType(SelfAssessmentWidget))
+              .skillId,
+          'tea');
+    });
+
+    testWidgets('a locked skill stays dashed with "Opens after"',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(readyGoals()),
+              store: store,
+              catalog: catalog));
+      final chat = find.byKey(const ValueKey('tree-branch-chat'));
+      expect(dashedIn(chat), findsOneWidget);
+      expect(
+          find.descendant(
+              of: chat, matching: find.textContaining('Opens after')),
+          findsOneWidget);
+      expect(find.descendant(of: chat, matching: find.text(kIDidItLine)),
+          findsNothing);
+    });
+
+    testWidgets('"+ New small goal" sits at the bottom, under the roots',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(coffeeGoals()),
+              store: store,
+              catalog: catalog));
+      final add = find.byKey(const ValueKey('tree-add-small'));
+      expect(find.descendant(of: add, matching: find.text(kNewSmallGoalLine)),
+          findsOneWidget);
+      expect(find.text('Add a small goal'), findsNothing);
+      expect(
+          tester.getTopLeft(add).dy,
+          greaterThan(tester
+              .getBottomLeft(find.byKey(const ValueKey('tree-roots')))
+              .dy));
+    });
+  });
+
+  // Phase 1 ruling (End state 1): on a tree for a goal that is not the main goal, the Goals tab
+  // is not the current tab, and a tap on it opens the main goal's tree.
+  group('the Goals tab', () {
+    testWidgets('marks the main goal\'s tree current, and no other tree',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      for (final (id, current) in [
+        (null, QuietRoomTab.goals),
+        ('coffee', QuietRoomTab.goals),
+        ('trip', null),
+        ('kyoto', null),
+        ('gone', null),
+      ]) {
+        await pumpScreen(
+            tester,
+            GoalTreeWidget(
+                key: ValueKey('tree-$id'),
+                goalId: id,
+                goals: FakeGoals(twoActiveGoals()),
+                store: store,
+                catalog: catalog));
+        expect(navCurrent(tester), current, reason: 'goal $id');
+      }
+    });
+
+    for (final (second, title, branch) in [
+      ('trip', 'A trip.', 'pack'),
+      ('kyoto', 'A day in Kyoto.', 'ask'),
+    ]) {
+      testWidgets(
+          'Progress, a goal row for a second goal ($second), then Goals, shows '
+          'the main goal\'s tree', (tester) async {
+        final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+        final router =
+            await pumpGoalTabs(tester, FakeGoals(twoActiveGoals()), store!);
+        expect(find.byType(AllGoalsWidget), findsOneWidget);
+        expect(navCurrent(tester), QuietRoomTab.progress);
+
+        await tester.ensureVisible(find.byKey(ValueKey('goal-row-$second')));
+        await tapThrough(tester, find.byKey(ValueKey('goal-row-$second')));
+        expect(find.byType(GoalTreeWidget), findsOneWidget);
+        expect(find.text(title), findsOneWidget);
+        expect(find.byKey(ValueKey('tree-branch-$branch')), findsOneWidget);
+        expect(navCurrent(tester), isNull);
+
+        await tapThrough(tester, find.byKey(const ValueKey('nav-goals')));
+
+        expect(find.byType(AllGoalsWidget), findsNothing);
+        expect(find.byType(GoalTreeWidget), findsOneWidget);
+        expect(find.text('Coffee with Takako-san.'), findsOneWidget);
+        expect(find.byKey(const ValueKey('tree-branch-order')), findsOneWidget);
+        expect(find.byKey(ValueKey('tree-branch-$branch')), findsNothing);
+        expect(navCurrent(tester), QuietRoomTab.goals);
+        expect(router.routerDelegate.currentConfiguration.uri.path,
+            GoalTreeWidget.routePath);
+        expect(router.canPop(), isFalse);
+      });
+    }
   });
 
   group('the skill detail screen', () {

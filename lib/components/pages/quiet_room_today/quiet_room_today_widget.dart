@@ -7,9 +7,10 @@
 //
 // The habit card, "Add a habit" and the 14-day dots are retired (PIN-2), so Today reads no
 // habits. The MAIN QUEST card ([MainQuestCard]) shows the main goal ([mainGoalOf]): its name,
-// its skills done ("2 of 7 skills done"), and the first skill ready for "I did it" ("Food talk
-// is ready") when one is. A tap opens the goal tree. With no big goal it reads "Set your first
-// goal" and opens the big goal setup. With goals but none active it opens All goals.
+// its skills done ("2 of 7 skills done"), and the first skill ready for "I did it" when one is.
+// A can-do is a full sentence, so that line reads "Ready: I can order food." ([readyLine]), the
+// Daily lesson card's done-card line. A tap opens the goal tree. With no big goal it reads "Set
+// your first goal" and opens the big goal setup. With goals but none active it opens All goals.
 //
 // The DAILY LESSON card ([DailyLessonCard]) is the Japanese home's Tonight card (TonightPanel,
 // tonight_card.dart, plan 2026-11-30, Task 25): one card count and its parts with Start or
@@ -45,7 +46,7 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/local_day.dart'
     show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/tonight_card.dart'
-    show TonightPanel, TonightPanelState;
+    show TonightPanel, TonightPanelState, readyLine;
 import '/quiet_room/goals/all_goals_widget.dart' show AllGoalsWidget;
 import '/quiet_room/goals/big_goal_widget.dart' show BigGoalWidget;
 import '/quiet_room/goals/goal_model.dart' show SkillStatus;
@@ -295,7 +296,7 @@ class _MainQuestCardState extends State<MainQuestCard> {
         return _card(t,
             title: tree.goal.endState,
             lines: [crownLine(tree)],
-            ready: ready == null ? null : '${ready.skill.canDo} is ready',
+            ready: ready == null ? null : readyLine(ready.skill.canDo),
             route: GoalTreeWidget.routeName);
       },
     );

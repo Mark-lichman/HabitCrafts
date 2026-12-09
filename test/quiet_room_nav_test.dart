@@ -186,7 +186,7 @@ Future<TabApp> pumpTabs(WidgetTester tester,
 
 Finder get navBar => find.byType(QuietRoomNavBar);
 
-QuietRoomTab currentTab(WidgetTester tester) =>
+QuietRoomTab? currentTab(WidgetTester tester) =>
     tester.widget<QuietRoomNavBar>(navBar).current;
 
 Future<void> tapTab(WidgetTester tester, QuietRoomTab tab) async {
@@ -267,8 +267,7 @@ void main() {
       expect(
           find.descendant(of: card, matching: find.text('1 of 3 skills done')),
           findsOneWidget);
-      expect(
-          find.descendant(of: card, matching: find.text('Food talk is ready')),
+      expect(find.descendant(of: card, matching: find.text('Ready: Food talk')),
           findsOneWidget);
       expect(find.text('Set your first goal'), findsNothing);
       // The card sits above the Daily lesson card.
@@ -281,7 +280,8 @@ void main() {
       final card = find.byKey(const ValueKey('quest-card'));
       expect(find.descendant(of: card, matching: find.text(goalName)),
           findsOneWidget);
-      expect(find.textContaining('is ready'), findsNothing);
+      expect(find.descendant(of: card, matching: find.textContaining('Ready:')),
+          findsNothing);
     });
 
     testWidgets('a tap on the quest card opens the main goal tree',
@@ -520,8 +520,8 @@ void main() {
       await tapTab(tester, QuietRoomTab.goals);
       await openPushed(tester, 'tree-all-goals');
       await openPushed(tester, 'goal-row-coffee');
-      // The top screen is a tree, so its own Goals tab is the current tab and takes no tap.
-      // The call goes to the location under both pushed screens.
+      // The top screen is the paused goal's tree. The call goes to the location under both
+      // pushed screens.
       expect(find.text(goalName), findsOneWidget);
       expect(location(app), GoalTreeWidget.routePath);
 
