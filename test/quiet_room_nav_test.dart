@@ -267,8 +267,7 @@ void main() {
       expect(
           find.descendant(of: card, matching: find.text('1 of 3 skills done')),
           findsOneWidget);
-      expect(
-          find.descendant(of: card, matching: find.text('Food talk is ready')),
+      expect(find.descendant(of: card, matching: find.text('Ready: Food talk')),
           findsOneWidget);
       expect(find.text('Set your first goal'), findsNothing);
       // The card sits above the Daily lesson card.
@@ -281,7 +280,8 @@ void main() {
       final card = find.byKey(const ValueKey('quest-card'));
       expect(find.descendant(of: card, matching: find.text(goalName)),
           findsOneWidget);
-      expect(find.textContaining('is ready'), findsNothing);
+      expect(find.descendant(of: card, matching: find.textContaining('Ready:')),
+          findsNothing);
     });
 
     testWidgets('a tap on the quest card opens the main goal tree',
