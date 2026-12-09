@@ -662,3 +662,17 @@ def test_opm_schema_mirror_names_the_daily_lesson_parts_and_caps():
     minutes = {int(n) for n in re.findall(r"(\d+)[- ]minute", doc)}
     assert minutes <= {_dart_minutes("kTargetSeconds"), _dart_minutes("kCeilingSeconds")}, \
         f"DayPlan names a minute figure plan_builder.dart does not hold: {sorted(minutes)}"
+
+
+def test_opm_grading_names_the_word_tap_as_a_hinted_source(drawio_text):
+    # A tap on a word in a card's sentence marks the card hinted, like a grammar hint or a
+    # lesson review (docs/japanese-lessons.md,
+    # lib/components/pages/quiet_room_mastery/attempt.dart). The OPL and the Grading box
+    # must name the grammar hint, the word tap and the lesson review.
+    opl = " ".join(OPL.read_text(encoding="utf-8").split())
+    assert ("A grammar hint, a word tap or a lesson review before the answer makes a right "
+            "answer **hinted**") in opl, "the Grading OPL omits the word tap"
+    assert "grammar hint, word tap or lesson review: hinted" in GEN.read_text(encoding="utf-8"), \
+        "the generator's Grading box omits the word tap"
+    assert "grammar hint, word tap or lesson review: hinted" in drawio_text, \
+        "the drawn Grading box omits the word tap"
