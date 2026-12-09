@@ -908,7 +908,8 @@ void main() {
           grade: Grade.hinted,
           hintLevel: 1);
       expect(answers.single.spokenClose, isFalse,
-          reason: 'the hint made it hinted, so it counts toward the reset');
+          reason: 'the hint made it an ordinary hinted answer, so it is not '
+              'marked close');
     });
 
     testWidgets('a wrong Azure score is wrong, and the answer shows',
