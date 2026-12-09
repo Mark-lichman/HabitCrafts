@@ -87,7 +87,11 @@ const List<LevelStep> kConversationLevels = [
 /// sheets.
 class SheetCount {
   const SheetCount(
-      {required this.mastered, required this.studied, required this.total});
+      {required this.mastered,
+      required this.studied,
+      required this.total,
+      int? waiting})
+      : _waiting = waiting;
 
   /// Nothing on the sheets.
   static const none = SheetCount(mastered: 0, studied: 0, total: 0);
@@ -95,6 +99,11 @@ class SheetCount {
   final int mastered;
   final int studied;
   final int total;
+  final int? _waiting;
+
+  /// The studied items with no point yet. A Mastered item can sit on an unstudied lesson, so
+  /// [coreSkillsOf] counts this itself. Without that count it reads [studied] less [mastered].
+  int get waiting => _waiting ?? (studied - mastered).clamp(0, studied);
 }
 
 /// Listening or Conversation: its [units], and the [level] with its [name] they reach.
@@ -171,14 +180,22 @@ CoreSkills coreSkillsOf({
   final met = metItems(all, studied);
 
   SheetCount count(bool Function(ItemDef) onSheet) {
-    var mastered = 0, studiedCount = 0, total = 0;
+    var mastered = 0, studiedCount = 0, waiting = 0, total = 0;
     for (final i in all) {
       if (!onSheet(i)) continue;
       total++;
-      if (points.contains(i.id)) mastered++;
-      if (met.contains(i.id)) studiedCount++;
+      final hasPoint = points.contains(i.id);
+      if (hasPoint) mastered++;
+      if (met.contains(i.id)) {
+        studiedCount++;
+        if (!hasPoint) waiting++;
+      }
     }
-    return SheetCount(mastered: mastered, studied: studiedCount, total: total);
+    return SheetCount(
+        mastered: mastered,
+        studied: studiedCount,
+        total: total,
+        waiting: waiting);
   }
 
   final heard = all
@@ -230,7 +247,7 @@ String levelLine(String skill, SkillLevel l) =>
 String sheetNext(SheetCount c, String singular, String plural) {
   String noun(int n) => n == 1 ? singular : plural;
   if (c.total == 0) return 'Next: load a sheet with $plural';
-  final waiting = c.studied - c.mastered;
+  final waiting = c.waiting;
   if (waiting > 0) {
     return 'Next: $waiting studied ${noun(waiting)} on the way to Mastered';
   }
