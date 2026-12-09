@@ -518,7 +518,7 @@ node('R5D', S.metric, 1320, 910, 260, 90, 'RULE &#8212; a mark is not an answer'
 proc('PSC', 'PronunciationScoring', S.det, 740, 900, 280, 75, 'Pronunciation Scoring', 'Azure, by sound, against the hiragana|no connection or microphone: unverified');
 node('VER5', S.obj, 540, 1025, 420, 70, 'Answer Verdict ' + dot + ' Pronunciation Verdict', 'typed: Answer Checking (SD4)|spoken: correct ' + dot + ' close ' + dot + ' wrong ' + dot + ' unverified|practice listens: Speech Verdict (SD4), graded as Say-it');
 
-proc('GRADE', 'Grading', S.det, 590, 1120, 320, 80, 'Grading', 'grammar hint or lesson review: hinted|English: no change ' + dot + ' Show answer: wrong|spoken close: hinted|unverified: unscored, wrong after the reveal');
+proc('GRADE', 'Grading', S.det, 590, 1120, 320, 80, 'Grading', 'grammar hint, word tap or lesson review: hinted|English: no change ' + dot + ' Show answer: wrong|spoken close: hinted|unverified: unscored, wrong after the reveal');
 node('ATT', S.objTop, 540, 1240, 420, 105, 'Study Attempt', 'item ' + dot + 'probe ' + dot + 'template ' + dot + 'rating ' + dot + 'was due ' + dot + 'spoken close');
 node('AT1', S.state, 555, 1300, 80, 30, 'clear', '');
 node('AT2', S.state, 645, 1300, 85, 30, 'hinted', '');
