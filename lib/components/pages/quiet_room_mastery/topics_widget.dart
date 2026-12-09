@@ -5,8 +5,9 @@
 //   * One search box over the topic index (topic_index.dart `search`): a use, a pattern, a
 //     word, an English meaning, a conjugation form or a counter. While a query is typed, the
 //     results replace the browse sets: an item row shows its own state pill and no date
-//     (only an item not yet queued says so, `nextReviewLine`); a topic row shows its counts by state and its roll-up pill. A query with more
-//     than kSearchMax hits lists the first kSearchMax and ends with a line that says so.
+//     (only an item not yet queued says so, `nextReviewLine`); a topic row shows its counts by
+//     state and its roll-up pill. A query with more than kSearchMax hits lists the first
+//     kSearchMax and ends with a line that says so.
 //   * The browse sets (By use, Verb forms, Verb groups, Counters and tables, Words by lesson,
 //     Due today, Shaky, Not yet known) as one row of choices; the chosen set lists its topics.
 //   * A topic row opens the topic page (topic_page_widget.dart), where Practice this topic

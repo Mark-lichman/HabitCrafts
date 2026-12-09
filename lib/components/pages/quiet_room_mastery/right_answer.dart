@@ -11,8 +11,8 @@
 // before and after the answer (`answerProgressOf`, mastery_rule.dart), never a second rule.
 //
 // Early practice moves nothing, so it keeps the cheer and says it counts later, never on
-// which day ([earlyCountsLine], #324). A right answer with a hint says plainly, and kindly, that a hint earns
-// no tick ([kHintNoTick]).
+// which day ([earlyCountsLine], #324). A right answer with a hint says plainly, and kindly,
+// that a hint earns no tick ([kHintNoTick]).
 //
 // The chime is decoration: it never blocks the card, and a sound that fails to load or play
 // leaves the card whole. The visual style follows the operator's "One word's path" and

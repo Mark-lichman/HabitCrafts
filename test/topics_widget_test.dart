@@ -4,12 +4,12 @@
 // injected clock. The cases: the Topics tab has one search box and the browse sets; a search
 // result row shows the item's state pill and no date (operator, 2026-12-07); a browse set lists
 // its topics with counts by state and a pill; a topic page shows its counts, its items with
-// state and no date, Related topics, and one loud Practice this topic; Practice this topic asks the due
-// items first and writes early answers per PIN-14 (a clear changes nothing, a wrong counts); a
-// row opens the item page; a query past kSearchMax ends with a line that says the list is cut;
-// the app router resolves the Topics, topic page and item page routes by name with their query
-// keys; and under a router a topic row pushes the topic route with its id. A fake probe
-// builder stands in for the probe widgets, as in item_detail_test.dart.
+// state and no date, Related topics, and one loud Practice this topic; Practice this topic asks
+// the due items first and writes early answers per PIN-14 (a clear changes nothing, a wrong
+// counts); a row opens the item page; a query past kSearchMax ends with a line that says the
+// list is cut; the app router resolves the Topics, topic page and item page routes by name with
+// their query keys; and under a router a topic row pushes the topic route with its id. A fake
+// probe builder stands in for the probe widgets, as in item_detail_test.dart.
 //
 // Plan 2026-11-06, Task 1: a particle that no Mari lesson teaches opens its topic page with
 // the particle block on top and never its example or cloze sentence (PIN-5, End state 2), and
