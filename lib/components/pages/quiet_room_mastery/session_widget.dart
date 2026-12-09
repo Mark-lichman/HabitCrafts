@@ -9,7 +9,7 @@
 // | grade                  | card                                                   |
 // |------------------------|--------------------------------------------------------|
 // | clear, the item's third right surprise check, or a cached Shaky item's regain | Mastered |
-// | clear                  | 正解! Nice., a +1 when it moved the item, the interval |
+// | clear                  | 正解! Nice., a +1 when it moved the item, no review date (#324) |
 // | hinted                 | Right with a hint, no tick (PIN-3); a spoken close shows Close, no credit (PIN-10) |
 // | self                   | Marked as got it, no credit (PIN-3)                    |
 // | wrong                  | no card (operator ruling 2026-11-05), see below        |
@@ -191,9 +191,6 @@ String sectionPosition(DayPlan plan, int index) {
   }
   return '${sectionLabel(section)} · $n of $of';
 }
-
-/// "1 day" or "N days".
-String _days(int n) => n == 1 ? '1 day' : '$n days';
 
 /// The times one item returns later in the same session after a wrong (Learning rule 5,
 /// plan 2026-11-30, Task 8): `DayPlan.afterWrong` adds no re-ask past this many.
@@ -395,9 +392,11 @@ SessionProbeBuilder standardProbeBuilder({
   SpeakText? speak,
 }) {
   final practice = <String, List<Map<String, dynamic>>>{};
+  final goals = <String, String?>{};
   for (final lesson in (grammar['grammar'] as List? ?? const [])) {
     for (final point in ((lesson as Map)['points'] as List? ?? const [])) {
       final p = Map<String, dynamic>.from(point as Map);
+      goals[p['id'] as String] = p['goal'] as String?;
       practice[p['id'] as String] = [
         for (final x in (p['practice'] as List? ?? const []))
           Map<String, dynamic>.from(x as Map)
@@ -492,6 +491,17 @@ SessionProbeBuilder standardProbeBuilder({
             checkItem: raw ?? {'answer': probe.answer},
             hint: raw?['hint'] as String?,
             english: raw?['en'] as String?,
+            // What the card practices, free (plan 2026-12-06, Task 13): the blank can take
+            // more than one right answer, and the cue never holds any accepted one.
+            cue: fillCueOf(item, goal: goals[item.id], answers: [
+              probe.answer,
+              ...((raw?['accepted'] as List?) ?? const []).cast<String>(),
+              ...[
+                raw?['answer_ruby'] as String?,
+                ...((raw?['accepted_ruby'] as List?) ?? const [])
+                    .cast<String>(),
+              ].whereType<String>().map(rubySurface),
+            ]),
             onAnswer: r.onAnswer);
       case ItemKind.particle:
         final particle = particles[item.id];
@@ -673,7 +683,6 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// The Mastered just shown is a cached old-rule Shaky item's regain, not the third right
   /// surprise check.
   bool _regained = false;
-  int? _interval;
 
   /// What the answer on screen moved: a tick or a right surprise check (#319); null for none.
   AnswerProgress? _progress;
@@ -968,7 +977,6 @@ class _SessionWidgetState extends State<SessionWidget> {
         mastery.status == MasteryStatus.mastered &&
         before.status != MasteryStatus.mastered;
     if (justMastered) _noteMastered(item);
-    final srs = outcome?.srs;
     _spent += entry.costSeconds;
     _plan = next;
     await _saveDay(nextIndex);
@@ -988,11 +996,6 @@ class _SessionWidgetState extends State<SessionWidget> {
       _regained = justMastered && before.status == MasteryStatus.shaky;
       _progress = mastery == null ? null : answerProgressOf(before, mastery);
       _answeredHeading = itemHeading(item);
-      // An item that waits for a surprise check (Waiting, or Mastered after a miss reset its
-      // checks): its next review is a surprise check, and its day is never shown.
-      _interval = srs == null || (mastery?.waitsForCheck ?? false)
-          ? null
-          : srs.dueDay - localDay(now);
       _index = nextIndex;
       _heldItem = hold ? item : null;
       _heldLine = hold ? line : null;
@@ -1325,9 +1328,8 @@ class _SessionWidgetState extends State<SessionWidget> {
         Grade.clear => [
             const RightAnswerBadge(),
             _title(t, kRightTitle, color: t.sage700),
+            // No "Next review in N days.": a learning item shows no dates (#324).
             if (progress != null) ProgressGainLine(progress: progress),
-            if (_interval != null)
-              _line(t, 'Next review in ${_days(_interval!)}.'),
           ],
         // The line says why it earned no tick: a hint, a look at the sheet, or neither.
         Grade.hinted => [
