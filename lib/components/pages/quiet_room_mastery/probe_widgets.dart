@@ -38,7 +38,7 @@
 //     it (study_export.dart `sayItGrade`);
 //   * 🚨 a counting spoken answer is scored only by Azure (`PronunciationService`, against the
 //     hiragana, plan 2026-11-06 Task 5, PIN-2): correct is clear, close is hinted, and marked
-//     `spokenClose` (neutral for the two-hinted reset, PIN-10) only when no hint and no lesson
+//     `spokenClose` (PIN-10) only when no hint and no lesson
 //     review came first (plan 2026-11-06, ASK-2), wrong is wrong, and an unverified check (no
 //     connection, no microphone) is unscored at once, with no Got it or Missed it, so it can
 //     never clear the spoken mode (D10). After the revealing rung an
@@ -263,9 +263,8 @@ DrillAnswer _draft(ItemDef item, ProbeDef probe, Grade grade,
 /// The grade of one counting spoken answer, from Azure's verdict (plan 2026-11-06, Task 5).
 ///
 /// * correct is clear, or hinted after a hint (PIN-3);
-/// * close is hinted, and [spokenClose] marks it when the close was the only help, so the
-///   mastery rule keeps it out of the two-hinted reset (PIN-10). A close after a hint is an
-///   ordinary hinted answer;
+/// * close is hinted, and [spokenClose] marks it when the close was the only help (PIN-10).
+///   A close after a hint is an ordinary hinted answer;
 /// * wrong is wrong;
 /// * 🚨 unverified (no connection, no microphone, a failed sign-in) is unscored, never a
 ///   self-mark that could clear the spoken mode (PIN-2, D10);

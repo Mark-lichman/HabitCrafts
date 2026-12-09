@@ -12,7 +12,7 @@
 // |          | for its English (`afterWordGloss`, #325), a second try, a      |             |
 // |          | right answer after a lesson review (PIN-5), a speech `close`   |             |
 // |          | (marked [Attempt.spokenClose] when no hint and no lesson       |             |
-// |          | review came first: neutral for the two-hinted reset, PIN-10;   |             |
+// |          | review came first: PIN-10;                                     |             |
 // |          | plan 2026-11-06, ASK-2)                                        |             |
 // | wrong    | wrong, Missed it, a hint at or above the revealing level, a    | Again       |
 // |          | reveal on a machine-checked probe, including a check that      |             |
@@ -363,9 +363,9 @@ class Attempt {
   final String sessionId;
 
   /// A hinted answer whose only help was an Azure `close` score on a spoken card, with no
-  /// hint and no lesson review (PIN-10, D14). It earns no credit, like any hinted answer, and
-  /// is neutral for the two-hinted reset, like a self answer (mastery_rule.dart). Written to
-  /// the log only when true, so a record from before the mark exports byte for byte as it was.
+  /// hint and no lesson review (PIN-10, D14). It earns no credit, like any hinted answer.
+  /// Written to the log only when true, so a record from before the mark exports byte for
+  /// byte as it was.
   final bool spokenClose;
 
   /// Whether the learner opened the item's lesson ("Look at lesson N") before answering. It
