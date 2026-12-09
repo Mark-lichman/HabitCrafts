@@ -230,9 +230,13 @@ Map<String, dynamic> entryJson(String id, PlanSection section,
     };
 
 /// The cards the parts of a hero line name: a new part counts its "(N cards)" when it has
-/// one, else its items; practice and surprise checks count as they read.
+/// one, else its items; practice and surprise checks count as they read. A line with one part
+/// names the count once (#323): that part is the whole count.
 int cardParts(String line) {
   final parts = line.substring(line.indexOf(': ') + 2).split(', ');
+  if (parts.length == 1) {
+    return int.parse(RegExp(r'^(\d+)').firstMatch(line)!.group(1)!);
+  }
   var sum = 0;
   for (final p in parts) {
     final cards = RegExp(r'\((\d+) cards?\)').firstMatch(p);
@@ -419,7 +423,7 @@ void main() {
       });
       expect(stretched.stretchOffer, isTrue);
       expect(stretched.stretchEntries, hasLength(4));
-      expect(todaySectionsLine(stretched), '2 cards: 2 practice');
+      expect(todaySectionsLine(stretched), '2 cards: all practice');
 
       // New on a sheet opens with no teach card: its cards are its items.
       expect(
@@ -437,7 +441,7 @@ void main() {
           '8 cards: 2 new, 6 practice');
       expect(
           todaySectionsLine(planOf(many(1, PlanSection.newItems, teach: true))),
-          '2 cards: 1 new (2 cards)');
+          '2 cards: 1 new item to learn');
       expect(todaySectionsLine(emptyPlan()), '');
 
       for (final line in [
