@@ -11,7 +11,8 @@
 // lesson page lists the class point and words, the Topics search finds them, the item page
 // opens them, and a Review session asks them on the real cards. No screen parses the `mari.`
 // prefix, and no screen needs a word picture, so the app reads them as it reads Mari's points
-// and the Langoal words, with no app change (PIN-5).
+// and the Langoal words, with no app change (PIN-5). The source serves no class-word picture,
+// so the Review session test shows the word card hides the failed load.
 //
 // The course below is the made-up test course with a made-up class notes layer on top. It is
 // not course material (plan 2026-11-30, D4).
@@ -19,6 +20,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -311,11 +313,54 @@ DayPlan planOf(List<ItemDef> items) => DayPlan(
       catchUpEntries: const [],
     );
 
+/// The test course with no class-word pictures: a class word has none (D11), so each
+/// `class_` picture fails to load, as a missing file fails on the phone. Every other
+/// picture still shows. [asked] records each picture file a screen asks for.
+class NoClassPictureSource extends FixtureCourseSource {
+  NoClassPictureSource({super.files});
+
+  final List<String> asked = [];
+
+  @override
+  ImageProvider picture(String file) {
+    asked.add(file);
+    return file.startsWith('class_')
+        ? MissingPicture(file)
+        : super.picture(file);
+  }
+}
+
+/// A picture whose load fails, as a course picture with no file does.
+class MissingPicture extends ImageProvider<MissingPicture> {
+  const MissingPicture(this.file);
+
+  final String file;
+
+  @override
+  Future<MissingPicture> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<MissingPicture>(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+          MissingPicture key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(
+          Future<ImageInfo>.error(StateError('$file: no such picture')));
+
+  @override
+  bool operator ==(Object other) =>
+      other is MissingPicture && other.file == file;
+
+  @override
+  int get hashCode => file.hashCode;
+}
+
+late NoClassPictureSource source;
+
 void main() {
   setUpAll(() async {
     holdHttpRequests();
     // The course comes through the app's own source and loaders, as on the phone.
-    LessonCatalog.useSourceForTest(FixtureCourseSource(files: {
+    LessonCatalog.useSourceForTest(source = NoClassPictureSource(files: {
       kCourseGrammarFile: classGrammarFile(),
       kCourseLessonsFile: classLessonsFile(),
     }));
@@ -554,8 +599,12 @@ void main() {
     });
 
     testWidgets('asks a class word from its meaning', (tester) async {
+      source.asked.clear();
       await pumpSession(tester, catalog.byId('class_L35_1')!);
       expect(find.text('lid'), findsWidgets);
+      // The card asks for the word's picture, which has no file, and hides the failed load.
+      expect(source.asked, contains('class_L35_1.webp'));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(
