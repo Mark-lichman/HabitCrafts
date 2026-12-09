@@ -2,7 +2,9 @@
 //
 // The core skill counts (plan 2026-11-30, Task 12, End state 15; spec
 // docs/learning-and-mastery-pathways.md, "Points"). Tonight shows them under the lesson card
-// (quiet_room_japanese_widget.dart), and the All goals screen can reuse [CoreSkillsPanel].
+// (quiet_room_japanese_widget.dart) as quiet text ([CoreSkillsPanel]). The quest log, All goals,
+// draws them as bars with Kanji and a "Next: …" line per skill ([CoreSkillBars], design update
+// plan 2026-12-06, Task 7, board MTQuestLog). The bars read the counts and add no counting rule.
 //
 // - Words and Grammar show two numbers, out of everything on the learner's sheets: Mastered (the
 //   points) and studied. "Words: 4 Mastered. Studied: 547 of the 632 words on your sheets."
@@ -28,6 +30,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/progress_marks.dart' show SkillDot, skillColour, skillName;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart' show AttemptFormat, ItemKind;
 import 'item_catalog.dart';
@@ -80,10 +83,14 @@ const List<LevelStep> kConversationLevels = [
   LevelStep(34, 'free conversation'),
 ];
 
-/// Words or Grammar: the Mastered points and the studied items, out of the [total] on the sheets.
+/// Words, Kanji or Grammar: the Mastered points and the studied items, out of the [total] on the
+/// sheets.
 class SheetCount {
   const SheetCount(
       {required this.mastered, required this.studied, required this.total});
+
+  /// Nothing on the sheets.
+  static const none = SheetCount(mastered: 0, studied: 0, total: 0);
 
   final int mastered;
   final int studied;
@@ -102,16 +109,21 @@ class SkillLevel {
   final String name;
 }
 
-/// The four core skills Tonight shows.
+/// The core skills. Tonight shows four of them, and the quest log shows all five.
 class CoreSkills {
   const CoreSkills({
     required this.words,
+    this.kanji = SheetCount.none,
     required this.grammar,
     required this.listening,
     required this.conversation,
   });
 
   final SheetCount words;
+
+  /// Kanji, counted like Words. The course has no kanji item kind, so it holds nothing until a
+  /// later course adds kanji items (the data model stays as it is, design update PIN-5).
+  final SheetCount kanji;
   final SheetCount grammar;
   final SkillLevel listening;
   final SkillLevel conversation;
@@ -183,6 +195,7 @@ CoreSkills coreSkillsOf({
       .length;
   return CoreSkills(
     words: count(onWordSheet),
+    kanji: SheetCount.none,
     grammar: count(onGrammarSheet),
     listening: levelOf(heard, kListeningLevels),
     conversation: levelOf(canDos, kConversationLevels),
@@ -212,8 +225,189 @@ String grammarLine(SheetCount c) => 'Grammar: ${c.mastered} Mastered. '
 String levelLine(String skill, SkillLevel l) =>
     '$skill ${l.level} / $kLevelTop: ${l.name}';
 
-/// The four core skill lines: Words, Grammar, Listening, Conversation. Quiet text, no bar and no
-/// percentage.
+/// The Next line of a sheet count: the studied [plural] still on the way to Mastered first, then
+/// the ones not yet studied. [singular] names one.
+String sheetNext(SheetCount c, String singular, String plural) {
+  String noun(int n) => n == 1 ? singular : plural;
+  if (c.total == 0) return 'Next: load a sheet with $plural';
+  final waiting = c.studied - c.mastered;
+  if (waiting > 0) {
+    return 'Next: $waiting studied ${noun(waiting)} on the way to Mastered';
+  }
+  final unstudied = c.total - c.studied;
+  if (unstudied > 0) {
+    return 'Next: study a lesson for $unstudied more ${noun(unstudied)}';
+  }
+  return 'Next: every $singular on your sheets is Mastered';
+}
+
+/// The Next line of a level skill: the [plural] units still to reach the next step of
+/// [ladder]. [singular] names one.
+String levelNext(
+    SkillLevel l, List<LevelStep> ladder, String singular, String plural) {
+  if (l.level >= ladder.length) return 'Next: you are at the top level';
+  final step = ladder[l.level];
+  final more = step.units - l.units;
+  return 'Next: $more more ${more == 1 ? singular : plural} for ${step.name}';
+}
+
+/// One row of the quest log's core skills panel: the [skill], its [value] in real units, the
+/// two bar fills from 0 to 1, and its [next] line.
+class CoreSkillRow {
+  const CoreSkillRow({
+    required this.skill,
+    required this.value,
+    required this.mastered,
+    required this.studied,
+    required this.next,
+  });
+
+  final CoreSkill skill;
+
+  /// "4 Mastered · 547 of 632 studied", or "6 of 10 · slow, clear talk".
+  final String value;
+
+  /// The solid fill: Mastered out of the sheets, or the level out of [kLevelTop].
+  final double mastered;
+
+  /// The light fill behind it: studied out of the sheets. A level skill has none, so it equals
+  /// [mastered].
+  final double studied;
+
+  /// "Next: …".
+  final String next;
+}
+
+/// The five rows of [s] in the board's order: Words, Kanji, Grammar, Listening, Conversation.
+/// Pure. It reads the counts and never changes how they are counted.
+List<CoreSkillRow> coreSkillRows(CoreSkills s) {
+  CoreSkillRow sheet(
+      CoreSkill skill, SheetCount c, String singular, String plural) {
+    if (c.total == 0) {
+      return CoreSkillRow(
+          skill: skill,
+          value: 'None on your sheets yet',
+          mastered: 0,
+          studied: 0,
+          next: sheetNext(c, singular, plural));
+    }
+    return CoreSkillRow(
+      skill: skill,
+      value: '${c.mastered} Mastered · ${c.studied} of ${c.total} studied',
+      mastered: (c.mastered / c.total).clamp(0.0, 1.0),
+      studied: (c.studied / c.total).clamp(0.0, 1.0),
+      next: sheetNext(c, singular, plural),
+    );
+  }
+
+  CoreSkillRow level(CoreSkill skill, SkillLevel l, List<LevelStep> ladder,
+      String singular, String plural) {
+    final fill = (l.level / kLevelTop).clamp(0.0, 1.0);
+    return CoreSkillRow(
+      skill: skill,
+      value: '${l.level} of $kLevelTop · ${l.name}',
+      mastered: fill,
+      studied: fill,
+      next: levelNext(l, ladder, singular, plural),
+    );
+  }
+
+  return [
+    sheet(CoreSkill.words, s.words, 'word', 'words'),
+    sheet(CoreSkill.kanji, s.kanji, 'kanji', 'kanji'),
+    sheet(CoreSkill.grammar, s.grammar, 'pattern', 'patterns'),
+    level(CoreSkill.listening, s.listening, kListeningLevels,
+        'Mastered item with a hear card', 'Mastered items with a hear card'),
+    level(CoreSkill.conversation, s.conversation, kConversationLevels, 'can-do',
+        'can-dos'),
+  ];
+}
+
+/// The quest log's core skills panel (design update plan 2026-12-06, Task 7, board
+/// MTQuestLog): per skill, its colour dot and name, its value in real units, one bar and a
+/// "Next: …" line. Words, Kanji and Grammar draw Mastered solid over studied light. Listening and
+/// Conversation draw their level out of [kLevelTop].
+class CoreSkillBars extends StatelessWidget {
+  const CoreSkillBars({super.key, required this.skills});
+
+  final CoreSkills skills;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return Column(
+      key: const ValueKey('core-skills'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [for (final r in coreSkillRows(skills)) _row(t, r)],
+    );
+  }
+
+  Widget _row(QuietRoomTokens t, CoreSkillRow r) {
+    final id = r.skill.name;
+    final name = skillName(r.skill);
+    final colour = skillColour(t, r.skill);
+    Widget fill(double f, Color c) => FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: f,
+          heightFactor: 1,
+          child: DecoratedBox(
+              decoration: BoxDecoration(
+                  color: c, borderRadius: BorderRadius.circular(3))),
+        );
+    return Padding(
+      key: ValueKey('core-$id'),
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SkillDot(skill: r.skill),
+              const SizedBox(width: 8),
+              Text(name,
+                  style: qrText(t,
+                      size: 14, weight: FontWeight.w600, color: t.inkStrong)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(r.value,
+                    key: ValueKey('core-value-$id'),
+                    textAlign: TextAlign.right,
+                    style: qrText(t, size: 13, color: t.inkMuted)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Semantics(
+            key: ValueKey('core-bar-$id'),
+            container: true,
+            label: '$name: ${r.value}',
+            child: ExcludeSemantics(
+              child: Container(
+                height: 6,
+                decoration: BoxDecoration(
+                    color: t.canvasSunken,
+                    borderRadius: BorderRadius.circular(3)),
+                child: Stack(
+                  children: [
+                    fill(r.studied, colour.withValues(alpha: 0.35)),
+                    fill(r.mastered, colour),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(r.next,
+              key: ValueKey('core-next-$id'),
+              style: qrText(t, size: 12, color: t.inkMuted)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The four core skill lines Tonight shows: Words, Grammar, Listening, Conversation. Quiet text,
+/// no bar and no percentage. The quest log draws [CoreSkillBars] instead.
 class CoreSkillsPanel extends StatelessWidget {
   const CoreSkillsPanel({super.key, required this.skills});
 
