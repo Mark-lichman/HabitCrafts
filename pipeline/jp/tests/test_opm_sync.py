@@ -14,6 +14,7 @@ committed .drawio, after proving the .drawio equals a fresh run of the generator
 from __future__ import annotations
 
 import html
+import json
 import re
 import shutil
 import subprocess
@@ -310,6 +311,15 @@ def test_opm_counting_speech_is_scored_by_azure():
     assert {r.value for r in xs.PronunciationResult} == {"correct", "close", "wrong",
                                                          "unverified"}
     assert "spoken_close" in xs.StudyAttempt.model_fields
+
+
+def test_opm_study_attempt_schema_cites_no_retired_two_hinted_reset():
+    # The mastery rule has no two-hinted reset (docs/opm-lesson-extraction.md). The field
+    # descriptions go into the model JSON schema, so the schema must not teach the old rule.
+    description = xs.StudyAttempt.model_fields["spoken_close"].description
+    assert description.startswith("A hinted spoken close")
+    assert "PIN-10" in description
+    assert "two-hinted" not in json.dumps(xs.StudyAttempt.model_json_schema())
 
 
 def test_opm_sd5_and_sd6_draw_nothing_planned(drawio_text):
