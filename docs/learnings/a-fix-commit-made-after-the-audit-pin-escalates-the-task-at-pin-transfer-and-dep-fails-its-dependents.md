@@ -3,7 +3,7 @@ name: a-fix-commit-made-after-the-audit-pin-escalates-the-task-at-pin-transfer-a
 description: "Hypothesis: a commit after the audited pin changes the tree, so pin transfer escalates and dependent tasks fail."
 metadata:
   type: project
-  keywords: [pin transfer, tree-mismatch, escalate, dep-failed, absorb, ace charge, audited pin, held land, approved tree, tip probe, false alarm, manual land]
+  keywords: [pin transfer, tree-mismatch, escalate, dep-failed, absorb, ace charge, audited pin, held land, approved tree, tip probe, false alarm, manual land, end state unverified, held escalation]
   provenance: agent-unverified
   slug: a-fix-commit-made-after-the-audit-pin-escalates-the-task-at-pin-transfer-and-dep-fails-its-dependents
   phase: 1
@@ -42,5 +42,20 @@ Resolution of phase 6 (operator ruling 2026-12-06, from the resolution input, no
 - The held phase skipped the phase-close sweep, so 22 stale-wording findings carried unfixed. They were filed as one issue (#318). Check that a held land files the carried findings, because nothing else will.
 - Before the relaunch, the local task branches were merge-slot rebase copies with equal patch-ids. They were repointed to the origin tips, and the old run's worktrees were removed to free the branches.
 - Provenance stays agent-unverified: the unaudited-commit claim for 244a5aa conflicts with the second audit at that pin noted above, and this pass did not resolve it.
+
+Recurrence in design-update phase 2, Task 7 (read from the audit log, not re-read from git). The phase landed `held:escalation` with Tasks 6, 8, 9, 15 and 18 merged and Task 7 not landed.
+- Audit pin `b7525c9` raised absorb findings. An ace commit `cdeb1ba` (trailer `aceCharge 7:1`) followed. The tip probe listed two changed files: `lib/components/pages/quiet_room_mastery/core_skills.dart` and `test/quest_log_test.dart`.
+- A second audit at `cdeb1ba` returned `approve` with `pinMismatch: false`. Pin transfer still said `tree-mismatch`, with the tree of `b7525c9` as the approved tree. This is the same false-alarm shape as Task 33 above.
+- Tasks 9, 15 and 18 of the same phase also had absorb findings and ace commits. They landed. The shape alone does not predict the hold.
+- Cost: `test/quest_log_test.dart` exists only on the Task 7 branch. End state 5 names that file, so every gate-audit seat attested End state 5 as `unverified`. Grep at the landed tip `934fa09` finds no such file. See [[end-state-check-naming-a-later-phase-test-stays-unverified]] for the cross-phase form of the same gap.
+- Before the operator relaunches, compare the branch tip with the last `headSha` in the audit log. If they match, land by hand.
+
+Resolution in design-update phase 2 (read from the audit log of the relaunch, landed tip `ae7431d`). This relaunch cleared the hold, so "a relaunch holds again" is not a law.
+- The relaunch adopted the integration branch. Tasks 6, 8, 9, 15 and 18 returned `recovered:pre-merged` with no findings. Task 7 ran its audits again.
+- Pin transfer for Task 7 returned `git-verified` and `transferred`. The branch rebased onto the moved base `934fa09` as three commits, and the tip became `f430770`. The patch id (`c6f5a717`) was the same before and after the rebase.
+- The rebased tip is a new sha, so the engine ran a fresh audit round at `f430770`. It rated the unstudied-arm finding Minor `absorb`, and a late-fix task (`p2-latefix-2`) took it before the merge.
+- The worker report still named `cdeb1ba` as its tip. A plan-faithfulness seat noted that git showed the rebased `f430770`, and the diff of the three task files between the two was empty. Git rules over the worker report.
+- End state 5 then attested `met` at the merge tip, because `test/quest_log_test.dart` was on the branch. The earlier `unverified` was an effect of the hold, not of the test.
+- Likely cause of the different outcome: the first run's tree mismatch came from the ace commit with a stale base, and the relaunch rebased onto the new base and re-audited the rebased tip. This is a hypothesis from the audit log and not an evidence-trail diagnosis.
 
 Related: [[ace-commits-after-the-audited-pin-stay-out-of-a-manual-land]], [[recovery-relaunch-can-hold-on-pin-transfer-finish-by-hand]].

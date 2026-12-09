@@ -2,7 +2,6 @@
 name: a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff
 description: After New moved to studied lessons only, the old intake wording stayed in several places
 metadata:
-  promoted: dev/2026-11-30-learning-mastery@phase-5
   type: project
   keywords: [daily intake, starts from the first lesson, kNotQueuedLine, stale copy, comment lag, SeedLessons.isEmpty, seed confirm copy, japanese-lessons.md, straggler, phase-close sweep, old rule wording, side-event kind list, studied lesson comment, emulator list comment, verify command in docs, standards.md, loadString grep, two-hinted reset, typed mirror, extraction_schemas.py, MasteryState, kOneTemplateLine, phaseClose]
   provenance: code-verified
@@ -50,6 +49,11 @@ Phase 6 recurrence (landed tip `4d9f9f9`): Task 22 removed the old Learning and 
 - Still live: the typed mirror `pipeline/extraction_schemas.py`. `MasteryStatus` lists `SHAKY` and has no `WAITING`. `MasteryState.clears` says "Counting clears in the current run, 0 to 4". No plan task owns the file and no test reads it. Task 33 (the OPM redraw) did not land, and its audit listed the mirror as outside its three-file list. Task 6 had already updated the `DayPlan` mirror with a guard test, so a guard test for `MasteryState` is the matching fix.
 - A sibling case sits inside the redraw itself: after Task 33 changed the Show English rule to "help in pick and hear, free in write and say" (see [[show-english-is-help-in-pick-and-hear-but-free-in-write-and-say]]), the audit found the SD5 box still reading "Show English: free". It also found "counting clear" in SD5 next to "credit" in SD6. A model with two diagrams of one rule needs both redrawn.
 - Rule: when a task removes a constant, grep the removed rule's concept words ("reset", "second kind", "clears") as well as the constant names. Add each typed mirror of a redrawn model to the Files list.
+
+Design-update phase 2 recurrence (landed tip `ae7431d`, read at its second parent `8d3ec59`): Task 15 added the word tap as a third source of hinted and edited the hinted row of the grades table in the `attempt.dart` header. The edit re-wrapped the row and left the retired clause in the same cell.
+- Still live: the "neutral for the two-hinted reset" clause at `attempt.dart` lines 15 and 367, `drill_recorder.dart` line 84, `probe_widgets.dart` lines 41 and 267, and `session_widget.dart` line 82. This is the Phase 6 list above, with the line numbers moved. `docs/opm-lesson-extraction.md` line 311 says the old reset is gone with the old rule.
+- A late-fix audit routed the `attempt.dart` pair as `absorb` (`phaseClose: false`) and named the other four sites for the phase-close sweep. The phase 2 polish task fixed other comments and left these. Its sweep greps were about Today's retired elements, not about "two-hinted".
+- Lesson: a polish task sweeps the phrases of its own phase. Old-rule phrases from an earlier phase need their own grep arm, or an owner. Verify still present before acting: Grep `two-hinted` under `lib`.
 
 Why the plan missed it: the doc rewrite task greps only old-rule terms, and its terms did not match these phrases. Each task slice listed files, not phrases.
 Rule: when a task changes a rule, grep the old claim by its distinctive phrases across `lib`, `test` and `docs`, then list every hit in the slice or the phase-close sweep.
