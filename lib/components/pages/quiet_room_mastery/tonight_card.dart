@@ -283,7 +283,8 @@ String movedLine(LessonMoved m) {
   return '${m.onGoal ? 'On your goal' : 'Today'}: ${parts.join(' · ')}';
 }
 
-/// The done card's line for a small goal that became ready today.
+/// The done card's line for a small goal that became ready today. Today's MAIN QUEST card shows
+/// the same line for its first ready skill.
 String readyLine(String canDo) => 'Ready: $canDo';
 
 /// Builds an extra practice for [launch]'s day (plan_builder.dart, `extra: true`) and opens it
