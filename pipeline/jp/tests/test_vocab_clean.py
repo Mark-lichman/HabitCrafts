@@ -91,12 +91,29 @@ def _words() -> list[dict]:
     return [w for l in doc["lessons"] for w in l["items"]]
 
 
+def _by_id(all_words: list[dict]) -> dict[str, dict]:
+    # A class word (Task 16, D11) has an id and no picture, so the picture is read only
+    # for a word with no id. A published word file holds class words (publish.py).
+    return {w["id"] if "id" in w else w["image"]: w for w in all_words}
+
+
+def _check_ids(all_words: list[dict]) -> None:
+    assert len(_by_id(all_words)) == len(all_words), "two words share an id"
+    for w in all_words:
+        if w.get("id", "").startswith("class_"):
+            # A class word has no picture: its id names its lesson.
+            assert "image" not in w and re.fullmatch(r"class_L\d+_\d+", w["id"]), w["id"]
+            continue
+        assert w.get("id") == Path(w["image"]).stem, w["image"]
+        assert re.fullmatch(r"L\d\d_\d\d", w["id"]), w["id"]
+
+
 @pytest.fixture(scope="module")
 def words() -> dict[str, dict]:
     # The snapshot ids below are Mark's words, so every test that reads them needs his file.
     if not REAL_INPUTS:
         pytest.skip(SKIP_REASON)
-    return {w.get("id", w["image"]): w for w in _words()}
+    return _by_id(_words())
 
 
 def _first(gloss: str) -> str:
@@ -182,9 +199,36 @@ def test_romaji_spells_long_vowels_and_double_consonants():
 def test_every_word_has_its_image_stem_as_id(words):
     all_words = _words()
     assert len(words) == len(all_words), "two words share an id"
-    for w in all_words:
-        assert w.get("id") == Path(w["image"]).stem, w["image"]
-        assert re.fullmatch(r"L\d\d_\d\d", w["id"]), w["id"]
+    _check_ids(all_words)
+
+
+SHEET_WORD = {"id": "L02_00", "kana": "ほん", "gloss": "book", "image": "a/L02_00.webp"}
+CLASS_WORD = {"id": "class_L2_1", "kana": "やじるし", "gloss": "arrow", "kanji": ["矢印"]}
+
+
+def test_a_word_file_with_a_class_word_is_keyed_by_id():
+    # The `words` fixture runs only on Mark's folder, so this runs its key on made-up words.
+    keyed = _by_id([SHEET_WORD, CLASS_WORD])
+    assert keyed == {"L02_00": SHEET_WORD, "class_L2_1": CLASS_WORD}
+    _check_ids([SHEET_WORD, CLASS_WORD])
+
+
+def test_a_word_with_no_id_is_keyed_by_its_picture():
+    no_id = {"kana": "ほん", "gloss": "book", "image": "a/L02_00.webp"}
+    assert _by_id([no_id, CLASS_WORD]) == {"a/L02_00.webp": no_id, "class_L2_1": CLASS_WORD}
+
+
+@pytest.mark.parametrize("bad, message", [
+    ({**CLASS_WORD, "image": "a/class_L2_1.webp"}, "class_L2_1"),   # a class word with a picture
+    ({**CLASS_WORD, "id": "class_2_1"}, "class_2_1"),               # a class id with no lesson
+    ({**SHEET_WORD, "id": "L02_01"}, "a/L02_00.webp"),              # an id that is not the stem
+    ({**SHEET_WORD, "id": "pic", "image": "a/pic.webp"}, "pic"),    # a stem that names no lesson
+    (dict(SHEET_WORD), "two words share an id"),                    # the same id again
+], ids=["class-word-with-picture", "class-id-without-lesson", "id-not-the-stem",
+        "stem-without-lesson", "shared-id"])
+def test_the_id_check_refuses_a_bad_word(bad, message):
+    with pytest.raises(AssertionError, match=re.escape(message)):
+        _check_ids([SHEET_WORD, bad])
 
 
 def test_identical_duplicate_cards_stay_separate(words):
@@ -226,6 +270,14 @@ def test_two_bracketed_parts_join_into_one_context():
     item = clean_item({"kana": "あいます[ともだち]（に）", "gloss": "meet",
                        "image": "x/L13_03.webp"})
     assert item["kana"] == "あいます" and item["context"] == "ともだち・に"
+
+
+def test_a_word_with_no_image_keeps_its_id():
+    # A class word (Task 16, D11) has no picture, so its id stays as written.
+    item = {"id": "class_L35_1", "kana": "しま", "gloss": "island", "kanji": ["島"]}
+    assert clean_item(item) == item
+    with pytest.raises(SystemExit, match="has no image and no id"):
+        clean_item({"kana": "しま", "gloss": "island"})
 
 
 def test_a_repeated_id_fails_the_pass():

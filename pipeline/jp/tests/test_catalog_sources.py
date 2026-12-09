@@ -2,7 +2,8 @@
 
 The catalog (pipeline/jp/catalog.py) emits one `source_file` entry per data file: the
 five extraction bundles, each draft, uses.json, the kanji list, corrections.json,
-particle_clozes.json, particle_sentences.json and jp_lessons.json.
+particle_clozes.json, particle_sentences.json, class_notes.json when it exists, and
+jp_lessons.json.
 Each entry carries its role, its origin and counts computed from the file. These tests
 recompute the counts here, straight from the files, so a hand-typed count in the
 catalog fails.
@@ -83,6 +84,11 @@ def expected_counts() -> dict[str, dict[str, int]]:
     ps = _read(INPUT_DIR / "particle_sentences.json")["sentences"]
     out[f"{INPUT_LABEL}/particle_sentences.json"] = {
         "particles": len(ps), "sentences": sum(len(v) for v in ps.values())}
+    # Optional (design update plan 2026-12-06, Task 16): an entry only when the file exists.
+    if (INPUT_DIR / "class_notes.json").exists():
+        cn = _read(INPUT_DIR / "class_notes.json")
+        out[f"{INPUT_LABEL}/class_notes.json"] = {"points": len(cn["points"]),
+                                                  "words": len(cn["words"])}
     v = _read(COURSE_DIR / "jp_lessons.json")
     out[f"{COURSE_LABEL}/jp_lessons.json"] = {
         "lessons": len(v["lessons"]), "words": sum(len(l["items"]) for l in v["lessons"]),
@@ -204,8 +210,10 @@ def test_every_word_has_one_catalog_word_entry():
     assert len(cat["words"]) == len(all_words)
     assert len({w["id"] for w in cat["words"]}) == len(all_words), "two word entries share an id"
     for entry, (lesson, w) in zip(cat["words"], all_words):
+        # A class word's row also names class_notes.json (Task 16).
+        from_ = {"from": ["class_notes.json"]} if w["id"].startswith("class_") else {}
         assert entry == {"id": w["id"], "reading": w["kana"], "gloss": w["gloss"],
-                         "lesson": lesson, "verbGroup": w.get("verbGroup")}
+                         "lesson": lesson, "verbGroup": w.get("verbGroup"), **from_}
     rows = [e for e in cat["entries"] if e["type"] == "vocabulary"]
     assert len(rows) == len(vocab["lessons"]), "the per-lesson rows stay"
 

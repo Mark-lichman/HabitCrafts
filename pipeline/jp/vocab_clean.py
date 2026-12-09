@@ -15,7 +15,13 @@ are fixed here, in one pass that is a no-op on its own output (idempotent):
   The match is strict, so an English first meaning (`watch, clock`) always stays.
 - `ふくしゅうします` is a group 3 verb (する verb), so its group is not uncertain.
 - Every item gets an `id`, its image stem (`L30_02`). Identical-duplicate cards keep
-  their own ids and pictures (PIN-16): nothing is merged.
+  their own ids and pictures (PIN-16): nothing is merged. An item with no image, such as
+  a class word, keeps the `id` it has.
+
+Class words (design update plan 2026-12-06, Task 16, D11) come from `class_notes.json` in
+the course input folder, not from a sheet. `add_class_words` puts them into the word file:
+each joins its lesson's word list as `class_L<n>_<k>`, the k-th class word of lesson n,
+with no image. A lesson with no word list gets one. publish.py runs it on every publish.
 """
 
 from __future__ import annotations
@@ -177,7 +183,12 @@ def clean_item(item: dict) -> dict:
             out["gloss"] = rest.strip()
     if out["kana"] in GROUP_SETTLED and "groupUncertain" in out:
         out["groupUncertain"] = False  # the key stays, as on every other lesson 30 verb
-    stem = Path(out["image"]).stem
+    if out.get("image"):
+        stem = Path(out["image"]).stem
+    elif out.get("id"):
+        stem = out["id"]  # a word with no picture, such as a class word, keeps its id
+    else:
+        raise SystemExit(f"vocab_clean: {out['kana']!r} has no image and no id")
     lead = {"id": stem, "kana": out["kana"],
             **({"context": out["context"]} if "context" in out else {})}
     return {**lead, **{k: v for k, v in out.items() if k not in lead}}
@@ -190,6 +201,60 @@ def clean(doc: dict) -> dict:
     if dups:
         raise SystemExit(f"vocab_clean: two items share an image stem {dups}")
     return {**doc, "lessons": lessons}
+
+
+# ───────────── class words (Task 16, D11) ─────────────
+
+CLASS_PREFIX = "class_"
+# The `source` of a lesson the word file holds only because of class words.
+CLASS_LESSON_SOURCE = "class_notes.json"
+
+
+def class_word_id(lesson: int, k: int) -> str:
+    """The id of the k-th class word (from 1) of a lesson."""
+    return f"{CLASS_PREFIX}L{lesson}_{k}"
+
+
+def is_class_word(item: dict) -> bool:
+    return str(item.get("id", "")).startswith(CLASS_PREFIX)
+
+
+def add_class_words(doc: dict, words: list[dict]) -> dict:
+    """The word file [doc] with the class words [words] in it, as a new dict.
+
+    Every class word [doc] holds is dropped first, and so is a lesson left with no word
+    that only the class words made. So a second run with the same words changes nothing,
+    and a word taken out of class_notes.json leaves the file. Each word then joins its
+    lesson's list after the sheet's words, in the order of [words], with the id
+    `class_L<n>_<k>`, its kanji spelling as the one-item `kanji` list, its context when it
+    has one, and no image. The id counts the word's place among its lesson's class words,
+    so removing or moving a word gives its study record to the next word. A lesson with no list gets one, placed by its number, so the
+    file's own lesson order stays. `itemCount` and `lessonCount` follow, where the file
+    carries them."""
+    lessons = []
+    for l in doc["lessons"]:
+        items = [i for i in l["items"] if not is_class_word(i)]
+        if items or l.get("source") != CLASS_LESSON_SOURCE:
+            lessons.append({**l, "items": items})
+    seen: dict[int, int] = {}
+    for w in words:
+        n = w["lesson"]
+        seen[n] = seen.get(n, 0) + 1
+        item = {"id": class_word_id(n, seen[n]), "kana": w["kana"],
+                **({"context": w["context"]} if w.get("context") else {}),
+                "gloss": w["gloss"], "kanji": [w["kanji"]]}
+        lesson = next((l for l in lessons if l["lesson"] == n), None)
+        if lesson is None:
+            lesson = {"lesson": n, "source": CLASS_LESSON_SOURCE, "items": []}
+            at = next((i for i, l in enumerate(lessons) if l["lesson"] > n), len(lessons))
+            lessons.insert(at, lesson)
+        lesson["items"].append(item)
+    out = {**doc, "lessons": lessons}
+    if "itemCount" in out:
+        out["itemCount"] = sum(len(l["items"]) for l in lessons)
+    if "lessonCount" in out:
+        out["lessonCount"] = len(lessons)
+    return out
 
 
 def main(path: Path = ASSET) -> None:
