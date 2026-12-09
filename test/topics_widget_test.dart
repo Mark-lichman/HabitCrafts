@@ -2,14 +2,14 @@
 //
 // Both screens read a `TopicIndex` over the test course catalog and a memory store, with an
 // injected clock. The cases: the Topics tab has one search box and the browse sets; a search
-// result row shows the item's state pill and its next review; a browse set lists its topics
-// with counts by state and a pill; a topic page shows its counts, its items with state and
-// next due, Related topics, and one loud Practice this topic; Practice this topic asks the due
-// items first and writes early answers per PIN-14 (a clear changes nothing, a wrong counts); a
-// row opens the item page; a query past kSearchMax ends with a line that says the list is cut;
-// the app router resolves the Topics, topic page and item page routes by name with their query
-// keys; and under a router a topic row pushes the topic route with its id. A fake probe
-// builder stands in for the probe widgets, as in item_detail_test.dart.
+// result row shows the item's state pill and no date (operator, 2026-12-07); a browse set lists
+// its topics with counts by state and a pill; a topic page shows its counts, its items with
+// state and no date, Related topics, and one loud Practice this topic; Practice this topic asks
+// the due items first and writes early answers per PIN-14 (a clear changes nothing, a wrong
+// counts); a row opens the item page; a query past kSearchMax ends with a line that says the
+// list is cut; the app router resolves the Topics, topic page and item page routes by name with
+// their query keys; and under a router a topic row pushes the topic route with its id. A fake
+// probe builder stands in for the probe widgets, as in item_detail_test.dart.
 //
 // Plan 2026-11-06, Task 1: a particle that no Mari lesson teaches opens its topic page with
 // the particle block on top and never its example or cloze sentence (PIN-5, End state 2), and
@@ -201,8 +201,9 @@ void main() {
       }
     });
 
-    test('every other state names its next review, or says it is not queued',
-        () {
+    test(
+        'every other state names no date when queued, and says when it is not '
+        '(operator, 2026-12-07)', () {
       final others = [
         of(MasteryStatus.neu),
         of(MasteryStatus.learning),
@@ -210,8 +211,8 @@ void main() {
         of(MasteryStatus.shaky, checks: 3),
       ];
       for (final s in others) {
-        expect(nextReviewLine(today + 1, today, s), 'Next review: tomorrow',
-            reason: '$s');
+        expect(nextReviewLine(today + 1, today, s), isNull, reason: '$s');
+        expect(nextReviewLine(today, today, s), isNull, reason: '$s');
         expect(nextReviewLine(null, today, s), 'Not in the queue yet',
             reason: '$s');
       }
@@ -241,7 +242,7 @@ void main() {
     });
 
     testWidgets(
-        'a search result row shows the item state pill and its next review',
+        'a search result row shows the item state pill and no next review date',
         (tester) async {
       final store = JpStoreMemory();
       final book = catalog.byId('L02_03')!;
@@ -261,9 +262,12 @@ void main() {
       final due = (await store.srs(book.id))!.dueDay;
       expect(
           find.descendant(
-              of: row,
-              matching: find.text('Next review: ${dueLabel(due, today)}')),
-          findsOneWidget);
+              of: row, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: row, matching: find.textContaining(dueLabel(due, today))),
+          findsNothing);
       // The browse sets give way to the results while a query is typed.
       expect(find.byKey(const ValueKey('topic-use.condition')), findsNothing);
 
@@ -433,7 +437,7 @@ void main() {
 
   group('the topic page', () {
     testWidgets(
-        'shows its counts, its items with state and next due, and Related topics',
+        'shows its counts, its items with state and no date, and Related topics',
         (tester) async {
       final store = JpStoreMemory();
       final g1 = catalog.byId(teIds[0])!;
@@ -458,15 +462,26 @@ void main() {
       expect(find.descendant(of: row1, matching: find.textContaining('✓')),
           findsOneWidget,
           reason: 'the answer earned a tick');
+      // A queued row names no date (operator, 2026-12-07); an unqueued one says so.
       final due1 = (await store.srs(teIds[0]))!.dueDay;
       expect(
           find.descendant(
-              of: row1,
-              matching: find.text('Next review: ${dueLabel(due1, today)}')),
-          findsOneWidget);
+              of: row1, matching: find.textContaining(dueLabel(due1, today))),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: row1, matching: find.textContaining('Next review')),
+          findsNothing);
       final row2 = find.byKey(ValueKey('item-${teIds[1]}'));
       expect(
-          find.descendant(of: row2, matching: find.text('Next review: today')),
+          find.descendant(
+              of: row2, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(find.descendant(of: row2, matching: find.text(kNotQueuedShort)),
+          findsNothing,
+          reason: 'a seeded item is queued');
+      final row3 = find.byKey(ValueKey('item-${teIds[2]}'));
+      expect(find.descendant(of: row3, matching: find.text(kNotQueuedShort)),
           findsOneWidget);
 
       expect(shows(kRelatedTopics), isTrue);
@@ -478,9 +493,9 @@ void main() {
     });
 
     testWidgets(
-        'a Waiting row shows no next review, and a Learning row still does (End state 11)',
-        (tester) async {
-      // Both items hold a due day. The Waiting one's day is its next surprise check.
+        'a Waiting row and a Learning row both show no next review (End state 11; '
+        'operator, 2026-12-07)', (tester) async {
+      // Both items hold a due day. Neither row names it: a learning item shows no dates.
       final store = JpStoreMemory();
       final learning = catalog.byId(teIds[0])!;
       final waiting = catalog.byId(teIds[1])!;
@@ -498,12 +513,15 @@ void main() {
       await pumpTopic(tester, store, 'form.te');
 
       final learningRow = find.byKey(ValueKey('item-${learning.id}'));
-      final due = (await store.srs(learning.id))!.dueDay;
+      expect(learningRow, findsOneWidget);
       expect(
           find.descendant(
-              of: learningRow,
-              matching: find.text('Next review: ${dueLabel(due, today)}')),
-          findsOneWidget);
+              of: learningRow, matching: find.textContaining('Next review')),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: learningRow, matching: find.text(kNotQueuedShort)),
+          findsNothing);
       final waitingRow = find.byKey(ValueKey('item-${waiting.id}'));
       expect(waitingRow, findsOneWidget);
       expect(
@@ -617,6 +635,12 @@ void main() {
       expect(srs1!.dueDay, greaterThan(today));
       await store.appendSeed(teIds[1], today, atUtc: at(today - 1).toUtc());
       await pumpTopic(tester, store, 'form.te');
+      // The third item has no schedule yet, so its row says it is not queued.
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey('item-${teIds[2]}')),
+              matching: find.text(kNotQueuedShort)),
+          findsOneWidget);
 
       await tapText(tester, kPracticeThisTopic);
       expect(shows('Practice · 1 of 3'), isTrue);
@@ -629,9 +653,10 @@ void main() {
 
       expect(shows('probe ${teIds[0]}'), isTrue);
       await tapText(tester, 'answer clear');
-      // Early practice keeps the cheer and says the day it counts (#319).
+      // Early practice keeps the cheer and says it counts later, with no day (#319, #324).
       expect(shows(kRightTitle), isTrue);
       expect(find.textContaining('Right again. It counts'), findsOneWidget);
+      expect(find.textContaining('counts on'), findsNothing);
       expect(find.textContaining(kTowardLearning), findsNothing);
       final early = (await store.attempts(itemId: g1.id)).last;
       expect(early.source, Source.early);
@@ -651,13 +676,17 @@ void main() {
       await tapText(tester, 'Next');
       await tapText(tester, 'Done');
 
-      // Back on the topic page, which reads the record again.
+      // Back on the topic page, which reads the record again: the wrong queued the third
+      // item, so its row no longer says it is not queued, and it names no date.
       expect(shows(kPracticeThisTopic), isTrue);
       final row3 = find.byKey(ValueKey('item-${teIds[2]}'));
+      expect(row3, findsOneWidget);
+      expect(find.descendant(of: row3, matching: find.text(kNotQueuedShort)),
+          findsNothing);
       expect(
           find.descendant(
-              of: row3, matching: find.text('Next review: tomorrow')),
-          findsOneWidget);
+              of: row3, matching: find.textContaining('Next review')),
+          findsNothing);
     });
 
     testWidgets('a topic with no items has no practice to run', (tester) async {
