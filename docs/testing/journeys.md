@@ -71,8 +71,7 @@ session redirects to `/initialPage` and returns to the intended destination afte
 **Actor:** signed-in user · **Status:** UNVERIFIED
 
 **Steps:** `/exploreHabitsPage` → pick a suggestion → `/createHabitPage` → set behaviour, why,
-celebration, icon, category → optionally set a reminder → save. The plus button on the bottom nav
-of `/libraryPage` and `/progressPage` opens `/createHabitPage` directly.
+celebration, icon, category → optionally set a reminder → save.
 
 **Assertions:**
 1. Saving creates one `habits` document with `user` set to the caller's `users/{uid}` **reference**,
