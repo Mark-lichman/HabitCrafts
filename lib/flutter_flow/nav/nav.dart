@@ -159,9 +159,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: HomePageWidget.routeName,
           path: HomePageWidget.routePath,
-          // Signed out (or a guest), the habits query is refused by the rules and
-          // queryCollection swallows the error, so Today would spin forever. A visitor
-          // who opens /homePage directly gets the login instead, as at `/`.
+          // Signed out (or a guest), Today has no account to read, so a visitor who
+          // opens /homePage directly gets the login instead, as at `/`.
           builder: (context, params) => _startScreen(appStateNotifier),
         ),
         FFRoute(
