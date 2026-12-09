@@ -1,20 +1,28 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The skill detail (plan 2026-11-30, Task 15; spec docs/learning-and-mastery-pathways.md,
-// "Completion self-assessment" rules): one goal skill (small goal), opened from its branch on
-// the goal tree (goal_tree_widget.dart). It shows the can-do, how many of its items are past
-// Learning, and each item as Mastered, waiting for a surprise check, or learning
-// ([skillItemStateOf]). An item with no state yet, or a New one, reads as learning, as on the
-// tree. No check date is shown. Tapping an item the catalog knows opens its item page.
-// When every item has left Learning and the gate is open, "I did it" opens the completion
-// self-assessment (self_assessment_widget.dart, Task 17). While an item is still in Learning,
-// the screen says "I did it" opens later.
+// The skill detail (plan 2026-11-30, Task 15; design update plan 2026-12-06, Task 8, the
+// FFSkillDetail board; spec docs/learning-and-mastery-pathways.md, "Completion
+// self-assessment" rules): one goal skill (small goal), opened from its branch on the goal tree
+// (goal_tree_widget.dart) or from "Part of" on an item page.
+//
+// From the top: a back link to the goal's tree, the can-do, the key phrase, the milestone, how
+// many items are past Learning and "N already yours" (items Mastered before the skill began,
+// [alreadyYours]). Then the items in three sections with counts: Mastered, Waiting for a check
+// and Learning ([skillItemPlaceOf], the item page's own split). The grammar points sit in their
+// own Patterns section. Each row names its state, and a Learning row shows its W/S/H/P tick
+// dots. No row shows a date or a countdown. Tapping an item the catalog knows opens its item
+// page. When every item has left Learning and the gate is open, "I did it" opens the
+// completion self-assessment (self_assessment_widget.dart, Task 17). While an item is still in
+// Learning, the screen says "I did it" opens later.
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
 import '/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart'
     show itemHeading;
+import '/components/pages/quiet_room_mastery/attempt.dart'
+    show AttemptFormat, ItemKind;
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/item_detail_widget.dart'
     show openItemDetail;
@@ -26,24 +34,59 @@ import '/components/pages/quiet_room_mastery/probe_widgets.dart'
     show kLearningLabel, kMasteredLabel, kWaitingLabel;
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/progress_marks.dart' show FormatTickRow;
 import '/quiet_room/report_caught.dart';
 import 'goal_model.dart';
+import 'goal_setup_widget.dart' show dayLabel;
 import 'goal_source.dart';
+import 'goal_tree_widget.dart' show GoalTreeWidget;
 import 'self_assessment_widget.dart' show SelfAssessmentWidget, kNotReadyLine;
 
 /// Shown when the skill the link names is not on the account.
 const String kNoSkillLine = 'This skill is not on your goals.';
 
+/// The section headings, from the FFSkillDetail board. Each shows with its count.
+const String kSectionMastered = 'Mastered';
+const String kSectionWaiting = 'Waiting for a check';
+const String kSectionLearning = 'Learning';
+
+/// The heading of the grammar points' section.
+const String kPatternsHeading = 'Patterns';
+
+/// The back link's words when the skill's goal is not on the account.
+const String kBackToGoalLine = 'Back to the goal';
+
 /// Where one item of a skill stands.
 enum SkillItemState { mastered, waiting, learning }
 
-/// The state of an item in [state]. A cached old-rule Shaky item reads as Mastered. No state
-/// yet, or New, reads as learning.
+/// The state of an item in [state], for the skill's gate and its "past Learning" count. A
+/// cached old-rule Shaky item reads as Mastered. No state yet, or New, reads as learning.
 SkillItemState skillItemStateOf(MasteryState? state) => switch (state?.status) {
       MasteryStatus.mastered || MasteryStatus.shaky => SkillItemState.mastered,
       MasteryStatus.waiting => SkillItemState.waiting,
       _ => SkillItemState.learning,
     };
+
+/// The section an item in [state] shows in, split as the item page splits its chip: an item
+/// that waits for a surprise check ([MasteryState.waitsForCheck], a Mastered item after a miss
+/// included) sits under Waiting for a check. It never moves an item in or out of Learning, so
+/// the gate reads [skillItemStateOf] and agrees.
+SkillItemState skillItemPlaceOf(MasteryState? state) =>
+    state != null && state.waitsForCheck
+        ? SkillItemState.waiting
+        : skillItemStateOf(state);
+
+/// How many of [skill]'s items were Mastered before the skill began: the ones already yours.
+int alreadyYours(SmallGoal skill, Map<String, MasteryState> mastery) =>
+    skill.itemIds
+        .where((id) => switch (mastery[id]?.masteredOn) {
+              final int day => day < skill.startDay,
+              null => false,
+            })
+        .length;
+
+/// "N already yours".
+String alreadyYoursLine(int n) => '$n already yours';
 
 /// The words for [s]: the item page's own state words.
 String skillItemLabel(SkillItemState s) => switch (s) {
@@ -79,6 +122,9 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   JpStore? _store;
   ItemCatalog? _catalog;
   SmallGoal? _skill;
+
+  /// The big goal the skill serves, for the back link's words. Null if it is not on the account.
+  BigGoal? _goal;
   GoalSource? _source;
 
   /// Every small goal on the account, for the skill's gate.
@@ -121,10 +167,14 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
       final mastery = await store.allMastery();
       final skill =
           goals.smallGoals.where((s) => s.id == widget.skillId).firstOrNull;
+      final goal = skill == null
+          ? null
+          : goals.bigGoals.where((g) => g.id == skill.bigGoalId).firstOrNull;
       if (mounted && load == _loads) {
         setState(() {
           _catalog ??= widget.catalog;
           _skill = skill;
+          _goal = goal;
           _source = source;
           _all = goals.smallGoals;
           _mastery = mastery;
@@ -185,21 +235,52 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         ),
       );
     }
-    final states = [
-      for (final id in skill.itemIds) skillItemStateOf(_mastery[id])
-    ];
-    final past = states.where((s) => s != SkillItemState.learning).length;
+    final past = skill.itemIds
+        .where(
+            (id) => skillItemStateOf(_mastery[id]) != SkillItemState.learning)
+        .length;
     final status = skillStatus(skill, _all,
         leftLearning: (id) =>
             skillItemStateOf(_mastery[id]) != SkillItemState.learning);
+    // The grammar points go under Patterns. Every other item, one the catalog lacks included,
+    // goes to the section of its place.
+    final patterns = <String>[];
+    final placed = {for (final s in SkillItemState.values) s: <String>[]};
+    for (final id in skill.itemIds) {
+      if (_catalog?.byId(id)?.kind == ItemKind.grammar) {
+        patterns.add(id);
+      } else {
+        placed[skillItemPlaceOf(_mastery[id])]!.add(id);
+      }
+    }
+    final mine = alreadyYours(skill, _mastery);
     return QrStudyScaffold(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
+          _backLink(t, skill),
+          const SizedBox(height: 8),
           Text(skill.canDo, style: qrTitle(t, size: 24)),
+          if (skill.keyPhrase.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('「${skill.keyPhrase.trim()}」',
+                key: const ValueKey('skill-key-phrase'),
+                style: qrText(t,
+                    size: 17, weight: FontWeight.w600, color: t.inkStrong)),
+          ],
+          if (skill.milestoneDay > 0) ...[
+            const SizedBox(height: 6),
+            Text('Milestone: ${dayLabel(skill.milestoneDay)}',
+                key: const ValueKey('skill-milestone'),
+                style: qrText(t, size: 14, color: t.ink)),
+          ],
           const SizedBox(height: 6),
           Text('$past of ${skill.itemIds.length} past Learning',
               style: qrText(t, size: 14, color: t.inkMuted)),
+          if (mine > 0)
+            Text(alreadyYoursLine(mine),
+                key: const ValueKey('skill-already-yours'),
+                style: qrText(t, size: 14, color: t.sage700)),
           // "I did it" opens only when nothing in the skill is in Learning (Task 17).
           if (status == SkillStatus.ready) ...[
             const SizedBox(height: 12),
@@ -217,36 +298,126 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
                 key: const ValueKey('skill-not-ready'),
                 style: qrText(t, size: 13, color: t.inkMuted)),
           ],
-          const SizedBox(height: 12),
-          for (var i = 0; i < skill.itemIds.length; i++)
-            _row(t, skill.itemIds[i], states[i]),
+          const SizedBox(height: 16),
+          _section(t, 'mastered', kSectionMastered,
+              placed[SkillItemState.mastered]!),
+          _section(
+              t, 'waiting', kSectionWaiting, placed[SkillItemState.waiting]!),
+          _section(t, 'learning', kSectionLearning,
+              placed[SkillItemState.learning]!),
+          if (patterns.isNotEmpty)
+            _section(t, 'patterns', kPatternsHeading, patterns),
         ],
       ),
     );
   }
 
+  /// The back link to the goal's tree. Under go_router it pops every pushed screen and goes to
+  /// the tree's route, so it works when the skill detail is the only route (a reload or a
+  /// direct link). With no router it opens the tree in place of this screen.
+  Widget _backLink(QuietRoomTokens t, SmallGoal skill) {
+    final goal = _goal;
+    final words = goal == null || goal.endState.trim().isEmpty
+        ? kBackToGoalLine
+        : goal.endState.trim();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: InkWell(
+        key: const ValueKey('skill-back-to-goal'),
+        onTap: () => _backToGoal(skill),
+        child: ConstrainedBox(
+          constraints:
+              const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.chevron_left, size: 20, color: t.brand600),
+              const SizedBox(width: 2),
+              Flexible(
+                child: Text(words,
+                    style: qrText(t,
+                        size: 14, weight: FontWeight.w600, color: t.brand600)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _backToGoal(SmallGoal skill) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      Navigator.of(context).popUntil((route) => route.settings is Page);
+      router.goNamed(GoalTreeWidget.routeName,
+          queryParameters: {'goal': skill.bigGoalId});
+      return;
+    }
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => GoalTreeWidget(
+        goalId: skill.bigGoalId,
+        goals: _source,
+        store: _store,
+        catalog: _catalog,
+      ),
+    ));
+  }
+
+  /// One grouped section: its heading with its count, then a row per item.
+  Widget _section(
+      QuietRoomTokens t, String key, String heading, List<String> ids) {
+    return Padding(
+      key: ValueKey('skill-section-$key'),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$heading · ${ids.length}',
+              style: qrText(t,
+                  size: 13, weight: FontWeight.w600, color: t.inkMuted)),
+          const SizedBox(height: 2),
+          for (final id in ids) _row(t, id, skillItemPlaceOf(_mastery[id])),
+        ],
+      ),
+    );
+  }
+
+  /// One item: its heading and its state. A Learning row adds the item's W/S/H/P tick dots,
+  /// when the catalog knows its formats. No row shows a date.
   Widget _row(QuietRoomTokens t, String id, SkillItemState state) {
     final item = _catalog?.byId(id);
+    final s = _mastery[id];
     return InkWell(
       key: ValueKey('skill-item-$id'),
       onTap: item == null ? null : () => _openItem(id),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(item == null ? id : itemHeading(item),
-                  style: qrText(t, size: 15, color: t.inkStrong)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(item == null ? id : itemHeading(item),
+                      style: qrText(t, size: 15, color: t.inkStrong)),
+                ),
+                const SizedBox(width: 12),
+                Text(skillItemLabel(state),
+                    style: qrText(t,
+                        size: 13,
+                        color: state == SkillItemState.mastered
+                            ? t.sage700
+                            : state == SkillItemState.waiting
+                                ? t.brand600
+                                : t.inkMuted)),
+              ],
             ),
-            const SizedBox(width: 12),
-            Text(skillItemLabel(state),
-                style: qrText(t,
-                    size: 13,
-                    color: state == SkillItemState.mastered
-                        ? t.sage700
-                        : state == SkillItemState.waiting
-                            ? t.brand600
-                            : t.inkMuted)),
+            if (state == SkillItemState.learning && item != null) ...[
+              const SizedBox(height: 6),
+              FormatTickRow(ticks: {
+                for (final f in AttemptFormat.values) f: s?.ticks(f) ?? 0
+              }, formats: item.formats),
+            ],
           ],
         ),
       ),
