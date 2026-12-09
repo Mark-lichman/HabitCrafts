@@ -24,6 +24,11 @@
 // (the app's goal source by default, `sharedGoalSource`, goal_source.dart) and the item states from
 // the study store. With no goal id it shows the main goal ([mainGoalOf]): the active goal due
 // first.
+//
+// The tree is the Goals tab (plan 2026-12-06 design update, Task 1): it shows the shared Quiet
+// Room nav bar ([QuietRoomNavBar]) in every state. With no goal named and no big goal at all,
+// it says so and offers "Set your first goal", which opens the big goal setup. With big goals
+// but none active, "See all goals" opens All goals. So the tab is never blank.
 
 import 'dart:ui' show PathMetric;
 
@@ -37,7 +42,9 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
+import 'all_goals_widget.dart' show AllGoalsWidget;
 import 'big_goal_widget.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart';
@@ -46,6 +53,12 @@ import 'skill_detail_widget.dart';
 
 /// Shown when the account holds no goal to draw.
 const String kNoGoalLine = 'No goal yet.';
+
+/// The call to action with no big goal, on the Goals tab and on Today's MAIN QUEST card.
+const String kSetFirstGoalLine = 'Set your first goal';
+
+/// Shown on the Goals tab when the account holds goals but none is active.
+const String kNoActiveGoalLine = 'No goal is active.';
 
 /// Shown when the goal the link names is not on the account.
 const String kGoalMissingLine = 'This goal is not on your account.';
@@ -267,6 +280,9 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   GoalSource? _source;
   JpStore? _store;
   GoalTree? _tree;
+
+  /// Whether the account holds any big goal, active or not.
+  bool _anyGoal = false;
   bool _loaded = false;
   Object? _error;
 
@@ -309,6 +325,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         setState(() {
           _tree =
               goal == null ? null : goalTreeOf(goal, goals.smallGoals, mastery);
+          _anyGoal = goals.bigGoals.isNotEmpty;
           _loaded = true;
         });
       }
@@ -360,8 +377,28 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens All goals, where a paused or dropped goal can be taken up again.
+  Future<void> _openAllGoals() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => AllGoalsWidget(
+          goals: _source, store: _store, catalog: widget.catalog),
+    ));
+    if (mounted) await _load();
+  }
+
+  /// Opens the big goal setup for a first goal (big_goal_widget.dart, Task 24).
+  Future<void> _setFirstGoal() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => BigGoalWidget(goals: _source),
+    ));
+    if (mounted) await _load();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      QuietRoomNavFrame(current: QuietRoomTab.goals, child: _screen(context));
+
+  Widget _screen(BuildContext context) {
     if (!_loaded) {
       return QrStudyScaffold(
           child: qrLoadingOr(context, _error, 'Could not open the goal:'));
@@ -370,11 +407,44 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     final tree = _tree;
     if (tree == null) {
       final id = widget.goalId;
+      final none = id == null || id.isEmpty;
       return QrStudyScaffold(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
-          child: Text(id == null || id.isEmpty ? kNoGoalLine : kGoalMissingLine,
-              style: qrText(t, size: 15, color: t.inkMuted)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  !none
+                      ? kGoalMissingLine
+                      : (_anyGoal ? kNoActiveGoalLine : kNoGoalLine),
+                  style: qrText(t, size: 15, color: t.inkMuted)),
+              if (none && _anyGoal) ...[
+                const SizedBox(height: 14),
+                OutlinedButton(
+                  key: const ValueKey('tree-all-goals'),
+                  onPressed: _openAllGoals,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, QuietRoomMetrics.targetMin),
+                  ),
+                  child: const Text('See all goals'),
+                ),
+              ],
+              if (none && !_anyGoal) ...[
+                const SizedBox(height: 14),
+                FilledButton(
+                  key: const ValueKey('tree-set-first-goal'),
+                  onPressed: _setFirstGoal,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: t.brand600,
+                    foregroundColor: t.onBrand,
+                    minimumSize: const Size(0, QuietRoomMetrics.targetMin),
+                  ),
+                  child: const Text(kSetFirstGoalLine),
+                ),
+              ],
+            ],
+          ),
         ),
       );
     }

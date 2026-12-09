@@ -6,9 +6,8 @@
 // Japanese home. Both screens build the one shared widget (tonight_card.dart), and the group
 // 'one shared card on both screens' pins that the two show the same card for the same store.
 //
-// Today reads its habits from Firestore, which a widget test cannot open, so each test hands
-// the screen a habits stream of its own, and a memory store, the test course and a fixed
-// clock for the Japanese record.
+// Today reads no habits (plan 2026-12-06 design update, Task 1, PIN-2). Each test hands the
+// screen a memory store, the test course, a fixed clock and a goal source of its own.
 
 import 'dart:async';
 import 'dart:convert';
@@ -18,7 +17,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:habit_craft/backend/backend.dart' show HabitsRecord;
 import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
     show QuietRoomDrillsWidget;
 import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
@@ -148,14 +146,22 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// Pumps the signed-in Today on [store] at [day0], with no habits unless [habits] says.
+/// A goal source whose load never answers, as offline Firestore may not.
+class _PendingGoals extends GoalSource {
+  _PendingGoals();
+
+  final _never = Completer<GoalSnapshot>();
+
+  @override
+  Future<GoalSnapshot> load() => _never.future;
+}
+
+/// Pumps the signed-in Today on [store] at [day0], with no goals unless [goals] says.
 Future<void> pumpToday(WidgetTester tester, JpStore store,
-    {GoalSource goals = const EmptyGoalSource(),
-    Stream<List<HabitsRecord>>? habits}) async {
+    {GoalSource goals = const EmptyGoalSource()}) async {
   await pumpStudyScreen(
       tester,
       QuietRoomTodayWidget(
-        habits: habits ?? Stream<List<HabitsRecord>>.value(const []),
         store: store,
         catalog: catalog,
         clock: FixedClock(at(day0)),
@@ -478,16 +484,33 @@ void main() {
       expect(reports.first.fatal, isFalse);
     });
 
-    testWidgets('the card does not wait on the habits', (tester) async {
+    testWidgets(
+        'the card shows under the MAIN QUEST card, and Today reads no habits',
+        (tester) async {
       final store = await seededStore();
-      final habits = StreamController<List<HabitsRecord>>();
-      addTearDown(habits.close);
-      await pumpToday(tester, store, habits: habits.stream);
+      final item = catalog.ofKind(ItemKind.word).first;
+      await pumpToday(tester, store,
+          goals: _FixedGoals(goalOver([item.id], canDo: 'I can say hi.')));
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      final quest = find.byKey(const ValueKey('quest-card'));
+      expect(find.descendant(of: quest, matching: find.text('A chat.')),
+          findsOneWidget);
       final plan = DayPlan.decode((await store.day(day0))!.plan);
       expect(find.text(todaySectionsLine(plan)), findsOneWidget);
       expect(find.text('Start'), findsOneWidget);
+      expect(tester.getRect(quest).bottom,
+          lessThan(tester.getRect(lessonCard).top));
+      expect(find.byType(CircularProgressIndicator), findsNothing,
+          reason: 'no habits to wait on');
+    });
+
+    // The Daily lesson card reads the same goals as the MAIN QUEST card, so while they load
+    // neither card has an answer yet, and Today still shows the Daily lesson card's heading.
+    testWidgets('while the goals load, the Daily lesson card still shows',
+        (tester) async {
+      await pumpToday(tester, await seededStore(), goals: _PendingGoals());
+      expect(find.byKey(const ValueKey('quest-card')), findsNothing);
+      expect(find.text(DailyLessonCard.title), findsOneWidget);
     });
   });
 
@@ -517,7 +540,6 @@ void main() {
           GoRoute(
             path: '/',
             builder: (_, __) => QuietRoomTodayWidget(
-              habits: Stream<List<HabitsRecord>>.value(const []),
               store: store,
               catalog: catalog,
               clock: FixedClock(at(day0)),
