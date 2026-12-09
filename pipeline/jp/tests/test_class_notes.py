@@ -36,7 +36,7 @@ import catalog  # noqa: E402
 import publish  # noqa: E402
 from common import COURSE_DIR, INPUT_DIR, is_kana  # noqa: E402
 from course_mode import COURSE_FIXTURE, INPUT_FIXTURE, REAL_INPUTS  # noqa: E402
-from vocab_clean import add_class_words, clean  # noqa: E402
+from vocab_clean import add_class_words, clean, clean_item  # noqa: E402
 
 REPO = JP.parents[1]
 RUNBOOK = REPO / "docs" / "runbooks" / "course-material-upload.md"
@@ -277,6 +277,12 @@ def test_the_word_merge_is_a_no_op_on_its_own_output(merged_course):
     assert path.read_text(encoding="utf-8") == once
     doc = json.loads(once)
     assert clean(doc) == doc, "vocab_clean keeps a class word's id and adds no image"
+    # test_vocab_clean.py compares the key order too, on a real word file after a publish.
+    class_words = [w for l in doc["lessons"] for w in l["items"]
+                   if w["id"].startswith("class_")]
+    assert any("context" in w for w in class_words), "a class word with a context is merged"
+    for w in class_words:
+        assert list(clean_item(w)) == list(w), w["id"]
 
 
 @made_up
