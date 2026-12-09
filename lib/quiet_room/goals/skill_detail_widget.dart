@@ -14,6 +14,11 @@
 // page. When every item has left Learning and the gate is open, "I did it" opens the
 // completion self-assessment (self_assessment_widget.dart, Task 17). While an item is still in
 // Learning, the screen says "I did it" opens later.
+//
+// "Practice them now" (design update plan 2026-12-06, Task 11) opens the item page's practice
+// session ([PracticeSessionWidget], item_detail_widget.dart) over the skill's Learning items
+// the catalog can ask. It is the session the lesson and topic pages open: the drills' due
+// rule, no day record. It shows only while such an item is left.
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -25,14 +30,18 @@ import '/components/pages/quiet_room_mastery/attempt.dart'
     show AttemptFormat, ItemKind;
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/item_detail_widget.dart'
-    show openItemDetail;
+    show PracticeSessionWidget, openItemDetail;
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
+import '/components/pages/quiet_room_mastery/local_day.dart'
+    show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/probe_widgets.dart'
     show kLearningLabel, kMasteredLabel, kWaitingLabel;
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
+import '/components/pages/quiet_room_mastery/session_widget.dart'
+    show SessionProbeBuilder;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/progress_marks.dart' show FormatTickRow;
 import '/quiet_room/report_caught.dart';
@@ -55,6 +64,10 @@ const String kPatternsHeading = 'Patterns';
 
 /// The back link's words when the skill's goal is not on the account.
 const String kBackToGoalLine = 'Back to the goal';
+
+/// The button that practices the skill's Learning items (design update plan 2026-12-06, Task
+/// 11).
+const String kPracticeThemNow = 'Practice them now';
 
 /// Where one item of a skill stands.
 enum SkillItemState { mastered, waiting, learning }
@@ -97,8 +110,15 @@ String skillItemLabel(SkillItemState s) => switch (s) {
 
 /// The skill detail screen.
 class SkillDetailWidget extends StatefulWidget {
-  const SkillDetailWidget(
-      {super.key, required this.skillId, this.goals, this.store, this.catalog});
+  const SkillDetailWidget({
+    super.key,
+    required this.skillId,
+    this.goals,
+    this.store,
+    this.catalog,
+    this.clock = const SystemClock(),
+    this.probeBuilder,
+  });
 
   static String routeName = 'quietRoomSkill';
   static String routePath = '/quietRoomSkill';
@@ -113,6 +133,12 @@ class SkillDetailWidget extends StatefulWidget {
 
   /// Null loads the shipped catalog. Without one, each item shows its id.
   final ItemCatalog? catalog;
+
+  /// The clock "Practice them now" answers on.
+  final Clock clock;
+
+  /// Null lets "Practice them now" load the session's own probe builder.
+  final SessionProbeBuilder? probeBuilder;
 
   @override
   State<SkillDetailWidget> createState() => _SkillDetailWidgetState();
@@ -213,6 +239,41 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
     if (mounted) await _load();
   }
 
+  /// The skill's items in Learning that the catalog can ask, in the skill's order: the ones
+  /// "Practice them now" opens. Empty until the catalog loads.
+  List<ItemDef> _learningItems(SmallGoal skill) {
+    final catalog = _catalog;
+    if (catalog == null) return const [];
+    return [
+      for (final id in skill.itemIds.toSet())
+        if (skillItemPlaceOf(_mastery[id]) == SkillItemState.learning)
+          if (catalog.byId(id) case final item?
+              when item.scoredProbes.isNotEmpty)
+            item
+    ];
+  }
+
+  /// Opens the item page's practice session over [items] (Task 11), the same session the
+  /// lesson and topic pages open. It writes each answer through the drills' due rule and
+  /// never the day's record. The states read again when it closes.
+  Future<void> _practice(List<ItemDef> items) async {
+    final store = _store;
+    final catalog = _catalog;
+    if (store == null || catalog == null || items.isEmpty) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => QrStudyScaffold(
+        child: PracticeSessionWidget(
+          items: items,
+          store: store,
+          catalog: catalog,
+          clock: widget.clock,
+          probeBuilder: widget.probeBuilder,
+        ),
+      ),
+    ));
+    if (mounted) await _load();
+  }
+
   Future<void> _openItem(String itemId) async {
     await openItemDetail(context, itemId, store: _store, catalog: _catalog);
     if (mounted) await _load();
@@ -254,6 +315,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
       }
     }
     final mine = alreadyYours(skill, _mastery);
+    final practice = _learningItems(skill);
     return QrStudyScaffold(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
@@ -297,6 +359,17 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
             Text(kNotReadyLine,
                 key: const ValueKey('skill-not-ready'),
                 style: qrText(t, size: 13, color: t.inkMuted)),
+          ],
+          if (practice.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                key: const ValueKey('skill-practice-now'),
+                onPressed: () => _practice(practice),
+                child: const Text(kPracticeThemNow),
+              ),
+            ),
           ],
           const SizedBox(height: 16),
           _section(t, 'mastered', kSectionMastered,

@@ -1,29 +1,46 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// Setting a small goal (plan 2026-11-30, Task 16, End state 17; spec
-// docs/learning-and-mastery-pathways.md, "Good goals"). The learner sets one in under 2
-// minutes: tap a recommended goal, change what they like, tap Save.
+// Setting a small goal (plan 2026-11-30, Task 16, End state 17; design update plan 2026-12-06,
+// Task 10, the FFGoalSet board; spec docs/learning-and-mastery-pathways.md, "Good goals"). The
+// learner sets one in under 2 minutes: tap a recommended goal, change what they like, tap Next
+// to the summary card, tap Save.
 //
-// Step 1 lists 2 to 4 recommended small goals ([recommendSmallGoals]) and "Write my own". A
-// recommendation is one lesson sheet: its words or grammar are the tools, with a can-do, a key
-// phrase, 3 success questions, an end date 2 weeks out and a milestone on the end date already
-// filled in. A sheet whose every item has left Learning, or sits in an open goal, is not
-// recommended.
+// The setup runs in four steps ([kGoalSetupSteps]), each tagged with the goal checks it answers
+// ([kGoalSetupStepTags], goal_checks.dart), then a summary card. A step bar opens any step.
 //
-// Step 2 is the goal itself, in this order: the big goal it serves, the tools (the tools list
-// shows before the can-do), the can-do, the key phrase, 3 yes or no success questions, the end
-// date (2 to 6 weeks), the milestone date, and an optional if-then. "Have an exam?" takes the exam
-// date as the end date and the milestone (D11). Under the form, the rule checks C2, C4, C5 and
-// C7 (goal_checks.dart) say pass, ask or fail. Only a fail, an empty field or no tools stops
+// Step 1, pick the can-do (C2), first lists 2 to 4 recommended small goals
+// ([recommendSmallGoals]) and "Write my own". A recommendation is one lesson sheet: its words or
+// grammar are the tools, with a can-do, a key phrase, 3 success questions, an end date 2 weeks
+// out and a milestone on the end date already filled in. Each shows "N of its M already yours":
+// its tools Mastered before today ([alreadyYoursOf]). A sheet whose every item has left Learning, or
+// sits in an open goal, is not recommended. Once picked, step 1 holds the tools (the tools list
+// shows before the can-do), the can-do and the key phrase.
+//
+// Step 2, why (C1), shows the big goal's why in the borrowed-why banner. A small goal has no why
+// of its own (spec: "Borrowed from the big goal"), so nothing here is saved on the small goal.
+//
+// Step 3, done looks like (C3), holds 3 yes or no "Did I" questions. The device drafts them from
+// the can-do ([draftSuccessQuestions]) and drafts them again as the can-do changes, until the
+// learner edits one. "Do it again" keeps the done skill's own questions.
+//
+// Step 4, plan (C4 to C7), holds the end date (2 to 6 weeks), the milestone date and a suggested
+// if-then drafted from the can-do and key phrase ([suggestIfThen]). The if-then is optional: one
+// tap uses the suggestion, one tap skips it. "Have an exam?" takes the exam date as the end date
+// and the milestone (D11).
+//
+// Each step shows its rule checks: C2 on step 1, C4, C5 and C7 on step 4. The summary card shows
+// the whole goal and every check, and holds Save. Only a fail, an empty field or no tools stops
 // the save. C4 shows its line of pace math, and a warning when the open goals need more new
 // items a day than the daily limit. The AI checks run on save only when their flag is on
 // (D13). An AI fail stops that save only: Save stays open, and the next save runs them again.
+// The setup adds no goal field (PIN-8): the drafted questions and if-then save in the fields a
+// small goal already has.
 //
 // The goal serves the big goal the route names, else the main goal (the active goal due
 // first). With no active big goal the screen says so, and offers "Set a big goal"
 // (big_goal_widget.dart, Task 24): a small goal always serves a big goal.
-// "Do it again" after "I did it" (self_assessment_widget.dart, Task 17) opens step 2 filled from
-// the done skill ([SmallGoalDraft.again]); "Level up" opens step 1.
+// "Do it again" after "I did it" (self_assessment_widget.dart, Task 17) opens step 1 filled from
+// the done skill ([SmallGoalDraft.again]); "Level up" opens the recommendations.
 // A save goes to the signed-in account's goal store (goal_store.dart), then the screen closes.
 
 import 'package:flutter/material.dart';
@@ -71,6 +88,78 @@ const List<String> kDefaultSuccessQuestions = [
 
 /// At most this many recommended small goals.
 const int kMaxRecommendations = 4;
+
+/// The four steps of the setup, in order (the FFGoalSet board).
+const List<String> kGoalSetupSteps = [
+  'Pick the can-do',
+  'Why',
+  'Done looks like',
+  'Plan',
+];
+
+/// The goal checks each step answers, by its C-tag (goal_checks.dart), one list per step.
+const List<List<String>> kGoalSetupStepTags = [
+  ['C2'],
+  ['C1'],
+  ['C3'],
+  ['C4', 'C5', 'C6', 'C7'],
+];
+
+/// The step after the four: the summary card that holds Save.
+const int kGoalSummaryStep = 4;
+
+/// Under the big goal's why on step 2.
+const String kBorrowedWhyLine =
+    'Borrowed from your big goal. A small goal shares its why.';
+
+/// The action of a can-do written "I can …": "order tea" from "I can order tea.". Null for any
+/// other can-do.
+String? canDoAction(String canDo) {
+  final m = RegExp(r'^\s*I can\s+(.*?)[\s.!?]*$', caseSensitive: false)
+      .firstMatch(canDo);
+  final act = m?.group(1)?.trim();
+  return act == null || act.isEmpty ? null : act;
+}
+
+/// The 3 "Did I" success questions drafted on the device from [canDo] (D8). One asks about the
+/// real world, one about the key phrase and the reply, one about English. A can-do not written
+/// "I can …" keeps [kDefaultSuccessQuestions]. Pure.
+List<String> draftSuccessQuestions(String canDo) {
+  final act = canDoAction(canDo);
+  if (act == null) return kDefaultSuccessQuestions;
+  return [
+    'Did I $act, outside the app?',
+    'Did I say my key phrase and understand the reply?',
+    kDefaultSuccessQuestions.last,
+  ];
+}
+
+/// The if-then suggested on the plan step, drafted on the device from [canDo] and [keyPhrase]
+/// (D8). Pure.
+IfThen suggestIfThen(String canDo, String keyPhrase) {
+  final act = canDoAction(canDo);
+  final phrase = keyPhrase.trim();
+  return IfThen(
+    cue: act == null
+        ? 'I freeze when the chance comes'
+        : 'I freeze when I get the chance to $act',
+    action: phrase.isEmpty ? 'say one word I know first' : 'say $phrase first',
+  );
+}
+
+/// How many of [ids] were Mastered before [today]: the tools already yours. A goal saved today
+/// starts today, so this matches skill detail's [alreadyYours] (Mastered before startDay). Pure.
+int alreadyYoursOf(
+        Iterable<String> ids, Map<String, MasteryState> mastery, int today) =>
+    ids
+        .where((id) => switch (mastery[id]?.masteredOn) {
+              final int day => day < today,
+              null => false,
+            })
+        .length;
+
+/// "N of its M already yours", on a recommendation.
+String alreadyYoursOfLine(int n, int m) => '$n of its $m already yours';
 
 /// The kind of a lesson sheet.
 enum SheetKind { words, grammar }
@@ -140,17 +229,18 @@ class SmallGoalDraft {
       );
 
   /// The recommendation for [sheet], seen on [today]: its items as tools, ending in 2 weeks,
-  /// the milestone on the end date.
+  /// the milestone on the end date, the success questions drafted from its can-do.
   factory SmallGoalDraft.fromSheet(SheetTools sheet, int today) {
     final end = today + kSmallGoalMinDays;
     final titles = [for (final i in sheet.items) i.title];
+    final canDo = sheet.kind == SheetKind.words
+        ? 'I can use the words of lesson ${sheet.lesson} in a short talk.'
+        : 'I can use ${titles.take(2).join(' and ')} in a short talk.';
     return SmallGoalDraft(
-      canDo: sheet.kind == SheetKind.words
-          ? 'I can use the words of lesson ${sheet.lesson} in a short talk.'
-          : 'I can use ${titles.take(2).join(' and ')} in a short talk.',
+      canDo: canDo,
       toolIds: sheet.itemIds,
       keyPhrase: titles.isEmpty ? '' : titles.first,
-      successQuestions: kDefaultSuccessQuestions,
+      successQuestions: draftSuccessQuestions(canDo),
       endDay: end,
       milestoneDay: end,
       source: sheet.label,
@@ -375,6 +465,12 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
   List<SmallGoalDraft> _recs = const [];
 
   SmallGoalDraft? _draft;
+
+  /// The open step: 0 to 3, or [kGoalSummaryStep].
+  int _step = 0;
+
+  /// The learner edited a success question, so a can-do change no longer drafts them again.
+  bool _questionsEdited = false;
   bool _ifThenOpen = false;
   bool _saving = false;
   bool _saved = false;
@@ -476,7 +572,9 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         final again = againId == null || againId.isEmpty
             ? null
             : goals.smallGoals.where((s) => s.id == againId).firstOrNull;
-        if (again != null) _start(SmallGoalDraft.again(again, today));
+        if (again != null) {
+          _start(SmallGoalDraft.again(again, today), ownQuestions: true);
+        }
       }
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the small goal setup');
@@ -493,21 +591,45 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
     return s != null && s.status != MasteryStatus.neu;
   }
 
-  void _start(SmallGoalDraft draft) {
+  /// Opens step 1 with [draft]. [ownQuestions] keeps its success questions as the learner's
+  /// own, so a can-do change does not draft them again ("Do it again").
+  void _start(SmallGoalDraft draft, {bool ownQuestions = false}) {
     _canDo.text = draft.canDo;
     _keyPhrase.text = draft.keyPhrase;
-    for (var i = 0; i < kSuccessQuestionCount; i++) {
-      _questions[i].text =
-          i < draft.successQuestions.length ? draft.successQuestions[i] : '';
-    }
+    _setQuestions(draft.successQuestions);
     _ifCue.text = draft.ifThen?.cue ?? '';
     _ifAction.text = draft.ifThen?.action ?? '';
     setState(() {
       _draft = draft;
+      _step = 0;
+      _questionsEdited = ownQuestions;
       _ifThenOpen = draft.ifThen != null;
       _ai = const [];
       _saveError = null;
     });
+  }
+
+  void _setQuestions(List<String> questions) {
+    for (var i = 0; i < kSuccessQuestionCount; i++) {
+      _questions[i].text = i < questions.length ? questions[i] : '';
+    }
+  }
+
+  /// The can-do changed: draft the success questions from it again, unless the learner edited
+  /// one.
+  void _canDoChanged() {
+    if (!_questionsEdited) _setQuestions(draftSuccessQuestions(_canDo.text));
+    setState(() {});
+  }
+
+  void _goTo(int step) => setState(() => _step = step);
+
+  /// Opens the if-then filled with the suggestion. A field the learner already filled stays.
+  void _useIfThen() {
+    final s = suggestIfThen(_canDo.text, _keyPhrase.text);
+    if (_ifCue.text.trim().isEmpty) _ifCue.text = s.cue;
+    if (_ifAction.text.trim().isEmpty) _ifAction.text = s.action;
+    setState(() => _ifThenOpen = true);
   }
 
   /// The draft with the text the learner typed.
@@ -690,7 +812,7 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
     return QrStudyScaffold(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
-        children: draft == null ? _choose(t, big) : _form(t, big),
+        children: draft == null ? _choose(t, big) : _steps(t, big),
       ),
     );
   }
@@ -709,8 +831,65 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
                 size: 13, weight: FontWeight.w600, color: t.inkMuted)),
       );
 
+  /// "Step N of 4", the step's name and its C-tags.
+  Widget _stepHeader(QuietRoomTokens t, int step) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Step ${step + 1} of ${kGoalSetupSteps.length}',
+              style: qrText(t,
+                  size: 13, weight: FontWeight.w600, color: t.inkMuted)),
+          const SizedBox(height: 4),
+          Text(kGoalSetupSteps[step], style: qrTitle(t, size: 26)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final id in kGoalSetupStepTags[step])
+              Container(
+                key: ValueKey('goal-tag-$id'),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  border: Border.all(color: t.border),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text('$id ${checkName(id)}',
+                    style: qrText(t,
+                        size: 12, weight: FontWeight.w600, color: t.ink)),
+              ),
+          ]),
+        ],
+      );
+
+  /// One segment per step, filled up to the open step. A tap opens that step.
+  Widget _stepBar(QuietRoomTokens t) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(children: [
+          for (var i = 0; i < kGoalSetupSteps.length; i++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: 'Step ${i + 1}: ${kGoalSetupSteps[i]}',
+                child: InkWell(
+                  key: ValueKey('goal-step-$i'),
+                  onTap: () => _goTo(i),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: i <= _step ? t.sage600 : t.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+
   List<Widget> _choose(QuietRoomTokens t, BigGoal big) => [
-        Text('Set a small goal', style: qrTitle(t, size: 26)),
+        _stepHeader(t, 0),
         _serves(t, big),
         _heading(t, 'Recommended for you'),
         if (_recs.isEmpty)
@@ -740,8 +919,16 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
                             color: t.inkStrong)),
                     const SizedBox(height: 4),
                     Text(
-                        '${r.source}. ${r.toolIds.length} tools. '
-                        'Ends ${dayLabel(r.endDay)}.',
+                        alreadyYoursOfLine(
+                            alreadyYoursOf(r.toolIds, _mastery, _today),
+                            r.toolIds.length),
+                        key: ValueKey('goal-rec-yours-$i'),
+                        style: qrText(t,
+                            size: 13,
+                            weight: FontWeight.w600,
+                            color: t.sage700)),
+                    const SizedBox(height: 2),
+                    Text('${r.source}. Ends ${dayLabel(r.endDay)}.',
                         style: qrText(t, size: 13, color: t.inkMuted)),
                   ],
                 ),
@@ -757,13 +944,13 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
       ];
 
   Widget _field(TextEditingController c, String key, String label,
-          {String? hint}) =>
+          {String? hint, VoidCallback? onChanged}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: TextField(
           key: ValueKey(key),
           controller: c,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => (onChanged ?? () => setState(() {}))(),
           decoration: InputDecoration(
             labelText: label,
             hintText: hint,
@@ -772,53 +959,164 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         ),
       );
 
-  List<Widget> _form(QuietRoomTokens t, BigGoal big) {
+  /// The check lines of [checks], only those in [only] when it is given.
+  List<Widget> _checkLines(QuietRoomTokens t, List<GoalCheck> checks,
+          {List<String>? only}) =>
+      [
+        for (final c in checks)
+          if (only == null || only.contains(c.id))
+            Padding(
+              key: ValueKey('goal-check-${c.id}'),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                  '${checkName(c.id)}: ${outcomeWord(c.outcome)}. ${c.message}',
+                  style: qrText(t,
+                      size: 14,
+                      color: c.outcome == CheckOutcome.fail
+                          ? t.clay600
+                          : c.outcome == CheckOutcome.ask
+                              ? t.amber700
+                              : t.ink)),
+            ),
+      ];
+
+  /// Back, and Next (or "See the summary" from the plan step).
+  Widget _nav() => Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Row(children: [
+          if (_step > 0)
+            OutlinedButton(
+              key: const ValueKey('goal-back'),
+              onPressed: () => _goTo(_step - 1),
+              child: const Text('Back'),
+            ),
+          const Spacer(),
+          if (_step < kGoalSummaryStep)
+            FilledButton(
+              key: const ValueKey('goal-next'),
+              onPressed: () => _goTo(_step + 1),
+              child: Text(
+                  _step == kGoalSummaryStep - 1 ? 'See the summary' : 'Next'),
+            ),
+        ]),
+      );
+
+  /// The open step of the draft, under the step bar, or the summary card.
+  List<Widget> _steps(QuietRoomTokens t, BigGoal big) {
     final d = _current;
-    final today = _today;
     final catalog = _catalog;
     final checks = [..._checks(d), ..._ai];
-    final warning = _warning(d);
     final tools = [
       for (final id in d.toolIds) catalog?.byId(id)?.title ?? id,
     ];
-    // Only a rule check gates Save. The AI results stay on show, but they describe the draft
-    // at the last save, and _save runs the AI checks again on the edited draft.
-    final ready = d.complete && !anyFailed(_checks(d)) && !_saving && !_saved;
+    final step = _step;
     return [
-      Text('Your small goal', style: qrTitle(t, size: 26)),
+      _stepBar(t),
+      if (step < kGoalSummaryStep)
+        _stepHeader(t, step)
+      else
+        Text('Your small goal', style: qrTitle(t, size: 26)),
       _serves(t, big),
-      // The tools list shows before the can-do (spec "Good goals" rules).
-      _heading(t, 'Tools'),
-      Text(
-          tools.isEmpty ? 'No tools yet. Add a sheet below.' : tools.join('  '),
-          key: const ValueKey('goal-tools'),
-          style: qrText(t, size: 15, color: t.inkStrong)),
-      const SizedBox(height: 8),
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final s in _sheets)
-          FilterChip(
-            key: ValueKey('goal-sheet-${s.key}'),
-            label: Text(s.label),
-            selected: s.itemIds.every(d.toolIds.contains),
-            onSelected: (on) => _toggleSheet(s, on),
+      ...switch (step) {
+        0 => _canDoStep(t, d, tools),
+        1 => _whyStep(t, big),
+        2 => _doneStep(t),
+        3 => _planStep(t, d),
+        _ => _summary(t, big, d, tools),
+      },
+      if (step < kGoalSummaryStep) ...[
+        const SizedBox(height: 8),
+        ..._checkLines(t, checks, only: kGoalSetupStepTags[step]),
+        if (step == kGoalSummaryStep - 1) ..._warningLine(t, d),
+      ],
+      _nav(),
+    ];
+  }
+
+  /// Step 1: the tools, the can-do and the key phrase.
+  List<Widget> _canDoStep(
+          QuietRoomTokens t, SmallGoalDraft d, List<String> tools) =>
+      [
+        // The tools list shows before the can-do (spec "Good goals" rules).
+        _heading(t, 'Tools'),
+        Text(
+            tools.isEmpty
+                ? 'No tools yet. Add a sheet below.'
+                : tools.join('  '),
+            key: const ValueKey('goal-tools'),
+            style: qrText(t, size: 15, color: t.inkStrong)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final s in _sheets)
+            FilterChip(
+              key: ValueKey('goal-sheet-${s.key}'),
+              label: Text(s.label),
+              selected: s.itemIds.every(d.toolIds.contains),
+              onSelected: (on) => _toggleSheet(s, on),
+            ),
+        ]),
+        _heading(t, 'What you will be able to do'),
+        _field(_canDo, 'goal-can-do', 'Can-do',
+            hint: 'I can talk about food with Takako-san.',
+            onChanged: _canDoChanged),
+        _heading(t, 'Key phrase'),
+        _field(_keyPhrase, 'goal-key-phrase', 'The line you plan to say'),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final (i, title) in tools.take(4).indexed)
+            ActionChip(
+              key: ValueKey('goal-phrase-$i'),
+              label: Text(title),
+              onPressed: () => setState(() => _keyPhrase.text = title),
+            ),
+        ]),
+      ];
+
+  /// Step 2: the big goal's why, in the borrowed-why banner.
+  List<Widget> _whyStep(QuietRoomTokens t, BigGoal big) => [
+        const SizedBox(height: 14),
+        Container(
+          key: const ValueKey('goal-why-banner'),
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: t.goldSurface,
+            border: Border.all(color: t.gold300),
+            borderRadius: BorderRadius.circular(12),
           ),
-      ]),
-      _heading(t, 'What you will be able to do'),
-      _field(_canDo, 'goal-can-do', 'Can-do',
-          hint: 'I can talk about food with Takako-san.'),
-      _heading(t, 'Key phrase'),
-      _field(_keyPhrase, 'goal-key-phrase', 'The line you plan to say'),
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final (i, title) in tools.take(4).indexed)
-          ActionChip(
-            key: ValueKey('goal-phrase-$i'),
-            label: Text(title),
-            onPressed: () => setState(() => _keyPhrase.text = title),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Your why',
+                  style: qrText(t,
+                      size: 13, weight: FontWeight.w600, color: t.gold700)),
+              const SizedBox(height: 4),
+              Text(big.why, style: qrText(t, size: 16, color: t.inkStrong)),
+              const SizedBox(height: 6),
+              Text(kBorrowedWhyLine,
+                  style: qrText(t, size: 13, color: t.inkMuted)),
+            ],
           ),
-      ]),
-      _heading(t, 'Success questions (yes or no)'),
-      for (var i = 0; i < kSuccessQuestionCount; i++)
-        _field(_questions[i], 'goal-question-$i', 'Question ${i + 1}'),
+        ),
+      ];
+
+  /// Step 3: the 3 "Did I" questions, drafted from the can-do and editable.
+  List<Widget> _doneStep(QuietRoomTokens t) => [
+        const SizedBox(height: 10),
+        Text(
+            'Three yes or no questions you answer in "I did it". They are '
+            'drafted from your can-do. Change any of them.',
+            style: qrText(t, size: 14, color: t.inkMuted)),
+        const SizedBox(height: 12),
+        for (var i = 0; i < kSuccessQuestionCount; i++)
+          _field(_questions[i], 'goal-question-$i', 'Question ${i + 1}',
+              onChanged: () => setState(() => _questionsEdited = true)),
+      ];
+
+  /// Step 4: the end date, the milestone and the suggested if-then.
+  List<Widget> _planStep(QuietRoomTokens t, SmallGoalDraft d) {
+    final today = _today;
+    final suggested = suggestIfThen(_canDo.text, _keyPhrase.text);
+    return [
       _heading(t, 'End date'),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (var w = kSmallGoalMinDays ~/ 7; w <= kSmallGoalMaxDays ~/ 7; w++)
@@ -859,16 +1157,19 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         ),
       ),
       _heading(t, 'If-then (optional)'),
-      if (!_ifThenOpen)
+      if (!_ifThenOpen) ...[
+        Text('Suggested: ${suggested.sentence}',
+            key: const ValueKey('goal-if-then-suggested'),
+            style: qrText(t, size: 14, color: t.ink)),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             key: const ValueKey('goal-if-then'),
-            onPressed: () => setState(() => _ifThenOpen = true),
-            child: const Text('Add an if-then'),
+            onPressed: _useIfThen,
+            child: const Text('Use this if-then'),
           ),
-        )
-      else ...[
+        ),
+      ] else ...[
         _field(_ifCue, 'goal-if', 'If', hint: 'I am too tired after work'),
         _field(_ifAction, 'goal-then', 'Then I will',
             hint: 'do the lesson at lunch'),
@@ -881,25 +1182,80 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
           ),
         ),
       ],
-      _heading(t, 'Checks'),
-      for (final c in checks)
-        Padding(
-          key: ValueKey('goal-check-${c.id}'),
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-              '${checkName(c.id)}: ${outcomeWord(c.outcome)}. ${c.message}',
-              style: qrText(t,
-                  size: 14,
-                  color: c.outcome == CheckOutcome.fail
-                      ? t.clay600
-                      : c.outcome == CheckOutcome.ask
-                          ? t.amber700
-                          : t.ink)),
+    ];
+  }
+
+  /// The pace warning, when the open goals need more new items a day than the daily limit.
+  List<Widget> _warningLine(QuietRoomTokens t, SmallGoalDraft d) => [
+        if (_warning(d) case final warning?)
+          Text(warning,
+              key: const ValueKey('goal-pace-warning'),
+              style: qrText(t, size: 14, color: t.amber700)),
+      ];
+
+  /// One labeled line of the summary card.
+  Widget _summaryRow(QuietRoomTokens t, String label, List<String> values) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: qrText(t,
+                    size: 12, weight: FontWeight.w600, color: t.inkMuted)),
+            const SizedBox(height: 2),
+            for (final v in values)
+              Text(v, style: qrText(t, size: 15, color: t.inkStrong)),
+          ],
         ),
-      if (warning != null)
-        Text(warning,
-            key: const ValueKey('goal-pace-warning'),
-            style: qrText(t, size: 14, color: t.amber700)),
+      );
+
+  /// The summary card: the whole goal, every check, and Save.
+  List<Widget> _summary(
+      QuietRoomTokens t, BigGoal big, SmallGoalDraft d, List<String> tools) {
+    final checks = [..._checks(d), ..._ai];
+    // Only a rule check gates Save. The AI results stay on show, but they describe the draft
+    // at the last save, and _save runs the AI checks again on the edited draft.
+    final ready = d.complete && !anyFailed(_checks(d)) && !_saving && !_saved;
+    final ifThen = d.ifThen;
+    return [
+      const SizedBox(height: 14),
+      Container(
+        key: const ValueKey('goal-summary'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border.all(color: t.border),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(d.canDo.trim().isEmpty ? 'No can-do yet' : d.canDo.trim(),
+                style: qrTitle(t, size: 20)),
+            _summaryRow(t, 'Why, from the big goal', [big.why]),
+            _summaryRow(t, 'Tools: ${tools.length}',
+                [tools.isEmpty ? 'No tools yet' : tools.join('  ')]),
+            _summaryRow(t, 'Key phrase', [d.keyPhrase.trim()]),
+            _summaryRow(t, 'Done looks like', [
+              for (final q in d.successQuestions) q.trim(),
+            ]),
+            _summaryRow(t, 'Plan', [
+              d.examDay == null
+                  ? 'Ends ${dayLabel(d.endDay)}.'
+                  : 'Exam on ${dayLabel(d.endDay)}. It is the end date.',
+              d.milestoneDay == null
+                  ? 'Milestone: not picked yet'
+                  : 'Milestone: ${dayLabel(d.milestoneDay!)}',
+              ifThen == null ? 'No if-then' : ifThen.sentence,
+            ]),
+          ],
+        ),
+      ),
+      _heading(t, 'Checks'),
+      ..._checkLines(t, checks),
+      ..._warningLine(t, d),
       if (!d.complete)
         Padding(
           padding: const EdgeInsets.only(top: 4),

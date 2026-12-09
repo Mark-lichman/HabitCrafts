@@ -478,8 +478,10 @@ already on screen (Not yet, Missed it), the item returns at the end of its part,
 session never runs past the ceiling, `kCeilingSeconds`: what is left stays due and the next
 lesson picks it up. A relaunch resumes where the session stopped, with its budget carried on.
 
-The end card shows the day's counts and the items mastered today, with no session dots. **One
-more** (`kOneMoreBlock` more, in `session_widget.dart`) runs only on a tap, and only while the
+The end card leads with the goal line, then Words +N today, the count waiting for a surprise
+check, the items mastered today and one level-up line when a core skill crossed a level, then the
+day's counts, with no session dots. **One more** (`kOneMoreBlock` more, in `session_widget.dart`)
+runs only on a tap, and only while the
 next item fits inside the ceiling. On a finished day the home shows "Done. Close the app." with
 what the lesson moved on the goal, and the **Extra practice** card: `buildPlan(extra: true)`
 builds New and Practice only, never a surprise check, and each card asks only the formats the

@@ -256,8 +256,9 @@ OPL sentences:
    "Lesson reviewed". A grammar card's link names the lesson alone (plan 2026-11-06, ASK-1). A
    particle's lesson view never shows its example sentence. Opening a lesson writes no attempt.
 10. **Grading** consumes **Answer Verdict**, **Speech Verdict**, **Pronunciation Verdict**, **Hint
-    Use**, and **Lesson Review**, and yields **Study Attempt**. A grammar hint or a lesson review
-    before the answer makes a right answer **hinted**; a review after the answer changes nothing.
+    Use**, and **Lesson Review**, and yields **Study Attempt**. A grammar hint, a word tap or a
+    lesson review before the answer makes a right answer **hinted**; a review after the answer
+    changes nothing.
     Show answer makes it **wrong**. A spoken **correct** is **clear** and a spoken **close** is
     **hinted**. A spoken **unverified** is **unscored**, with no self-mark (plan 2026-11-06, D10),
     and **wrong** after the reveal (plan 2026-11-06, ASK-3). A **Speech Verdict** from the practice

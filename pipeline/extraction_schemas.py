@@ -557,8 +557,8 @@ class StudyAttempt(BaseModel):
     revealed: bool
     spoken_close: bool = Field(
         default=False,
-        description="A hinted spoken close with no hint and no lesson review first: neutral "
-                    "for the two-hinted reset (PIN-10; plan 2026-11-06, ASK-2).")
+        description="A hinted spoken close with no hint and no lesson review first "
+                    "(PIN-10; plan 2026-11-06, ASK-2).")
     was_due: bool
     local_day: int
 

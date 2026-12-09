@@ -881,8 +881,8 @@ void main() {
     });
 
     testWidgets(
-        'a close Azure score is hinted and marked close, so it never counts toward '
-        'the two-hinted reset (PIN-10)', (tester) async {
+        'a close Azure score is hinted and marked close, so it earns no credit '
+        '(PIN-10)', (tester) async {
       await open(tester);
       await say(tester, Judgement.close);
       _expectDraft(answers.single,
@@ -908,7 +908,8 @@ void main() {
           grade: Grade.hinted,
           hintLevel: 1);
       expect(answers.single.spokenClose, isFalse,
-          reason: 'the hint made it hinted, so it counts toward the reset');
+          reason: 'the hint made it an ordinary hinted answer, so it is not '
+              'marked close');
     });
 
     testWidgets('a wrong Azure score is wrong, and the answer shows',

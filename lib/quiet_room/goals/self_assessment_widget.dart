@@ -21,17 +21,24 @@
 // celebration page shows:
 //   * the event, the can-do turned to the learner, then the key phrase and the feeling, quoted
 //     ([celebrationLines]);
-//   * the +1 lines, each with its skill colour dot ([plusOneLines]): 1 Conversation point
-//     ([kConversationPointLine]) with its "you said" tag ([kYouSaidTag]). The can-do counts as a
-//     point on the learner's word (`pointsForGoal`, goal_model.dart);
+//   * the +1 lines, each with its skill colour dot ([plusOneLines]), as the FFAssess board lists
+//     them (design update plan Task 12, Phase 2 ruling, 2026-12-09): a Words and a Grammar line
+//     counted from the skill's items and their Mastered state, with "The rest count the day each
+//     is Mastered" ([kRestCountLine]) under a line with items still to come, then 1 Conversation
+//     point ([kConversationPointLine]) with its "you said" tag ([kYouSaidTag]). An item counts on
+//     the day it reaches Mastered and the can-do on the learner's word, as `pointsForGoal`
+//     (goal_model.dart) scores them. The item kinds come from the catalog: with none known, only
+//     the Conversation line shows;
+//   * what the skill unlocks, the skills that open next ([unlocksOf]), with a "See the branch"
+//     link ([kSeeTheBranch]) to the tree. Nothing to unlock shows neither;
 //   * the units of the big goal so far and still waiting ([unitsOf]);
 //   * "Do it again" and "Level up" after a "Not yet" or "A lot" of help ([offersRetry]). Neither
 //     answer blocks completion. "Level up" shows after any assessment;
 //   * last, [kBackToTheQuest], which opens the big goal's tree.
 // No confetti and no streak.
 //
-// How much English is a trend on the big goal ([englishTrend]), never a gate: nothing reads it to
-// allow or stop a step.
+// How much English is a trend on the big goal ([englishTrend]), drawn there as a small chart
+// (big_goal_widget.dart), never a gate: nothing reads it to allow or stop a step.
 //
 // Then-and-now ([ThenAndNowWidget]) follows when the whole big goal is marked complete
 // (big_goal_widget.dart). For each small goal it sets what the learner set out to do beside what
@@ -43,6 +50,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
+import '/components/pages/quiet_room_mastery/attempt.dart' show ItemKind;
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
@@ -58,7 +66,13 @@ import 'goal_setup_widget.dart' show GoalSetupWidget, dayLabel;
 import 'goal_source.dart';
 import 'goal_store.dart';
 import 'goal_tree_widget.dart'
-    show GoalTreeWidget, SkillBranch, gateLine, kGoalMissingLine, leftLearning;
+    show
+        GoalTreeWidget,
+        SkillBranch,
+        coreSkillName,
+        gateLine,
+        kGoalMissingLine,
+        leftLearning;
 import 'skill_detail_widget.dart' show kNoSkillLine;
 
 /// Shown on a skill that still has an item in Learning.
@@ -103,6 +117,12 @@ const String kConversationPointLine = '+1 Conversation';
 
 /// The tag on a self-reported point.
 const String kYouSaidTag = 'you said';
+
+/// Under a Words or Grammar line with items not Mastered yet, in the FFAssess board's words.
+const String kRestCountLine = 'The rest count the day each is Mastered.';
+
+/// The link from what a done skill unlocks to the tree.
+const String kSeeTheBranch = 'See the branch';
 
 /// Offered after a "Not yet" or "A lot" of help.
 const String kDoItAgain = 'Do it again';
@@ -224,19 +244,91 @@ List<String> celebrationLines(SmallGoal skill, int day, {String? feeling}) {
   ];
 }
 
-/// One +1 line of the celebration: the core skill the point counts for and its words.
-typedef PlusOneLine = ({CoreSkill skill, String label, bool youSaid});
+/// One +1 line of the celebration: the core skill the points count for, its words, and a
+/// [note] under it, or null.
+typedef PlusOneLine = ({
+  CoreSkill skill,
+  String label,
+  bool youSaid,
+  String? note
+});
 
-/// The +1 lines the done [skill] adds, from the points rules: its can-do counts as 1
-/// Conversation point, on the learner's word (`pointsForGoal`, goal_model.dart). Its items count
-/// on the day each reaches Mastered, not here. Pure.
-List<PlusOneLine> plusOneLines(SmallGoal skill) => const [
-      (
-        skill: CoreSkill.conversation,
-        label: kConversationPointLine,
-        youSaid: true
-      ),
-    ];
+/// "2 to go. The rest count the day each is Mastered."
+String restLine(int toGo) => '$toGo to go. $kRestCountLine';
+
+/// The +1 lines the done [skill] adds, from the points rules (`pointsForGoal`, goal_model.dart),
+/// in board order:
+///   * Words, then Grammar, when [kindOf] names an item of that kind: Words for a word and
+///     Grammar for any other kind, as the tree's `addsOf` splits them. "+N" counts the items
+///     Mastered (in [mastery]) on or after [since], the big goal's start day. An item Mastered
+///     before [since] was already the learner's and counts for neither. An item not Mastered
+///     yet adds the [restLine] note. An item with no known kind adds nothing;
+///   * 1 Conversation point for the can-do, on the learner's word.
+/// Pure.
+List<PlusOneLine> plusOneLines(SmallGoal skill,
+    {ItemKind? Function(String itemId)? kindOf,
+    Map<String, MasteryState> mastery = const {},
+    int? since}) {
+  final kinds = <CoreSkill>{};
+  final counted = <CoreSkill, int>{};
+  final toGo = <CoreSkill, int>{};
+  if (kindOf != null) {
+    for (final id in skill.itemIds.toSet()) {
+      final kind = kindOf(id);
+      if (kind == null) continue;
+      final core = kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar;
+      kinds.add(core);
+      final day = mastery[id]?.masteredOn;
+      if (day == null) {
+        toGo[core] = (toGo[core] ?? 0) + 1;
+      } else if (since == null || day >= since) {
+        counted[core] = (counted[core] ?? 0) + 1;
+      }
+    }
+  }
+  return [
+    for (final core in const [CoreSkill.words, CoreSkill.grammar])
+      if (kinds.contains(core))
+        (
+          skill: core,
+          label: '+${counted[core] ?? 0} ${coreSkillName(core)}',
+          youSaid: false,
+          note: (toGo[core] ?? 0) > 0 ? restLine(toGo[core]!) : null,
+        ),
+    (
+      skill: CoreSkill.conversation,
+      label: kConversationPointLine,
+      youSaid: true,
+      note: null,
+    ),
+  ];
+}
+
+/// The skills that open once [done] is done: each skill among [all] not done yet whose gate
+/// names [done] and has no other gate still open. End day first (ties by id). [done] counts as
+/// done even when [all] holds an older copy of it. Pure.
+List<SmallGoal> unlocksOf(SmallGoal done, Iterable<SmallGoal> all) {
+  final marked = done.isDone ? done : done.copyWith(doneDay: done.startDay);
+  final after = [
+    for (final s in all) s.id == done.id ? marked : s,
+    if (!all.any((s) => s.id == done.id)) marked,
+  ];
+  return [
+    for (final s in after)
+      if (s.id != done.id &&
+          !s.isDone &&
+          s.gate.contains(done.id) &&
+          openGates(s, after).isEmpty)
+        s
+  ]..sort((a, b) {
+      final byEnd = a.endDay.compareTo(b.endDay);
+      return byEnd != 0 ? byEnd : a.id.compareTo(b.id);
+    });
+}
+
+/// "Unlocks: I can chat. · I can plan a trip."
+String unlocksLine(List<SmallGoal> unlocks) =>
+    'Unlocks: ${unlocks.map((s) => s.canDo.trim()).join(' · ')}';
 
 /// The units of [big]: points so far (items Mastered since it began, and can-dos done) and
 /// items still waiting for Mastered. Pure.
@@ -335,8 +427,9 @@ class SelfAssessmentWidget extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Handed to the small goal setup that "Do it again" and "Level up" open. Null loads the
-  /// shipped catalog there.
+  /// Handed to the small goal setup that "Do it again" and "Level up" open. It also names the
+  /// item kinds for the celebration's Words and Grammar lines. Null loads the shipped catalog
+  /// in the setup, and here after the save.
   final ItemCatalog? catalog;
   final Clock clock;
 
@@ -372,6 +465,10 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
   /// The saved assessment, once the skill is done.
   SelfAssessment? _done;
   ({int soFar, int waiting})? _units;
+
+  /// The item kinds for the Words and Grammar lines: [SelfAssessmentWidget.catalog], else the
+  /// shipped catalog, loaded once the celebration shows. Null until then, or if it fails.
+  ItemCatalog? _catalog;
 
   int _loads = 0;
 
@@ -422,6 +519,7 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
           _goals = goals;
           _mastery = mastery;
           _skill = skill;
+          _catalog = widget.catalog;
           _feelings = feelingChoices(past);
           _answers = List.filled(
               skill?.successQuestions.length ?? kSuccessQuestionCount, null);
@@ -516,6 +614,7 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
         _units = big == null ? null : unitsOf(big, smalls, _mastery);
         _done = assessment;
       });
+      if (_catalog == null && done.itemIds.isNotEmpty) await _loadCatalog(load);
     } catch (e, s) {
       reportCaught(e, s, reason: 'while saving "I did it"');
       if (mounted && load == _loads) {
@@ -524,6 +623,17 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
           _saveError = e;
         });
       }
+    }
+  }
+
+  /// Loads the shipped catalog for the Words and Grammar lines, after the celebration shows.
+  /// Until it loads, or if it fails, only the Conversation line shows.
+  Future<void> _loadCatalog(int load) async {
+    try {
+      final catalog = await ItemCatalog.load();
+      if (mounted && load == _loads) setState(() => _catalog = catalog);
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the "I did it" catalog');
     }
   }
 
@@ -746,35 +856,70 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
           ),
       ];
 
-  /// One +1 line: the skill's colour dot, the point and, for a self-reported point, the "you
-  /// said" tag.
+  /// One +1 line: the skill's colour dot, the points, for a self-reported point the "you said"
+  /// tag, and the line's note under it.
   Widget _plusOne(QuietRoomTokens t, PlusOneLine line) => Padding(
         key: ValueKey('ia-point-${line.skill.name}'),
         padding: const EdgeInsets.only(top: 8),
-        child: Row(children: [
-          SkillDot(skill: line.skill, size: 10),
-          const SizedBox(width: 8),
-          Text(line.label,
-              key: line.skill == CoreSkill.conversation
-                  ? const ValueKey('ia-point')
-                  : null,
-              style: qrText(t,
-                  size: 15, weight: FontWeight.w600, color: t.inkStrong)),
-          if (line.youSaid) ...[
-            const SizedBox(width: 8),
-            Container(
-              key: const ValueKey('ia-you-said'),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                border: Border.all(color: t.border),
-                borderRadius: BorderRadius.circular(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _plusOneRow(t, line),
+            if (line.note case final note?)
+              Padding(
+                padding: const EdgeInsets.only(left: 18, top: 2),
+                child: Text(note,
+                    key: ValueKey('ia-rest-${line.skill.name}'),
+                    style: qrText(t, size: 13, color: t.inkMuted)),
               ),
-              child: Text(kYouSaidTag,
-                  style: qrText(t, size: 12, color: t.inkMuted)),
-            ),
           ],
-        ]),
+        ),
       );
+
+  Widget _plusOneRow(QuietRoomTokens t, PlusOneLine line) => Row(children: [
+        SkillDot(skill: line.skill, size: 10),
+        const SizedBox(width: 8),
+        Text(line.label,
+            key: line.skill == CoreSkill.conversation
+                ? const ValueKey('ia-point')
+                : null,
+            style: qrText(t,
+                size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+        if (line.youSaid) ...[
+          const SizedBox(width: 8),
+          Container(
+            key: const ValueKey('ia-you-said'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              border: Border.all(color: t.border),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(kYouSaidTag,
+                style: qrText(t, size: 12, color: t.inkMuted)),
+          ),
+        ],
+      ]);
+
+  /// What the done [skill] unlocks, with the "See the branch" link to the tree. Empty when it
+  /// unlocks nothing.
+  List<Widget> _unlocks(QuietRoomTokens t, SmallGoal skill) {
+    final next = unlocksOf(skill, _goals.smallGoals);
+    if (next.isEmpty) return const [];
+    return [
+      const SizedBox(height: 14),
+      Text(unlocksLine(next),
+          key: const ValueKey('ia-unlocks'),
+          style: qrText(t, size: 15, weight: FontWeight.w600, color: t.ink)),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          key: const ValueKey('ia-see-branch'),
+          onPressed: () => _backToQuest(skill),
+          child: const Text(kSeeTheBranch),
+        ),
+      ),
+    ];
+  }
 
   /// Page 4: the celebration.
   List<Widget> _doneView(
@@ -782,6 +927,13 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
     final lines = celebrationLines(skill, done.day, feeling: done.feeling);
     final units = _units;
     final retry = offersRetry(done);
+    final catalog = _catalog;
+    final big =
+        _goals.bigGoals.where((b) => b.id == skill.bigGoalId).firstOrNull;
+    final points = plusOneLines(skill,
+        kindOf: catalog == null ? null : (id) => catalog.byId(id)?.kind,
+        mastery: _mastery,
+        since: big?.startDay);
     return [
       _pageDots(t, kIDidItPages - 1),
       const SizedBox(height: 14),
@@ -793,13 +945,14 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
           child: Text(line, style: qrText(t, size: 17, color: t.inkStrong)),
         ),
       const SizedBox(height: 12),
-      for (final line in plusOneLines(skill)) _plusOne(t, line),
+      for (final line in points) _plusOne(t, line),
       if (units != null) ...[
         const SizedBox(height: 8),
         Text(unitsLine(units),
             key: const ValueKey('ia-units'),
             style: qrText(t, size: 14, color: t.ink)),
       ],
+      ..._unlocks(t, skill),
       const SizedBox(height: 20),
       if (retry)
         Padding(
