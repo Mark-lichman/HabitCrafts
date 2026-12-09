@@ -13,6 +13,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
@@ -356,6 +357,70 @@ void main() {
       expect(find.byType(SelfAssessmentWidget), findsNothing);
       final tree = tester.widget<GoalTreeWidget>(find.byType(GoalTreeWidget));
       expect(tree.goalId, 'coffee');
+    });
+
+    testWidgets(
+        'in the app, "Back to the quest" pops the pushed route and goes to the tree',
+        (tester) async {
+      tester.view.physicalSize = const Size(1000, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final store = (await tester.runAsync(readyStore))!;
+      final goals = (await tester.runAsync(() => goalStore()))!;
+      // The app pushes "I did it" as a pageless route over a GoRouter page, as
+      // skill_detail_widget.dart and milestone_reminder.dart do. The tree route
+      // nests under the home page, so the pushed route stays in the stack
+      // unless popUntil removes it.
+      final router = GoRouter(routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, _) => Scaffold(
+            body: TextButton(
+              key: const ValueKey('open-i-did-it'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SelfAssessmentWidget(
+                      skillId: 'food',
+                      goals: goals,
+                      store: store,
+                      clock: FixedClock(now)),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+          routes: [
+            GoRoute(
+              path: 'quietRoomGoalTree',
+              builder: (_, state) => Text(
+                  'tree:${state.uri.queryParameters['goal']}',
+                  key: const ValueKey('tree-stub')),
+            ),
+          ],
+        ),
+      ]);
+      addTearDown(router.dispose);
+      // The literal path is the oracle: the widget must build it to match.
+      expect(GoalTreeWidget.routePath, '/quietRoomGoalTree');
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-i-did-it')));
+      await tester.pumpAndSettle();
+      await settle(tester);
+
+      await answerQuestions(tester);
+      await answerHelpAndEnglish(tester);
+      await tapKey(tester, 'ia-feeling-Easy');
+      await tapKey(tester, 'ia-submit');
+      await tapKey(tester, 'ia-back-to-quest');
+      await tester.pumpAndSettle();
+
+      expect(find.text('tree:coffee'), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.toString(),
+          '/quietRoomGoalTree?goal=coffee');
+      expect(
+          find.byType(SelfAssessmentWidget, skipOffstage: false), findsNothing);
+      expect(find.byType(GoalTreeWidget), findsNothing);
     });
   });
 }
