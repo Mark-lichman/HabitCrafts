@@ -104,6 +104,91 @@ void main() {
     });
   });
 
+  // The pace saved on the big goal (plan 2026-12-09 starter tree, Task 6, O1, End state 4).
+  group('BigGoal pace', () {
+    BigGoal paced() => BigGoal.fromMap({
+          ..._big().toMap(),
+          'lessonsPerWeek': 4,
+          'sizeEstimate': 300,
+        });
+
+    test('an older goal with neither field reads both as null', () {
+      final g = BigGoal.fromMap(_big().toMap());
+      expect(g.lessonsPerWeek, isNull);
+      expect(g.sizeEstimate, isNull);
+    });
+
+    test('a goal with no pace writes the old key set, and no pace keys', () {
+      // A literal set, not one built from BigGoal: a new always-written field fails here.
+      expect(_big().toMap().keys.toSet(), {
+        'id',
+        'why',
+        'endState',
+        'startDay',
+        'dueDay',
+        'checkInWeekday',
+        'ifThen',
+        'status',
+      });
+    });
+
+    test('the pace round-trips through the wire map', () {
+      final g = paced();
+      expect(g.lessonsPerWeek, 4);
+      expect(g.sizeEstimate, 300);
+      expect(g.toMap()['lessonsPerWeek'], 4);
+      expect(g.toMap()['sizeEstimate'], 300);
+      expect(BigGoal.fromMap(g.toMap()).toMap(), g.toMap());
+    });
+
+    test(
+        'a paced goal holds every old key unchanged, so an older build reads it',
+        () {
+      final wire = paced().toMap();
+      expect(wire.keys.toSet().difference(_big().toMap().keys.toSet()),
+          {'lessonsPerWeek', 'sizeEstimate'});
+      final old = _big().toMap();
+      for (final key in old.keys) {
+        expect(wire[key], old[key], reason: key);
+      }
+    });
+
+    test('a pace value of the wrong type reads as null and never throws', () {
+      final g = BigGoal.fromMap({
+        ..._big().toMap(),
+        'lessonsPerWeek': 'five',
+        'sizeEstimate': 2.5,
+      });
+      expect(g.lessonsPerWeek, isNull);
+      expect(g.sizeEstimate, isNull);
+      expect(g.toMap().containsKey('lessonsPerWeek'), isFalse);
+      expect(g.toMap().containsKey('sizeEstimate'), isFalse);
+    });
+
+    test('a status change keeps the pace', () {
+      final g = paced().copyWith(status: GoalStatus.paused);
+      expect(g.status, GoalStatus.paused);
+      expect(g.lessonsPerWeek, 4);
+      expect(g.sizeEstimate, 300);
+    });
+
+    test('the constructor takes the pace', () {
+      const g = BigGoal(
+        id: 'b',
+        why: 'w',
+        endState: 'e',
+        startDay: 1,
+        dueDay: 2,
+        checkInWeekday: DateTime.monday,
+        ifThen: IfThen(cue: 'c', action: 'a'),
+        lessonsPerWeek: 6,
+        sizeEstimate: 80,
+      );
+      expect(g.toMap()['lessonsPerWeek'], 6);
+      expect(g.toMap()['sizeEstimate'], 80);
+    });
+  });
+
   group('SmallGoal', () {
     test(
         'holds can-do, items, gate, roots, dates, key phrase, 3 success questions',
