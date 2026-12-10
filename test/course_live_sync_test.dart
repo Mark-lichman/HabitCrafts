@@ -8,10 +8,12 @@
 // watch error and an offline account change nothing and keep the cached copy; after an
 // offline load, a manifest of the cached files keeps them and one of other files reloads; a
 // manifest of an account no longer signed in is ignored; a refused watch reopens after a
-// sign-out and sign-in; an account switch stops the old watch; a new upload stops the old
-// sync's picture prefetch; a new upload, or a newer manifest after an offline load, gives each
-// picture a new image cache key; and the Library card and the item page reload on the change with
-// no restart, and the item page shows an error when the upload drops its item.
+// sign-out and sign-in, also when the catalog serves its parsed files; an account switch stops
+// the old watch; a new upload stops the old sync's picture prefetch, and its downloads in
+// flight write neither the cache nor the index; a new upload, or a newer manifest after an
+// offline load, gives each picture a new image cache key; and the Library card, the Library
+// Sheets list and the item page reload on the change with no restart, and the item page shows
+// an error when the upload drops its item.
 
 import 'dart:async';
 import 'dart:convert';
@@ -29,6 +31,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
+    show StudiedKind;
+import 'package:habit_craft/components/pages/quiet_room_mastery/studied_toggle.dart'
+    show StudiedSheetsList;
 import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
@@ -326,7 +332,8 @@ void main() {
       account.files['img/$name'] = Uint8List.fromList([i]);
     }
     final gate = account.pictureGate = Completer<void>();
-    final source = _device(account, MemoryCourseCache(keepsOffline: true));
+    final cache = MemoryCourseCache(keepsOffline: true);
+    final source = _device(account, cache);
     LessonCatalog.useSourceForTest(source);
     await LessonCatalog.lessons();
     final oldPrefetch = source.prefetched;
@@ -341,6 +348,80 @@ void main() {
     await oldPrefetch;
     expect(pictures(), hasLength(4),
         reason: 'the superseded sync fetches no more pictures');
+
+    // The four downloads in flight finished after the upload: none reaches the cache.
+    expect(cache.files.keys.where((p) => p.startsWith('img/')), isEmpty,
+        reason: 'a superseded download writes no picture');
+    final index = json.decode(utf8.decode(cache.files['.index.json']!)) as Map;
+    expect(index.keys.where((p) => (p as String).startsWith('img/')), isEmpty,
+        reason: 'a superseded download writes no index entry');
+    expect(index[kCourseLessonsFile], 'lessons-v1');
+  });
+
+  test('a picture downloaded before any upload reaches the cache', () async {
+    account.pictures['P0.webp'] = 'pic-v1';
+    account.files['img/P0.webp'] = Uint8List.fromList([7]);
+    final cache = MemoryCourseCache(keepsOffline: true);
+    final source = _device(account, cache);
+    LessonCatalog.useSourceForTest(source);
+    await LessonCatalog.lessons();
+    await source.prefetched;
+    expect(cache.files['img/P0.webp'], [7]);
+    final index = json.decode(utf8.decode(cache.files['.index.json']!)) as Map;
+    expect(index['img/P0.webp'], 'pic-v1');
+  });
+
+  for (final read in ['lessons', 'grammar']) {
+    test(
+        'after a sign-out and sign-in, a $read read of the cached course '
+        'reopens the watch', () async {
+      String? uid = 'alice';
+      LessonCatalog.useSourceForTest(_device(
+          account, MemoryCourseCache(keepsOffline: true),
+          uid: () => uid));
+      await LessonCatalog.lessons();
+      await LessonCatalog.grammar();
+      expect(account.watches, 1);
+
+      // Firestore ends the listener once the account signs out: the watch stops.
+      uid = null;
+      account.watch.addError(const SocketException('permission-denied'));
+      await _drain();
+      expect(account.watch.hasListener, isFalse);
+
+      // The same account signs in, and the catalog serves its parsed files.
+      uid = 'alice';
+      if (read == 'lessons') {
+        await LessonCatalog.lessons();
+      } else {
+        await LessonCatalog.grammar();
+      }
+      expect(account.watches, 2, reason: 'the cached read reopens the watch');
+
+      final before = LessonCatalog.changes.value;
+      account.upload(_secondUpload(), 'lessons-v2');
+      await _drain();
+      expect(LessonCatalog.changes.value, before + 1);
+    });
+  }
+
+  test('a cached read while signed out opens no watch', () async {
+    String? uid = 'alice';
+    final source =
+        _device(account, MemoryCourseCache(keepsOffline: true), uid: () => uid);
+    LessonCatalog.useSourceForTest(source);
+    await LessonCatalog.lessons();
+    uid = null;
+    account.watch.addError(const SocketException('permission-denied'));
+    await _drain();
+    source.watch();
+    expect(account.watches, 1);
+
+    // Signed in again before any load of this account: the read itself starts the watch.
+    final fresh = _device(account, MemoryCourseCache(keepsOffline: true),
+        uid: () => 'alice');
+    fresh.watch();
+    expect(account.watches, 1, reason: 'no loaded course, so no watch yet');
   });
 
   test('two pictures of one file differ across an upload', () async {
@@ -433,6 +514,38 @@ void main() {
     await _settle(tester);
     expect(find.textContaining('Second upload course · '), findsOneWidget);
     expect(find.textContaining('Made-up test course'), findsNothing);
+  });
+
+  testWidgets('the Library Sheets list shows the new course with no restart',
+      (tester) async {
+    LessonCatalog.useSourceForTest(
+        _device(account, MemoryCourseCache(keepsOffline: true)));
+    // The lesson 2 word count, counted from the words file itself.
+    final words = json.decode(utf8.decode(_bytes(kCourseLessonsFile)))
+        as Map<String, dynamic>;
+    final lesson2 = (words['lessons'] as List)
+        .cast<Map>()
+        .firstWhere((l) => l['lesson'] == 2)['items'] as List;
+    final n = lesson2.length;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StudiedSheetsList(
+            store: JpStoreMemory(), goals: const EmptyGoalSource()),
+      ),
+    ));
+    await _settle(tester);
+    final sheet = find.byKey(ValueKey('sheet-${StudiedKind.words.wire}-2'));
+    expect(find.descendant(of: sheet, matching: find.text('$n words')),
+        findsOneWidget);
+
+    account.upload(_withoutItem('L02_00'), 'lessons-v2');
+    await _settle(tester);
+    expect(find.descendant(of: sheet, matching: find.text('${n - 1} words')),
+        findsOneWidget,
+        reason: 'the Sheets list reloads the course the upload changed');
+    expect(find.descendant(of: sheet, matching: find.text('$n words')),
+        findsNothing);
   });
 
   testWidgets('the open item page shows the new course with no restart',

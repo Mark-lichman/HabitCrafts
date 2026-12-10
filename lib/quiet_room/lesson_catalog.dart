@@ -78,13 +78,22 @@ class LessonCatalog {
   /// The words file. A failed load is dropped from the cache, so the next call retries.
   static Future<JpLessonsDoc> lessons() {
     _forgetOtherOwner();
+    _keepWatching();
     return _lessons ??= _loadLessons(source);
   }
 
   /// The grammar file. A failed load is dropped from the cache, so the next call retries.
   static Future<JpGrammarDoc> grammar() {
     _forgetOtherOwner();
+    _keepWatching();
     return _grammar ??= _loadGrammar(source);
+  }
+
+  /// A cached parsed file reads nothing from the source, so the source's watch could stay
+  /// stopped after a sign-out and sign-in of the same account. Each read restarts it.
+  static void _keepWatching() {
+    final from = source;
+    if (from is CourseChanges) (from as CourseChanges).watch();
   }
 
   /// Drops the parsed files when the account changed since they loaded.

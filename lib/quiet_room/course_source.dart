@@ -51,6 +51,11 @@ abstract class CourseSource {
 abstract interface class CourseChanges {
   /// One event per change. The next read loads the new course.
   Stream<void> get changes;
+
+  /// Starts the watch again for the signed-in account whose course is loaded, if it stopped.
+  /// A reader that keeps its parsed files calls it, because it reads no file that would
+  /// start the watch, such as after a sign-out and sign-in of the same account.
+  void watch();
 }
 
 /// No course could be loaded: signed out, no course on the account, or offline before the
@@ -202,6 +207,14 @@ class AccountCourseSource implements CourseSource, CourseChanges {
 
   @override
   Object? get owner => _uid();
+
+  /// Signed out, or with no loaded course, it does nothing: the next read starts the watch.
+  @override
+  void watch() {
+    final uid = _uid();
+    if (uid == null || uid.isEmpty || !_synced.containsKey(uid)) return;
+    _startWatch(uid);
+  }
 
   @override
   Future<String> readFile(String name) async {
@@ -426,7 +439,8 @@ class _Synced {
   final Map<String, String> have;
   CourseManifest? manifest;
 
-  /// True once a newer manifest replaced this sync. Its picture prefetch then stops.
+  /// True once a newer manifest replaced this sync. Its picture prefetch then stops, and a
+  /// download still in flight writes neither the cache nor the index.
   bool superseded = false;
 
   /// True when the cache holds every course file of [m] at [m]'s hash.
@@ -456,6 +470,9 @@ class _Synced {
 
   Future<Uint8List> _download(String path, String? hash) async {
     final bytes = await remote.download(path);
+    // A newer manifest replaced this sync while the download ran. Its index and its bytes
+    // may be older than the new sync's, so it writes neither.
+    if (superseded) return bytes;
     await cache.write(path, bytes);
     if (hash != null) {
       have[path] = hash;
