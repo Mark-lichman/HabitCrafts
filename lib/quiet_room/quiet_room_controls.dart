@@ -106,15 +106,14 @@ class QrQuietLink extends StatelessWidget {
             const EdgeInsets.symmetric(horizontal: QuietRoomMetrics.space8),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusXs)),
-      ),
-      child: Text(
-        label,
-        style: qrText(t, size: 14, weight: FontWeight.w600, color: t.inkMuted)
-            .copyWith(
+        // The style rides textStyle, not the Text, so the button resolves the colour from
+        // foregroundColor or disabledForegroundColor. An explicit Text colour would win over both.
+        textStyle: qrText(t, size: 14, weight: FontWeight.w600).copyWith(
           decoration: TextDecoration.underline,
           decorationColor: t.borderControl,
         ),
       ),
+      child: Text(label),
     );
   }
 }

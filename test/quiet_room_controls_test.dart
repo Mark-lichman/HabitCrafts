@@ -171,6 +171,23 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('l')));
         expect(taps, 1);
       });
+
+      testWidgets('a null onPressed draws the subtle ink in $name',
+          (tester) async {
+        await pumpBody(tester,
+            const QrQuietLink(key: ValueKey('l'), label: 'Study record'),
+            theme: theme);
+        final style =
+            styleUnder<TextButton>(tester, find.byKey(const ValueKey('l')));
+        expect(resolve(style.foregroundColor, {WidgetState.disabled}),
+            t.inkSubtle);
+        // The drawn colour, not the style, proves the Text carries no colour of its own.
+        expect(textColor(tester, 'Study record'), t.inkSubtle);
+        expect(textColor(tester, 'Study record'), isNot(t.inkMuted));
+        final rich = tester.widget<RichText>(find.descendant(
+            of: find.text('Study record'), matching: find.byType(RichText)));
+        expect(rich.text.style?.decoration, TextDecoration.underline);
+      });
     }
   });
 
