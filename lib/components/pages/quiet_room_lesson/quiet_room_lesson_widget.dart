@@ -567,7 +567,7 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
           child: Container(
             constraints:
                 const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
-            padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+            padding: const EdgeInsets.fromLTRB(15, 13, 4, 13),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -614,27 +614,6 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
                           ],
                         ],
                       ),
-                    ),
-                    // Hearing the word gives nothing away that the kana does not already
-                    // show, so it stays available while the gloss is still hidden.
-                    IconButton(
-                      icon: Icon(Icons.volume_up_outlined,
-                          size: 19, color: t.inkMuted),
-                      tooltip: 'Hear it',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () async {
-                        // S4: a speaker that does nothing and says nothing is a silent
-                        // failure. Report the reason.
-                        final err = await SpeechService.instance.speak(kana);
-                        if (err != null && mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(err,
-                                style:
-                                    GoogleFonts.schibstedGrotesk(fontSize: 13)),
-                            duration: const Duration(seconds: 5),
-                          ));
-                        }
-                      },
                     ),
                     if (group != null) _groupBadge(t, group, uncertain),
                   ],
@@ -696,7 +675,32 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
       ),
     );
 
-    // The pills sit outside the card's tap target, so a grade never turns the card back.
+    // Hearing the word gives nothing away that the kana does not already show, so it
+    // stays available while the gloss is still hidden. It sits outside the card's
+    // excludeSemantics node, so a screen reader reaches it as its own button.
+    final speaker = Padding(
+      padding: const EdgeInsets.fromLTRB(0, 6, 6, 0),
+      child: IconButton(
+        icon: Icon(Icons.volume_up_outlined, size: 19, color: t.inkMuted),
+        tooltip: 'Hear it',
+        visualDensity: VisualDensity.compact,
+        onPressed: () async {
+          // S4: a speaker that does nothing and says nothing is a silent
+          // failure. Report the reason.
+          final err = await SpeechService.instance.speak(kana);
+          if (err != null && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content:
+                  Text(err, style: GoogleFonts.schibstedGrotesk(fontSize: 13)),
+              duration: const Duration(seconds: 5),
+            ));
+          }
+        },
+      ),
+    );
+
+    // The pills and the speaker sit outside the card's tap target, so a grade never turns
+    // the card back.
     final id = i.itemId;
     final graded = _graded[id];
     final target = id == widget.initialWord;
@@ -711,7 +715,10 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          card,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Expanded(child: card), speaker],
+          ),
           if (shown || graded != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
