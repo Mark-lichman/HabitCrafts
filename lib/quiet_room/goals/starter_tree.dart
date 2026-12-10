@@ -214,10 +214,16 @@ class _Spec {
       );
 }
 
+/// The 〜 and ～ marks a tool title may carry.
+final RegExp _tilde = RegExp('[〜～]');
+
+/// [title] with its 〜 marks cut and its ends trimmed.
+String _bare(String title) => title.replaceAll(_tilde, '').trim();
+
 /// The first tool title of [items] that is kana once its 〜 marks are cut, else [fallback].
 String _phrase(Iterable<ItemDef> items, String fallback) {
   for (final i in items) {
-    final t = i.title.replaceAll(RegExp('[〜～]'), '').trim();
+    final t = _bare(i.title);
     if (isKana(t)) return t;
   }
   return fallback;
@@ -235,8 +241,7 @@ List<_Spec> _talk(List<SheetTools> sheets, ItemCatalog catalog,
   final repair = [
     for (final i in catalog.items)
       if (!leftLearning(i.id) &&
-          kRepairKana
-              .any((k) => i.title.replaceAll(RegExp('[〜～]'), '').contains(k)))
+          kRepairKana.any((k) => _bare(i.title).contains(k)))
         i
   ];
   final repairIds = {for (final i in repair) i.id};

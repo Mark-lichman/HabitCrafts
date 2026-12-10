@@ -7,6 +7,8 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart'
+    show kNewPerDay;
 import 'package:habit_craft/quiet_room/goals/goal_checks.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart'
@@ -45,7 +47,7 @@ final catalog = ItemCatalog.fromDocs({
     {
       'lesson': 27,
       'points': [
-        {'id': 'g.mashou', 'pattern': '〜ましょう'},
+        {'id': 'g.mashou', 'pattern': '～ましょう'},
       ],
     },
     {
@@ -112,6 +114,7 @@ List<StarterSkill> treeOf(
   StarterTemplate template, {
   int lessonsPerWeek = 5,
   bool Function(String itemId) leftLearning = nothingLeft,
+  int dailyNew = kNewPerDay,
 }) =>
     starterTree(
       big: big,
@@ -120,6 +123,7 @@ List<StarterSkill> treeOf(
       today: today,
       lessonsPerWeek: lessonsPerWeek,
       leftLearning: leftLearning,
+      dailyNew: dailyNew,
     );
 
 /// Whether the gates of [skills] hold a cycle: a walk along gates that comes back.
@@ -262,14 +266,7 @@ void main() {
 
       test('a first skill that runs past a near due day ends on it', () {
         final near = goal(big.id, big.endState, today + 30);
-        final slow = starterTree(
-            big: near,
-            template: template,
-            catalog: catalog,
-            today: today,
-            lessonsPerWeek: 1,
-            leftLearning: nothingLeft,
-            dailyNew: 1);
+        final slow = treeOf(near, template, lessonsPerWeek: 1, dailyNew: 1);
         expect(slow, isNotEmpty);
         expect(slow.first.draft.endDay, today + 30);
       });
@@ -390,6 +387,13 @@ void main() {
       expect(g29.draft.keyPhrase, isNot(contains('下')));
       expect(isKana(g29.draft.keyPhrase), isTrue);
     });
+
+    test('a grammar key phrase drops the wave dash and the full-width tilde',
+        () {
+      final byKey = {for (final s in tree) s.key: s.draft.keyPhrase};
+      expect(byKey['grammar-26'], 'たいです');
+      expect(byKey['grammar-27'], 'ましょう');
+    });
   });
 
   group('Pass an exam: the JLPT N4 tree', () {
@@ -482,22 +486,8 @@ void main() {
     });
 
     test('a slower pace through the daily limit pushes the tree later', () {
-      final fast = starterTree(
-          big: big,
-          template: template,
-          catalog: catalog,
-          today: today,
-          lessonsPerWeek: 7,
-          leftLearning: nothingLeft,
-          dailyNew: 1);
-      final slow = starterTree(
-          big: big,
-          template: template,
-          catalog: catalog,
-          today: today,
-          lessonsPerWeek: 1,
-          leftLearning: nothingLeft,
-          dailyNew: 1);
+      final fast = treeOf(big, template, lessonsPerWeek: 7, dailyNew: 1);
+      final slow = treeOf(big, template, lessonsPerWeek: 1, dailyNew: 1);
       expect(slow.first.draft.endDay, greaterThan(fast.first.draft.endDay));
     });
 
@@ -513,14 +503,7 @@ void main() {
     test('a skill that runs past the due day ends on it, if 2 weeks remain',
         () {
       final near = goal('five', 'Speak like a 5-year-old.', today + 30);
-      final tree = starterTree(
-          big: near,
-          template: template,
-          catalog: catalog,
-          today: today,
-          lessonsPerWeek: 1,
-          leftLearning: nothingLeft,
-          dailyNew: 1);
+      final tree = treeOf(near, template, lessonsPerWeek: 1, dailyNew: 1);
       expect(tree.map((s) => s.key), ['words-1']);
       expect(tree.single.draft.endDay, today + 30);
     });
