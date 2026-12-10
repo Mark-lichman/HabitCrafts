@@ -56,8 +56,12 @@
 // The tree wears the shared Quiet Room controls (quiet_room_controls.dart, plan 2026-12-09, Task
 // 5): the goal's end state is a Quiet Room heading, "Pause or drop" is a quiet link, "I did it"
 // and "Set your first goal" are primary buttons, "+ New small goal" and "See all goals" are
-// secondary buttons. The Goals tab page shows no back arrow. A tree for any other goal keeps
-// one.
+// secondary buttons. The tree shows a back arrow only when a screen sits below it
+// (Navigator.canPop): a tree pushed from All goals has one, the router's Goals tab page has none
+// (operator ruling, Checkpoint 2, 2026-12-10).
+//
+// An active goal offers "Build a starter tree" (starter_tree_widget.dart, plan 2026-12-09, Task
+// 8): a primary button on a goal with no skills, a quiet link on a goal with skills.
 
 import 'dart:async';
 import 'dart:ui' show PathMetric;
@@ -85,6 +89,7 @@ import 'goal_source.dart';
 import 'self_assessment_widget.dart'
     show SelfAssessmentWidget, assessmentsOf, kYouSaidTag;
 import 'skill_detail_widget.dart';
+import 'starter_tree_widget.dart' show StarterTreeWidget, kBuildStarterTreeLine;
 
 /// Shown when the account holds no goal to draw.
 const String kNoGoalLine = 'No goal yet.';
@@ -567,6 +572,19 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens the starter tree for [goal] (starter_tree_widget.dart, plan 2026-12-09, Task 8).
+  Future<void> _openStarterTree(BigGoal goal) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StarterTreeWidget(
+        bigGoalId: goal.id,
+        goals: _source,
+        store: _store,
+        catalog: _catalog ?? widget.catalog,
+      ),
+    ));
+    if (mounted) await _load();
+  }
+
   /// The words of the button that opens the goal's upkeep, or null when its status offers no
   /// change (complete, or a status a later build wrote).
   static String? _upkeepLabel(GoalStatus s) => switch (s) {
@@ -606,9 +624,10 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       current: _isMain ? QuietRoomTab.goals : null, child: _screen(context));
 
   Widget _screen(BuildContext context) {
-    // The Goals tab page shows no back arrow: the nav bar moves between tabs. A tree for any
-    // other goal keeps its back arrow.
-    final back = !_isMain;
+    // A back arrow shows when a screen sits below this one to go back to (Navigator.canPop):
+    // a tree pushed from All goals has one, the router's tab page has none (operator ruling,
+    // Checkpoint 2, 2026-12-10). The nav bar moves between tabs either way.
+    final back = Navigator.canPop(context);
     if (!_loaded) {
       return QrStudyScaffold(
           showBack: back,
@@ -694,6 +713,23 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           ]),
           if (tree.goal.status == GoalStatus.active) ...[
             const SizedBox(height: 16),
+            // A goal with no skills offers a starter tree as its call to action. A goal with
+            // skills keeps it as a quiet link.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: tree.branches.isEmpty
+                  ? QrPrimaryButton(
+                      key: const ValueKey('tree-starter'),
+                      label: kBuildStarterTreeLine,
+                      onPressed: () => _openStarterTree(tree.goal),
+                    )
+                  : QrQuietLink(
+                      key: const ValueKey('tree-starter'),
+                      label: kBuildStarterTreeLine,
+                      onPressed: () => _openStarterTree(tree.goal),
+                    ),
+            ),
+            const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: QrSecondaryButton(

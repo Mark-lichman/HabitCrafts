@@ -20,8 +20,9 @@
 //
 // It wears the shared Quiet Room controls (quiet_room_controls.dart, plan 2026-12-09, Task 5):
 // its title is a Quiet Room heading ([QrHeading]), "Set a big goal" is a secondary button and
-// "Study record" is a quiet link. As a tab page it shows no back arrow: the nav bar moves
-// between tabs.
+// "Study record" is a quiet link. It shows a back arrow only when a screen sits below it
+// (Navigator.canPop): pushed over the goal tree it has one, as the router's Progress tab page
+// it has none (operator ruling, Checkpoint 2, 2026-12-10). The nav bar moves between tabs.
 //
 // The screen listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09,
 // Task 2) and reloads when a goal changes, so a goal saved on the web shows on an open phone.
@@ -206,9 +207,12 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
       current: QuietRoomTab.progress, child: _screen(context));
 
   Widget _screen(BuildContext context) {
+    // A back arrow only when a screen sits below this one, as on the goal tree (operator
+    // ruling, Checkpoint 2, 2026-12-10).
+    final back = Navigator.canPop(context);
     if (!_loaded) {
       return QrStudyScaffold(
-          showBack: false,
+          showBack: back,
           child: qrLoadingOr(context, _error, 'Could not open your goals:'));
     }
     final t = QuietRoomTokens.of(context);
@@ -222,7 +226,7 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
       });
     final skills = _skills;
     return QrStudyScaffold(
-      showBack: false,
+      showBack: back,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [

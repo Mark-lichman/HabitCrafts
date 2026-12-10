@@ -52,6 +52,7 @@ import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
 import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart';
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
+import 'package:habit_craft/quiet_room/goals/starter_tree_widget.dart';
 
 const _uid = 'smoke-user';
 
@@ -577,6 +578,8 @@ final _goalScreens = <String, (Type, String)>{
   GoalSetupWidget.routePath: (GoalSetupWidget, kNoBigGoalLine),
   // Setting a big goal (Task 24): with no goal named it opens the setup.
   BigGoalWidget.routePath: (BigGoalWidget, kBigGoalTitle),
+  // The starter tree (plan 2026-12-09, Task 8): with no active goal there is no tree to build.
+  StarterTreeWidget.routePath: (StarterTreeWidget, kStarterNoGoalLine),
   // "I did it" (Task 17): with no skill named it says the skill is not on the goals.
   SelfAssessmentWidget.routePath: (SelfAssessmentWidget, kNoSkillLine),
   // Then-and-now (Task 17): with no goal named there is nothing to look back on.

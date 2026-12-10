@@ -903,26 +903,75 @@ void main() {
   group('the Quiet Room controls', () {
     final back = find.byTooltip('Back');
 
-    testWidgets('the Goals tab page shows no back arrow, another tree does',
+    // Operator ruling (Checkpoint 2, 2026-12-10): a back arrow shows when a screen sits below
+    // the tree (Navigator.canPop), whichever goal it draws, and never on a page with none.
+    testWidgets(
+        'a tree shows a back arrow only when a screen sits below it, for any goal',
         (tester) async {
       final store = await tester.runAsync(() => storeWith(coffeeMastery()));
-      for (final (id, arrow) in [
-        (null, false),
-        ('coffee', false),
-        ('trip', true),
-        ('kyoto', true),
-        ('gone', true),
-      ]) {
-        await pumpScreen(
-            tester,
-            GoalTreeWidget(
-                key: ValueKey('tree-$id'),
-                goalId: id,
-                goals: FakeGoals(twoActiveGoals()),
-                store: store,
-                catalog: catalog));
-        expect(back, arrow ? findsOneWidget : findsNothing, reason: 'goal $id');
+      for (final id in [null, 'coffee', 'trip', 'kyoto', 'gone']) {
+        GoalTreeWidget tree() => GoalTreeWidget(
+            key: ValueKey('tree-$id'),
+            goalId: id,
+            goals: FakeGoals(twoActiveGoals()),
+            store: store,
+            catalog: catalog);
+        await pumpScreen(tester, tree());
+        expect(back, findsNothing, reason: 'goal $id, nothing below');
+
+        final nav = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(MaterialApp(
+            key: ValueKey('pushed-$id'),
+            navigatorKey: nav,
+            home: const Scaffold(body: Text('below'))));
+        nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => tree()));
+        await tester.pump();
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pumpAndSettle();
+        expect(back, findsOneWidget, reason: 'goal $id, pushed');
       }
+    });
+
+    testWidgets(
+        'under the router, the main goal\'s tree pushed from All goals shows a '
+        'back arrow that goes back to All goals', (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpGoalTabs(tester, FakeGoals(coffeeGoals()), store!);
+      expect(find.byType(AllGoalsWidget), findsOneWidget);
+      expect(back, findsNothing);
+
+      await tapThrough(tester, find.byKey(const ValueKey('goal-row-coffee')));
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-branch-order')), findsOneWidget);
+      expect(back, findsOneWidget);
+
+      await tapThrough(tester, back);
+      expect(find.byType(GoalTreeWidget), findsNothing);
+      expect(find.byType(AllGoalsWidget), findsOneWidget);
+      expect(back, findsNothing);
+    });
+
+    testWidgets(
+        'under the router, All goals pushed over the Goals tab shows a back '
+        'arrow that goes back to the tree', (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpGoalTabs(
+          tester,
+          FakeGoals(
+              GoalSnapshot(bigGoals: [big('trip', status: GoalStatus.paused)])),
+          store!);
+      await tapThrough(tester, find.byKey(const ValueKey('nav-goals')));
+      expect(find.text(kNoActiveGoalLine), findsOneWidget);
+      expect(back, findsNothing);
+
+      await tapThrough(tester, find.byKey(const ValueKey('tree-all-goals')));
+      expect(find.byType(AllGoalsWidget), findsOneWidget);
+      expect(back, findsOneWidget);
+
+      await tapThrough(tester, back);
+      expect(find.byType(AllGoalsWidget), findsNothing);
+      expect(find.text(kNoActiveGoalLine), findsOneWidget);
+      expect(back, findsNothing);
     });
 
     testWidgets('the Goals tab page with no goal shows no back arrow',
