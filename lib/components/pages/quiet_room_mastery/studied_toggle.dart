@@ -403,7 +403,8 @@ String studiedSheetLine(StudiedSheet sheet) {
 }
 
 /// The Sheets list: every word list and grammar lesson with its Studied toggle. It reads the
-/// catalog and the studied set once, and each saved toggle change updates its studied set.
+/// catalog and the studied set at open and again when a new course upload arrives, and each
+/// saved toggle change updates its studied set.
 class StudiedSheetsList extends StatefulWidget {
   const StudiedSheetsList({
     super.key,

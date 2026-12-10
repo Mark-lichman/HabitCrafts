@@ -9,7 +9,8 @@
 // offline load, a manifest of the cached files keeps them and one of other files reloads; a
 // manifest of an account no longer signed in is ignored; a refused watch reopens after a
 // sign-out and sign-in; an account switch stops the old watch; a new upload stops the old
-// sync's picture prefetch; and the Library card and the item page reload on the change with
+// sync's picture prefetch; a new upload, or a newer manifest after an offline load, gives each
+// picture a new image cache key; and the Library card and the item page reload on the change with
 // no restart, and the item page shows an error when the upload drops its item.
 
 import 'dart:async';
@@ -340,6 +341,40 @@ void main() {
     await oldPrefetch;
     expect(pictures(), hasLength(4),
         reason: 'the superseded sync fetches no more pictures');
+  });
+
+  test('two pictures of one file differ across an upload', () async {
+    final source = _device(account, MemoryCourseCache(keepsOffline: true));
+    LessonCatalog.useSourceForTest(source);
+    await LessonCatalog.lessons();
+    final before = source.picture('L02_00.webp');
+
+    // The listener's first snapshot changes nothing, so the image cache key stays.
+    account.watch.add(account.now());
+    await _drain();
+    expect(source.picture('L02_00.webp'), before);
+    expect(source.picture('L02_00.webp').hashCode, before.hashCode);
+
+    account.upload(_secondUpload(), 'lessons-v2');
+    await _drain();
+    final after = source.picture('L02_00.webp');
+    expect(after, isNot(equals(before)),
+        reason: 'the image cache must not show the old upload\'s picture');
+    expect(source.picture('L02_00.webp'), after);
+  });
+
+  test('loaded offline, a newer manifest gives a new picture key', () async {
+    final source = _device(account, _cachedFirstUpload(keepsOffline: true));
+    LessonCatalog.useSourceForTest(source);
+    account.online = false;
+    await LessonCatalog.lessons();
+    final before = source.picture('L02_00.webp');
+
+    // The cached files are the newest, but a picture shown offline came from any copy.
+    account.online = true;
+    account.watch.add(account.now());
+    await _drain();
+    expect(source.picture('L02_00.webp'), isNot(equals(before)));
   });
 
   test('a watch that ended in an error starts again with the next load',

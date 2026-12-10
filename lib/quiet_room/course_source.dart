@@ -214,7 +214,13 @@ class AccountCourseSource implements CourseSource, CourseChanges {
   }
 
   @override
-  ImageProvider picture(String file) => CoursePicture(this, file, owner);
+  ImageProvider picture(String file) =>
+      CoursePicture(this, file, owner, generation: _generation);
+
+  /// Bumped each time a manifest from the watch replaces the one the loaded course was
+  /// checked against. [CoursePicture] keys the image cache by it, so a re-uploaded picture
+  /// with the same file name decodes again in place of the old image.
+  int _generation = 0;
 
   /// The bytes of the picture [file]: the cached copy while it matches the manifest, else
   /// downloaded and cached. Offline, any cached copy.
@@ -333,6 +339,9 @@ class AccountCourseSource implements CourseSource, CourseChanges {
         // Loaded offline, and the cached files are the newest: keep them, and check the
         // pictures against the manifest from now on.
         synced.manifest = latest;
+        // A picture shown offline came from any cached copy, which this manifest may
+        // replace.
+        _generation++;
         if (synced.cache.keepsOffline) prefetched = synced.prefetchPictures();
         return;
       }
@@ -340,6 +349,7 @@ class AccountCourseSource implements CourseSource, CourseChanges {
       // `.part` file.
       synced.superseded = true;
       _synced.remove(uid);
+      _generation++;
       _changes.add(null);
     }, onError: (Object _) {
       // A failed load is dropped already, so the next read loads the newest manifest.
@@ -488,16 +498,21 @@ class _Synced {
 }
 
 /// A course picture, read from the device cache ([AccountCourseSource.pictureBytes]). Two
-/// pictures are equal when they name the same file of the same account.
+/// pictures are equal when they name the same file of the same account and course upload.
 @immutable
 class CoursePicture extends ImageProvider<CoursePicture> {
-  const CoursePicture(this.source, this.file, this.owner);
+  const CoursePicture(this.source, this.file, this.owner,
+      {this.generation = 0});
 
   final AccountCourseSource source;
   final String file;
 
   /// The account the picture belongs to, so the image cache never shows another account's.
   final Object? owner;
+
+  /// The source's course upload count when the picture was made, so the image cache never
+  /// shows a picture from an older upload.
+  final int generation;
 
   @override
   Future<CoursePicture> obtainKey(ImageConfiguration configuration) =>
@@ -522,10 +537,12 @@ class CoursePicture extends ImageProvider<CoursePicture> {
       other is CoursePicture &&
       identical(other.source, source) &&
       other.file == file &&
-      other.owner == owner;
+      other.owner == owner &&
+      other.generation == generation;
 
   @override
-  int get hashCode => Object.hash(identityHashCode(source), file, owner);
+  int get hashCode =>
+      Object.hash(identityHashCode(source), file, owner, generation);
 
   @override
   String toString() => 'CoursePicture($file)';
