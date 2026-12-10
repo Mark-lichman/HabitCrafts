@@ -23,7 +23,7 @@ name: the Topics search finds ideas, and a `source_file` entry stands for no ite
 other entry lists the data files it came from (`from`). The cataloged files are the extraction
 bundles under `bundles/`, each draft in `drafts/` (the `L<n>.json` lessons and `_points.json`),
 `uses.json`, `kanji_n5_n4.json`, `corrections.json`, `particle_clozes.json`,
-`particle_sentences.json` and `jp_lessons.json`.
+`particle_sentences.json`, `class_notes.json` (when it exists) and `jp_lessons.json`.
 `jp_grammar.json` holds the catalog and has no entry of its own. The pictures in `img/`, the
 judge files under `review/` and the archived Tanos pages under `pipeline/jp/tanos/` have no
 entry.
@@ -33,7 +33,8 @@ fails if this doc restates one.
 🚨 **Course material never enters the repo** (plan 2026-11-30-learning-mastery-build, D4). The
 pipeline's inputs sit in the course input folder that `JP_COURSE_INPUT_DIR` names: `bundles/`,
 `drafts/`, `review/`, `corrections.json`, `particle_clozes.json`, `particle_english.json`,
-`particle_sentences.json` and `uses.json`. The course the app loads sits in the course folder
+`particle_sentences.json`, `uses.json` and, when there are class notes, `class_notes.json`.
+The course the app loads sits in the course folder
 that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json` and `img/`. Only
 `kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo. A
 catalog entry names a file by the variable of its folder, for example
@@ -45,7 +46,7 @@ catalog entry names a file by the variable of its folder, for example
 
 | File | Role | Origin | Produced by |
 | --- | --- | --- | --- |
-| `jp_lessons.json` | vocabulary, lesson by lesson; the file states its own missing lessons | Langoal word-list PDFs | an extractor run from a scratchpad (see Regenerating), then `pipeline/jp/vocab_clean.py` |
+| `jp_lessons.json` | vocabulary, lesson by lesson; the file states its own missing lessons | Langoal word-list PDFs, plus the class words of `class_notes.json` | an extractor run from a scratchpad (see Regenerating), then `pipeline/jp/vocab_clean.py`; `publish.py` then adds the class words |
 | `jp_grammar.json` | grammar lessons, particles, number tables, verb pairs, conjugation drill, and the catalog | everything below, merged | **only** `pipeline/jp/publish.py`, never by hand |
 | `bundles/s01_number/` | counters, months, dates and lengths of time | `number.pdf`, a picture of a table with an OCR layer | `s01_counters.py` |
 | `bundles/s02_pairs_mari/` | transitive and intransitive verb pairs with examples | Mari's Canva table | `s02_pairs_mari.py` |
@@ -59,6 +60,7 @@ catalog entry names a file by the variable of its folder, for example
 | `corrections.json` | approved sources and reviewed corrections | Mark's review | by hand |
 | `particle_clozes.json` | a cloze for each particle whose example does not hold it verbatim | hand-written from Mari's particle examples | by hand; `publish.py` blanks the rest itself |
 | `particle_sentences.json` | more cloze sentences for each particle, with English, beside its lesson example; published in each particle's `sentences` with the file's `reviewed` flag | LM Drafting, checked by `publish.particle_sentences()` and a judge pass recorded in the file | an LM, then Mark's review |
+| `class_notes.json` | optional: grammar points and words from Mark's classes, with a `reviewed` flag. A class point (`class.L<n>.<k>`) passes the same draft rules as Mari's points and publishes in its lesson's `points` after Mari's. A class word joins its lesson's word list in `jp_lessons.json` as `class_L<n>_<k>`, with no picture. Append new words at the end of the list. A word's id counts its place among its lesson's class words, and its study record follows the id, so removing or moving a word gives its record to the next word. Each one's catalog entry has a `from` of `class_notes.json`. With no file, the course publishes as before | Mark's class notes, drafted by an LM | an LM, then Mark's review; `publish.py` checks it and writes the words into `jp_lessons.json` |
 | `img/` | illustrations for the speaking drill | embedded images in the Langoal sheets | the vocabulary extractor |
 
 The `jp_lessons.json`, `jp_grammar.json` and `img/` rows sit in the course folder
@@ -245,7 +247,7 @@ of Today. That page computes them from the store each time it opens.
 `item_catalog.dart` builds the catalog of items from the two lesson files once per loaded course.
 A failed course load keeps no catalog, and a new account gets a new one.
 Each item has a stable id, the join key between the catalog, the attempt log and the schedule: a
-word's id is its image stem (`id` holds the same stem), and the header of `item_catalog.dart` lists the id
+word's id is its image stem or, for a word with no image, its own id (`id` holds the same stem), and the header of `item_catalog.dart` lists the id
 shape of every kind. Each item has one or more **probes**, the question templates that can ask
 it, and the same header lists the probes of every kind. A grammar point's example sentences are
 the Say-it track: they can be practised, but they never count toward mastery. The **say card**

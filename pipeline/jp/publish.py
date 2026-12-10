@@ -10,7 +10,8 @@ sends the folder to Storage under users/<uid>/course/ and writes the manifest la
 
 Every input is read from the course input folder, INPUT_DIR (common.py,
 JP_COURSE_INPUT_DIR), outside the repo too (Task 28): the reviewed bundles under
-bundles/, the drafts under drafts/, corrections.json and the three particle files.
+bundles/, the drafts under drafts/, corrections.json, the three particle files and, when it
+exists, class_notes.json.
 
 Only sources listed in corrections.json "approved_sources" are published. Each
 correction is applied by item id and field, and the publish FAILS if a correction's
@@ -51,6 +52,16 @@ The word file gives いたい no spelling: its headache card reads いたいで�
 あたまが. speech_spellings.json holds the spelling of each such word (痛い), and
 `speech_dictionary` reads it beside the word file, so the #88 sentence gets its 痛.
 
+Class notes (design update plan 2026-12-06, Task 16) are one optional input,
+class_notes.json at the top of the input folder: grammar points and words from Mark's
+classes, and a `reviewed` flag. A class point (`class.L<n>.<k>`) carries its own pattern,
+goal, uses, example and drafted lesson, passes `check_draft` like a draft of Mari's points,
+and publishes in its lesson's `points` after Mari's (D10), with the file's flag as
+`reviewed`. A malformed class point fails the publish, since nothing else would show it. A
+class word joins its lesson's word list as `class_L<n>_<k>` with no image (D11):
+`publish_class_words` writes it into jp_lessons.json, before the speech forms. With no
+file, the course publishes as it did before the file existed.
+
 A vocabulary card is spoken on the practice screen, so each word of jp_lessons.json gets
 its forms too, in a `speech` list (`word_speech`): the word after its context phrase
 (頭{あたま}が 痛{いた}いです), then the word alone. `publish_word_speech` writes them into
@@ -64,9 +75,10 @@ import re
 from pathlib import Path
 
 from common import BUNDLE_DIR, COURSE_DIR, INPUT_DIR, is_kana
-from catalog import build as build_catalog
+from catalog import CLASS_KEY, build as build_catalog, check_class_lessons, load_class_notes
 from conjugate import conjugate, group
 from ruby import HAS_KANJI, KANJI, plain_of, ruby_errors
+from vocab_clean import add_class_words
 
 HERE = Path(__file__).parent
 ASSET = COURSE_DIR / "jp_grammar.json"
@@ -370,16 +382,39 @@ def publish_word_speech(path: Path = LESSONS, spellings: Path = SPELLINGS) -> in
     return carried
 
 
-def check_draft(d: dict, mari: dict) -> list[str]:
+def publish_class_words(path: Path = LESSONS) -> int:
+    """Writes the class words of class_notes.json into the word file at [path], in place
+    (vocab_clean.add_class_words). The file is rewritten only when that changes it, so with
+    no class notes and no class words in it, it stays byte for byte. Returns how many
+    class words it holds."""
+    words = load_class_notes()["words"]
+    vocab = json.loads(path.read_text(encoding="utf-8"))
+    merged = add_class_words(vocab, words)
+    if merged != vocab:
+        path.write_text(json.dumps(merged, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{'wrote' if merged != vocab else 'kept'} {path.name}: {len(words)} class words")
+    return len(words)
+
+
+# The fields of a class point the published point leaves out or sets itself.
+CLASS_POINT_INPUT = ("id", "lesson", "pattern", "goal", "uses", "example", "requires_forms",
+                     "reviewed")
+
+
+def check_draft(d: dict, mari: dict, whose: str = "Mari's") -> list[str]:
+    """Why the drafted points of [d] fail the draft rules (empty: they pass). [mari] maps
+    each point a draft may hold to its checklist row, whose `example` must open the
+    draft's two examples. The class points (Task 16) pass the same rules, checked against
+    themselves, with [whose] naming them in the messages."""
     errs = []
     for p in d.get("points", []):
         pid = p.get("id")
         if pid not in mari:
-            errs.append(f"{pid}: not one of Mari's points")
+            errs.append(f"{pid}: not one of {whose} points")
             continue
         ex = p.get("examples", [])
         if len(ex) != 2 or ex[0].get("jp") != mari[pid]["example"]:
-            errs.append(f"{pid}: first example must be Mari's, verbatim")
+            errs.append(f"{pid}: first example must be {whose}, verbatim")
         pr = p.get("practice", [])
         if len(pr) < 2:
             errs.append(f"{pid}: needs at least 2 practice items")
@@ -622,25 +657,42 @@ def run(out: Path = ASSET) -> tuple[dict, list[str]]:
             continue
         add_speech(d, dictionary)
         lessons[d["lesson"]] = d
+    # Class points pass the same draft rules, each against its own example. Unlike a
+    # draft, a failing one fails the publish: no checklist row would show it instead.
+    notes = load_class_notes()
+    check_class_lessons(notes, s04["lessons"])
+    class_points = notes["points"]
+    errs = check_draft({"points": class_points}, {p["id"]: p for p in class_points},
+                       whose="its own")
+    if errs:
+        raise SystemExit(f"{CLASS_KEY}: " + "; ".join(errs))
+    add_speech({"points": class_points}, dictionary)
     # Cataloging runs before Publishing: every item's type and uses come from it, so the
     # app's search and sort read the same catalog the pipeline checked.
     catalog = build_catalog(bundles=bundles)
     cat_uses = {e["id"]: e["uses"] for e in catalog["entries"]}
-    missing = set(mari) - set(cat_uses)
+    missing = (set(mari) | {p["id"] for p in class_points}) - set(cat_uses)
     if missing:
         raise SystemExit(f"catalog: grammar points with no entry {sorted(missing)}")
     grammar = []
     for n in s04["lessons"]:
         pts = [p for p in s04["items"] if p["lesson"] == n]
+        cls = [p for p in class_points if p["lesson"] == n]
         d = lessons.get(n, {})
         drafted = {p["id"]: p for p in d.get("points", [])}
         grammar.append({
             "lesson": n, "title": d.get("title", ""),
-            "status": "draft" if d else "outline",
+            # A class point carries its drafted lesson, so its lesson is a draft too.
+            "status": "draft" if d or cls else "outline",
             "points": [{"id": p["id"], "pattern": p["pattern"], "goal": p["goal"],
                         "uses": cat_uses[p["id"]], "prereqs": prereqs(p),
                         "example": p["example"], **{k: v for k, v in drafted.get(p["id"], {}).items()
-                                                     if k not in ("id",)}} for p in pts],
+                                                     if k not in ("id",)}} for p in pts]
+            # Class points follow Mari's points in their lesson (D10).
+            + [{"id": p["id"], "pattern": p["pattern"], "goal": p["goal"],
+                "uses": cat_uses[p["id"]], "prereqs": prereqs(p), "example": p["example"],
+                **{k: v for k, v in p.items() if k not in CLASS_POINT_INPUT},
+                "reviewed": notes["reviewed"]} for p in cls],
         })
 
     doc = {
@@ -675,7 +727,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="upload the course folder to this account after publishing")
     ap.add_argument("--bucket", help="the Storage bucket (default: JP_COURSE_BUCKET)")
     args = ap.parse_args(argv)
-    # The word file first: the grammar file's catalog reads it.
+    # The word file first: the grammar file's catalog reads it. The class words join it
+    # before its speech forms are drafted, so they get theirs too.
+    publish_class_words()
     publish_word_speech()
     run()
     if args.upload:

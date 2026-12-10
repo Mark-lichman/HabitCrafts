@@ -42,7 +42,10 @@ the copy in step 2 must exist first.
      (keep the five source folder names);
    - the whole `drafts/` and `review/` folders, under the same names;
    - `corrections.json`, `particle_clozes.json`, `particle_english.json`,
-     `particle_sentences.json` and `uses.json`, at the top of the folder.
+     `particle_sentences.json` and `uses.json`, at the top of the folder;
+   - `class_notes.json`, at the top of the folder too, when you have class notes. It is
+     optional: without it the course publishes as before. With it, `publish.py` adds its
+     grammar points to their lessons and writes its words into `jp_lessons.json`.
 
    `kanji_n5_n4.json`, `speech_spellings.json` and `tanos/` stay in the repo. Back this
    folder up too: after Task 20 it is the only copy. After a new extractor run,

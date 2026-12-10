@@ -8,7 +8,8 @@
   {"id": "topic", "label": "Naming a topic"},
   {"id": "counting", "label": "Counting"},
   {"id": "transitivity", "label": "Who does it"},
-  {"id": "forms", "label": "Verb forms"}
+  {"id": "forms", "label": "Verb forms"},
+  {"id": "order", "label": "Saying what comes first"}
  ],
  "points": {
   "made.L1.1": ["reason"],
