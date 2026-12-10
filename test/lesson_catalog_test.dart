@@ -87,6 +87,10 @@ class _FakeAccount implements CourseRemote {
     });
   }
 
+  /// No live upload here: course_live_sync_test.dart covers the manifest watch.
+  @override
+  Stream<CourseManifest?> manifests() => const Stream.empty();
+
   @override
   Future<Uint8List> download(String path) async {
     if (!online) throw const SocketException('offline');
@@ -120,6 +124,50 @@ class _GatedSource implements CourseSource {
   @override
   ImageProvider picture(String file) =>
       throw UnimplementedError('no picture in this test');
+}
+
+/// A source of one account whose course a test replaces during a read: an upload seen by
+/// the manifest watch. The read of [uploadAfterReading] takes the old text, then [next]
+/// becomes the course and [changes] fires, and the read returns the old text.
+class _UploadingSource implements CourseSource, CourseChanges {
+  _UploadingSource(this.files,
+      {required this.uploadAfterReading, required Map<String, String> next})
+      : _next = next;
+
+  Map<String, String> files;
+  final String uploadAfterReading;
+  Map<String, String>? _next;
+  final StreamController<void> _changes =
+      StreamController<void>.broadcast(sync: true);
+
+  @override
+  Object? get owner => 'alice';
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  void watch() {}
+
+  @override
+  Future<String> readFile(String name) async {
+    final text = files[name]!;
+    // A real read is never done in the call that starts it.
+    await Future<void>.value();
+    final next = _next;
+    if (name == uploadAfterReading && next != null) {
+      _next = null;
+      files = next;
+      _changes.add(null);
+    }
+    return text;
+  }
+
+  @override
+  ImageProvider picture(String file) =>
+      throw UnimplementedError('no picture in this test');
+
+  Future<void> close() => _changes.close();
 }
 
 /// The picture files of the made-up course's words, read from its words file.
@@ -656,6 +704,38 @@ void main() {
       gate.complete();
       expect(idsOf(await loading), bobIds);
     });
+
+    // The upload lands after the grammar read (between the load's two reads) or after
+    // the words read (the load holds both old files). Each expected catalog comes from
+    // ItemCatalog.fromDocs over the second upload's raw files.
+    for (final held in [kCourseGrammarFile, kCourseLessonsFile]) {
+      test('a course upload after the $held read never mixes two uploads',
+          () async {
+        final second = addBob();
+        final secondIds =
+            idsOf(ItemCatalog.fromDocs(second.grammar, second.lessons));
+        expect(secondIds, isNot(expectedIds));
+        final uploading = _UploadingSource(
+            {
+              kCourseGrammarFile: json.encode(rawGrammar),
+              kCourseLessonsFile: json.encode(rawLessons),
+            },
+            uploadAfterReading: held,
+            next: {
+              kCourseGrammarFile: json.encode(second.grammar),
+              kCourseLessonsFile: json.encode(second.lessons),
+            });
+        addTearDown(uploading.close);
+        LessonCatalog.useSourceForTest(uploading);
+        final before = LessonCatalog.changes.value;
+
+        final loaded = await ItemCatalog.load();
+        expect(LessonCatalog.changes.value, before + 1);
+        expect(idsOf(loaded), secondIds);
+        expect(loaded.byId('L02_00'), isNull);
+        expect(identical(await ItemCatalog.load(), loaded), isTrue);
+      });
+    }
 
     test('a words-file picture path shows the account picture by file name',
         () {

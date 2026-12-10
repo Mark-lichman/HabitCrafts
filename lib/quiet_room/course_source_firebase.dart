@@ -3,8 +3,9 @@
 // The app's course source: the signed-in account's course in Firebase (plan
 // 2026-11-30-learning-mastery-build, Task 19). The manifest is the Firestore document
 // `users/{uid}/jp_course/manifest`, and the files sit under `users/{uid}/course/` in Storage.
-// Both are owner-only (firebase/firestore.rules, firebase/storage.rules). An anonymous
-// sign-in (the speaking drill's) counts as signed out, as the rules treat it.
+// Both are owner-only (firebase/firestore.rules, firebase/storage.rules). The same snapshot
+// listener on the manifest runs on the phone and the web, so both pick up a new upload. An
+// anonymous sign-in (the speaking drill's) counts as signed out, as the rules treat it.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -49,6 +50,19 @@ class FirebaseCourseRemote implements CourseRemote {
     final data = snap.data();
     return data == null ? null : CourseManifest.fromJson(data);
   }
+
+  /// A snapshot listener on the manifest document (plan 2026-12-09-starter-tree, Task 1).
+  /// A snapshot from the device's Firestore cache is skipped: it may hold an older manifest
+  /// than the one just read from the server, and offline it brings nothing new.
+  @override
+  Stream<CourseManifest?> manifests() => FirebaseFirestore.instance
+          .doc('users/$uid/jp_course/manifest')
+          .snapshots()
+          .where((snap) => !snap.metadata.isFromCache)
+          .map((snap) {
+        final data = snap.data();
+        return data == null ? null : CourseManifest.fromJson(data);
+      });
 
   @override
   Future<Uint8List> download(String path) async {

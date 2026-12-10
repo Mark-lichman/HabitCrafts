@@ -57,6 +57,18 @@
 //     step. No answer (the dialog never shown) changes nothing and syncs nothing until the
 //     next sign-in.
 //
+//   * Live sync (plan 2026-12-09, Task 3, End state 3). While a non-anonymous user stays
+//     signed in and the app is open, the host also listens: to the account's `jp_events` and
+//     `jp_days` (`JpRemote.changes`, newer than the sync cursor, this device's own pushes
+//     left out) and to this device's answers and side events (`JpStore.localWrites`). Each
+//     change restarts one wait ([liveDebounce]); when the wait ends, one sync joins the step
+//     queue below, so a burst of answers runs one sync. That sync is the resume's sync, so
+//     every owner guard and ruling above applies to it unchanged. The listeners start after
+//     the sign-in sync and again on a resume that finds them stopped. They stop when the call
+//     arrives, so before any wipe: sign-out (a sign-out that stops restarts them), account
+//     delete (never again for that uid) and an account switch. An anonymous user, or nobody,
+//     never gets one. A host built with no [liveDebounce] never listens.
+//
 // Every step runs one at a time, in the order called, so a wipe never races a sync. A failed
 // sync (offline, the rules refused) is reported to [JpSyncHost.onError] and never thrown: the
 // phone keeps working offline (PIN-9), and the next sign-in or resume tries again.
@@ -88,6 +100,10 @@ const String kSyncOwnerMetaKey = 'sync.owner';
 /// The store flag prefix of a record kept on the phone ("keep local"): the prefix plus the old
 /// owner's uid holds that record as a study export (study_export.dart).
 const String kKeptRecordMetaPrefix = 'sync.kept.';
+
+/// How long the app's live sync waits after the last change, on this device or another,
+/// before it runs one sync. Every change inside the wait restarts it.
+const Duration kJpLiveSyncDebounce = Duration(seconds: 3);
 
 /// The prefix of the browser's SharedPreferences study keys the web wipe removes.
 const String kJpPrefsPrefix = 'jp.';
@@ -236,6 +252,7 @@ class JpSyncHost with WidgetsBindingObserver {
     void Function(Object error, StackTrace stack)? onError,
     Future<void> Function()? clearPrefs,
     this.askOwner,
+    this.liveDebounce,
   })  : _openStore = openStore ?? sharedJpStore,
         _remoteFor = remoteFor ?? _firestoreRemote,
         _loadLookup = loadLookup ?? catalogLookup,
@@ -246,8 +263,9 @@ class JpSyncHost with WidgetsBindingObserver {
         _clearPrefs = clearPrefs ?? clearJpPrefs;
 
   /// The app's host. main.dart feeds it the auth stream and app resumes and sets its
-  /// [askOwner]; the profile page calls its [signOut].
-  static final JpSyncHost instance = JpSyncHost();
+  /// [askOwner]; the profile page calls its [signOut]. It syncs live ([kJpLiveSyncDebounce]).
+  static final JpSyncHost instance =
+      JpSyncHost(liveDebounce: kJpLiveSyncDebounce);
 
   final Future<JpStore> Function() _openStore;
   final JpRemote Function(String uid) _remoteFor;
@@ -285,8 +303,31 @@ class JpSyncHost with WidgetsBindingObserver {
   /// The tail of the step chain.
   Future<void> _tail = Future.value();
 
+  /// The live sync's wait after the last change; null means no live sync.
+  final Duration? liveDebounce;
+
+  /// The uid the live listeners run for; null while none run.
+  String? _liveUid;
+
+  /// Moves on at each stop, so a start or a wait begun before the stop does nothing after it.
+  int _liveGen = 0;
+
+  StreamSubscription<void>? _remoteSub;
+  StreamSubscription<void>? _localSub;
+  Timer? _liveTimer;
+
+  /// The uid account delete forgot: no live listener runs for it again.
+  String? _deleted;
+
   /// The uid the host syncs for now.
   String? get uid => _uid;
+
+  /// The uid the live listeners run for; null while none run.
+  String? get liveUid => _liveUid;
+
+  /// Settles when every step queued so far has run.
+  @visibleForTesting
+  Future<void> get idle => _tail;
 
   /// Starts listening for app resumes.
   void attach() => WidgetsBinding.instance.addObserver(this);
@@ -309,11 +350,15 @@ class JpSyncHost with WidgetsBindingObserver {
         : null;
     if (next == _uid) return _tail;
     final previous = _uid;
+    _stopLive();
+    final gen = _liveGen;
     _setUid(next);
-    return _step(() async {
+    _step(() async {
       if (previous != null && isWeb) await _lost(previous, await _openStore());
       if (next != null) await _sync(next, ask: true);
     });
+    if (next != null) _step(() => _startLive(next, gen));
+    return _tail;
   }
 
   /// The web lost [previous] without Log Out: a revoked session or another tab's sign-out.
@@ -336,16 +381,25 @@ class JpSyncHost with WidgetsBindingObserver {
   /// Account delete, called after the Auth user is deleted. On the web it wipes the store,
   /// unsynced answers too, because a deleted uid can never push them. The phone wipes nothing.
   /// A failed wipe is reported to [onError], like every step.
+  /// The live listeners stop first, on the phone too, and never start again for this uid.
   Future<void> forget() {
+    _deleted = _uid;
+    _stopLive();
     if (!isWeb) return _tail;
     return _step(() async => _wipe(await _openStore()));
   }
 
-  /// An app resume: syncs when a non-anonymous user is signed in.
+  /// An app resume: syncs when a non-anonymous user is signed in, then starts the live
+  /// listeners again when they stopped (a listener error, or a sign-out the user stopped).
   Future<void> resume() {
     final id = _uid;
     if (id == null) return _tail;
-    return _step(() => _sync(id, ask: false));
+    _step(() => _sync(id, ask: false));
+    if (_liveUid != id) {
+      final gen = _liveGen;
+      _step(() => _startLive(id, gen));
+    }
+    return _tail;
   }
 
   /// Sign-out, called before the auth sign-out: a last sync pushes what this device has not,
@@ -363,7 +417,15 @@ class JpSyncHost with WidgetsBindingObserver {
       {Future<bool> Function()? signOutAnyway,
       Future<bool> Function()? signOutWithoutStore}) {
     final id = _uid;
+    // The live listeners stop now, before the wipe. A sign-out that stops starts them again.
+    _stopLive();
     final result = Completer<bool>();
+    result.future.then((signedOut) {
+      if (!signedOut && id != null && _uid == id) {
+        final gen = _liveGen;
+        _step(() => _startLive(id, gen));
+      }
+    });
     _step(() async {
       try {
         final JpStore store;
@@ -545,6 +607,69 @@ class JpSyncHost with WidgetsBindingObserver {
       deviceName: deviceName,
       clock: _clock,
     ).run();
+  }
+
+  /// Starts the live listeners for [id], unless the host has no [liveDebounce], [id] is no
+  /// longer signed in, account delete forgot it, they already run, or a stop came first. The
+  /// remote listener hears changes newer than the sync cursor, this device's pushes left out.
+  /// A remote listener error is reported and stops both; the next resume starts them again.
+  /// [gen] is the generation read when the start was queued, so a stop that runs before this
+  /// step (a sign-out during the sign-in sync) cancels it. A store that will not open is not
+  /// reported here: the sync step queued before this one already reported it.
+  Future<void> _startLive(String id, int gen) async {
+    final debounce = liveDebounce;
+    if (debounce == null ||
+        gen != _liveGen ||
+        _uid != id ||
+        _deleted == id ||
+        _liveUid == id) {
+      return;
+    }
+    final JpStore store;
+    try {
+      store = await _openStore();
+    } catch (_) {
+      return;
+    }
+    final kept = await store.meta(kSyncCursorMetaKey);
+    final device = await store.deviceId();
+    if (gen != _liveGen || _uid != id || _liveUid != null) return;
+    final cursor =
+        kept == null || kept.isEmpty ? null : DateTime.parse(kept).toUtc();
+    _liveUid = id;
+    _remoteSub = _remoteFor(id)
+        .changes(after: cursor, ignoreDevice: device)
+        .listen((_) => _kick(id, gen, debounce),
+            onError: (Object e, StackTrace s) {
+      onError(e, s);
+      if (gen == _liveGen) _stopLive();
+    });
+    _localSub = store.localWrites.listen((_) => _kick(id, gen, debounce));
+  }
+
+  /// A change: the wait starts over, and its end queues one sync for [id], the resume's sync.
+  void _kick(String id, int gen, Duration debounce) {
+    if (gen != _liveGen) return;
+    _liveTimer?.cancel();
+    _liveTimer = Timer(debounce, () {
+      _liveTimer = null;
+      if (gen != _liveGen || _uid != id) return;
+      _step(() => _sync(id, ask: false));
+    });
+  }
+
+  /// Stops the live listeners and any wait, at once: a cancelled subscription delivers nothing
+  /// more, and a start or a wait begun before the stop does nothing after it. The caller's
+  /// wipe is a later step, so it always runs after the stop.
+  void _stopLive() {
+    _liveGen++;
+    _liveUid = null;
+    _liveTimer?.cancel();
+    _liveTimer = null;
+    unawaited(_remoteSub?.cancel());
+    unawaited(_localSub?.cancel());
+    _remoteSub = null;
+    _localSub = null;
   }
 
   /// The web wipe: the store's own wipe, then the browser's `jp.` keys. A store with no wipe

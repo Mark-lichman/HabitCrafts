@@ -220,12 +220,17 @@ def test_every_word_has_one_catalog_word_entry():
 
 # ───────────── the lesson doc (PIN-13) ─────────────
 
+# The words just before a number that make it a plan task or an issue number.
+TASK_OR_ISSUE = re.compile(r"(?:\btask\s+|#)$", re.I)
+
+
 def _prose_numbers(text: str) -> list[tuple[int, str, str]]:
     """Integers in the doc's prose, each with the words after it and its line.
 
     Code fences and inline code are skipped: a path or a date is not a count. A number
     glued to a word character or a hyphen (L26, s04, 8課, 3.3, PIN-13) is part of a
-    name, not a count. A period that ends the sentence ("holds 620.") does not hide the
+    name, not a count. A number after "Task" or "#" (Task 16, #359) names a plan task or an
+    issue, not a count. A period that ends the sentence ("holds 620.") does not hide the
     number.
     """
     text = re.sub(r"```.*?```", "", text, flags=re.S)
@@ -233,6 +238,8 @@ def _prose_numbers(text: str) -> list[tuple[int, str, str]]:
     for line in text.splitlines():
         prose = re.sub(r"`[^`]*`", "", line)
         for m in re.finditer(r"(?<![\w.{/-])\d+(?![\w}/]|\.\w)", prose):
+            if TASK_OR_ISSUE.search(prose[:m.start()]):
+                continue
             found.append((int(m.group()), prose[m.end():].lower(), line.strip()))
     return found
 
@@ -281,13 +288,14 @@ def test_the_doc_scan_catches_a_restated_count():
     counts = {words, small, 15, 89}
     for text in (f"The vocabulary has {words} words.", f"It holds {small} items.",
                  f"The vocabulary holds {words}.", f"({small} items)",
-                 f"a {words}-word vocabulary"):
+                 f"a {words}-word vocabulary", f"Task 16 added {words} words (#89)."):
         assert any(_restates(n, a, counts) for n, a, _ in _prose_numbers(text)), text
     # Every number in the negative probe is treated as a live count, so each one must be
-    # skipped on its form alone (an ordinal, a path, a dotted section, a hyphenated id),
-    # whatever the data files count today.
+    # skipped on its form alone (an ordinal, a path, a dotted section, a hyphenated id, a
+    # plan task or an issue number), whatever the data files count today.
     probe = ("Run sources 1 and 2 before 3 and 4. See `docs/plans/2026-10-24-x.md`, "
-             "section 3.3. The rule is binding (PIN-13).")
+             "section 3.3. The rule is binding (PIN-13). Task 16 added the words, "
+             "see #89 and task 15.")
     probe_counts = counts | {int(n) for n in re.findall(r"\d+", probe)}
     assert not any(_restates(n, a, probe_counts) for n, a, _ in _prose_numbers(probe))
 

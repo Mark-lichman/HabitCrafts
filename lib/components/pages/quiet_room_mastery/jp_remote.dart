@@ -15,6 +15,12 @@
 //     the position moves, forward, and completed turns on, never off (PIN-10).
 // Every call throws `JpRemoteUnavailable` (or the backend's own error) when the remote cannot
 // be reached, and changes nothing it did not finish.
+//
+// `JpRemote.changes` is the live change signal (plan 2026-12-09, Task 3): the sync host listens
+// while a non-anonymous user stays signed in, and runs a sync when another device changes the
+// record.
+
+import 'dart:async';
 
 import 'jp_event.dart';
 import 'jp_store.dart';
@@ -90,6 +96,14 @@ abstract class JpRemote {
 
   /// Every device that synced, newest sync first.
   Future<List<JpDevice>> devices();
+
+  /// The live change signal (plan 2026-12-09, Task 3): a snapshot listener on `jp_events` and
+  /// `jp_days`. It emits when the server's newest event changes to one newer than [after] that
+  /// a device other than [ignoreDevice] pushed, and when the server's latest day plan is
+  /// created or moves. On listen it emits once if the newest event held is newer than [after]
+  /// and not [ignoreDevice]'s. Cancelling the subscription stops the listener. The signal
+  /// carries no data: the listener runs a sync, which pulls.
+  Stream<void> changes({DateTime? after, String? ignoreDevice});
 }
 
 /// An in-memory remote for tests. Every event goes through its map form ([JpEvent.toFirestore])
@@ -128,16 +142,66 @@ class JpRemoteMemory implements JpRemote {
   /// The stored document for [eventId], as Firestore would hold it.
   Map<String, dynamic>? document(String eventId) => _events[eventId]?.doc;
 
+  /// The open [changes] listeners.
+  final List<_Watch> _watches = [];
+
+  /// How many [changes] listeners are open. Tests read it to see a listener start and stop.
+  int get changeListeners => _watches.length;
+
   @override
   Future<void> pushEvents(List<JpEvent> events) async {
     _check();
+    var created = false;
     for (final e in events) {
       createAttempts++;
       // Create only: an existing document is never touched (PIN-3).
       if (_events.containsKey(e.eventId)) continue;
       _serverNow = _serverNow.add(const Duration(milliseconds: 1));
       _events[e.eventId] = (doc: e.toFirestore(), serverAt: _serverNow);
+      created = true;
     }
+    if (created) {
+      for (final w in [..._watches]) {
+        w.newestEvent(_newest());
+      }
+    }
+  }
+
+  /// The newest event held: its device id and server time; null when none.
+  ({String? deviceId, DateTime serverAt})? _newest() {
+    ({Map<String, dynamic> doc, DateTime serverAt})? best;
+    for (final e in _events.values) {
+      if (best == null || e.serverAt.isAfter(best.serverAt)) best = e;
+    }
+    return best == null
+        ? null
+        : (deviceId: best.doc['deviceId'] as String?, serverAt: best.serverAt);
+  }
+
+  /// Tells each listener the day plan for [day] was created or moved, when it is the latest.
+  void _dayMoved(int day) {
+    if (_days.keys.any((d) => d > day)) return;
+    for (final w in [..._watches]) {
+      w.out.add(null);
+    }
+  }
+
+  @override
+  Stream<void> changes({DateTime? after, String? ignoreDevice}) {
+    late final StreamController<void> out;
+    late final _Watch watch;
+    out = StreamController<void>(
+      onListen: () {
+        watch = _Watch(out, after, ignoreDevice);
+        _watches.add(watch);
+        watch.newestEvent(_newest());
+      },
+      onCancel: () {
+        _watches.remove(watch);
+        unawaited(out.close());
+      },
+    );
+    return out.stream;
   }
 
   @override
@@ -162,7 +226,11 @@ class JpRemoteMemory implements JpRemote {
   @override
   Future<DayRecord> createDay(DayRecord record) async {
     _check();
-    return _days[record.day] ??= record;
+    final held = _days[record.day];
+    if (held != null) return held;
+    _days[record.day] = record;
+    _dayMoved(record.day);
+    return record;
   }
 
   @override
@@ -171,9 +239,12 @@ class JpRemoteMemory implements JpRemote {
     _check();
     final old = _days[day];
     if (old == null) return null;
-    return _days[day] = old.copyWith(
+    final after = old.copyWith(
         position: position > old.position ? position : old.position,
         completed: old.completed || completed);
+    _days[day] = after;
+    if (after != old) _dayMoved(day);
+    return after;
   }
 
   @override
@@ -189,5 +260,24 @@ class JpRemoteMemory implements JpRemote {
     _check();
     return [..._devices.values]
       ..sort((a, b) => b.lastSyncUtc.compareTo(a.lastSyncUtc));
+  }
+}
+
+/// One open [JpRemoteMemory.changes] listener. Like the Firestore listener, it remembers the
+/// newest server time it has seen, so the same newest event never emits twice.
+class _Watch {
+  _Watch(this.out, this.seen, this.ignoreDevice);
+
+  final StreamController<void> out;
+  DateTime? seen;
+  final String? ignoreDevice;
+
+  void newestEvent(({String? deviceId, DateTime serverAt})? newest) {
+    if (newest == null) return;
+    final old = seen;
+    if (old != null && !newest.serverAt.isAfter(old)) return;
+    seen = newest.serverAt;
+    if (ignoreDevice != null && newest.deviceId == ignoreDevice) return;
+    out.add(null);
   }
 }

@@ -13,14 +13,14 @@
    "explain": "じしょForm＋まえに says what you do before something else.",
    "form": "じしょForm＋まえに",
    "examples": [
-    {"jp": "たべる まえに てを あらいます。", "jp_ruby": "食{た}べる 前{まえ}に 手{て}を 洗{あら}います。", "en": "I wash my hands before I eat."},
+    {"jp": "たべる まえに てを あらいます。", "jp_ruby": "食{た}べる 前{まえ}に 手{て}を あらいます。", "en": "I wash my hands before I eat."},
     {"jp": "でかける まえに でんわします。", "jp_ruby": "出{で}かける 前{まえ}に 電話{でんわ}します。", "en": "I call before I go out."}
    ],
    "practice": [
     {"kind": "fill", "prompt": "がっこうに いく＿＿ あさごはんを たべます。", "prompt_ruby": "学校{がっこう}に 行{い}く＿＿ 朝{あさ}ご飯{はん}を 食{た}べます。", "en": "I eat breakfast before I go to school.", "answer": "まえに", "answer_ruby": "前{まえ}に", "accepted": [], "accepted_ruby": []},
     {"kind": "fill", "prompt": "うちを でる＿＿ でんきを けします。", "prompt_ruby": "うちを 出{で}る＿＿ 電気{でんき}を けします。", "en": "I turn off the light before I leave home.", "answer": "まえに", "answer_ruby": "前{まえ}に", "accepted": [], "accepted_ruby": []},
     {"kind": "choose", "prompt": "ねる＿＿ ほんを よみます。", "prompt_ruby": "ねる＿＿ 本{ほん}を 読{よ}みます。", "en": "I read a book before I sleep.", "answer": "まえに", "answer_ruby": "前{まえ}に", "accepted": [], "accepted_ruby": [], "options": ["まえに", "あとで", "ながら"], "options_ruby": ["前{まえ}に", "あとで", "ながら"]},
-    {"kind": "choose", "prompt": "ごはんを たべる＿＿ てを あらいます。", "prompt_ruby": "ご飯{はん}を 食{た}べる＿＿ 手{て}を 洗{あら}います。", "en": "I wash my hands before I eat a meal.", "answer": "まえに", "answer_ruby": "前{まえ}に", "accepted": [], "accepted_ruby": [], "options": ["まえに", "まえで", "まえを"], "options_ruby": ["前{まえ}に", "前{まえ}で", "前{まえ}を"]}
+    {"kind": "choose", "prompt": "ごはんを たべる＿＿ てを あらいます。", "prompt_ruby": "ご飯{はん}を 食{た}べる＿＿ 手{て}を あらいます。", "en": "I wash my hands before I eat a meal.", "answer": "まえに", "answer_ruby": "前{まえ}に", "accepted": [], "accepted_ruby": [], "options": ["まえに", "まえで", "まえを"], "options_ruby": ["前{まえ}に", "前{まえ}で", "前{まえ}を"]}
    ]
   }
  ],
