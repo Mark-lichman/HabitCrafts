@@ -118,9 +118,13 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
     super.dispose();
   }
 
+  /// Listens to the source [_load] resolved, inside its try. With none, [_load] has already
+  /// reported why, so a source failure never throws out of the widget lifecycle.
   void _listen() {
     _live?.cancel();
-    final source = _source ??= widget.goals ?? sharedGoalSource();
+    _live = null;
+    final source = _source;
+    if (source == null) return;
     _live = listenToGoals(source, () {
       if (mounted) _load();
     }, reason: 'on All goals');

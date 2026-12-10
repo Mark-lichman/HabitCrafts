@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart'
+    show JpStoreMemory;
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart'
     show MainQuestCard;
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
@@ -284,6 +286,73 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       expect(goals.controller.hasListener, isFalse);
     });
+
+    testWidgets('the quest tree reloads on an emit, and stops when it closes',
+        (tester) async {
+      final goals = _DrivenGoals(GoalSnapshot.empty);
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(
+          tester, GoalTreeWidget(goals: goals, store: store, catalog: catalog));
+      await _settle(tester);
+      expect(goals.controller.hasListener, isTrue);
+      final before = goals.loads;
+
+      goals.controller.add(goals.snapshot);
+      await _settle(tester);
+      expect(goals.loads, greaterThanOrEqualTo(before + 1));
+
+      await tester.pumpWidget(const SizedBox());
+      expect(goals.controller.hasListener, isFalse);
+    });
+
+    testWidgets('the quest log reloads on an emit, and stops when it closes',
+        (tester) async {
+      final goals = _DrivenGoals(GoalSnapshot.empty);
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(
+          tester, AllGoalsWidget(goals: goals, store: store, catalog: catalog));
+      await _settle(tester);
+      expect(goals.controller.hasListener, isTrue);
+      final before = goals.loads;
+
+      goals.controller.add(goals.snapshot);
+      await _settle(tester);
+      expect(goals.loads, greaterThanOrEqualTo(before + 1));
+
+      await tester.pumpWidget(const SizedBox());
+      expect(goals.controller.hasListener, isFalse);
+    });
+
+    // Signed in with no Firebase app, `sharedGoalSource` throws. The load reports it as the
+    // screen's error, and the listener must not throw it again out of initState.
+    for (final screen in <(String, Widget Function(JpStoreMemory?), String)>[
+      (
+        'the quest tree',
+        (store) => GoalTreeWidget(store: store, catalog: catalog),
+        'Could not open the goal:'
+      ),
+      (
+        'the quest log',
+        (store) => AllGoalsWidget(store: store, catalog: catalog),
+        'Could not open your goals:'
+      ),
+    ]) {
+      testWidgets('${screen.$1} shows a source failure as its load error',
+          (tester) async {
+        final reported = <String>[];
+        debugCrashRecorderOverride = (error, stack,
+            {required String reason, required bool fatal}) async {
+          reported.add(reason);
+        };
+        currentUser = _SignedIn(_uid);
+        final store = await tester.runAsync(() => storeWith(const {}));
+        await pumpScreen(tester, screen.$2(store));
+        await _settle(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining(screen.$3), findsOneWidget);
+        expect(reported, isNotEmpty);
+      });
+    }
 
     testWidgets('a stream error is reported and the screen keeps its goals',
         (tester) async {
