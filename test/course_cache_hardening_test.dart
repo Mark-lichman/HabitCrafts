@@ -42,6 +42,9 @@ class _SlowAccount implements CourseRemote {
       CourseManifest.fromJson(manifestJson);
 
   @override
+  Stream<CourseManifest?> manifests() => const Stream.empty();
+
+  @override
   Future<Uint8List> download(String path) async {
     downloads.add(path);
     if (path.startsWith('img/')) await release.future;
@@ -206,6 +209,9 @@ class _FlakyAccount implements CourseRemote {
   @override
   Future<CourseManifest?> manifest() async =>
       CourseManifest.fromJson(_manifest());
+
+  @override
+  Stream<CourseManifest?> manifests() => const Stream.empty();
 
   @override
   Future<Uint8List> download(String path) async {

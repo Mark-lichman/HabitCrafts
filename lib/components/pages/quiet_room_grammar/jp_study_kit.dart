@@ -19,11 +19,13 @@ import '/components/pages/quiet_room_mastery/review_page.dart'
 import '/quiet_room/lesson_catalog.dart';
 
 /// The decoded grammar file as a map, for the screens that still read it by key.
-/// [LessonCatalog] loads and parses the file once per account; this hands out its map.
+/// [LessonCatalog] loads and parses the file once per account and course upload; this hands
+/// out its map.
 class JpGrammarData {
   /// The map of the grammar file [LessonCatalog] holds now, the same map on every call
   /// for one parsed file. Nothing is kept here: [LessonCatalog] drops a failed load and
-  /// drops the file when the account changes, so this follows both.
+  /// drops the file when the account changes and when a new course upload arrives, so this
+  /// follows each.
   static Future<Map<String, dynamic>> load() async =>
       (await LessonCatalog.grammar()).raw;
 }
