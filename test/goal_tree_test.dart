@@ -40,6 +40,7 @@ import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart'
     show SelfAssessmentWidget, kYouSaidTag;
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 import 'package:habit_craft/quiet_room/progress_marks.dart' show SkillDot;
+import 'package:habit_craft/quiet_room/quiet_room_controls.dart';
 import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -896,6 +897,167 @@ void main() {
       ]);
     });
   });
+
+  // Plan 2026-12-09 starter tree, Task 5, End state 6: the tree and All goals wear the shared
+  // Quiet Room controls, and the Goals and Progress tab pages show no back arrow.
+  group('the Quiet Room controls', () {
+    final back = find.byTooltip('Back');
+
+    testWidgets('the Goals tab page shows no back arrow, another tree does',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      for (final (id, arrow) in [
+        (null, false),
+        ('coffee', false),
+        ('trip', true),
+        ('kyoto', true),
+        ('gone', true),
+      ]) {
+        await pumpScreen(
+            tester,
+            GoalTreeWidget(
+                key: ValueKey('tree-$id'),
+                goalId: id,
+                goals: FakeGoals(twoActiveGoals()),
+                store: store,
+                catalog: catalog));
+        expect(back, arrow ? findsOneWidget : findsNothing, reason: 'goal $id');
+      }
+    });
+
+    testWidgets('the Goals tab page with no goal shows no back arrow',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goals: const EmptyGoalSource(), store: store, catalog: catalog));
+      expect(find.text(kNoGoalLine), findsOneWidget);
+      expect(back, findsNothing);
+      expect(tester.widget(find.byKey(const ValueKey('tree-set-first-goal'))),
+          isA<QrPrimaryButton>());
+      expectOnlyQuietRoomButtons(tester);
+    });
+
+    testWidgets('with no goal active, "See all goals" is a secondary button',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(const {}));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goals: FakeGoals(GoalSnapshot(bigGoals: [
+                big('trip', status: GoalStatus.paused),
+              ])),
+              store: store,
+              catalog: catalog));
+      expect(find.text(kNoActiveGoalLine), findsOneWidget);
+      expect(back, findsNothing);
+      expect(tester.widget(find.byKey(const ValueKey('tree-all-goals'))),
+          isA<QrSecondaryButton>());
+      expectOnlyQuietRoomButtons(tester);
+    });
+
+    testWidgets(
+        '"Pause or drop" is a quiet link, not the theme blue, and the title a '
+        'Quiet Room heading', (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      tester.view.physicalSize = const Size(1000, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final theme = ThemeData(
+          colorScheme:
+              ColorScheme.fromSeed(seedColor: const Color(0xFF2962FF)));
+      await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: GoalTreeWidget(
+              goals: FakeGoals(readyGoals()), store: store, catalog: catalog)));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump();
+
+      final upkeep = find.byKey(const ValueKey('tree-upkeep'));
+      expect(tester.widget(upkeep), isA<QrQuietLink>());
+      expect(find.descendant(of: upkeep, matching: find.text('Pause or drop')),
+          findsOneWidget);
+      final color = tester
+          .widget<RichText>(find.descendant(
+              of: find.text('Pause or drop'), matching: find.byType(RichText)))
+          .text
+          .style
+          ?.color;
+      expect(color, const DaylightTokens().inkMuted);
+      expect(color, isNot(theme.colorScheme.primary));
+
+      expect(
+          find.ancestor(
+              of: find.text('Coffee with Takako-san.'),
+              matching: find.byType(QrHeading)),
+          findsOneWidget);
+      expect(tester.widget(find.byKey(const ValueKey('tree-did-it-tea'))),
+          isA<QrPrimaryButton>());
+      expect(tester.widget(find.byKey(const ValueKey('tree-add-small'))),
+          isA<QrSecondaryButton>());
+      expectOnlyQuietRoomButtons(tester);
+    });
+
+    testWidgets('a paused goal\'s upkeep is a quiet link too', (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'trip',
+              goals: FakeGoals(coffeeGoals()),
+              store: store,
+              catalog: catalog));
+      final upkeep = find.byKey(const ValueKey('tree-upkeep'));
+      expect(tester.widget(upkeep), isA<QrQuietLink>());
+      expect(
+          find.descendant(
+              of: upkeep, matching: find.text('Take it up again or drop')),
+          findsOneWidget);
+    });
+
+    testWidgets('All goals, the Progress tab page, shows no back arrow',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          AllGoalsWidget(
+              goals: FakeGoals(coffeeGoals()), store: store, catalog: catalog));
+      expect(find.byKey(const ValueKey('goal-main')), findsOneWidget);
+      expect(back, findsNothing);
+      expectOnlyQuietRoomButtons(tester);
+    });
+
+    testWidgets(
+        'under the router, Progress and the Goals tab both show no back arrow',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpGoalTabs(tester, FakeGoals(coffeeGoals()), store!);
+      expect(find.byType(AllGoalsWidget), findsOneWidget);
+      expect(back, findsNothing);
+
+      await tapThrough(tester, find.byKey(const ValueKey('nav-goals')));
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(navCurrent(tester), QuietRoomTab.goals);
+      expect(back, findsNothing);
+    });
+  });
+}
+
+/// Every Material button on screen sits inside a shared Quiet Room control, so none draws the
+/// theme's blue (plan 2026-12-09, Task 5, End state 6). An icon button (a back arrow) is built
+/// on a button style too, so it is left out of the count.
+void expectOnlyQuietRoomButtons(WidgetTester tester) {
+  final all = find.byWidgetPredicate((w) => w is ButtonStyleButton);
+  final icons = find.descendant(of: find.byType(IconButton), matching: all);
+  final quiet = find.descendant(
+      of: find.byWidgetPredicate((w) =>
+          w is QrPrimaryButton || w is QrSecondaryButton || w is QrQuietLink),
+      matching: all);
+  expect(quiet, findsWidgets);
+  expect(
+      all.evaluate().length - icons.evaluate().length, quiet.evaluate().length);
 }
 
 /// A signed-in user with a fixed uid.

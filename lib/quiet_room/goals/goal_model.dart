@@ -5,7 +5,8 @@
 // (local_day.dart), so the model compares days the same way the study record does.
 //
 // - A big goal ([BigGoal]) holds the why, the end state with its due day, the weekly check-in
-//   day, a required if-then and a status. Pausing or dropping is a normal choice.
+//   day, a required if-then and a status, and an optional pace: lessons a week and a size
+//   estimate (plan 2026-12-09 starter tree, Task 6). Pausing or dropping is a normal choice.
 // - A small goal ([SmallGoal]) is a goal skill: a can-do with its items (the tools), a gate of
 //   other skills that must be done first, the core skills it builds (its roots), an end day, a
 //   milestone day, a key phrase, 3 success questions, an optional if-then, and the judge of each
@@ -217,12 +218,16 @@ class BigGoal {
     required this.ifThen,
     this.status = GoalStatus.active,
     this.rawStatus,
+    this.lessonsPerWeek,
+    this.sizeEstimate,
   });
 
   factory BigGoal.fromMap(Map<String, dynamic> m) {
     final status = GoalStatus.fromWire(m['status']);
     final ifThen = _map(m['ifThen']);
     return BigGoal(
+      lessonsPerWeek: _intOrNull(m['lessonsPerWeek']),
+      sizeEstimate: _intOrNull(m['sizeEstimate']),
       id: _str(m['id']),
       why: _str(m['why']),
       endState: _str(m['endState']),
@@ -259,6 +264,13 @@ class BigGoal {
   /// The wire name of an unknown status, written back unchanged.
   final String? rawStatus;
 
+  /// The pace the learner set: daily lessons a week, or null when the goal has none (plan
+  /// 2026-12-09 starter tree, Task 6, O1). A goal an older build wrote has none.
+  final int? lessonsPerWeek;
+
+  /// About how many new words and grammar the learner expects the goal to take, or null.
+  final int? sizeEstimate;
+
   BigGoal copyWith({
     String? why,
     String? endState,
@@ -277,8 +289,12 @@ class BigGoal {
         ifThen: ifThen ?? this.ifThen,
         status: status ?? this.status,
         rawStatus: status == null ? rawStatus : null,
+        lessonsPerWeek: lessonsPerWeek,
+        sizeEstimate: sizeEstimate,
       );
 
+  /// The wire map. A null pace field is left out, so a goal with no pace writes the same keys
+  /// an older build wrote.
   Map<String, dynamic> toMap() => {
         'id': id,
         'why': why,
@@ -288,6 +304,8 @@ class BigGoal {
         'checkInWeekday': checkInWeekday,
         'ifThen': ifThen.toMap(),
         'status': rawStatus ?? status.name,
+        if (lessonsPerWeek != null) 'lessonsPerWeek': lessonsPerWeek,
+        if (sizeEstimate != null) 'sizeEstimate': sizeEstimate,
       };
 }
 
