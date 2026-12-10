@@ -24,6 +24,7 @@ const {
   setDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
 } = require('firebase/firestore');
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-habitcrafts';
@@ -101,6 +102,87 @@ test('jp_goals: the owner can create, read, update and delete their goals', asyn
   await assertSucceeds(updateDoc(goalRef(db, uid), { status: 'paused' }));
   await assertSucceeds(setDoc(goalRef(db, uid), bigGoal({ status: 'dropped' })));
   await assertSucceeds(deleteDoc(goalRef(db, uid)));
+});
+
+/**
+ * How many skills the starter tree batch tests save. jpOwner calls exists() twice per write, so
+ * this many writes make 50 calls, past the documented cap of 20 access calls per batched write
+ * when the backend caches none of them.
+ */
+const STARTER_TREE_SKILLS = 25;
+
+/** The id of starter tree skill [n], counted from 1. */
+function starterSkillId(n) {
+  return `small-st-${n}`;
+}
+
+/**
+ * One batch that sets starter tree skills 1 to STARTER_TREE_SKILLS under users/{uid}/jp_goals, as
+ * GoalStore.saveSmallGoals does (lib/quiet_room/goals/goal_store.dart). Each skill gates on the
+ * one before it, and the first has no gate.
+ */
+function starterTreeBatch(db, uid, extra = {}) {
+  const batch = writeBatch(db);
+  for (let n = 1; n <= STARTER_TREE_SKILLS; n += 1) {
+    batch.set(goalRef(db, uid, starterSkillId(n)), {
+      kind: 'small',
+      id: `st-${n}`,
+      bigGoalId: 'coffee',
+      canDo: `Skill ${n}`,
+      gate: n === 1 ? [] : [starterSkillId(n - 1)],
+      ...extra,
+    });
+  }
+  return batch;
+}
+
+/** The ids of the documents under users/{uid}/jp_goals, read past the rules. */
+async function storedGoalIds(uid) {
+  let ids = [];
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const snap = await getDocs(collection(ctx.firestore(), 'users', uid, 'jp_goals'));
+    ids = snap.docs.map((d) => d.id);
+  });
+  return ids;
+}
+
+// The starter tree's Save writes every kept skill in one batch (plan 2026-12-09, Task 8, D2).
+test('jp_goals: the owner can save a starter tree of 25 skills in one batch', async () => {
+  const uid = newUid('alice');
+  await seedProfile(uid);
+  const db = owner(uid);
+  await assertSucceeds(starterTreeBatch(db, uid).commit());
+  const ids = await storedGoalIds(uid);
+  const want = [];
+  for (let n = 1; n <= STARTER_TREE_SKILLS; n += 1) want.push(starterSkillId(n));
+  if (ids.length !== want.length || want.some((id) => !ids.includes(id))) {
+    throw new Error(`stored ${JSON.stringify(ids.sort())}, want ${JSON.stringify(want)}`);
+  }
+  // A second Save of the same tree replaces every skill: the update arm of the same rule.
+  await assertSucceeds(starterTreeBatch(db, uid, { status: 'paused' }).commit());
+});
+
+test('jp_goals: a starter tree batch from another user fails and saves no skill', async () => {
+  const uid = newUid('alice');
+  const other = newUid('bob');
+  await seedProfile(uid);
+  await seedProfile(other);
+  await assertFails(starterTreeBatch(owner(other), uid).commit());
+  const ids = await storedGoalIds(uid);
+  if (ids.length !== 0) throw new Error(`stored ${JSON.stringify(ids)}, want none`);
+});
+
+test('jp_goals: one write to another account fails the whole starter tree batch', async () => {
+  const uid = newUid('alice');
+  const other = newUid('bob');
+  await seedProfile(uid);
+  await seedProfile(other);
+  const db = owner(uid);
+  const batch = starterTreeBatch(db, uid);
+  batch.set(goalRef(db, other, 'small-st-stray'), { kind: 'small', id: 'st-stray' });
+  await assertFails(batch.commit());
+  const ids = await storedGoalIds(uid);
+  if (ids.length !== 0) throw new Error(`stored ${JSON.stringify(ids)}, want none`);
 });
 
 test('jp_goals: another signed-in user can neither read nor write them', async () => {
