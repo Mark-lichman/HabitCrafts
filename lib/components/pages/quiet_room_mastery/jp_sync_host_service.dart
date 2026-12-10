@@ -351,12 +351,13 @@ class JpSyncHost with WidgetsBindingObserver {
     if (next == _uid) return _tail;
     final previous = _uid;
     _stopLive();
+    final gen = _liveGen;
     _setUid(next);
     _step(() async {
       if (previous != null && isWeb) await _lost(previous, await _openStore());
       if (next != null) await _sync(next, ask: true);
     });
-    if (next != null) _step(() => _startLive(next));
+    if (next != null) _step(() => _startLive(next, gen));
     return _tail;
   }
 
@@ -394,7 +395,10 @@ class JpSyncHost with WidgetsBindingObserver {
     final id = _uid;
     if (id == null) return _tail;
     _step(() => _sync(id, ask: false));
-    if (_liveUid != id) _step(() => _startLive(id));
+    if (_liveUid != id) {
+      final gen = _liveGen;
+      _step(() => _startLive(id, gen));
+    }
     return _tail;
   }
 
@@ -417,7 +421,10 @@ class JpSyncHost with WidgetsBindingObserver {
     _stopLive();
     final result = Completer<bool>();
     result.future.then((signedOut) {
-      if (!signedOut && id != null && _uid == id) _step(() => _startLive(id));
+      if (!signedOut && id != null && _uid == id) {
+        final gen = _liveGen;
+        _step(() => _startLive(id, gen));
+      }
     });
     _step(() async {
       try {
@@ -606,13 +613,24 @@ class JpSyncHost with WidgetsBindingObserver {
   /// longer signed in, account delete forgot it, they already run, or a stop came first. The
   /// remote listener hears changes newer than the sync cursor, this device's pushes left out.
   /// A remote listener error is reported and stops both; the next resume starts them again.
-  Future<void> _startLive(String id) async {
+  /// [gen] is the generation read when the start was queued, so a stop that runs before this
+  /// step (a sign-out during the sign-in sync) cancels it. A store that will not open is not
+  /// reported here: the sync step queued before this one already reported it.
+  Future<void> _startLive(String id, int gen) async {
     final debounce = liveDebounce;
-    if (debounce == null || _uid != id || _deleted == id || _liveUid == id) {
+    if (debounce == null ||
+        gen != _liveGen ||
+        _uid != id ||
+        _deleted == id ||
+        _liveUid == id) {
       return;
     }
-    final gen = _liveGen;
-    final store = await _openStore();
+    final JpStore store;
+    try {
+      store = await _openStore();
+    } catch (_) {
+      return;
+    }
     final kept = await store.meta(kSyncCursorMetaKey);
     final device = await store.deviceId();
     if (gen != _liveGen || _uid != id || _liveUid != null) return;

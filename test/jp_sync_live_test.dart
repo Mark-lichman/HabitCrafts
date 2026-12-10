@@ -98,6 +98,16 @@ class _Remote extends JpRemoteMemory {
   }
 }
 
+/// A server whose change listener fails at once while [broken] holds.
+class _BrokenRemote extends _Remote {
+  bool broken = true;
+
+  @override
+  Stream<void> changes({DateTime? after, String? ignoreDevice}) => broken
+      ? Stream<void>.error(StateError('listener failed'))
+      : super.changes(after: after, ignoreDevice: ignoreDevice);
+}
+
 /// One open app: its store and its host, over the [server] every device shares.
 class _Device {
   _Device(this.store, this.server,
@@ -359,6 +369,96 @@ void main() {
         async.elapse(wait);
         expect(web.remote('mark').events, hasLength(2));
         settle(async, web.host.userChanged(null));
+      });
+    });
+
+    test('a sign-out before the sign-in step runs leaves no listener', () {
+      live((async) {
+        final server = <String, _Remote>{};
+        final web = _Device(webStore(async), server, isWeb: true);
+        // No settle: the sign-in sync and the start are still queued.
+        web.host.userChanged(_User('mark'));
+        expect(settle(async, web.host.signOut()), isTrue);
+        settle(async, web.host.idle);
+
+        expect(web.listenersAtWipe, [
+          {'mark': 0}
+        ]);
+        expect(web.host.liveUid, isNull);
+        expect(web.remote('mark').changeListeners, 0);
+        expect(web.errors, isEmpty);
+      });
+    });
+
+    test('a sign-out before the resume step runs leaves no listener', () {
+      live((async) {
+        final server = <String, _Remote>{};
+        final broken = _BrokenRemote();
+        server['mark'] = broken;
+        final web = _Device(webStore(async), server, isWeb: true);
+        settle(async, web.host.userChanged(_User('mark')));
+        expect(web.host.liveUid, isNull, reason: 'the listener failed');
+        broken.broken = false;
+
+        // No settle: the resume's sync and start are still queued.
+        web.host.resume();
+        expect(settle(async, web.host.signOut()), isTrue);
+        settle(async, web.host.idle);
+
+        expect(web.listenersAtWipe, [
+          {'mark': 0}
+        ]);
+        expect(web.host.liveUid, isNull);
+        expect(broken.changeListeners, 0);
+      });
+    });
+
+    test(
+        'a listener error is reported and stops the listener, and a resume '
+        'starts it again', () {
+      live((async) {
+        final server = <String, _Remote>{};
+        final broken = _BrokenRemote();
+        server['mark'] = broken;
+        final web = _Device(webStore(async), server, isWeb: true);
+        settle(async, web.host.userChanged(_User('mark')));
+
+        expect(web.errors, hasLength(1));
+        expect(web.errors.single, isA<StateError>());
+        expect(web.host.liveUid, isNull);
+        expect(broken.changeListeners, 0);
+
+        broken.broken = false;
+        settle(async, web.host.resume());
+        expect(web.host.liveUid, 'mark');
+        expect(broken.changeListeners, 1);
+        expect(web.errors, hasLength(1));
+        settle(async, web.host.userChanged(null));
+      });
+    });
+
+    test('a store that will not open is reported once per sign-in and resume',
+        () {
+      live((async) {
+        final errors = <Object>[];
+        final host = JpSyncHost(
+          openStore: () async => throw StateError('no store'),
+          remoteFor: (_) => _Remote(),
+          loadLookup: () async => lookup,
+          isWeb: true,
+          deviceName: 'Web browser',
+          clock: () => t0,
+          onError: (e, _) => errors.add(e),
+          clearPrefs: () async {},
+          liveDebounce: wait,
+        );
+        settle(async, host.userChanged(_User('mark')));
+        expect(errors, hasLength(1));
+        expect(host.liveUid, isNull);
+
+        settle(async, host.resume());
+        expect(errors, hasLength(2));
+        expect(host.liveUid, isNull);
       });
     });
 
