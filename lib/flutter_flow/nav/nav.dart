@@ -47,6 +47,7 @@ import '/quiet_room/goals/goal_setup_widget.dart';
 import '/quiet_room/goals/goal_tree_widget.dart';
 import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
+import '/quiet_room/goals/starter_tree_widget.dart';
 import '/quiet_room/you_widget.dart' show YouWidget;
 
 export 'package:go_router/go_router.dart';
@@ -354,6 +355,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => GoalSetupWidget(
             bigGoalId: params.getParam('goal', ParamType.String),
             againSkillId: params.getParam('again', ParamType.String),
+          ),
+        ),
+        // The starter tree for one big goal (plan 2026-12-09 starter tree, Task 8). With no
+        // `goal` it serves the main goal. Nothing saves until the learner taps Save.
+        FFRoute(
+          name: StarterTreeWidget.routeName,
+          path: StarterTreeWidget.routePath,
+          builder: (context, params) => StarterTreeWidget(
+            bigGoalId: params.getParam('goal', ParamType.String),
           ),
         ),
         // "I did it" for one small goal, and then-and-now on a big goal (plan 2026-11-30,

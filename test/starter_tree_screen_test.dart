@@ -1,0 +1,469 @@
+// The starter tree screen (plan 2026-12-09 starter tree, Task 8, End state 2, D2).
+//
+// Step 1 picks a template. Step 2 shows the proposed tree as the quest tree draws it: each
+// skill's can-do, tools, key phrase and dates, with a remove and an edit control. Removing a
+// skill also removes it from the gates of later skills. Nothing saves until Save, and Save
+// writes every kept skill with its gate in one batch. The saved tree then shows the gated
+// skills as locked. The quest tree offers "Build a starter tree": a primary button on a goal
+// with no skills, a quiet link on a goal with skills.
+//
+// The course and goals are made up (D4).
+
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart'
+    show SmallGoalDraft, dayLabel;
+import 'package:habit_craft/quiet_room/goals/goal_store.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/starter_tree.dart';
+import 'package:habit_craft/quiet_room/goals/starter_tree_widget.dart';
+import 'package:habit_craft/quiet_room/quiet_room_controls.dart';
+
+import 'jp_screen_harness.dart' show holdHttpRequests;
+
+final clock = FixedClock(DateTime(2026, 12, 10, 12));
+int get today => clock.today();
+
+/// Four word lessons, three kana words each.
+final catalog = ItemCatalog.fromDocs({
+  'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+}, {
+  'lessons': [
+    for (final (l, tail) in const [(1, 'あ'), (2, 'い'), (3, 'う'), (4, 'え')])
+      {
+        'lesson': l,
+        'items': [
+          for (final k in const ['か', 'き', 'く'])
+            {'id': '$k$tail', 'kana': '$k$tail', 'gloss': 'thing $l $k'},
+        ],
+      },
+  ],
+});
+
+BigGoal goal({String id = 'five', GoalStatus status = GoalStatus.active}) =>
+    BigGoal(
+      id: id,
+      why: 'Because I want to.',
+      endState: 'Speak like a 5-year-old.',
+      startDay: today,
+      dueDay: today + 400,
+      checkInWeekday: DateTime.sunday,
+      ifThen: const IfThen(cue: 'it is Sunday', action: 'check in'),
+      status: status,
+      lessonsPerWeek: 5,
+      sizeEstimate: 100,
+    );
+
+/// The Everyday talk tree of the made-up course: words-1, then words-2 gated on it, and so on.
+List<StarterSkill> everyday() => starterTree(
+      big: goal(),
+      template: StarterTemplate.everydayTalk,
+      catalog: catalog,
+      today: today,
+      lessonsPerWeek: 5,
+      leftLearning: (_) => false,
+    );
+
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+}
+
+Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
+  tester.view.physicalSize = const Size(1000, 4000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(home: screen));
+  await settle(tester);
+}
+
+Future<void> tap(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await settle(tester);
+}
+
+/// The screen over a goal store on a made-up account holding [big] and [smallGoals].
+Future<(GoalStore, JpStoreMemory)> account(WidgetTester tester,
+    {BigGoal? big, List<SmallGoal> smallGoals = const []}) async {
+  final store = GoalStore(firestore: FakeFirebaseFirestore(), uid: 'learner-1');
+  await tester.runAsync(() async {
+    await store.saveBigGoal(big ?? goal());
+    for (final s in smallGoals) {
+      await store.saveSmallGoal(s);
+    }
+  });
+  return (store, JpStoreMemory());
+}
+
+Finder card(String key) => find.byKey(ValueKey('starter-card-$key'));
+
+Finder inCard(String key, Finder f) =>
+    find.descendant(of: card(key), matching: f);
+
+int _ids = 0;
+String nextId() => 'st-${++_ids}';
+
+void main() {
+  setUpAll(holdHttpRequests);
+  setUp(() => _ids = 0);
+
+  group('the pure review edits', () {
+    test('removing a skill drops it from the gates of later skills', () {
+      final tree = everyday();
+      expect([for (final s in tree) s.key],
+          ['words-1', 'words-2', 'words-3', 'words-4']);
+      final kept = removeStarterSkill(tree, 'words-2');
+      expect([for (final s in kept) s.key], ['words-1', 'words-3', 'words-4']);
+      expect(kept[1].gate, isEmpty);
+      expect(kept[2].gate, ['words-3']);
+    });
+
+    test('the small goals carry each kept skill, its roots and its gate as ids',
+        () {
+      final tree = everyday();
+      final goals = starterSmallGoals(tree,
+          big: goal(), idOf: (s) => 'id-${s.key}', catalog: catalog);
+      expect([for (final g in goals) g.id],
+          ['id-words-1', 'id-words-2', 'id-words-3', 'id-words-4']);
+      expect([
+        for (final g in goals) g.gate
+      ], [
+        isEmpty,
+        ['id-words-1'],
+        ['id-words-2'],
+        ['id-words-3'],
+      ]);
+      for (final (i, g) in goals.indexed) {
+        expect(g.bigGoalId, 'five');
+        expect(g.itemIds, tree[i].draft.toolIds);
+        expect(g.startDay, tree[i].startDay);
+        expect(g.endDay, tree[i].draft.endDay);
+        expect(g.keyPhrase, tree[i].draft.keyPhrase);
+        expect(g.roots, tree[i].roots);
+        expect(g.successQuestions, hasLength(3));
+      }
+    });
+
+    test('a waiting kanji skill saves with a gate no skill can open', () {
+      final tree = starterTree(
+        big: goal(),
+        template: StarterTemplate.readABook,
+        catalog: catalog,
+        today: today,
+        lessonsPerWeek: 5,
+        leftLearning: (_) => false,
+      );
+      final goals = starterSmallGoals(tree,
+          big: goal(), idOf: (s) => 'id-${s.key}', catalog: catalog);
+      final kanji = goals.singleWhere((g) => g.id == 'id-kanji');
+      expect(kanji.gate, ['id-kana', kKanjiItemsGate]);
+      final kana = goals.singleWhere((g) => g.id == 'id-kana');
+      final all = [...goals];
+      expect(
+          skillStatus(
+              kanji,
+              [
+                for (final g in all)
+                  g.id == kana.id ? kana.copyWith(doneDay: today) : g
+              ],
+              leftLearning: (_) => true),
+          SkillStatus.locked);
+    });
+  });
+
+  group('the starter tree screen', () {
+    testWidgets('step 1 offers the four templates and saves nothing',
+        (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock));
+      expect(find.text('Speak like a 5-year-old.'), findsOneWidget);
+      for (final t in StarterTemplate.values) {
+        final pick = find.byKey(ValueKey('starter-template-${t.id}'));
+        expect(tester.widget(pick), isA<QrSecondaryButton>());
+        expect(find.descendant(of: pick, matching: find.text(t.label)),
+            findsOneWidget);
+      }
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      expect(card('words-1'), findsOneWidget);
+      final saved = await tester.runAsync(goals.load);
+      expect(saved!.smallGoals, isEmpty, reason: 'nothing saves before Save');
+    });
+
+    testWidgets(
+        'step 2 shows each skill\'s can-do, tools, key phrase, dates and '
+        'controls, drawn as the quest tree', (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      final tree = everyday();
+      expect(find.byKey(const ValueKey('starter-trunk')), findsOneWidget);
+      expect(find.byKey(const ValueKey('starter-roots')), findsOneWidget);
+      for (final s in tree) {
+        expect(inCard(s.key, find.text(s.draft.canDo)), findsOneWidget);
+        expect(
+            inCard(
+                s.key,
+                find.text('Tools: ${[
+                  for (final id in s.draft.toolIds) catalog.byId(id)!.title
+                ].join(', ')}')),
+            findsOneWidget);
+        expect(inCard(s.key, find.text('Key phrase: ${s.draft.keyPhrase}')),
+            findsOneWidget);
+        expect(
+            inCard(
+                s.key,
+                find.text(
+                    '${dayLabel(s.startDay)} to ${dayLabel(s.draft.endDay)}')),
+            findsOneWidget);
+        expect(tester.widget(find.byKey(ValueKey('starter-remove-${s.key}'))),
+            isA<QrQuietLink>());
+        expect(tester.widget(find.byKey(ValueKey('starter-edit-${s.key}'))),
+            isA<QrQuietLink>());
+      }
+      // The first skill opens at once, and each later one is dashed and names its gate.
+      expect(
+          inCard('words-1', find.textContaining('Opens after')), findsNothing);
+      expect(
+          find.descendant(
+              of: card('words-2'),
+              matching: find.text('Opens after: ${tree[0].draft.canDo}')),
+          findsOneWidget);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is CustomPaint &&
+              w.painter is DashedBorderPainter &&
+              w.key == const ValueKey('starter-card-words-2')),
+          findsOneWidget);
+    });
+
+    testWidgets('removing a skill drops it from the next skill\'s gate',
+        (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      await tap(tester, find.byKey(const ValueKey('starter-remove-words-2')));
+      expect(card('words-2'), findsNothing);
+      expect(
+          inCard('words-3', find.textContaining('Opens after')), findsNothing);
+      expect(inCard('words-4', find.textContaining('Opens after')),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'Save writes every kept skill with its gate in one batch, edits '
+        'included, and the tree shows the gated skills as locked',
+        (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+
+      await tap(tester, find.byKey(const ValueKey('starter-remove-words-4')));
+      await tap(tester, find.byKey(const ValueKey('starter-edit-words-1')));
+      await tester.enterText(find.byKey(const ValueKey('starter-edit-cando')),
+          'I can greet Takako-san.');
+      await tester.enterText(
+          find.byKey(const ValueKey('starter-edit-phrase')), 'こんにちは');
+      await tap(tester, find.byKey(const ValueKey('starter-edit-done')));
+      expect(inCard('words-1', find.text('I can greet Takako-san.')),
+          findsOneWidget);
+      expect(
+          inCard('words-2', find.text('Opens after: I can greet Takako-san.')),
+          findsOneWidget);
+      expect((await tester.runAsync(goals.load))!.smallGoals, isEmpty);
+
+      final save = find.byKey(const ValueKey('starter-save'));
+      expect(tester.widget(save), isA<QrPrimaryButton>());
+      await tap(tester, save);
+      await settle(tester);
+
+      final saved = (await tester.runAsync(goals.load))!.smallGoals.toList()
+        ..sort((a, b) => a.id.compareTo(b.id));
+      expect([for (final s in saved) s.id], ['st-1', 'st-2', 'st-3']);
+      expect([
+        for (final s in saved) s.gate
+      ], [
+        isEmpty,
+        ['st-1'],
+        ['st-2'],
+      ]);
+      expect(saved[0].canDo, 'I can greet Takako-san.');
+      expect(saved[0].keyPhrase, 'こんにちは');
+      expect(saved[0].successQuestions.first,
+          'Did I greet Takako-san, outside the app?');
+      for (final s in saved) {
+        expect(s.bigGoalId, 'five');
+        expect(s.itemIds, hasLength(3));
+      }
+
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              key: const ValueKey('after-save'),
+              goalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog));
+      for (final (id, status) in [
+        ('st-1', 'Growing'),
+        ('st-2', 'Locked'),
+        ('st-3', 'Locked'),
+      ]) {
+        expect(
+            find.descendant(
+                of: find.byKey(ValueKey('tree-branch-$id')),
+                matching: find.byWidgetPredicate(
+                    (w) => w is Semantics && w.properties.label == status)),
+            findsOneWidget,
+            reason: id);
+      }
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('tree-branch-st-3')),
+              matching: find.byWidgetPredicate(
+                  (w) => w is CustomPaint && w.painter is DashedBorderPainter)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('tree-branch-st-2')),
+              matching: find.text('Opens after: I can greet Takako-san.')),
+          findsOneWidget);
+    });
+
+    testWidgets('Save hands the whole tree to the saver once', (tester) async {
+      final (goals, store) = await account(tester);
+      final calls = <List<SmallGoal>>[];
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId,
+              save: (g) async => calls.add(g)));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      expect(calls, hasLength(1));
+      expect([for (final g in calls.single) g.id],
+          ['st-1', 'st-2', 'st-3', 'st-4']);
+    });
+
+    testWidgets('a goal not on the account says so', (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'gone',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock));
+      expect(find.text(kStarterNoGoalLine), findsOneWidget);
+    });
+  });
+
+  group('the quest tree offers a starter tree', () {
+    testWidgets(
+        'a goal with no skills shows "Build a starter tree" as a button',
+        (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'five', goals: goals, store: store, catalog: catalog));
+      final build = find.byKey(const ValueKey('tree-starter'));
+      expect(tester.widget(build), isA<QrPrimaryButton>());
+      expect(
+          find.descendant(
+              of: build, matching: find.text(kBuildStarterTreeLine)),
+          findsOneWidget);
+
+      await tap(tester, build);
+      await tester.pumpAndSettle();
+      expect(find.byType(StarterTreeWidget), findsOneWidget);
+      expect(find.byKey(const ValueKey('starter-template-talkWithAPerson')),
+          findsOneWidget);
+    });
+
+    testWidgets('a goal with skills shows it as a quiet link', (tester) async {
+      final draft = SmallGoalDraft.blank(today);
+      final (goals, store) = await account(tester, smallGoals: [
+        SmallGoal(
+          id: 'greet',
+          bigGoalId: 'five',
+          canDo: 'I can greet.',
+          itemIds: const ['かあ'],
+          startDay: today,
+          endDay: draft.endDay,
+          milestoneDay: draft.endDay,
+          keyPhrase: 'こんにちは',
+          successQuestions: draft.successQuestions,
+        ),
+      ]);
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'five', goals: goals, store: store, catalog: catalog));
+      final build = find.byKey(const ValueKey('tree-starter'));
+      expect(tester.widget(build), isA<QrQuietLink>());
+      expect(
+          find.descendant(
+              of: build, matching: find.text(kBuildStarterTreeLine)),
+          findsOneWidget);
+    });
+
+    testWidgets('a paused goal offers no starter tree', (tester) async {
+      final (goals, store) =
+          await account(tester, big: goal(status: GoalStatus.paused));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'five', goals: goals, store: store, catalog: catalog));
+      expect(find.byKey(const ValueKey('tree-starter')), findsNothing);
+    });
+  });
+}
