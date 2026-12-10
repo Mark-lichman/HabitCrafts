@@ -1,0 +1,169 @@
+// The goals OPM diagram stays in step with its generator and the starter tree (plan 2026-12-09
+// starter tree, Task 9, D4, End state 5).
+//
+// Three sources must agree:
+// - docs/opm-goals.gen.js and the docs/opm-goals.drawio it writes: the committed diagram is a
+//   fresh run of the generator,
+// - the starter tree templates in lib/quiet_room/goals/starter_tree.dart: each template process
+//   names its id in its cell style as `opmTemplate=<id>`, one box per template, titled with the
+//   template's label, and it draws a result link to the Proposed Skills object,
+// - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_craft/quiet_room/goals/starter_tree.dart';
+import 'package:xml/xml.dart';
+
+const String gen = 'docs/opm-goals.gen.js';
+const String drawio = 'docs/opm-goals.drawio';
+const String opl = 'docs/opm-goals.md';
+
+/// The cell id of the object every template process yields.
+const String proposedSkillsId = 'PROP';
+
+String _lf(String s) => s.replaceAll('\r\n', '\n');
+
+Map<String, String> _style(String style) => {
+      for (final p in style.split(';'))
+        if (p.contains('='))
+          p.substring(0, p.indexOf('=')): p.substring(p.indexOf('=') + 1),
+    };
+
+/// The bold title of a cell value: the text inside its first `<b>`.
+String _title(String value) {
+  final m = RegExp(r'<b[^>]*>(.*?)</b>').firstMatch(value);
+  return m == null ? '' : m.group(1)!;
+}
+
+/// One process ellipse of the diagram.
+class Proc {
+  Proc(this.page, this.id, this.title, this.style);
+  final String page;
+  final String id;
+  final String title;
+  final Map<String, String> style;
+}
+
+/// One link of the diagram.
+class Link {
+  Link(this.page, this.source, this.target, this.style);
+  final String page;
+  final String source;
+  final String target;
+  final String style;
+}
+
+List<Proc> processesOf(XmlDocument doc) => [
+      for (final d in doc.findAllElements('diagram'))
+        for (final c in d.findAllElements('mxCell'))
+          if (c.getAttribute('vertex') == '1' &&
+              (c.getAttribute('style') ?? '').startsWith('ellipse;'))
+            Proc(
+              d.getAttribute('name') ?? '',
+              c.getAttribute('id') ?? '',
+              _title(c.getAttribute('value') ?? ''),
+              _style(c.getAttribute('style') ?? ''),
+            ),
+    ];
+
+List<Link> linksOf(XmlDocument doc) => [
+      for (final d in doc.findAllElements('diagram'))
+        for (final c in d.findAllElements('mxCell'))
+          if (c.getAttribute('edge') == '1')
+            Link(
+              d.getAttribute('name') ?? '',
+              c.getAttribute('source') ?? '',
+              c.getAttribute('target') ?? '',
+              c.getAttribute('style') ?? '',
+            ),
+    ];
+
+/// Every numbered sentence under an `OPL sentences:` line, continuation lines joined.
+List<String> oplSentences(String md) {
+  final out = <String>[];
+  var inside = false;
+  for (final line in md.split('\n')) {
+    if (line.startsWith('## ')) {
+      inside = false;
+    } else if (line.trim() == 'OPL sentences:') {
+      inside = true;
+    } else if (inside && RegExp(r'^\d+\. ').hasMatch(line)) {
+      out.add(line);
+    } else if (inside &&
+        out.isNotEmpty &&
+        line.startsWith('   ') &&
+        line.trim().isNotEmpty) {
+      out[out.length - 1] = '${out.last} ${line.trim()}';
+    }
+  }
+  return out;
+}
+
+void main() {
+  final drawioText = _lf(File(drawio).readAsStringSync());
+  final doc = XmlDocument.parse(drawioText);
+  final procs = processesOf(doc);
+  final templateProcs = [
+    for (final p in procs)
+      if (p.style.containsKey('opmTemplate')) p
+  ];
+
+  test('the committed .drawio is a fresh run of the generator', () {
+    final dir = Directory.systemTemp.createTempSync('opm_goals_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final out = '${dir.path}${Platform.pathSeparator}fresh.drawio';
+    final run =
+        Process.runSync('node', [gen, out], runInShell: Platform.isWindows);
+    expect(run.exitCode, 0,
+        reason: 'node $gen failed (node is required): ${run.stderr}');
+    expect(drawioText, _lf(File(out).readAsStringSync()),
+        reason: 'run: node $gen, then commit $drawio');
+  });
+
+  test('the diagram has process boxes', () {
+    expect(procs, isNotEmpty);
+  });
+
+  test('its template ids equal the starter tree templates, one box each', () {
+    final ids = [for (final p in templateProcs) p.style['opmTemplate']!];
+    expect(ids.toSet(), {for (final t in StarterTemplate.values) t.id});
+    expect(ids.length, StarterTemplate.values.length,
+        reason: 'one process box per template');
+  });
+
+  test('each template box is titled with its template label', () {
+    for (final t in StarterTemplate.values) {
+      final box = templateProcs.firstWhere(
+          (p) => p.style['opmTemplate'] == t.id,
+          orElse: () => throw TestFailure('no box for ${t.id}'));
+      expect(box.title, t.label, reason: '${box.page} / ${box.id}');
+    }
+  });
+
+  test('each template box yields the Proposed Skills object', () {
+    final links = linksOf(doc);
+    for (final p in templateProcs) {
+      expect(
+        links.any((l) =>
+            l.page == p.page &&
+            l.source == p.id &&
+            l.target == proposedSkillsId),
+        isTrue,
+        reason: '${p.page} / ${p.id}: no link to $proposedSkillsId',
+      );
+    }
+  });
+
+  test('every process box is named in an OPL sentence', () {
+    final sentences = oplSentences(_lf(File(opl).readAsStringSync()));
+    expect(sentences, isNotEmpty, reason: 'no OPL sentences in $opl');
+    final missing = [
+      for (final p in procs)
+        if (p.title.isEmpty ||
+            !sentences.any((s) => s.contains('**${p.title}**')))
+          '${p.page} / ${p.id} (${p.title})'
+    ];
+    expect(missing, isEmpty, reason: 'name these in bold in $opl');
+  });
+}
