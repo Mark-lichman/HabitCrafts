@@ -5,7 +5,8 @@
 // lib/quiet_room/goals/starter_tree.dart (StarterTemplate.id) into the cell style as
 // opmTemplate=<id>. test/opm_goals_sync_test.dart checks that the committed .drawio is a fresh
 // run of this file, that its template ids equal the templates in starter_tree.dart, and that
-// every process box has an OPL sentence in docs/opm-goals.md.
+// every process box has an OPL sentence in docs/opm-goals.md. Big Goal, Course and Study Record
+// are only read, so every link they draw is 'instr', never 'consume'.
 const fs = require('fs');
 const OUT = process.argv[2] || __dirname + '/opm-goals.drawio';
 
@@ -113,7 +114,7 @@ node('FSG', S.store, 1020, 940, 270, 90, 'Firestore', 'users/{uid}/jp_goals|one 
 
 edge('agent', 'LRN', 'BGS', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('result', 'BGS', 'BIG', { exit: [1, 0.5], entry: [0, 0.6] });
-edge('consume', 'BIG', 'ST0', { exit: [0.3, 1], entry: [0.5, 0] });
+edge('instr', 'BIG', 'ST0', { exit: [0.3, 1], entry: [0.5, 0] });
 edge('instr', 'CRS', 'ST0', { exit: [1, 0.3], entry: [0, 0.6], pts: [[330, 491], [330, 368]] });
 edge('instr', 'REC', 'ST0', { exit: [0.5, 0], entry: [0.1, 0.8], pts: [[175, 610], [410, 610]] });
 edge('result', 'ST0', 'SG', { exit: [0.5, 1], entry: [0.25, 0], label: 'on Save, every kept skill' });
@@ -162,7 +163,7 @@ node('SAV', S.det, 900, 980, 300, 80, 'Starter Tree Saving', 'on the Save tap, a
 node('SG1b', S.objTop, 900, 1110, 300, 80, 'Small Goals', 'every kept skill with its gate|a gated skill shows as locked');
 node('FS1', S.store, 1290, 1105, 250, 90, 'Firestore', 'users/{uid}/jp_goals');
 
-edge('consume', 'CRS1', 'SHG', { exit: [0.5, 1], entry: [0.2, 0] });
+edge('instr', 'CRS1', 'SHG', { exit: [0.5, 1], entry: [0.2, 0] });
 edge('instr', 'REC1', 'SHG', { exit: [0.5, 1], entry: [0.7, 0] });
 edge('result', 'SHG', 'SHT', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('agent', 'LRN1', 'TPK', { exit: [1, 0.5], entry: [0.5, 0], pts: [[1210, 115]] });

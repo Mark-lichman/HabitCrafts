@@ -8,6 +8,8 @@
 //   names its id in its cell style as `opmTemplate=<id>`, one box per template, titled with the
 //   template's label, it draws a result link to the Proposed Skills object, and the Starter
 //   Template object draws an instrument link to it,
+// - the reference inputs Big Goal, Course and Study Record: every link they draw is an
+//   instrument link, because the starter tree reads them and uses none of them up,
 // - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
 
 import 'dart:io';
@@ -176,6 +178,30 @@ void main() {
             '$starterTemplateId',
       );
     }
+  });
+
+  test('Big Goal, Course and Study Record are only instruments', () {
+    // The starter tree reads these and destroys none, so no page may draw one as consumed.
+    const readOnly = {'Big Goal', 'Course', 'Study Record'};
+    final ids = <String>{
+      for (final d in doc.findAllElements('diagram'))
+        for (final c in d.findAllElements('mxCell'))
+          if (c.getAttribute('vertex') == '1' &&
+              readOnly.contains(_title(c.getAttribute('value') ?? '')))
+            '${d.getAttribute('name')}/${c.getAttribute('id')}'
+    };
+    expect(ids, isNotEmpty);
+    final links = [
+      for (final l in linksOf(doc))
+        if (ids.contains('${l.page}/${l.source}')) l
+    ];
+    expect(links, isNotEmpty);
+    final wrong = [
+      for (final l in links)
+        if (!l.style.contains(instrumentEnd))
+          '${l.page} / ${l.source} -> ${l.target}'
+    ];
+    expect(wrong, isEmpty, reason: 'draw these as instr links in $gen');
   });
 
   test('every process box is named in an OPL sentence', () {

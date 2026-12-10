@@ -19,7 +19,10 @@ keeps the three in step:
 - the committed `.drawio` equals a fresh run of the generator,
 - each template process names its template id in its cell style as `opmTemplate=<id>`, and those
   ids equal `StarterTemplate.values` in `starter_tree.dart`, one box per template, titled with its
-  label, each yielding **Proposed Skills**,
+  label, each yielding **Proposed Skills**, each picked by **Starter Template** through an
+  instrument link,
+- **Big Goal**, **Course** and **Study Record** are drawn only as instrument links, on every page:
+  the starter tree reads them and uses none of them up,
 - every process box is named in bold in an OPL sentence below.
 
 No process here runs on a server or calls an AI model. A grey ellipse is our own code (the app, or the
@@ -33,7 +36,7 @@ OPL sentences:
    with its due day, the check-in weekday, an if-then, and an optional pace (lessons a week and
    a size estimate). An older big goal with no pace still reads.
 2. **Big Goal** can be active, paused, dropped or complete.
-3. **Starter Tree Building** consumes **Big Goal** and requires **Course** and **Study Record**.
+3. **Starter Tree Building** requires **Big Goal**, **Course** and **Study Record**.
    It yields **Small Goal** for every kept skill when the learner taps Save. It zooms into SD1.
 4. **Learner** handles **Small Goal Setting**, which yields one **Small Goal** at a time, by hand.
 5. **Small Goal** consists of a can-do, its tools (items), a key phrase, 3 success questions,
@@ -44,14 +47,14 @@ OPL sentences:
    item has left Learning.
 7. **Learner** handles **Self-Assessing** ("I did it") on a ready **Small Goal**. It yields
    **Self-Assessment** and changes **Small Goal** to done.
-8. **Live Syncing** affects the goal documents in Firestore (`users/{uid}/jp_goals`), the course
-   and the study record. It zooms into SD2.
+8. **Live Syncing** affects the goal documents in Firestore (`users/{uid}/jp_goals`). It zooms
+   into SD2, which also draws how it keeps the course and the study record in step.
 
 ## SD1 — Starter Tree Building
 
 OPL sentences:
 
-1. **Sheet Gathering** consumes **Course** and requires **Study Record**. It yields
+1. **Sheet Gathering** requires **Course** and **Study Record**. It yields
    **Open Lesson Sheets**: every word and grammar lesson sheet with an item still in Learning.
 2. **Learner** handles **Template Picking**, which yields **Starter Template**, one of four.
 3. **Talk with a person** consumes **Open Lesson Sheets** and yields **Proposed Skills**: up to
