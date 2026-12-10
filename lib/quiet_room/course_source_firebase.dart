@@ -4,8 +4,8 @@
 // 2026-11-30-learning-mastery-build, Task 19). The manifest is the Firestore document
 // `users/{uid}/jp_course/manifest`, and the files sit under `users/{uid}/course/` in Storage.
 // Both are owner-only (firebase/firestore.rules, firebase/storage.rules). The same snapshot
-// listener on the manifest runs on the phone and the web, so both pick up a new upload. An anonymous
-// sign-in (the speaking drill's) counts as signed out, as the rules treat it.
+// listener on the manifest runs on the phone and the web, so both pick up a new upload. An
+// anonymous sign-in (the speaking drill's) counts as signed out, as the rules treat it.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';

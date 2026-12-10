@@ -5,9 +5,12 @@
 // listener on `users/{uid}/jp_course/manifest`. The cases: a new upload whose hashes differ
 // drops the sync and the parsed files, bumps `LessonCatalog.changes`, and the next read
 // loads the new course, on both caches; a manifest with the same hashes, a null manifest, a
-// watch error and an offline account change nothing and keep the cached copy; a manifest
-// of an account no longer signed in is ignored; and the Library card and the item page
-// reload on the change with no restart.
+// watch error and an offline account change nothing and keep the cached copy; after an
+// offline load, a manifest of the cached files keeps them and one of other files reloads; a
+// manifest of an account no longer signed in is ignored; a refused watch reopens after a
+// sign-out and sign-in; an account switch stops the old watch; a new upload stops the old
+// sync's picture prefetch; and the Library card and the item page reload on the change with
+// no restart, and the item page shows an error when the upload drops its item.
 
 import 'dart:async';
 import 'dart:convert';
@@ -58,8 +61,12 @@ class _LiveAccount implements CourseRemote {
 
   final Map<String, Uint8List> files = {};
   final Map<String, String> hashes = {};
+  final Map<String, String> pictures = {};
   final List<String> downloads = [];
   bool online = true;
+
+  /// While set, each picture download waits on it: a slow picture fetch.
+  Completer<void>? pictureGate;
 
   /// The snapshot listener: each event is one manifest the server sent.
   final StreamController<CourseManifest?> watch =
@@ -68,7 +75,7 @@ class _LiveAccount implements CourseRemote {
 
   CourseManifest now() => CourseManifest.fromJson({
         'files': {...hashes},
-        'pictures': const <String, String>{},
+        'pictures': {...pictures},
       });
 
   /// publish.py writing a new words file, then the manifest last.
@@ -94,17 +101,43 @@ class _LiveAccount implements CourseRemote {
   Future<Uint8List> download(String path) async {
     if (!online) throw const SocketException('offline');
     downloads.add(path);
+    final gate = pictureGate;
+    if (path.startsWith('img/') && gate != null) await gate.future;
     return files[path]!;
   }
 }
 
 AccountCourseSource _device(_LiveAccount account, CourseCache cache,
-        {String? Function()? uid}) =>
+        {String? Function()? uid, CourseRemote Function(String uid)? remote}) =>
     AccountCourseSource(
       uid: uid ?? () => 'alice',
-      remote: (_) => account,
+      remote: remote ?? (_) => account,
       cache: (_) async => cache,
     );
+
+/// A device cache that already holds the first upload's course files and index, as after a
+/// load in an earlier app run.
+MemoryCourseCache _cachedFirstUpload({required bool keepsOffline}) {
+  final cache = MemoryCourseCache(keepsOffline: keepsOffline);
+  cache.files[kCourseLessonsFile] = _bytes(kCourseLessonsFile);
+  cache.files[kCourseGrammarFile] = _bytes(kCourseGrammarFile);
+  cache.files['.index.json'] = Uint8List.fromList(utf8.encode(json.encode({
+    kCourseLessonsFile: 'lessons-v1',
+    kCourseGrammarFile: 'grammar-v1',
+  })));
+  return cache;
+}
+
+/// The made-up words file with the item [id] removed: an upload that drops an item.
+Uint8List _withoutItem(String id) {
+  final doc = json.decode(utf8.decode(_bytes(kCourseLessonsFile)))
+      as Map<String, dynamic>;
+  for (final lesson in doc['lessons'] as List) {
+    ((lesson as Map)['items'] as List)
+        .removeWhere((i) => (i as Map)['id'] == id);
+  }
+  return Uint8List.fromList(utf8.encode(json.encode(doc)));
+}
 
 Future<void> _drain() async {
   for (var i = 0; i < 6; i++) {
@@ -180,7 +213,134 @@ void main() {
       expect(identical(again, first), isTrue);
       expect(again.course, 'Made-up test course');
     });
+
+    test('$device: loaded offline, a manifest of the cached files keeps them',
+        () async {
+      LessonCatalog.useSourceForTest(
+          _device(account, _cachedFirstUpload(keepsOffline: phone)));
+      account.online = false;
+      final before = LessonCatalog.changes.value;
+      final first = await LessonCatalog.lessons();
+      expect(first.course, 'Made-up test course');
+
+      account.online = true;
+      account.watch.add(account.now());
+      await _drain();
+      expect(LessonCatalog.changes.value, before,
+          reason: 'the cached files are the newest, so nothing reloads');
+      expect(identical(await LessonCatalog.lessons(), first), isTrue);
+      expect(account.downloads, isEmpty);
+    });
+
+    test('$device: loaded offline, a manifest of other files reloads',
+        () async {
+      LessonCatalog.useSourceForTest(
+          _device(account, _cachedFirstUpload(keepsOffline: phone)));
+      account.online = false;
+      final before = LessonCatalog.changes.value;
+      await LessonCatalog.lessons();
+
+      account.online = true;
+      account.upload(_secondUpload(), 'lessons-v2');
+      await _drain();
+      expect(LessonCatalog.changes.value, before + 1);
+      expect((await LessonCatalog.lessons()).course, 'Second upload course');
+    });
   }
+
+  test('a watch refused at sign-out reopens when the same account signs in',
+      () async {
+    String? uid = 'alice';
+    final source =
+        _device(account, MemoryCourseCache(keepsOffline: true), uid: () => uid);
+    LessonCatalog.useSourceForTest(source);
+    await LessonCatalog.lessons();
+    expect(account.watches, 1);
+
+    // Firestore ends the listener with permission-denied once the account signs out.
+    uid = null;
+    account.watch.addError(const SocketException('permission-denied'));
+    await _drain();
+
+    // The catalog keeps its parsed files for the same owner, so the test reads the source
+    // itself, as a shown picture does.
+    uid = 'alice';
+    await source.readFile(kCourseLessonsFile);
+    expect(account.watches, 2, reason: 'the same account watches again');
+
+    final before = LessonCatalog.changes.value;
+    account.upload(_secondUpload(), 'lessons-v2');
+    await _drain();
+    expect(LessonCatalog.changes.value, before + 1);
+  });
+
+  test('a watch refused while signed in reopens after a sign-out and sign-in',
+      () async {
+    String? uid = 'alice';
+    LessonCatalog.useSourceForTest(_device(
+        account, MemoryCourseCache(keepsOffline: true),
+        uid: () => uid));
+    await LessonCatalog.lessons();
+    account.watch.addError(const SocketException('refused'));
+    await _drain();
+    await LessonCatalog.lessons();
+    expect(account.watches, 1, reason: 'no new watch per read');
+
+    // A read while signed out stops the watch, and the next sign-in starts a new one.
+    uid = null;
+    await expectLater(
+        LessonCatalog.lessons(), throwsA(isA<CourseUnavailable>()));
+    uid = 'alice';
+    await LessonCatalog.lessons();
+    expect(account.watches, 2);
+  });
+
+  test('switching account stops the first account\'s watch', () async {
+    final bob = _LiveAccount();
+    addTearDown(bob.watch.close);
+    String? uid = 'alice';
+    LessonCatalog.useSourceForTest(_device(
+        account, MemoryCourseCache(keepsOffline: true),
+        uid: () => uid, remote: (u) => u == 'bob' ? bob : account));
+    await LessonCatalog.lessons();
+    expect(account.watch.hasListener, isTrue);
+
+    uid = 'bob';
+    await LessonCatalog.lessons();
+    expect(account.watches + bob.watches, 2);
+    expect(account.watch.hasListener, isFalse,
+        reason: 'the watch of alice stops when bob reads');
+    expect(bob.watch.hasListener, isTrue);
+
+    final before = LessonCatalog.changes.value;
+    account.upload(_secondUpload(), 'lessons-v2');
+    await _drain();
+    expect(LessonCatalog.changes.value, before);
+  });
+
+  test('a new upload stops the old sync\'s picture prefetch', () async {
+    for (var i = 0; i < 8; i++) {
+      final name = 'P$i.webp';
+      account.pictures[name] = 'pic-v1';
+      account.files['img/$name'] = Uint8List.fromList([i]);
+    }
+    final gate = account.pictureGate = Completer<void>();
+    final source = _device(account, MemoryCourseCache(keepsOffline: true));
+    LessonCatalog.useSourceForTest(source);
+    await LessonCatalog.lessons();
+    final oldPrefetch = source.prefetched;
+    await _drain();
+    List<String> pictures() =>
+        account.downloads.where((p) => p.startsWith('img/')).toList();
+    expect(pictures(), hasLength(4), reason: 'four workers wait on a picture');
+
+    account.upload(_secondUpload(), 'lessons-v2');
+    await _drain();
+    gate.complete();
+    await oldPrefetch;
+    expect(pictures(), hasLength(4),
+        reason: 'the superseded sync fetches no more pictures');
+  });
 
   test('a watch that ended in an error starts again with the next load',
       () async {
@@ -270,5 +430,35 @@ void main() {
         reason: 'the second upload renames the word');
     expect(find.text(newHeading), findsOneWidget);
     expect(find.text(oldHeading), findsNothing);
+  });
+
+  testWidgets('the open item page shows an error when the upload drops it',
+      (tester) async {
+    LessonCatalog.useSourceForTest(
+        _device(account, MemoryCourseCache(keepsOffline: true)));
+    final word = (await tester.runAsync(ItemCatalog.load))!
+        .ofKind(ItemKind.word)
+        .firstWhere((w) => w.id == 'L02_00');
+    final heading = itemHeading(word);
+
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: ItemDetailWidget(
+        itemId: word.id,
+        store: JpStoreMemory(),
+        goals: const EmptyGoalSource(),
+      ),
+    ));
+    await _settle(tester);
+    expect(find.text(heading), findsOneWidget);
+
+    account.upload(_withoutItem(word.id), 'lessons-v2');
+    await _settle(tester);
+    expect((await tester.runAsync(ItemCatalog.load))!.byId(word.id), isNull);
+    expect(find.text(heading), findsNothing,
+        reason: 'the page never shows an item the course dropped');
+    expect(find.textContaining('Could not open the item'), findsOneWidget);
   });
 }

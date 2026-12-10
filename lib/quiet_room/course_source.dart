@@ -116,8 +116,9 @@ abstract class CourseRemote {
   Future<CourseManifest?> manifest();
 
   /// The manifest each time it changes, starting with the one there now (plan
-  /// 2026-12-09-starter-tree, Task 1). Null when the account has no course. An error or the
-  /// end of the stream stops the watch until the next read starts a new one.
+  /// 2026-12-09-starter-tree, Task 1). Null when the account has no course. The end of the
+  /// stream stops the watch until the next read starts a new one. An error stops it until the
+  /// next load, or until the account signs out or switches.
   Stream<CourseManifest?> manifests();
 
   /// The bytes of [path] under the account's course folder: a course file name, or
@@ -254,8 +255,9 @@ class AccountCourseSource implements CourseSource, CourseChanges {
     });
   }
 
-  /// The account whose watch ended in an error. Its watch starts again with its next load,
-  /// not with every read, so a refused listener is not reopened per picture.
+  /// The account whose watch ended in an error while it was signed in. Its watch starts again
+  /// with its next load, or after a sign-out or account switch stops the watch, not with
+  /// every read, so a refused listener is not reopened per picture.
   String? _watchFailedFor;
 
   /// The newest manifest the watch delivered, and for whom.
@@ -272,7 +274,9 @@ class AccountCourseSource implements CourseSource, CourseChanges {
       if (!identical(_watch, sub)) return;
       _watch = null;
       _watchedUid = null;
-      if (failed) _watchFailedFor = uid;
+      // Firestore refuses the listener when the account signs out. That refusal must not
+      // hold the watch off once the same account signs in again.
+      if (failed && _uid() == uid) _watchFailedFor = uid;
     }
 
     try {
@@ -292,10 +296,14 @@ class AccountCourseSource implements CourseSource, CourseChanges {
     _watchedUid = uid;
   }
 
+  /// Stops the watch on sign-out or an account switch. [_startWatch] checks
+  /// [_watchFailedFor] before it calls this, so clearing it here never reopens a refused
+  /// watch per read.
   void _stopWatch() {
     final sub = _watch;
     _watch = null;
     _watchedUid = null;
+    _watchFailedFor = null;
     _latest = null;
     _latestFor = null;
     if (sub != null) unawaited(sub.cancel());
@@ -328,6 +336,9 @@ class AccountCourseSource implements CourseSource, CourseChanges {
         if (synced.cache.keepsOffline) prefetched = synced.prefetchPictures();
         return;
       }
+      // The old sync's picture prefetch stops, so it never meets the new sync's on one
+      // `.part` file.
+      synced.superseded = true;
       _synced.remove(uid);
       _changes.add(null);
     }, onError: (Object _) {
@@ -405,6 +416,9 @@ class _Synced {
   final Map<String, String> have;
   CourseManifest? manifest;
 
+  /// True once a newer manifest replaced this sync. Its picture prefetch then stops.
+  bool superseded = false;
+
   /// True when the cache holds every course file of [m] at [m]'s hash.
   bool holdsFilesOf(CourseManifest m) =>
       m.files.entries.every((e) => have[e.key] == e.value);
@@ -448,7 +462,8 @@ class _Synced {
   }
 
   /// Fetches every picture the manifest names and the cache lacks, a few at a time. A
-  /// failure is reported and skipped: the picture is fetched again when it is shown.
+  /// failure is reported and skipped: the picture is fetched again when it is shown. A
+  /// superseded sync fetches nothing more.
   Future<void> prefetchPictures() async {
     final want = [
       for (final e in manifest!.pictures.entries)
@@ -456,7 +471,7 @@ class _Synced {
     ];
     var next = 0;
     Future<void> worker() async {
-      while (next < want.length) {
+      while (!superseded && next < want.length) {
         final e = want[next++];
         // A shown picture may have fetched it since the list was made.
         if (have['img/${e.key}'] == e.value) continue;

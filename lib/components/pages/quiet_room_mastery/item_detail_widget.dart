@@ -400,10 +400,12 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   }
 
   /// A new course upload while the page is open (plan 2026-12-09-starter-tree, Task 1): the
-  /// page reads the item from the new course. A catalog passed in stays.
+  /// page reads the item from the new course. A catalog passed in stays. If the new course
+  /// drops the item, the page shows the error, never the old item.
   void _courseChanged() {
     if (widget.catalog != null) return;
     _catalog = null;
+    _error = null;
     _load();
   }
 
@@ -429,11 +431,14 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     // Best effort: the goals only add the "Part of" lines, so their load never holds or
     // fails the page.
     unawaited(_loadSkills(load));
+    // The catalog has no such item: a shown old copy of it must go.
+    var missing = false;
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
       final item = catalog.byId(widget.itemId);
       if (item == null) {
+        missing = true;
         throw StateError('no item ${widget.itemId} in the catalog');
       }
       final attempts = await store.attempts(itemId: item.id);
@@ -445,7 +450,12 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     } catch (e, s) {
       reportCaught(e, s,
           reason: 'while loading the item page of ${widget.itemId}');
-      if (mounted && load == _loads) setState(() => _error = e);
+      if (mounted && load == _loads) {
+        setState(() {
+          _error = e;
+          if (missing) _detail = null;
+        });
+      }
     }
   }
 
