@@ -15,7 +15,7 @@
 //     screen reader;
 //   * [showQrDayPicker] and [QrDayPicker]: a month of days in place of `showDatePicker`. One tap
 //     on a day picks it and closes. A day outside the range takes no tap.
-// Every control is at least [QuietRoomMetrics.targetMin] tall.
+// Every button and link is at least [QuietRoomMetrics.targetMin] tall. A day cell is 44 px tall.
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -319,12 +319,15 @@ class _QrDayPickerState extends State<QrDayPicker> {
         : open
             ? t.ink
             : t.inkSubtle;
+    final VoidCallback? pick = open ? () => widget.onPicked(day) : null;
+    // excludeSemantics drops the InkWell's own tap action, so the Semantics carries it.
     return Semantics(
       key: ValueKey('qr-day-$day'),
       button: open,
       enabled: open,
       selected: picked,
       label: DateFormat('EEEE, MMMM d').format(dateOfDay(day)),
+      onTap: pick,
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.all(2),
@@ -332,7 +335,7 @@ class _QrDayPickerState extends State<QrDayPicker> {
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusFull),
-            onTap: open ? () => widget.onPicked(day) : null,
+            onTap: pick,
             child: Ink(
               height: 44,
               decoration: BoxDecoration(

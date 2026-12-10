@@ -5,6 +5,7 @@
 // theme's blue.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
@@ -248,6 +249,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(QrDayPicker), findsOneWidget);
       expect(picked, isEmpty);
+    });
+
+    testWidgets(
+        'a screen reader can tap an open day, and a day outside the range has no tap',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final picked = await openPicker(tester);
+      final open = find.byKey(ValueKey('qr-day-${dayOf(2026, 12, 28)}'));
+      final closed = find.byKey(ValueKey('qr-day-${dayOf(2026, 12, 9)}'));
+      expect(tester.getSemantics(open),
+          containsSemantics(isButton: true, hasTapAction: true));
+      expect(tester.getSemantics(closed),
+          containsSemantics(isButton: false, hasTapAction: false));
+      // The semantic tap picks the day, as a finger tap does.
+      final node = tester.getSemantics(open);
+      node.owner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      expect(picked, [dayOf(2026, 12, 28)]);
+      handle.dispose();
+    });
+
+    testWidgets('a day cell is 44 px tall, as the file header states',
+        (tester) async {
+      await openPicker(tester);
+      final cell = find.byKey(ValueKey('qr-day-${dayOf(2026, 12, 28)}'));
+      final ink = find.descendant(of: cell, matching: find.byType(InkWell));
+      expect(tester.getSize(ink).height, 44);
     });
 
     testWidgets('Cancel closes with no day', (tester) async {
