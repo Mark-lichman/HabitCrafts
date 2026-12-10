@@ -92,5 +92,7 @@ OPL sentences:
    and, after a short wait, yields **Study Events** in one sync.
 6. **Answer Pulling** listens to **Study Events** newer than the sync cursor, leaves out this
    device's own pushes, and yields **Local Study Store**.
-7. Each listener stops before a sign-out, an account delete or an account switch wipes local
-   data.
+7. **Answer Pushing** and **Answer Pulling**, the study record listeners, stop before a sign-out,
+   an account delete or an account switch wipes local data. **Course Reloading** stops its watch
+   on a sign-out or an account switch. A goal listener of **Goal Listening** ends with its goal
+   screen.

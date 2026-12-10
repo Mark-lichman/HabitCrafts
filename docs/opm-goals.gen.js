@@ -24,7 +24,6 @@ const S = {
   human:  'ellipse;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=2;fontSize=12;',
   ctrl:   'rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=2;fontSize=12;',
   state:  'rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;',
-  metric: 'rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;strokeWidth=1;fontSize=10;align=left;verticalAlign=top;spacing=6;',
   frame:  'rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6c8ebf;strokeWidth=2;dashed=1;dashPattern=12 6;verticalAlign=top;fontSize=15;fontStyle=1;spacingTop=6;',
   note:   'text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fillColor=#f5f5f5;strokeColor=#b3b3b3;fontSize=11;spacing=10;',
 };
@@ -122,7 +121,6 @@ edge('agent', 'LRN', 'SGS', { exit: [1, 0.5], entry: [0.5, 0], pts: [[850, 115]]
 edge('result', 'SGS', 'SG', { exit: [0.5, 1], entry: [0.75, 0] });
 edge('part', 'SG', 'GATE', { exit: [1, 0.1], entry: [0, 0.5] });
 edge('part', 'SG', 'ROOT', { exit: [1, 0.6], entry: [0, 0.5] });
-edge('consume', 'SG', 'SKJ', { exit: [0.25, 1], entry: [0.5, 0] });
 edge('instr', 'REC', 'SKJ', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('effect', 'SKJ', 'SG', { exit: [1, 0.3], entry: [0.4, 1], pts: [[700, 722], [700, 670], [620, 670]], label: 'status' });
 edge('agent', 'LRN', 'SLF', { exit: [0, 0.5], entry: [0.5, 1], pts: [[40, 115], [40, 800], [850, 800]] });
@@ -169,6 +167,10 @@ edge('instr', 'REC1', 'SHG', { exit: [0.5, 1], entry: [0.7, 0] });
 edge('result', 'SHG', 'SHT', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('agent', 'LRN1', 'TPK', { exit: [1, 0.5], entry: [0.5, 0], pts: [[1210, 115]] });
 edge('result', 'TPK', 'TPL', { exit: [0.5, 1], entry: [0.5, 0] });
+// The other template processes fork off one trunk below Starter Template, above the template row.
+edge('instr', 'TPL', 'T1', { exit: [0.3, 1], entry: [0.8, 0], pts: [[1158, 378], [594, 378]] });
+edge('instr', 'TPL', 'T2', { exit: [0.3, 1], entry: [0.8, 0], pts: [[1158, 378], [894, 378]] });
+edge('instr', 'TPL', 'T3', { exit: [0.3, 1], entry: [0.8, 0], pts: [[1158, 378], [1194, 378]] });
 edge('instr', 'TPL', 'T4', { exit: [1, 0.5], entry: [0.5, 0], pts: [[1410, 335]], label: 'picks one' });
 edge('consume', 'SHT', 'T1', { exit: [0.1, 1], entry: [0.5, 0] });
 edge('consume', 'SHT', 'T2', { exit: [0.5, 1], entry: [0.5, 0] });
@@ -184,7 +186,8 @@ edge('result', 'DPL', 'TREE', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('consume', 'TREE', 'REV', { exit: [0.25, 1], entry: [0.5, 0] });
 edge('agent', 'LRN1', 'REV', { exit: [0.5, 1], entry: [0, 0.5], pts: [[175, 1020]] });
 edge('effect', 'REV', 'TREE', { exit: [0.2, 0], entry: [0.05, 1], label: 'edits' });
-edge('consume', 'REV', 'SAV', { exit: [1, 0.5], entry: [0, 0.5], label: 'Save' });
+// Saving consumes the tree itself, straight down past the right edge of Starter Tree Reviewing.
+edge('consume', 'TREE', 'SAV', { exit: [0.765625, 1], entry: [0.5, 0], label: 'on Save' });
 edge('result', 'SAV', 'SG1b', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('result', 'SG1b', 'FS1', { exit: [1, 0.5], entry: [0, 0.5] });
 
@@ -194,7 +197,8 @@ const p1 = page('SD1 &#8212; Starter Tree Building', 'opd-sd1', 1600, 1500);
 
 /* ═══════════════════════ SD2 — Live Syncing ═══════════════════════ */
 // The in-zoom of Live Syncing (Tasks 1 to 3, End state 3): one account open on the phone and
-// the web. Each listener runs while the app is open; none waits for a restart or a resume.
+// the web. The course and study record listeners run while the app is open, a goal listener
+// while its goal screen is open. None waits for a restart or a resume.
 
 raw('F2', S.frame, 330, 40, 1240, 1000, esc('<b>SD2 &#8212; Live Syncing</b> &#8212; in-zoomed. One account, open on the phone and the web at once.'));
 
@@ -236,7 +240,7 @@ edge('result', 'APS', 'EVT', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('listen', 'EVT', 'APL', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1250, 940]], label: 'other device' });
 edge('result', 'APL', 'LST', { exit: [0, 0.5], entry: [0.5, 1], pts: [[530, 940]] });
 
-raw('LEG2', S.note, 40, 1060, 560, 170, LEGEND('<b>SD2 rule:</b> each listener stops before a sign-out, an account delete or an account switch wipes local data. Offline, a listener brings nothing new and the cached copy stays.'));
+raw('LEG2', S.note, 40, 1060, 560, 190, LEGEND('<b>SD2 rule:</b> the study record listeners (Answer Pushing, Answer Pulling) stop before a sign-out, an account delete or an account switch wipes local data. The course watch stops on a sign-out or an account switch. A goal listener ends with its goal screen. Offline, a listener brings nothing new and the cached copy stays.'));
 
 const p2 = page('SD2 &#8212; Live Syncing', 'opd-sd2', 1600, 1260);
 

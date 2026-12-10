@@ -6,7 +6,8 @@
 //   fresh run of the generator,
 // - the starter tree templates in lib/quiet_room/goals/starter_tree.dart: each template process
 //   names its id in its cell style as `opmTemplate=<id>`, one box per template, titled with the
-//   template's label, and it draws a result link to the Proposed Skills object,
+//   template's label, it draws a result link to the Proposed Skills object, and the Starter
+//   Template object draws an instrument link to it,
 // - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
 
 import 'dart:io';
@@ -21,6 +22,12 @@ const String opl = 'docs/opm-goals.md';
 
 /// The cell id of the object every template process yields.
 const String proposedSkillsId = 'PROP';
+
+/// The cell id of the object that picks which template process runs.
+const String starterTemplateId = 'TPL';
+
+/// The arrow end of an instrument link in the generator's link styles (E.instr).
+const String instrumentEnd = 'endArrow=oval;endFill=0;';
 
 String _lf(String s) => s.replaceAll('\r\n', '\n');
 
@@ -151,6 +158,22 @@ void main() {
             l.target == proposedSkillsId),
         isTrue,
         reason: '${p.page} / ${p.id}: no link to $proposedSkillsId',
+      );
+    }
+  });
+
+  test('the Starter Template object picks each template box', () {
+    final links = linksOf(doc);
+    for (final p in templateProcs) {
+      expect(
+        links.any((l) =>
+            l.page == p.page &&
+            l.source == starterTemplateId &&
+            l.target == p.id &&
+            l.style.contains(instrumentEnd)),
+        isTrue,
+        reason: '${p.page} / ${p.id}: no instrument link from '
+            '$starterTemplateId',
       );
     }
   });
