@@ -170,7 +170,7 @@ Phase 1 (Tasks 1 to 4: live sync and pipeline fixes) → Phase 2 (Tasks 5 and 6:
 - Done when: `/c/src/flutter/bin/flutter test test/starter_tree_screen_test.dart`
 - requiresTest: true
 - requiresPackaging: false
-- deps: []
+- deps: [7]
 - target repo: superproject
 
 ### Task 9: The goals OPM diagram
