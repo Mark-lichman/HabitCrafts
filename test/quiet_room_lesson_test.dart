@@ -1,12 +1,14 @@
 // Widget tests for the vocabulary screen: the head word's `context` line (D18), the Knew it
 // and Not yet pills after a reveal and the attempts they write (PIN-13, PIN-14), a failed
-// write that says so (S4), the remembered lesson, and the open at one word from a card with the
-// "Back to practice" bar (plan 2026-11-06, Task 1).
+// write that says so (S4), a screen reader tap on the card and the pills,
+// the remembered lesson, and the open at one word from a card with the "Back to practice"
+// bar (plan 2026-11-06, Task 1).
 
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -290,6 +292,45 @@ void main() {
     final pill = tester.widget<InkWell>(
         find.ancestor(of: knewIt, matching: find.byType(InkWell)).first);
     expect(pill.onTap, isNotNull);
+  });
+
+  testWidgets(
+      'a screen reader can turn a card over and grade it, and a graded pill has no tap',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final word = wordsOf(30).first;
+    final kana = word['kana'] as String;
+    final wordContext = word['context'] as String?;
+    final head = wordContext == null ? kana : '$kana, $wordContext';
+    final store = JpStoreMemory();
+    await pumpLesson(tester, screen(lesson: 30, store: store));
+
+    // The card: found by its semantics label, it carries a tap that turns it over.
+    final card = find.bySemanticsLabel('$head, tap to show the meaning').first;
+    expect(tester.getSemantics(card),
+        containsSemantics(isButton: true, hasTapAction: true));
+    var node = tester.getSemantics(card);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text(word['gloss'] as String), findsOneWidget);
+
+    // The pills: each carries a tap, and the semantic tap writes the grade.
+    final knew = find.bySemanticsLabel('Knew it');
+    final notYetPill = find.bySemanticsLabel('Not yet');
+    expect(tester.getSemantics(knew),
+        containsSemantics(isButton: true, hasTapAction: true));
+    expect(tester.getSemantics(notYetPill),
+        containsSemantics(isButton: true, hasTapAction: true));
+    node = tester.getSemantics(knew);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect((await store.attempts()).single.grade, Grade.clear);
+
+    // One grade per card: once graded, neither pill offers a tap.
+    expect(tester.getSemantics(knew), containsSemantics(hasTapAction: false));
+    expect(tester.getSemantics(notYetPill),
+        containsSemantics(hasTapAction: false));
+    handle.dispose();
   });
 
   testWidgets('the last-opened lesson is remembered', (tester) async {

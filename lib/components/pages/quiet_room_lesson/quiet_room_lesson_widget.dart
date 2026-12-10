@@ -549,18 +549,21 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
     final image = i.image;
     final head = wordContext == null ? kana : '$kana, $wordContext';
 
+    void turn() => setState(() {
+          if (!_revealed.remove(index)) _revealed.add(index);
+        });
+    // excludeSemantics drops the InkWell's own tap action, so the Semantics carries it.
     final card = Semantics(
       button: true,
       toggled: shown,
       label: shown ? '$head, ${i.gloss}' : '$head, tap to show the meaning',
       excludeSemantics: true,
+      onTap: turn,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() {
-            if (!_revealed.remove(index)) _revealed.add(index);
-          }),
+          onTap: turn,
           child: Container(
             constraints:
                 const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
@@ -731,12 +734,14 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
   /// and neither takes another tap: one grade per card while this lesson is open.
   Widget _gradePill(
       QuietRoomTokens t, String label, bool chosen, VoidCallback? onTap) {
+    // excludeSemantics drops the InkWell's own tap action, so the Semantics carries it.
     return Semantics(
       button: true,
       selected: chosen,
       enabled: onTap != null,
       excludeSemantics: true,
       label: label,
+      onTap: onTap,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
