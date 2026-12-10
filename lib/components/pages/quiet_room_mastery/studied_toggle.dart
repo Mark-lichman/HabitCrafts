@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lesson_catalog.dart' show LessonCatalog;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart' show QrCard, qrText;
 import 'attempt.dart' show ItemKind;
@@ -437,6 +438,18 @@ class _StudiedSheetsListState extends State<StudiedSheetsList> {
   void initState() {
     super.initState();
     _load();
+    // A new course upload while the list is open (plan 2026-12-09-starter-tree, Task 1).
+    LessonCatalog.changes.addListener(_courseChanged);
+  }
+
+  @override
+  void dispose() {
+    LessonCatalog.changes.removeListener(_courseChanged);
+    super.dispose();
+  }
+
+  void _courseChanged() {
+    if (widget.catalog == null) _load();
   }
 
   Future<void> _load() async {

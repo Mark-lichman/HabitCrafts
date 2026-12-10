@@ -87,6 +87,10 @@ class _FakeAccount implements CourseRemote {
     });
   }
 
+  /// No live upload here: course_live_sync_test.dart covers the manifest watch.
+  @override
+  Stream<CourseManifest?> manifests() => const Stream.empty();
+
   @override
   Future<Uint8List> download(String path) async {
     if (!online) throw const SocketException('offline');

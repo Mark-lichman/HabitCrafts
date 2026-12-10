@@ -8,10 +8,14 @@
 // - Firestore holds the manifest, `users/{uid}/jp_course/manifest`: a content hash per file
 //   and per picture. pipeline/jp/publish.py writes the files first and the manifest last.
 //
-// [AccountCourseSource] reads the manifest once per app run and downloads only the files
-// whose hash changed into a [CourseCache]. On the phone that cache is a folder on disk, so
-// after the first load the course opens offline: a failed manifest read falls back to the
-// cached copy. Pictures are fetched into the same cache in the background after the first
+// [AccountCourseSource] reads the manifest at the first read of an app run and downloads only
+// the files whose hash changed into a [CourseCache]. On the phone that cache is a folder on
+// disk, so after the first load the course opens offline: a failed manifest read falls back
+// to the cached copy. While the app runs it also watches the manifest (plan
+// 2026-12-09-starter-tree, Task 1): a new upload drops the sync and emits on
+// [AccountCourseSource.changes], so the phone and the web open on one account both load the
+// new course with no restart. Offline, the watch delivers nothing new and the cached copy
+// stays. Pictures are fetched into the same cache in the background after the first
 // load, and a picture shows from the cache ([CoursePicture]). Only the owner may read these
 // paths (firebase/storage.rules, firebase/firestore.rules).
 
@@ -40,6 +44,13 @@ abstract class CourseSource {
 
   /// The picture file [file], such as `L30_02.webp`.
   ImageProvider picture(String file);
+}
+
+/// A [CourseSource] that tells when the course it serves changed while the app runs, such
+/// as a new upload from the pipeline. [LessonCatalog] drops its parsed files on each change.
+abstract interface class CourseChanges {
+  /// One event per change. The next read loads the new course.
+  Stream<void> get changes;
 }
 
 /// No course could be loaded: signed out, no course on the account, or offline before the
@@ -73,6 +84,10 @@ class CourseManifest {
   /// Picture file name (`L30_02.webp`) to its hash.
   final Map<String, String> pictures;
 
+  /// True when [other] names the same files and pictures with the same hashes.
+  bool sameHashes(CourseManifest other) =>
+      mapEquals(files, other.files) && mapEquals(pictures, other.pictures);
+
   /// True when [name] is a plain picture file name such as `L30_02.webp`: it ends in
   /// `.webp`, has a name before it, and holds no `/`, no `\` and no `..`.
   static bool isPlainPictureName(String name) =>
@@ -99,6 +114,11 @@ class CourseManifest {
 abstract class CourseRemote {
   /// The manifest, or null when the account has no course.
   Future<CourseManifest?> manifest();
+
+  /// The manifest each time it changes, starting with the one there now (plan
+  /// 2026-12-09-starter-tree, Task 1). Null when the account has no course. An error or the
+  /// end of the stream stops the watch until the next read starts a new one.
+  Stream<CourseManifest?> manifests();
 
   /// The bytes of [path] under the account's course folder: a course file name, or
   /// `img/<file>` for a picture.
@@ -139,7 +159,13 @@ class MemoryCourseCache implements CourseCache {
 const String _indexPath = '.index.json';
 
 /// The course of the signed-in account, cached on the device.
-class AccountCourseSource implements CourseSource {
+///
+/// While the app runs, the source watches the signed-in account's manifest
+/// ([CourseRemote.manifests]) from its first read on. When a manifest arrives whose hashes
+/// differ from the loaded one, the source drops that account's sync and emits on [changes],
+/// so the next read loads the new course. A watch error, a null manifest or a manifest equal
+/// to the loaded one changes nothing: offline, the cached copy stays.
+class AccountCourseSource implements CourseSource, CourseChanges {
   AccountCourseSource({
     required String? Function() uid,
     required CourseRemote Function(String uid) remote,
@@ -156,8 +182,18 @@ class AccountCourseSource implements CourseSource {
   /// How long the manifest read may take before the cached copy is used.
   final Duration manifestTimeout;
 
-  /// One sync per account per app run. A failed sync is dropped, so the next read retries.
+  /// One sync per account while its manifest stays the same. A failed sync is dropped, so the
+  /// next read retries, and so is a sync whose manifest a newer one replaced.
   final Map<String, Future<_Synced>> _synced = {};
+
+  /// The manifest watch of the signed-in account, and whose it is.
+  StreamSubscription<CourseManifest?>? _watch;
+  String? _watchedUid;
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
 
   /// The background picture fetch of the last sync, for tests to await.
   @visibleForTesting
@@ -200,12 +236,102 @@ class AccountCourseSource implements CourseSource {
   Future<_Synced> _sync() {
     final uid = _uid();
     if (uid == null || uid.isEmpty) {
+      _stopWatch();
       return Future.error(
           const CourseUnavailable('sign in to load your course material'));
     }
-    return _synced[uid] ??= _load(uid).catchError((Object e) {
+    final running = _synced[uid];
+    if (running != null) {
+      _startWatch(uid);
+      return running;
+    }
+    // A new load also retries a watch that failed.
+    if (_watchFailedFor == uid) _watchFailedFor = null;
+    _startWatch(uid);
+    return _synced[uid] = _load(uid).catchError((Object e) {
       _synced.remove(uid);
       throw e;
+    });
+  }
+
+  /// The account whose watch ended in an error. Its watch starts again with its next load,
+  /// not with every read, so a refused listener is not reopened per picture.
+  String? _watchFailedFor;
+
+  /// The newest manifest the watch delivered, and for whom.
+  CourseManifest? _latest;
+  String? _latestFor;
+
+  /// Watches [uid]'s manifest, and stops any other account's watch.
+  void _startWatch(String uid) {
+    if (_watchedUid == uid && _watch != null) return;
+    if (_watchFailedFor == uid) return;
+    _stopWatch();
+    late final StreamSubscription<CourseManifest?> sub;
+    void ended({required bool failed}) {
+      if (!identical(_watch, sub)) return;
+      _watch = null;
+      _watchedUid = null;
+      if (failed) _watchFailedFor = uid;
+    }
+
+    try {
+      sub = _remote(uid).manifests().listen(
+            (m) => _arrived(uid, m),
+            // Offline or refused: the cached copy stays.
+            onError: (Object _) => ended(failed: true),
+            onDone: () => ended(failed: false),
+            cancelOnError: true,
+          );
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'course manifest watch');
+      _watchFailedFor = uid;
+      return;
+    }
+    _watch = sub;
+    _watchedUid = uid;
+  }
+
+  void _stopWatch() {
+    final sub = _watch;
+    _watch = null;
+    _watchedUid = null;
+    _latest = null;
+    _latestFor = null;
+    if (sub != null) unawaited(sub.cancel());
+  }
+
+  /// A manifest from the watch. Once [uid]'s sync has loaded, a manifest that differs from
+  /// the loaded one drops the sync and emits on [changes]. A null manifest (the course was
+  /// removed, or the listener has no copy yet) changes nothing.
+  void _arrived(String uid, CourseManifest? manifest) {
+    if (manifest == null || _uid() != uid) return;
+    _latest = manifest;
+    _latestFor = uid;
+    final loading = _synced[uid];
+    // Nothing loaded: the next read loads the newest manifest anyway.
+    if (loading == null) return;
+    loading.then((synced) {
+      final latest = _latest;
+      if (!identical(_synced[uid], loading) ||
+          _uid() != uid ||
+          _latestFor != uid ||
+          latest == null) {
+        return;
+      }
+      final loaded = synced.manifest;
+      if (loaded != null && loaded.sameHashes(latest)) return;
+      if (loaded == null && synced.holdsFilesOf(latest)) {
+        // Loaded offline, and the cached files are the newest: keep them, and check the
+        // pictures against the manifest from now on.
+        synced.manifest = latest;
+        if (synced.cache.keepsOffline) prefetched = synced.prefetchPictures();
+        return;
+      }
+      _synced.remove(uid);
+      _changes.add(null);
+    }, onError: (Object _) {
+      // A failed load is dropped already, so the next read loads the newest manifest.
     });
   }
 
@@ -278,6 +404,10 @@ class _Synced {
   final CourseRemote remote;
   final Map<String, String> have;
   CourseManifest? manifest;
+
+  /// True when the cache holds every course file of [m] at [m]'s hash.
+  bool holdsFilesOf(CourseManifest m) =>
+      m.files.entries.every((e) => have[e.key] == e.value);
 
   /// The tail of the index writes, so two writes never interleave.
   Future<void> _indexTail = Future.value();

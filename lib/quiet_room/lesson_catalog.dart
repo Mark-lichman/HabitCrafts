@@ -7,18 +7,22 @@
 // the learner's account: the course is per account and never in the repo (plan
 // 2026-11-30-learning-mastery-build, Task 19, D4). The files come from a [CourseSource],
 // the signed-in account's course cached on the device (course_source.dart). Each file is
-// read and parsed once per app run and account, into typed classes that cover every field
-// today's parsers read: the lesson, library and practice screens and the item catalog for
-// the words, and the study kit and item catalog for the grammar.
+// read and parsed once per account and course upload, into typed classes that cover every
+// field today's parsers read: the lesson, library and practice screens and the item catalog
+// for the words, and the study kit and item catalog for the grammar. A new upload seen while
+// the app runs drops the parsed files and bumps [LessonCatalog.changes], which the Library
+// and the item page listen to (plan 2026-12-09-starter-tree, Task 1).
 //
 // A required field that is absent or has the wrong type throws a FormatException that
 // names it, so a pipeline change fails loudly instead of rendering a blank lesson. An
 // optional field reads as null, an empty string or an empty list, as the parsers did
 // before. Firestore and SQLite data stay maps: this file covers the course files only.
 
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, visibleForTesting;
 import 'package:flutter/painting.dart' show ImageProvider;
 
 import 'course_source.dart';
@@ -26,8 +30,8 @@ import 'course_source_firebase.dart';
 
 typedef _Json = Map<String, Object?>;
 
-/// Loads each lesson file once per app run and account, and hands every caller the same
-/// parsed copy.
+/// Loads each lesson file once per account and course upload, and hands every caller the
+/// same parsed copy.
 class LessonCatalog {
   LessonCatalog._();
 
@@ -40,7 +44,36 @@ class LessonCatalog {
 
   /// Where the course files come from: the signed-in account's course unless a test set
   /// its own ([useSourceForTest]).
-  static CourseSource get source => _source ??= firebaseCourseSource();
+  static CourseSource get source {
+    final known = _source;
+    if (known != null) return known;
+    final made = _source = firebaseCourseSource();
+    _follow(made);
+    return made;
+  }
+
+  /// Bumped each time the course changed while the app runs, such as a new upload seen by
+  /// the manifest watch ([CourseChanges]). The parsed files are dropped before it bumps, so
+  /// a screen that listens reloads by reading [lessons] or [grammar] again.
+  static ValueListenable<int> get changes => _changes;
+  static final ValueNotifier<int> _changes = ValueNotifier<int>(0);
+
+  static StreamSubscription<void>? _following;
+
+  /// Listens to [from]'s changes, when it has any, in place of the last source's.
+  static void _follow(CourseSource? from) {
+    unawaited(_following?.cancel());
+    _following = null;
+    if (from is CourseChanges) {
+      _following = (from as CourseChanges).changes.listen((_) {
+        // A change from a source no longer in use is not this catalog's.
+        if (!identical(_source, from)) return;
+        _lessons = null;
+        _grammar = null;
+        _changes.value++;
+      });
+    }
+  }
 
   /// The words file. A failed load is dropped from the cache, so the next call retries.
   static Future<JpLessonsDoc> lessons() {
@@ -96,6 +129,7 @@ class LessonCatalog {
   @visibleForTesting
   static void useSourceForTest(CourseSource? source) {
     _source = source;
+    _follow(source);
     _loadedFor = null;
     resetForTest();
   }

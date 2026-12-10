@@ -71,6 +71,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart' show SmallGoal;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/skill_detail_widget.dart' show SkillDetailWidget;
+import '/quiet_room/lesson_catalog.dart' show LessonCatalog;
 import '/quiet_room/progress_marks.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -388,6 +389,21 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   @override
   void initState() {
     super.initState();
+    _load();
+    LessonCatalog.changes.addListener(_courseChanged);
+  }
+
+  @override
+  void dispose() {
+    LessonCatalog.changes.removeListener(_courseChanged);
+    super.dispose();
+  }
+
+  /// A new course upload while the page is open (plan 2026-12-09-starter-tree, Task 1): the
+  /// page reads the item from the new course. A catalog passed in stays.
+  void _courseChanged() {
+    if (widget.catalog != null) return;
+    _catalog = null;
     _load();
   }
 
