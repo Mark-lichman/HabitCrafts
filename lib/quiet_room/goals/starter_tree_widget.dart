@@ -1,0 +1,672 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// The starter tree screen (plan 2026-12-09 starter tree, Task 8, End state 2, D2, O3). One big
+// goal, at `/quietRoomStarterTree?goal=<id>`, in two steps:
+//   * Step 1 picks one of the four templates ([StarterTemplate], starter_tree.dart).
+//   * Step 2 shows the tree the starter tree module proposes ([starterTree]) as the quest tree
+//     draws it: a trunk, a branch per skill and the roots. Each branch shows its can-do, its
+//     tools, its key phrase, its days and its gate ("Opens after: …"), with an Edit and a Remove
+//     control. A gated skill is dashed, as a locked skill is on the quest tree. Edit changes the
+//     can-do and the key phrase, and the success questions are drafted again from the new
+//     can-do. Remove drops the skill and drops it from the gates of later skills
+//     ([removeStarterSkill]).
+// Nothing saves until the learner taps Save. Save writes every kept skill, with its gate, in one
+// batch ([GoalStore.saveSmallGoals]). Each skill becomes a small goal through the small goal
+// setup's own builder ([buildSmallGoal], goal_setup_widget.dart), with its start day, its roots
+// and its gate as small goal ids ([starterSmallGoals]). Then the screen closes onto the goal's
+// tree.
+//
+// A skill that waits on something the course lacks (the kanji skill of a Read a book tree, O2)
+// saves with one more gate id, [kKanjiItemsGate], that names no skill. A gate id that names no
+// skill stays shut (goal_model.dart, `openGates`), so the skill stays locked with "Opens after:
+// …, kanji items" until a later build gives the course kanji items. An older build reads it the
+// same way.
+//
+// The pace is the big goal's lessons a week ([BigGoal.lessonsPerWeek], Task 6), or
+// [kDefaultLessonsPerWeek] for a goal saved before it. An item has left Learning as the quest
+// tree reads it ([leftLearning], goal_tree_widget.dart).
+//
+// The quest tree (goal_tree_widget.dart) opens this screen from "Build a starter tree". It wears
+// the shared Quiet Room controls (quiet_room_controls.dart, Task 5).
+
+import 'package:flutter/material.dart';
+
+import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
+import '/components/pages/quiet_room_mastery/item_catalog.dart';
+import '/components/pages/quiet_room_mastery/jp_store.dart';
+import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
+    show sharedJpStore;
+import '/components/pages/quiet_room_mastery/local_day.dart';
+import '/components/pages/quiet_room_mastery/mastery_rule.dart';
+import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
+import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/progress_marks.dart' show MarkDot, MarkKind;
+import '/quiet_room/quiet_room_controls.dart';
+import '/quiet_room/report_caught.dart';
+import 'goal_checks.dart' show kDefaultLessonsPerWeek;
+import 'goal_model.dart';
+import 'goal_setup_widget.dart'
+    show SmallGoalDraft, buildSmallGoal, dayLabel, draftSuccessQuestions;
+import 'goal_source.dart';
+import 'goal_store.dart';
+import 'goal_tree_widget.dart';
+import 'starter_tree.dart';
+
+/// The quest tree's link to this screen.
+const String kBuildStarterTreeLine = 'Build a starter tree';
+
+/// Step 1's line.
+const String kStarterPickLine = 'Pick the shape of your tree.';
+
+/// Shown when the goal the link names is not an active goal on the account.
+const String kStarterNoGoalLine = 'No active goal to build a tree for.';
+
+/// Shown on step 2 when the template finds nothing left to learn before the due day.
+const String kStarterEmptyLine =
+    'This shape has no skill left to learn before the due day.';
+
+/// The gate id a waiting skill saves with ([StarterSkill.waitsFor]). It names no skill, so the
+/// skill stays locked.
+const String kKanjiItemsGate = 'kanji items';
+
+/// What each template builds, under its name on step 1.
+String starterTemplateLine(StarterTemplate t) => switch (t) {
+      StarterTemplate.talkWithAPerson =>
+        'Topics and a repair skill first, then a story, then advice.',
+      StarterTemplate.readABook =>
+        'Kana reading, then the words and grammar of each lesson in order.',
+      StarterTemplate.passAnExam =>
+        'The grammar and words of lessons ${kExamLessons.$1} to '
+            '${kExamLessons.$2} in order, and a listening skill.',
+      StarterTemplate.everydayTalk =>
+        'The words of lessons ${kEverydayLessons.$1} to ${kEverydayLessons.$2}, '
+            'each said out loud.',
+    };
+
+/// [skills] without the skill [key], and without [key] in any gate. Pure.
+List<StarterSkill> removeStarterSkill(List<StarterSkill> skills, String key) =>
+    [
+      for (final s in skills)
+        if (s.key != key)
+          s.gate.contains(key)
+              ? _with(s, gate: [
+                  for (final g in s.gate)
+                    if (g != key) g
+                ])
+              : s,
+    ];
+
+/// [s] with a new [gate] or [draft].
+StarterSkill _with(StarterSkill s,
+        {List<String>? gate, SmallGoalDraft? draft}) =>
+    StarterSkill(
+      key: s.key,
+      draft: draft ?? s.draft,
+      startDay: s.startDay,
+      roots: s.roots,
+      gate: gate ?? s.gate,
+      waitsFor: s.waitsFor,
+    );
+
+/// [s] with the learner's [canDo] and [keyPhrase]. The success questions are drafted again from
+/// the new can-do. Pure.
+StarterSkill editStarterSkill(StarterSkill s,
+    {required String canDo, required String keyPhrase}) {
+  final d = s.draft;
+  return _with(s,
+      draft: SmallGoalDraft(
+        canDo: canDo.trim(),
+        toolIds: d.toolIds,
+        keyPhrase: keyPhrase.trim(),
+        successQuestions: draftSuccessQuestions(canDo.trim()),
+        endDay: d.endDay,
+        milestoneDay: d.milestoneDay,
+        examDay: d.examDay,
+        ifThen: d.ifThen,
+        source: d.source,
+      ));
+}
+
+/// The small goals [skills] save as, serving [big]. [idOf] names each one. A gate names the
+/// small goal ids of kept skills, and a waiting skill adds [kKanjiItemsGate]. Each keeps its
+/// start day and roots. Pure.
+List<SmallGoal> starterSmallGoals(
+  List<StarterSkill> skills, {
+  required BigGoal big,
+  required String Function(StarterSkill skill) idOf,
+  ItemCatalog? catalog,
+}) {
+  final ids = {for (final s in skills) s.key: idOf(s)};
+  return [
+    for (final s in skills)
+      () {
+        final g = buildSmallGoal(s.draft,
+            id: ids[s.key]!, big: big, today: s.startDay, catalog: catalog);
+        return SmallGoal(
+          id: g.id,
+          bigGoalId: g.bigGoalId,
+          canDo: g.canDo,
+          itemIds: g.itemIds,
+          gate: [
+            for (final k in s.gate)
+              if (ids[k] case final id?) id,
+            if (s.waitsFor != null) kKanjiItemsGate,
+          ],
+          roots: s.roots,
+          startDay: g.startDay,
+          endDay: g.endDay,
+          milestoneDay: g.milestoneDay,
+          keyPhrase: g.keyPhrase,
+          successQuestions: g.successQuestions,
+          ifThen: g.ifThen,
+        );
+      }(),
+  ];
+}
+
+/// Saves the small goals of a starter tree, all at once.
+typedef SmallGoalsSaver = Future<void> Function(List<SmallGoal> goals);
+
+/// The starter tree screen.
+class StarterTreeWidget extends StatefulWidget {
+  const StarterTreeWidget({
+    super.key,
+    this.bigGoalId,
+    this.goals,
+    this.store,
+    this.catalog,
+    this.save,
+    this.clock = const SystemClock(),
+    this.newId,
+  });
+
+  static String routeName = 'quietRoomStarterTree';
+  static String routePath = '/quietRoomStarterTree';
+
+  /// The big goal the tree serves. Null or empty takes the main goal.
+  final String? bigGoalId;
+
+  /// Null reads the app's goal source ([sharedGoalSource]).
+  final GoalSource? goals;
+
+  /// Null uses the app's one shared store (`sharedJpStore`).
+  final JpStore? store;
+
+  /// Null loads the shipped catalog.
+  final ItemCatalog? catalog;
+
+  /// Null saves to the account's goal store in one batch.
+  final SmallGoalsSaver? save;
+  final Clock clock;
+
+  /// Makes each new small goal's id. Null uses the clock.
+  final String Function()? newId;
+
+  @override
+  State<StarterTreeWidget> createState() => _StarterTreeWidgetState();
+}
+
+class _StarterTreeWidgetState extends State<StarterTreeWidget> {
+  bool _loaded = false;
+  Object? _error;
+  GoalSource? _source;
+  BigGoal? _big;
+  ItemCatalog? _catalog;
+  Map<String, MasteryState> _mastery = const {};
+
+  /// The template picked on step 1. Null shows step 1.
+  StarterTemplate? _template;
+
+  /// The proposed skills the learner keeps, in tree order.
+  List<StarterSkill> _skills = const [];
+
+  /// The key of the skill being edited, or null.
+  String? _editing;
+  final _canDo = TextEditingController();
+  final _keyPhrase = TextEditingController();
+
+  bool _saving = false;
+  Object? _saveError;
+  int _loads = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(StarterTreeWidget old) {
+    super.didUpdateWidget(old);
+    if (old.bigGoalId != widget.bigGoalId ||
+        old.goals != widget.goals ||
+        old.store != widget.store ||
+        old.catalog != widget.catalog) {
+      _loaded = false;
+      _error = null;
+      _template = null;
+      _skills = const [];
+      _editing = null;
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _canDo.dispose();
+    _keyPhrase.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final load = ++_loads;
+    try {
+      final source = widget.goals ?? sharedGoalSource();
+      final goals = await source.load();
+      final id = widget.bigGoalId;
+      final big = id == null || id.isEmpty
+          ? mainGoalOf(goals.bigGoals)
+          : goals.bigGoals
+              .where((b) => b.id == id && b.status == GoalStatus.active)
+              .firstOrNull;
+      if (big == null) {
+        if (mounted && load == _loads) {
+          setState(() {
+            _source = source;
+            _big = null;
+            _loaded = true;
+          });
+        }
+        return;
+      }
+      final store = widget.store ?? await sharedJpStore();
+      final mastery = await store.allMastery();
+      final catalog = widget.catalog ?? await ItemCatalog.load();
+      if (mounted && load == _loads) {
+        setState(() {
+          _source = source;
+          _big = big;
+          _mastery = mastery;
+          _catalog = catalog;
+          _loaded = true;
+        });
+      }
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the starter tree');
+      if (mounted && load == _loads) setState(() => _error = e);
+    }
+  }
+
+  void _pick(StarterTemplate template) {
+    final big = _big;
+    final catalog = _catalog;
+    if (big == null || catalog == null) return;
+    setState(() {
+      _template = template;
+      _editing = null;
+      _saveError = null;
+      _skills = starterTree(
+        big: big,
+        template: template,
+        catalog: catalog,
+        today: widget.clock.today(),
+        lessonsPerWeek: big.lessonsPerWeek ?? kDefaultLessonsPerWeek,
+        leftLearning: (id) => leftLearning(_mastery[id]),
+      );
+    });
+  }
+
+  void _remove(String key) => setState(() {
+        _skills = removeStarterSkill(_skills, key);
+        if (_editing == key) _editing = null;
+      });
+
+  void _edit(StarterSkill s) {
+    _canDo.text = s.draft.canDo;
+    _keyPhrase.text = s.draft.keyPhrase;
+    setState(() => _editing = s.key);
+  }
+
+  void _editDone() {
+    final key = _editing;
+    if (key == null) return;
+    setState(() {
+      _skills = [
+        for (final s in _skills)
+          s.key == key
+              ? editStarterSkill(s,
+                  canDo: _canDo.text, keyPhrase: _keyPhrase.text)
+              : s
+      ];
+      _editing = null;
+    });
+  }
+
+  Future<void> _defaultSave(List<SmallGoal> goals) async {
+    final source = _source;
+    final store = source is GoalStore ? source : sharedGoalSource();
+    if (store is! GoalStore) {
+      throw StateError('Sign in to save a goal.');
+    }
+    await store.saveSmallGoals(goals);
+  }
+
+  Future<void> _save() async {
+    final big = _big;
+    if (big == null || _saving || _skills.isEmpty || _editing != null) return;
+    final stamp = widget.clock.now().microsecondsSinceEpoch;
+    var n = 0;
+    final goals = starterSmallGoals(
+      _skills,
+      big: big,
+      idOf: (_) => widget.newId?.call() ?? 'small-$stamp-${n++}',
+      catalog: _catalog,
+    );
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      await (widget.save ?? _defaultSave)(goals);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      popOrGo(
+          context,
+          Uri(path: GoalTreeWidget.routePath, queryParameters: {'goal': big.id})
+              .toString());
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while saving a starter tree');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveError = e;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) {
+      return QrStudyScaffold(
+          child:
+              qrLoadingOr(context, _error, 'Could not open the starter tree:'));
+    }
+    final t = QuietRoomTokens.of(context);
+    final big = _big;
+    if (big == null) {
+      return QrStudyScaffold(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+          child: Text(kStarterNoGoalLine,
+              style: qrText(t, size: 15, color: t.inkMuted)),
+        ),
+      );
+    }
+    final template = _template;
+    return QrStudyScaffold(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+        children: [
+          QrHeading(big.endState, size: 24),
+          const SizedBox(height: 4),
+          Text(kBuildStarterTreeLine,
+              style: qrText(t, size: 13, color: t.inkMuted)),
+          const SizedBox(height: 16),
+          if (template == null) ..._step1(t) else ..._step2(t, template),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _step1(QuietRoomTokens t) => [
+        Text(kStarterPickLine, style: qrText(t, size: 15, color: t.inkStrong)),
+        const SizedBox(height: 12),
+        for (final tpl in StarterTemplate.values)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                QrSecondaryButton(
+                  key: ValueKey('starter-template-${tpl.id}'),
+                  label: tpl.label,
+                  onPressed: () => _pick(tpl),
+                ),
+                const SizedBox(height: 4),
+                Text(starterTemplateLine(tpl),
+                    style: qrText(t, size: 13, color: t.inkMuted)),
+              ],
+            ),
+          ),
+      ];
+
+  List<Widget> _step2(QuietRoomTokens t, StarterTemplate template) {
+    final roots = {for (final s in _skills) ...s.roots};
+    final n = _skills.length;
+    return [
+      Text(template.label,
+          style:
+              qrText(t, size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: QrQuietLink(
+          key: const ValueKey('starter-repick'),
+          label: 'Pick another shape',
+          onPressed: _saving
+              ? null
+              : () => setState(() {
+                    _template = null;
+                    _editing = null;
+                  }),
+        ),
+      ),
+      const SizedBox(height: 8),
+      if (_skills.isEmpty)
+        Text(kStarterEmptyLine, style: qrText(t, size: 15, color: t.inkMuted))
+      else
+        // The trunk runs past every branch to the roots, as on the quest tree.
+        Stack(children: [
+          Positioned(
+            left: 14,
+            top: 0,
+            bottom: 0,
+            child: Container(
+                key: const ValueKey('starter-trunk'),
+                width: 4,
+                color: t.brand300),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                for (final s in _skills) _branch(t, s),
+                _roots(t, [
+                  for (final r in CoreSkill.values)
+                    if (roots.contains(r)) r
+                ]),
+              ],
+            ),
+          ),
+        ]),
+      const SizedBox(height: 16),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: QrPrimaryButton(
+          key: const ValueKey('starter-save'),
+          label: n == 1 ? 'Save 1 skill' : 'Save $n skills',
+          onPressed: n == 0 || _saving || _editing != null ? null : _save,
+        ),
+      ),
+      if (_saveError != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('Could not save the tree: $_saveError',
+              style: qrText(t, size: 13, color: t.ink)),
+        ),
+    ];
+  }
+
+  String _tools(StarterSkill s) => [
+        for (final id in s.draft.toolIds) _catalog?.byId(id)?.title ?? id
+      ].join(', ');
+
+  Widget _branch(QuietRoomTokens t, StarterSkill s) {
+    final byKey = {for (final k in _skills) k.key: k};
+    final gated = s.gate.isNotEmpty || s.waitsFor != null;
+    final editing = _editing == s.key;
+    final small = qrText(t, size: 13, color: t.inkMuted);
+    final body = Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Semantics(
+                label: gated ? 'Locked' : 'Opens first',
+                child: ExcludeSemantics(
+                  child: gated
+                      ? MarkDot(
+                          kind: MarkKind.dashed,
+                          color: t.borderControl,
+                          size: 20)
+                      : MarkDot(
+                          kind: MarkKind.ring, color: t.sage600, size: 20),
+                )),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(s.draft.canDo,
+                  style: qrText(t,
+                      size: 15,
+                      weight: FontWeight.w600,
+                      color: gated ? t.inkMuted : t.inkStrong)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          if (s.draft.toolIds.isNotEmpty)
+            Text('Tools: ${_tools(s)}', style: small),
+          Text('Key phrase: ${s.draft.keyPhrase}', style: small),
+          Text('${dayLabel(s.startDay)} to ${dayLabel(s.draft.endDay)}',
+              style: small),
+          if (s.gate.isNotEmpty)
+            Text(
+                'Opens after: ${[
+                  for (final k in s.gate) byKey[k]?.draft.canDo ?? k
+                ].join(', ')}',
+                style: qrText(t, size: 13, color: t.ink)),
+          if (s.waitsFor case final why?)
+            Text(why, style: qrText(t, size: 13, color: t.ink)),
+          if (editing) ..._editor(t) else _controls(s),
+        ],
+      ),
+    );
+    final card = gated
+        ? CustomPaint(
+            key: ValueKey('starter-card-${s.key}'),
+            painter: DashedBorderPainter(color: t.borderControl),
+            child: body)
+        : DecoratedBox(
+            key: ValueKey('starter-card-${s.key}'),
+            decoration: BoxDecoration(
+              color: t.surface,
+              border: Border.all(color: t.border),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: body);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(children: [
+        // The branch leaves the trunk.
+        Container(width: 14, height: 3, color: t.brand300),
+        Expanded(child: card),
+      ]),
+    );
+  }
+
+  Widget _controls(StarterSkill s) => Wrap(spacing: 12, children: [
+        QrQuietLink(
+          key: ValueKey('starter-edit-${s.key}'),
+          label: 'Edit',
+          onPressed: _saving || _editing != null ? null : () => _edit(s),
+        ),
+        QrQuietLink(
+          key: ValueKey('starter-remove-${s.key}'),
+          label: 'Remove',
+          onPressed: _saving ? null : () => _remove(s.key),
+        ),
+      ]);
+
+  List<Widget> _editor(QuietRoomTokens t) {
+    final ok =
+        _canDo.text.trim().isNotEmpty && _keyPhrase.text.trim().isNotEmpty;
+    return [
+      const SizedBox(height: 8),
+      TextField(
+        key: const ValueKey('starter-edit-cando'),
+        controller: _canDo,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(labelText: 'Can-do'),
+        style: qrText(t, size: 15, color: t.inkStrong),
+      ),
+      TextField(
+        key: const ValueKey('starter-edit-phrase'),
+        controller: _keyPhrase,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(labelText: 'Key phrase'),
+        style: qrText(t, size: 15, color: t.inkStrong),
+      ),
+      const SizedBox(height: 8),
+      Wrap(spacing: 12, children: [
+        QrPrimaryButton(
+          key: const ValueKey('starter-edit-done'),
+          label: 'Done',
+          onPressed: ok ? _editDone : null,
+        ),
+        QrSecondaryButton(
+          key: const ValueKey('starter-edit-cancel'),
+          label: 'Cancel',
+          onPressed: () => setState(() => _editing = null),
+        ),
+      ]),
+    ];
+  }
+
+  Widget _roots(QuietRoomTokens t, List<CoreSkill> roots) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(children: [
+          Container(width: 14, height: 3, color: t.brand300),
+          Expanded(
+            child: Container(
+              key: const ValueKey('starter-roots'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: t.surfaceTinted,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Roots', style: qrText(t, size: 13, color: t.inkMuted)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 6, children: [
+                    for (final r in roots)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: t.surface,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(coreSkillName(r),
+                            style: qrText(t, size: 13, color: t.ink)),
+                      ),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ]),
+      );
+}
