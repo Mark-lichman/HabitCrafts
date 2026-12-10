@@ -84,7 +84,7 @@ Mark has four big goals, but only the coffee goal has a skill tree, and he built
 
 ## Build order (for /war)
 
-Phase 1 (Tasks 1 to 4: live sync and pipeline fixes) → Phase 2 (Tasks 5 and 6: Quiet Room controls and big goal setup) → Phase 3 (Tasks 7 to 9: starter tree module, screen and OPM diagram).
+Phase 1 (Tasks 1 to 4: live sync and pipeline fixes) → Phase 2 (Tasks 5 and 6: Quiet Room controls and big goal setup) → Phase 3 (Tasks 7 to 9: starter tree module, screen and OPM diagram) → Phase 4 (Tasks 10 to 13: fixes from the Checkpoint 3 and 4 rulings, added 2026-12-10).
 
 ## Phase 1 — Live sync and pipeline fixes
 
@@ -180,6 +180,46 @@ Phase 1 (Tasks 1 to 4: live sync and pipeline fixes) → Phase 2 (Tasks 5 and 6:
 - requiresTest: true
 - requiresPackaging: false
 - deps: [7]
+- target repo: superproject
+
+## Phase 4 — Checkpoint fixes
+
+Added 2026-12-10 from Mark's Checkpoint 3 and 4 rulings. The Phase 3 rerun carried these as seeds, but each seed folded into a task that was already merged, so none ran.
+
+### Task 10: Starter tree spans at the teach pace, and no repeat skills
+- Files: `lib/quiet_room/goals/starter_tree.dart`, `lib/quiet_room/goals/starter_tree_widget.dart`, `test/starter_tree_test.dart`, `test/starter_tree_screen_test.dart`
+- Plan slice: two rulings (#370, #373). First, `starterTree` sizes each skill's span with `kTeachPerDay` (2, `plan_builder.dart`), what the daily lesson teaches, in place of the `kNewPerDay` (8) default. A 30-item sheet at 5 lessons a week then spans about 21 days, and the due-day rule from Task 7 still holds (a skill that cannot end by the due day drops, as Task 7 does today). Second, a starter tree on a goal that already has skills skips each proposed skill whose tools all sit in an open small goal of that goal. `starterTree` gains an input for the tools already covered (for example `Set<String> coveredTools`, empty by default), and `_pick` in `starter_tree_widget.dart` passes the tools of the goal's open small goals. Tests: the span at the teach pace, a skipped skill when an open skill covers all its tools, a kept skill when it covers only some, and the screen test that a second tree on a goal with skills shows no repeat.
+- Done when: `/c/src/flutter/bin/flutter test test/starter_tree_test.dart test/starter_tree_screen_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 11: The Hear it button reachable by a screen reader
+- Files: `lib/components/pages/quiet_room_lesson/quiet_room_lesson_widget.dart`, `test/quiet_room_lesson_test.dart`
+- Plan slice: ruling #371. The word card's Semantics sets `excludeSemantics: true` over the whole card body, which holds the `Hear it` IconButton, so a screen reader cannot reach it. Move the speaker button outside the card's excludeSemantics node, the way the grade pills already sit outside it, and keep the card's own tap. Test: find the speaker button by its semantics label and assert it has `SemanticsAction.tap`, and the card keeps its tap.
+- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_lesson_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 12: Goals OPM links go through a process
+- Files: `docs/opm-goals.gen.js`, `docs/opm-goals.drawio`, `docs/opm-goals.md`, `test/opm_goals_sync_test.dart`
+- Plan slice: ruling #369. Three links join two objects with no process: Course Cache to Lesson Catalog, Answer to Local Study Store, and Small Goals to Firestore. Delete the Course Cache to Lesson Catalog link, since an OPL sentence already says Course Reloading makes Lesson Catalog drop its parsed files. Add an Answer Recording process between Answer and Local Study Store, with an OPL sentence. Draw the Firestore link from Starter Tree Saving. Regenerate `docs/opm-goals.drawio`. Extend the sync test so every consume and result link has a process at one end.
+- Done when: `/c/src/flutter/bin/flutter test test/opm_goals_sync_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 13: The nav.dart register row says how the starter tree really opens
+- Files: `docs/architecture/adopted-files.md`
+- Plan slice: ruling #372. The nav.dart row says the quest tree's Build a starter tree opens the registered `/quietRoomStarterTree` route, and that a regenerate would make it open the error page. Both are false: `_openStarterTree` in `goal_tree_widget.dart` pushes `StarterTreeWidget` directly. Change the clause to: registers the starter tree route `/quietRoomStarterTree`, which a link or a web reload opens (the quest tree pushes the screen directly). Change the why text to: a regenerate would drop the route, so a web reload or link to `/quietRoomStarterTree` would open the error page.
+- Done when: None — a one-row doc fix with no executable surface.
+- requiresTest: false
+- requiresPackaging: false
+- deps: []
 - target repo: superproject
 
 ## Deferred validations (backstops)
