@@ -57,7 +57,8 @@ STAGES: dict[str, tuple[str, ...]] = {
 HELPERS: dict[str, str] = {
     "stages.py": "this registry",
     "refresh_fixtures.py": "copies extractor output into the CI fixtures; runs no stage",
-    "vocab_clean.py": "cleans the course folder's vocabulary file after a re-extraction, and "
-                      "holds add_class_words, which publish.py runs on every publish; the "
-                      "word-list extractor is not part of this pipeline, so it runs no stage",
+    "vocab_clean.py": "cleans the course folder's vocabulary file after a re-extraction; the "
+                      "word-list extractor is not part of this pipeline, so that pass runs no "
+                      "stage. It also holds add_class_words, which publish.py calls on every "
+                      "publish.",
 }
