@@ -11,6 +11,8 @@
 // - the reference inputs Big Goal, Course and Study Record: every link they draw is an
 //   instrument link, because the starter tree reads them and uses none of them up, and the same
 //   for Course Files and Course Cache, which course reloading copies and leaves in place,
+// - every link but an aggregation link, consume and result links included, has a process box
+//   at one end: no procedural link joins two objects (ruling #369),
 // - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
 
 import 'dart:io';
@@ -31,6 +33,13 @@ const String starterTemplateId = 'TPL';
 
 /// The arrow end of an instrument link in the generator's link styles (E.instr).
 const String instrumentEnd = 'endArrow=oval;endFill=0;';
+
+/// The arrow end of a consume or result link (E.consume, E.result). An effect link has it too,
+/// with a start arrow as well.
+const String consumeOrResultEnd = 'endArrow=block;endFill=1;';
+
+/// The arrow ends of an aggregation link (E.part), the one structural link the generator draws.
+const String aggregationEnd = 'endArrow=none;startArrow=block;';
 
 String _lf(String s) => s.replaceAll('\r\n', '\n');
 
@@ -209,6 +218,32 @@ void main() {
           '${l.page} / ${l.source} -> ${l.target}'
     ];
     expect(wrong, isEmpty, reason: 'draw these as instr links in $gen');
+  });
+
+  test('every procedural link has a process at one end', () {
+    // OPM joins two objects only by a structural link. A consume, result, effect, instrument,
+    // agent or listener link always runs between an object and a process (ruling #369).
+    final procIds = {for (final p in procs) '${p.page}/${p.id}'};
+    final links = linksOf(doc);
+    final consumeOrResult = [
+      for (final l in links)
+        if (l.style.contains(consumeOrResultEnd) &&
+            !l.style.contains('startArrow='))
+          l
+    ];
+    expect(consumeOrResult, isNotEmpty);
+    final procedural = [
+      for (final l in links)
+        if (!l.style.contains(aggregationEnd)) l
+    ];
+    final wrong = [
+      for (final l in procedural)
+        if (!procIds.contains('${l.page}/${l.source}') &&
+            !procIds.contains('${l.page}/${l.target}'))
+          '${l.page} / ${l.source} -> ${l.target}'
+    ];
+    expect(wrong, isEmpty,
+        reason: 'put a process between these objects in $gen');
   });
 
   test('every process box is named in an OPL sentence', () {
