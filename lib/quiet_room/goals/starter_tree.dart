@@ -265,7 +265,6 @@ List<_Spec> _talk(List<SheetTools> sheets, ItemCatalog catalog,
         canDo: 'I can chat about the topics of lesson ${s.lesson} in a talk.',
         toolIds: s.itemIds,
         keyPhrase: _sheetPhrase(s),
-        extraRoots: const {CoreSkill.conversation},
         source: s.label,
       ),
   ];
@@ -275,7 +274,7 @@ List<_Spec> _talk(List<SheetTools> sheets, ItemCatalog catalog,
       canDo: 'I can ask for a word again, or more slowly, when I miss it.',
       toolIds: [for (final i in repair) i.id],
       keyPhrase: kRepairKeyPhrase,
-      extraRoots: const {CoreSkill.conversation, CoreSkill.listening},
+      extraRoots: const {CoreSkill.listening},
     ));
   }
   final roots = [for (final s in out) s.key];
@@ -287,7 +286,6 @@ List<_Spec> _talk(List<SheetTools> sheets, ItemCatalog catalog,
       toolIds: s.itemIds,
       keyPhrase: kStoryKeyPhrase,
       gate: roots,
-      extraRoots: const {CoreSkill.conversation},
       source: s.label,
     ));
   }
@@ -299,7 +297,6 @@ List<_Spec> _talk(List<SheetTools> sheets, ItemCatalog catalog,
       toolIds: s.itemIds,
       keyPhrase: kAdviceKeyPhrase,
       gate: const ['story'],
-      extraRoots: const {CoreSkill.conversation},
       source: s.label,
     ));
   }
@@ -318,14 +315,11 @@ List<_Spec> _chain(List<_Spec> specs) => [
         i == 0 ? s : s.withGate([specs[i - 1].key]),
     ];
 
-_Spec _sheetSpec(SheetTools s, String canDo,
-        {Set<CoreSkill> extraRoots = const {}}) =>
-    _Spec(
+_Spec _sheetSpec(SheetTools s, String canDo) => _Spec(
       key: s.key,
       canDo: canDo,
       toolIds: s.itemIds,
       keyPhrase: _sheetPhrase(s),
-      extraRoots: extraRoots,
       source: s.label,
     );
 
@@ -411,8 +405,7 @@ List<_Spec> _everyday(List<SheetTools> sheets) => _chain([
       for (final s in _byLesson(sheets.where((s) =>
           s.kind == SheetKind.words && _inRange(s.lesson, kEverydayLessons))))
         _sheetSpec(s,
-            'I can say the words of lesson ${s.lesson} out loud in an everyday talk.',
-            extraRoots: const {CoreSkill.conversation}),
+            'I can say the words of lesson ${s.lesson} out loud in an everyday talk.'),
     ]);
 
 /// The core skills of [toolIds]: Words for a word, Grammar for any other item, and
