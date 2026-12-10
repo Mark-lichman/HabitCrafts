@@ -58,6 +58,7 @@
 // `recordAnswer` (`_serialized`): no answer reads
 // its before-state on one side of a replay's write and commits on the other.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'attempt.dart';
@@ -726,6 +727,15 @@ abstract class JpStore {
 
   DateTime _nowUtc() => clock().toUtc();
 
+  final StreamController<void> _localWrites =
+      StreamController<void>.broadcast();
+
+  /// Emits after each answer ([recordAnswer]) and each side event ([appendLocalEvent]) this
+  /// device writes, once the write lands. The sync host's live sync listens, so an answer given
+  /// here pushes soon after (plan 2026-12-09, Task 3). An event from another device
+  /// ([appendRemoteEvents]) never emits.
+  Stream<void> get localWrites => _localWrites.stream;
+
   Future<String>? _deviceId;
 
   /// This store's device id: read from [kDeviceIdMetaKey], or created there on first use and
@@ -949,6 +959,7 @@ abstract class JpStore {
         kind: kind,
         body: draft.body);
     await writeSideEvent(event);
+    _localWrites.add(null);
     return event;
   }
 
@@ -1146,8 +1157,12 @@ abstract class JpStore {
   /// failed answer does not break the chain.
   Future<AnswerOutcome> recordAnswer(Attempt attempt,
           {required ItemDefLike? item, required Scheduler scheduler}) =>
-      _serialized(
-          () => _recordAnswer(attempt, item: item, scheduler: scheduler));
+      _serialized(() async {
+        final outcome =
+            await _recordAnswer(attempt, item: item, scheduler: scheduler);
+        _localWrites.add(null);
+        return outcome;
+      });
 
   Future<AnswerOutcome> _recordAnswer(Attempt attempt,
       {required ItemDefLike? item, required Scheduler scheduler}) async {
