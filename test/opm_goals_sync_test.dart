@@ -9,7 +9,8 @@
 //   template's label, it draws a result link to the Proposed Skills object, and the Starter
 //   Template object draws an instrument link to it,
 // - the reference inputs Big Goal, Course and Study Record: every link they draw is an
-//   instrument link, because the starter tree reads them and uses none of them up,
+//   instrument link, because the starter tree reads them and uses none of them up, and the same
+//   for Course Files and Course Cache, which course reloading copies and leaves in place,
 // - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
 
 import 'dart:io';
@@ -180,9 +181,15 @@ void main() {
     }
   });
 
-  test('Big Goal, Course and Study Record are only instruments', () {
-    // The starter tree reads these and destroys none, so no page may draw one as consumed.
-    const readOnly = {'Big Goal', 'Course', 'Study Record'};
+  test('read-only inputs are only instruments', () {
+    // The app reads these and destroys none, so no page may draw one as consumed.
+    const readOnly = {
+      'Big Goal',
+      'Course',
+      'Study Record',
+      'Course Files',
+      'Course Cache',
+    };
     final ids = <String>{
       for (final d in doc.findAllElements('diagram'))
         for (final c in d.findAllElements('mxCell'))

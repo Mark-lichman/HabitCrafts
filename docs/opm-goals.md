@@ -22,7 +22,8 @@ keeps the three in step:
   label, each yielding **Proposed Skills**, each picked by **Starter Template** through an
   instrument link,
 - **Big Goal**, **Course** and **Study Record** are drawn only as instrument links, on every page:
-  the starter tree reads them and uses none of them up,
+  the starter tree reads them and uses none of them up. **Course Files** and **Course Cache** are
+  drawn only as instrument links too: course reloading copies a file and leaves it in place,
 - every process box is named in bold in an OPL sentence below.
 
 No process here runs on a server or calls an AI model. A grey ellipse is our own code (the app, or the
@@ -85,7 +86,7 @@ OPL sentences:
 1. **Course Pipeline** handles **Course Uploading**, which yields **Course Files** in Storage
    first and **Course Manifest** last.
 2. **Course Reloading** listens to **Course Manifest**. When it changes, **Course Reloading**
-   consumes each changed file of **Course Files**, yields **Course Cache**, and makes
+   requires each changed file of **Course Files**, yields **Course Cache**, and makes
    **Lesson Catalog** drop its parsed files. Offline, the cached copy stays.
 3. **Goal Saving** yields **Goal Documents**, from the phone or the web. A save replaces the
    whole document.

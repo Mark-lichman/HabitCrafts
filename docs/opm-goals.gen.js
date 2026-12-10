@@ -5,8 +5,8 @@
 // lib/quiet_room/goals/starter_tree.dart (StarterTemplate.id) into the cell style as
 // opmTemplate=<id>. test/opm_goals_sync_test.dart checks that the committed .drawio is a fresh
 // run of this file, that its template ids equal the templates in starter_tree.dart, and that
-// every process box has an OPL sentence in docs/opm-goals.md. Big Goal, Course and Study Record
-// are only read, so every link they draw is 'instr', never 'consume'.
+// every process box has an OPL sentence in docs/opm-goals.md. The objects in the test's readOnly
+// set are only read, so every link they draw is 'instr', never 'consume'.
 const fs = require('fs');
 const OUT = process.argv[2] || __dirname + '/opm-goals.drawio';
 
@@ -226,10 +226,10 @@ edge('agent', 'PIPE', 'UPL', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('result', 'UPL', 'CFS', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('result', 'UPL', 'MAN', { exit: [0.5, 0], entry: [0.5, 0], pts: [[530, 55], [1250, 55]], label: 'last' });
 edge('listen', 'MAN', 'CRL', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1250, 270]], label: 'manifest changed' });
-edge('consume', 'CFS', 'CRL', { exit: [0.5, 1], entry: [0.5, 0] });
+edge('instr', 'CFS', 'CRL', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('result', 'CRL', 'CCH', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('effect', 'CRL', 'CAT', { exit: [0, 0.5], entry: [0.5, 0], pts: [[530, 270]] });
-edge('consume', 'CCH', 'CAT', { exit: [0, 0.5], entry: [1, 0.5] });
+edge('instr', 'CCH', 'CAT', { exit: [0, 0.5], entry: [1, 0.5] });
 
 edge('result', 'GSV', 'GDB', { exit: [1, 0.5], entry: [0, 0.5], label: 'phone or web' });
 edge('listen', 'GDB', 'GLS', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1250, 655]], label: 'a goal changed' });
