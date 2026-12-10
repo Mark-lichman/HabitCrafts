@@ -39,7 +39,9 @@
 // [goalTreeOf] is the pure read the screen shows. The screen loads the goals from [GoalSource]
 // (the app's goal source by default, `sharedGoalSource`, goal_source.dart) and the item states from
 // the study store. With no goal id it shows the main goal ([mainGoalOf]): the active goal due
-// first.
+// first. It listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09, Task
+// 2) and reloads when a goal or a self-assessment changes, so a skill saved on the web shows on
+// an open phone.
 //
 // The tree is the Goals tab (plan 2026-12-06 design update, Task 1): it shows the shared Quiet
 // Room nav bar ([QuietRoomNavBar]) in every state. With no goal named and no big goal at all,
@@ -51,6 +53,7 @@
 // current, so its Goals tab takes a tap and opens the main goal's tree (Phase 1 ruling, End
 // state 1).
 
+import 'dart:async';
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
@@ -390,6 +393,9 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   /// Bumped per load, so a load for a goal no longer shown is dropped.
   int _loads = 0;
 
+  /// Reloads the tree when a goal changes on this or another device (plan 2026-12-09, Task 2).
+  StreamSubscription<GoalSnapshot>? _live;
+
   static bool _noGoalNamed(String? id) => id == null || id.isEmpty;
 
   @override
@@ -397,6 +403,25 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     super.initState();
     _isMain = _noGoalNamed(widget.goalId);
     _load();
+    _listen();
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
+
+  /// Listens to the source [_load] resolved, inside its try. With none, [_load] has already
+  /// reported why, so a source failure never throws out of the widget lifecycle.
+  void _listen() {
+    _live?.cancel();
+    _live = null;
+    final source = _source;
+    if (source == null) return;
+    _live = listenToGoals(source, () {
+      if (mounted) _load();
+    }, reason: 'on the goal tree');
   }
 
   @override
@@ -414,6 +439,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       _loaded = false;
       _error = null;
       _load();
+      if (old.goals != widget.goals) _listen();
     }
   }
 
@@ -444,6 +470,9 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           _loaded = true;
         });
       }
+      // A later load (a live goal change, or a screen that returned) took over: it loads the
+      // catalog if one is needed.
+      if (!mounted || load != _loads) return;
       final anyItem = goals.smallGoals
           .any((s) => s.bigGoalId == goal?.id && s.itemIds.isNotEmpty);
       if (goal != null && anyItem && _catalog == null) {

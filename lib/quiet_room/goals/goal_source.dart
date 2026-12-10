@@ -27,11 +27,21 @@
 // passed. The milestone reminders (milestone_reminder.dart, Task 17) read the snapshot the
 // Japanese home and TonightPanel already loaded.
 // A test passes its own source, or sets one with [debugSetSharedGoalSource].
+//
+// Live goals (plan 2026-12-09 starter tree, Task 2, PIN-3): [GoalSource.changes] streams the
+// goals each time they change. The goal store streams them from a snapshot listener on
+// `users/{uid}/jp_goals`, so a goal saved on the web reaches an open phone, and the other way
+// round. Today's MAIN QUEST card, the quest tree (GoalTreeWidget) and the quest log
+// (AllGoalsWidget) listen through [listenToGoals] and reload on each emit. Every other reader
+// keeps the one-time [GoalSource.load].
+
+import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '/auth/base_auth_user_provider.dart' show currentUser;
+import '/quiet_room/report_caught.dart';
 import 'goal_model.dart';
 import 'goal_store.dart' show GoalStore;
 
@@ -79,7 +89,12 @@ class GoalSnapshot {
 abstract class GoalSource {
   const GoalSource();
 
+  /// The goals now, read once.
   Future<GoalSnapshot> load();
+
+  /// The goals each time they change, on this device or another one signed in to the same
+  /// account (plan 2026-12-09, Task 2, PIN-3). A source with no live goals emits nothing.
+  Stream<GoalSnapshot> changes() => const Stream.empty();
 }
 
 /// The source with no goals: signed out, anonymous, or a test (D14).
@@ -89,6 +104,15 @@ class EmptyGoalSource extends GoalSource {
   @override
   Future<GoalSnapshot> load() async => GoalSnapshot.empty;
 }
+
+/// Calls [reload] each time [source] emits, so an open screen shows a goal saved on another
+/// device. A stream error is reported with [reason] and the screen keeps what it shows. Cancel
+/// the subscription when the screen closes.
+StreamSubscription<GoalSnapshot> listenToGoals(
+        GoalSource source, void Function() reload, {required String reason}) =>
+    source.changes().listen((_) => reload(),
+        onError: (Object e, StackTrace s) => reportCaught(e, s,
+            reason: 'while listening to live goals $reason'));
 
 GoalSource? _sharedOverride;
 
@@ -115,6 +139,13 @@ class SharedGoalSource extends GoalSource {
 
   @override
   Future<GoalSnapshot> load() async => sharedGoalSource().load();
+
+  /// The changes of the source [sharedGoalSource] gives when the stream is listened to. A
+  /// sign-in or account switch after that takes effect when a screen listens again.
+  @override
+  Stream<GoalSnapshot> changes() async* {
+    yield* sharedGoalSource().changes();
+  }
 }
 
 /// Replaces the source [sharedGoalSource] hands out, for tests. Null forgets it.
