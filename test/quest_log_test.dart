@@ -7,6 +7,8 @@
 // The counting rules in core_skills.dart stay as they are: these tests read what the panel
 // shows. The goals and items are made up (D4).
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,6 +23,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/flutter_flow/quiet_room.dart';
+import 'package:habit_craft/quiet_room/quiet_room_controls.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -410,4 +414,105 @@ void main() {
               tester.getTopLeft(find.byKey(const ValueKey('goal-others'))).dy));
     });
   });
+
+  // Plan 2026-12-09 starter tree, Task 5, End state 6: the quest log wears the shared Quiet
+  // Room controls, its title reads as a Quiet Room heading, and as the Progress tab page it
+  // shows no back arrow.
+  group('the quest log, in Quiet Room controls', () {
+    final blue = ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2962FF)));
+
+    Future<void> pumpLog(WidgetTester tester, GoalSource source,
+        {ThemeData? theme}) async {
+      tester.view.physicalSize = const Size(1000, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+          theme: theme ?? blue,
+          home: AllGoalsWidget(
+              goals: source, store: JpStoreMemory(), catalog: catalog)));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Color? colorOf(WidgetTester tester, String label) => tester
+        .widget<RichText>(find.descendant(
+            of: find.text(label), matching: find.byType(RichText)))
+        .text
+        .style
+        ?.color;
+
+    testWidgets('the title is a Quiet Room heading', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpLog(tester, FakeGoals(goals()));
+      final title = find.byKey(const ValueKey('goals-title'));
+      expect(tester.widget(title), isA<QrHeading>());
+      expect(find.descendant(of: title, matching: find.text(kQuestLogTitle)),
+          findsOneWidget);
+      // The nav bar names its Goals tab too, so the title is read inside its heading.
+      final words =
+          find.descendant(of: title, matching: find.text(kQuestLogTitle));
+      final text = tester.widget<Text>(words);
+      expect(text.style?.fontFamily, contains('Fraunces'));
+      expect(tester.getSemantics(words), containsSemantics(isHeader: true));
+      handle.dispose();
+    });
+
+    for (final (name, theme, QuietRoomTokens t) in [
+      ('Daylight', null, const DaylightTokens()),
+      (
+        'Nightfall',
+        ThemeData(
+            brightness: Brightness.dark,
+            colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFF2962FF),
+                brightness: Brightness.dark)),
+        const NightfallTokens()
+      ),
+    ]) {
+      testWidgets(
+          '"Set a big goal" and "Study record" draw no theme blue in $name',
+          (tester) async {
+        await pumpLog(tester, FakeGoals(goals()), theme: theme);
+        final primary = (theme ?? blue).colorScheme.primary;
+        final setBig = find.byKey(const ValueKey('goal-set-big'));
+        expect(tester.widget(setBig), isA<QrSecondaryButton>());
+        expect(colorOf(tester, 'Set a big goal'), t.ink);
+        expect(colorOf(tester, 'Set a big goal'), isNot(primary));
+
+        final record = find.byKey(const ValueKey('goals-study-record'));
+        expect(tester.widget(record), isA<QrQuietLink>());
+        expect(colorOf(tester, 'Study record'), t.inkMuted);
+        expect(colorOf(tester, 'Study record'), isNot(primary));
+      });
+    }
+
+    testWidgets('shows no back arrow, loaded or loading', (tester) async {
+      await pumpLog(tester, FakeGoals(goals()));
+      expect(find.byKey(const ValueKey('goal-main')), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+
+      // A source that never answers holds the screen on its loading state.
+      await pumpLog(tester, const _NeverGoals());
+      expect(find.byKey(const ValueKey('goal-main')), findsNothing);
+      expect(find.byTooltip('Back'), findsNothing);
+    });
+
+    testWidgets('with no goals it still shows no back arrow', (tester) async {
+      await pumpLog(tester, const FakeGoals(GoalSnapshot.empty));
+      expect(find.byTooltip('Back'), findsNothing);
+      expect(tester.widget(find.byKey(const ValueKey('goal-set-big'))),
+          isA<QrSecondaryButton>());
+    });
+  });
+}
+
+/// A goal source whose load never ends.
+class _NeverGoals extends GoalSource {
+  const _NeverGoals();
+
+  @override
+  Future<GoalSnapshot> load() => Completer<GoalSnapshot>().future;
 }

@@ -42,6 +42,11 @@
 // "Do it again" after "I did it" (self_assessment_widget.dart, Task 17) opens step 1 filled from
 // the done skill ([SmallGoalDraft.again]); "Level up" opens the recommendations.
 // A save goes to the signed-in account's goal store (goal_store.dart), then the screen closes.
+//
+// The setup wears the shared Quiet Room controls (quiet_room_controls.dart, plan 2026-12-09,
+// Task 5): Next and Save are primary buttons, Back, "Write my own" and the date buttons are
+// secondary buttons, the if-then choices are quiet links, and the exam and milestone dates open
+// the Quiet Room day picker ([showQrDayPicker]), not the stock date picker.
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -59,6 +64,7 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/components/pages/quiet_room_mastery/studied.dart';
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
 import 'big_goal_widget.dart';
 import 'goal_checks.dart';
@@ -670,16 +676,16 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
     final today = _today;
     final last = d.endDay < today ? today : d.endDay;
     final initial = (d.milestoneDay ?? last).clamp(today, last);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: dateOfDay(initial),
-      firstDate: dateOfDay(today),
-      lastDate: dateOfDay(last),
-      currentDate: dateOfDay(today),
-      helpText: 'Milestone day',
+    final picked = await showQrDayPicker(
+      context,
+      initial: initial,
+      first: today,
+      last: last,
+      today: today,
+      title: 'Milestone day',
     );
     if (picked == null || !mounted) return;
-    setState(() => _draft = _current.copyWith(milestoneDay: dayOfDate(picked)));
+    setState(() => _draft = _current.copyWith(milestoneDay: picked));
   }
 
   Future<void> _pickExam() async {
@@ -687,16 +693,16 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
     final today = _today;
     final first = today + 1;
     final last = today + 366;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: dateOfDay((d.examDay ?? d.endDay).clamp(first, last)),
-      firstDate: dateOfDay(first),
-      lastDate: dateOfDay(last),
-      currentDate: dateOfDay(today),
-      helpText: 'Exam day',
+    final picked = await showQrDayPicker(
+      context,
+      initial: (d.examDay ?? d.endDay).clamp(first, last),
+      first: first,
+      last: last,
+      today: today,
+      title: 'Exam day',
     );
     if (picked == null || !mounted) return;
-    setState(() => _draft = _current.withExam(dayOfDate(picked)));
+    setState(() => _draft = _current.withExam(picked));
   }
 
   void _toggleSheet(SheetTools sheet, bool on) {
@@ -797,10 +803,10 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
                   style: qrText(t, size: 15, color: t.inkMuted)),
               if (none) ...[
                 const SizedBox(height: 12),
-                OutlinedButton(
+                QrSecondaryButton(
                   key: const ValueKey('goal-set-big'),
+                  label: 'Set a big goal',
                   onPressed: _setBig,
-                  child: const Text('Set a big goal'),
                 ),
               ],
             ],
@@ -936,10 +942,13 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
             ),
           ),
         const SizedBox(height: 6),
-        OutlinedButton(
-          key: const ValueKey('goal-own'),
-          onPressed: () => _start(SmallGoalDraft.blank(_today)),
-          child: const Text(kWriteMyOwn),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: QrSecondaryButton(
+            key: const ValueKey('goal-own'),
+            label: kWriteMyOwn,
+            onPressed: () => _start(SmallGoalDraft.blank(_today)),
+          ),
         ),
       ];
 
@@ -985,18 +994,17 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         padding: const EdgeInsets.only(top: 20),
         child: Row(children: [
           if (_step > 0)
-            OutlinedButton(
+            QrSecondaryButton(
               key: const ValueKey('goal-back'),
+              label: 'Back',
               onPressed: () => _goTo(_step - 1),
-              child: const Text('Back'),
             ),
           const Spacer(),
           if (_step < kGoalSummaryStep)
-            FilledButton(
+            QrPrimaryButton(
               key: const ValueKey('goal-next'),
+              label: _step == kGoalSummaryStep - 1 ? 'See the summary' : 'Next',
               onPressed: () => _goTo(_step + 1),
-              child: Text(
-                  _step == kGoalSummaryStep - 1 ? 'See the summary' : 'Next'),
             ),
         ]),
       );
@@ -1130,12 +1138,12 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
-        child: OutlinedButton(
+        child: QrSecondaryButton(
           key: const ValueKey('goal-exam'),
-          onPressed: _pickExam,
-          child: Text(d.examDay == null
+          label: d.examDay == null
               ? 'Have an exam? Pick the exam date'
-              : 'Change the exam date'),
+              : 'Change the exam date',
+          onPressed: _pickExam,
         ),
       ),
       const SizedBox(height: 6),
@@ -1148,12 +1156,12 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
       _heading(t, 'Milestone: the day you use it for real'),
       Align(
         alignment: Alignment.centerLeft,
-        child: OutlinedButton(
+        child: QrSecondaryButton(
           key: const ValueKey('goal-milestone'),
-          onPressed: _pickMilestone,
-          child: Text(d.milestoneDay == null
+          label: d.milestoneDay == null
               ? 'Pick the day'
-              : dayLabel(d.milestoneDay!)),
+              : dayLabel(d.milestoneDay!),
+          onPressed: _pickMilestone,
         ),
       ),
       _heading(t, 'If-then (optional)'),
@@ -1163,10 +1171,10 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
             style: qrText(t, size: 14, color: t.ink)),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(
+          child: QrQuietLink(
             key: const ValueKey('goal-if-then'),
+            label: 'Use this if-then',
             onPressed: _useIfThen,
-            child: const Text('Use this if-then'),
           ),
         ),
       ] else ...[
@@ -1175,10 +1183,10 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
             hint: 'do the lesson at lunch'),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(
+          child: QrQuietLink(
             key: const ValueKey('goal-if-then-skip'),
+            label: 'Skip the if-then',
             onPressed: () => setState(() => _ifThenOpen = false),
-            child: const Text('Skip the if-then'),
           ),
         ),
       ],
@@ -1265,10 +1273,10 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
               style: qrText(t, size: 13, color: t.inkMuted)),
         ),
       const SizedBox(height: 12),
-      FilledButton(
+      QrPrimaryButton(
         key: const ValueKey('goal-save'),
+        label: _saving ? 'Saving…' : 'Save',
         onPressed: ready ? _save : null,
-        child: Text(_saving ? 'Saving…' : 'Save'),
       ),
       if (_saved)
         Padding(

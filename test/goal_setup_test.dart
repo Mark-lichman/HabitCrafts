@@ -29,6 +29,7 @@ import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/quiet_room_controls.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -168,13 +169,32 @@ Future<void> toSummary(WidgetTester tester) async {
   await tap(tester, find.byKey(const ValueKey('goal-next')));
 }
 
-/// Picks day [dayOfMonth] in the open date picker and confirms it.
+/// Picks day [dayOfMonth] of this month in the open Quiet Room day picker. One tap picks the
+/// day and closes the picker. The stock date picker never opens (plan 2026-12-09, Task 5).
 Future<void> pickDate(WidgetTester tester, int dayOfMonth) async {
   await tester.pumpAndSettle();
-  await tester.tap(find.text('$dayOfMonth'));
-  await tester.pump();
-  await tester.tap(find.text('OK'));
+  expect(find.byType(QrDayPicker), findsOneWidget);
+  expect(find.byType(DatePickerDialog), findsNothing);
+  await tester.tap(find.byKey(ValueKey(
+      'qr-day-${dayOfDate(DateTime(now.year, now.month, dayOfMonth))}')));
   await tester.pumpAndSettle();
+  expect(find.byType(QrDayPicker), findsNothing);
+}
+
+/// Every Material button on screen sits inside a shared Quiet Room control, so none draws the
+/// theme's blue (plan 2026-12-09, Task 5, End state 6). An icon button (the back arrow) is
+/// built on a button style too, so it is left out of the count.
+void expectOnlyQuietRoomButtons(WidgetTester tester, {String? reason}) {
+  final all = find.byWidgetPredicate((w) => w is ButtonStyleButton);
+  final icons = find.descendant(of: find.byType(IconButton), matching: all);
+  final quiet = find.descendant(
+      of: find.byWidgetPredicate((w) =>
+          w is QrPrimaryButton || w is QrSecondaryButton || w is QrQuietLink),
+      matching: all);
+  expect(quiet, findsWidgets, reason: reason);
+  expect(
+      all.evaluate().length - icons.evaluate().length, quiet.evaluate().length,
+      reason: reason);
 }
 
 /// The setup screen for the coffee goal, saving into [saved].
@@ -661,7 +681,7 @@ void main() {
 
       Finder save = find.byKey(const ValueKey('goal-save'));
       await toSummary(tester);
-      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(tester.widget<QrPrimaryButton>(save).onPressed, isNull);
 
       await toStep(tester, 0);
       await tap(tester, find.byKey(const ValueKey('goal-sheet-words-2')));
@@ -673,7 +693,7 @@ void main() {
       expect(find.textContaining('Something to gain: Ask.'), findsOneWidget);
       await tap(tester, find.byKey(const ValueKey('goal-phrase-0')));
       await toSummary(tester);
-      expect(tester.widget<FilledButton>(save).onPressed, isNull,
+      expect(tester.widget<QrPrimaryButton>(save).onPressed, isNull,
           reason: 'no milestone yet');
 
       await toStep(tester, 3);
@@ -718,7 +738,7 @@ void main() {
 
       final save = find.byKey(const ValueKey('goal-save'));
       await tap(tester, find.byKey(const ValueKey('goal-next')));
-      expect(tester.widget<FilledButton>(save).onPressed, isNull,
+      expect(tester.widget<QrPrimaryButton>(save).onPressed, isNull,
           reason: 'a small goal needs its tools');
       expect(find.textContaining('Add the tools'), findsOneWidget);
 
@@ -726,7 +746,7 @@ void main() {
       await toStep(tester, 0);
       await tap(tester, find.byKey(const ValueKey('goal-sheet-words-1')));
       await toSummary(tester);
-      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      expect(tester.widget<QrPrimaryButton>(save).onPressed, isNotNull);
       await tap(tester, save);
       expect(saved.single.itemIds, wordsOf(1));
     });
@@ -829,7 +849,7 @@ void main() {
           'I can order water and tea at a cafe.');
       await tester.pump();
       await toSummary(tester);
-      expect(tester.widget<FilledButton>(save).onPressed, isNotNull,
+      expect(tester.widget<QrPrimaryButton>(save).onPressed, isNotNull,
           reason: 'an AI fail must not close Save for good');
 
       ai.answer = const [GoalCheck('C1', CheckOutcome.pass, 'Clear why.')];
@@ -1121,6 +1141,96 @@ void main() {
         'measures',
         'status',
       });
+    });
+  });
+
+  // Plan 2026-12-09 starter tree, Task 5, End state 6: the setup wears the shared Quiet Room
+  // controls, and its dates open the Quiet Room day picker, not the stock date picker.
+  group('the Quiet Room controls', () {
+    testWidgets('every step and the summary draw only Quiet Room buttons',
+        (tester) async {
+      await pumpScreen(tester, setup([]));
+      expectOnlyQuietRoomButtons(tester, reason: 'the chooser');
+      expect(find.byKey(const ValueKey('goal-own')), findsOneWidget);
+      expect(tester.widget(find.byKey(const ValueKey('goal-own'))),
+          isA<QrSecondaryButton>());
+
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      for (var step = 0; step < 4; step++) {
+        await toStep(tester, step);
+        expectOnlyQuietRoomButtons(tester, reason: 'step $step');
+        expect(tester.widget(find.byKey(const ValueKey('goal-next'))),
+            isA<QrPrimaryButton>());
+      }
+      expect(tester.widget(find.byKey(const ValueKey('goal-back'))),
+          isA<QrSecondaryButton>());
+      expect(tester.widget(find.byKey(const ValueKey('goal-milestone'))),
+          isA<QrSecondaryButton>());
+      expect(tester.widget(find.byKey(const ValueKey('goal-exam'))),
+          isA<QrSecondaryButton>());
+      expect(tester.widget(find.byKey(const ValueKey('goal-if-then'))),
+          isA<QrQuietLink>());
+      await tap(tester, find.byKey(const ValueKey('goal-if-then')));
+      expect(tester.widget(find.byKey(const ValueKey('goal-if-then-skip'))),
+          isA<QrQuietLink>());
+      expectOnlyQuietRoomButtons(tester, reason: 'the if-then open');
+
+      await tap(tester, find.byKey(const ValueKey('goal-next')));
+      expectOnlyQuietRoomButtons(tester, reason: 'the summary');
+      expect(tester.widget(find.byKey(const ValueKey('goal-save'))),
+          isA<QrPrimaryButton>());
+    });
+
+    testWidgets('with no big goal, "Set a big goal" is a secondary button',
+        (tester) async {
+      await pumpScreen(
+          tester,
+          GoalSetupWidget(
+              goals: const FakeGoals(GoalSnapshot.empty),
+              store: JpStoreMemory(),
+              catalog: catalog,
+              clock: FixedClock(now)));
+      expect(tester.widget(find.byKey(const ValueKey('goal-set-big'))),
+          isA<QrSecondaryButton>());
+      expectOnlyQuietRoomButtons(tester);
+    });
+
+    testWidgets(
+        'the milestone opens the Quiet Room day picker from today to the end '
+        'date, and Cancel keeps the day unpicked', (tester) async {
+      await pumpScreen(tester, setup([]));
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toStep(tester, 3);
+      await tap(tester, find.byKey(const ValueKey('goal-milestone')));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrDayPicker), findsOneWidget);
+      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(find.text('Milestone day'), findsOneWidget);
+      final picker = tester.widget<QrDayPicker>(find.byType(QrDayPicker));
+      expect(picker.first, today);
+      expect(picker.today, today);
+      // The recommendation ends 2 weeks out, with its milestone on the end date.
+      expect(picker.last, today + 14);
+      expect(picker.initial, today + 14);
+
+      await tester.tap(find.byKey(const ValueKey('qr-day-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrDayPicker), findsNothing);
+      expect(find.text(dayLabel(today + 14)), findsOneWidget);
+    });
+
+    testWidgets('the exam date opens the Quiet Room day picker, a year ahead',
+        (tester) async {
+      await pumpScreen(tester, setup([]));
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toStep(tester, 3);
+      await tap(tester, find.byKey(const ValueKey('goal-exam')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsNothing);
+      final picker = tester.widget<QrDayPicker>(find.byType(QrDayPicker));
+      expect(find.text('Exam day'), findsOneWidget);
+      expect(picker.first, today + 1);
+      expect(picker.last, today + 366);
     });
   });
 }
