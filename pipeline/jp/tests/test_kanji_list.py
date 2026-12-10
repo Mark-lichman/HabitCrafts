@@ -7,7 +7,8 @@ with its source and each level's count, and the Tanos pages it was read from are
 under pipeline/jp/tanos/, so these tests check the file against its own recorded counts,
 each level against the archived page's kanji table, and every twin against the file. A
 word with any other kanji is written in hiragana. No hiragana field prints kanji: Mari's
-sign in mari.L33.3 is written in hiragana since plan A7.
+sign in mari.L33.3 is written in hiragana since plan A7. Ruling R1 of 2026-12-09 holds the
+class points of the optional class_notes.json to the same list, so their twins are checked too.
 
 The list is public and stays in the repo. The drafts sit in the course input folder
 (common.INPUT_DIR, outside the repo, plan 2026-11-30 Task 28): CI checks the made-up
@@ -44,21 +45,30 @@ def _allowed() -> set[str]:
     return set(k["N5"]) | set(k["N4"]) | set(k.get("operator_additions", {}))
 
 
-def _twins():
+def _points(root: Path):
+    """Every drafted point under [root]: Mari's drafts, then the class points of the
+    optional class_notes.json (ruling R1, 2026-12-09: class twins use the same list)."""
+    for f in sorted((root / "drafts").glob("L*.json")):
+        yield from json.loads(f.read_text(encoding="utf-8"))["points"]
+    notes = root / "class_notes.json"
+    if notes.exists():
+        yield from json.loads(notes.read_text(encoding="utf-8")).get("points", [])
+
+
+def _twins(root: Path | None = None):
     """Every twin string, with its hiragana field and a readable place."""
-    for f in sorted((INPUT_DIR / "drafts").glob("L*.json")):
-        for p in json.loads(f.read_text(encoding="utf-8"))["points"]:
-            for kind, items in (("ex", p.get("examples", [])), ("p", p.get("practice", []))):
-                for i, o in enumerate(items):
-                    for key, twin in o.items():
-                        if not key.endswith("_ruby"):
-                            continue
-                        field = key[:-5]
-                        if isinstance(twin, list):
-                            for j, s in enumerate(twin):
-                                yield f"{p['id']} {kind}{i} {field}[{j}]", s, o[field][j]
-                        else:
-                            yield f"{p['id']} {kind}{i} {field}", twin, o.get(field, "")
+    for p in _points(root or INPUT_DIR):
+        for kind, items in (("ex", p.get("examples", [])), ("p", p.get("practice", []))):
+            for i, o in enumerate(items):
+                for key, twin in o.items():
+                    if not key.endswith("_ruby"):
+                        continue
+                    field = key[:-5]
+                    if isinstance(twin, list):
+                        for j, s in enumerate(twin):
+                            yield f"{p['id']} {kind}{i} {field}[{j}]", s, o[field][j]
+                    else:
+                        yield f"{p['id']} {kind}{i} {field}", twin, o.get(field, "")
 
 
 def test_the_list_names_its_source_and_counts():
@@ -113,6 +123,46 @@ def test_every_twin_kanji_is_in_the_list():
         if outside:
             bad.append(f"{where}: {''.join(sorted(outside))} in {twin!r}")
     assert bad == [], f"{len(bad)} twins use kanji outside kanji_n5_n4.json:\n" + "\n".join(bad)
+
+
+def _class_point(ruby: str) -> dict:
+    return {"id": "class.L3.1", "lesson": 3,
+            "examples": [{"jp": "て", "jp_ruby": ruby, "en": "hand"}],
+            "practice": [{"kind": "choose", "prompt": "＿＿", "prompt_ruby": "＿＿",
+                          "answer": "て", "answer_ruby": ruby,
+                          "options": ["て", "め"], "options_ruby": [ruby, "目{め}"]}]}
+
+
+def test_class_point_twins_are_checked(tmp_path):
+    # Ruling R1 (2026-12-09): a class point's twins keep to the same kanji list as Mari's
+    # drafts, so _twins() reads class_notes.json too. A twin with 洗 (not on the list)
+    # must reach the guard, from examples, practice and option lists alike.
+    (tmp_path / "drafts").mkdir()
+    notes = {"points": [_class_point("洗{あら}う")], "words": []}
+    (tmp_path / "class_notes.json").write_text(json.dumps(notes, ensure_ascii=False),
+                                               encoding="utf-8")
+    twins = list(_twins(tmp_path))
+    assert [w for w, _, _ in twins] == [
+        "class.L3.1 ex0 jp", "class.L3.1 p0 prompt", "class.L3.1 p0 answer",
+        "class.L3.1 p0 options[0]", "class.L3.1 p0 options[1]"]
+    ok = _allowed()
+    assert any(c not in ok for _, twin, _ in twins for c in KANJI.findall(twin))
+
+
+def test_no_class_notes_adds_no_twins(tmp_path):
+    # class_notes.json is optional: without it, _twins() reads the drafts alone.
+    (tmp_path / "drafts").mkdir()
+    assert list(_twins(tmp_path)) == []
+
+
+@pytest.mark.skipif(not (INPUT_DIR / "class_notes.json").exists(),
+                    reason="the input folder has no class_notes.json")
+def test_the_guard_reads_the_input_folders_class_points():
+    # The made-up inputs hold a class point, so CI proves its twins reach the guard.
+    ids = {p["id"] for p in json.loads(
+        (INPUT_DIR / "class_notes.json").read_text(encoding="utf-8"))["points"]}
+    seen = {w.split()[0] for w, _, _ in _twins()}
+    assert ids and ids <= seen, f"class points missing from the kanji guard: {ids - seen}"
 
 
 @pytest.mark.parametrize("pronoun", ["わたしは", "わたしが", "わたしに", "わたしの", "わたしを",

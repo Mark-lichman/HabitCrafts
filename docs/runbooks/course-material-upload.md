@@ -75,7 +75,10 @@ the copy in step 2 must exist first.
    The setting replaces any earlier one on the bucket, and the Storage rules still decide
    who can read each file. A local web run must use the localhost origin in the file:
    `flutter run -d chrome --web-port 5000`.
-7. **Upload.** Run
+7. **Upload.** First name the Firebase project for the admin SDK:
+   `export GOOGLE_CLOUD_PROJECT=tiny-habits-jf61nl` in Git Bash. Without it, the
+   application-default login of the step "Sign in for the upload" names no project, and
+   the upload can stop with no project found. Then run
    `pipeline/.venv/Scripts/python pipeline/jp/publish.py --upload <uid> --bucket tiny-habits-jf61nl.firebasestorage.app`.
    It republishes the course folder, then uploads it. To upload the folder as it stands,
    run `pipeline/.venv/Scripts/python pipeline/jp/course_upload.py <uid> --bucket tiny-habits-jf61nl.firebasestorage.app`.
