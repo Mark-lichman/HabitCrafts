@@ -384,13 +384,20 @@ class ItemCatalog {
   ///
   /// Nothing here outlives [LessonCatalog]'s own cache. A failed course load throws and
   /// stores nothing, so the next call retries. When the account changes, [LessonCatalog]
-  /// parses the new account's files, and this builds a new catalog from them.
+  /// parses the new account's files, and this builds a new catalog from them. A course
+  /// upload seen during the load ([LessonCatalog.changes]) starts the load again, so the
+  /// grammar and the words always come from one upload.
   static Future<ItemCatalog> load() async {
     final owner = LessonCatalog.source.owner;
+    final version = LessonCatalog.changes.value;
     final grammar = await LessonCatalog.grammar();
     final lessons = await LessonCatalog.lessons();
-    // The account changed during the load, so the two files may belong to two accounts.
-    if (LessonCatalog.source.owner != owner) return load();
+    // The account or the course changed during the load, so the two files may belong to
+    // two accounts or to two uploads.
+    if (LessonCatalog.source.owner != owner ||
+        LessonCatalog.changes.value != version) {
+      return load();
+    }
     final built = _built;
     if (built != null &&
         identical(built.grammar, grammar) &&
