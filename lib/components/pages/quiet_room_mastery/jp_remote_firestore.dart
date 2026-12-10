@@ -14,7 +14,11 @@
 // fails at once instead of queuing in the offline cache and resolving who knows when: the
 // phone keeps working offline on its own store (PIN-9), and the next run retries. A push reads
 // each event's document first and creates only the missing ones, because the rules deny a
-// write to an existing event. Reads ask the server, never the cache.
+// write to an existing event. Reads ask the server, never the cache. The live change signal
+// (`changes`, plan 2026-12-09, Task 3) is the one reader that listens: two snapshot listeners
+// of one document each, the newest event and the latest day plan.
+
+import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -159,6 +163,56 @@ class JpRemoteFirestore implements JpRemote {
           'lastSyncAt': Timestamp.fromDate(lastSyncUtc.toUtc()),
         });
       });
+
+  /// Two snapshot listeners, each on one document: the newest event by `serverAt`, and the
+  /// latest day plan by `day`. The event listener keeps the newest server time it has seen, so
+  /// a re-sent snapshot of the same event emits nothing. The day listener skips its first
+  /// snapshot, the plan as it stood at listen time. A snapshot with this device's pending
+  /// writes emits nothing. A listener error (the rules refused) goes to the stream as an error.
+  @override
+  Stream<void> changes({DateTime? after, String? ignoreDevice}) {
+    final subs = <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
+    late final StreamController<void> out;
+    out = StreamController<void>(
+      onListen: () {
+        var seen = after;
+        subs.add(_events
+            .orderBy('serverAt', descending: true)
+            .limit(1)
+            .snapshots()
+            .listen((snap) {
+          if (snap.metadata.hasPendingWrites || snap.docs.isEmpty) return;
+          final data = snap.docs.first.data();
+          final at = data['serverAt'];
+          if (at is! Timestamp) return;
+          final time = at.toDate().toUtc();
+          if (seen != null && !time.isAfter(seen!)) return;
+          seen = time;
+          if (ignoreDevice != null && data['deviceId'] == ignoreDevice) return;
+          out.add(null);
+        }, onError: out.addError));
+        var first = true;
+        subs.add(_days
+            .orderBy('day', descending: true)
+            .limit(1)
+            .snapshots()
+            .listen((snap) {
+          if (first) {
+            first = false;
+            return;
+          }
+          if (snap.metadata.hasPendingWrites) return;
+          out.add(null);
+        }, onError: out.addError));
+      },
+      onCancel: () async {
+        final cancelled = Future.wait([for (final s in subs) s.cancel()]);
+        unawaited(out.close());
+        await cancelled;
+      },
+    );
+    return out.stream;
+  }
 
   @override
   Future<List<JpDevice>> devices() async {
