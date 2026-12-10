@@ -16,6 +16,10 @@
 // log. Saves and loads use Firestore's default options, so the offline cache serves a load and
 // queues a save while the phone is offline.
 //
+// Live goals (plan 2026-12-09 starter tree, Task 2, PIN-3): [GoalStore.changes] streams the
+// goals from a snapshot listener on the same collection, so a goal saved on the web shows on
+// an open phone, and the other way round. [GoalStore.load] stays the one-time read.
+//
 // Unknown values: a document whose `kind` this build does not know is skipped and never
 // rewritten. An unknown status, judge, measure kind, core skill or answer inside a goal reads
 // as the model's `unknown` member and is written back unchanged (goal_model.dart). A field this
@@ -50,10 +54,20 @@ class GoalStore extends GoalSource {
 
   static String _part(String id) => Uri.encodeComponent(id);
 
-  /// Every big and small goal on the account.
+  /// Every big and small goal on the account, read once.
   @override
-  Future<GoalSnapshot> load() async {
-    final docs = (await _goals.get()).docs;
+  Future<GoalSnapshot> load() async => _snapshotOf((await _goals.get()).docs);
+
+  /// Every big and small goal on the account now, then again each time a goal document
+  /// changes, here or on another device signed in to the same account (plan 2026-12-09, Task
+  /// 2, PIN-3). A snapshot listener on `users/{uid}/jp_goals` drives it. A change to a
+  /// self-assessment emits too, so a screen that shows feelings reloads them.
+  @override
+  Stream<GoalSnapshot> changes() =>
+      _goals.snapshots().map((q) => _snapshotOf(q.docs));
+
+  static GoalSnapshot _snapshotOf(
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     final big = <BigGoal>[];
     final small = <SmallGoal>[];
     for (final d in docs) {
