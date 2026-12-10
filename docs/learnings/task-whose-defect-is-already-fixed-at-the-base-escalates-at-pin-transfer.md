@@ -29,6 +29,14 @@ Both fixes were visible at the integration tip: `next.checks > state.checks` in 
 
 Second recurrence, phase 1 rerun: at least six late-fix tasks (p1-latefix-6 to 9, 11 and 12) found their defect already gone at the integration tip. Their branch tip equalled the integration tip. The audit pin said resolved, the verdict was `late-fix:at-tip`, and nothing escalated. A late-fix task that adds no commit closes cleanly. Only a regular task with zero commits hits the pin transfer refusal. A late-fix slice can also name a mechanism that a later operator ruling replaced. See [[studied-set-writes-must-not-turn-off-lessons-the-screen-never-showed-and-backfill-must-use-the-old-seed-time]].
 
+Third recurrence, phase 2 of plan starter-tree: seed-1 carried the defect "Watch stays closed after a same-account sign-out and sign-in until a source read". Commit 5319906 from phase 1 task 1 was an ancestor of the base. The worker found `LessonCatalog._keepWatching()` and a passing test, made no commit and escalated as PLAN-DEFECT. The phase held with `held:escalation` though both real tasks landed and the integrated gate was green.
+The seed text came from a hypothesis lesson, not a survey. See [[hypothesis-a-firestore-listener-refused-at-sign-out-stays-closed-for-the-same-account-until-a-source-read-restarts-it]]. That lesson said the late-fix diff was unread, so the plan carried the defect forward.
+A seed built from an unresolved hypothesis note needs the same grep at the base before dispatch.
+
+Resolution of that run: the Lead checked with git grep that base 7512015 held commit 5319906 (`LessonCatalog._keepWatching`, test 'reopens the watch' in `test/course_live_sync_test.dart`) and ruled seed-1 (#360) dropped. Tasks 5 and 6 (merged at cbca8c0) landed by an escalation-completion land: merge 51a828e, gate green. #360 was closed as already fixed.
+This is the second time a Checkpoint 1 ruling seeded a fix-now task for a defect that task 1's own re-entry had fixed before land.
+Rule: before seeding a carried late defect, check whether a later commit in the same phase already fixed it.
+
 Rule: before dispatching a fix task, grep the named defect at the current base.
 If it is gone, drop the task from the plan.
 If an empty task does land in a run, the operator closes it by hand.

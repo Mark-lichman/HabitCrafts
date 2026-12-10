@@ -22,4 +22,7 @@ Options:
 The first store header claimed "an unknown status or other value inside a goal is written back unchanged". That was wider than the code, and the fix narrowed it to the enum fields. Another round still found the header wording for core skill differed from the model header ("reads as unknown" versus "set aside"). Check header claims against `toMap` and `fromMap`, not against intent.
 Compare [[attempt-round-trip-drops-unknown-body-fields-of-a-known-kind]], the same trap in the event log.
 
+Phase 2 added two such keys to `BigGoal` in `lib/quiet_room/goals/goal_model.dart`: `lessonsPerWeek` and `sizeEstimate`. An older build that pauses or drops a paced goal writes it back without them, and a newer build then reads a goal with no pace and shows no Pace line. The Task 6 audit called this a Nit: the guardrail says only that an older build still reads the document. The decision above is still open for unknown keys in general.
+Ruled by the operator (Mark, 2026-12-10): an older build that saves a paced goal and drops the pace fields is accepted as is.
+
 Verify still present before acting: Grep `.set(` in `lib/quiet_room/goals/goal_store.dart` and confirm no `SetOptions` @ phase 4. Read on the `_refinery` worktree (HEAD `fad19b2`, same tree as the landed tip, rung 2).
