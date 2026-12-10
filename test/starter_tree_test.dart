@@ -241,6 +241,38 @@ void main() {
         expect(
             again.map((s) => s.draft.endDay), tree.map((s) => s.draft.endDay));
       });
+
+      test('every skill roots in Conversation, as a hand-made skill does', () {
+        for (final s in tree) {
+          expect(s.roots, contains(CoreSkill.conversation), reason: s.key);
+        }
+      });
+
+      test('a due day 60 days away cuts the tree to the skills that fit', () {
+        final near = goal(big.id, big.endState, today + 60);
+        final cut = treeOf(near, template);
+        expect(cut, isNotEmpty);
+        expect(cut.length, lessThan(tree.length));
+        final kept = {for (final s in cut) s.key};
+        for (final s in cut) {
+          expect(s.draft.endDay, lessThanOrEqualTo(near.dueDay), reason: s.key);
+          expect(kept, containsAll(s.gate), reason: s.key);
+        }
+      });
+
+      test('a first skill that runs past a near due day ends on it', () {
+        final near = goal(big.id, big.endState, today + 30);
+        final slow = starterTree(
+            big: near,
+            template: template,
+            catalog: catalog,
+            today: today,
+            lessonsPerWeek: 1,
+            leftLearning: nothingLeft,
+            dailyNew: 1);
+        expect(slow, isNotEmpty);
+        expect(slow.first.draft.endDay, today + 30);
+      });
     });
   }
 

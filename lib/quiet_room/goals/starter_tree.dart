@@ -200,6 +200,18 @@ class _Spec {
 
   /// A waiting skill sits beside the chain, so it takes no days from it.
   bool get beside => waitsFor != null;
+
+  /// This spec with its gate set to [g].
+  _Spec withGate(List<String> g) => _Spec(
+        key: key,
+        canDo: canDo,
+        toolIds: toolIds,
+        keyPhrase: keyPhrase,
+        gate: g,
+        extraRoots: extraRoots,
+        source: source,
+        waitsFor: waitsFor,
+      );
 }
 
 /// The first tool title of [items] that is kana once its 〜 marks are cut, else [fallback].
@@ -298,17 +310,7 @@ List<SheetTools> _byLesson(Iterable<SheetTools> sheets) => sheets.toList()
 /// [specs] as a chain: each gated on the one before, the first on nothing.
 List<_Spec> _chain(List<_Spec> specs) => [
       for (final (i, s) in specs.indexed)
-        i == 0
-            ? s
-            : _Spec(
-                key: s.key,
-                canDo: s.canDo,
-                toolIds: s.toolIds,
-                keyPhrase: s.keyPhrase,
-                gate: [specs[i - 1].key],
-                extraRoots: s.extraRoots,
-                source: s.source,
-              ),
+        i == 0 ? s : s.withGate([specs[i - 1].key]),
     ];
 
 _Spec _sheetSpec(SheetTools s, String canDo,
@@ -358,15 +360,7 @@ List<_Spec> _book(List<SheetTools> sheets) {
   if (kanaSheet == null) return [kanji, ...chain];
   return [
     chain.first,
-    _Spec(
-      key: kanji.key,
-      canDo: kanji.canDo,
-      toolIds: kanji.toolIds,
-      keyPhrase: kanji.keyPhrase,
-      gate: [chain.first.key],
-      extraRoots: kanji.extraRoots,
-      waitsFor: kanji.waitsFor,
-    ),
+    kanji.withGate([chain.first.key]),
     ...chain.skip(1),
   ];
 }
@@ -416,11 +410,13 @@ List<_Spec> _everyday(List<SheetTools> sheets) => _chain([
             extraRoots: const {CoreSkill.conversation}),
     ]);
 
-/// The core skills of [toolIds]: Words for a word, Grammar for any other item.
+/// The core skills of [toolIds]: Words for a word, Grammar for any other item, and
+/// Conversation for its can-do, as rootsOf in goal_setup_widget.dart gives a hand-made skill.
 Set<CoreSkill> _toolRoots(List<String> toolIds, ItemCatalog catalog) => {
       for (final id in toolIds)
         if (catalog.byId(id)?.kind case final kind?)
           kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar,
+      CoreSkill.conversation,
     };
 
 /// [specs] laid out one after another from [today], each ending on or before [dueDay].
