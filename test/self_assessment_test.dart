@@ -210,8 +210,13 @@ Future<void> tap(WidgetTester tester, Finder target) async {
 Future<void> tapKey(WidgetTester tester, String key) =>
     tap(tester, find.byKey(ValueKey(key)));
 
+/// Whether the button keyed [key] takes a tap. The key sits on a Material button, or on a
+/// Quiet Room control that draws one inside it (big goal upkeep, plan 2026-12-09, Task 6).
 bool enabled(WidgetTester tester, String key) {
-  final button = tester.widget<ButtonStyleButton>(find.byKey(ValueKey(key)));
+  final button = tester.widget<ButtonStyleButton>(find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      matchRoot: true));
   return button.onPressed != null;
 }
 

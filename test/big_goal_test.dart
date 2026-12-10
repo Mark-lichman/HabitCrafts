@@ -15,6 +15,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart'
     show kNewPerDay;
+import 'package:habit_craft/flutter_flow/quiet_room.dart';
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
 import 'package:habit_craft/quiet_room/goals/big_goal_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_checks.dart';
@@ -23,6 +24,7 @@ import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/quiet_room_controls.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -95,9 +97,32 @@ Future<void> type(WidgetTester tester, String key, String text) async {
   await tester.pump();
 }
 
+/// Whether the button keyed [key] takes a tap. The key sits on a Quiet Room control, which
+/// draws one Material button inside it.
 bool enabled(WidgetTester tester, String key) {
-  final button = tester.widget<ButtonStyleButton>(find.byKey(ValueKey(key)));
+  final button = tester.widget<ButtonStyleButton>(find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)));
   return button.onPressed != null;
+}
+
+/// Every Material button on screen sits inside a shared Quiet Room control, so none draws the
+/// theme's blue, and no stock chip shows (plan 2026-12-09, Task 6, End state 6). An icon button
+/// (the back arrow) is built on a button style too, so it is left out of the count.
+void expectOnlyQuietRoomControls(WidgetTester tester, {String? reason}) {
+  final all = find.byWidgetPredicate((w) => w is ButtonStyleButton);
+  final icons = find.descendant(of: find.byType(IconButton), matching: all);
+  final quiet = find.descendant(
+      of: find.byWidgetPredicate((w) =>
+          w is QrPrimaryButton || w is QrSecondaryButton || w is QrQuietLink),
+      matching: all);
+  expect(quiet, findsWidgets, reason: reason);
+  expect(
+      all.evaluate().length - icons.evaluate().length, quiet.evaluate().length,
+      reason: reason);
+  for (final chip in [ChoiceChip, ActionChip, FilterChip, InputChip]) {
+    expect(find.byType(chip), findsNothing, reason: '$chip ${reason ?? ''}');
+  }
 }
 
 /// The setup screen, saving into [saved].
@@ -489,6 +514,224 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('big-save')));
       expect(ai.calls, 2);
       expect(saved, hasLength(1));
+    });
+  });
+
+  // Plan 2026-12-09 starter tree, Task 6 (O1, End states 4 and 6).
+  group('the pace saved, in the Quiet Room style', () {
+    testWidgets('Save keeps the lessons a week and the size estimate',
+        (tester) async {
+      final saved = <BigGoal>[];
+      await pumpScreen(tester, setup(saved));
+      await tap(tester, find.byKey(const ValueKey('big-free')));
+      await fillFreeText(tester);
+      await type(tester, 'big-target', '120');
+      await tap(tester, find.byKey(const ValueKey('big-lessons-3')));
+      await tap(tester, find.byKey(const ValueKey('big-save')));
+      expect(saved.single.lessonsPerWeek, 3);
+      expect(saved.single.sizeEstimate, 120);
+    });
+
+    testWidgets('with no estimate the goal saves its lessons a week only',
+        (tester) async {
+      final saved = <BigGoal>[];
+      await pumpScreen(tester, setup(saved));
+      await tap(tester, find.byKey(const ValueKey('big-free')));
+      await fillFreeText(tester);
+      await tap(tester, find.byKey(const ValueKey('big-save')));
+      expect(saved.single.lessonsPerWeek, kDefaultLessonsPerWeek);
+      expect(saved.single.sizeEstimate, isNull);
+      expect(saved.single.toMap().containsKey('sizeEstimate'), isFalse);
+    });
+
+    testWidgets('the pace reaches the goal store', (tester) async {
+      final db = FakeFirebaseFirestore();
+      debugSetSharedGoalSource(GoalStore(firestore: db, uid: 'learner-1'));
+      addTearDown(() => debugSetSharedGoalSource(null));
+      await pumpScreen(
+          tester,
+          BigGoalWidget(
+            clock: FixedClock(now),
+            newId: () => 'new-big',
+          ));
+      await tap(tester, find.byKey(const ValueKey('big-free')));
+      await fillFreeText(tester);
+      await type(tester, 'big-target', '250');
+      await tap(tester, find.byKey(const ValueKey('big-lessons-6')));
+      await tap(tester, find.byKey(const ValueKey('big-save')));
+
+      final stored = await tester
+          .runAsync(() => GoalStore(firestore: db, uid: 'learner-1').load());
+      expect(stored!.bigGoals.single.lessonsPerWeek, 6);
+      expect(stored.bigGoals.single.sizeEstimate, 250);
+    });
+
+    testWidgets('a pause keeps the pace', (tester) async {
+      final saved = <BigGoal>[];
+      final paced = BigGoal.fromMap(
+          {...coffee().toMap(), 'lessonsPerWeek': 4, 'sizeEstimate': 300});
+      await pumpScreen(
+          tester,
+          BigGoalWidget(
+            goalId: paced.id,
+            goals: FakeGoals(GoalSnapshot(bigGoals: [paced])),
+            clock: FixedClock(now),
+            save: (g) async => saved.add(g),
+          ));
+      expect(find.byKey(const ValueKey('big-pace')), findsOneWidget);
+      expect(find.text('4 lessons a week, about 300 new words and grammar.'),
+          findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('big-pause')));
+      expect(saved.single.status, GoalStatus.paused);
+      expect(saved.single.lessonsPerWeek, 4);
+      expect(saved.single.sizeEstimate, 300);
+    });
+
+    testWidgets('an older goal with no pace shows no pace line',
+        (tester) async {
+      await pumpScreen(
+          tester,
+          BigGoalWidget(
+            goalId: 'coffee',
+            goals: FakeGoals(GoalSnapshot(bigGoals: [coffee()])),
+            clock: FixedClock(now),
+          ));
+      expect(find.text(coffee().endState), findsOneWidget);
+      expect(find.byKey(const ValueKey('big-pace')), findsNothing);
+    });
+
+    testWidgets(
+        'Pick a date opens the Quiet Room day picker, and a tap sets the due '
+        'date', (tester) async {
+      await pumpScreen(tester, setup([]));
+      await tap(tester, find.byKey(const ValueKey('big-free')));
+      await tap(tester, find.byKey(const ValueKey('big-due-pick')));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrDayPicker), findsOneWidget);
+      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(find.text('Due date'), findsWidgets);
+      final picker = tester.widget<QrDayPicker>(find.byType(QrDayPicker));
+      expect(picker.first, today + 1);
+      expect(picker.last, today + 3 * 366);
+      expect(picker.today, today);
+      expect(picker.initial, today + kDueWeeks.first * 7);
+
+      // The picker opens on the month of 12 weeks out (Feb 26, 2027). Pick the next day.
+      final pick = today + kDueWeeks.first * 7 + 1;
+      await tester.tap(find.byKey(ValueKey('qr-day-$pick')));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrDayPicker), findsNothing);
+      expect(find.text('Due ${dayLabel(pick)}.'), findsOneWidget);
+      // A picked day is not one of the week chips.
+      for (final w in kDueWeeks) {
+        expect(
+            tester
+                .widget<QrChoice>(find.byKey(ValueKey('big-due-$w')))
+                .selected,
+            isFalse);
+      }
+    });
+
+    testWidgets('Cancel on the day picker keeps the due date unpicked',
+        (tester) async {
+      await pumpScreen(tester, setup([]));
+      await tap(tester, find.byKey(const ValueKey('big-free')));
+      await tap(tester, find.byKey(const ValueKey('big-due-pick')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('qr-day-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrDayPicker), findsNothing);
+      expect(find.text('No due date yet.'), findsOneWidget);
+    });
+
+    testWidgets('a chip shows its choice as selected, to the eye and the ear',
+        (tester) async {
+      await pumpScreen(tester, setup([]));
+      await tap(tester, find.byKey(const ValueKey('big-free')));
+      bool chosen(String key) =>
+          tester.widget<QrChoice>(find.byKey(ValueKey(key))).selected;
+      expect(chosen('big-lessons-$kDefaultLessonsPerWeek'), isTrue);
+      expect(chosen('big-lessons-2'), isFalse);
+      expect(chosen('big-due-26'), isFalse);
+      await tap(tester, find.byKey(const ValueKey('big-lessons-2')));
+      await tap(tester, find.byKey(const ValueKey('big-due-26')));
+      expect(chosen('big-lessons-2'), isTrue);
+      expect(chosen('big-lessons-$kDefaultLessonsPerWeek'), isFalse);
+      expect(chosen('big-due-26'), isTrue);
+      expect(
+          tester.getSemantics(find.byKey(const ValueKey('big-lessons-2'))),
+          matchesSemantics(
+              label: '2',
+              isButton: true,
+              hasTapAction: true,
+              hasSelectedState: true,
+              isSelected: true,
+              hasEnabledState: true,
+              isEnabled: true));
+      // A chip is a full-size tap target.
+      expect(tester.getSize(find.byKey(const ValueKey('big-lessons-2'))).height,
+          greaterThanOrEqualTo(QuietRoomMetrics.targetMin));
+    });
+
+    testWidgets('a chip fills from the Quiet Room tokens, not the theme blue',
+        (tester) async {
+      final blue = ThemeData(
+          colorScheme:
+              ColorScheme.fromSeed(seedColor: const Color(0xFF1E5BFF)));
+      tester.view.physicalSize = const Size(1000, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(theme: blue, home: setup([])));
+      await tester.pump();
+      await tap(tester, find.byKey(const ValueKey('big-free')));
+      final t = QuietRoomTokens.of(
+          tester.element(find.byKey(const ValueKey('big-lessons-2'))));
+      BoxDecoration fill(String key) => tester
+          .widget<Ink>(find.descendant(
+              of: find.byKey(ValueKey(key)), matching: find.byType(Ink)))
+          .decoration! as BoxDecoration;
+      final on = fill('big-lessons-$kDefaultLessonsPerWeek');
+      final off = fill('big-lessons-2');
+      expect(on.color, t.surfaceTinted);
+      expect(off.color, t.surface);
+      for (final d in [on, off]) {
+        expect(d.color, isNot(blue.colorScheme.primary));
+        expect(d.color, isNot(blue.colorScheme.primaryContainer));
+      }
+    });
+
+    testWidgets('every step of setup and upkeep draws only Quiet Room controls',
+        (tester) async {
+      await pumpScreen(tester, setup([]));
+      expectOnlyQuietRoomControls(tester, reason: 'choose');
+      await tap(tester, find.byKey(const ValueKey('big-guided')));
+      expectOnlyQuietRoomControls(tester, reason: 'guided');
+      await tap(tester, find.byKey(const ValueKey('big-back')));
+      await tap(tester, find.byKey(const ValueKey('big-free')));
+      await fillFreeText(tester);
+      expectOnlyQuietRoomControls(tester, reason: 'form');
+
+      for (final status in GoalStatus.values) {
+        await pumpScreen(
+            tester,
+            BigGoalWidget(
+              key: ValueKey(status),
+              goalId: 'coffee',
+              goals:
+                  FakeGoals(GoalSnapshot(bigGoals: [coffee(status: status)])),
+              clock: FixedClock(now),
+            ));
+        if (status == GoalStatus.unknown) {
+          // A status a later build wrote offers no change, so no button shows but the back
+          // arrow.
+          final all = find.byWidgetPredicate((w) => w is ButtonStyleButton);
+          final icons =
+              find.descendant(of: find.byType(IconButton), matching: all);
+          expect(all.evaluate().length, icons.evaluate().length);
+        } else {
+          expectOnlyQuietRoomControls(tester, reason: status.name);
+        }
+      }
     });
   });
 

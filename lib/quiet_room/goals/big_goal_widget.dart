@@ -26,7 +26,14 @@
 // design update plan 2026-12-06, Task 12), never a gate.
 //
 // A save goes to the signed-in account's goal store (goal_store.dart), like the small goal
-// setup (goal_setup_widget.dart).
+// setup (goal_setup_widget.dart). The save keeps the lessons a week and the size estimate on the
+// big goal ([BigGoal.lessonsPerWeek], [BigGoal.sizeEstimate]; plan 2026-12-09 starter tree,
+// Task 6, O1), and the upkeep shows them when the goal has them.
+//
+// Quiet Room style (plan 2026-12-09, Task 6, End state 6): every button is a shared Quiet Room
+// control (quiet_room_controls.dart), "Pick a date" opens the Quiet Room day picker
+// ([showQrDayPicker]), not the stock date picker, and each choice chip is a [QrChoice] drawn
+// from the Quiet Room tokens, never the theme's blue.
 
 import 'dart:math' as math;
 
@@ -37,11 +44,12 @@ import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
 import 'all_goals_widget.dart' show goalStatusLabel;
 import 'goal_checks.dart';
 import 'goal_model.dart';
-import 'goal_setup_widget.dart' show dayLabel, dayOfDate;
+import 'goal_setup_widget.dart' show dayLabel;
 import 'goal_source.dart';
 import 'goal_store.dart';
 import 'goal_tree_widget.dart' show GoalTreeWidget, kGoalMissingLine;
@@ -205,6 +213,89 @@ class _EnglishTrendPainter extends CustomPainter {
           .any((d) => d);
 }
 
+/// One choice in a row of choices (a due date, a check-in day, lessons a week), drawn from the
+/// Quiet Room tokens. A chosen one fills with the tinted surface and a focus border, and a
+/// screen reader hears it as selected. It is at least [QuietRoomMetrics.targetMin] tall.
+class QrChoice extends StatelessWidget {
+  const QrChoice({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    final radius = BorderRadius.circular(QuietRoomMetrics.radiusFull);
+    // excludeSemantics drops the InkWell's own tap action, so the Semantics carries it.
+    return Semantics(
+      button: true,
+      enabled: true,
+      selected: selected,
+      label: label,
+      onTap: onSelected,
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onSelected,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected ? t.surfaceTinted : t.surface,
+              borderRadius: radius,
+              border: Border.all(
+                  color: selected ? t.borderFocus : t.borderControl,
+                  width: QuietRoomMetrics.strokeControl),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                  minWidth: QuietRoomMetrics.targetMin,
+                  minHeight: QuietRoomMetrics.targetMin),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: QuietRoomMetrics.space16),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(label,
+                        style: qrText(t,
+                            size: 14,
+                            weight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            color: selected ? t.inkStrong : t.ink)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The pace line of the upkeep: lessons a week and the size estimate, either one alone, or
+/// null when [goal] has neither.
+String? paceLine(BigGoal goal) {
+  final lessons = goal.lessonsPerWeek;
+  final size = goal.sizeEstimate;
+  final parts = [
+    if (lessons != null)
+      '$lessons ${lessons == 1 ? 'lesson' : 'lessons'} a week',
+    if (size != null) 'about $size new words and grammar',
+  ];
+  if (parts.isEmpty) return null;
+  final line = parts.join(', ');
+  return '${line[0].toUpperCase()}${line.substring(1)}.';
+}
+
 /// The setup screen's title.
 const String kBigGoalTitle = 'Set a big goal';
 
@@ -294,7 +385,8 @@ class BigGoalDraft {
 }
 
 /// The active big goal [draft] makes, with [id], set on [today]. The draft must be
-/// [BigGoalDraft.complete].
+/// [BigGoalDraft.complete]. The goal keeps the draft's lessons a week, and its target as the
+/// size estimate.
 BigGoal buildBigGoal(BigGoalDraft draft,
         {required String id, required int today}) =>
     BigGoal(
@@ -305,6 +397,8 @@ BigGoal buildBigGoal(BigGoalDraft draft,
       dueDay: draft.dueDay ?? today,
       checkInWeekday: draft.checkInWeekday,
       ifThen: IfThen(cue: draft.cue.trim(), action: draft.action.trim()),
+      lessonsPerWeek: draft.lessonsPerWeek,
+      sizeEstimate: draft.target,
     );
 
 /// One step of the guided path: its name, its question, and the draft field it fills.
@@ -592,17 +686,16 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
     final today = _today;
     final first = today + 1;
     final last = today + 3 * 366;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: dateOfDay(
-          (d.dueDay ?? today + kDueWeeks.first * 7).clamp(first, last)),
-      firstDate: dateOfDay(first),
-      lastDate: dateOfDay(last),
-      currentDate: dateOfDay(today),
-      helpText: 'Due date',
+    final picked = await showQrDayPicker(
+      context,
+      initial: (d.dueDay ?? today + kDueWeeks.first * 7).clamp(first, last),
+      first: first,
+      last: last,
+      today: today,
+      title: 'Due date',
     );
     if (picked == null || !mounted) return;
-    setState(() => _draft = _current.copyWith(dueDay: dayOfDate(picked)));
+    setState(() => _draft = _current.copyWith(dueDay: picked));
   }
 
   Future<void> _defaultSave(BigGoal goal) async {
@@ -754,16 +847,16 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
             'Small goals lead to it.',
             style: qrText(t, size: 14, color: t.inkMuted)),
         const SizedBox(height: 20),
-        FilledButton(
+        QrPrimaryButton(
           key: const ValueKey('big-guided'),
           onPressed: _startGuided,
-          child: const Text('Guide me: wish, outcome, obstacle, plan'),
+          label: 'Guide me: wish, outcome, obstacle, plan',
         ),
         const SizedBox(height: 10),
-        OutlinedButton(
+        QrSecondaryButton(
           key: const ValueKey('big-free'),
           onPressed: _startFree,
-          child: const Text('Write it myself'),
+          label: 'Write it myself',
         ),
       ];
 
@@ -780,16 +873,16 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
       _field(_woop, 'big-woop-field', 'Your answer', hint: step.hint),
       const SizedBox(height: 8),
       Row(children: [
-        TextButton(
+        QrSecondaryButton(
           key: const ValueKey('big-back'),
           onPressed: _back,
-          child: const Text('Back'),
+          label: 'Back',
         ),
         const Spacer(),
-        FilledButton(
+        QrPrimaryButton(
           key: const ValueKey('big-next'),
           onPressed: _woop.text.trim().isEmpty ? null : _next,
-          child: Text(_step + 1 < kWoopSteps.length ? 'Next' : 'Review'),
+          label: _step + 1 < kWoopSteps.length ? 'Next' : 'Review',
         ),
       ]),
     ];
@@ -815,16 +908,16 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
       _heading(t, 'Due date'),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final w in kDueWeeks)
-          ChoiceChip(
+          QrChoice(
             key: ValueKey('big-due-$w'),
-            label: Text('$w weeks'),
+            label: '$w weeks',
             selected: due == today + w * 7,
-            onSelected: (_) =>
+            onSelected: () =>
                 setState(() => _draft = d.copyWith(dueDay: today + w * 7)),
           ),
-        ActionChip(
+        QrSecondaryButton(
           key: const ValueKey('big-due-pick'),
-          label: const Text('Pick a date'),
+          label: 'Pick a date',
           onPressed: _pickDue,
         ),
       ]),
@@ -842,22 +935,22 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
       _heading(t, 'Weekly check-in day'),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (var day = DateTime.monday; day <= DateTime.sunday; day++)
-          ChoiceChip(
+          QrChoice(
             key: ValueKey('big-checkin-$day'),
-            label: Text(_dayShort[day - 1]),
+            label: _dayShort[day - 1],
             selected: d.checkInWeekday == day,
-            onSelected: (_) =>
+            onSelected: () =>
                 setState(() => _draft = d.copyWith(checkInWeekday: day)),
           ),
       ]),
       _heading(t, 'Daily lessons a week'),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (var n = kMinLessonsPerWeek; n <= kMaxLessonsPerWeek; n++)
-          ChoiceChip(
+          QrChoice(
             key: ValueKey('big-lessons-$n'),
-            label: Text('$n'),
+            label: '$n',
             selected: d.lessonsPerWeek == n,
-            onSelected: (_) =>
+            onSelected: () =>
                 setState(() => _draft = d.copyWith(lessonsPerWeek: n)),
           ),
       ]),
@@ -887,10 +980,10 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
               style: qrText(t, size: 13, color: t.inkMuted)),
         ),
       const SizedBox(height: 12),
-      FilledButton(
+      QrPrimaryButton(
         key: const ValueKey('big-save'),
         onPressed: ready ? _save : null,
-        child: Text(_saving ? 'Saving…' : 'Save'),
+        label: _saving ? 'Saving…' : 'Save',
       ),
       if (_saved)
         Padding(
@@ -923,6 +1016,7 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
         status == GoalStatus.paused || status == GoalStatus.dropped;
     final canComplete = canDrop;
     final checkIn = goal.checkInWeekday;
+    final pace = paceLine(goal);
     return [
       Text(goal.endState, style: qrTitle(t, size: 24)),
       if (label != null) ...[
@@ -942,31 +1036,37 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
         Text(checkBigCheckIn(checkIn).message,
             style: qrText(t, size: 15, color: t.ink)),
       ],
+      if (pace != null) ...[
+        _heading(t, 'Pace'),
+        Text(pace,
+            key: const ValueKey('big-pace'),
+            style: qrText(t, size: 15, color: t.ink)),
+      ],
       if (canPause || canDrop || canResume) ...[
         const SizedBox(height: 20),
         Text(kPauseDropLine, style: qrText(t, size: 14, color: t.inkMuted)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 10, children: [
           if (canPause)
-            OutlinedButton(
+            QrSecondaryButton(
               key: const ValueKey('big-pause'),
               onPressed:
                   _saving ? null : () => _setStatus(goal, GoalStatus.paused),
-              child: const Text('Pause'),
+              label: 'Pause',
             ),
           if (canResume)
-            FilledButton(
+            QrPrimaryButton(
               key: const ValueKey('big-resume'),
               onPressed:
                   _saving ? null : () => _setStatus(goal, GoalStatus.active),
-              child: const Text('Take it up again'),
+              label: 'Take it up again',
             ),
           if (canDrop)
-            OutlinedButton(
+            QrSecondaryButton(
               key: const ValueKey('big-drop'),
               onPressed:
                   _saving ? null : () => _setStatus(goal, GoalStatus.dropped),
-              child: const Text('Drop'),
+              label: 'Drop',
             ),
         ]),
       ],
@@ -981,10 +1081,10 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
-          child: FilledButton(
+          child: QrPrimaryButton(
             key: const ValueKey('big-complete'),
             onPressed: _saving ? null : () => _complete(goal),
-            child: const Text('Mark the whole goal complete'),
+            label: 'Mark the whole goal complete',
           ),
         ),
       ],
@@ -992,10 +1092,10 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
         const SizedBox(height: 20),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton(
+          child: QrSecondaryButton(
             key: const ValueKey('big-then-now'),
             onPressed: () => _openThenAndNow(goal),
-            child: const Text(kThenAndNowTitle),
+            label: kThenAndNowTitle,
           ),
         ),
       ],
