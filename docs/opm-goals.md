@@ -14,7 +14,7 @@ starter tree, Task 9 (D4, End state 5):
 
 The OPL sentences below are the spec. The diagram is generated from `opm-goals.gen.js`:
 run `node docs/opm-goals.gen.js`, never hand-edit the `.drawio`. `test/opm_goals_sync_test.dart`
-keeps the three in step:
+keeps them in step with the starter tree:
 
 - the committed `.drawio` equals a fresh run of the generator,
 - each template process names its template id in its cell style as `opmTemplate=<id>`, and those

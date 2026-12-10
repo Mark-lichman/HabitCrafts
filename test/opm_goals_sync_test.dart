@@ -1,7 +1,7 @@
 // The goals OPM diagram stays in step with its generator and the starter tree (plan 2026-12-09
 // starter tree, Task 9, D4, End state 5).
 //
-// Three sources must agree:
+// These sources must agree:
 // - docs/opm-goals.gen.js and the docs/opm-goals.drawio it writes: the committed diagram is a
 //   fresh run of the generator,
 // - the starter tree templates in lib/quiet_room/goals/starter_tree.dart: each template process
