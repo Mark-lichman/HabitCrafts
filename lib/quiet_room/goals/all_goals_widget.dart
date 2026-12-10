@@ -17,6 +17,11 @@
 // All goals is the quest log and the Progress tab (plan 2026-12-06 design update, Task 1): it
 // shows the shared Quiet Room nav bar ([QuietRoomNavBar]) in every state, and a "Study record"
 // link that opens the Study record (`/quietRoomStudyRecord`).
+//
+// The screen listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09,
+// Task 2) and reloads when a goal changes, so a goal saved on the web shows on an open phone.
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -80,10 +85,15 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
 
   int _loads = 0;
 
+  /// Reloads the screen when a goal changes on this or another device (plan 2026-12-09, Task
+  /// 2).
+  StreamSubscription<GoalSnapshot>? _live;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _listen();
   }
 
   @override
@@ -98,7 +108,22 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
       _loaded = false;
       _error = null;
       _load();
+      _listen();
     }
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
+
+  void _listen() {
+    _live?.cancel();
+    final source = _source ??= widget.goals ?? sharedGoalSource();
+    _live = listenToGoals(source, () {
+      if (mounted) _load();
+    }, reason: 'on All goals');
   }
 
   Future<void> _load() async {
@@ -115,6 +140,9 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
           _loaded = true;
         });
       }
+      // A later load (a live goal change, or a screen that returned) took over: it loads the
+      // core skills.
+      if (!mounted || load != _loads) return;
       await _loadSkills(load, store, goals);
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading All goals');
