@@ -333,6 +333,36 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets(
+      'a screen reader reaches the Hear it button, and the card keeps its tap',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final word = wordsOf(30).first;
+    final kana = word['kana'] as String;
+    final wordContext = word['context'] as String?;
+    final head = wordContext == null ? kana : '$kana, $wordContext';
+    await pumpLesson(tester, screen(lesson: 30));
+
+    // The speaker: found by its accessible name in the semantics tree, it is a button
+    // with a tap action. IconButton puts its tooltip in the node's tooltip, not its label.
+    final speaker = find.semantics.byPredicate(
+        (n) => n.tooltip == 'Hear it' || n.label == 'Hear it',
+        describeMatch: (_) => 'a semantics node named "Hear it"');
+    expect(speaker, findsAtLeast(1));
+    expect(speaker.evaluate().first,
+        containsSemantics(isButton: true, hasTapAction: true));
+
+    // The card: it still carries its own tap, and the tap turns it over.
+    final card = find.bySemanticsLabel('$head, tap to show the meaning').first;
+    expect(tester.getSemantics(card),
+        containsSemantics(isButton: true, hasTapAction: true));
+    final node = tester.getSemantics(card);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text(word['gloss'] as String), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('the last-opened lesson is remembered', (tester) async {
     await pumpLesson(tester, screen(lesson: 30));
     await tester.tap(find.text('12'));
