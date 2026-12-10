@@ -2,9 +2,8 @@
 name: a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff
 description: After New moved to studied lessons only, the old intake wording stayed in several places
 metadata:
-  promoted: dev/2026-11-30-learning-mastery@phase-5
   type: project
-  keywords: [daily intake, starts from the first lesson, kNotQueuedLine, stale copy, comment lag, SeedLessons.isEmpty, seed confirm copy, japanese-lessons.md, straggler, phase-close sweep, old rule wording, side-event kind list, studied lesson comment, emulator list comment, verify command in docs, standards.md, loadString grep, two-hinted reset, typed mirror, extraction_schemas.py, MasteryState, kOneTemplateLine, phaseClose]
+  keywords: [daily intake, starts from the first lesson, kNotQueuedLine, stale copy, comment lag, SeedLessons.isEmpty, seed confirm copy, japanese-lessons.md, straggler, phase-close sweep, old rule wording, side-event kind list, studied lesson comment, emulator list comment, verify command in docs, standards.md, loadString grep, two-hinted reset, typed mirror, extraction_schemas.py, MasteryState, kOneTemplateLine, phaseClose, retired_two_hinted_reset_comment_test, guard test scope, StudyAttempt.spoken_close, directory scan]
   provenance: code-verified
   slug: a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff
   phase: 1
@@ -51,10 +50,22 @@ Phase 6 recurrence (landed tip `4d9f9f9`): Task 22 removed the old Learning and 
 - A sibling case sits inside the redraw itself: after Task 33 changed the Show English rule to "help in pick and hear, free in write and say" (see [[show-english-is-help-in-pick-and-hear-but-free-in-write-and-say]]), the audit found the SD5 box still reading "Show English: free". It also found "counting clear" in SD5 next to "credit" in SD6. A model with two diagrams of one rule needs both redrawn.
 - Rule: when a task removes a constant, grep the removed rule's concept words ("reset", "second kind", "clears") as well as the constant names. Add each typed mirror of a redrawn model to the Files list.
 
+Design-update phase 2 recurrence (landed tip `ae7431d`, read at its second parent `8d3ec59`): Task 15 added the word tap as a third source of hinted and edited the hinted row of the grades table in the `attempt.dart` header. The edit re-wrapped the row and left the retired clause in the same cell.
+- Still live: the "neutral for the two-hinted reset" clause at `attempt.dart` lines 15 and 367, `drill_recorder.dart` line 84, `probe_widgets.dart` lines 41 and 267, and `session_widget.dart` line 82. This is the Phase 6 list above, with the line numbers moved. `docs/opm-lesson-extraction.md` line 311 says the old reset is gone with the old rule.
+- A late-fix audit routed the `attempt.dart` pair as `absorb` (`phaseClose: false`) and named the other four sites for the phase-close sweep. The phase 2 polish task fixed other comments and left these. Its sweep greps were about Today's retired elements, not about "two-hinted".
+- Lesson: a polish task sweeps the phrases of its own phase. Old-rule phrases from an earlier phase need their own grep arm, or an owner. Verify still present before acting: Grep `two-hinted` under `lib`.
+
+Design-update phase 3 recurrence (landed merge `393f724`, read at its second parent `5f6668a`): seeded task `seed-2` finally owned the "two-hinted" sweep. It removed the clause from the five Dart sites and added `test/retired_two_hinted_reset_comment_test.dart`. A Grep for `two-hinted` over `lib` now finds nothing.
+- The test scans one directory, `lib/components/pages/quiet_room_mastery`, so it cannot see the typed mirror. Two audit seats and a second round all found `StudyAttempt.spoken_close` in `pipeline/extraction_schemas.py` still citing "neutral for the two-hinted reset". Late-fix `p3-latefix-1` reworded it. The description now reads "A hinted spoken close with no hint and no lesson review first (PIN-10; plan 2026-11-06, ASK-2)." Grep `two-hinted` finds only the guard test, `test_opm_sync.py`, `docs/opm-lesson-extraction.md` and old plans and learnings.
+- Still live at the tip, and unchanged since phase 6: `MasteryState.clears` ("Counting clears in the current run, 0 to 4") and `MasteryStatus` with `SHAKY` and no `WAITING`, both in `pipeline/extraction_schemas.py` (lines 576 to 588). The late-fix audit noted this as drift it did not add, and named it a schema decision outside its slice.
+- Lesson: a guard test that scans the directory of the swept files is a floor, not a sweep. Point its scan at every typed mirror of the model too, or list the mirror in the slice. The phrase survived three phases because each sweep was scoped to a directory.
+- A seeded task with the phrase as its subject closed in one fix round. The earlier "polish" sweeps that grepped other phrases never would have.
+
 Why the plan missed it: the doc rewrite task greps only old-rule terms, and its terms did not match these phrases. Each task slice listed files, not phrases.
 Rule: when a task changes a rule, grep the old claim by its distinctive phrases across `lib`, `test` and `docs`, then list every hit in the slice or the phase-close sweep.
 A user-visible label constant counts as copy. Its test pins the old string, so change both.
 Related: [[japanese-lessons-doc-storage-prose-is-owned-by-no-task]], [[lesson-doc-must-hold-no-bare-counts]] and [[a-task-edit-to-a-file-a-sibling-task-owns-conflicts-at-pin-transfer]].
 
 Grounding: Grep on the `_refinery` worktree of this run, whose HEAD equals the landed tip `822e214` (rung 2). Verify still present before acting: Grep `daily intake` under `lib` and `Keep-sharp` in `docs/japanese-lessons.md`.
+Design-update phase 3 grounding: the `_refinery` worktree of that run, branch ref equal to `5f6668a` (rung 2). Verify still present before acting: Grep `Counting clears` in `pipeline/extraction_schemas.py` (found at line 588) and `two-hinted` under `lib` (expect no hit).
 Phase 6 grounding: read at the `_refinery` worktree whose branch ref equals `4d9f9f9` (rung 2). The `two-hinted` comments, `kOneTemplateLine` and the `Counting clears` field were found as quoted. Verify still present before acting: Grep `two-hinted` under `lib` and `Counting clears` in `pipeline/extraction_schemas.py`. The Task 33 audit lines come from the audit log, because Task 33 is not on the landed tip.

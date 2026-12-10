@@ -9,7 +9,7 @@
 // | grade                  | card                                                   |
 // |------------------------|--------------------------------------------------------|
 // | clear, the item's third right surprise check, or a cached Shaky item's regain | Mastered |
-// | clear                  | 正解! Nice., a +1 when it moved the item, the interval |
+// | clear                  | 正解! Nice., a +1 when it moved the item, no review date (#324) |
 // | hinted                 | Right with a hint, no tick (PIN-3); a spoken close shows Close, no credit (PIN-10) |
 // | self                   | Marked as got it, no credit (PIN-3)                    |
 // | wrong                  | no card (operator ruling 2026-11-05), see below        |
@@ -54,6 +54,14 @@
 // Opening a lesson writes no attempt. With no router and no injected opener the card shows
 // no link. [PracticeSessionWidget] (item_detail_widget.dart) follows the same rule.
 //
+// Tap a word for its English (plan 2026-12-06, Task 15, #325): the probe sits under a
+// `WordGlossScope` over the catalog's words (word_gloss.dart), so each course word of the
+// card's sentence shows its English in a small popup. The card's own answers stay plain
+// (`glossHiddenOf`), and so does the blank. A tap before the answer marks the card, and
+// `_onAnswer` passes its draft through `afterWordGloss`: a clear is written hinted, in every
+// format, so it earns no tick and the card says "Right with a hint". A second try keeps the
+// mark of a tap taken before the first wrong.
+//
 // Teach cards and hear cards (plan 2026-11-30, Task 7): a New entry marked `teach` (an item
 // not on a studied lesson) opens with its teach card ([standardTeachBuilder], `TeachCard` in
 // probe_widgets.dart), the item on its own with no question. The card writes nothing, so it
@@ -71,7 +79,7 @@
 // to [standardProbeBuilder], so a word's spoken answer is scored by Azure against its
 // hiragana, never by the on-device recognizer. With none injected the session builds
 // `PronunciationService.counting()` (sign-in through `ensureCaller`) and disposes it. A spoken
-// close is written hinted with `Attempt.spokenClose`, neutral for the two-hinted reset
+// close is written hinted with `Attempt.spokenClose`
 // (PIN-10); an unverified check is written unscored, with no self-mark (D10), or wrong after
 // the revealing hint rung (plan 2026-11-06, ASK-3).
 //
@@ -128,7 +136,12 @@
 // one store write runs the action once: a second Catch up never ends the block unasked, and a
 // second Next at the target never skips the soft stop.
 //
-// The end card is quiet: the day's counts, the items mastered today, no session dots (D6, no
+// The end card follows the MTMoments board (design update plan 2026-12-06, Task 11). It leads
+// with the goal line, the main goal's first open skill with its items past Learning and what
+// is to go ("I can talk about food · 31 of 40 · 9 to go", [goalLineOf]). Then come "Words +N
+// today" (words first Mastered today), the count waiting for a surprise check, the items
+// mastered today, and one level-up line when Listening or Conversation crossed a level today
+// ([sessionMomentsOf]). The day's counts follow. It shows no date, no session dots (D6, no
 // streaks anywhere), and up to three offers, each only on a tap:
 //   * One more (10): the next ten planned entries, while the ceiling leaves room;
 //   * Catch up: 10 more: the plan's catch-up block past the ceiling, only when the plan's
@@ -142,11 +155,26 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/goals/goal_model.dart'
+    show PointKind, SkillStatus, pointsAcrossGoals;
+import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/goals/goal_tree_widget.dart'
+    show SkillBranch, goalTreeOf, mainGoalOf;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/word_gloss.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/pronunciation_service.dart';
 import 'attempt.dart';
+import 'core_skills.dart'
+    show
+        LevelStep,
+        SkillLevel,
+        kConversationLevels,
+        kListeningLevels,
+        levelLine,
+        levelOf,
+        onWordSheet;
 import 'discuss_list_widget.dart' show DiscussToggle;
 import 'drill_recorder.dart' show DrillAnswer, kAnswerNotSaved;
 import 'fsrs.dart';
@@ -191,9 +219,6 @@ String sectionPosition(DayPlan plan, int index) {
   }
   return '${sectionLabel(section)} · $n of $of';
 }
-
-/// "1 day" or "N days".
-String _days(int n) => n == 1 ? '1 day' : '$n days';
 
 /// The times one item returns later in the same session after a wrong (Learning rule 5,
 /// plan 2026-11-30, Task 8): `DayPlan.afterWrong` adds no re-ask past this many.
@@ -395,9 +420,11 @@ SessionProbeBuilder standardProbeBuilder({
   SpeakText? speak,
 }) {
   final practice = <String, List<Map<String, dynamic>>>{};
+  final goals = <String, String?>{};
   for (final lesson in (grammar['grammar'] as List? ?? const [])) {
     for (final point in ((lesson as Map)['points'] as List? ?? const [])) {
       final p = Map<String, dynamic>.from(point as Map);
+      goals[p['id'] as String] = p['goal'] as String?;
       practice[p['id'] as String] = [
         for (final x in (p['practice'] as List? ?? const []))
           Map<String, dynamic>.from(x as Map)
@@ -492,6 +519,17 @@ SessionProbeBuilder standardProbeBuilder({
             checkItem: raw ?? {'answer': probe.answer},
             hint: raw?['hint'] as String?,
             english: raw?['en'] as String?,
+            // What the card practices, free (plan 2026-12-06, Task 13): the blank can take
+            // more than one right answer, and the cue never holds any accepted one.
+            cue: fillCueOf(item, goal: goals[item.id], answers: [
+              probe.answer,
+              ...((raw?['accepted'] as List?) ?? const []).cast<String>(),
+              ...[
+                raw?['answer_ruby'] as String?,
+                ...((raw?['accepted_ruby'] as List?) ?? const [])
+                    .cast<String>(),
+              ].whereType<String>().map(rubySurface),
+            ]),
             onAnswer: r.onAnswer);
       case ItemKind.particle:
         final particle = particles[item.id];
@@ -540,6 +578,121 @@ SessionProbeBuilder standardProbeBuilder({
 /// Why the session ended.
 enum SessionEnd { finished, stopped, ceiling }
 
+/// What the end card shows above the day's counts (design update plan 2026-12-06, Task 11,
+/// board MTMoments). Read from the goals and the mastery states at the end. Writes nothing.
+class SessionMoments {
+  const SessionMoments(
+      {this.goalLine, this.wordsToday = 0, this.waiting = 0, this.levelUp});
+
+  /// Nothing to show: before the end, or with nothing loaded.
+  static const SessionMoments none = SessionMoments();
+
+  /// "I can talk about food · 31 of 40 · 9 to go" ([goalLineOf]), or null with no open skill
+  /// on the main goal.
+  final String? goalLine;
+
+  /// The words on a word sheet first Mastered today: the Words points of the day.
+  final int wordsToday;
+
+  /// Every item that waits for a surprise check now.
+  final int waiting;
+
+  /// One "Level up: …" line ([levelUpLine]), or null when no core skill crossed a level today.
+  final String? levelUp;
+}
+
+/// "Words +3 today".
+String wordsTodayLine(int n) => 'Words +$n today';
+
+/// "12 waiting for a surprise check". No date: a check is a surprise.
+String waitingLine(int n) => '$n waiting for a surprise check';
+
+/// "Level up: Listening 3 / 10: short phrases".
+String levelUpLine(String skill, SkillLevel level) =>
+    'Level up: ${levelLine(skill, level)}';
+
+/// The skill name in a goal line: the can-do with its closing period trimmed. A can-do is a
+/// full sentence, and the model has no short skill name (PIN-5).
+String skillNameOf(String canDo) {
+  final s = canDo.trim();
+  return s.endsWith('.') ? s.substring(0, s.length - 1).trimRight() : s;
+}
+
+/// The goal line of [b]: "I can talk about food · 31 of 40 · 9 to go", its items past
+/// Learning out of all of them, as the tree's bar counts. A skill with nothing to go reads
+/// "ready": it waits for "I did it".
+String goalLineOf(SkillBranch b) {
+  final toGo = b.total - b.past;
+  return '${skillNameOf(b.skill.canDo)} · ${b.past} of ${b.total} · '
+      '${toGo > 0 ? '$toGo to go' : 'ready'}';
+}
+
+/// The moments of a session that ended on [day], over [catalog], the mastery states [mastery]
+/// and the learner's [goals]. Pure.
+///
+/// The goal line reads the main goal ([mainGoalOf]) and its first skill, end day first, that
+/// is open (growing or ready) and holds items. The level-up line compares each level skill,
+/// Listening then Conversation, before [day] and with it, and names the first that crossed a
+/// level: one line, never two.
+SessionMoments sessionMomentsOf({
+  required int day,
+  required ItemCatalog catalog,
+  required Map<String, MasteryState> mastery,
+  GoalSnapshot goals = GoalSnapshot.empty,
+}) {
+  String? goalLine;
+  final main = mainGoalOf(goals.bigGoals);
+  if (main != null) {
+    final open = goalTreeOf(main, goals.smallGoals, mastery)
+        .branches
+        .where((b) =>
+            b.total > 0 &&
+            (b.status == SkillStatus.growing || b.status == SkillStatus.ready))
+        .firstOrNull;
+    if (open != null) goalLine = goalLineOf(open);
+  }
+
+  var wordsToday = 0, heardBefore = 0, heardNow = 0, waiting = 0;
+  for (final s in mastery.values) {
+    if (s.waitsForCheck) waiting++;
+    final on = s.masteredOn;
+    if (on == null || on > day) continue;
+    final item = catalog.byId(s.itemId);
+    if (item == null) continue;
+    if (on == day && onWordSheet(item)) wordsToday++;
+    if (item.formats.contains(AttemptFormat.hear)) {
+      heardNow++;
+      if (on < day) heardBefore++;
+    }
+  }
+  final masteredOn = {
+    for (final s in mastery.values)
+      if (s.masteredOn case final d?) s.itemId: d
+  };
+  final canDoDays = [
+    for (final p in pointsAcrossGoals(goals.bigGoals, goals.smallGoals,
+        masteredOn: masteredOn))
+      if (p.kind == PointKind.canDo && p.day <= day) p.day
+  ];
+  String? crossed(String skill, int before, int now, List<LevelStep> ladder) {
+    final after = levelOf(now, ladder);
+    return after.level > levelOf(before, ladder).level
+        ? levelUpLine(skill, after)
+        : null;
+  }
+
+  final levelUp =
+      crossed('Listening', heardBefore, heardNow, kListeningLevels) ??
+          crossed('Conversation', canDoDays.where((d) => d < day).length,
+              canDoDays.length, kConversationLevels);
+  return SessionMoments(
+    goalLine: goalLine,
+    wordsToday: wordsToday,
+    waiting: waiting,
+    levelUp: levelUp,
+  );
+}
+
 /// `held`: a wrong whose answer was not on screen; the probe stays, showing it, under Next.
 /// `teach`: the teach card before a New entry's pick (plan 2026-11-30, Task 7).
 enum _Phase { loading, teach, asking, saving, verdict, held, softStop, end }
@@ -561,6 +714,7 @@ class SessionWidget extends StatefulWidget {
     this.pronunciation,
     this.teachBuilder,
     this.speak,
+    this.goals,
   });
 
   final DayPlan plan;
@@ -600,6 +754,11 @@ class SessionWidget extends StatefulWidget {
   /// Says the teach card's audio and the session's own hear cards; null uses
   /// `SpeechService.instance.speak`.
   final SpeakText? speak;
+
+  /// The learner's goals, for the end card's goal line and level-up line (Task 11). Null reads
+  /// the app's goal source ([SharedGoalSource]). A load that fails is reported, and the end
+  /// card shows no goal line.
+  final GoalSource? goals;
 
   @override
   State<SessionWidget> createState() => _SessionWidgetState();
@@ -651,6 +810,28 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// (`afterLessonReview`), so it earns nothing and is never a miss.
   int? _reviewedPresentation;
 
+  /// The presentation on which a word of the sentence was tapped for its English before the
+  /// answer (Task 15): its draft is hinted (`afterWordGloss`), so a right answer earns no tick.
+  int? _glossedPresentation;
+
+  /// The course words a card's sentence is looked up in, built once per catalog.
+  WordGlossary? _glossary;
+  ItemCatalog? _glossaryOf;
+
+  WordGlossary get _words {
+    if (_glossary == null || !identical(_glossaryOf, widget.catalog)) {
+      _glossary = WordGlossary.fromCatalog(widget.catalog);
+      _glossaryOf = widget.catalog;
+    }
+    return _glossary!;
+  }
+
+  /// A tap on a word of the card on screen, before its answer: the card is hinted.
+  void _onGloss() {
+    if (_phase != _Phase.asking) return;
+    _glossedPresentation = _presentation;
+  }
+
   /// The card on screen is the second try after a wrong (Learning rule 5): its right answer
   /// is hinted (`afterSecondTry`), it is written not due, and its wrong adds no re-ask.
   bool _secondTry = false;
@@ -673,7 +854,6 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// The Mastered just shown is a cached old-rule Shaky item's regain, not the third right
   /// surprise check.
   bool _regained = false;
-  int? _interval;
 
   /// What the answer on screen moved: a tick or a right surprise check (#319); null for none.
   AnswerProgress? _progress;
@@ -692,6 +872,9 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// share a title (a word listed twice, PIN-16), so the end card lists each item.
   final Set<String> _masteredIds = {};
   final List<String> _masteredToday = [];
+
+  /// The end card's goal line, Words, waiting count and level-up line, read at each end.
+  SessionMoments _moments = SessionMoments.none;
 
   @override
   void dispose() {
@@ -895,9 +1078,13 @@ class _SessionWidgetState extends State<SessionWidget> {
   Future<void> _onAnswer(DrillAnswer answer) async {
     if (_phase != _Phase.asking) return;
     // A look at the sheet before the answer is help: no credit, never a miss.
-    final looked = _reviewedPresentation == _presentation
+    final reviewed = _reviewedPresentation == _presentation
         ? afterLessonReview(answer)
         : answer;
+    // A tap on a word for its English is a hint: a right answer after it earns no tick.
+    final looked = _glossedPresentation == _presentation
+        ? afterWordGloss(reviewed)
+        : reviewed;
     final secondTry = _secondTry;
     final d = secondTry ? afterSecondTry(looked) : looked;
     final entry = _entry;
@@ -968,7 +1155,6 @@ class _SessionWidgetState extends State<SessionWidget> {
         mastery.status == MasteryStatus.mastered &&
         before.status != MasteryStatus.mastered;
     if (justMastered) _noteMastered(item);
-    final srs = outcome?.srs;
     _spent += entry.costSeconds;
     _plan = next;
     await _saveDay(nextIndex);
@@ -988,11 +1174,6 @@ class _SessionWidgetState extends State<SessionWidget> {
       _regained = justMastered && before.status == MasteryStatus.shaky;
       _progress = mastery == null ? null : answerProgressOf(before, mastery);
       _answeredHeading = itemHeading(item);
-      // An item that waits for a surprise check (Waiting, or Mastered after a miss reset its
-      // checks): its next review is a surprise check, and its day is never shown.
-      _interval = srs == null || (mastery?.waitsForCheck ?? false)
-          ? null
-          : srs.dueDay - localDay(now);
       _index = nextIndex;
       _heldItem = hold ? item : null;
       _heldLine = hold ? line : null;
@@ -1009,7 +1190,8 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// end of its part (`afterWrong`, at most [kMaxReturns] a session), and the same entry is
   /// asked once more on a fresh card under [kOneMoreTry], with the answer still hidden. The
   /// card keeps the state, attempt count, rotate marker and formats it was asked with, so the
-  /// builder picks the same probe, and a look at the sheet before the wrong carries over. The
+  /// builder picks the same probe, and a look at the sheet or a tap on a word before the
+  /// wrong carries over. The
   /// day record keeps this entry's position, and the budget is charged once, on the second
   /// try's answer, as a resume rebuilds it. The stored entry turns not due and carries the
   /// second-try mark (`DayPlan.asSecondTry`), so a relaunch or an unscored move never asks the
@@ -1021,11 +1203,13 @@ class _SessionWidgetState extends State<SessionWidget> {
     await _saveDay(_index);
     if (!mounted) return;
     final looked = _reviewedPresentation == _presentation;
+    final glossed = _glossedPresentation == _presentation;
     // A second try's Skip must not offer the first try's WAV.
     _pronunciation?.forgetRecording();
     setState(() {
       _presentation++;
       if (looked) _reviewedPresentation = _presentation;
+      if (glossed) _glossedPresentation = _presentation;
       _shownAt = widget.clock.now();
       _secondTry = true;
       _phase = _Phase.asking;
@@ -1050,11 +1234,41 @@ class _SessionWidgetState extends State<SessionWidget> {
   Future<void> _finish(SessionEnd end) async {
     await _saveDay(_index, completed: true);
     if (!mounted) return;
+    // The card shows at once. The moments wait on a goal read that can be slow on a poor
+    // network, so they fill in when it returns.
     setState(() {
       _end = end;
       _stopAt = null;
+      _moments = SessionMoments.none;
       _phase = _Phase.end;
     });
+    final moments = await _loadMoments();
+    if (!mounted || _phase != _Phase.end) return;
+    setState(() => _moments = moments);
+  }
+
+  /// The end card's moments ([sessionMomentsOf]) over the goals and the mastery states now. A
+  /// goal load that fails is reported and read as no goals, so the card shows no goal line. A
+  /// mastery read that fails is reported and shows no moments. Neither stops the end.
+  Future<SessionMoments> _loadMoments() async {
+    final Map<String, MasteryState> mastery;
+    try {
+      mastery = await widget.store.allMastery();
+    } catch (e, s) {
+      reportCaught(e, s, reason: "while reading the session end's moments");
+      return SessionMoments.none;
+    }
+    var goals = GoalSnapshot.empty;
+    try {
+      goals = await (widget.goals ?? const SharedGoalSource()).load();
+    } catch (e, s) {
+      reportCaught(e, s, reason: "while loading the goals of the session end");
+    }
+    return sessionMomentsOf(
+        day: _plan.day,
+        catalog: widget.catalog,
+        mastery: mastery,
+        goals: goals);
   }
 
   /// Runs [go] for a tap on the card of [from], after leaving that card for loading. A tap
@@ -1215,15 +1429,22 @@ class _SessionWidgetState extends State<SessionWidget> {
         const SizedBox(height: QuietRoomMetrics.space8),
         KeyedSubtree(
           key: ValueKey('session-probe-$_presentation'),
-          child: _builder!(
-            context,
-            SessionProbeRequest(
-              item: item,
-              state: _state ?? MasteryState.initial(item.id),
-              answered: _answered,
-              rotate: _rotate,
-              formats: _formats,
-              onAnswer: _onAnswer,
+          // Each course word of the card's sentence is tappable for its English (Task 15);
+          // the card's own answers stay plain.
+          child: WordGlossScope(
+            glossary: _words,
+            hidden: glossHiddenOf(item),
+            onGloss: _onGloss,
+            child: _builder!(
+              context,
+              SessionProbeRequest(
+                item: item,
+                state: _state ?? MasteryState.initial(item.id),
+                answered: _answered,
+                rotate: _rotate,
+                formats: _formats,
+                onAnswer: _onAnswer,
+              ),
             ),
           ),
         ),
@@ -1325,9 +1546,8 @@ class _SessionWidgetState extends State<SessionWidget> {
         Grade.clear => [
             const RightAnswerBadge(),
             _title(t, kRightTitle, color: t.sage700),
+            // No "Next review in N days.": a learning item shows no dates (#324).
             if (progress != null) ProgressGainLine(progress: progress),
-            if (_interval != null)
-              _line(t, 'Next review in ${_days(_interval!)}.'),
           ],
         // The line says why it earned no tick: a hint, a look at the sheet, or neither.
         Grade.hinted => [
@@ -1386,7 +1606,17 @@ class _SessionWidgetState extends State<SessionWidget> {
     final hinted = (_counts[Grade.hinted] ?? 0) + (_counts[Grade.self] ?? 0);
     final wrong = _counts[Grade.wrong] ?? 0;
     final left = _plan.entries.length - _index;
+    final m = _moments;
     return _card(t, [
+      // The card leads with the goal line (board MTMoments).
+      if (m.goalLine case final goal?)
+        Padding(
+          key: const ValueKey('session-goal-line'),
+          padding: const EdgeInsets.only(bottom: QuietRoomMetrics.space8),
+          child: Text(goal,
+              style: qrText(t,
+                  size: 14, weight: FontWeight.w600, color: t.brand600)),
+        ),
       _title(
           t,
           _end == SessionEnd.ceiling
@@ -1394,12 +1624,29 @@ class _SessionWidgetState extends State<SessionWidget> {
               : 'Done for today'),
       if (_end == SessionEnd.ceiling && left > 0)
         _line(t, 'The rest is due tomorrow.'),
-      _line(t,
-          '$answered answered · $clear right · $hinted with help · $wrong missed'),
+      if (m.wordsToday > 0)
+        Padding(
+          key: const ValueKey('session-words-today'),
+          padding: const EdgeInsets.only(bottom: QuietRoomMetrics.space8),
+          child: Text(wordsTodayLine(m.wordsToday),
+              style: qrText(t,
+                  size: 15, weight: FontWeight.w600, color: t.sage700)),
+        ),
+      if (m.waiting > 0) _line(t, waitingLine(m.waiting)),
       if (_masteredToday.isNotEmpty) ...[
         _line(t, 'Mastered today'),
         for (final title in _masteredToday) _line(t, title),
       ],
+      if (m.levelUp case final up?)
+        Padding(
+          key: const ValueKey('session-level-up'),
+          padding: const EdgeInsets.only(bottom: QuietRoomMetrics.space8),
+          child: Text(up,
+              style: qrText(t,
+                  size: 15, weight: FontWeight.w600, color: t.sage700)),
+        ),
+      _line(t,
+          '$answered answered · $clear right · $hinted with help · $wrong missed'),
       if (_oneMoreFits) _action(t, 'One more (10)', _oneMore),
       if (_catchUpOffered) _action(t, 'Catch up: 10 more', _catchUp),
       if (_stretchOffered) _action(t, '4 more new', _stretch),

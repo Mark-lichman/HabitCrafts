@@ -24,7 +24,8 @@ OUT_DIR = Path(os.environ.get("JP_OUT_DIR", Path(__file__).parent / "out"))
 # The course input folder: what publish.py and catalog.py read to build the course. It holds
 # the reviewed extraction bundles (bundles/<source>/lesson_bundle.json, copied from out/ by
 # refresh_fixtures.py), the drafts (drafts/), the judge files (review/), corrections.json,
-# particle_clozes.json, particle_english.json, particle_sentences.json and uses.json. It sits
+# particle_clozes.json, particle_english.json, particle_sentences.json, uses.json and the
+# optional class_notes.json (design update plan 2026-12-06, Task 16). It sits
 # outside the repo: course material never enters the repo again (plan
 # 2026-11-30-learning-mastery-build, Task 28, D4). JP_COURSE_INPUT_DIR names it
 # (docs/runbooks/course-material-upload.md). The tests use the made-up set in

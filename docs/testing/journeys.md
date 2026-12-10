@@ -70,9 +70,8 @@ session redirects to `/initialPage` and returns to the intended destination afte
 
 **Actor:** signed-in user · **Status:** UNVERIFIED
 
-**Steps:** `/homePage` → Create Habit (or `/exploreHabitsPage` → pick a suggestion) →
-`/createHabitPage` → set behaviour, why, celebration, icon, category → optionally set a
-reminder → save.
+**Steps:** `/exploreHabitsPage` → pick a suggestion → `/createHabitPage` → set behaviour, why,
+celebration, icon, category → optionally set a reminder → save.
 
 **Assertions:**
 1. Saving creates one `habits` document with `user` set to the caller's `users/{uid}` **reference**,
@@ -83,7 +82,8 @@ reminder → save.
 4. `is_finished` is false on creation.
 5. Setting a reminder creates one `reminders` document with `hour_local` and `minute_local` — the
    fields the scheduler queries — and links it via `habits.reminder`.
-6. The new habit appears in the home list without a manual refresh.
+6. The new habit appears in the profile 'Your habits' panel without a manual refresh. Today
+   (`/homePage`) has no habit card, so it does not list the habit.
 
 **Data:** `habits`, `reminders`, `user_activity`
 
@@ -93,8 +93,8 @@ reminder → save.
 
 **Actor:** signed-in user · **Status:** BROKEN (#20)
 
-**Steps:** `/homePage` → check-in → set feeling on the slider → enter what went well and what needs
-improvement → optionally share to group → submit.
+**Steps:** `/groupsPage` → check-in → set feeling on the slider → enter what went well and what
+needs improvement → optionally share to group → submit.
 
 **Assertions:**
 1. Submitting creates one `checkins` document with `user` as a reference and `date` set.
@@ -115,7 +115,7 @@ shows the first emoji while the stored value is whatever was last selected (#20)
 
 **Actor:** signed-in user · **Status:** BROKEN (#14)
 
-**Steps:** `/homePage` or `/profilePage` → open a habit → Finish.
+**Steps:** `/profilePage` → open a habit in the 'Your habits' panel → Finish.
 
 **Assertions:**
 1. `habits.is_finished` becomes true and `finished` is timestamped.
@@ -335,7 +335,9 @@ then surprise checks → the done card → back to the home.
    Hint, "Look at lesson N" and reveal earn nothing and are not a miss. A wrong answer gets one
    more try, then returns later in the session, at most `kMaxReturns` times.
 6. A say card that hears nothing, or hears what it cannot check, is unscored, never wrong.
-7. The end card shows the day's counts and the items mastered today. Back on the home, the done
+7. The end card leads with the goal line, then shows "Words +N today", the count waiting for a
+   surprise check, the items mastered today, one level-up line when a core skill crossed a level,
+   and the day's counts. Back on the home, the done
    card says "Done. Close the app." (`kDoneCloseApp`) and what the lesson moved on the goal
    (`movedLine` in `tonight_card.dart`), and no check date shows.
 8. A launch after `kReturnModeDaysMissed` or more missed days opens Welcome back with New paused.
@@ -394,8 +396,10 @@ the home.
 
 **Actor:** signed-in learner with a big goal · **Status:** UNVERIFIED
 
-**Steps:** the goal → New small goal → pick a recommended goal or "Write my own" → edit → key
-phrase, success questions, end date, milestone, optional if-then → save → the tree.
+**Steps:** the goal → New small goal → four steps: pick the can-do (a recommended goal or
+"Write my own", then the tools, can-do and key phrase), why (borrowed from the big goal), done
+looks like (3 drafted "Did I" questions), plan (end date, milestone, suggested if-then) → summary
+card → Save → the tree.
 
 **Assertions:**
 1. The recommended choices stay within the number the spec sets

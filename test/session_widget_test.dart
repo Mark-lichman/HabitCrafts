@@ -389,7 +389,7 @@ void main() {
 
   testWidgets(
       'a hinted answer shows Right with a hint and earns no credit (PIN-3); a clear '
-      'shows its new interval', (tester) async {
+      'shows no review date (#324)', (tester) async {
     final h = await pumpSession(
         tester,
         planOf([
@@ -411,10 +411,11 @@ void main() {
     await h.tap('answer clear');
     expect(h.shows(kRightTitle), isTrue);
     final srs = await h.store.srs(words[1].id);
-    expect(
-        h.shows(
-            'Next review in ${srs!.dueDay - today == 1 ? '1 day' : '${srs.dueDay - today} days'}.'),
-        isTrue);
+    expect(srs!.dueDay, greaterThan(today),
+        reason: 'the item has a later review, which the card does not name');
+    expect(find.textContaining('Next review'), findsNothing);
+    expect(find.textContaining(' day'), findsNothing,
+        reason: 'no date or countdown on a learning item (#324)');
     expect((await h.store.mastery(words[1].id))!.credits.length, 1);
   });
 
@@ -515,7 +516,9 @@ void main() {
     expect(h.shows(particle.title), isTrue);
   });
 
-  group('the Clear card names no surprise check day (End state 11)', () {
+  group(
+      'the Clear card names no surprise check day (End state 11) and no review '
+      'date at all (#324)', () {
     // An item with a format that needs more than one credit, whose first scored probe
     // (the fake probe's answer) has a format.
     final item = catalog.items.firstWhere((i) =>
@@ -591,8 +594,8 @@ void main() {
     });
 
     testWidgets(
-        'a right answer on a Mastered item with all its checks still shows its '
-        'next review', (tester) async {
+        'a right answer on a Mastered item with all its checks shows no next review '
+        'either (#324)', (tester) async {
       final h = await clearOn(
           tester,
           MasteryState(
@@ -604,9 +607,8 @@ void main() {
           ));
       final after = (await h.store.mastery(item.id))!;
       expect([after.status, after.checks], [MasteryStatus.mastered, 3]);
-      final due = (await h.store.srs(item.id))!.dueDay - today;
-      expect(h.shows('Next review in ${due == 1 ? '1 day' : '$due days'}.'),
-          isTrue);
+      expect((await h.store.srs(item.id))!.dueDay, greaterThan(today));
+      expect(nextReview, findsNothing);
     });
 
     testWidgets(
@@ -626,7 +628,7 @@ void main() {
     });
 
     testWidgets(
-        'a right answer that leaves the item in Learning still shows it',
+        'a right answer that leaves the item in Learning shows no next review (#324)',
         (tester) async {
       final h = await clearOn(
           tester,
@@ -635,10 +637,8 @@ void main() {
               status: MasteryStatus.learning,
               lastScoredDay: today - 10));
       expect((await h.store.mastery(item.id))!.status, MasteryStatus.learning);
-      final due = (await h.store.srs(item.id))!.dueDay - today;
-      expect(nextReview, findsOneWidget);
-      expect(h.shows('Next review in ${due == 1 ? '1 day' : '$due days'}.'),
-          isTrue);
+      expect((await h.store.srs(item.id))!.dueDay, greaterThan(today));
+      expect(nextReview, findsNothing);
     });
   });
 

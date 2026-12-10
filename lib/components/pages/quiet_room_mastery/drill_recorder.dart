@@ -81,7 +81,7 @@ class DrillAnswer {
   final DateTime? atUtc;
 
   /// A hinted spoken answer whose only help was an Azure `close` score (PIN-10): logged as
-  /// [Attempt.spokenClose], neutral for the two-hinted reset.
+  /// [Attempt.spokenClose].
   final bool spokenClose;
 
   /// The learner opened the item's lesson ("Look at the sheet") before answering: logged as

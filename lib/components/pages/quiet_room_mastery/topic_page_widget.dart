@@ -9,8 +9,9 @@
 //     items, due first ([practiceOrder]). Each answer goes through the drills' due rule
 //     (D23, PIN-14): a due item is a review; any other is early practice, where a clear changes
 //     nothing and a wrong counts. Practice never writes the day's session record;
-//   * its items, each with its own state pill and next review (PIN-1: the item's own state,
-//     never its lesson number). A row opens the item page;
+//   * its items, each with its own state pill (PIN-1: the item's own state, never its lesson
+//     number), and no date: only an item not yet queued says so ([nextReviewLine]). A row
+//     opens the item page;
 //   * Related topics: the static topics that share the most items with this one.
 //
 // The page reads one snapshot of the record (`TopicIndex.load`) and reads it again when the
@@ -38,7 +39,6 @@ import 'item_detail_widget.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
 import 'local_day.dart';
-import 'mastery_debug_widget.dart' show dueLabel;
 import 'mastery_rule.dart';
 import 'probe_widgets.dart' show ProbeStatePill;
 import 'review_page.dart' show QrLoudButton, qrLoadingOr;
@@ -54,7 +54,7 @@ const String kRelatedTopics = 'Related topics';
 /// The page of a topic with no items (an empty Shaky or Due today).
 const String kEmptyTopicLine = 'Nothing here right now.';
 
-/// The next-review text of a row whose item has no schedule and no seed.
+/// The line of a row whose item has no schedule and no seed.
 const String kNotQueuedShort = 'Not in the queue yet';
 
 /// The most related topics the page lists.
@@ -123,15 +123,13 @@ List<Topic> relatedTopics(TopicIndex index, Topic topic,
   return [for (final id in ids.take(max)) first[id]!];
 }
 
-/// The next-review line of a row, or null for an item that waits for a surprise check
-/// (`MasteryState.waitsForCheck`: Waiting, or Mastered after a miss reset its checks). Its next
-/// review is a surprise check, and its day is never shown.
+/// The line under a row's title. It never names a date: a learning item shows no dates
+/// (operator, 2026-12-07). An item in the queue ([due] set) has no line. An item with no
+/// schedule and no seed says [kNotQueuedShort], unless it waits for a surprise check
+/// (`MasteryState.waitsForCheck`: Waiting, or Mastered after a miss reset its checks).
+/// [today] is kept so every caller reads the same snapshot; the line no longer uses it.
 String? nextReviewLine(int? due, int today, MasteryState state) =>
-    state.waitsForCheck
-        ? null
-        : due == null
-            ? kNotQueuedShort
-            : 'Next review: ${dueLabel(due, today)}';
+    state.waitsForCheck || due != null ? null : kNotQueuedShort;
 
 /// Whether [context] should open a page by route name: under the app's router, when the
 /// caller injected no store of its own.

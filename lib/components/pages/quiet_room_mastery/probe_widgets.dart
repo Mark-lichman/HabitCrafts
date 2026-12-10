@@ -38,7 +38,7 @@
 //     it (study_export.dart `sayItGrade`);
 //   * 🚨 a counting spoken answer is scored only by Azure (`PronunciationService`, against the
 //     hiragana, plan 2026-11-06 Task 5, PIN-2): correct is clear, close is hinted, and marked
-//     `spokenClose` (neutral for the two-hinted reset, PIN-10) only when no hint and no lesson
+//     `spokenClose` (PIN-10) only when no hint and no lesson
 //     review came first (plan 2026-11-06, ASK-2), wrong is wrong, and an unverified check (no
 //     connection, no microphone) is unscored at once, with no Got it or Missed it, so it can
 //     never clear the spoken mode (D10). After the revealing rung an
@@ -91,6 +91,12 @@
 // opened. A probe never sees the look: the host passes each draft through
 // [afterLessonReview], which marks it `lookedAtLesson`, help that earns nothing and is never a
 // miss, wrong included. Show English stays free in write and say.
+//
+// Tap a word for its English (plan 2026-12-06, Task 15, #325): every card draws its question
+// through [GlossedText] (word_gloss.dart). Under the host's `WordGlossScope` each course word
+// in the sentence is tappable and shows its English in a small popup; the blank and the
+// card's own answer stay plain. A probe never sees the tap either: the host marks the card
+// and passes its draft through `afterWordGloss`, so a right answer after it is hinted.
 
 import 'dart:async';
 
@@ -99,6 +105,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_catalog.dart' show coursePicture, wordPicture;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/word_gloss.dart' show GlossedText, WordGlossScope;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/listening_bars.dart';
@@ -256,9 +263,8 @@ DrillAnswer _draft(ItemDef item, ProbeDef probe, Grade grade,
 /// The grade of one counting spoken answer, from Azure's verdict (plan 2026-11-06, Task 5).
 ///
 /// * correct is clear, or hinted after a hint (PIN-3);
-/// * close is hinted, and [spokenClose] marks it when the close was the only help, so the
-///   mastery rule keeps it out of the two-hinted reset (PIN-10). A close after a hint is an
-///   ordinary hinted answer;
+/// * close is hinted, and [spokenClose] marks it when the close was the only help (PIN-10).
+///   A close after a hint is an ordinary hinted answer;
 /// * wrong is wrong;
 /// * 🚨 unverified (no connection, no microphone, a failed sign-in) is unscored, never a
 ///   self-mark that could clear the spoken mode (PIN-2, D10);
@@ -355,9 +361,11 @@ Widget _label(QuietRoomTokens t, String text) => Padding(
       child: Text(text, style: qrText(t, size: 13, color: t.inkMuted)),
     );
 
+/// The card's question. Under a [WordGlossScope] each course word in it is tappable for its
+/// English ([GlossedText], Task 15); with none it is plain text.
 Widget _prompt(QuietRoomTokens t, String text) => Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Text(text,
+      child: GlossedText(text,
           style:
               qrText(t, size: 22, weight: FontWeight.w600, color: t.inkStrong)),
     );
@@ -509,9 +517,10 @@ Widget _ladder(
 // --- choose --------------------------------------------------------------------
 
 /// A choice item: tap one of [options]. The right option is clear, any other is wrong. A
-/// choice item has no hint before the pick (the grammar screen's rule), so a pick is never
-/// hinted. The [english] sentence sits behind a free "Show English" tap, as on a fill-in card:
-/// a right pick after it is still a clear (operator ruling, 2026-11-06).
+/// choice item has no hint button before the pick (the grammar screen's rule); its one hint
+/// is a tap on a word of the sentence, which the host marks (`afterWordGloss`, Task 15). The
+/// [english] sentence sits behind a free "Show English" tap, as on a fill-in card: a right
+/// pick after it is still a clear (operator ruling, 2026-11-06).
 class ChooseProbe extends StatefulWidget {
   const ChooseProbe({
     super.key,
@@ -580,8 +589,51 @@ class _ChooseProbeState extends State<ChooseProbe> {
 
 // --- typed fill ----------------------------------------------------------------
 
+/// The key of a fill card's cue line ([TypedFillProbe.cue]).
+const Key kFillCueKey = ValueKey('fill-card-cue');
+
+/// The cue a grammar fill card shows free under "Fill in the missing part" (plan
+/// 2026-12-06, Task 13): what the card practices, since a blank can take more than one
+/// right answer (やすみ＿＿ takes ます as well as the target なんです). It is the point's
+/// plain heading ([itemHeading]) and its [goal] from the catalog, "plain form (ふつう)＋
+/// んです（explanation）: explain a reason". The cue never gives the answer away: a part that
+/// holds any of [answers] (the answer and its accepted forms, spaces ignored) is dropped, so
+/// めいし＋なら, which asks なら, shows its goal alone. Null when nothing is left, and for an
+/// item that is not a grammar point (a particle cloze), which has no cue line. Pure.
+String? fillCueOf(ItemDef item,
+    {String? goal, Iterable<String> answers = const []}) {
+  if (item.kind != ItemKind.grammar) return null;
+  String squash(String s) => s.replaceAll(RegExp(r'\s'), '');
+  final hidden = [
+    for (final a in answers)
+      if (squash(a).isNotEmpty) squash(a)
+  ];
+  bool safe(String? s) =>
+      s != null &&
+      s.trim().isNotEmpty &&
+      !hidden.any((a) => squash(s).contains(a));
+  final heading = itemHeading(item).trim();
+  final what = goal?.trim();
+  final headingOk = safe(heading), goalOk = safe(what);
+  if (headingOk && goalOk) return '$heading: ${_lowerFirst(what!)}';
+  if (headingOk) return heading;
+  if (goalOk) return what;
+  return null;
+}
+
+/// [s] with its first letter lower case, unless its first word is "I" or an acronym.
+String _lowerFirst(String s) {
+  final first = s.split(' ').first;
+  if (first == 'I' || (first.length > 1 && first == first.toUpperCase())) {
+    return s;
+  }
+  return s[0].toLowerCase() + s.substring(1);
+}
+
 /// A fill-in item or a particle cloze, typed on the Japanese keyboard and judged by
-/// `checkTypedAnswer`. The [hint] names the rule, never the answer, and sits behind a
+/// `checkTypedAnswer`. A grammar point's card shows its [cue] ([fillCueOf]) under the label,
+/// free: it names the target, never the answer, so a right answer with it on screen is still
+/// a clear. The [hint] names the rule, never the answer, and sits behind a
 /// "Show grammar hint" tap: a right answer after it is hinted. The [english] sentence sits
 /// behind "Show English" and is free: a right answer after it is still a clear (operator
 /// ruling, 2026-11-05). "Show answer" is wrong and is recorded
@@ -597,6 +649,7 @@ class TypedFillProbe extends StatefulWidget {
     required this.checkItem,
     this.hint,
     this.english,
+    this.cue,
   });
 
   final ItemDef item;
@@ -607,6 +660,10 @@ class TypedFillProbe extends StatefulWidget {
 
   /// The whole sentence in English. Seeing it changes no grade.
   final String? english;
+
+  /// What the card practices ([fillCueOf]), shown from the start. Seeing it changes no
+  /// grade. Null shows no cue line.
+  final String? cue;
 
   /// The practice item `checkTypedAnswer` judges against, with its accepted forms and ruby
   /// twins. Required, because a [ProbeDef] carries no accepted forms and a catalog fill item
@@ -694,6 +751,14 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
     final open = _grade == null && !_selfCheck;
     return _ProbeFrame(item: widget.item, state: widget.state, children: [
       _label(t, 'Fill in the missing part'),
+      if (widget.cue != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(widget.cue!,
+              key: kFillCueKey,
+              style:
+                  qrText(t, size: 14, weight: FontWeight.w600, color: t.ink)),
+        ),
       _prompt(t, widget.probe.text),
       TextField(
         controller: _typed,

@@ -14,6 +14,7 @@ committed .drawio, after proving the .drawio equals a fresh run of the generator
 from __future__ import annotations
 
 import html
+import json
 import re
 import shutil
 import subprocess
@@ -310,6 +311,15 @@ def test_opm_counting_speech_is_scored_by_azure():
     assert {r.value for r in xs.PronunciationResult} == {"correct", "close", "wrong",
                                                          "unverified"}
     assert "spoken_close" in xs.StudyAttempt.model_fields
+
+
+def test_opm_study_attempt_schema_cites_no_retired_two_hinted_reset():
+    # The mastery rule has no two-hinted reset (docs/opm-lesson-extraction.md). The field
+    # descriptions go into the model JSON schema, so the schema must not teach the old rule.
+    description = xs.StudyAttempt.model_fields["spoken_close"].description
+    assert description.startswith("A hinted spoken close")
+    assert "PIN-10" in description
+    assert "two-hinted" not in json.dumps(xs.StudyAttempt.model_json_schema())
 
 
 def test_opm_sd5_and_sd6_draw_nothing_planned(drawio_text):
@@ -662,3 +672,17 @@ def test_opm_schema_mirror_names_the_daily_lesson_parts_and_caps():
     minutes = {int(n) for n in re.findall(r"(\d+)[- ]minute", doc)}
     assert minutes <= {_dart_minutes("kTargetSeconds"), _dart_minutes("kCeilingSeconds")}, \
         f"DayPlan names a minute figure plan_builder.dart does not hold: {sorted(minutes)}"
+
+
+def test_opm_grading_names_the_word_tap_as_a_hinted_source(drawio_text):
+    # A tap on a word in a card's sentence marks the card hinted, like a grammar hint or a
+    # lesson review (docs/japanese-lessons.md,
+    # lib/components/pages/quiet_room_mastery/attempt.dart). The OPL and the Grading box
+    # must name the grammar hint, the word tap and the lesson review.
+    opl = " ".join(OPL.read_text(encoding="utf-8").split())
+    assert ("A grammar hint, a word tap or a lesson review before the answer makes a right "
+            "answer **hinted**") in opl, "the Grading OPL omits the word tap"
+    assert "grammar hint, word tap or lesson review: hinted" in GEN.read_text(encoding="utf-8"), \
+        "the generator's Grading box omits the word tap"
+    assert "grammar hint, word tap or lesson review: hinted" in drawio_text, \
+        "the drawn Grading box omits the word tap"

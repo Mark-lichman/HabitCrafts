@@ -5,8 +5,9 @@
 //   * the counts over its items, "0 mastered · 3 learning · 2 new" ([lessonCountsLabel]): a
 //     count of each item's own state (PIN-1), never a percentage and never the lesson number;
 //   * its grammar points, each with its state pill (ticks per format while Learning, then
-//     checks while it waits, probe_widgets.dart `probeStateLabel`) and its next review, each
-//     heading with its verb-form terms in plain English (`itemHeading`);
+//     checks while it waits, probe_widgets.dart `probeStateLabel`) and no date (only an item
+//     not yet queued says so, `nextReviewLine`), each heading with its verb-form terms in
+//     plain English (`itemHeading`);
 //   * its words, each with its state, where the lesson has a word sheet, and a plain "no word
 //     sheet" line where it has none;
 //   * a Studied toggle over the grammar lesson and one over the word list (plan 2026-11-30,

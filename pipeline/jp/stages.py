@@ -33,7 +33,8 @@ STAGES: dict[str, tuple[str, ...]] = {
     # the hiragana (plan 2026-11-30, Task 9). It calls no LM, so it is Kanji Validating's
     # deterministic half, not Kanji Drafting. speech_spellings.json adds the spelling of a
     # word the vocabulary gives none, and publish_word_speech() writes each vocabulary
-    # card's forms into jp_lessons.json the same way.
+    # card's forms into jp_lessons.json the same way. Before the speech forms,
+    # publish_class_words() merges the class words of class_notes.json into jp_lessons.json.
     "publish.py": ("Validating", "KanjiValidating", "PublishingApp"),
     # Publishing's last step: the course folder goes to the learner's account (Storage
     # files, then the Firestore manifest), never into the repo (plan 2026-11-30, Task 19).
@@ -57,5 +58,7 @@ HELPERS: dict[str, str] = {
     "stages.py": "this registry",
     "refresh_fixtures.py": "copies extractor output into the CI fixtures; runs no stage",
     "vocab_clean.py": "cleans the course folder's vocabulary file after a re-extraction; the "
-                      "word-list extractor is not part of this pipeline, so it runs no stage",
+                      "word-list extractor is not part of this pipeline, so that pass runs no "
+                      "stage. It also holds add_class_words, which publish.py calls on every "
+                      "publish.",
 }
