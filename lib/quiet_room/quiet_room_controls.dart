@@ -226,7 +226,12 @@ class _QrDayPickerState extends State<QrDayPicker> {
       cells.add(const SizedBox.shrink());
     }
     final weekdays = DateFormat.E();
+    // A narrow inset widens the day cells on a phone. The scroll view keeps a six-week month
+    // and Cancel in reach on a short viewport, such as a landscape phone.
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(
+          horizontal: QuietRoomMetrics.space16,
+          vertical: QuietRoomMetrics.space24),
       backgroundColor: t.surfaceRaised,
       surfaceTintColor: t.surfaceRaised,
       shape: RoundedRectangleBorder(
@@ -235,7 +240,7 @@ class _QrDayPickerState extends State<QrDayPicker> {
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(QuietRoomMetrics.space16),
           child: Column(
             mainAxisSize: MainAxisSize.min,

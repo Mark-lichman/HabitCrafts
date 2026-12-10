@@ -29,8 +29,8 @@ final darkTheme = ThemeData(
 );
 
 Future<void> pumpBody(WidgetTester tester, Widget body,
-    {ThemeData? theme}) async {
-  tester.view.physicalSize = const Size(800, 1600);
+    {ThemeData? theme, Size size = const Size(800, 1600)}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
@@ -193,7 +193,7 @@ void main() {
     final last = dayOf(2027, 1, 20);
 
     Future<List<int?>> openPicker(WidgetTester tester,
-        {int? initial, int? first, ThemeData? theme}) async {
+        {int? initial, int? first, ThemeData? theme, Size? size}) async {
       final picked = <int?>[];
       await pumpBody(
         tester,
@@ -211,6 +211,7 @@ void main() {
           ),
         ),
         theme: theme,
+        size: size ?? const Size(800, 1600),
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -305,6 +306,28 @@ void main() {
         (tester) async {
       await openPicker(tester, initial: dayOf(2027, 6, 1));
       expect(find.text('January 2027'), findsOneWidget);
+    });
+
+    testWidgets('a six-week month fits a short 360 px phone, and Cancel works',
+        (tester) async {
+      // January 2027 starts on a Friday, so it fills six rows of days.
+      final picked = await openPicker(tester,
+          initial: dayOf(2027, 1, 15), size: const Size(360, 420));
+      expect(tester.takeException(), isNull);
+      expect(find.text('January 2027'), findsOneWidget);
+      expect(
+          find.byKey(ValueKey('qr-day-${dayOf(2027, 1, 31)}')), findsOneWidget);
+      // The dialog leaves a 16 px inset each side, not the stock 40 px.
+      final panel = find.descendant(
+          of: find.byType(Dialog), matching: find.byType(ConstrainedBox));
+      expect(tester.getSize(panel.first).width, 360 - 2 * 16);
+      final cancel = find.byKey(const ValueKey('qr-day-cancel'));
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(picked, [null]);
+      expect(find.byType(QrDayPicker), findsNothing);
     });
   });
 }
