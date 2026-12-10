@@ -24,6 +24,8 @@ keeps them in step with the starter tree:
 - **Big Goal**, **Course** and **Study Record** are drawn only as instrument links, on every page:
   the starter tree reads them and uses none of them up. **Course Files** and **Course Cache** are
   drawn only as instrument links too: course reloading copies a file and leaves it in place,
+- every link but an aggregation link, consume and result links included, has a process at one
+  end: no procedural link joins two objects,
 - every process box is named in bold in an OPL sentence below.
 
 No process here runs on a server or calls an AI model. A grey ellipse is our own code (the app, or the
@@ -77,7 +79,8 @@ OPL sentences:
 9. **Learner** handles **Starter Tree Reviewing**, which changes **Starter Tree**: a skill is
    removed or edited. Nothing saves yet.
 10. **Starter Tree Saving** consumes **Starter Tree** on the Save tap and yields **Small Goals**,
-    all at once, each gate naming small goal ids. A gated skill shows as locked. A waiting kanji
+    all at once, each gate naming small goal ids, in **Firestore** (`users/{uid}/jp_goals`), in
+    one batch. A gated skill shows as locked. A waiting kanji
     skill also carries the gate id 'kanji items', which names no skill, so it stays locked.
 
 ## SD2 — Live Syncing
@@ -93,8 +96,9 @@ OPL sentences:
    whole document.
 4. **Goal Listening** listens to **Goal Documents** and yields **Goal Snapshot**, so the goal
    screens redraw with a goal saved on the other device.
-5. An **Answer** yields **Local Study Store**. **Answer Pushing** listens to its local writes
-   and, after a short wait, yields **Study Events** in one sync.
+5. **Answer Recording** consumes an **Answer** given on this device and yields
+   **Local Study Store** (`JpStore.recordAnswer`). **Answer Pushing** listens to its local
+   writes and, after a short wait, yields **Study Events** in one sync.
 6. **Answer Pulling** listens to **Study Events** newer than the sync cursor, leaves out this
    device's own pushes, and yields **Local Study Store**.
 7. **Answer Pushing** and **Answer Pulling**, the study record listeners, stop before a sign-out,
