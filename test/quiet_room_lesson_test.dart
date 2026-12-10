@@ -1,7 +1,8 @@
 // Widget tests for the vocabulary screen: the head word's `context` line (D18), the Knew it
 // and Not yet pills after a reveal and the attempts they write (PIN-13, PIN-14), a failed
-// write that says so (S4), a screen reader tap on the card and the pills, the remembered lesson, and the open at one word from a card with the
-// "Back to practice" bar (plan 2026-11-06, Task 1).
+// write that says so (S4), a screen reader tap on the card and the pills,
+// the remembered lesson, and the open at one word from a card with the "Back to practice"
+// bar (plan 2026-11-06, Task 1).
 
 import 'dart:convert';
 import 'dart:io';
