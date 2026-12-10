@@ -18,7 +18,7 @@ const S = {
   obj:    'rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=12;verticalAlign=middle;spacing=4;',
   objTop: 'rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=12;verticalAlign=top;spacingTop=6;',
   store:  'shape=cylinder3;boundedY=0.25;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;strokeWidth=2;fontSize=12;',
-  // A process fill names who runs it: grey is the app's own code, orange is the learner.
+  // A process fill names who runs it: grey is our own code (the app, or the course upload script), orange is the learner.
   det:    'ellipse;whiteSpace=wrap;html=1;fillColor=#f0f0f0;strokeColor=#808080;strokeWidth=2;fontSize=12;',
   detZ:   'ellipse;whiteSpace=wrap;html=1;fillColor=#f0f0f0;strokeColor=#1f5fa9;strokeWidth=3;fontSize=12;',
   human:  'ellipse;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=2;fontSize=12;',
@@ -71,7 +71,7 @@ const page = (name, id, w, h) => {
 
 const LEGEND = (extra) => esc('<b>Legend</b><br>'
   + 'green rectangle = object &#183; yellow = agent or control object &#183; purple cylinder = Firestore or Storage<br>'
-  + '<b style="color:#666">grey ellipse = the app&#39;s own code</b> (no server work, no AI call) &#183; '
+  + '<b style="color:#666">grey ellipse = our own code (the app, or the course upload script)</b> (no server work, no AI call) &#183; '
   + '<b style="color:#b07000">orange ellipse = the learner</b> &#183; thick blue outline = in-zoomed on its own page<br>'
   + '&#8594; solid = consumption / result &#183; &#8596; = effect &#183; &#8212;&#9675; = instrument &#183; &#8212;&#9679; = agent &#183; &#9650; = aggregation (part of)<br>'
   + '<b style="color:#e07b00">&#8212; &#8212;&#8594; orange dashed = a live listener</b> (a snapshot listener: no restart, no resume)'

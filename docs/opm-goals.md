@@ -22,8 +22,8 @@ keeps the three in step:
   label, each yielding **Proposed Skills**,
 - every process box is named in bold in an OPL sentence below.
 
-No process here runs on a server or calls an AI model. A grey ellipse is the app's own code, an
-orange ellipse is the learner.
+No process here runs on a server or calls an AI model. A grey ellipse is our own code (the app, or the
+course upload script), an orange ellipse is the learner.
 
 ## SD — Goal Pursuing
 
