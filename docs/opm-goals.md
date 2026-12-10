@@ -77,7 +77,8 @@ OPL sentences:
 9. **Learner** handles **Starter Tree Reviewing**, which changes **Starter Tree**: a skill is
    removed or edited. Nothing saves yet.
 10. **Starter Tree Saving** consumes **Starter Tree** on the Save tap and yields **Small Goals**,
-    all at once, each gate naming small goal ids. A gated skill shows as locked.
+    all at once, each gate naming small goal ids. A gated skill shows as locked. A waiting kanji
+    skill also carries the gate id 'kanji items', which names no skill, so it stays locked.
 
 ## SD2 — Live Syncing
 
