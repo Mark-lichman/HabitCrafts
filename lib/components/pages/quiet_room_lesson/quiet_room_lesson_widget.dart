@@ -52,6 +52,10 @@ import '/components/pages/quiet_room_practice/speech_service.dart';
 import '/quiet_room/lesson_catalog.dart';
 import '/quiet_room/report_caught.dart';
 
+/// The right padding a word card keeps clear for the Hear it speaker on top of it: the
+/// compact IconButton is 40 wide and sits 6 in from the card edge (#378).
+const double _speakerReserve = 48;
+
 class QuietRoomLessonWidget extends StatefulWidget {
   const QuietRoomLessonWidget({
     super.key,
@@ -567,7 +571,9 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
           child: Container(
             constraints:
                 const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
-            padding: const EdgeInsets.fromLTRB(15, 13, 4, 13),
+            // The right padding reserves the speaker's corner: the speaker overlays the
+            // card there, so the card's text never runs under it (#378).
+            padding: const EdgeInsets.fromLTRB(15, 13, _speakerReserve, 13),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -703,8 +709,9 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
       ),
     );
 
-    // The pills and the speaker sit outside the card's tap target, so a grade never turns
-    // the card back.
+    // The pills sit outside the card's tap target, so a grade never turns the card back.
+    // The card takes the full width under the speaker, so a tap anywhere on the card but
+    // the speaker itself turns it (#378). The speaker sits on top and takes its own taps.
     final id = i.itemId;
     final graded = _graded[id];
     final target = id == widget.initialWord;
@@ -719,9 +726,11 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Expanded(child: card), speaker],
+          Stack(
+            children: [
+              SizedBox(width: double.infinity, child: card),
+              Positioned(top: 0, right: 0, child: speaker),
+            ],
           ),
           if (shown || graded != null)
             Padding(
