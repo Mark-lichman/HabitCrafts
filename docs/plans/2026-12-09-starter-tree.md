@@ -84,7 +84,7 @@ Mark has four big goals, but only the coffee goal has a skill tree, and he built
 
 ## Build order (for /war)
 
-Phase 1 (Tasks 1 to 4: live sync and pipeline fixes) → Phase 2 (Tasks 5 and 6: Quiet Room controls and big goal setup) → Phase 3 (Tasks 7 to 9: starter tree module, screen and OPM diagram) → Phase 4 (Tasks 10 to 13: fixes from the Checkpoint 3 and 4 rulings, added 2026-12-10) → Phase 5 (Tasks 14 to 17: fixes from the Checkpoint 5 rulings, added 2026-12-10).
+Phase 1 (Tasks 1 to 4: live sync and pipeline fixes) → Phase 2 (Tasks 5 and 6: Quiet Room controls and big goal setup) → Phase 3 (Tasks 7 to 9: starter tree module, screen and OPM diagram) → Phase 4 (Tasks 10 to 13: fixes from the Checkpoint 3 and 4 rulings, added 2026-12-10) → Phase 5 (Tasks 14 to 17: fixes from the Checkpoint 5 rulings, added 2026-12-10) → Phase 6 (Task 18: the Checkpoint 6 gate fix, added 2026-12-10).
 
 ## Phase 1 — Live sync and pipeline fixes
 
@@ -260,6 +260,19 @@ Added 2026-12-10 from Mark's Checkpoint 5 rulings on the Phase 4 audit asks, plu
 - requiresTest: true
 - requiresPackaging: false
 - deps: [14]
+- target repo: superproject
+
+## Phase 6 — Checkpoint 6 fix
+
+Added 2026-12-10 from Mark's Checkpoint 6 ruling on the Phase 5 audit ask.
+
+### Task 18: A kept skill also waits for the left-out skill's own gate
+- Files: `lib/quiet_room/goals/starter_tree.dart`, `test/starter_tree_test.dart`, `docs/opm-goals.gen.js`, `docs/opm-goals.drawio`, `docs/opm-goals.md`, `test/opm_goals_sync_test.dart`
+- Plan slice: ruling (Checkpoint 6). Skills A, B and C come in that order. B is left out because an open skill O covers its tools. C was gated on B. Today `_uncovered` stores only the covering open skill ids in `gapGate[B]`, so C gates on O alone and unlocks before A is done. Store the covering open skill ids plus B's own resolved gate (its gate after earlier gap gates are applied), with no repeats, so C gates on O and A. The left-out skill with no gate of its own still gives only the covering ids. Tests in `test/starter_tree_test.dart`: C gates on both O and A, a chain of two left-out skills carries the first one's gate through, and the existing case where the left-out skill has no kept gate still gates on the open skill only. Update SD1 sentence 8 in `docs/opm-goals.md` and the Day Placing text in `docs/opm-goals.gen.js` to say the later skill gates on the existing Small Goal and on the left-out skill's own gate. Regenerate `docs/opm-goals.drawio`, and update the pinned wording in the sync test.
+- Done when: `/c/src/flutter/bin/flutter test test/starter_tree_test.dart test/starter_tree_screen_test.dart test/opm_goals_sync_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
 - target repo: superproject
 
 ## Deferred validations (backstops)
