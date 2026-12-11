@@ -15,7 +15,10 @@
 //   keeps it, so a future link out of it must be an instrument link,
 // - every link but an aggregation link, consume and result links included, has a process box
 //   at one end: no procedural link joins two objects (ruling #369),
-// - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
+// - the OPL sentences in docs/opm-goals.md: every process box title is named in bold,
+// - the Day Placing OPL sentence and the DPL box: both state the covered-skill rule of the
+//   starter tree (which small goals count, the gate and start day of a later skill, the kanji
+//   waiting skill left out), and neither keeps a stale phrase of the old rule.
 
 import 'dart:io';
 
@@ -44,6 +47,15 @@ const String consumeOrResultEnd = 'endArrow=block;endFill=1;';
 const String aggregationEnd = 'endArrow=none;startArrow=block;';
 
 String _lf(String s) => s.replaceAll('\r\n', '\n');
+
+/// [s] with markup gone, for a wording check: no Markdown bold, no HTML tags, `&#39;` read as
+/// an apostrophe, runs of space as one space, and lower case.
+String _plain(String s) => s
+    .replaceAll('**', '')
+    .replaceAll(RegExp(r'<[^>]*>'), ' ')
+    .replaceAll('&#39;', "'")
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .toLowerCase();
 
 Map<String, String> _style(String style) => {
       for (final p in style.split(';'))
@@ -261,26 +273,48 @@ void main() {
   });
 
   test('the covered-tools rule is in the Day Placing OPL and its box', () {
-    // starterTree leaves out a skill whose tools the goal's small goals already cover, and a
-    // skill gated on it gates on its gate. The OPL and the DPL box both state that clause.
-    const clause = 'gates on its gate';
+    // starterTree (openSkills, Tasks 10 and 14) leaves out a skill whose tools all sit in the
+    // goal's small goals that are active and not done, locked or not. A later skill gated on it
+    // gates on each existing small goal that holds any of its tools and starts after its end
+    // day (#376). A Read a book tree leaves out its kanji waiting skill when an existing small
+    // goal waits on kanji items (#377). The OPL and the DPL box both state each clause (#375).
+    const clauses = [
+      'active and not done, locked or not',
+      'gates on the existing small goal',
+      'starts after its end day',
+      'waits on kanji items',
+    ];
     final sentences = oplSentences(_lf(File(opl).readAsStringSync()));
-    final dayPlacing = sentences.where((s) => s.contains('**Day Placing**'));
-    expect(dayPlacing, isNotEmpty, reason: 'no Day Placing sentence in $opl');
-    expect(dayPlacing.any((s) => s.contains(clause)), isTrue,
-        reason: 'the Day Placing sentence in $opl lost "$clause"');
+    final dayPlacing = [
+      for (final s in sentences)
+        if (s.contains('**Day Placing**')) _plain(s)
+    ];
+    expect(dayPlacing, hasLength(1),
+        reason: 'one Day Placing sentence in $opl');
     final dpl = [
       for (final c in doc.findAllElements('mxCell'))
-        if (c.getAttribute('id') == 'DPL') c.getAttribute('value') ?? ''
+        if (c.getAttribute('id') == 'DPL') _plain(c.getAttribute('value') ?? '')
     ];
     expect(dpl, hasLength(1), reason: 'one DPL cell in $drawio');
-    expect(dpl.single, contains(clause),
-        reason: 'the DPL cell in $gen lost "$clause"');
+    for (final clause in clauses) {
+      expect(dayPlacing.single, contains(clause),
+          reason: 'the Day Placing sentence in $opl lost "$clause"');
+      expect(dpl.single, contains(clause),
+          reason: 'the DPL cell in $gen lost "$clause"');
+    }
+    // A covered skill no longer gates on its own gate, and "open" alone would leave locked
+    // skills out (GoalSnapshot.openSmallGoals), which the starter tree counts.
+    for (final stale in ['gates on its gate', 'open small goal']) {
+      expect(dayPlacing.single, isNot(contains(stale)),
+          reason: 'the Day Placing sentence in $opl still says "$stale"');
+      expect(dpl.single, isNot(contains(stale)),
+          reason: 'the DPL cell in $gen still says "$stale"');
+    }
   });
 
   test('Starter Tree Building names the Small Goals it reads in the SD', () {
-    // starterTree reads the goal's existing small goals through coveredTools, so the parent
-    // process lists them as an input, as SD1 sentence 8 does.
+    // starterTree reads the goal's existing small goals through openSkills, active and not
+    // done, locked or not, so the parent process lists them as an input, as SD1 sentence 8 does.
     final sentences = oplSentences(_lf(File(opl).readAsStringSync()));
     final building = sentences
         .where((s) => s.contains('**Starter Tree Building** requires'));
@@ -288,5 +322,11 @@ void main() {
         reason: 'one "Starter Tree Building requires" sentence in $opl');
     expect(building.single, contains('**Small Goals**'),
         reason: 'the Starter Tree Building sentence in $opl lost Small Goals');
+    expect(
+        _plain(building.single),
+        contains('small goals of the same big goal that are active and not '
+            'done, locked or not'),
+        reason: 'the Starter Tree Building sentence in $opl must say which '
+            'small goals it reads (#375)');
   });
 }

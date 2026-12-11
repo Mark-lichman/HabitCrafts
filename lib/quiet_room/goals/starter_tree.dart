@@ -8,8 +8,8 @@
 // setup keeps them, and calls no widget code.
 //
 // Each proposed skill ([StarterSkill]) is a [SmallGoalDraft] plus a stable key, a start day,
-// a gate of the keys of earlier proposed skills, and its roots. The four templates
-// ([StarterTemplate]):
+// a gate of the keys of earlier proposed skills and the small goal ids of open skills, and its
+// roots. The four templates ([StarterTemplate]):
 //   * Talk with a person: up to [kTopicSkills] topic skills from word sheets, and a repair skill
 //     with the course's repair words ([kRepairKana]), all with no gate. Then a story skill gated
 //     on all of them, and an advice skill gated on the story skill, each from a grammar sheet
@@ -22,10 +22,13 @@
 //     gated on the one before, plus a listening skill of hear-card words as a second root.
 //   * Everyday talk: the word sheets of lessons [kEverydayLessons], each with a spoken can-do,
 //     each gated on the one before.
-// A sheet whose items have all left Learning is left out, and the chain closes over the gap.
-// A skill whose tools all sit in the goal's open skills ([starterTree]'s coveredTools, Task 10)
-// is left out too, so a second tree on a goal with skills proposes no repeat. The chain closes
-// over that gap the same way: a later skill gated on it gates on its gate instead.
+// A sheet whose items have all left Learning is left out, and the chain closes over the gap: a
+// later skill gated on it gates on its gate instead.
+// A skill whose tools all sit in the goal's open skills ([starterTree]'s openSkills, Tasks 10
+// and 14) is left out too, so a second tree on a goal with skills proposes no repeat. A later
+// skill gated on it gates on the open skills that hold its tools, by their small goal ids, and
+// starts no earlier than the day after the last of them ends (#376). A Read a book tree leaves
+// out its kanji waiting skill when an open skill already waits on [kKanjiItemsGate] (#377).
 //
 // The skills run one after another from today, in the order of the list. A skill's span is
 // the days its new items need at the pace ([spanFor]: lessons a week times the items the daily
@@ -86,6 +89,11 @@ const int kListeningTools = 10;
 /// Shown on the kanji skill of a Read a book tree (O2).
 const String kKanjiWaitLine = 'Opens when kanji items arrive';
 
+/// The gate id a waiting skill saves with ([StarterSkill.waitsFor]). It names no skill, so the
+/// skill stays locked. An open skill that carries it already waits on kanji items, so a Read a
+/// book tree adds no second kanji skill.
+const String kKanjiItemsGate = 'kanji items';
+
 /// The key phrase of each kind of skill when no tool title is kana.
 const String kRepairKeyPhrase = 'もういちど おねがいします';
 const String kStoryKeyPhrase = 'このまえ、こんな ことが ありました';
@@ -117,7 +125,8 @@ class StarterSkill {
   /// The local day it starts.
   final int startDay;
 
-  /// The keys of the earlier proposed skills that must be done before this one opens.
+  /// The keys of the earlier proposed skills that must be done before this one opens, and the
+  /// small goal ids of the goal's open skills it waits on.
   final List<String> gate;
 
   /// The core skills it builds.
@@ -150,9 +159,12 @@ int spanFor({
 /// The starter tree for [big] from [template], over [catalog], seen on [today], at
 /// [lessonsPerWeek] daily lessons a week (read as 1 to 7) of [dailyNew] new items each. The
 /// default is what the daily lesson teaches ([kTeachPerDay]), not the daily new limit.
-/// [leftLearning] says whether an item has left Learning. [coveredTools] are the tools of the
-/// goal's open skills: a proposed skill with tools, all of them covered, is left out. The skills
-/// come in tree order: a gate names only earlier skills. Pure.
+/// [leftLearning] says whether an item has left Learning. [openSkills] are the goal's open
+/// skills, active and not done, locked or not (the caller picks them). A proposed skill with
+/// tools, all of them in open skills, is left out, and a later skill gated on it gates on the
+/// open skills that hold its tools, from the day after they end. An open skill that waits on
+/// [kKanjiItemsGate] leaves out the kanji skill of a Read a book tree. The skills come in tree
+/// order: a gate names only earlier skills and open skills. Pure.
 List<StarterSkill> starterTree({
   required BigGoal big,
   required StarterTemplate template,
@@ -161,18 +173,19 @@ List<StarterSkill> starterTree({
   required int lessonsPerWeek,
   required bool Function(String itemId) leftLearning,
   int dailyNew = kTeachPerDay,
-  Set<String> coveredTools = const {},
+  List<SmallGoal> openSkills = const [],
 }) {
   bool open(SheetTools s) => s.items.any((i) => !leftLearning(i.id));
   final sheets = sheetsOf(catalog).where(open).toList();
+  final kanjiWaits = openSkills.any((s) => s.gate.contains(kKanjiItemsGate));
   final specs = switch (template) {
     StarterTemplate.talkWithAPerson => _talk(sheets, catalog, leftLearning),
-    StarterTemplate.readABook => _book(sheets),
+    StarterTemplate.readABook => _book(sheets, kanji: !kanjiWaits),
     StarterTemplate.passAnExam => _exam(sheets, catalog, leftLearning),
     StarterTemplate.everydayTalk => _everyday(sheets),
   };
   return _place(
-    _uncovered(specs, coveredTools),
+    _uncovered(specs, openSkills),
     today: today,
     dueDay: big.dueDay,
     lessonsPerWeek:
@@ -180,6 +193,7 @@ List<StarterSkill> starterTree({
     dailyNew: dailyNew,
     leftLearning: leftLearning,
     catalog: catalog,
+    openEnds: {for (final s in openSkills) s.id: s.endDay},
   );
 }
 
@@ -331,7 +345,8 @@ _Spec _sheetSpec(SheetTools s, String canDo) => _Spec(
     );
 
 /// Read a book: kana reading, a waiting kanji skill beside it, then the sheets in lesson order.
-List<_Spec> _book(List<SheetTools> sheets) {
+/// [kanji] false leaves the kanji skill out, as when an open skill already waits on kanji items.
+List<_Spec> _book(List<SheetTools> sheets, {bool kanji = true}) {
   final ordered = _byLesson(sheets);
   final kanaSheet = ordered.where((s) => s.kind == SheetKind.words).firstOrNull;
   final rest = [
@@ -355,7 +370,8 @@ List<_Spec> _book(List<SheetTools> sheets) {
               ? 'I can read the words of lesson ${s.lesson} on a page of the book.'
               : 'I can read ${_patterns(s)} on a page of the book.'),
   ]);
-  const kanji = _Spec(
+  if (!kanji) return chain;
+  const wait = _Spec(
     key: 'kanji',
     canDo: 'I can read the first kanji of the book.',
     toolIds: [],
@@ -363,10 +379,10 @@ List<_Spec> _book(List<SheetTools> sheets) {
     extraRoots: {CoreSkill.kanji},
     waitsFor: kKanjiWaitLine,
   );
-  if (kanaSheet == null) return [kanji, ...chain];
+  if (kanaSheet == null) return [wait, ...chain];
   return [
     chain.first,
-    kanji.withGate([chain.first.key]),
+    wait.withGate([chain.first.key]),
     ...chain.skip(1),
   ];
 }
@@ -415,10 +431,11 @@ List<_Spec> _everyday(List<SheetTools> sheets) => _chain([
             'I can say the words of lesson ${s.lesson} out loud in an everyday talk.'),
     ]);
 
-/// [specs] less each spec with tools that all sit in [covered]. A later spec gated on a left-out
-/// one gates on the left-out one's gate instead, so the chain closes over the gap. A spec with
-/// no tools (a waiting skill) covers nothing, so it stays.
-List<_Spec> _uncovered(List<_Spec> specs, Set<String> covered) {
+/// [specs] less each spec with tools that all sit in the [open] skills. A later spec gated on a
+/// left-out one gates on the open skills that hold any of its tools instead, by their small goal
+/// ids (#376). A spec with no tools (a waiting skill) covers nothing, so it stays.
+List<_Spec> _uncovered(List<_Spec> specs, List<SmallGoal> open) {
+  final covered = {for (final o in open) ...o.itemIds};
   if (covered.isEmpty) return specs;
   final gapGate = <String, List<String>>{};
   final out = <_Spec>[];
@@ -428,7 +445,11 @@ List<_Spec> _uncovered(List<_Spec> specs, Set<String> covered) {
     ];
     final unique = gate.toSet().toList();
     if (s.toolIds.isNotEmpty && s.toolIds.every(covered.contains)) {
-      gapGate[s.key] = unique;
+      final tools = s.toolIds.toSet();
+      gapGate[s.key] = {
+        for (final o in open)
+          if (o.itemIds.any(tools.contains)) o.id
+      }.toList();
       continue;
     }
     out.add(s.withGate(unique));
@@ -445,7 +466,9 @@ Set<CoreSkill> _toolRoots(List<String> toolIds, ItemCatalog catalog) => {
       CoreSkill.conversation,
     };
 
-/// [specs] laid out one after another from [today], each ending on or before [dueDay].
+/// [specs] laid out one after another from [today], each ending on or before [dueDay]. A spec
+/// gated on a proposed skill starts no earlier than its end day, and one gated on an open skill
+/// ([openEnds], id to end day) no earlier than the day after its end day.
 List<StarterSkill> _place(
   List<_Spec> specs, {
   required int today,
@@ -454,14 +477,19 @@ List<StarterSkill> _place(
   required int dailyNew,
   required bool Function(String) leftLearning,
   required ItemCatalog catalog,
+  Map<String, int> openEnds = const {},
 }) {
   final out = <StarterSkill>[];
   final endOf = <String, int>{};
+  int? readyOn(String k) =>
+      endOf[k] ?? switch (openEnds[k]) { final e? => e + 1, null => null };
   var cursor = today;
   for (final s in specs) {
-    if (!s.gate.every(endOf.containsKey)) continue;
-    final gateEnd =
-        s.gate.fold(today, (int d, k) => d > endOf[k]! ? d : endOf[k]!);
+    if (s.gate.any((k) => readyOn(k) == null)) continue;
+    final gateEnd = s.gate.fold(today, (int d, k) {
+      final r = readyOn(k)!;
+      return d > r ? d : r;
+    });
     final start = s.beside ? gateEnd : (cursor > gateEnd ? cursor : gateEnd);
     final fresh = s.toolIds.toSet().where((id) => !leftLearning(id)).length;
     var end = start +

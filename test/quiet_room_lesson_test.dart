@@ -387,6 +387,93 @@ void main() {
     expect(firstHit, isA<Material>());
   });
 
+  /// The bordered box of the word card that holds the first Hear it button.
+  Rect wordBox(WidgetTester tester) {
+    final button =
+        find.widgetWithIcon(IconButton, Icons.volume_up_outlined).first;
+    final box = find
+        .ancestor(
+            of: button,
+            matching: find.byWidgetPredicate((w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).border != null))
+        .first;
+    return tester.getRect(box);
+  }
+
+  testWidgets(
+      'a tap at the card right edge below the speaker turns the card (#378)',
+      (tester) async {
+    final word = wordsOf(30).first;
+    await pumpLesson(tester, screen(lesson: 30));
+    expect(find.text(word['gloss'] as String), findsNothing);
+
+    // The strip under the speaker, at the card's right edge. Before #378 the speaker sat
+    // in its own Row cell, so this strip took no tap.
+    final speaker = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.volume_up_outlined).first);
+    final box = wordBox(tester);
+    final point = Offset(box.right - 4, speaker.bottom + 4);
+    expect(point.dy, lessThan(box.bottom - 1),
+        reason: 'the card must reach below the speaker for this test to mean '
+            'anything');
+    await tester.tapAt(point);
+    await tester.pumpAndSettle();
+    expect(find.text(word['gloss'] as String), findsOneWidget);
+  });
+
+  testWidgets('the card text keeps clear of the speaker that overlays it',
+      (tester) async {
+    final hit = firstWithContext();
+    await pumpLesson(tester, screen(lesson: hit.lesson));
+    final speaker = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.volume_up_outlined).first);
+    // The text column ends at the card's right padding, left of the speaker.
+    final kana = tester.getRect(find.text(hit.word['kana'] as String).first);
+    final column = find
+        .ancestor(
+            of: find.text(hit.word['kana'] as String).first,
+            matching: find.byType(Expanded))
+        .first;
+    expect(tester.getRect(column).right, lessThanOrEqualTo(speaker.left));
+    expect(kana.right, lessThanOrEqualTo(speaker.left));
+  });
+
+  testWidgets(
+      'a tap on the speaker does not turn the card, and it keeps its tap action',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    debugIsWebOverride = false;
+    debugCrashRecorderOverride =
+        (error, stack, {required String reason, required bool fatal}) async {};
+    addTearDown(() {
+      debugIsWebOverride = null;
+      debugCrashRecorderOverride = null;
+    });
+    final word = wordsOf(30).first;
+    await pumpLesson(tester, screen(lesson: 30));
+
+    final speaker = find.semantics.byPredicate(
+        (n) => n.tooltip == 'Hear it' || n.label == 'Hear it',
+        describeMatch: (_) => 'a semantics node named "Hear it"');
+    expect(speaker.evaluate().first,
+        containsSemantics(isButton: true, hasTapAction: true));
+
+    // The pointer lands on the speaker, never on the card under it.
+    final button =
+        find.widgetWithIcon(IconButton, Icons.volume_up_outlined).first;
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(word['gloss'] as String), findsNothing);
+    expect(find.text('Tap to show'), findsWidgets);
+    // Let a speech failure's message run out, so no timer outlives the test.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    handle.dispose();
+  });
+
   testWidgets('the last-opened lesson is remembered', (tester) async {
     await pumpLesson(tester, screen(lesson: 30));
     await tester.tap(find.text('12'));

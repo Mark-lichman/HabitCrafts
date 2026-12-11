@@ -157,8 +157,8 @@ tmpl('T3', 'passAnExam', 970, 420, 280, 110, 'Pass an exam', 'the sheets of less
 tmpl('T4', 'everydayTalk', 1270, 420, 280, 110, 'Everyday talk', 'the word sheets of lessons 1 to 25,|each with a spoken can-do,|each gated on the one before');
 
 node('PROP', S.obj, 560, 590, 640, 80, 'Proposed Skills', 'key ' + dot + 'can-do ' + dot + 'tools ' + dot + 'key phrase (kana)|gate: keys of earlier skills ' + dot + 'roots ' + dot + 'waits for');
-node('DPL', S.det, 560, 710, 640, 100, 'Day Placing', 'one after another from today; a span of 2 to 6 weeks at the pace;|past the due day: ends on it if 2 weeks remain, else left out with its dependents;|tools all in the goal&#39;s open small goals: left out, a skill gated on it gates on its gate');
-node('TREE', S.obj, 560, 850, 640, 80, 'Starter Tree', 'each skill: start day ' + dot + 'end day = milestone day|gate ' + dot + 'roots ' + dot + 'success questions');
+node('DPL', S.det, 560, 700, 640, 130, 'Day Placing', 'one after another from today; a span of 2 to 6 weeks at the pace;|past the due day: ends on it if 2 weeks remain, else left out with its dependents;|tools all in the goal&#39;s small goals that are active and not done, locked or not: left out;|a later skill gated on it gates on the existing small goal and starts after its end day;|the kanji waiting skill is left out when an existing small goal waits on kanji items');
+node('TREE', S.obj, 560, 850, 640, 80, 'Starter Tree', 'each skill: start day ' + dot + 'end day = milestone day|gate (keys of earlier skills, ids of existing small goals) ' + dot + 'roots ' + dot + 'success questions');
 node('REV', S.human, 560, 980, 300, 80, 'Starter Tree Reviewing', 'remove or edit a skill|nothing saves yet');
 node('SAV', S.det, 900, 980, 300, 80, 'Starter Tree Saving', 'on the Save tap, all at once|gate keys become small goal ids');
 node('SG1b', S.objTop, 900, 1110, 300, 80, 'Small Goals', 'every kept skill with its gate|a gated skill shows as locked');
@@ -183,7 +183,7 @@ edge('result', 'T2', 'PROP', { exit: [0.5, 1], entry: [0.25, 0] });
 edge('result', 'T3', 'PROP', { exit: [0.5, 1], entry: [0.75, 0] });
 edge('result', 'T4', 'PROP', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1410, 630]] });
 edge('consume', 'PROP', 'DPL', { exit: [0.5, 1], entry: [0.5, 0] });
-edge('instr', 'BIG1', 'DPL', { exit: [1, 0.5], entry: [0, 0.5], pts: [[420, 565], [420, 760]], label: 'due day, pace' });
+edge('instr', 'BIG1', 'DPL', { exit: [1, 0.5], entry: [0, 0.5], pts: [[420, 565], [420, 765]], label: 'due day, pace' });
 edge('result', 'DPL', 'TREE', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('consume', 'TREE', 'REV', { exit: [0.25, 1], entry: [0.5, 0] });
 edge('agent', 'LRN1', 'REV', { exit: [0.5, 1], entry: [0, 0.5], pts: [[175, 1020]] });
@@ -194,7 +194,7 @@ edge('result', 'SAV', 'SG1b', { exit: [0.5, 1], entry: [0.5, 0] });
 // The save itself writes the goal documents, so the Firestore link starts at the process.
 edge('result', 'SAV', 'FS1', { exit: [1, 0.5], entry: [0.5, 0], pts: [[1415, 1020]], label: 'one batch' });
 
-raw('LEG1', S.note, 40, 1300, 560, 170, LEGEND('<b>SD1 rule:</b> a template only proposes. A gate names only earlier skills, every tool is in the course, and every end day falls on or before the big goal&#39;s due day.'));
+raw('LEG1', S.note, 40, 1300, 560, 170, LEGEND('<b>SD1 rule:</b> a template only proposes. A gate names only earlier skills and existing small goals, every tool is in the course, and every end day falls on or before the big goal&#39;s due day.'));
 
 const p1 = page('SD1 &#8212; Starter Tree Building', 'opd-sd1', 1600, 1500);
 

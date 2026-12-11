@@ -153,6 +153,31 @@ void main() {
       }
     });
 
+    test(
+        'a gate id that names an existing small goal saves unchanged, and an '
+        'unknown key does not (#376)', () {
+      final tree = removeStarterSkill(everyday(), 'words-1');
+      final gated = [
+        for (final s in tree)
+          s.key == 'words-2'
+              ? StarterSkill(
+                  key: s.key,
+                  draft: s.draft,
+                  startDay: s.startDay,
+                  roots: s.roots,
+                  gate: const ['old', 'stray'])
+              : s,
+      ];
+      final goals = starterSmallGoals(gated,
+          big: goal(),
+          idOf: (s) => 'id-${s.key}',
+          catalog: catalog,
+          openIds: const {'old'});
+      expect(goals.first.id, 'id-words-2');
+      expect(goals.first.gate, ['old']);
+      expect(goals[1].gate, ['id-words-2']);
+    });
+
     test('a waiting kanji skill saves with a gate no skill can open', () {
       final tree = starterTree(
         big: goal(),
@@ -411,6 +436,58 @@ void main() {
       );
       final (goals, store) =
           await account(tester, smallGoals: [...first, part]);
+      final calls = <List<SmallGoal>>[];
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId,
+              save: (g) async => calls.add(g)));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      expect(card('words-1'), findsNothing);
+      expect(card('words-2'), findsNothing);
+      expect(card('words-3'), findsOneWidget);
+      expect(card('words-4'), findsOneWidget);
+      // words-3 waited on words-2, which the goal already has, so it waits on that skill
+      // and starts the day after it ends (#376).
+      final old = first.singleWhere((g) => g.id == 'first-words-2');
+      expect(inCard('words-3', find.text('Opens after: ${old.canDo}')),
+          findsOneWidget);
+      expect(
+          inCard('words-3',
+              find.textContaining('${dayLabel(old.endDay + 1)} to ')),
+          findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      final saved = calls.single;
+      expect(saved, hasLength(2));
+      expect(saved[0].gate, ['first-words-2']);
+      expect(saved[0].startDay, old.endDay + 1);
+      expect(saved[1].gate, [saved[0].id]);
+    });
+
+    testWidgets('a second Read a book tree shows no kanji waiting skill (#377)',
+        (tester) async {
+      final read = starterTree(
+        big: goal(),
+        template: StarterTemplate.readABook,
+        catalog: catalog,
+        today: today,
+        lessonsPerWeek: 5,
+        leftLearning: (_) => false,
+      );
+      final kanji = starterSmallGoals(
+              read.where((s) => s.key == 'kana' || s.key == 'kanji').toList(),
+              big: goal(),
+              idOf: (s) => 'first-${s.key}',
+              catalog: catalog)
+          .singleWhere((g) => g.id == 'first-kanji');
+      expect(kanji.gate, contains(kKanjiItemsGate));
+      final (goals, store) = await account(tester, smallGoals: [kanji]);
       await pumpScreen(
           tester,
           StarterTreeWidget(
@@ -420,14 +497,10 @@ void main() {
               catalog: catalog,
               clock: clock));
       await tap(
-          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
-      expect(card('words-1'), findsNothing);
-      expect(card('words-2'), findsNothing);
-      expect(card('words-3'), findsOneWidget);
-      expect(card('words-4'), findsOneWidget);
-      // words-3 waited on words-2, which the goal already has, so it opens at once.
-      expect(
-          inCard('words-3', find.textContaining('Opens after')), findsNothing);
+          tester, find.byKey(const ValueKey('starter-template-readABook')));
+      expect(card('kana'), findsOneWidget);
+      expect(card('kanji'), findsNothing);
+      expect(find.text(kKanjiWaitLine), findsNothing);
     });
 
     testWidgets(

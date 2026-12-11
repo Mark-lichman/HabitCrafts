@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart'
-    show kNewPerDay;
+    show kNewPerDay, kTeachPerDay;
 import 'package:habit_craft/flutter_flow/quiet_room.dart';
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
 import 'package:habit_craft/quiet_room/goals/big_goal_widget.dart';
@@ -160,9 +160,9 @@ void main() {
           today: today, dueDay: today + 70, lessonsPerWeek: 5, target: 100);
       expect(c.id, 'C4');
       expect(c.outcome, CheckOutcome.pass);
-      // 10 weeks at 5 lessons a week and 8 new a day hold 400.
+      // 10 weeks at 5 lessons a week and 2 new a day, the teach pace, hold 100.
       expect(c.message,
-          '100 new fit in 10 weeks at 5 lessons a week, $kNewPerDay a day.');
+          '100 new fit in 10 weeks at 5 lessons a week, $kTeachPerDay a day.');
     });
 
     test('C4 asks when the target needs more than the weeks and lessons hold',
@@ -179,19 +179,51 @@ void main() {
               today: today,
               dueDay: today + 28,
               lessonsPerWeek: lessons,
-              target: 64)
+              target: 16)
           .outcome;
-      // 4 weeks at 8 a day: 2 lessons a week hold 64, 1 holds 32.
+      // 4 weeks at 2 a day: 2 lessons a week hold 16, 1 holds 8.
       expect(at(2), CheckOutcome.pass);
       expect(at(1), CheckOutcome.ask);
+    });
+
+    // Plan 2026-12-09 starter tree, Task 16 (ruling #379): the big goal checks against what the
+    // daily lesson teaches, kTeachPerDay, as the starter tree does, not the daily new limit.
+    test('C4 counts the teach pace: a target that fits at 8 a day asks at 2',
+        () {
+      // 10 weeks at 5 lessons a week hold 400 at 8 a day, 100 at 2 a day.
+      final at8 = checkBigStretch(
+          today: today,
+          dueDay: today + 70,
+          lessonsPerWeek: 5,
+          target: 200,
+          dailyNew: kNewPerDay);
+      expect(at8.outcome, CheckOutcome.pass);
+      final c = checkBigStretch(
+          today: today, dueDay: today + 70, lessonsPerWeek: 5, target: 200);
+      expect(c.outcome, CheckOutcome.ask);
+      expect(
+          c.message,
+          startsWith('200 new need more than 10 weeks at 5 lessons a week, '
+              '$kTeachPerDay a day.'));
+      final rules = bigGoalRuleChecks(
+          endState: 'A coffee in Japanese.',
+          today: today,
+          dueDay: today + 70,
+          lessonsPerWeek: 5,
+          target: 200,
+          checkInWeekday: DateTime.sunday);
+      expect(rules[1].id, 'C4');
+      expect(rules[1].outcome, CheckOutcome.ask);
     });
 
     test('C4 asks for the target when none is given', () {
       final c = checkBigStretch(
           today: today, dueDay: today + 70, lessonsPerWeek: 5, target: null);
       expect(c.outcome, CheckOutcome.ask);
-      expect(c.message,
-          contains('10 weeks at 5 lessons a week hold up to 400 new'));
+      expect(
+          c.message,
+          contains(
+              '10 weeks at 5 lessons a week hold up to 100 new at 2 a day'));
       expect(c.message,
           contains('About how many new words and grammar will it take?'));
     });
@@ -447,7 +479,7 @@ void main() {
       await pumpScreen(tester, setup([]));
       await tap(tester, find.byKey(const ValueKey('big-free')));
       await fillFreeText(tester);
-      await type(tester, 'big-target', '500');
+      await type(tester, 'big-target', '300');
       await tap(tester, find.byKey(const ValueKey('big-lessons-1')));
       String c4() => tester
           .widget<Text>(find.descendant(
@@ -459,7 +491,7 @@ void main() {
       expect(enabled(tester, 'big-save'), isTrue);
 
       await tap(tester, find.byKey(const ValueKey('big-lessons-7')));
-      // 26 weeks at 7 lessons and 8 a day hold 1456.
+      // 26 weeks at 7 lessons and 2 a day hold 364. At 1 lesson they hold 52.
       expect(c4(), startsWith('Pace: Pass.'));
     });
 
