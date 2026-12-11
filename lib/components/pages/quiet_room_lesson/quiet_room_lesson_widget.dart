@@ -677,25 +677,29 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
 
     // Hearing the word gives nothing away that the kana does not already show, so it
     // stays available while the gloss is still hidden. It sits outside the card's
-    // excludeSemantics node, so a screen reader reaches it as its own button.
+    // excludeSemantics node, so a screen reader reaches it as its own button. The
+    // transparent Material keeps its ink above the outer Container's opaque fill.
     final speaker = Padding(
       padding: const EdgeInsets.fromLTRB(0, 6, 6, 0),
-      child: IconButton(
-        icon: Icon(Icons.volume_up_outlined, size: 19, color: t.inkMuted),
-        tooltip: 'Hear it',
-        visualDensity: VisualDensity.compact,
-        onPressed: () async {
-          // S4: a speaker that does nothing and says nothing is a silent
-          // failure. Report the reason.
-          final err = await SpeechService.instance.speak(kana);
-          if (err != null && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content:
-                  Text(err, style: GoogleFonts.schibstedGrotesk(fontSize: 13)),
-              duration: const Duration(seconds: 5),
-            ));
-          }
-        },
+      child: Material(
+        color: Colors.transparent,
+        child: IconButton(
+          icon: Icon(Icons.volume_up_outlined, size: 19, color: t.inkMuted),
+          tooltip: 'Hear it',
+          visualDensity: VisualDensity.compact,
+          onPressed: () async {
+            // S4: a speaker that does nothing and says nothing is a silent
+            // failure. Report the reason.
+            final err = await SpeechService.instance.speak(kana);
+            if (err != null && mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(err,
+                    style: GoogleFonts.schibstedGrotesk(fontSize: 13)),
+                duration: const Duration(seconds: 5),
+              ));
+            }
+          },
+        ),
       ),
     );
 
