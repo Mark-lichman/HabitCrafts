@@ -17,6 +17,17 @@
 // All goals is the quest log and the Progress tab (plan 2026-12-06 design update, Task 1): it
 // shows the shared Quiet Room nav bar ([QuietRoomNavBar]) in every state, and a "Study record"
 // link that opens the Study record (`/quietRoomStudyRecord`).
+//
+// It wears the shared Quiet Room controls (quiet_room_controls.dart, plan 2026-12-09, Task 5):
+// its title is a Quiet Room heading ([QrHeading]), "Set a big goal" is a secondary button and
+// "Study record" is a quiet link. It shows a back arrow only when a screen sits below it
+// (Navigator.canPop): pushed over the goal tree it has one, as the router's Progress tab page
+// it has none (operator ruling, Checkpoint 2, 2026-12-10). The nav bar moves between tabs.
+//
+// The screen listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09,
+// Task 2) and reloads when a goal changes, so a goal saved on the web shows on an open phone.
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -32,12 +43,16 @@ import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 import 'big_goal_widget.dart';
 import 'goal_model.dart';
 import 'goal_source.dart';
 import 'goal_tree_widget.dart';
+
+/// The quest log's title.
+const String kQuestLogTitle = 'Goals';
 
 /// The words for a goal that is not active, or null for an active one. An unknown status a
 /// later build writes shows no words.
@@ -80,10 +95,15 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
 
   int _loads = 0;
 
+  /// Reloads the screen when a goal changes on this or another device (plan 2026-12-09, Task
+  /// 2).
+  StreamSubscription<GoalSnapshot>? _live;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _listen();
   }
 
   @override
@@ -98,7 +118,26 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
       _loaded = false;
       _error = null;
       _load();
+      _listen();
     }
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
+
+  /// Listens to the source [_load] resolved, inside its try. With none, [_load] has already
+  /// reported why, so a source failure never throws out of the widget lifecycle.
+  void _listen() {
+    _live?.cancel();
+    _live = null;
+    final source = _source;
+    if (source == null) return;
+    _live = listenToGoals(source, () {
+      if (mounted) _load();
+    }, reason: 'on All goals');
   }
 
   Future<void> _load() async {
@@ -115,6 +154,9 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
           _loaded = true;
         });
       }
+      // A later load (a live goal change, or a screen that returned) took over: it loads the
+      // core skills.
+      if (!mounted || load != _loads) return;
       await _loadSkills(load, store, goals);
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading All goals');
@@ -165,8 +207,12 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
       current: QuietRoomTab.progress, child: _screen(context));
 
   Widget _screen(BuildContext context) {
+    // A back arrow only when a screen sits below this one, as on the goal tree (operator
+    // ruling, Checkpoint 2, 2026-12-10).
+    final back = Navigator.canPop(context);
     if (!_loaded) {
       return QrStudyScaffold(
+          showBack: back,
           child: qrLoadingOr(context, _error, 'Could not open your goals:'));
     }
     final t = QuietRoomTokens.of(context);
@@ -180,10 +226,11 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
       });
     final skills = _skills;
     return QrStudyScaffold(
+      showBack: back,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
-          Text('Goals', style: qrTitle(t, size: 28)),
+          const QrHeading(kQuestLogTitle, key: ValueKey('goals-title')),
           if (_goals.bigGoals.isEmpty) ...[
             const SizedBox(height: 12),
             Text(kNoGoalLine, style: qrText(t, size: 15, color: t.inkMuted)),
@@ -191,10 +238,10 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton(
+            child: QrSecondaryButton(
               key: const ValueKey('goal-set-big'),
+              label: 'Set a big goal',
               onPressed: _setBig,
-              child: const Text('Set a big goal'),
             ),
           ),
           if (main != null) ...[
@@ -217,10 +264,10 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
+            child: QrQuietLink(
               key: const ValueKey('goals-study-record'),
+              label: 'Study record',
               onPressed: _openStudyRecord,
-              child: const Text('Study record'),
             ),
           ),
         ],

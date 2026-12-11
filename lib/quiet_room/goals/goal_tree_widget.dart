@@ -39,7 +39,9 @@
 // [goalTreeOf] is the pure read the screen shows. The screen loads the goals from [GoalSource]
 // (the app's goal source by default, `sharedGoalSource`, goal_source.dart) and the item states from
 // the study store. With no goal id it shows the main goal ([mainGoalOf]): the active goal due
-// first.
+// first. It listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09, Task
+// 2) and reloads when a goal or a self-assessment changes, so a skill saved on the web shows on
+// an open phone.
 //
 // The tree is the Goals tab (plan 2026-12-06 design update, Task 1): it shows the shared Quiet
 // Room nav bar ([QuietRoomNavBar]) in every state. With no goal named and no big goal at all,
@@ -50,7 +52,18 @@
 // any other goal (a paused goal, a second goal, a goal not on the account) marks no tab
 // current, so its Goals tab takes a tap and opens the main goal's tree (Phase 1 ruling, End
 // state 1).
+//
+// The tree wears the shared Quiet Room controls (quiet_room_controls.dart, plan 2026-12-09, Task
+// 5): the goal's end state is a Quiet Room heading, "Pause or drop" is a quiet link, "I did it"
+// and "Set your first goal" are primary buttons, "+ New small goal" and "See all goals" are
+// secondary buttons. The tree shows a back arrow only when a screen sits below it
+// (Navigator.canPop): a tree pushed from All goals has one, the router's Goals tab page has none
+// (operator ruling, Checkpoint 2, 2026-12-10).
+//
+// An active goal offers "Build a starter tree" (starter_tree_widget.dart, plan 2026-12-09, Task
+// 8): a primary button on a goal with no skills, a quiet link on a goal with skills.
 
+import 'dart:async';
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
@@ -65,6 +78,7 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/progress_marks.dart' show MarkDot, MarkKind, SkillDot;
+import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 import 'all_goals_widget.dart' show AllGoalsWidget;
@@ -75,6 +89,7 @@ import 'goal_source.dart';
 import 'self_assessment_widget.dart'
     show SelfAssessmentWidget, assessmentsOf, kYouSaidTag;
 import 'skill_detail_widget.dart';
+import 'starter_tree_widget.dart' show StarterTreeWidget, kBuildStarterTreeLine;
 
 /// Shown when the account holds no goal to draw.
 const String kNoGoalLine = 'No goal yet.';
@@ -390,6 +405,9 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   /// Bumped per load, so a load for a goal no longer shown is dropped.
   int _loads = 0;
 
+  /// Reloads the tree when a goal changes on this or another device (plan 2026-12-09, Task 2).
+  StreamSubscription<GoalSnapshot>? _live;
+
   static bool _noGoalNamed(String? id) => id == null || id.isEmpty;
 
   @override
@@ -397,6 +415,25 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     super.initState();
     _isMain = _noGoalNamed(widget.goalId);
     _load();
+    _listen();
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
+
+  /// Listens to the source [_load] resolved, inside its try. With none, [_load] has already
+  /// reported why, so a source failure never throws out of the widget lifecycle.
+  void _listen() {
+    _live?.cancel();
+    _live = null;
+    final source = _source;
+    if (source == null) return;
+    _live = listenToGoals(source, () {
+      if (mounted) _load();
+    }, reason: 'on the goal tree');
   }
 
   @override
@@ -414,6 +451,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       _loaded = false;
       _error = null;
       _load();
+      if (old.goals != widget.goals) _listen();
     }
   }
 
@@ -444,6 +482,9 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           _loaded = true;
         });
       }
+      // A later load (a live goal change, or a screen that returned) took over: it loads the
+      // catalog if one is needed.
+      if (!mounted || load != _loads) return;
       final anyItem = goals.smallGoals
           .any((s) => s.bigGoalId == goal?.id && s.itemIds.isNotEmpty);
       if (goal != null && anyItem && _catalog == null) {
@@ -531,6 +572,19 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens the starter tree for [goal] (starter_tree_widget.dart, plan 2026-12-09, Task 8).
+  Future<void> _openStarterTree(BigGoal goal) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StarterTreeWidget(
+        bigGoalId: goal.id,
+        goals: _source,
+        store: _store,
+        catalog: _catalog ?? widget.catalog,
+      ),
+    ));
+    if (mounted) await _load();
+  }
+
   /// The words of the button that opens the goal's upkeep, or null when its status offers no
   /// change (complete, or a status a later build wrote).
   static String? _upkeepLabel(GoalStatus s) => switch (s) {
@@ -570,8 +624,13 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       current: _isMain ? QuietRoomTab.goals : null, child: _screen(context));
 
   Widget _screen(BuildContext context) {
+    // A back arrow shows when a screen sits below this one to go back to (Navigator.canPop):
+    // a tree pushed from All goals has one, the router's tab page has none (operator ruling,
+    // Checkpoint 2, 2026-12-10). The nav bar moves between tabs either way.
+    final back = Navigator.canPop(context);
     if (!_loaded) {
       return QrStudyScaffold(
+          showBack: back,
           child: qrLoadingOr(context, _error, 'Could not open the goal:'));
     }
     final t = QuietRoomTokens.of(context);
@@ -580,6 +639,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       final id = widget.goalId;
       final none = id == null || id.isEmpty;
       return QrStudyScaffold(
+        showBack: back,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
           child: Column(
@@ -592,26 +652,18 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
                   style: qrText(t, size: 15, color: t.inkMuted)),
               if (none && _anyGoal) ...[
                 const SizedBox(height: 14),
-                OutlinedButton(
+                QrSecondaryButton(
                   key: const ValueKey('tree-all-goals'),
+                  label: 'See all goals',
                   onPressed: _openAllGoals,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, QuietRoomMetrics.targetMin),
-                  ),
-                  child: const Text('See all goals'),
                 ),
               ],
               if (none && !_anyGoal) ...[
                 const SizedBox(height: 14),
-                FilledButton(
+                QrPrimaryButton(
                   key: const ValueKey('tree-set-first-goal'),
+                  label: kSetFirstGoalLine,
                   onPressed: _setFirstGoal,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: t.brand600,
-                    foregroundColor: t.onBrand,
-                    minimumSize: const Size(0, QuietRoomMetrics.targetMin),
-                  ),
-                  child: const Text(kSetFirstGoalLine),
                 ),
               ],
             ],
@@ -620,17 +672,18 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       );
     }
     return QrStudyScaffold(
+      showBack: back,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
-          Text(tree.goal.endState, style: qrTitle(t, size: 24)),
+          QrHeading(tree.goal.endState, size: 24),
           if (_upkeepLabel(tree.goal.status) case final label?)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(
+              child: QrQuietLink(
                 key: const ValueKey('tree-upkeep'),
+                label: label,
                 onPressed: () => _openUpkeep(tree.goal),
-                child: Text(label),
               ),
             ),
           const SizedBox(height: 12),
@@ -660,15 +713,29 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           ]),
           if (tree.goal.status == GoalStatus.active) ...[
             const SizedBox(height: 16),
+            // A goal with no skills offers a starter tree as its call to action. A goal with
+            // skills keeps it as a quiet link.
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton(
+              child: tree.branches.isEmpty
+                  ? QrPrimaryButton(
+                      key: const ValueKey('tree-starter'),
+                      label: kBuildStarterTreeLine,
+                      onPressed: () => _openStarterTree(tree.goal),
+                    )
+                  : QrQuietLink(
+                      key: const ValueKey('tree-starter'),
+                      label: kBuildStarterTreeLine,
+                      onPressed: () => _openStarterTree(tree.goal),
+                    ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: QrSecondaryButton(
                 key: const ValueKey('tree-add-small'),
+                label: kNewSmallGoalLine,
                 onPressed: () => _addSmall(tree.goal),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, QuietRoomMetrics.targetMin),
-                ),
-                child: const Text(kNewSmallGoalLine),
               ),
             ),
           ],
@@ -787,15 +854,10 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           ],
           if (ready) ...[
             const SizedBox(height: 10),
-            FilledButton(
+            QrPrimaryButton(
               key: ValueKey('tree-did-it-${b.skill.id}'),
+              label: kIDidItLine,
               onPressed: () => _openIDidIt(b),
-              style: FilledButton.styleFrom(
-                backgroundColor: t.brand600,
-                foregroundColor: t.onBrand,
-                minimumSize: const Size(0, QuietRoomMetrics.targetMin),
-              ),
-              child: const Text(kIDidItLine),
             ),
           ],
         ],

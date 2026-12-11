@@ -11,6 +11,8 @@
 // A can-do is a full sentence, so that line reads "Ready: I can order food." ([readyLine]), the
 // Daily lesson card's done-card line. A tap opens the goal tree. With no big goal it reads "Set
 // your first goal" and opens the big goal setup. With goals but none active it opens All goals.
+// The card listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09, Task
+// 2) and reloads when a goal changes, so a goal saved on the web shows on an open phone.
 //
 // The DAILY LESSON card ([DailyLessonCard]) is the Japanese home's Tonight card (TonightPanel,
 // tonight_card.dart, plan 2026-11-30, Task 25): one card count and its parts with Start or
@@ -25,6 +27,8 @@
 // signed out, so without them a signed-in user had no route to those screens. When a link's
 // screen returns, the cards read the record again, as the Japanese home does. Neither card
 // waits on the other: the Daily lesson card and the links show while the goals load.
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -50,7 +54,8 @@ import '/components/pages/quiet_room_mastery/tonight_card.dart'
 import '/quiet_room/goals/all_goals_widget.dart' show AllGoalsWidget;
 import '/quiet_room/goals/big_goal_widget.dart' show BigGoalWidget;
 import '/quiet_room/goals/goal_model.dart' show SkillStatus;
-import '/quiet_room/goals/goal_source.dart' show GoalSource, SharedGoalSource;
+import '/quiet_room/goals/goal_source.dart'
+    show GoalSnapshot, GoalSource, SharedGoalSource, listenToGoals;
 import '/quiet_room/goals/goal_tree_widget.dart'
     show
         GoalTree,
@@ -222,16 +227,33 @@ class MainQuestCard extends StatefulWidget {
 class _MainQuestCardState extends State<MainQuestCard> {
   late Future<_Quest> _quest;
 
+  /// Reloads the card when a goal changes on this or another device (plan 2026-12-09, Task 2).
+  StreamSubscription<GoalSnapshot>? _live;
+
   @override
   void initState() {
     super.initState();
     _quest = _load();
+    _listen();
   }
 
   @override
   void didUpdateWidget(MainQuestCard old) {
     super.didUpdateWidget(old);
+    if (old.goals != widget.goals) _listen();
     if (old.goals != widget.goals || old.store != widget.store) refresh();
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
+  }
+
+  void _listen() {
+    _live?.cancel();
+    _live = listenToGoals(widget.goals, refresh,
+        reason: 'on Today\'s main quest card');
   }
 
   /// Reads the goals and the item states again.

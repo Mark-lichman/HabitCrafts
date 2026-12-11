@@ -24,6 +24,9 @@
 //
 // The Library is the Library tab (plan 2026-12-06 design update, Task 1): it shows the shared
 // Quiet Room nav bar ([QuietRoomNavBar]). nav.dart serves it at `libraryPage`.
+//
+// The vocabulary card and the Sheets tab reload when a new course upload arrives while the
+// Library is open ([LessonCatalog.changes], plan 2026-12-09-starter-tree, Task 1).
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -66,6 +69,14 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   void initState() {
     super.initState();
     _loadJp();
+    // A new course upload seen while the Library is open (plan 2026-12-09, Task 1).
+    LessonCatalog.changes.addListener(_loadJp);
+  }
+
+  @override
+  void dispose() {
+    LessonCatalog.changes.removeListener(_loadJp);
+    super.dispose();
   }
 
   Future<void> _loadJp() async {

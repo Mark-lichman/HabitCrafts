@@ -1,12 +1,14 @@
 // Widget tests for the vocabulary screen: the head word's `context` line (D18), the Knew it
 // and Not yet pills after a reveal and the attempts they write (PIN-13, PIN-14), a failed
-// write that says so (S4), the remembered lesson, and the open at one word from a card with the
-// "Back to practice" bar (plan 2026-11-06, Task 1).
+// write that says so (S4), a screen reader tap on the card and the pills,
+// the remembered lesson, and the open at one word from a card with the "Back to practice"
+// bar (plan 2026-11-06, Task 1).
 
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -290,6 +292,186 @@ void main() {
     final pill = tester.widget<InkWell>(
         find.ancestor(of: knewIt, matching: find.byType(InkWell)).first);
     expect(pill.onTap, isNotNull);
+  });
+
+  testWidgets(
+      'a screen reader can turn a card over and grade it, and a graded pill has no tap',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final word = wordsOf(30).first;
+    final kana = word['kana'] as String;
+    final wordContext = word['context'] as String?;
+    final head = wordContext == null ? kana : '$kana, $wordContext';
+    final store = JpStoreMemory();
+    await pumpLesson(tester, screen(lesson: 30, store: store));
+
+    // The card: found by its semantics label, it carries a tap that turns it over.
+    final card = find.bySemanticsLabel('$head, tap to show the meaning').first;
+    expect(tester.getSemantics(card),
+        containsSemantics(isButton: true, hasTapAction: true));
+    var node = tester.getSemantics(card);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text(word['gloss'] as String), findsOneWidget);
+
+    // The pills: each carries a tap, and the semantic tap writes the grade.
+    final knew = find.bySemanticsLabel('Knew it');
+    final notYetPill = find.bySemanticsLabel('Not yet');
+    expect(tester.getSemantics(knew),
+        containsSemantics(isButton: true, hasTapAction: true));
+    expect(tester.getSemantics(notYetPill),
+        containsSemantics(isButton: true, hasTapAction: true));
+    node = tester.getSemantics(knew);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect((await store.attempts()).single.grade, Grade.clear);
+
+    // One grade per card: once graded, neither pill offers a tap.
+    expect(tester.getSemantics(knew), containsSemantics(hasTapAction: false));
+    expect(tester.getSemantics(notYetPill),
+        containsSemantics(hasTapAction: false));
+    handle.dispose();
+  });
+
+  testWidgets(
+      'a screen reader reaches the Hear it button, and the card keeps its tap',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final word = wordsOf(30).first;
+    final kana = word['kana'] as String;
+    final wordContext = word['context'] as String?;
+    final head = wordContext == null ? kana : '$kana, $wordContext';
+    await pumpLesson(tester, screen(lesson: 30));
+
+    // The speaker: found by its accessible name in the semantics tree, it is a button
+    // with a tap action. IconButton puts its tooltip in the node's tooltip, not its label.
+    final speaker = find.semantics.byPredicate(
+        (n) => n.tooltip == 'Hear it' || n.label == 'Hear it',
+        describeMatch: (_) => 'a semantics node named "Hear it"');
+    expect(speaker, findsAtLeast(1));
+    expect(speaker.evaluate().first,
+        containsSemantics(isButton: true, hasTapAction: true));
+
+    // The card: it still carries its own tap, and the tap turns it over.
+    final card = find.bySemanticsLabel('$head, tap to show the meaning').first;
+    expect(tester.getSemantics(card),
+        containsSemantics(isButton: true, hasTapAction: true));
+    final node = tester.getSemantics(card);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text(word['gloss'] as String), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the Hear it ink paints on a Material above the card fill',
+      (tester) async {
+    await pumpLesson(tester, screen(lesson: 30));
+
+    // With useMaterial3 false, IconButton paints its ink on the nearest ancestor
+    // Material. An opaque decoration between the two hides the splash and the focus
+    // highlight, so the walk up must reach a Material before any filled box.
+    final button = find.widgetWithIcon(IconButton, Icons.volume_up_outlined);
+    expect(button, findsAtLeast(1));
+    Widget? firstHit;
+    tester.element(button.first).visitAncestorElements((e) {
+      final w = e.widget;
+      final filled = w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color != null;
+      if (w is Material || filled) {
+        firstHit = w;
+        return false;
+      }
+      return true;
+    });
+    expect(firstHit, isA<Material>());
+  });
+
+  /// The bordered box of the word card that holds the first Hear it button.
+  Rect wordBox(WidgetTester tester) {
+    final button =
+        find.widgetWithIcon(IconButton, Icons.volume_up_outlined).first;
+    final box = find
+        .ancestor(
+            of: button,
+            matching: find.byWidgetPredicate((w) =>
+                w is Container &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).border != null))
+        .first;
+    return tester.getRect(box);
+  }
+
+  testWidgets(
+      'a tap at the card right edge below the speaker turns the card (#378)',
+      (tester) async {
+    final word = wordsOf(30).first;
+    await pumpLesson(tester, screen(lesson: 30));
+    expect(find.text(word['gloss'] as String), findsNothing);
+
+    // The strip under the speaker, at the card's right edge. Before #378 the speaker sat
+    // in its own Row cell, so this strip took no tap.
+    final speaker = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.volume_up_outlined).first);
+    final box = wordBox(tester);
+    final point = Offset(box.right - 4, speaker.bottom + 4);
+    expect(point.dy, lessThan(box.bottom - 1),
+        reason: 'the card must reach below the speaker for this test to mean '
+            'anything');
+    await tester.tapAt(point);
+    await tester.pumpAndSettle();
+    expect(find.text(word['gloss'] as String), findsOneWidget);
+  });
+
+  testWidgets('the card text keeps clear of the speaker that overlays it',
+      (tester) async {
+    final hit = firstWithContext();
+    await pumpLesson(tester, screen(lesson: hit.lesson));
+    final speaker = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.volume_up_outlined).first);
+    // The text column ends at the card's right padding, left of the speaker.
+    final kana = tester.getRect(find.text(hit.word['kana'] as String).first);
+    final column = find
+        .ancestor(
+            of: find.text(hit.word['kana'] as String).first,
+            matching: find.byType(Expanded))
+        .first;
+    expect(tester.getRect(column).right, lessThanOrEqualTo(speaker.left));
+    expect(kana.right, lessThanOrEqualTo(speaker.left));
+  });
+
+  testWidgets(
+      'a tap on the speaker does not turn the card, and it keeps its tap action',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    debugIsWebOverride = false;
+    debugCrashRecorderOverride =
+        (error, stack, {required String reason, required bool fatal}) async {};
+    addTearDown(() {
+      debugIsWebOverride = null;
+      debugCrashRecorderOverride = null;
+    });
+    final word = wordsOf(30).first;
+    await pumpLesson(tester, screen(lesson: 30));
+
+    final speaker = find.semantics.byPredicate(
+        (n) => n.tooltip == 'Hear it' || n.label == 'Hear it',
+        describeMatch: (_) => 'a semantics node named "Hear it"');
+    expect(speaker.evaluate().first,
+        containsSemantics(isButton: true, hasTapAction: true));
+
+    // The pointer lands on the speaker, never on the card under it.
+    final button =
+        find.widgetWithIcon(IconButton, Icons.volume_up_outlined).first;
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(word['gloss'] as String), findsNothing);
+    expect(find.text('Tap to show'), findsWidgets);
+    // Let a speech failure's message run out, so no timer outlives the test.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    handle.dispose();
   });
 
   testWidgets('the last-opened lesson is remembered', (tester) async {

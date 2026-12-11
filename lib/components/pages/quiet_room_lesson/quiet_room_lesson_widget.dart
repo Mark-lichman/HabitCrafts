@@ -52,6 +52,10 @@ import '/components/pages/quiet_room_practice/speech_service.dart';
 import '/quiet_room/lesson_catalog.dart';
 import '/quiet_room/report_caught.dart';
 
+/// The right padding a word card keeps clear for the Hear it speaker on top of it: the
+/// compact IconButton is 40 wide and sits 6 in from the card edge (#378).
+const double _speakerReserve = 48;
+
 class QuietRoomLessonWidget extends StatefulWidget {
   const QuietRoomLessonWidget({
     super.key,
@@ -549,22 +553,27 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
     final image = i.image;
     final head = wordContext == null ? kana : '$kana, $wordContext';
 
+    void turn() => setState(() {
+          if (!_revealed.remove(index)) _revealed.add(index);
+        });
+    // excludeSemantics drops the InkWell's own tap action, so the Semantics carries it.
     final card = Semantics(
       button: true,
       toggled: shown,
       label: shown ? '$head, ${i.gloss}' : '$head, tap to show the meaning',
       excludeSemantics: true,
+      onTap: turn,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() {
-            if (!_revealed.remove(index)) _revealed.add(index);
-          }),
+          onTap: turn,
           child: Container(
             constraints:
                 const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
-            padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+            // The right padding reserves the speaker's corner: the speaker overlays the
+            // card there, so the card's text never runs under it (#378).
+            padding: const EdgeInsets.fromLTRB(15, 13, _speakerReserve, 13),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -611,27 +620,6 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
                           ],
                         ],
                       ),
-                    ),
-                    // Hearing the word gives nothing away that the kana does not already
-                    // show, so it stays available while the gloss is still hidden.
-                    IconButton(
-                      icon: Icon(Icons.volume_up_outlined,
-                          size: 19, color: t.inkMuted),
-                      tooltip: 'Hear it',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () async {
-                        // S4: a speaker that does nothing and says nothing is a silent
-                        // failure. Report the reason.
-                        final err = await SpeechService.instance.speak(kana);
-                        if (err != null && mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(err,
-                                style:
-                                    GoogleFonts.schibstedGrotesk(fontSize: 13)),
-                            duration: const Duration(seconds: 5),
-                          ));
-                        }
-                      },
                     ),
                     if (group != null) _groupBadge(t, group, uncertain),
                   ],
@@ -693,7 +681,37 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
       ),
     );
 
+    // Hearing the word gives nothing away that the kana does not already show, so it
+    // stays available while the gloss is still hidden. It sits outside the card's
+    // excludeSemantics node, so a screen reader reaches it as its own button. The
+    // transparent Material keeps its ink above the outer Container's opaque fill.
+    final speaker = Padding(
+      padding: const EdgeInsets.fromLTRB(0, 6, 6, 0),
+      child: Material(
+        color: Colors.transparent,
+        child: IconButton(
+          icon: Icon(Icons.volume_up_outlined, size: 19, color: t.inkMuted),
+          tooltip: 'Hear it',
+          visualDensity: VisualDensity.compact,
+          onPressed: () async {
+            // S4: a speaker that does nothing and says nothing is a silent
+            // failure. Report the reason.
+            final err = await SpeechService.instance.speak(kana);
+            if (err != null && mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(err,
+                    style: GoogleFonts.schibstedGrotesk(fontSize: 13)),
+                duration: const Duration(seconds: 5),
+              ));
+            }
+          },
+        ),
+      ),
+    );
+
     // The pills sit outside the card's tap target, so a grade never turns the card back.
+    // The card takes the full width under the speaker, so a tap anywhere on the card but
+    // the speaker itself turns it (#378). The speaker sits on top and takes its own taps.
     final id = i.itemId;
     final graded = _graded[id];
     final target = id == widget.initialWord;
@@ -708,7 +726,12 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          card,
+          Stack(
+            children: [
+              SizedBox(width: double.infinity, child: card),
+              Positioned(top: 0, right: 0, child: speaker),
+            ],
+          ),
           if (shown || graded != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
@@ -731,12 +754,14 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
   /// and neither takes another tap: one grade per card while this lesson is open.
   Widget _gradePill(
       QuietRoomTokens t, String label, bool chosen, VoidCallback? onTap) {
+    // excludeSemantics drops the InkWell's own tap action, so the Semantics carries it.
     return Semantics(
       button: true,
       selected: chosen,
       enabled: onTap != null,
       excludeSemantics: true,
       label: label,
+      onTap: onTap,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
