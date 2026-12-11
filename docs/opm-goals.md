@@ -22,8 +22,9 @@ keeps them in step with the starter tree:
   label, each yielding **Proposed Skills**, each picked by **Starter Template** through an
   instrument link,
 - **Big Goal**, **Course** and **Study Record** are drawn only as instrument links, on every page:
-  the starter tree reads them and uses none of them up. **Course Files** and **Course Cache** are
-  drawn only as instrument links too: course reloading copies a file and leaves it in place,
+  the starter tree reads them and uses none of them up. **Course Files** is drawn only as an
+  instrument link too: course reloading copies a file and leaves it in place. **Course Cache**
+  draws no link out, because **Lesson Catalog** drops its files through **Course Reloading**,
 - every link but an aggregation link, consume and result links included, has a process at one
   end: no procedural link joins two objects,
 - every process box is named in bold in an OPL sentence below.
