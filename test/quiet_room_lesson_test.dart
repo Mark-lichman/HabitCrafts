@@ -363,6 +363,30 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the Hear it ink paints on a Material above the card fill',
+      (tester) async {
+    await pumpLesson(tester, screen(lesson: 30));
+
+    // With useMaterial3 false, IconButton paints its ink on the nearest ancestor
+    // Material. An opaque decoration between the two hides the splash and the focus
+    // highlight, so the walk up must reach a Material before any filled box.
+    final button = find.widgetWithIcon(IconButton, Icons.volume_up_outlined);
+    expect(button, findsAtLeast(1));
+    Widget? firstHit;
+    tester.element(button.first).visitAncestorElements((e) {
+      final w = e.widget;
+      final filled = w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color != null;
+      if (w is Material || filled) {
+        firstHit = w;
+        return false;
+      }
+      return true;
+    });
+    expect(firstHit, isA<Material>());
+  });
+
   testWidgets('the last-opened lesson is remembered', (tester) async {
     await pumpLesson(tester, screen(lesson: 30));
     await tester.tap(find.text('12'));
