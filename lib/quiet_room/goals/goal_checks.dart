@@ -13,7 +13,8 @@
 //   * C2 Approach-framed: the end state names something to gain;
 //   * C4 Realistic stretch: the weeks to the due date and the lessons a week fit the target,
 //     the new words and grammar the learner expects it to take ("100 new fit in 10 weeks at 5
-//     lessons a week, 8 a day."). The weekly time is counted in lessons, never in minutes;
+//     lessons a week, 2 a day."), at what the daily lesson teaches (`kTeachPerDay`), as the
+//     starter tree counts. The weekly time is counted in lessons, never in minutes;
 //   * C5 Short-term step: the weekly action, the daily lesson some days a week;
 //   * C7 Check-in: the big goal's own weekly check-in day.
 // Its why, end state, due date and if-then are required fields, so an empty one stops the save
@@ -24,7 +25,8 @@
 //
 // Pure Dart: every date is a local day number (local_day.dart).
 
-import '/components/pages/quiet_room_mastery/plan_builder.dart' show kNewPerDay;
+import '/components/pages/quiet_room_mastery/plan_builder.dart'
+    show kNewPerDay, kTeachPerDay;
 import 'goal_model.dart';
 
 /// The AI checks (C1, C3, C6) run only when this is on (D13).
@@ -296,7 +298,9 @@ const int kDefaultLessonsPerWeek = 5;
 String _count(int n, String noun) => '$n ${n == 1 ? noun : '${noun}s'}';
 
 /// The pace math of a big goal (C4): the whole weeks to its due date, the lessons a week and
-/// the daily new-item limit, against its [target] of new words and grammar.
+/// the new items a lesson teaches, against its [target] of new words and grammar. The check
+/// counts what the daily lesson teaches ([kTeachPerDay], plan_builder.dart), as the starter
+/// tree does, so big goal setup and the starter tree agree on what fits.
 class BigPaceMath {
   const BigPaceMath({
     required this.weeks,
@@ -308,6 +312,8 @@ class BigPaceMath {
   /// Whole weeks from today to the due date.
   final int weeks;
   final int lessonsPerWeek;
+
+  /// The new items one lesson teaches: [kTeachPerDay] by default in [checkBigStretch].
   final int dailyNew;
 
   /// The new words and grammar the learner expects the goal to take, or null if not given.
@@ -322,7 +328,7 @@ class BigPaceMath {
   String get _time =>
       '${_count(weeks, 'week')} at ${_count(lessonsPerWeek, 'lesson')} a week';
 
-  /// One line of math: "100 new fit in 10 weeks at 5 lessons a week, 8 a day."
+  /// One line of math: "100 new fit in 10 weeks at 5 lessons a week, 2 a day."
   String get line {
     final t = target;
     if (t == null || t <= 0) {
@@ -336,13 +342,14 @@ class BigPaceMath {
 
 /// C4 for a big goal: a due date after [today], and the weeks to it with [lessonsPerWeek] fit
 /// [target]. No due date, or one not after today, fails. No target, a target that does not
-/// fit, or a span too short to hold a small goal asks.
+/// fit, or a span too short to hold a small goal asks. [dailyNew] defaults to what the daily
+/// lesson teaches, [kTeachPerDay], not the daily new limit [kNewPerDay] (ruling #379).
 GoalCheck checkBigStretch({
   required int today,
   required int? dueDay,
   required int lessonsPerWeek,
   required int? target,
-  int dailyNew = kNewPerDay,
+  int dailyNew = kTeachPerDay,
 }) {
   if (dueDay == null) {
     return const GoalCheck('C4', CheckOutcome.fail, 'Pick the due date.');
@@ -400,7 +407,7 @@ List<GoalCheck> bigGoalRuleChecks({
   required int lessonsPerWeek,
   required int? target,
   required int? checkInWeekday,
-  int dailyNew = kNewPerDay,
+  int dailyNew = kTeachPerDay,
 }) =>
     [
       checkApproach(endState,
