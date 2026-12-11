@@ -28,11 +28,10 @@ keeps them in step with the starter tree:
 - every link but an aggregation link, consume and result links included, has a process at one
   end: no procedural link joins two objects,
 - every process box is named in bold in an OPL sentence below,
-- the **Day Placing** sentence and its box state the covered-skill rule: which small goals
-  count (active and not done, locked or not), that a later skill gates on the existing small
-  goal and on the left-out skill's own gate and starts after its end day, and that the kanji
-  waiting skill is left out when an
-  existing small goal waits on kanji items.
+- the **Day Placing** sentence and its box state the covered-skill rule: which small goals count
+  (active and not done, locked or not), that a later skill gates on the existing small goal and
+  on the left-out skill's own gate and starts after its end day, and that the kanji waiting skill
+  is left out when an existing small goal waits on kanji items.
 
 No process here runs on a server or calls an AI model. A grey ellipse is our own code (the app, or the
 course upload script), an orange ellipse is the learner.

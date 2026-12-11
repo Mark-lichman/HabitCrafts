@@ -18,8 +18,8 @@
 // - the OPL sentences in docs/opm-goals.md: every process box title is named in bold,
 // - the Day Placing OPL sentence and the DPL box: both state the covered-skill rule of the
 //   starter tree (which small goals count, the gate and start day of a later skill, the
-//   left-out skill's own gate carried to it, the kanji
-//   waiting skill left out), and neither keeps a stale phrase of the old rule.
+//   left-out skill's own gate carried to it, the kanji waiting skill left out), and neither
+//   keeps a stale phrase of the old rule.
 
 import 'dart:io';
 
