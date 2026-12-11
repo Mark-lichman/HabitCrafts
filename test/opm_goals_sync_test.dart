@@ -259,4 +259,34 @@ void main() {
     ];
     expect(missing, isEmpty, reason: 'name these in bold in $opl');
   });
+
+  test('the covered-tools rule is in the Day Placing OPL and its box', () {
+    // starterTree leaves out a skill whose tools the goal's small goals already cover, and a
+    // skill gated on it gates on its gate. The OPL and the DPL box both state that clause.
+    const clause = 'gates on its gate';
+    final sentences = oplSentences(_lf(File(opl).readAsStringSync()));
+    final dayPlacing = sentences.where((s) => s.contains('**Day Placing**'));
+    expect(dayPlacing, isNotEmpty, reason: 'no Day Placing sentence in $opl');
+    expect(dayPlacing.any((s) => s.contains(clause)), isTrue,
+        reason: 'the Day Placing sentence in $opl lost "$clause"');
+    final dpl = [
+      for (final c in doc.findAllElements('mxCell'))
+        if (c.getAttribute('id') == 'DPL') c.getAttribute('value') ?? ''
+    ];
+    expect(dpl, hasLength(1), reason: 'one DPL cell in $drawio');
+    expect(dpl.single, contains(clause),
+        reason: 'the DPL cell in $gen lost "$clause"');
+  });
+
+  test('Starter Tree Building names the Small Goals it reads in the SD', () {
+    // starterTree reads the goal's existing small goals through coveredTools, so the parent
+    // process lists them as an input, as SD1 sentence 8 does.
+    final sentences = oplSentences(_lf(File(opl).readAsStringSync()));
+    final building = sentences
+        .where((s) => s.contains('**Starter Tree Building** requires'));
+    expect(building, hasLength(1),
+        reason: 'one "Starter Tree Building requires" sentence in $opl');
+    expect(building.single, contains('**Small Goals**'),
+        reason: 'the Starter Tree Building sentence in $opl lost Small Goals');
+  });
 }

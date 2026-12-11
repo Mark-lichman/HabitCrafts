@@ -40,8 +40,9 @@ OPL sentences:
    with its due day, the check-in weekday, an if-then, and an optional pace (lessons a week and
    a size estimate). An older big goal with no pace still reads.
 2. **Big Goal** can be active, paused, dropped or complete.
-3. **Starter Tree Building** requires **Big Goal**, **Course** and **Study Record**.
-   It yields **Small Goal** for every kept skill when the learner taps Save. It zooms into SD1.
+3. **Starter Tree Building** requires **Big Goal**, **Course**, **Study Record** and the
+   **Small Goals** the **Big Goal** already has (a skill they cover is left out, see SD1
+   sentence 8). It yields **Small Goal** for every kept skill when the learner taps Save. It zooms into SD1.
 4. **Learner** handles **Small Goal Setting**, which yields one **Small Goal** at a time, by hand.
 5. **Small Goal** consists of a can-do, its tools (items), a key phrase, 3 success questions,
    its days, **Gate** and **Roots**. **Gate** lists the small goals that must be done first.
