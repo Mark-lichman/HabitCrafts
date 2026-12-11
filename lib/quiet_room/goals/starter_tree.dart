@@ -8,8 +8,8 @@
 // setup keeps them, and calls no widget code.
 //
 // Each proposed skill ([StarterSkill]) is a [SmallGoalDraft] plus a stable key, a start day,
-// a gate of the keys of earlier proposed skills, and its roots. The four templates
-// ([StarterTemplate]):
+// a gate of the keys of earlier proposed skills and the small goal ids of open skills, and its
+// roots. The four templates ([StarterTemplate]):
 //   * Talk with a person: up to [kTopicSkills] topic skills from word sheets, and a repair skill
 //     with the course's repair words ([kRepairKana]), all with no gate. Then a story skill gated
 //     on all of them, and an advice skill gated on the story skill, each from a grammar sheet
