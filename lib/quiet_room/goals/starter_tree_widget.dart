@@ -27,9 +27,10 @@
 // tree reads it ([leftLearning], goal_tree_widget.dart). On a goal that already has skills, the
 // tree leaves out each proposed skill whose tools all sit in the goal's open skills
 // ([openSkillsOfGoal], Tasks 10 and 14), so a second tree shows no repeat. A kept skill that waited
-// on a left-out one waits on the open skills that hold its tools instead, and saves their small
-// goal ids in its gate unchanged. A Read a book tree adds no kanji skill when an open skill
-// already waits on [kKanjiItemsGate].
+// on a left-out one waits on the open skills that hold its tools and on the left-out skill's own
+// gate (#382). It saves the open skills' small goal ids in its gate unchanged, and a kept skill
+// of that own gate as its new small goal id ([starterSmallGoals]). A Read a book tree adds no
+// kanji skill when an open skill already waits on [kKanjiItemsGate].
 //
 // The quest tree (goal_tree_widget.dart) opens this screen from "Build a starter tree". It wears
 // the shared Quiet Room controls (quiet_room_controls.dart, Task 5).
@@ -235,7 +236,7 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
   Map<String, MasteryState> _mastery = const {};
 
   /// The goal's open skills, locked or not ([openSkillsOfGoal]). A proposed skill they cover whole
-  /// is left out, and a later skill waits on them in its place.
+  /// is left out, and a later skill waits on them and on the left-out skill's own gate (#382).
   List<SmallGoal> _open = const [];
 
   /// The template picked on step 1. Null shows step 1.
