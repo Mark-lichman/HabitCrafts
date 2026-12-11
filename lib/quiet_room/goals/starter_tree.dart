@@ -29,9 +29,9 @@
 //
 // The skills run one after another from today, in the order of the list. A skill's span is
 // the days its new items need at the pace ([spanFor]: lessons a week times the items the daily
-// lesson teaches, [kTeachPerDay]), 2 to 6 weeks. A skill that runs past the big goal's due day ends on it if 2 weeks remain, and
-// is left out if not, with every skill gated on it. The kanji skill waits beside the chain, so
-// it takes no days from it.
+// lesson teaches, [kTeachPerDay]), 2 to 6 weeks. A skill that runs past the big goal's due
+// day ends on it if 2 weeks remain, and is left out if not, with every skill gated on it. The
+// kanji skill waits beside the chain, so it takes no days from it.
 //
 // A key phrase is kana ([isKana]): a tool's own title when it is kana, else the template's kana
 // phrase for that kind of skill.

@@ -430,6 +430,44 @@ void main() {
           inCard('words-3', find.textContaining('Opens after')), findsNothing);
     });
 
+    testWidgets(
+        'a second tree with the same template after Save shows the empty line',
+        (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      expect(find.text(kStarterEmptyLine), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      await settle(tester);
+      expect((await tester.runAsync(goals.load))!.smallGoals, hasLength(4));
+
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              key: const ValueKey('second-tree'),
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      for (final key in ['words-1', 'words-2', 'words-3', 'words-4']) {
+        expect(card(key), findsNothing, reason: key);
+      }
+      expect(find.text(kStarterEmptyLine), findsOneWidget);
+    });
+
     test('the covered tools are the open skills of this goal only', () {
       final draft = SmallGoalDraft.blank(today);
       SmallGoal skill(String id, String big, String item,

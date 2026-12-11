@@ -63,9 +63,11 @@ const String kStarterPickLine = 'Pick the shape of your tree.';
 /// Shown when the goal the link names is not an active goal on the account.
 const String kStarterNoGoalLine = 'No active goal to build a tree for.';
 
-/// Shown on step 2 when the template finds nothing left to learn before the due day.
+/// Shown on step 2 when the template proposes no skill: the goal's open skills cover every
+/// skill, the learner knows its items already, or the due day is too near.
 const String kStarterEmptyLine =
-    'This shape has no skill left to learn before the due day.';
+    'This shape has nothing left to add: your skills cover it, you know it already, '
+    'or the due day is too near.';
 
 /// The gate id a waiting skill saves with ([StarterSkill.waitsFor]). It names no skill, so the
 /// skill stays locked.
