@@ -27,7 +27,11 @@ keeps them in step with the starter tree:
   draws no link out, because **Lesson Catalog** drops its files through **Course Reloading**,
 - every link but an aggregation link, consume and result links included, has a process at one
   end: no procedural link joins two objects,
-- every process box is named in bold in an OPL sentence below.
+- every process box is named in bold in an OPL sentence below,
+- the **Day Placing** sentence and its box state the covered-skill rule: which small goals
+  count (active and not done, locked or not), that a later skill gates on the existing small
+  goal and starts after its end day, and that the kanji waiting skill is left out when an
+  existing small goal waits on kanji items.
 
 No process here runs on a server or calls an AI model. A grey ellipse is our own code (the app, or the
 course upload script), an orange ellipse is the learner.
@@ -41,8 +45,9 @@ OPL sentences:
    a size estimate). An older big goal with no pace still reads.
 2. **Big Goal** can be active, paused, dropped or complete.
 3. **Starter Tree Building** requires **Big Goal**, **Course**, **Study Record** and the
-   **Small Goals** the **Big Goal** already has (a skill they cover is left out, see SD1
-   sentence 8). It yields **Small Goal** for every kept skill when the learner taps Save. It zooms into SD1.
+   **Small Goals** of the same **Big Goal** that are active and not done, locked or not (a skill
+   they cover is left out, see SD1 sentence 8). It yields **Small Goal** for every kept skill
+   when the learner taps Save. It zooms into SD1.
 4. **Learner** handles **Small Goal Setting**, which yields one **Small Goal** at a time, by hand.
 5. **Small Goal** consists of a can-do, its tools (items), a key phrase, 3 success questions,
    its days, **Gate** and **Roots**. **Gate** lists the small goals that must be done first.
@@ -77,9 +82,11 @@ OPL sentences:
 8. **Day Placing** consumes **Proposed Skills** and requires **Big Goal** (its due day and lessons
    a week). It yields **Starter Tree**: the skills one after another from today, each 2 to 6
    weeks at the pace. A skill past the due day ends on it if 2 weeks remain, and is left out if
-   not, with every skill gated on it. A proposed skill with tools, all of them in the open
-   **Small Goals** of the same **Big Goal**, is left out, and a later skill gated on it gates on
-   its gate.
+   not, with every skill gated on it. A proposed skill with tools, all of them in the
+   **Small Goals** of the same **Big Goal** that are active and not done, locked or not, is left
+   out. A later skill gated on it gates on the existing **Small Goal** that holds its tools (on
+   each, if more than one does) and starts after its end day (the last one). The kanji waiting
+   skill of a Read a book tree is left out when an existing **Small Goal** waits on kanji items.
 9. **Learner** handles **Starter Tree Reviewing**, which changes **Starter Tree**: a skill is
    removed or edited. Nothing saves yet.
 10. **Starter Tree Saving** consumes **Starter Tree** on the Save tap and yields **Small Goals**,
