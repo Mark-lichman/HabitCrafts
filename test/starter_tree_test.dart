@@ -115,7 +115,7 @@ List<StarterSkill> treeOf(
   int lessonsPerWeek = 5,
   bool Function(String itemId) leftLearning = nothingLeft,
   int dailyNew = kTeachPerDay,
-  Set<String> coveredTools = const {},
+  List<SmallGoal> openSkills = const [],
 }) =>
     starterTree(
       big: big,
@@ -125,7 +125,23 @@ List<StarterSkill> treeOf(
       lessonsPerWeek: lessonsPerWeek,
       leftLearning: leftLearning,
       dailyNew: dailyNew,
-      coveredTools: coveredTools,
+      openSkills: openSkills,
+    );
+
+/// An open skill of the goal: [id] holds [tools], ends on [endDay] and waits on [gate].
+SmallGoal openSkill(String id, Iterable<String> tools,
+        {int endDay = today + 30, List<String> gate = const []}) =>
+    SmallGoal(
+      id: id,
+      bigGoalId: 'goal',
+      canDo: 'I can do $id.',
+      itemIds: tools.toList(),
+      gate: gate,
+      startDay: today,
+      endDay: endDay,
+      milestoneDay: endDay,
+      keyPhrase: 'か',
+      successQuestions: const ['a', 'b', 'c'],
     );
 
 /// A one-lesson course of 30 kana words (#370).
@@ -591,35 +607,102 @@ void main() {
     final (big, template) = d6[3];
 
     test('a skill whose tools an open skill covers whole is left out', () {
-      final tree = treeOf(big, template,
-          coveredTools: {...lessonIds(1), ...lessonIds(2)});
+      final tree = treeOf(big, template, openSkills: [
+        openSkill('old-1', lessonIds(1), endDay: today + 20),
+        openSkill('old-2', lessonIds(2), endDay: today + 30),
+      ]);
       expect(tree.map((s) => s.key), ['words-3', 'words-4', 'words-5']);
-      // The chain closes over the gap: words-3 gated on words-2, now on nothing.
-      expect(tree.first.gate, isEmpty);
-      expect(tree.first.startDay, today);
+      // words-3 waited on words-2, which old-2 covers, so it waits on old-2 (#376).
+      expect(tree.first.gate, ['old-2']);
+      expect(tree.first.startDay, today + 31);
       expect(tree[1].gate, ['words-3']);
+      expect(tree[1].startDay, tree.first.draft.endDay);
+    });
+
+    test(
+        'a kept skill gated on a covered skill gates on the existing id and '
+        'starts the day after its end day (#376)', () {
+      for (final end in [today - 5, today + 3, today + 60]) {
+        final tree = treeOf(big, template,
+            openSkills: [openSkill('old', lessonIds(1), endDay: end)]);
+        final next = tree.first;
+        expect(next.key, 'words-2', reason: '$end');
+        expect(next.gate, ['old'], reason: '$end');
+        expect(next.startDay, end + 1 > today ? end + 1 : today,
+            reason: '$end');
+        expect(next.draft.endDay, greaterThan(next.startDay));
+      }
+    });
+
+    test('a covered skill past the due day leaves out what waits on it', () {
+      final short = goal('five', 'Speak like a 5-year-old.', today + 40);
+      final tree = treeOf(short, template, openSkills: [
+        openSkill('old', lessonIds(1), endDay: short.dueDay - 5),
+      ]);
+      expect(tree, isEmpty);
     });
 
     test('a skill whose tools are covered only in part stays', () {
       final some = lessonIds(1).take(5).toSet();
-      final tree = treeOf(big, template, coveredTools: some);
+      final tree = treeOf(big, template, openSkills: [openSkill('old', some)]);
       expect(tree.first.key, 'words-1');
+      expect(tree.first.gate, isEmpty);
+      expect(tree.first.startDay, today);
       expect(tree.first.draft.toolIds, hasLength(6));
     });
 
-    test('a gap in the middle gates the next skill on the one before it', () {
-      final tree = treeOf(big, template, coveredTools: lessonIds(2));
+    test('a gap in the middle gates the next skill on the covering skill', () {
+      final tree = treeOf(big, template,
+          openSkills: [openSkill('old', lessonIds(2), endDay: today + 50)]);
       final byKey = {for (final s in tree) s.key: s};
       expect(byKey.keys, ['words-1', 'words-3', 'words-4', 'words-5']);
-      expect(byKey['words-3']!.gate, ['words-1']);
+      expect(byKey['words-1']!.gate, isEmpty);
+      expect(byKey['words-3']!.gate, ['old']);
+      expect(byKey['words-3']!.startDay, today + 51);
     });
 
-    test('a waiting skill with no tools stays', () {
+    test(
+        'a skill gated on a left-out sheet that has left Learning still gates '
+        'as before', () {
+      final known = lessonIds(2);
+      final tree = treeOf(big, template,
+          leftLearning: known.contains,
+          openSkills: [openSkill('old', lessonIds(5), endDay: today + 90)]);
+      final byKey = {for (final s in tree) s.key: s};
+      expect(byKey.keys, ['words-1', 'words-3', 'words-4']);
+      expect(byKey['words-3']!.gate, ['words-1']);
+      expect(byKey['words-3']!.startDay, byKey['words-1']!.draft.endDay);
+    });
+
+    test('a waiting skill with no tools stays, gated on the covering skill',
+        () {
       final prince = d6[1].$1;
       final all = {for (final i in catalog.items) i.id};
-      final tree = treeOf(prince, StarterTemplate.readABook, coveredTools: all);
+      final tree = treeOf(prince, StarterTemplate.readABook,
+          openSkills: [openSkill('old', all, endDay: today + 10)]);
       expect(tree.map((s) => s.key), ['kanji']);
-      expect(tree.single.gate, isEmpty);
+      expect(tree.single.gate, ['old']);
+      expect(tree.single.startDay, today + 11);
+    });
+
+    test('a second Read a book tree shows no kanji waiting skill (#377)', () {
+      final prince = d6[1].$1;
+      final first = treeOf(prince, StarterTemplate.readABook);
+      expect(first.map((s) => s.key), contains('kanji'));
+      final kanjiOpen = openSkill('old-kanji', const [],
+          gate: const ['old-kana', kKanjiItemsGate]);
+      final second =
+          treeOf(prince, StarterTemplate.readABook, openSkills: [kanjiOpen]);
+      expect(second.map((s) => s.key), isNot(contains('kanji')));
+      expect(second.map((s) => s.key), [
+        for (final s in first)
+          if (s.key != 'kanji') s.key
+      ]);
+      // An open skill that waits on no kanji items leaves the kanji skill in.
+      final other = treeOf(prince, StarterTemplate.readABook, openSkills: [
+        openSkill('other', const ['かう'])
+      ]);
+      expect(other.map((s) => s.key), contains('kanji'));
     });
 
     test('a talk tree closes over covered topics to the story skill', () {
@@ -629,14 +712,18 @@ void main() {
         for (final s in full)
           if (s.key.startsWith('topic.')) s
       ];
-      final covered = {
-        for (final s in topics.skip(1)) ...s.draft.toolIds,
-      };
-      final tree = treeOf(coffee, StarterTemplate.talkWithAPerson,
-          coveredTools: covered);
+      final open = [
+        for (final s in topics.skip(1))
+          openSkill('old-${s.key}', s.draft.toolIds),
+      ];
+      final tree =
+          treeOf(coffee, StarterTemplate.talkWithAPerson, openSkills: open);
       final story = tree.singleWhere((s) => s.key == 'story');
       expect(story.gate, isNot(contains(topics[1].key)));
       expect(story.gate, contains(topics.first.key));
+      for (final o in open) {
+        expect(story.gate, contains(o.id));
+      }
       expect(hasCycle(tree), isFalse);
     });
   });
