@@ -76,7 +76,9 @@ OPL sentences:
 8. **Day Placing** consumes **Proposed Skills** and requires **Big Goal** (its due day and lessons
    a week). It yields **Starter Tree**: the skills one after another from today, each 2 to 6
    weeks at the pace. A skill past the due day ends on it if 2 weeks remain, and is left out if
-   not, with every skill gated on it.
+   not, with every skill gated on it. A proposed skill with tools, all of them in the open
+   **Small Goals** of the same **Big Goal**, is left out, and a later skill gated on it gates on
+   its gate.
 9. **Learner** handles **Starter Tree Reviewing**, which changes **Starter Tree**: a skill is
    removed or edited. Nothing saves yet.
 10. **Starter Tree Saving** consumes **Starter Tree** on the Save tap and yields **Small Goals**,
