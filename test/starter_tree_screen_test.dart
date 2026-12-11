@@ -178,6 +178,46 @@ void main() {
       expect(goals[1].gate, ['id-words-2']);
     });
 
+    test(
+        'a skill gated on a left-out skill saves the open skill id unchanged '
+        "and the left-out skill's own gate as the kept skill's id (#382)", () {
+      // words-2 is left out because the open skill old holds its tools. words-1 is kept.
+      final draft = SmallGoalDraft.blank(today);
+      final old = SmallGoal(
+        id: 'old',
+        bigGoalId: 'five',
+        canDo: 'I can say the words of lesson 2.',
+        itemIds: const ['かい', 'きい', 'くい'],
+        startDay: today,
+        endDay: draft.endDay,
+        milestoneDay: draft.endDay,
+        keyPhrase: 'かい',
+        successQuestions: draft.successQuestions,
+      );
+      final tree = starterTree(
+        big: goal(),
+        template: StarterTemplate.everydayTalk,
+        catalog: catalog,
+        today: today,
+        lessonsPerWeek: 5,
+        leftLearning: (_) => false,
+        openSkills: openSkillsOfGoal(goal(), [old]),
+      );
+      expect([for (final s in tree) s.key], ['words-1', 'words-3', 'words-4']);
+      final goals = starterSmallGoals(tree,
+          big: goal(),
+          idOf: (s) => 'id-${s.key}',
+          catalog: catalog,
+          openIds: const {'old'});
+      expect([
+        for (final g in goals) g.gate
+      ], [
+        isEmpty,
+        ['old', 'id-words-1'],
+        ['id-words-3'],
+      ]);
+    });
+
     test('a waiting kanji skill saves with a gate no skill can open', () {
       final tree = starterTree(
         big: goal(),
@@ -454,9 +494,13 @@ void main() {
       expect(card('words-3'), findsOneWidget);
       expect(card('words-4'), findsOneWidget);
       // words-3 waited on words-2, which the goal already has, so it waits on that skill
-      // and starts the day after it ends (#376).
+      // and starts the day after it ends (#376). It also waits on words-2's own gate,
+      // words-1, which the goal has too (#382).
       final old = first.singleWhere((g) => g.id == 'first-words-2');
-      expect(inCard('words-3', find.text('Opens after: ${old.canDo}')),
+      final older = first.singleWhere((g) => g.id == 'first-words-1');
+      expect(
+          inCard('words-3',
+              find.text('Opens after: ${old.canDo}, ${older.canDo}')),
           findsOneWidget);
       expect(
           inCard('words-3',
@@ -465,7 +509,7 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('starter-save')));
       final saved = calls.single;
       expect(saved, hasLength(2));
-      expect(saved[0].gate, ['first-words-2']);
+      expect(saved[0].gate, ['first-words-2', 'first-words-1']);
       expect(saved[0].startDay, old.endDay + 1);
       expect(saved[1].gate, [saved[0].id]);
     });

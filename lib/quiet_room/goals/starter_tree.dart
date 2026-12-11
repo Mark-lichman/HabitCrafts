@@ -27,8 +27,10 @@
 // A skill whose tools all sit in the goal's open skills ([starterTree]'s openSkills, Tasks 10
 // and 14) is left out too, so a second tree on a goal with skills proposes no repeat. A later
 // skill gated on it gates on the open skills that hold its tools, by their small goal ids, and
-// starts no earlier than the day after the last of them ends (#376). A Read a book tree leaves
-// out its kanji waiting skill when an open skill already waits on [kKanjiItemsGate] (#377).
+// starts no earlier than the day after the last of them ends (#376). It also gates on the
+// left-out skill's own gate, so it still waits for an earlier kept skill (#382). A Read a book
+// tree leaves out its kanji waiting skill when an open skill already waits on
+// [kKanjiItemsGate] (#377).
 //
 // The skills run one after another from today, in the order of the list. A skill's span is
 // the days its new items need at the pace ([spanFor]: lessons a week times the items the daily
@@ -162,7 +164,8 @@ int spanFor({
 /// [leftLearning] says whether an item has left Learning. [openSkills] are the goal's open
 /// skills, active and not done, locked or not (the caller picks them). A proposed skill with
 /// tools, all of them in open skills, is left out, and a later skill gated on it gates on the
-/// open skills that hold its tools, from the day after they end. An open skill that waits on
+/// open skills that hold its tools, from the day after they end, and on the left-out skill's own
+/// gate. An open skill that waits on
 /// [kKanjiItemsGate] leaves out the kanji skill of a Read a book tree. The skills come in tree
 /// order: a gate names only earlier skills and open skills. Pure.
 List<StarterSkill> starterTree({
@@ -432,8 +435,9 @@ List<_Spec> _everyday(List<SheetTools> sheets) => _chain([
     ]);
 
 /// [specs] less each spec with tools that all sit in the [open] skills. A later spec gated on a
-/// left-out one gates on the open skills that hold any of its tools instead, by their small goal
-/// ids (#376). A spec with no tools (a waiting skill) covers nothing, so it stays.
+/// left-out one gates instead on the open skills that hold any of its tools, by their small goal
+/// ids (#376), and on the left-out spec's own gate once earlier gaps are resolved, no id twice
+/// (#382). A spec with no tools (a waiting skill) covers nothing, so it stays.
 List<_Spec> _uncovered(List<_Spec> specs, List<SmallGoal> open) {
   final covered = {for (final o in open) ...o.itemIds};
   if (covered.isEmpty) return specs;
@@ -448,7 +452,8 @@ List<_Spec> _uncovered(List<_Spec> specs, List<SmallGoal> open) {
       final tools = s.toolIds.toSet();
       gapGate[s.key] = {
         for (final o in open)
-          if (o.itemIds.any(tools.contains)) o.id
+          if (o.itemIds.any(tools.contains)) o.id,
+        ...unique,
       }.toList();
       continue;
     }
