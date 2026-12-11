@@ -24,7 +24,9 @@
 //
 // The pace is the big goal's lessons a week ([BigGoal.lessonsPerWeek], Task 6), or
 // [kDefaultLessonsPerWeek] for a goal saved before it. An item has left Learning as the quest
-// tree reads it ([leftLearning], goal_tree_widget.dart).
+// tree reads it ([leftLearning], goal_tree_widget.dart). On a goal that already has skills, the
+// tree leaves out each proposed skill whose tools all sit in the goal's open skills
+// ([coveredToolsOf], Task 10), so a second tree shows no repeat.
 //
 // The quest tree (goal_tree_widget.dart) opens this screen from "Build a starter tree". It wears
 // the shared Quiet Room controls (quiet_room_controls.dart, Task 5).
@@ -164,6 +166,15 @@ List<SmallGoal> starterSmallGoals(
   ];
 }
 
+/// The tools of [big]'s open skills in [smallGoals]: active and not done, locked or not. A
+/// proposed skill whose tools all sit here is left out ([starterTree]'s coveredTools), so a
+/// second tree on a goal with skills proposes no repeat. Pure.
+Set<String> coveredToolsOf(BigGoal big, Iterable<SmallGoal> smallGoals) => {
+      for (final s in smallGoals)
+        if (s.bigGoalId == big.id && s.status == GoalStatus.active && !s.isDone)
+          ...s.itemIds,
+    };
+
 /// Saves the small goals of a starter tree, all at once.
 typedef SmallGoalsSaver = Future<void> Function(List<SmallGoal> goals);
 
@@ -213,6 +224,10 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
   BigGoal? _big;
   ItemCatalog? _catalog;
   Map<String, MasteryState> _mastery = const {};
+
+  /// The tools of the goal's open skills ([coveredToolsOf]). A proposed skill they cover whole
+  /// is left out.
+  Set<String> _covered = const {};
 
   /// The template picked on step 1. Null shows step 1.
   StarterTemplate? _template;
@@ -282,10 +297,12 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
       final store = widget.store ?? await sharedJpStore();
       final mastery = await store.allMastery();
       final catalog = widget.catalog ?? await ItemCatalog.load();
+      final covered = coveredToolsOf(big, goals.smallGoals);
       if (mounted && load == _loads) {
         setState(() {
           _source = source;
           _big = big;
+          _covered = covered;
           _mastery = mastery;
           _catalog = catalog;
           _loaded = true;
@@ -312,6 +329,7 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
         today: widget.clock.today(),
         lessonsPerWeek: big.lessonsPerWeek ?? kDefaultLessonsPerWeek,
         leftLearning: (id) => leftLearning(_mastery[id]),
+        coveredTools: _covered,
       );
     });
   }
