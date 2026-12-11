@@ -454,9 +454,13 @@ void main() {
       expect(card('words-3'), findsOneWidget);
       expect(card('words-4'), findsOneWidget);
       // words-3 waited on words-2, which the goal already has, so it waits on that skill
-      // and starts the day after it ends (#376).
+      // and starts the day after it ends (#376). It also waits on words-2's own gate,
+      // words-1, which the goal has too (#382).
       final old = first.singleWhere((g) => g.id == 'first-words-2');
-      expect(inCard('words-3', find.text('Opens after: ${old.canDo}')),
+      final older = first.singleWhere((g) => g.id == 'first-words-1');
+      expect(
+          inCard('words-3',
+              find.text('Opens after: ${old.canDo}, ${older.canDo}')),
           findsOneWidget);
       expect(
           inCard('words-3',
@@ -465,7 +469,7 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('starter-save')));
       final saved = calls.single;
       expect(saved, hasLength(2));
-      expect(saved[0].gate, ['first-words-2']);
+      expect(saved[0].gate, ['first-words-2', 'first-words-1']);
       expect(saved[0].startDay, old.endDay + 1);
       expect(saved[1].gate, [saved[0].id]);
     });

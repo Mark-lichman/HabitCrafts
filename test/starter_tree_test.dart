@@ -612,8 +612,9 @@ void main() {
         openSkill('old-2', lessonIds(2), endDay: today + 30),
       ]);
       expect(tree.map((s) => s.key), ['words-3', 'words-4', 'words-5']);
-      // words-3 waited on words-2, which old-2 covers, so it waits on old-2 (#376).
-      expect(tree.first.gate, ['old-2']);
+      // words-3 waited on words-2, which old-2 covers, so it waits on old-2 (#376), and on
+      // words-2's own gate, words-1, which old-1 covers (#382).
+      expect(tree.first.gate, ['old-2', 'old-1']);
       expect(tree.first.startDay, today + 31);
       expect(tree[1].gate, ['words-3']);
       expect(tree[1].startDay, tree.first.draft.endDay);
@@ -657,8 +658,40 @@ void main() {
       final byKey = {for (final s in tree) s.key: s};
       expect(byKey.keys, ['words-1', 'words-3', 'words-4', 'words-5']);
       expect(byKey['words-1']!.gate, isEmpty);
-      expect(byKey['words-3']!.gate, ['old']);
+      // words-2's own gate, words-1, carries through to words-3 (#382).
+      expect(byKey['words-3']!.gate, ['old', 'words-1']);
       expect(byKey['words-3']!.startDay, today + 51);
+    });
+
+    test(
+        'a kept skill gated on a left-out skill also gates on the left-out '
+        "skill's own gate (#382)", () {
+      // A is words-1, B is words-2 (left out, old covers it), C is words-3.
+      final tree = treeOf(big, template,
+          openSkills: [openSkill('old', lessonIds(2), endDay: today + 5)]);
+      final byKey = {for (final s in tree) s.key: s};
+      expect(byKey.keys, ['words-1', 'words-3', 'words-4', 'words-5']);
+      expect(byKey['words-3']!.gate, ['old', 'words-1']);
+      // C starts no earlier than A ends, though old ends sooner.
+      expect(byKey['words-3']!.startDay,
+          greaterThanOrEqualTo(byKey['words-1']!.draft.endDay));
+      expect(byKey['words-3']!.startDay, greaterThan(today + 5));
+      expect(hasCycle(tree), isFalse);
+    });
+
+    test('a chain of two left-out skills carries the first one\'s gate (#382)',
+        () {
+      // words-2 and words-3 are left out, so words-4 gates on both covering skills and on
+      // words-1, the gate of the first left-out skill.
+      final tree = treeOf(big, template, openSkills: [
+        openSkill('old-2', lessonIds(2), endDay: today + 5),
+        openSkill('old-3', lessonIds(3), endDay: today + 6),
+      ]);
+      final byKey = {for (final s in tree) s.key: s};
+      expect(byKey.keys, ['words-1', 'words-4', 'words-5']);
+      expect(byKey['words-4']!.gate, ['old-3', 'old-2', 'words-1']);
+      expect(byKey['words-4']!.startDay,
+          greaterThanOrEqualTo(byKey['words-1']!.draft.endDay));
     });
 
     test(
