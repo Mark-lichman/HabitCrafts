@@ -392,6 +392,109 @@ void main() {
           ['st-1', 'st-2', 'st-3', 'st-4']);
     });
 
+    testWidgets(
+        'a second tree on a goal with skills shows no repeat, and keeps a '
+        'skill an open skill covers only in part (#373)', (tester) async {
+      final first = starterSmallGoals(everyday().take(2).toList(),
+          big: goal(), idOf: (s) => 'first-${s.key}', catalog: catalog);
+      final draft = SmallGoalDraft.blank(today);
+      final part = SmallGoal(
+        id: 'part',
+        bigGoalId: 'five',
+        canDo: 'I can say one word.',
+        itemIds: const ['かう'],
+        startDay: today,
+        endDay: draft.endDay,
+        milestoneDay: draft.endDay,
+        keyPhrase: 'かう',
+        successQuestions: draft.successQuestions,
+      );
+      final (goals, store) =
+          await account(tester, smallGoals: [...first, part]);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      expect(card('words-1'), findsNothing);
+      expect(card('words-2'), findsNothing);
+      expect(card('words-3'), findsOneWidget);
+      expect(card('words-4'), findsOneWidget);
+      // words-3 waited on words-2, which the goal already has, so it opens at once.
+      expect(
+          inCard('words-3', find.textContaining('Opens after')), findsNothing);
+    });
+
+    testWidgets(
+        'a second tree with the same template after Save shows the empty line',
+        (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      expect(find.text(kStarterEmptyLine), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      await settle(tester);
+      expect((await tester.runAsync(goals.load))!.smallGoals, hasLength(4));
+
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              key: const ValueKey('second-tree'),
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      for (final key in ['words-1', 'words-2', 'words-3', 'words-4']) {
+        expect(card(key), findsNothing, reason: key);
+      }
+      expect(find.text(kStarterEmptyLine), findsOneWidget);
+    });
+
+    test('the covered tools are the open skills of this goal only', () {
+      final draft = SmallGoalDraft.blank(today);
+      SmallGoal skill(String id, String big, String item,
+              {GoalStatus status = GoalStatus.active, int? doneDay}) =>
+          SmallGoal(
+            id: id,
+            bigGoalId: big,
+            canDo: 'I can.',
+            itemIds: [item],
+            startDay: today,
+            endDay: draft.endDay,
+            milestoneDay: draft.endDay,
+            keyPhrase: 'か',
+            successQuestions: draft.successQuestions,
+            status: status,
+            doneDay: doneDay,
+          );
+      expect(
+          coveredToolsOf(goal(), [
+            skill('open', 'five', 'かあ'),
+            skill('other', 'coffee', 'きあ'),
+            skill('done', 'five', 'くあ', doneDay: today),
+            skill('dropped', 'five', 'かい', status: GoalStatus.dropped),
+          ]),
+          {'かあ'});
+    });
+
     testWidgets('a goal not on the account says so', (tester) async {
       final (goals, store) = await account(tester);
       await pumpScreen(

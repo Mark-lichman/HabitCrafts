@@ -6,7 +6,8 @@
 // opmTemplate=<id>. test/opm_goals_sync_test.dart checks that the committed .drawio is a fresh
 // run of this file, that its template ids equal the templates in starter_tree.dart, and that
 // every process box has an OPL sentence in docs/opm-goals.md. The objects in the test's readOnly
-// set are only read, so every link they draw is 'instr', never 'consume'.
+// set are only read, so every link they draw is 'instr', never 'consume'. Every link but a 'part'
+// link has a process at one end: never join two objects with a procedural link.
 const fs = require('fs');
 const OUT = process.argv[2] || __dirname + '/opm-goals.drawio';
 
@@ -156,7 +157,7 @@ tmpl('T3', 'passAnExam', 970, 420, 280, 110, 'Pass an exam', 'the sheets of less
 tmpl('T4', 'everydayTalk', 1270, 420, 280, 110, 'Everyday talk', 'the word sheets of lessons 1 to 25,|each with a spoken can-do,|each gated on the one before');
 
 node('PROP', S.obj, 560, 590, 640, 80, 'Proposed Skills', 'key ' + dot + 'can-do ' + dot + 'tools ' + dot + 'key phrase (kana)|gate: keys of earlier skills ' + dot + 'roots ' + dot + 'waits for');
-node('DPL', S.det, 560, 720, 640, 80, 'Day Placing', 'one after another from today; a span of 2 to 6 weeks at the pace;|past the due day: ends on it if 2 weeks remain, else left out with its dependents');
+node('DPL', S.det, 560, 710, 640, 100, 'Day Placing', 'one after another from today; a span of 2 to 6 weeks at the pace;|past the due day: ends on it if 2 weeks remain, else left out with its dependents;|tools all in the goal&#39;s open small goals: left out, a skill gated on it gates on its gate');
 node('TREE', S.obj, 560, 850, 640, 80, 'Starter Tree', 'each skill: start day ' + dot + 'end day = milestone day|gate ' + dot + 'roots ' + dot + 'success questions');
 node('REV', S.human, 560, 980, 300, 80, 'Starter Tree Reviewing', 'remove or edit a skill|nothing saves yet');
 node('SAV', S.det, 900, 980, 300, 80, 'Starter Tree Saving', 'on the Save tap, all at once|gate keys become small goal ids');
@@ -190,7 +191,8 @@ edge('effect', 'REV', 'TREE', { exit: [0.2, 0], entry: [0.05, 1], label: 'edits'
 // Saving consumes the tree itself, straight down past the right edge of Starter Tree Reviewing.
 edge('consume', 'TREE', 'SAV', { exit: [0.765625, 1], entry: [0.5, 0], label: 'on Save' });
 edge('result', 'SAV', 'SG1b', { exit: [0.5, 1], entry: [0.5, 0] });
-edge('result', 'SG1b', 'FS1', { exit: [1, 0.5], entry: [0, 0.5] });
+// The save itself writes the goal documents, so the Firestore link starts at the process.
+edge('result', 'SAV', 'FS1', { exit: [1, 0.5], entry: [0.5, 0], pts: [[1415, 1020]], label: 'one batch' });
 
 raw('LEG1', S.note, 40, 1300, 560, 170, LEGEND('<b>SD1 rule:</b> a template only proposes. A gate names only earlier skills, every tool is in the course, and every end day falls on or before the big goal&#39;s due day.'));
 
@@ -217,6 +219,7 @@ node('GLS', S.det, 740, 620, 300, 70, 'Goal Listening', 'GoalStore.changes, a sn
 node('GSN', S.obj, 380, 620, 300, 70, 'Goal Snapshot', 'every big and small goal now|the goal screens redraw');
 
 node('ANS', S.obj, 60, 760, 230, 70, 'Answer', 'given on this device');
+node('ARC', S.det, 60, 880, 230, 70, 'Answer Recording', 'JpStore.recordAnswer');
 node('LST', S.obj, 380, 760, 300, 80, 'Local Study Store', 'JpStore ' + dot + 'sync cursor|localWrites');
 node('APS', S.det, 740, 760, 300, 80, 'Answer Pushing', 'each event with serverAt|after a short wait, one sync');
 node('EVT', S.store, 1100, 750, 300, 100, 'Study Events', 'users/{uid}/jp_events ' + dot + 'jp_days');
@@ -228,14 +231,15 @@ edge('result', 'UPL', 'MAN', { exit: [0.5, 0], entry: [0.5, 0], pts: [[530, 55],
 edge('listen', 'MAN', 'CRL', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1250, 270]], label: 'manifest changed' });
 edge('instr', 'CFS', 'CRL', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('result', 'CRL', 'CCH', { exit: [0.5, 1], entry: [0.5, 0] });
+// Course Reloading makes Lesson Catalog drop its parsed files. No link joins the two objects.
 edge('effect', 'CRL', 'CAT', { exit: [0, 0.5], entry: [0.5, 0], pts: [[530, 270]] });
-edge('instr', 'CCH', 'CAT', { exit: [0, 0.5], entry: [1, 0.5] });
 
 edge('result', 'GSV', 'GDB', { exit: [1, 0.5], entry: [0, 0.5], label: 'phone or web' });
 edge('listen', 'GDB', 'GLS', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1250, 655]], label: 'a goal changed' });
 edge('result', 'GLS', 'GSN', { exit: [0, 0.5], entry: [1, 0.5] });
 
-edge('result', 'ANS', 'LST', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('consume', 'ANS', 'ARC', { exit: [0.5, 1], entry: [0.5, 0] });
+edge('result', 'ARC', 'LST', { exit: [1, 0.5], entry: [0.25, 1], pts: [[455, 915]] });
 edge('listen', 'LST', 'APS', { exit: [1, 0.5], entry: [0, 0.5], label: 'local write' });
 edge('result', 'APS', 'EVT', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('listen', 'EVT', 'APL', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1250, 940]], label: 'other device' });

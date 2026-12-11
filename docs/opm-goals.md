@@ -22,8 +22,11 @@ keeps them in step with the starter tree:
   label, each yielding **Proposed Skills**, each picked by **Starter Template** through an
   instrument link,
 - **Big Goal**, **Course** and **Study Record** are drawn only as instrument links, on every page:
-  the starter tree reads them and uses none of them up. **Course Files** and **Course Cache** are
-  drawn only as instrument links too: course reloading copies a file and leaves it in place,
+  the starter tree reads them and uses none of them up. **Course Files** is drawn only as an
+  instrument link too: course reloading copies a file and leaves it in place. **Course Cache**
+  draws no link out, because **Lesson Catalog** drops its files through **Course Reloading**,
+- every link but an aggregation link, consume and result links included, has a process at one
+  end: no procedural link joins two objects,
 - every process box is named in bold in an OPL sentence below.
 
 No process here runs on a server or calls an AI model. A grey ellipse is our own code (the app, or the
@@ -37,8 +40,9 @@ OPL sentences:
    with its due day, the check-in weekday, an if-then, and an optional pace (lessons a week and
    a size estimate). An older big goal with no pace still reads.
 2. **Big Goal** can be active, paused, dropped or complete.
-3. **Starter Tree Building** requires **Big Goal**, **Course** and **Study Record**.
-   It yields **Small Goal** for every kept skill when the learner taps Save. It zooms into SD1.
+3. **Starter Tree Building** requires **Big Goal**, **Course**, **Study Record** and the
+   **Small Goals** the **Big Goal** already has (a skill they cover is left out, see SD1
+   sentence 8). It yields **Small Goal** for every kept skill when the learner taps Save. It zooms into SD1.
 4. **Learner** handles **Small Goal Setting**, which yields one **Small Goal** at a time, by hand.
 5. **Small Goal** consists of a can-do, its tools (items), a key phrase, 3 success questions,
    its days, **Gate** and **Roots**. **Gate** lists the small goals that must be done first.
@@ -73,11 +77,14 @@ OPL sentences:
 8. **Day Placing** consumes **Proposed Skills** and requires **Big Goal** (its due day and lessons
    a week). It yields **Starter Tree**: the skills one after another from today, each 2 to 6
    weeks at the pace. A skill past the due day ends on it if 2 weeks remain, and is left out if
-   not, with every skill gated on it.
+   not, with every skill gated on it. A proposed skill with tools, all of them in the open
+   **Small Goals** of the same **Big Goal**, is left out, and a later skill gated on it gates on
+   its gate.
 9. **Learner** handles **Starter Tree Reviewing**, which changes **Starter Tree**: a skill is
    removed or edited. Nothing saves yet.
 10. **Starter Tree Saving** consumes **Starter Tree** on the Save tap and yields **Small Goals**,
-    all at once, each gate naming small goal ids. A gated skill shows as locked. A waiting kanji
+    all at once, each gate naming small goal ids, in **Firestore** (`users/{uid}/jp_goals`), in
+    one batch. A gated skill shows as locked. A waiting kanji
     skill also carries the gate id 'kanji items', which names no skill, so it stays locked.
 
 ## SD2 — Live Syncing
@@ -93,8 +100,9 @@ OPL sentences:
    whole document.
 4. **Goal Listening** listens to **Goal Documents** and yields **Goal Snapshot**, so the goal
    screens redraw with a goal saved on the other device.
-5. An **Answer** yields **Local Study Store**. **Answer Pushing** listens to its local writes
-   and, after a short wait, yields **Study Events** in one sync.
+5. **Answer Recording** consumes an **Answer** given on this device and yields
+   **Local Study Store** (`JpStore.recordAnswer`). **Answer Pushing** listens to its local
+   writes and, after a short wait, yields **Study Events** in one sync.
 6. **Answer Pulling** listens to **Study Events** newer than the sync cursor, leaves out this
    device's own pushes, and yields **Local Study Store**.
 7. **Answer Pushing** and **Answer Pulling**, the study record listeners, stop before a sign-out,

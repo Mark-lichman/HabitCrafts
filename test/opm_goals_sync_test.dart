@@ -10,7 +10,11 @@
 //   Template object draws an instrument link to it,
 // - the reference inputs Big Goal, Course and Study Record: every link they draw is an
 //   instrument link, because the starter tree reads them and uses none of them up, and the same
-//   for Course Files and Course Cache, which course reloading copies and leaves in place,
+//   for Course Files, which course reloading copies and leaves in place. Course Cache draws no
+//   link out, because Lesson Catalog drops its files through Course Reloading. The readOnly set
+//   keeps it, so a future link out of it must be an instrument link,
+// - every link but an aggregation link, consume and result links included, has a process box
+//   at one end: no procedural link joins two objects (ruling #369),
 // - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
 
 import 'dart:io';
@@ -31,6 +35,13 @@ const String starterTemplateId = 'TPL';
 
 /// The arrow end of an instrument link in the generator's link styles (E.instr).
 const String instrumentEnd = 'endArrow=oval;endFill=0;';
+
+/// The arrow end of a consume or result link (E.consume, E.result). An effect link has it too,
+/// with a start arrow as well.
+const String consumeOrResultEnd = 'endArrow=block;endFill=1;';
+
+/// The arrow ends of an aggregation link (E.part), the one structural link the generator draws.
+const String aggregationEnd = 'endArrow=none;startArrow=block;';
 
 String _lf(String s) => s.replaceAll('\r\n', '\n');
 
@@ -211,6 +222,32 @@ void main() {
     expect(wrong, isEmpty, reason: 'draw these as instr links in $gen');
   });
 
+  test('every procedural link has a process at one end', () {
+    // OPM joins two objects only by a structural link. A consume, result, effect, instrument,
+    // agent or listener link always runs between an object and a process (ruling #369).
+    final procIds = {for (final p in procs) '${p.page}/${p.id}'};
+    final links = linksOf(doc);
+    final consumeOrResult = [
+      for (final l in links)
+        if (l.style.contains(consumeOrResultEnd) &&
+            !l.style.contains('startArrow='))
+          l
+    ];
+    expect(consumeOrResult, isNotEmpty);
+    final procedural = [
+      for (final l in links)
+        if (!l.style.contains(aggregationEnd)) l
+    ];
+    final wrong = [
+      for (final l in procedural)
+        if (!procIds.contains('${l.page}/${l.source}') &&
+            !procIds.contains('${l.page}/${l.target}'))
+          '${l.page} / ${l.source} -> ${l.target}'
+    ];
+    expect(wrong, isEmpty,
+        reason: 'put a process between these objects in $gen');
+  });
+
   test('every process box is named in an OPL sentence', () {
     final sentences = oplSentences(_lf(File(opl).readAsStringSync()));
     expect(sentences, isNotEmpty, reason: 'no OPL sentences in $opl');
@@ -221,5 +258,35 @@ void main() {
           '${p.page} / ${p.id} (${p.title})'
     ];
     expect(missing, isEmpty, reason: 'name these in bold in $opl');
+  });
+
+  test('the covered-tools rule is in the Day Placing OPL and its box', () {
+    // starterTree leaves out a skill whose tools the goal's small goals already cover, and a
+    // skill gated on it gates on its gate. The OPL and the DPL box both state that clause.
+    const clause = 'gates on its gate';
+    final sentences = oplSentences(_lf(File(opl).readAsStringSync()));
+    final dayPlacing = sentences.where((s) => s.contains('**Day Placing**'));
+    expect(dayPlacing, isNotEmpty, reason: 'no Day Placing sentence in $opl');
+    expect(dayPlacing.any((s) => s.contains(clause)), isTrue,
+        reason: 'the Day Placing sentence in $opl lost "$clause"');
+    final dpl = [
+      for (final c in doc.findAllElements('mxCell'))
+        if (c.getAttribute('id') == 'DPL') c.getAttribute('value') ?? ''
+    ];
+    expect(dpl, hasLength(1), reason: 'one DPL cell in $drawio');
+    expect(dpl.single, contains(clause),
+        reason: 'the DPL cell in $gen lost "$clause"');
+  });
+
+  test('Starter Tree Building names the Small Goals it reads in the SD', () {
+    // starterTree reads the goal's existing small goals through coveredTools, so the parent
+    // process lists them as an input, as SD1 sentence 8 does.
+    final sentences = oplSentences(_lf(File(opl).readAsStringSync()));
+    final building = sentences
+        .where((s) => s.contains('**Starter Tree Building** requires'));
+    expect(building, hasLength(1),
+        reason: 'one "Starter Tree Building requires" sentence in $opl');
+    expect(building.single, contains('**Small Goals**'),
+        reason: 'the Starter Tree Building sentence in $opl lost Small Goals');
   });
 }

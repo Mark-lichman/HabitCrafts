@@ -333,6 +333,60 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets(
+      'a screen reader reaches the Hear it button, and the card keeps its tap',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    final word = wordsOf(30).first;
+    final kana = word['kana'] as String;
+    final wordContext = word['context'] as String?;
+    final head = wordContext == null ? kana : '$kana, $wordContext';
+    await pumpLesson(tester, screen(lesson: 30));
+
+    // The speaker: found by its accessible name in the semantics tree, it is a button
+    // with a tap action. IconButton puts its tooltip in the node's tooltip, not its label.
+    final speaker = find.semantics.byPredicate(
+        (n) => n.tooltip == 'Hear it' || n.label == 'Hear it',
+        describeMatch: (_) => 'a semantics node named "Hear it"');
+    expect(speaker, findsAtLeast(1));
+    expect(speaker.evaluate().first,
+        containsSemantics(isButton: true, hasTapAction: true));
+
+    // The card: it still carries its own tap, and the tap turns it over.
+    final card = find.bySemanticsLabel('$head, tap to show the meaning').first;
+    expect(tester.getSemantics(card),
+        containsSemantics(isButton: true, hasTapAction: true));
+    final node = tester.getSemantics(card);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text(word['gloss'] as String), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the Hear it ink paints on a Material above the card fill',
+      (tester) async {
+    await pumpLesson(tester, screen(lesson: 30));
+
+    // With useMaterial3 false, IconButton paints its ink on the nearest ancestor
+    // Material. An opaque decoration between the two hides the splash and the focus
+    // highlight, so the walk up must reach a Material before any filled box.
+    final button = find.widgetWithIcon(IconButton, Icons.volume_up_outlined);
+    expect(button, findsAtLeast(1));
+    Widget? firstHit;
+    tester.element(button.first).visitAncestorElements((e) {
+      final w = e.widget;
+      final filled = w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color != null;
+      if (w is Material || filled) {
+        firstHit = w;
+        return false;
+      }
+      return true;
+    });
+    expect(firstHit, isA<Material>());
+  });
+
   testWidgets('the last-opened lesson is remembered', (tester) async {
     await pumpLesson(tester, screen(lesson: 30));
     await tester.tap(find.text('12'));
