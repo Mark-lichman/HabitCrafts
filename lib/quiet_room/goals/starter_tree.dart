@@ -23,19 +23,23 @@
 //   * Everyday talk: the word sheets of lessons [kEverydayLessons], each with a spoken can-do,
 //     each gated on the one before.
 // A sheet whose items have all left Learning is left out, and the chain closes over the gap.
+// A skill whose tools all sit in the goal's open skills ([starterTree]'s coveredTools, Task 10)
+// is left out too, so a second tree on a goal with skills proposes no repeat. The chain closes
+// over that gap the same way: a later skill gated on it gates on its gate instead.
 //
 // The skills run one after another from today, in the order of the list. A skill's span is
-// the days its new items need at the pace ([spanFor]: lessons a week times the daily new limit),
-// 2 to 6 weeks. A skill that runs past the big goal's due day ends on it if 2 weeks remain, and
-// is left out if not, with every skill gated on it. The kanji skill waits beside the chain, so
-// it takes no days from it.
+// the days its new items need at the pace ([spanFor]: lessons a week times the items the daily
+// lesson teaches, [kTeachPerDay]), 2 to 6 weeks. A skill that runs past the big goal's due
+// day ends on it if 2 weeks remain, and is left out if not, with every skill gated on it. The
+// kanji skill waits beside the chain, so it takes no days from it.
 //
 // A key phrase is kana ([isKana]): a tool's own title when it is kana, else the template's kana
 // phrase for that kind of skill.
 
 import '/components/pages/quiet_room_mastery/attempt.dart' show ItemKind;
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
-import '/components/pages/quiet_room_mastery/plan_builder.dart' show kNewPerDay;
+import '/components/pages/quiet_room_mastery/plan_builder.dart'
+    show kTeachPerDay;
 import 'goal_checks.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart'
@@ -144,9 +148,11 @@ int spanFor({
 }
 
 /// The starter tree for [big] from [template], over [catalog], seen on [today], at
-/// [lessonsPerWeek] daily lessons a week (read as 1 to 7) of [dailyNew] new items each.
-/// [leftLearning] says whether an item has left Learning. The skills come in tree order: a gate
-/// names only earlier skills. Pure.
+/// [lessonsPerWeek] daily lessons a week (read as 1 to 7) of [dailyNew] new items each. The
+/// default is what the daily lesson teaches ([kTeachPerDay]), not the daily new limit.
+/// [leftLearning] says whether an item has left Learning. [coveredTools] are the tools of the
+/// goal's open skills: a proposed skill with tools, all of them covered, is left out. The skills
+/// come in tree order: a gate names only earlier skills. Pure.
 List<StarterSkill> starterTree({
   required BigGoal big,
   required StarterTemplate template,
@@ -154,7 +160,8 @@ List<StarterSkill> starterTree({
   required int today,
   required int lessonsPerWeek,
   required bool Function(String itemId) leftLearning,
-  int dailyNew = kNewPerDay,
+  int dailyNew = kTeachPerDay,
+  Set<String> coveredTools = const {},
 }) {
   bool open(SheetTools s) => s.items.any((i) => !leftLearning(i.id));
   final sheets = sheetsOf(catalog).where(open).toList();
@@ -165,7 +172,7 @@ List<StarterSkill> starterTree({
     StarterTemplate.everydayTalk => _everyday(sheets),
   };
   return _place(
-    specs,
+    _uncovered(specs, coveredTools),
     today: today,
     dueDay: big.dueDay,
     lessonsPerWeek:
@@ -407,6 +414,27 @@ List<_Spec> _everyday(List<SheetTools> sheets) => _chain([
         _sheetSpec(s,
             'I can say the words of lesson ${s.lesson} out loud in an everyday talk.'),
     ]);
+
+/// [specs] less each spec with tools that all sit in [covered]. A later spec gated on a left-out
+/// one gates on the left-out one's gate instead, so the chain closes over the gap. A spec with
+/// no tools (a waiting skill) covers nothing, so it stays.
+List<_Spec> _uncovered(List<_Spec> specs, Set<String> covered) {
+  if (covered.isEmpty) return specs;
+  final gapGate = <String, List<String>>{};
+  final out = <_Spec>[];
+  for (final s in specs) {
+    final gate = <String>[
+      for (final k in s.gate) ...gapGate[k] ?? [k],
+    ];
+    final unique = gate.toSet().toList();
+    if (s.toolIds.isNotEmpty && s.toolIds.every(covered.contains)) {
+      gapGate[s.key] = unique;
+      continue;
+    }
+    out.add(s.withGate(unique));
+  }
+  return out;
+}
 
 /// The core skills of [toolIds]: Words for a word, Grammar for any other item, and
 /// Conversation for its can-do, as rootsOf in goal_setup_widget.dart gives a hand-made skill.

@@ -8,7 +8,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart'
-    show kNewPerDay;
+    show kNewPerDay, kTeachPerDay;
 import 'package:habit_craft/quiet_room/goals/goal_checks.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart'
@@ -114,7 +114,8 @@ List<StarterSkill> treeOf(
   StarterTemplate template, {
   int lessonsPerWeek = 5,
   bool Function(String itemId) leftLearning = nothingLeft,
-  int dailyNew = kNewPerDay,
+  int dailyNew = kTeachPerDay,
+  Set<String> coveredTools = const {},
 }) =>
     starterTree(
       big: big,
@@ -124,7 +125,30 @@ List<StarterSkill> treeOf(
       lessonsPerWeek: lessonsPerWeek,
       leftLearning: leftLearning,
       dailyNew: dailyNew,
+      coveredTools: coveredTools,
     );
+
+/// A one-lesson course of 30 kana words (#370).
+final thirty = ItemCatalog.fromDocs({
+  'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+}, {
+  'lessons': [
+    {
+      'lesson': 1,
+      'items': [
+        for (final a in const ['か', 'き', 'く', 'け', 'こ'])
+          for (final b in const ['あ', 'い', 'う', 'え', 'お', 'な'])
+            word('$a$b', 'thing $a$b'),
+      ],
+    },
+  ],
+});
+
+/// The ids of word lesson [lesson] in the made-up course.
+Set<String> lessonIds(int lesson) => {
+      for (final i in catalog.items)
+        if (i.lesson == lesson) i.id
+    };
 
 /// Whether the gates of [skills] hold a cycle: a walk along gates that comes back.
 bool hasCycle(List<StarterSkill> skills) {
@@ -524,6 +548,96 @@ void main() {
       final zero = treeOf(big, template, lessonsPerWeek: 0);
       final one = treeOf(big, template, lessonsPerWeek: 1);
       expect(zero.map((s) => s.draft.endDay), one.map((s) => s.draft.endDay));
+    });
+  });
+
+  group('the teach pace (#370)', () {
+    List<StarterSkill> thirtyTree(int dueDay, {int? dailyNew}) => starterTree(
+          big: goal('five', 'Speak like a 5-year-old.', dueDay),
+          template: StarterTemplate.everydayTalk,
+          catalog: thirty,
+          today: today,
+          lessonsPerWeek: 5,
+          leftLearning: nothingLeft,
+          dailyNew: dailyNew ?? kTeachPerDay,
+        );
+
+    test('a 30-item sheet at 5 lessons a week spans 21 days by default', () {
+      final tree = starterTree(
+        big: goal('five', 'Speak like a 5-year-old.', today + 400),
+        template: StarterTemplate.everydayTalk,
+        catalog: thirty,
+        today: today,
+        lessonsPerWeek: 5,
+        leftLearning: nothingLeft,
+      );
+      expect(tree.single.draft.toolIds, hasLength(30));
+      expect(tree.single.startDay, today);
+      expect(tree.single.draft.endDay, today + 21);
+      expect(spanFor(fresh: 30, lessonsPerWeek: 5, dailyNew: kTeachPerDay), 21);
+      // The daily new limit would have given the shortest span.
+      expect(spanFor(fresh: 30, lessonsPerWeek: 5, dailyNew: kNewPerDay),
+          kSmallGoalMinDays);
+    });
+
+    test('the due day still holds at the teach pace', () {
+      expect(thirtyTree(today + 21).single.draft.endDay, today + 21);
+      expect(thirtyTree(today + 20).single.draft.endDay, today + 20);
+      expect(thirtyTree(today + kSmallGoalMinDays - 1), isEmpty);
+    });
+  });
+
+  group('no repeat skills (#373)', () {
+    final (big, template) = d6[3];
+
+    test('a skill whose tools an open skill covers whole is left out', () {
+      final tree = treeOf(big, template,
+          coveredTools: {...lessonIds(1), ...lessonIds(2)});
+      expect(tree.map((s) => s.key), ['words-3', 'words-4', 'words-5']);
+      // The chain closes over the gap: words-3 gated on words-2, now on nothing.
+      expect(tree.first.gate, isEmpty);
+      expect(tree.first.startDay, today);
+      expect(tree[1].gate, ['words-3']);
+    });
+
+    test('a skill whose tools are covered only in part stays', () {
+      final some = lessonIds(1).take(5).toSet();
+      final tree = treeOf(big, template, coveredTools: some);
+      expect(tree.first.key, 'words-1');
+      expect(tree.first.draft.toolIds, hasLength(6));
+    });
+
+    test('a gap in the middle gates the next skill on the one before it', () {
+      final tree = treeOf(big, template, coveredTools: lessonIds(2));
+      final byKey = {for (final s in tree) s.key: s};
+      expect(byKey.keys, ['words-1', 'words-3', 'words-4', 'words-5']);
+      expect(byKey['words-3']!.gate, ['words-1']);
+    });
+
+    test('a waiting skill with no tools stays', () {
+      final prince = d6[1].$1;
+      final all = {for (final i in catalog.items) i.id};
+      final tree = treeOf(prince, StarterTemplate.readABook, coveredTools: all);
+      expect(tree.map((s) => s.key), ['kanji']);
+      expect(tree.single.gate, isEmpty);
+    });
+
+    test('a talk tree closes over covered topics to the story skill', () {
+      final coffee = d6[0].$1;
+      final full = treeOf(coffee, StarterTemplate.talkWithAPerson);
+      final topics = [
+        for (final s in full)
+          if (s.key.startsWith('topic.')) s
+      ];
+      final covered = {
+        for (final s in topics.skip(1)) ...s.draft.toolIds,
+      };
+      final tree = treeOf(coffee, StarterTemplate.talkWithAPerson,
+          coveredTools: covered);
+      final story = tree.singleWhere((s) => s.key == 'story');
+      expect(story.gate, isNot(contains(topics[1].key)));
+      expect(story.gate, contains(topics.first.key));
+      expect(hasCycle(tree), isFalse);
     });
   });
 
