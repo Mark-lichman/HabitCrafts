@@ -17,7 +17,8 @@
 //   at one end: no procedural link joins two objects (ruling #369),
 // - the OPL sentences in docs/opm-goals.md: every process box title is named in bold,
 // - the Day Placing OPL sentence and the DPL box: both state the covered-skill rule of the
-//   starter tree (which small goals count, the gate and start day of a later skill, the kanji
+//   starter tree (which small goals count, the gate and start day of a later skill, the
+//   left-out skill's own gate carried to it, the kanji
 //   waiting skill left out), and neither keeps a stale phrase of the old rule.
 
 import 'dart:io';
@@ -276,11 +277,13 @@ void main() {
     // starterTree (openSkills, Tasks 10 and 14) leaves out a skill whose tools all sit in the
     // goal's small goals that are active and not done, locked or not. A later skill gated on it
     // gates on each existing small goal that holds any of its tools and starts after its end
-    // day (#376). A Read a book tree leaves out its kanji waiting skill when an existing small
-    // goal waits on kanji items (#377). The OPL and the DPL box both state each clause (#375).
+    // day (#376), and gates on the left-out skill's own gate too (#382). A Read a book tree
+    // leaves out its kanji waiting skill when an existing small goal waits on kanji items
+    // (#377). The OPL and the DPL box both state each clause (#375).
     const clauses = [
       'active and not done, locked or not',
       'gates on the existing small goal',
+      "and on the left-out skill's own gate",
       'starts after its end day',
       'waits on kanji items',
     ];
@@ -302,7 +305,9 @@ void main() {
       expect(dpl.single, contains(clause),
           reason: 'the DPL cell in $gen lost "$clause"');
     }
-    // A covered skill no longer gates on its own gate, and "open" alone would leave locked
+    // "Gates on its gate" was the rule before #376 (the gate alone, with no existing small
+    // goal). The rule now names the left-out skill's own gate beside the small goal (#382), so
+    // the bare old phrase stays stale. "Open" alone would leave locked
     // skills out (GoalSnapshot.openSmallGoals), which the starter tree counts.
     for (final stale in ['gates on its gate', 'open small goal']) {
       expect(dayPlacing.single, isNot(contains(stale)),

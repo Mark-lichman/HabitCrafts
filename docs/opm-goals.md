@@ -30,7 +30,8 @@ keeps them in step with the starter tree:
 - every process box is named in bold in an OPL sentence below,
 - the **Day Placing** sentence and its box state the covered-skill rule: which small goals
   count (active and not done, locked or not), that a later skill gates on the existing small
-  goal and starts after its end day, and that the kanji waiting skill is left out when an
+  goal and on the left-out skill's own gate and starts after its end day, and that the kanji
+  waiting skill is left out when an
   existing small goal waits on kanji items.
 
 No process here runs on a server or calls an AI model. A grey ellipse is our own code (the app, or the
@@ -85,7 +86,8 @@ OPL sentences:
    not, with every skill gated on it. A proposed skill with tools, all of them in the
    **Small Goals** of the same **Big Goal** that are active and not done, locked or not, is left
    out. A later skill gated on it gates on the existing **Small Goal** that holds any of its tools
-   (on each that does) and starts after its end day (the last one). The kanji waiting
+   (on each that does) and on the left-out skill's own gate, and starts after its end day (the
+   last one) and after each skill of that gate ends. The kanji waiting
    skill of a Read a book tree is left out when an existing **Small Goal** waits on kanji items.
 9. **Learner** handles **Starter Tree Reviewing**, which changes **Starter Tree**: a skill is
    removed or edited. Nothing saves yet.
