@@ -84,8 +84,8 @@ OPL sentences:
    weeks at the pace. A skill past the due day ends on it if 2 weeks remain, and is left out if
    not, with every skill gated on it. A proposed skill with tools, all of them in the
    **Small Goals** of the same **Big Goal** that are active and not done, locked or not, is left
-   out. A later skill gated on it gates on the existing **Small Goal** that holds its tools (on
-   each, if more than one does) and starts after its end day (the last one). The kanji waiting
+   out. A later skill gated on it gates on the existing **Small Goal** that holds any of its tools
+   (on each that does) and starts after its end day (the last one). The kanji waiting
    skill of a Read a book tree is left out when an existing **Small Goal** waits on kanji items.
 9. **Learner** handles **Starter Tree Reviewing**, which changes **Starter Tree**: a skill is
    removed or edited. Nothing saves yet.

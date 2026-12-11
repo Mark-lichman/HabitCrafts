@@ -156,9 +156,9 @@ tmpl('T2', 'readABook', 670, 420, 280, 110, 'Read a book', 'kana reading, then e
 tmpl('T3', 'passAnExam', 970, 420, 280, 110, 'Pass an exam', 'the sheets of lessons 26 to 50 in order,|each gated on the one before;|a listening skill as a second root');
 tmpl('T4', 'everydayTalk', 1270, 420, 280, 110, 'Everyday talk', 'the word sheets of lessons 1 to 25,|each with a spoken can-do,|each gated on the one before');
 
-node('PROP', S.obj, 560, 590, 640, 80, 'Proposed Skills', 'key ' + dot + 'can-do ' + dot + 'tools ' + dot + 'key phrase (kana)|gate: keys of earlier skills, ids of existing small goals ' + dot + 'roots ' + dot + 'waits for');
+node('PROP', S.obj, 560, 590, 640, 80, 'Proposed Skills', 'key ' + dot + 'can-do ' + dot + 'tools ' + dot + 'key phrase (kana)|gate: keys of earlier skills ' + dot + 'roots ' + dot + 'waits for');
 node('DPL', S.det, 560, 700, 640, 130, 'Day Placing', 'one after another from today; a span of 2 to 6 weeks at the pace;|past the due day: ends on it if 2 weeks remain, else left out with its dependents;|tools all in the goal&#39;s small goals that are active and not done, locked or not: left out;|a later skill gated on it gates on the existing small goal and starts after its end day;|the kanji waiting skill is left out when an existing small goal waits on kanji items');
-node('TREE', S.obj, 560, 850, 640, 80, 'Starter Tree', 'each skill: start day ' + dot + 'end day = milestone day|gate ' + dot + 'roots ' + dot + 'success questions');
+node('TREE', S.obj, 560, 850, 640, 80, 'Starter Tree', 'each skill: start day ' + dot + 'end day = milestone day|gate (keys of earlier skills, ids of existing small goals) ' + dot + 'roots ' + dot + 'success questions');
 node('REV', S.human, 560, 980, 300, 80, 'Starter Tree Reviewing', 'remove or edit a skill|nothing saves yet');
 node('SAV', S.det, 900, 980, 300, 80, 'Starter Tree Saving', 'on the Save tap, all at once|gate keys become small goal ids');
 node('SG1b', S.objTop, 900, 1110, 300, 80, 'Small Goals', 'every kept skill with its gate|a gated skill shows as locked');

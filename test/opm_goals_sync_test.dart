@@ -272,9 +272,9 @@ void main() {
   test('the covered-tools rule is in the Day Placing OPL and its box', () {
     // starterTree (openSkills, Tasks 10 and 14) leaves out a skill whose tools all sit in the
     // goal's small goals that are active and not done, locked or not. A later skill gated on it
-    // gates on the existing small goal that holds its tools and starts after its end day (#376).
-    // A Read a book tree leaves out its kanji waiting skill when an existing small goal waits
-    // on kanji items (#377). The OPL and the DPL box both state each clause (#375).
+    // gates on each existing small goal that holds any of its tools and starts after its end
+    // day (#376). A Read a book tree leaves out its kanji waiting skill when an existing small
+    // goal waits on kanji items (#377). The OPL and the DPL box both state each clause (#375).
     const clauses = [
       'active and not done, locked or not',
       'gates on the existing small goal',
