@@ -84,7 +84,7 @@ Mark has four big goals, but only the coffee goal has a skill tree, and he built
 
 ## Build order (for /war)
 
-Phase 1 (Tasks 1 to 4: live sync and pipeline fixes) → Phase 2 (Tasks 5 and 6: Quiet Room controls and big goal setup) → Phase 3 (Tasks 7 to 9: starter tree module, screen and OPM diagram) → Phase 4 (Tasks 10 to 13: fixes from the Checkpoint 3 and 4 rulings, added 2026-12-10).
+Phase 1 (Tasks 1 to 4: live sync and pipeline fixes) → Phase 2 (Tasks 5 and 6: Quiet Room controls and big goal setup) → Phase 3 (Tasks 7 to 9: starter tree module, screen and OPM diagram) → Phase 4 (Tasks 10 to 13: fixes from the Checkpoint 3 and 4 rulings, added 2026-12-10) → Phase 5 (Tasks 14 to 17: fixes from the Checkpoint 5 rulings, added 2026-12-10).
 
 ## Phase 1 — Live sync and pipeline fixes
 
@@ -220,6 +220,46 @@ Added 2026-12-10 from Mark's Checkpoint 3 and 4 rulings. The Phase 3 rerun carri
 - requiresTest: false
 - requiresPackaging: false
 - deps: []
+- target repo: superproject
+
+## Phase 5 — Checkpoint 5 fixes
+
+Added 2026-12-10 from Mark's Checkpoint 5 rulings on the Phase 4 audit asks, plus follow-up #375.
+
+### Task 14: A second starter tree waits for the goal's open skills, and skips a repeat kanji skill
+- Files: `lib/quiet_room/goals/starter_tree.dart`, `lib/quiet_room/goals/starter_tree_widget.dart`, `test/starter_tree_test.dart`, `test/starter_tree_screen_test.dart`
+- Plan slice: two rulings (#376, #377). First, when a proposed skill is left out because an open skill of the goal covers its tools, a later kept skill gated on it gates on that existing open small goal (its id), and starts no earlier than the day after that small goal's end day. `starterTree` takes the open skills it needs for this (for example their ids, tools and end days) in place of the bare `coveredTools` set, and `starterSmallGoals` passes a gate id that names an existing small goal through unchanged. Second, the Read a book template leaves out its kanji waiting skill when an open skill of the goal already carries the `kKanjiItemsGate` gate. `_pick` in `starter_tree_widget.dart` passes the goal's open skills, locked or not, as `coveredToolsOf` reads them today. Tests: a kept skill gated on a covered skill gates on the existing id and starts after its end day, a skill gated on a left-out sheet that has left Learning still gates as before, a second Read a book tree shows no kanji waiting skill, and the screen test saves the existing gate id.
+- Done when: `/c/src/flutter/bin/flutter test test/starter_tree_test.dart test/starter_tree_screen_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 15: The Hear it speaker overlays the word card
+- Files: `lib/components/pages/quiet_room_lesson/quiet_room_lesson_widget.dart`, `test/quiet_room_lesson_test.dart`
+- Plan slice: ruling #378. The speaker now sits beside the word card in a Row, so a strip under it does not turn the card. Put the card and the speaker in a Stack: the card takes the full width and keeps its tap, the speaker sits on top at the right, and the card reserves right padding so its text never runs under the speaker. The speaker stays outside the card's excludeSemantics node and keeps its ink (a transparent Material under it). Tests: a tap at the card's right edge below the speaker turns the card, the speaker keeps `SemanticsAction.tap`, and a tap on the speaker does not turn the card.
+- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_lesson_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 16: The big goal size check counts the teach pace
+- Files: `lib/quiet_room/goals/goal_checks.dart`, `test/big_goal_test.dart`
+- Plan slice: ruling #379. `checkBigStretch` defaults `dailyNew` to `kTeachPerDay` (2, `plan_builder.dart`) in place of `kNewPerDay` (8), so big goal setup and the starter tree agree on what fits. Update the doc comments on `BigPaceMath` and its line example. The small goal checks (`paceMath`, `overLimitWarning`) stay as they are. Update the pinned strings and comments in `test/big_goal_test.dart`, and add a case where a target fits at 8 a day but not at 2.
+- Done when: `/c/src/flutter/bin/flutter test test/big_goal_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 17: Goals OPM says which skills cover a starter skill, and the new gate rule
+- Files: `docs/opm-goals.gen.js`, `docs/opm-goals.drawio`, `docs/opm-goals.md`, `test/opm_goals_sync_test.dart`
+- Plan slice: follow-up #375 and the Task 14 rule. SD sentence 3 and SD1 sentence 8, and the Day Placing text in the generator, say "open Small Goals", but the code counts every active, not-done skill of the goal, locked or not. Say "Small Goals of the same Big Goal that are active and not done, locked or not". Change sentence 8 so a later skill gated on a left-out skill gates on the existing Small Goal and starts after its end day, and add that the kanji waiting skill is left out when an existing Small Goal waits on kanji items. Regenerate `docs/opm-goals.drawio`, and extend the sync test to pin the new wording.
+- Done when: `/c/src/flutter/bin/flutter test test/opm_goals_sync_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: [14]
 - target repo: superproject
 
 ## Deferred validations (backstops)
