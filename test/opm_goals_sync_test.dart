@@ -15,7 +15,10 @@
 //   keeps it, so a future link out of it must be an instrument link,
 // - every link but an aggregation link, consume and result links included, has a process box
 //   at one end: no procedural link joins two objects (ruling #369),
-// - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
+// - the OPL sentences in docs/opm-goals.md: every process box title is named in bold,
+// - the Day Placing OPL sentence and the DPL box: both state the covered-skill rule of the
+//   starter tree (which small goals count, the gate and start day of a later skill, the kanji
+//   waiting skill left out), and neither keeps a stale phrase of the old rule.
 
 import 'dart:io';
 
