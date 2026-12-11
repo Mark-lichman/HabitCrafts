@@ -10,7 +10,9 @@
 //   Template object draws an instrument link to it,
 // - the reference inputs Big Goal, Course and Study Record: every link they draw is an
 //   instrument link, because the starter tree reads them and uses none of them up, and the same
-//   for Course Files and Course Cache, which course reloading copies and leaves in place,
+//   for Course Files, which course reloading copies and leaves in place. Course Cache draws no
+//   link out, because Lesson Catalog drops its files through Course Reloading. The readOnly set
+//   keeps it, so a future link out of it must be an instrument link,
 // - every link but an aggregation link, consume and result links included, has a process box
 //   at one end: no procedural link joins two objects (ruling #369),
 // - the OPL sentences in docs/opm-goals.md: every process box title is named in bold.
