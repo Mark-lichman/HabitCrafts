@@ -26,7 +26,10 @@
 // [kDefaultLessonsPerWeek] for a goal saved before it. An item has left Learning as the quest
 // tree reads it ([leftLearning], goal_tree_widget.dart). On a goal that already has skills, the
 // tree leaves out each proposed skill whose tools all sit in the goal's open skills
-// ([coveredToolsOf], Task 10), so a second tree shows no repeat.
+// ([openSkillsOfGoal], Tasks 10 and 14), so a second tree shows no repeat. A kept skill that waited
+// on a left-out one waits on the open skills that hold its tools instead, and saves their small
+// goal ids in its gate unchanged. A Read a book tree adds no kanji skill when an open skill
+// already waits on [kKanjiItemsGate].
 //
 // The quest tree (goal_tree_widget.dart) opens this screen from "Build a starter tree". It wears
 // the shared Quiet Room controls (quiet_room_controls.dart, Task 5).
@@ -68,10 +71,6 @@ const String kStarterNoGoalLine = 'No active goal to build a tree for.';
 const String kStarterEmptyLine =
     'This shape has nothing left to add: your skills cover it, you know it already, '
     'or the due day is too near.';
-
-/// The gate id a waiting skill saves with ([StarterSkill.waitsFor]). It names no skill, so the
-/// skill stays locked.
-const String kKanjiItemsGate = 'kanji items';
 
 /// What each template builds, under its name on step 1.
 String starterTemplateLine(StarterTemplate t) => switch (t) {
@@ -132,13 +131,15 @@ StarterSkill editStarterSkill(StarterSkill s,
 }
 
 /// The small goals [skills] save as, serving [big]. [idOf] names each one. A gate names the
-/// small goal ids of kept skills, and a waiting skill adds [kKanjiItemsGate]. Each keeps its
-/// start day and roots. Pure.
+/// small goal ids of kept skills, passes a gate id in [openIds] (an existing small goal of the
+/// goal) through unchanged, and drops any other key. A waiting skill adds [kKanjiItemsGate].
+/// Each keeps its start day and roots. Pure.
 List<SmallGoal> starterSmallGoals(
   List<StarterSkill> skills, {
   required BigGoal big,
   required String Function(StarterSkill skill) idOf,
   ItemCatalog? catalog,
+  Set<String> openIds = const {},
 }) {
   final ids = {for (final s in skills) s.key: idOf(s)};
   return [
@@ -153,7 +154,7 @@ List<SmallGoal> starterSmallGoals(
           itemIds: g.itemIds,
           gate: [
             for (final k in s.gate)
-              if (ids[k] case final id?) id,
+              if (ids[k] ?? (openIds.contains(k) ? k : null) case final id?) id,
             if (s.waitsFor != null) kKanjiItemsGate,
           ],
           roots: s.roots,
@@ -168,13 +169,19 @@ List<SmallGoal> starterSmallGoals(
   ];
 }
 
-/// The tools of [big]'s open skills in [smallGoals]: active and not done, locked or not. A
-/// proposed skill whose tools all sit here is left out ([starterTree]'s coveredTools), so a
-/// second tree on a goal with skills proposes no repeat. Pure.
-Set<String> coveredToolsOf(BigGoal big, Iterable<SmallGoal> smallGoals) => {
+/// [big]'s open skills in [smallGoals]: active and not done, locked or not. [starterTree] reads
+/// them as its openSkills, so a second tree on a goal with skills proposes no repeat. Pure.
+List<SmallGoal> openSkillsOfGoal(BigGoal big, Iterable<SmallGoal> smallGoals) =>
+    [
       for (final s in smallGoals)
         if (s.bigGoalId == big.id && s.status == GoalStatus.active && !s.isDone)
-          ...s.itemIds,
+          s,
+    ];
+
+/// The tools of [big]'s open skills ([openSkillsOfGoal]). A proposed skill whose tools all sit here
+/// is left out. Pure.
+Set<String> coveredToolsOf(BigGoal big, Iterable<SmallGoal> smallGoals) => {
+      for (final s in openSkillsOfGoal(big, smallGoals)) ...s.itemIds,
     };
 
 /// Saves the small goals of a starter tree, all at once.
@@ -227,9 +234,9 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
   ItemCatalog? _catalog;
   Map<String, MasteryState> _mastery = const {};
 
-  /// The tools of the goal's open skills ([coveredToolsOf]). A proposed skill they cover whole
-  /// is left out.
-  Set<String> _covered = const {};
+  /// The goal's open skills, locked or not ([openSkillsOfGoal]). A proposed skill they cover whole
+  /// is left out, and a later skill waits on them in its place.
+  List<SmallGoal> _open = const [];
 
   /// The template picked on step 1. Null shows step 1.
   StarterTemplate? _template;
@@ -299,12 +306,12 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
       final store = widget.store ?? await sharedJpStore();
       final mastery = await store.allMastery();
       final catalog = widget.catalog ?? await ItemCatalog.load();
-      final covered = coveredToolsOf(big, goals.smallGoals);
+      final open = openSkillsOfGoal(big, goals.smallGoals);
       if (mounted && load == _loads) {
         setState(() {
           _source = source;
           _big = big;
-          _covered = covered;
+          _open = open;
           _mastery = mastery;
           _catalog = catalog;
           _loaded = true;
@@ -331,7 +338,7 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
         today: widget.clock.today(),
         lessonsPerWeek: big.lessonsPerWeek ?? kDefaultLessonsPerWeek,
         leftLearning: (id) => leftLearning(_mastery[id]),
-        coveredTools: _covered,
+        openSkills: _open,
       );
     });
   }
@@ -381,6 +388,7 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
       big: big,
       idOf: (_) => widget.newId?.call() ?? 'small-$stamp-${n++}',
       catalog: _catalog,
+      openIds: {for (final s in _open) s.id},
     );
     setState(() {
       _saving = true;
@@ -534,7 +542,8 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
       ].join(', ');
 
   Widget _branch(QuietRoomTokens t, StarterSkill s) {
-    final byKey = {for (final k in _skills) k.key: k};
+    final byKey = {for (final k in _skills) k.key: k.draft.canDo};
+    final openById = {for (final o in _open) o.id: o.canDo};
     final gated = s.gate.isNotEmpty || s.waitsFor != null;
     final editing = _editing == s.key;
     final small = qrText(t, size: 13, color: t.inkMuted);
@@ -573,7 +582,7 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
           if (s.gate.isNotEmpty)
             Text(
                 'Opens after: ${[
-                  for (final k in s.gate) byKey[k]?.draft.canDo ?? k
+                  for (final k in s.gate) byKey[k] ?? openById[k] ?? k
                 ].join(', ')}',
                 style: qrText(t, size: 13, color: t.ink)),
           if (s.waitsFor case final why?)
