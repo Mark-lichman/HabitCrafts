@@ -1,9 +1,11 @@
-// deleteAccountData: the Delete Account button's Firestore steps (Task 15, S4, PIN-8).
-// It runs against an in-memory Firestore. The suite checks that success removes the
-// user's habits, the user's member states and the user document, and leaves another
-// user's records alone. It also checks that a failing member-state commit throws to the
-// caller before the user document is touched. The failure is planted with
-// mock_exceptions on one member state's `delete`, which the batch commit calls.
+// deleteAccountData: the Firestore steps the Delete Account button ran until #385 (Task 15,
+// S4, PIN-8). The button now deletes the Auth user only (test/delete_account_test.dart),
+// and the server trigger deletes the data. The action stays in the index. It runs against
+// an in-memory Firestore. The suite checks that success removes the user's habits, the
+// user's member states and the user document, and leaves another user's records alone. It
+// also checks that a failing member-state commit throws to the caller before the user
+// document is touched. The failure is planted with mock_exceptions on one member state's
+// `delete`, which the batch commit calls.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';

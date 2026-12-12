@@ -16,7 +16,7 @@ import '/flutter_flow/flutter_flow_widgets.dart';
 import 'dart:ui';
 import '/custom_code/actions/index.dart' as actions;
 import '/index.dart';
-import '/quiet_room/report_caught.dart';
+import '/quiet_room/delete_account.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:collection/collection.dart';
 import 'package:expandable/expandable.dart';
@@ -558,7 +558,7 @@ class _ProfilePageWidgetState extends State<ProfilePageWidget>
                                                     return AlertDialog(
                                                       title: Text('WARNING'),
                                                       content: Text(
-                                                          'This is permanently delete your account and all the data associated with it. Are you sure you\'d like to proceed?'),
+                                                          'This will permanently delete your account and all the data associated with it. Are you sure you\'d like to proceed?'),
                                                       actions: [
                                                         TextButton(
                                                           onPressed: () =>
@@ -581,51 +581,30 @@ class _ProfilePageWidgetState extends State<ProfilePageWidget>
                                                 ) ??
                                                 false;
                                         if (confirmDialogResponse) {
-                                          logFirebaseEvent(
-                                              'Button_custom_action');
-                                          // A failed delete stops here, before the auth
-                                          // delete, so the user can try again (S4).
-                                          try {
-                                            await actions.deleteAccountData(
-                                                currentUserReference!);
-                                          } catch (error, stack) {
-                                            reportCaught(error, stack,
-                                                reason: 'deleting an account');
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    'Could not delete your account. Please try again.',
-                                                    style: TextStyle(
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primaryText,
-                                                    ),
-                                                  ),
-                                                  duration: Duration(
-                                                      milliseconds: 4000),
-                                                  backgroundColor:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .error,
-                                                ),
-                                              );
-                                            }
-                                            safeSetState(() {});
-                                            return;
-                                          }
                                           logFirebaseEvent('Button_auth');
-                                          await authManager.deleteUser(context);
-                                          // The web forgets the deleted account's study
-                                          // record, unsynced answers too.
-                                          await JpSyncHost.instance.forget();
-                                          logFirebaseEvent(
-                                              'Button_navigate_to');
-
-                                          context.goNamed(
-                                              InitialPageWidget.routeName);
+                                          // #385: the Auth delete runs first, after a
+                                          // re-authentication when the sign-in is old.
+                                          // The server trigger deletes the data, so a
+                                          // failure leaves the account whole and says why.
+                                          // Only a deleted account forgets this device's
+                                          // study record, unsynced answers too.
+                                          await runDeleteAccount(
+                                            context,
+                                            deleteUser: () =>
+                                                authManager.deleteUser(
+                                              context,
+                                              askPassword: () =>
+                                                  askDeletePassword(context),
+                                            ),
+                                            forget: () =>
+                                                JpSyncHost.instance.forget(),
+                                            openLaunch: () {
+                                              logFirebaseEvent(
+                                                  'Button_navigate_to');
+                                              context.goNamed(
+                                                  InitialPageWidget.routeName);
+                                            },
+                                          );
                                         }
 
                                         safeSetState(() {});
