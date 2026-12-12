@@ -6,8 +6,8 @@
 // unscored draft. The cases: the part order and the "Practice · 1 of 3" line, the attempt written
 // at answer time with the entry's `wasDue` and source (ASK-6), the no-credit card (PIN-3), the
 // Clear and Mastered cards (the third right surprise check, and a cached old-rule Shaky item's
-// regain), a wrong with no card
-// (straight on when the answer was on screen, else the probe held under one Next, with the
+// regain), a wrong (a miss card that says it comes back when the answer was on screen, #390,
+// else the probe held under one Next, with the
 // real probes) and its re-ask as the last entry of its section, not due (PIN-11, operator
 // ruling 2026-11-05), the skip that moves an entry to the end of its
 // section once, the soft stop at the target with Stop and Keep going, the end at the ceiling
@@ -710,14 +710,16 @@ void main() {
         target: 10000, ceiling: 20000);
     final h = await pumpSession(tester, plan);
     await h.tap('answer wrong');
-    // The first wrong asks once more; the return is already queued, so the part has 6.
+    // The first wrong asks once more; the return is already queued, but the part still
+    // counts its 5 different cards (#390).
     expect(h.shows(kOneMoreTry), isTrue);
     expect(h.onScreen, words[0].id);
     await h.tap('answer wrong');
     // The fake probe's draft does not say the answer was on screen, so the probe stays.
     expect(h.onScreen, words[0].id);
     expect(h.shows(kOneMoreTry), isFalse);
-    expect(h.shows('Practice · 1 of 6'), isTrue);
+    expect(h.shows('Practice · 1 of 5'), isTrue);
+    expect(h.shows(kComesBackLine), isTrue);
     for (final retired in [
       'Not this time',
       'Not quite',
@@ -731,9 +733,9 @@ void main() {
       expect(h.onScreen, rest[i].itemId);
       await h.answer(Grade.clear);
     }
-    // The re-ask is the last entry of Due, before New.
+    // The re-ask is the last entry of Due, before New, and keeps its first number (#390).
     expect(h.onScreen, words[0].id);
-    expect(h.shows('Practice · 6 of 6'), isTrue);
+    expect(h.shows('Practice · 1 of 5'), isTrue);
     final stored = DayPlan.decode((await h.store.day(today))!.plan)
         .section(PlanSection.practice);
     expect(stored.last.itemId, words[0].id);
@@ -990,13 +992,16 @@ void main() {
     });
 
     testWidgets(
-        'an answer after the hint ladder showed the answer is help: no miss, straight on',
-        (tester) async {
+        'an answer after the hint ladder showed the answer is help: no miss, no '
+        'second try, and a card says it comes back (#390)', (tester) async {
       final h = await onCheck(tester);
       await h.tap('answer after the ladder');
-      expect(h.shows(kOneMoreTry), isFalse);
-      expect(h.onScreen, words[1].id,
-          reason: 'the answer was on screen, so the session moves on');
+      expect(h.shows(kOneMoreTry), isFalse,
+          reason: 'the answer was on screen: no second try');
+      expect(h.onScreen, isNull, reason: 'a card, not the next probe');
+      expect(h.shows(kComesBackLine), isTrue);
+      await h.tap('Next');
+      expect(h.onScreen, words[1].id);
       final a = (await h.store.attempts(itemId: particle.id)).single;
       expect(a.hintLevel, greaterThan(0));
       expect(creditOf(a), AnswerCredit.none);
@@ -1080,8 +1085,9 @@ void main() {
       return h;
     }
 
-    testWidgets('Not yet on a word card moves straight on, with no card',
-        (tester) async {
+    testWidgets(
+        'Not yet on a word card shows a card that says it comes back, then the next '
+        'word (#390)', (tester) async {
       final plan = planOf([
         entryOf(words[0], PlanSection.practice),
         entryOf(words[1], PlanSection.practice),
@@ -1091,11 +1097,13 @@ void main() {
           reason: 'the card shows the meaning');
       await h.tap('Show me');
       await h.tap('Not yet');
-      // The next word's card, with no result card and no Next between.
-      expect(h.shows('Practice · 2 of 3'), isTrue);
+      // A miss card that says the word comes back, as a skip's card does, under one Next.
+      expect(h.shows('Not quite'), isTrue);
+      expect(h.shows(kComesBackLine), isTrue);
+      await h.tap('Next');
+      // The next word's card; the re-ask does not grow the part's total.
+      expect(h.shows('Practice · 2 of 2'), isTrue);
       expect(h.shows(words[1].probes.first.text), isTrue);
-      expect(h.shows('Next'), isFalse);
-      expect(h.shows('Not quite'), isFalse);
       final onItem = await h.store.attempts(itemId: words[0].id);
       expect([for (final a in onItem) a.grade], [Grade.wrong]);
       // The re-ask is the last entry of Due.
@@ -1136,7 +1144,8 @@ void main() {
       // Still the particle, under its line from before the re-ask, until Next.
       expect(h.shows('Practice · 1 of 2'), isTrue);
       await h.tap('Next');
-      expect(h.shows('Practice · 2 of 3'), isTrue);
+      expect(h.shows('Practice · 2 of 2'), isTrue,
+          reason: 'the re-ask does not grow the total (#390)');
       expect(h.shows(words[1].probes.first.text), isTrue);
     });
 
@@ -1534,19 +1543,25 @@ void main() {
       expect(h.shows('Not counted'), isTrue);
       expect(h.shows('It comes back later in this part.'), isTrue);
       await h.tap('Next');
+      // The next card takes its own number, never the skipped card's (#390).
       expect(h.onScreen, words[1].id);
-      expect(h.shows('Practice · 1 of 3'), isTrue);
+      expect(h.shows('Practice · 2 of 3'), isTrue);
       await h.answer(Grade.clear);
       await h.answer(Grade.clear);
       expect(h.onScreen, words[0].id,
           reason: 'the skipped item, last in Practice');
-      expect(h.shows('Practice · 3 of 3'), isTrue);
+      expect(h.shows('Practice · 1 of 3'), isTrue,
+          reason: 'the skipped card keeps its first number (#390)');
       await h.answer(Grade.clear);
       expect(h.onScreen, words[3].id);
       await h.answer(Grade.clear);
       expect(h.shows('Done for today'), isTrue);
-      // The skip is an answer on the end card; it is none of the three listed counts.
-      expect(h.shows('5 answered · 4 right · 0 with help · 0 missed'), isTrue);
+      // The skip is an answer on the end card, in its own not counted part, so the parts
+      // add up to the total (#392).
+      expect(
+          h.shows(
+              '5 answered · 4 right · 0 with help · 0 missed · 1 not counted'),
+          isTrue);
       final onItem = await h.store.attempts(itemId: words[0].id);
       expect([for (final a in onItem) a.grade], [Grade.unscored, Grade.clear]);
       expect((await h.store.mastery(words[0].id))!.credits.length, 1);
@@ -1568,7 +1583,10 @@ void main() {
       expect(h.onScreen, words[1].id, reason: 'a requeued entry stays put');
       await h.answer(Grade.unscored);
       expect(h.shows('Done for today'), isTrue);
-      expect(h.shows('4 answered · 0 right · 0 with help · 0 missed'), isTrue);
+      expect(
+          h.shows(
+              '4 answered · 0 right · 0 with help · 0 missed · 4 not counted'),
+          isTrue);
       final record = await h.store.day(today);
       expect(record!.position, 2);
       expect(
