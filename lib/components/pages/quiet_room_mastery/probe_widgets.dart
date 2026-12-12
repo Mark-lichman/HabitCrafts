@@ -1059,8 +1059,19 @@ class _WordRecallProbeState extends State<WordRecallProbe>
     if (_card) {
       children.addAll([
         if (!_cardRevealed && _grade == null)
-          _button(t, 'Show me', () => setState(() => _cardRevealed = true),
-              primary: true),
+          Row(children: [
+            Expanded(
+                child: _button(
+                    t, 'Show me', () => setState(() => _cardRevealed = true),
+                    primary: true)),
+            const SizedBox(width: 10),
+            Expanded(
+                child: _button(
+                    t,
+                    'Skip',
+                    () => _report(widget.probe, _grade0(Outcome.none),
+                        revealed: false))),
+          ]),
         if (_cardRevealed) _answerLine(t, widget.probe.answer),
         if (_cardRevealed && _grade == null)
           _marks(t, miss: 'Not yet', got: 'Knew it', onMark: _cardMark),
