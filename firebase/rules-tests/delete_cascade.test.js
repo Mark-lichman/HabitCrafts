@@ -4,8 +4,10 @@
 // Runs under `firebase emulators:exec` with the Auth, Functions, Firestore and
 // Storage emulators (see package.json). The test deletes a real Auth user, so
 // the real `deleteAllUserData` trigger in custom_cloud_functions runs, and the
-// test waits until it has emptied users/{uid}/jp_events, jp_days, devices and
-// jp_goals.
+// test waits until it has emptied users/{uid}/jp_events, jp_days, devices,
+// jp_goals, jp_materials and jp_profile. The app's Delete Account deletes the
+// Auth user only, so this trigger is the one path that deletes the data
+// (plan 2026-12-11 Task 2, A5, #385).
 'use strict';
 
 const { test, before, after } = require('node:test');
@@ -143,6 +145,14 @@ async function seedSyncedAccount(uid) {
   await assertSucceeds(setDoc(doc(phone, 'users', uid, 'devices', 'device-a'), { lastSyncAt: 1 }));
   await assertSucceeds(setDoc(doc(browser, 'users', uid, 'devices', 'device-b'), { lastSyncAt: 1 }));
   await assertSucceeds(setDoc(doc(phone, 'users', uid, 'jp_goals', 'big-coffee'), goal()));
+  // The onboarding plan's material choice and onboarding step (A5). They are
+  // written past the rules, so the seed does not depend on their rule blocks.
+  await asAdmin((db) =>
+    setDoc(doc(db, 'users', uid, 'jp_materials', 'starter'), { kind: 'starter', addedAt: 1 }),
+  );
+  await asAdmin((db) =>
+    setDoc(doc(db, 'users', uid, 'jp_profile', 'onboarding'), { step: 'goal', done: false }),
+  );
 }
 
 async function cascadeState(uid) {
@@ -153,6 +163,8 @@ async function cascadeState(uid) {
     jp_days: await countDocs(uid, 'jp_days'),
     devices: await countDocs(uid, 'devices'),
     jp_goals: await countDocs(uid, 'jp_goals'),
+    jp_materials: await countDocs(uid, 'jp_materials'),
+    jp_profile: await countDocs(uid, 'jp_profile'),
   });
 }
 
@@ -162,17 +174,21 @@ async function cascadeDone(uid) {
     (await countDocs(uid, 'jp_events')) === 0 &&
     (await countDocs(uid, 'jp_days')) === 0 &&
     (await countDocs(uid, 'devices')) === 0 &&
-    (await countDocs(uid, 'jp_goals')) === 0
+    (await countDocs(uid, 'jp_goals')) === 0 &&
+    (await countDocs(uid, 'jp_materials')) === 0 &&
+    (await countDocs(uid, 'jp_profile')) === 0
   );
 }
 
-test('deleting the Auth user empties jp_events, jp_days, devices and jp_goals (PIN-14, D7)', async () => {
+test('deleting the Auth user empties jp_events, jp_days, devices, jp_goals, jp_materials and jp_profile (PIN-14, D7, A5)', async () => {
   const uid = `cascade-${randomUUID()}`;
   await seedSyncedAccount(uid);
   assert.equal(await countDocs(uid, 'jp_events'), 2);
   assert.equal(await countDocs(uid, 'jp_days'), 1);
   assert.equal(await countDocs(uid, 'devices'), 2);
   assert.equal(await countDocs(uid, 'jp_goals'), 1);
+  assert.equal(await countDocs(uid, 'jp_materials'), 1);
+  assert.equal(await countDocs(uid, 'jp_profile'), 1);
 
   await deleteAuthUser(uid);
 
@@ -182,6 +198,36 @@ test('deleting the Auth user empties jp_events, jp_days, devices and jp_goals (P
     true,
     'the cleanup leaves a deleted_accounts marker',
   );
+});
+
+test('deleting the Auth user deletes the habits and group member states the app no longer deletes (#385)', async () => {
+  const uid = `owned-${randomUUID()}`;
+  const other = `other-${randomUUID()}`;
+  await createAuthUser(uid);
+  await asAdmin(async (db) => {
+    const me = doc(db, 'users', uid);
+    const them = doc(db, 'users', other);
+    await setDoc(me, { uid, display_name: 'Learner' });
+    await setDoc(doc(db, 'habits', `${uid}-h`), { user: me });
+    await setDoc(doc(db, 'group_member_state', `${uid}-m`), { member: me });
+    await setDoc(doc(db, 'habits', `${other}-h`), { user: them });
+  });
+
+  await deleteAuthUser(uid);
+
+  await waitFor(
+    async () =>
+      !(await exists(`users/${uid}`)) &&
+      !(await exists(`habits/${uid}-h`)) &&
+      !(await exists(`group_member_state/${uid}-m`)),
+    async () =>
+      JSON.stringify({
+        profile: await exists(`users/${uid}`),
+        habit: await exists(`habits/${uid}-h`),
+        memberState: await exists(`group_member_state/${uid}-m`),
+      }),
+  );
+  assert.equal(await exists(`habits/${other}-h`), true, "another user's habit stays");
 });
 
 test('after account delete, a device that recreates users/{uid} still cannot write study data (PIN-13)', async () => {
