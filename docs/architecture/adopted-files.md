@@ -88,8 +88,8 @@ will not open (End state 7).
 
 The rows dated 2026-11-28 come from the standards hardening plan
 (`docs/plans/2026-11-28-habitcrafts-standards-hardening.md`, Tasks 14 and 15). The delete actions
-now throw on a failed commit, so the group delete button and the Delete Account button must catch
-the error and tell the user (S4).
+now throw on a failed commit, so the group delete button must catch the error and tell the user
+(S4). Since #385 the Delete Account button deletes the Auth user only and calls no delete action.
 
 The rows dated 2026-12-04 come from the learning-mastery build
 (`docs/plans/2026-11-30-learning-mastery-build.md`, Task 18). The Japanese goals moved to
