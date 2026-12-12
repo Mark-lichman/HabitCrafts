@@ -1,9 +1,10 @@
 // Delete Account (End state 2, #385, plan 2026-12-11 Task 2).
 //
-// The order is: confirm, re-authenticate when the last sign-in is older than
-// five minutes, delete the Auth user, then forget the local record and open
-// the launch screen. The server cascade deletes the data, so the app deletes
-// no Firestore document itself. On any failure nothing is deleted, the learner
+// The order is: confirm, re-authenticate when the sign-in is older than five
+// minutes (on the phone this device's ID token authTime, on the web the
+// account's lastSignInTime, plan Task 17, #410), delete the Auth user, then
+// forget the local record and open the launch screen. The server cascade
+// deletes the data, so the app deletes no Firestore document itself. On any failure nothing is deleted, the learner
 // stays signed in and the page says why.
 //
 // Firebase is faked through the manager's constructor seams, as in
@@ -38,23 +39,51 @@ class _FakeCredential implements UserCredential {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeToken implements IdTokenResult {
+  _FakeToken(this.authTime);
+
+  @override
+  final DateTime? authTime;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Records each call the manager makes on the user, in order.
+///
+/// [lastSignIn] is the account-wide `metadata.lastSignInTime`. [tokenAuthTime]
+/// is this device's ID token `authTime`, and it defaults to [lastSignIn]. Token
+/// reads are counted in [tokenReads], not in [calls].
 class _FakeUser implements User {
   _FakeUser({
     this.lastSignIn,
+    DateTime? tokenAuthTime,
+    bool tokenAuthTimeUnknown = false,
+    this.tokenError,
     this.providers = const ['password'],
     this.isAnonymous = false,
     this.reauthError,
     this.deleteError,
-  });
+  }) : tokenAuthTime =
+            tokenAuthTimeUnknown ? null : (tokenAuthTime ?? lastSignIn);
 
   final DateTime? lastSignIn;
+  final DateTime? tokenAuthTime;
+  final Object? tokenError;
   final List<String> providers;
   final FirebaseAuthException? reauthError;
   final FirebaseAuthException? deleteError;
   final calls = <String>[];
+  var tokenReads = 0;
   AuthCredential? credential;
   AuthProvider? provider;
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async {
+    tokenReads++;
+    if (tokenError != null) throw tokenError!;
+    return _FakeToken(tokenAuthTime);
+  }
 
   @override
   final bool isAnonymous;
@@ -381,6 +410,107 @@ void main() {
           .deleteUser(_FakeContext(), askPassword: _noPassword);
       expect(anonResult.deleted, isFalse);
       expect(anon.calls, isEmpty);
+    });
+  });
+
+  // Ruling A (2026-12-12): the phone reads this device's ID token authTime,
+  // because metadata.lastSignInTime is the account-wide last sign-in. The web
+  // keeps lastSignInTime, so no await comes before the re-auth popup.
+  group('the recency check reads the right sign-in time', () {
+    test(
+        'on the phone a stale token time re-authenticates, '
+        'though another device signed in a minute ago', () async {
+      final user = _FakeUser(
+        lastSignIn: _now.subtract(const Duration(minutes: 1)),
+        tokenAuthTime: _now.subtract(const Duration(days: 2)),
+      );
+
+      final result = await _manager(user)
+          .deleteUser(_FakeContext(), askPassword: () async => 'secret');
+
+      expect(result.deleted, isTrue);
+      expect(user.tokenReads, 1);
+      expect(user.calls, ['reauth:credential:password', 'delete']);
+    });
+
+    test(
+        'on the phone a fresh token time deletes with no re-authentication, '
+        'though the account-wide time is old', () async {
+      final user = _FakeUser(
+        lastSignIn: _now.subtract(const Duration(days: 2)),
+        tokenAuthTime: _now.subtract(const Duration(minutes: 2)),
+      );
+
+      final result = await _manager(user)
+          .deleteUser(_FakeContext(), askPassword: _noPassword);
+
+      expect(result.deleted, isTrue);
+      expect(user.tokenReads, 1);
+      expect(user.calls, ['delete']);
+    });
+
+    test('on the phone an unknown token time re-authenticates', () async {
+      final user = _FakeUser(
+        lastSignIn: _now.subtract(const Duration(minutes: 1)),
+        tokenAuthTimeUnknown: true,
+      );
+
+      final result = await _manager(user)
+          .deleteUser(_FakeContext(), askPassword: () async => 'secret');
+
+      expect(result.deleted, isTrue);
+      expect(user.calls, ['reauth:credential:password', 'delete']);
+    });
+
+    test('on the phone a failed token read re-authenticates', () async {
+      final user = _FakeUser(
+        lastSignIn: _now.subtract(const Duration(minutes: 1)),
+        tokenError: FirebaseAuthException(code: 'network-request-failed'),
+      );
+
+      final result = await _manager(user)
+          .deleteUser(_FakeContext(), askPassword: () async => 'secret');
+
+      expect(result.deleted, isTrue);
+      expect(user.tokenReads, 1);
+      expect(user.calls, ['reauth:credential:password', 'delete']);
+    });
+
+    test(
+        'on the web the popup opens before any token read, '
+        'though this token is fresh', () async {
+      final user = _FakeUser(
+        lastSignIn: _now.subtract(const Duration(days: 2)),
+        tokenAuthTime: _now.subtract(const Duration(minutes: 1)),
+        providers: ['google.com'],
+      );
+
+      // Assert before the first await: the popup must already be open.
+      final pending = _manager(user, isWeb: true)
+          .deleteUser(_FakeContext(), askPassword: _noPassword);
+      expect(user.calls, ['reauth:popup:google.com']);
+      expect(user.tokenReads, 0);
+      final result = await pending;
+
+      expect(result.deleted, isTrue);
+      expect(user.tokenReads, 0);
+      expect(user.calls, ['reauth:popup:google.com', 'delete']);
+    });
+
+    test('on the web a recent account-wide sign-in deletes with no token read',
+        () async {
+      final user = _FakeUser(
+        lastSignIn: _now.subtract(const Duration(minutes: 1)),
+        tokenAuthTime: _now.subtract(const Duration(days: 2)),
+        providers: ['google.com'],
+      );
+
+      final result = await _manager(user, isWeb: true)
+          .deleteUser(_FakeContext(), askPassword: _noPassword);
+
+      expect(result.deleted, isTrue);
+      expect(user.tokenReads, 0);
+      expect(user.calls, ['delete']);
     });
   });
 

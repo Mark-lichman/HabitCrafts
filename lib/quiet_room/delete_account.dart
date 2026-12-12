@@ -1,8 +1,9 @@
 // Delete Account (#385, plan 2026-12-11 Task 2, End state 2).
 //
 // The order: the page confirms, `FirebaseAuthManager.deleteUser`
-// re-authenticates when the last sign-in is older than five minutes, then
-// deletes the Auth user. Only then does [runDeleteAccount] forget the local
+// re-authenticates when the sign-in is older than five minutes (on the phone
+// this device's token sign-in time, on the web the account's last sign-in),
+// then deletes the Auth user. Only then does [runDeleteAccount] forget the local
 // study record and open the launch screen. The app deletes no Firestore data:
 // the server trigger `deleteAllUserData` (`auth.user().onDelete`) deletes the
 // account's data once the Auth user is gone. So a failed step leaves the

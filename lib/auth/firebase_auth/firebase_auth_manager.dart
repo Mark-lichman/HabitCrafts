@@ -119,7 +119,9 @@ class FirebaseAuthManager extends AuthManager
       return const DeleteUserResult.failed(kDeleteNotSignedIn);
     }
     try {
-      if (!_signedInRecently(user)) {
+      final recent =
+          _isWeb ? _signedInRecentlyWeb(user) : await _signedInRecently(user);
+      if (!recent) {
         final reauthenticated = await _reauthenticate(user, askPassword);
         if (reauthenticated == null) {
           return const DeleteUserResult.failed(kDeleteSignInAgain);
@@ -137,10 +139,27 @@ class FirebaseAuthManager extends AuthManager
     }
   }
 
-  bool _signedInRecently(User user) {
-    final last = user.metadata.lastSignInTime;
-    return last != null && _now().difference(last) < recentSignIn;
+  bool _isRecent(DateTime? signIn) =>
+      signIn != null && _now().difference(signIn) < recentSignIn;
+
+  /// On the phone the check reads this device's ID token `authTime`. The
+  /// account-wide `metadata.lastSignInTime` also moves when another device
+  /// signs in, and then `user.delete` throws `requires-recent-login`. A token
+  /// read that throws counts as not recent, so the learner re-authenticates.
+  Future<bool> _signedInRecently(User user) async {
+    try {
+      return _isRecent((await user.getIdTokenResult()).authTime);
+    } catch (_) {
+      return false;
+    }
   }
+
+  /// On the web the check reads `metadata.lastSignInTime` with no `await`, so
+  /// the re-auth popup still opens inside the learner's tap. A recent sign-in
+  /// on another device can skip re-auth here, and the delete then fails safe
+  /// with [kDeleteSignInAgain].
+  bool _signedInRecentlyWeb(User user) =>
+      _isRecent(user.metadata.lastSignInTime);
 
   /// Re-authenticates [user] with the first provider it signed in with that
   /// the app supports. Returns true when it did, false when the learner
