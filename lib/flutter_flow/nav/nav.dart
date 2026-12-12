@@ -170,9 +170,11 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => LoginPageWidget(),
         ),
         FFRoute(
-          name: SignupPageWidget.routeName,
-          path: SignupPageWidget.routePath,
-          builder: (context, params) => SignupPageWidget(),
+          // The Quiet Room sign-up (onboarding plan Task 1, #387). It keeps the generated
+          // page's name and path, so the generated SignupPageWidget stays in the tree unused.
+          name: QuietRoomSignupWidget.routeName,
+          path: QuietRoomSignupWidget.routePath,
+          builder: (context, params) => const QuietRoomSignupWidget(),
         ),
         FFRoute(
           name: GroupsPageWidget.routeName,
