@@ -113,6 +113,24 @@ class AccountSetup {
   static String _liveFallbackName() => currentUserDisplayName;
 }
 
+/// The reason a failed [AccountSetup] carries to the crash reporter.
+const kAccountSetupFailureReason = 'sign-in: account setup failed';
+
+/// Runs [QuietRoomAuthEntry.setUpAccount] and reports a failure instead of throwing it.
+///
+/// The setup is best-effort. The user is already signed in, and `prepareAuthEvent` has
+/// stopped the router redirect, so a throw here would strand them on the entry screen. A
+/// missed search row is added at the next sign-in, because [AccountSetup.run] checks for it
+/// on every sign-in.
+Future<void> _setUpOrReport(QuietRoomAuthEntry entry, BaseAuthUser user,
+    {String? name}) async {
+  try {
+    await entry.setUpAccount(user, name: name);
+  } catch (e, s) {
+    reportCaught(e, s, reason: kAccountSetupFailureReason);
+  }
+}
+
 String? _checkEmail(String? v) {
   final s = (v ?? '').trim();
   if (s.isEmpty) return 'Enter your email address.';
@@ -164,7 +182,7 @@ class _QuietRoomSignupWidgetState extends State<QuietRoomSignupWidget> {
       GoRouter.of(context).prepareAuthEvent();
       final user = await signIn();
       if (user == null) return;
-      await _entry.setUpAccount(user, name: name);
+      await _setUpOrReport(_entry, user, name: name);
       if (!mounted) return;
       context.goNamed(HomePageWidget.routeName);
     } finally {

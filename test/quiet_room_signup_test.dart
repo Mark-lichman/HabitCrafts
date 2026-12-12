@@ -17,6 +17,7 @@ import 'package:habit_craft/components/pages/home_page/home_page_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_auth/quiet_room_login_widget.dart';
 import 'package:habit_craft/components/pages/signup_page/signup_page_widget.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -59,6 +60,9 @@ class _Fake {
   final calls = <String>[];
   final setups = <String>[];
 
+  /// When set, the setup throws this after it records its run, as a failed Firestore write.
+  Object? setupError;
+
   QuietRoomAuthEntry get entry => QuietRoomAuthEntry(
         signInWithEmail: (_, email, password) async {
           calls.add('email:$email');
@@ -78,6 +82,8 @@ class _Fake {
         },
         setUpAccount: (user, {name}) async {
           setups.add('${user.uid}:${name ?? '-'}');
+          final error = setupError;
+          if (error != null) throw error;
         },
         showApple: showApple,
       );
@@ -296,6 +302,71 @@ void main() {
       expect(fake.setups, ['e-uid:-']);
       expect(find.text('Today screen'), findsOneWidget);
     });
+  });
+
+  // A failed setup must not strand a signed-in user on the entry screen. The setup is
+  // best-effort, so each entry path reports the error as non-fatal and still opens Today.
+  group('a failed account setup is reported and still opens Today', () {
+    final reports = <String>[];
+
+    setUp(() {
+      reports.clear();
+      debugIsWebOverride = false;
+      debugCrashRecorderOverride =
+          (error, stack, {required reason, required fatal}) async {
+        reports.add('$reason|$error|fatal=$fatal');
+      };
+    });
+    tearDown(() {
+      debugCrashRecorderOverride = null;
+      debugIsWebOverride = null;
+    });
+
+    const expected = [
+      'sign-in: account setup failed|Exception: firestore down|fatal=false'
+    ];
+
+    Future<void> runPath(WidgetTester tester, String path) async {
+      final fake = _Fake(user: _User('x-uid'), showApple: true)
+        ..setupError = Exception('firestore down');
+      await _pump(
+          tester,
+          _router(fake,
+              initial: path.startsWith('signup') ? '/signupPage' : '/'));
+
+      switch (path) {
+        case 'login email':
+          await tester.enterText(_field('Email'), 'mark@example.com');
+          await tester.enterText(_field('Password'), 'pw');
+          await _tap(tester, find.text('Log in'));
+        case 'login google':
+          await _tap(tester, find.text('Continue with Google'));
+        case 'login apple':
+          await _tap(tester, find.text('Continue with Apple'));
+        case 'signup create':
+          await tester.enterText(_field('Name'), 'Aiko');
+          await tester.enterText(_field('Email'), 'aiko@example.com');
+          await tester.enterText(_field('Password'), 'secret1');
+          await _tap(tester, find.text('Create account'));
+        case 'signup google':
+          await _tap(tester, find.text('Continue with Google'));
+      }
+
+      expect(fake.setups, hasLength(1));
+      expect(reports, expected);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Today screen'), findsOneWidget);
+    }
+
+    for (final path in [
+      'login email',
+      'login google',
+      'login apple',
+      'signup create',
+      'signup google',
+    ]) {
+      testWidgets('on $path', (tester) => runPath(tester, path));
+    }
   });
 
   group('AccountSetup', () {

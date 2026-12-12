@@ -30,6 +30,7 @@ import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/home_page/home_page_widget.dart';
+import '/quiet_room/report_caught.dart';
 
 part 'quiet_room_signup_widget.dart';
 
@@ -388,7 +389,7 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
       // here rather than throwing keeps that single reporting path.
       if (user == null) return;
 
-      await _entry.setUpAccount(user);
+      await _setUpOrReport(_entry, user);
 
       _goOn();
     } finally {
@@ -419,7 +420,7 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
       GoRouter.of(context).prepareAuthEvent();
       final user = await signIn(context);
       if (user == null) return;
-      await _entry.setUpAccount(user);
+      await _setUpOrReport(_entry, user);
       _goOn();
     } finally {
       if (mounted) setState(() => _busy = false);
