@@ -15,10 +15,12 @@
 // surface fields, hairline borders) and exactly one object is loud -- the primary
 // action, carrying a brand fill at full strength. [§1]
 //
-// The auth flow is preserved verbatim from the generated page: validate, prepareAuthEvent,
-// signInWithEmail, seed UserGroupSearchRecord when absent, then route on.
+// The auth flow keeps the generated page's steps: validate, prepareAuthEvent, sign in, run
+// [AccountSetup] (the onboard flag, and the UserGroupSearchRecord row when absent), then route
+// on. Email, Google and Apple all run that setup, on this screen and on the sign-up page
+// (quiet_room_signup_widget.dart, a part of this library so the two share their chrome).
 
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -28,7 +30,8 @@ import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/home_page/home_page_widget.dart';
-import '/components/pages/signup_page/signup_page_widget.dart';
+
+part 'quiet_room_signup_widget.dart';
 
 /// Prefills the login form in debug builds, so design review is not a typing exercise.
 ///
@@ -295,7 +298,8 @@ class QuietRoomLaunchWidget extends StatelessWidget {
             width: double.infinity,
             height: QuietRoomMetrics.targetMin,
             child: OutlinedButton(
-              onPressed: () => context.pushNamed(SignupPageWidget.routeName),
+              onPressed: () =>
+                  context.pushNamed(QuietRoomSignupWidget.routeName),
               style: OutlinedButton.styleFrom(
                 foregroundColor: t.ink,
                 side: BorderSide(
@@ -319,7 +323,8 @@ class QuietRoomLaunchWidget extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class QuietRoomLoginWidget extends StatefulWidget {
-  const QuietRoomLoginWidget({super.key, this.autoSubmit = false, this.next});
+  const QuietRoomLoginWidget(
+      {super.key, this.autoSubmit = false, this.next, this.entry});
 
   /// Debug only: sign in as soon as the screen mounts, so a design pass costs no typing.
   final bool autoSubmit;
@@ -330,6 +335,10 @@ class QuietRoomLoginWidget extends StatefulWidget {
   /// how the signed-out start screen hands on: nav.dart opens this screen with no `next` at
   /// `/`, `/homePage` and the error route (plan 2026-11-30, Task 29).
   final String? next;
+
+  /// The sign-in calls and the account setup. Null is the live app, a test passes fakes.
+  @visibleForTesting
+  final QuietRoomAuthEntry? entry;
 
   static String routeName = 'quietRoomLogin';
   static String routePath = '/quietRoomLogin';
@@ -343,6 +352,8 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
+  late final QuietRoomAuthEntry _entry =
+      widget.entry ?? QuietRoomAuthEntry.live();
 
   @override
   void initState() {
@@ -368,7 +379,7 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
     setState(() => _busy = true);
     try {
       GoRouter.of(context).prepareAuthEvent();
-      final user = await authManager.signInWithEmail(
+      final user = await _entry.signInWithEmail(
         context,
         _email.text.trim(),
         _password.text,
@@ -377,21 +388,7 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
       // here rather than throwing keeps that single reporting path.
       if (user == null) return;
 
-      FFAppState().showOnboard = true;
-
-      // Preserved from the generated page: the search index row is created on first
-      // sign-in when it is missing, otherwise the user is invisible to group search.
-      final count = await queryUserGroupSearchRecordCount(
-        queryBuilder: (r) => r.where('user', isEqualTo: currentUserReference),
-      );
-      if (count <= 0) {
-        await UserGroupSearchRecord.collection.doc().set(
-              createUserGroupSearchRecordData(
-                searchTerm: currentUserDisplayName,
-                user: currentUserReference,
-              ),
-            );
-      }
+      await _entry.setUpAccount(user);
 
       _goOn();
     } finally {
@@ -411,8 +408,9 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
         next != null && next.isNotEmpty ? next : HomePageWidget.routeName);
   }
 
-  /// Google or Apple, as the generated login page ran them: prepare, sign in, go on.
-  /// authManager reports a failure itself and returns null.
+  /// Google or Apple: prepare, sign in, set up, go on. Either can make a new account, so
+  /// each runs the same [AccountSetup] as the email sign-in (#386). authManager reports a
+  /// failure itself and returns null.
   Future<void> _social(
       Future<BaseAuthUser?> Function(BuildContext) signIn) async {
     if (_busy) return;
@@ -421,6 +419,7 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
       GoRouter.of(context).prepareAuthEvent();
       final user = await signIn(context);
       if (user == null) return;
+      await _entry.setUpAccount(user);
       _goOn();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -481,16 +480,14 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
             _SecondaryButton(
               label: 'Continue with Google',
               icon: Icons.g_mobiledata_rounded,
-              onPressed:
-                  _busy ? null : () => _social(authManager.signInWithGoogle),
+              onPressed: _busy ? null : () => _social(_entry.signInWithGoogle),
             ),
-            if (isiOS) ...[
+            if (_entry.showApple) ...[
               const SizedBox(height: 10),
               _SecondaryButton(
                 label: 'Continue with Apple',
                 icon: Icons.apple,
-                onPressed:
-                    _busy ? null : () => _social(authManager.signInWithApple),
+                onPressed: _busy ? null : () => _social(_entry.signInWithApple),
               ),
             ],
             const SizedBox(height: 14),
@@ -501,6 +498,18 @@ class _QuietRoomLoginWidgetState extends State<QuietRoomLoginWidget> {
                 child: Text('Forgot your password?',
                     style: GoogleFonts.schibstedGrotesk(
                         fontSize: 13.5, color: t.brand600)),
+              ),
+            ),
+            // Every platform, so the web login at `/` reaches sign-up too (#386).
+            Center(
+              child: TextButton(
+                onPressed: () =>
+                    context.pushNamed(QuietRoomSignupWidget.routeName),
+                child: Text('New here? Create an account',
+                    style: GoogleFonts.schibstedGrotesk(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: t.brand600)),
               ),
             ),
           ],
