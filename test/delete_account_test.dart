@@ -4,8 +4,9 @@
 // minutes (on the phone this device's ID token authTime, on the web the
 // account's lastSignInTime, plan Task 17, #410), delete the Auth user, then
 // forget the local record and open the launch screen. The server cascade
-// deletes the data, so the app deletes no Firestore document itself. On any failure nothing is deleted, the learner
-// stays signed in and the page says why.
+// deletes the data, so the app deletes no Firestore document itself. On any
+// failure nothing is deleted, the learner stays signed in and the page says
+// why.
 //
 // Firebase is faked through the manager's constructor seams, as in
 // test/web_auth_test.dart.
