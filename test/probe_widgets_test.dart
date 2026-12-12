@@ -1238,6 +1238,21 @@ void main() {
           reason: 'the card showed the answer before Not yet');
     });
 
+    testWidgets('the card probe: Skip moves on unscored before the reveal (#388)',
+        (tester) async {
+      await open(tester, probe: 'card');
+      expect(find.text('Show me'), findsOneWidget);
+      await _tap(tester, 'Skip');
+      _expectDraft(answers.single,
+          itemId: 'L30_02',
+          probeId: 'card',
+          template: 'card',
+          grade: Grade.unscored,
+          selfGraded: true);
+      expect(find.text('かばん'), findsNothing,
+          reason: 'Skip does not show the answer');
+    });
+
     testWidgets('the card probe: a hint before the reveal is hinted',
         (tester) async {
       await open(tester, probe: 'card');
