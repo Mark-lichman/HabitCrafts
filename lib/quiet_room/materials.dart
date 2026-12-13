@@ -212,7 +212,11 @@ class SampleCourse {
       'course': names.join(' · '),
       'lessonCount': lessons.length,
       'itemCount': count,
-      'missingLessons': missing,
+      // A number goes in once, and only when no source supplies that lesson.
+      'missingLessons': [
+        for (final n in {...missing})
+          if (!byNumber.containsKey(n)) n,
+      ],
       'lessons': lessons,
     }),
     grammar: json.encode(grammar),
