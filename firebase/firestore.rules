@@ -251,6 +251,24 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // The learner's material: the starter course or a sample, later a
+    // study sheet (plan 2026-12-11-onboarding, Task 7, D6, D7). Each document
+    // holds a kind, the sampleId of a sample and the time it was added. The
+    // app writes it when the learner picks one, so the owner may read and
+    // write it, with the same check as the record. The samples themselves
+    // sit in Storage under samples/jp/. Account delete removes these with
+    // the rest of users/{uid}.
+    match /users/{uid}/jp_materials/{materialId} {
+      allow read, write: if jpOwner(uid);
+    }
+
+    // The learner's own settings, such as the onboarding step (plan
+    // 2026-12-11-onboarding, Task 9). Owner only, with the same check as the
+    // record.
+    match /users/{uid}/jp_profile/{docId} {
+      allow read, write: if jpOwner(uid);
+    }
+
     match /ff_user_push_notifications/{id} {
       allow read, update, delete: if false;
       allow create: if signedIn() && /databases/$(database)/documents/users/$(request.auth.uid) == request.resource.data.sender;

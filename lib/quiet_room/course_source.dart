@@ -18,6 +18,12 @@
 // stays. Pictures are fetched into the same cache in the background after the first
 // load, and a picture shows from the cache ([CoursePicture]). Only the owner may read these
 // paths (firebase/storage.rules, firebase/firestore.rules).
+//
+// An account with no manifest studies its material instead (plan 2026-12-11-onboarding,
+// Task 7, materials.dart): the starter course from the app bundle and each sample it added
+// from Storage `samples/jp/{sampleId}/`, joined into the same two files in the same cache. An
+// account with its own course keeps it unchanged: its materials are never read. With no
+// course and no material, the load fails with [CourseNoMaterial].
 
 import 'dart:async';
 import 'dart:convert';
@@ -26,6 +32,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import 'materials.dart';
 import 'report_caught.dart';
 
 /// The two course files the app reads.
@@ -67,6 +74,16 @@ class CourseUnavailable implements Exception {
 
   @override
   String toString() => 'CourseUnavailable: $message';
+}
+
+/// What a learner with no course and no material reads (plan 2026-12-11-onboarding, Task 7,
+/// #327).
+const String kPickMaterialLine = 'Pick a sample or the starter course to begin';
+
+/// The account has no course of its own and no material: nothing to study until the learner
+/// picks a sample or the starter course.
+class CourseNoMaterial extends CourseUnavailable {
+  const CourseNoMaterial() : super(kPickMaterialLine);
 }
 
 /// The manifest publish.py writes: a content hash per course file and per picture.
@@ -176,14 +193,25 @@ class AccountCourseSource implements CourseSource, CourseChanges {
     required String? Function() uid,
     required CourseRemote Function(String uid) remote,
     required Future<CourseCache> Function(String uid) cache,
+    MaterialsRemote Function(String uid)? materials,
+    Future<String> Function() starterLessons = loadStarterLessons,
     this.manifestTimeout = const Duration(seconds: 10),
   })  : _uid = uid,
         _remote = remote,
-        _cache = cache;
+        _cache = cache,
+        _materials = materials,
+        _starterLessons = starterLessons;
 
   final String? Function() _uid;
   final CourseRemote Function(String uid) _remote;
   final Future<CourseCache> Function(String uid) _cache;
+
+  /// The account's materials, read when it has no manifest. Null reads none, as before
+  /// materials existed.
+  final MaterialsRemote Function(String uid)? _materials;
+
+  /// The starter course's words file ([loadStarterLessons] in the app).
+  final Future<String> Function() _starterLessons;
 
   /// How long the manifest read may take before the cached copy is used.
   final Duration manifestTimeout;
@@ -216,6 +244,20 @@ class AccountCourseSource implements CourseSource, CourseChanges {
     _startWatch(uid);
   }
 
+  /// Loads the signed-in account's course again at the next read, and emits on [changes].
+  /// Call it after the learner adds a material, so the catalog takes it in.
+  void refresh() {
+    final uid = _uid();
+    if (uid == null || uid.isEmpty) return;
+    final dropped = _synced.remove(uid);
+    if (dropped != null) {
+      unawaited(
+          dropped.then((s) => s.superseded = true, onError: (Object _) {}));
+    }
+    _generation++;
+    _changes.add(null);
+  }
+
   @override
   Future<String> readFile(String name) async {
     final synced = await _sync();
@@ -235,12 +277,14 @@ class AccountCourseSource implements CourseSource, CourseChanges {
   /// with the same file name decodes again in place of the old image.
   int _generation = 0;
 
-  /// The bytes of the picture [file]: the cached copy while it matches the manifest, else
-  /// downloaded and cached. Offline, any cached copy.
+  /// The bytes of the picture [file]: the cached copy while it matches the manifest (or the
+  /// sample's manifest, for a sample's picture), else downloaded and cached. Offline, any
+  /// cached copy.
   Future<Uint8List> pictureBytes(String file) async {
     final synced = await _sync();
     final path = 'img/$file';
-    final want = synced.manifest?.pictures[file];
+    final want =
+        synced.manifest?.pictures[file] ?? synced.samplePictures[path]?.hash;
     final cached = await synced.cache.read(path);
     if (cached != null && (want == null || synced.have[path] == want)) {
       return cached;
@@ -374,8 +418,10 @@ class AccountCourseSource implements CourseSource, CourseChanges {
     final remote = _remote(uid);
     final synced = _Synced(cache, remote, await _readIndex(cache));
 
+    var manifestRead = false;
     try {
       synced.manifest = await remote.manifest().timeout(manifestTimeout);
+      manifestRead = true;
     } catch (_) {
       // Offline, or the read failed: the cached copy below stands in.
       synced.manifest = null;
@@ -396,8 +442,21 @@ class AccountCourseSource implements CourseSource, CourseChanges {
       }
     }
 
+    // No course of its own: the account's materials. Offline with a cached copy, the copy
+    // stands, so a course of the account's own is never replaced by its materials.
+    var materials = _MaterialsLoad.notRead;
+    final readMaterials = _materials;
+    if (manifest == null &&
+        readMaterials != null &&
+        (manifestRead || await cache.read(kCourseLessonsFile) == null)) {
+      materials = await _loadMaterials(synced, readMaterials(uid));
+    }
+
     for (final name in const [kCourseLessonsFile, kCourseGrammarFile]) {
       if (await cache.read(name) == null) {
+        if (manifest == null && materials == _MaterialsLoad.none) {
+          throw const CourseNoMaterial();
+        }
         throw CourseUnavailable(manifest == null
             ? 'no course material on this device yet: connect once to load it'
             : 'the course on this account has no $name');
@@ -408,6 +467,71 @@ class AccountCourseSource implements CourseSource, CourseChanges {
       prefetched = synced.prefetchPictures();
     }
     return synced;
+  }
+
+  /// Joins the starter course and the samples the account added into the cache's two course
+  /// files. A failed materials read leaves the cache as it is. A sample that does not load
+  /// is reported and left out, so the rest still opens. Nothing loaded leaves the cache as it
+  /// is too.
+  Future<_MaterialsLoad> _loadMaterials(
+      _Synced synced, MaterialsRemote remote) async {
+    final List<CourseMaterial> all;
+    try {
+      all = await remote.materials().timeout(manifestTimeout);
+    } catch (_) {
+      // Offline, or the read failed: the cached copy stands in.
+      return _MaterialsLoad.notRead;
+    }
+    final chosen = [
+      for (final m in all)
+        if (m.loadable) m
+    ];
+    if (chosen.isEmpty) return _MaterialsLoad.none;
+
+    Map<String, Object?>? starter;
+    final samples = <SampleCourse>[];
+    final pictures = <String, ({String sampleId, String? hash})>{};
+    final seen = <String>{};
+    for (final m in chosen) {
+      if (m.kind == MaterialKind.starter) {
+        if (starter != null) continue;
+        try {
+          starter = _jsonObject(await _starterLessons(), kStarterCourseAsset);
+        } catch (e, s) {
+          reportCaught(e, s, reason: 'starter course load');
+        }
+        continue;
+      }
+      final id = m.sampleId!;
+      if (!seen.add(id)) continue;
+      try {
+        final sample = await synced.sample(id, remote, manifestTimeout);
+        samples.add(sample.course);
+        for (final e in sample.pictures.entries) {
+          pictures.putIfAbsent(
+              'img/${e.key}', () => (sampleId: id, hash: e.value));
+        }
+      } catch (e, s) {
+        reportCaught(e, s, reason: 'course sample load');
+      }
+    }
+    if (starter == null && samples.isEmpty) return _MaterialsLoad.notRead;
+
+    final joined = composeCourse(starterLessons: starter, samples: samples);
+    final cache = synced.cache;
+    await cache.write(
+        kCourseLessonsFile, Uint8List.fromList(utf8.encode(joined.lessons)));
+    await cache.write(
+        kCourseGrammarFile, Uint8List.fromList(utf8.encode(joined.grammar)));
+    // The joined files match no course manifest, so a course uploaded later downloads its
+    // own files again.
+    synced.have
+      ..remove(kCourseLessonsFile)
+      ..remove(kCourseGrammarFile);
+    await synced.saveIndex();
+    synced.materials = remote;
+    synced.samplePictures = pictures;
+    return _MaterialsLoad.loaded;
   }
 
   static Future<Map<String, String>> _readIndex(CourseCache cache) async {
@@ -429,6 +553,26 @@ class AccountCourseSource implements CourseSource, CourseChanges {
   }
 }
 
+/// How a load of the account's materials ended.
+enum _MaterialsLoad {
+  /// Not read, the read failed, or nothing it names loaded: the cached copy stands.
+  notRead,
+
+  /// Read, and the account has no material this build can load.
+  none,
+
+  /// The materials are joined into the cache's course files.
+  loaded,
+}
+
+Map<String, Object?> _jsonObject(String raw, String where) {
+  final doc = json.decode(raw);
+  if (doc is! Map) {
+    throw FormatException('$where: the top level is not an object');
+  }
+  return doc.cast<String, Object?>();
+}
+
 /// One account's sync: its cache, its manifest (null offline) and the hash each cached path
 /// holds.
 class _Synced {
@@ -438,6 +582,64 @@ class _Synced {
   final CourseRemote remote;
   final Map<String, String> have;
   CourseManifest? manifest;
+
+  /// The materials the course was joined from, or null for the account's own course.
+  MaterialsRemote? materials;
+
+  /// Each sample picture's path (`img/<file>`) to its sample and its hash in the sample's
+  /// manifest. Such a picture downloads from the sample's folder.
+  Map<String, ({String sampleId, String? hash})> samplePictures = const {};
+
+  /// Saves the record of which hash each cached path holds.
+  Future<void> saveIndex() => _saveIndex();
+
+  /// The sample [id]'s course files and its pictures' hashes. Each file is cached under
+  /// `samples/<id>/` and downloaded again only when the sample's manifest names a new hash.
+  /// Offline, or with no manifest, the cached copy stands in. A sample with no words file
+  /// throws.
+  Future<({SampleCourse course, Map<String, String> pictures})> sample(
+      String id, MaterialsRemote from, Duration timeout) async {
+    if (!isSampleId(id)) throw CourseUnavailable('not a sample id: $id');
+    CourseManifest? m;
+    try {
+      final raw =
+          await from.downloadSample(id, kSampleManifestFile).timeout(timeout);
+      m = CourseManifest.fromJson(
+          _jsonObject(utf8.decode(raw), kSampleManifestFile));
+    } catch (_) {
+      // Offline, or no manifest: the cached files stand in.
+      m = null;
+    }
+
+    Future<Map<String, Object?>?> file(String name) async {
+      final key = 'samples/$id/$name';
+      final hash = m?.files[name];
+      Uint8List? bytes;
+      if (hash != null && have[key] == hash) bytes = await cache.read(key);
+      if (bytes == null && hash != null) {
+        try {
+          bytes = await from.downloadSample(id, name);
+          await cache.write(key, bytes);
+          have[key] = hash;
+          await _saveIndex();
+        } catch (_) {
+          bytes = null;
+        }
+      }
+      bytes ??= await cache.read(key);
+      return bytes == null ? null : _jsonObject(utf8.decode(bytes), key);
+    }
+
+    final lessons = await file(kCourseLessonsFile);
+    if (lessons == null) {
+      throw CourseUnavailable('sample $id has no $kCourseLessonsFile');
+    }
+    return (
+      course: SampleCourse(
+          id: id, lessons: lessons, grammar: await file(kCourseGrammarFile)),
+      pictures: m?.pictures ?? const <String, String>{},
+    );
+  }
 
   /// True once a newer manifest replaced this sync. Its picture prefetch then stops, and a
   /// download still in flight writes neither the cache nor the index.
@@ -469,7 +671,10 @@ class _Synced {
   }
 
   Future<Uint8List> _download(String path, String? hash) async {
-    final bytes = await remote.download(path);
+    final fromSample = samplePictures[path];
+    final bytes = fromSample != null && materials != null
+        ? await materials!.downloadSample(fromSample.sampleId, path)
+        : await remote.download(path);
     // A newer manifest replaced this sync while the download ran. Its index and its bytes
     // may be older than the new sync's, so it writes neither.
     if (superseded) return bytes;
