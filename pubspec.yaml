@@ -257,6 +257,8 @@ flutter:
     - assets/rive_animations/
     - assets/pdfs/
     - assets/jsons/
+    # The starter course (pipeline/jp/starter_kana.py). A folder entry skips subfolders.
+    - assets/jsons/starter_course/
 
 
 
