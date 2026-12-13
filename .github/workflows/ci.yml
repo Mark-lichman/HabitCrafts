@@ -170,6 +170,11 @@ jobs:
   # because the dev machine has JDK 17; this job is ready for a bump. Node is
   # pinned because @firebase/rules-unit-testing needs 24.12 or later. The suite
   # prints TAP (`# fail 0` when green).
+  #
+  # The test files run one at a time (--test-concurrency=1 in package.json).
+  # Each file loads its own rules into the shared emulators. When two files
+  # that load the Storage rules ran at once, the emulator denied one file's
+  # Storage reads with "no Storage ruleset is currently loaded".
   firestore-rules-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15

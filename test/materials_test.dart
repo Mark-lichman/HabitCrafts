@@ -235,6 +235,56 @@ void main() {
             reason: '$key joins each entry once');
       }
     });
+
+    test(
+        'two samples that share a lesson number join into one lesson, '
+        'the later items after the earlier ones', () {
+      SampleCourse sample(String id, List<String> words, String point) =>
+          SampleCourse(id: id, lessons: {
+            'course': id,
+            'lessons': [
+              {
+                'lesson': 1,
+                'source': '$id sheet 1',
+                'items': [
+                  for (final w in words) {'id': w, 'kana': w, 'gloss': w},
+                ],
+              },
+            ],
+          }, grammar: {
+            'grammar': [
+              {
+                'lesson': 1,
+                'title': '$id grammar',
+                'points': [
+                  {'id': point, 'title': point},
+                ],
+              },
+            ],
+          });
+
+      final joined = composeCourse(samples: [
+        sample('one', ['w_a', 'w_shared'], 'p_one'),
+        sample('two', ['w_shared', 'w_b'], 'p_two'),
+      ]);
+      final lessons = json.decode(joined.lessons) as Map<String, dynamic>;
+      final doc = JpLessonsDoc.fromJson(lessons);
+      expect(doc.lessons.map((l) => l.lesson), [1],
+          reason: 'lesson 1 is listed once');
+      expect(lessons['lessonCount'], 1);
+      expect(doc.lessonByNumber(1)!.items.map((w) => w.id),
+          ['w_a', 'w_shared', 'w_b']);
+      expect(doc.lessonByNumber(1)!.source, 'one sheet 1',
+          reason: 'the first sample names the lesson');
+      expect(doc.itemCount, 3);
+
+      final grammar = json.decode(joined.grammar) as Map<String, dynamic>;
+      final glessons = grammar['grammar'] as List;
+      expect(glessons.length, 1, reason: 'grammar lesson 1 is listed once');
+      expect(
+          [for (final p in (glessons.single as Map)['points'] as List) p['id']],
+          ['p_one', 'p_two']);
+    });
   });
 
   group('the course source with no manifest', () {

@@ -165,14 +165,19 @@ class SampleCourse {
 ///
 /// The words come lesson by lesson in that order. The grammar comes from the samples, as the
 /// starter course has none. An item already taken from an earlier source is left out of a
-/// later one, so two samples that share a word or a grammar point give one item. A verb pair
+/// later one, so two samples that share a word or a grammar point give one item. Each lesson
+/// number appears once: a later source's lesson with a number already taken adds its items
+/// (or grammar points) to the end of that lesson. A sample keeps the lesson numbers of its
+/// own sheets (course_upload.py --sample does not renumber), so two samples can both hold
+/// lesson 1. The starter course's numbers are -19 to 0, apart from any sheet's. A verb pair
 /// keeps its `verb_pair` library row beside it, so the rows stay in the pairs' order.
 ({String lessons, String grammar}) composeCourse({
   Map<String, Object?>? starterLessons,
   List<SampleCourse> samples = const [],
 }) {
   final names = <String>[];
-  final lessons = <Object?>[];
+  final lessons = <Map<String, Object?>>[];
+  final byNumber = <Object?, List<Object?>>{};
   final words = <String>{};
   final missing = <Object?>[];
   var count = 0;
@@ -189,7 +194,7 @@ class SampleCourse {
       ];
       if (kept.isEmpty) continue;
       count += kept.length;
-      lessons.add({...lesson, 'items': kept});
+      _addLesson(lessons, byNumber, lesson, 'items', kept);
     }
   }
 
@@ -214,6 +219,27 @@ class SampleCourse {
   );
 }
 
+/// Adds [lesson] with its [kept] entries under [key] to [lessons]. When a lesson with the
+/// same `lesson` number is already there, [kept] goes after that lesson's entries instead,
+/// and the earlier lesson's other fields stay. Readers key on the number and take the first
+/// match (`JpLessonsDoc.lessonByNumber`), so each number must appear once.
+void _addLesson(
+  List<Map<String, Object?>> lessons,
+  Map<Object?, List<Object?>> byNumber,
+  Map<String, Object?> lesson,
+  String key,
+  List<Object?> kept,
+) {
+  final have = byNumber[lesson['lesson']];
+  if (have != null) {
+    have.addAll(kept);
+    return;
+  }
+  final entries = [...kept];
+  byNumber[lesson['lesson']] = entries;
+  lessons.add({...lesson, key: entries});
+}
+
 /// A word's item id, as `JpWord.itemId` gives it: the stem of its picture, else its id.
 String _wordItemId(Map<String, Object?> word) {
   final image = word['image'];
@@ -233,7 +259,8 @@ const Set<String> _ownRule = {'grammar', 'pairs', 'catalog', 'conjugation'};
 Map<String, Object?> _joinGrammar(List<Map<String, Object?>> docs) {
   final other = <String, Object?>{};
   final otherSeen = <String, Set<String>>{};
-  final grammar = <Object?>[];
+  final grammar = <Map<String, Object?>>[];
+  final grammarByNumber = <Object?, List<Object?>>{};
   final points = <String>{};
   final pairs = <Object?>[];
   final pairKeys = <String>{};
@@ -265,7 +292,9 @@ Map<String, Object?> _joinGrammar(List<Map<String, Object?>> docs) {
         for (final p in _maps(lesson['points']))
           if (points.add('${p['id']}')) p,
       ];
-      if (kept.isNotEmpty) grammar.add({...lesson, 'points': kept});
+      if (kept.isNotEmpty) {
+        _addLesson(grammar, grammarByNumber, lesson, 'points', kept);
+      }
     }
     // Each pair keeps the verb_pair row at its own index.
     final docPairs = _maps(doc['pairs']);
