@@ -48,7 +48,13 @@ import '/components/pages/quiet_room_mastery/plan_builder.dart'
 import 'goal_checks.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart'
-    show SheetKind, SheetTools, SmallGoalDraft, draftSuccessQuestions, sheetsOf;
+    show
+        SheetKind,
+        SheetTools,
+        SmallGoalDraft,
+        draftSuccessQuestions,
+        goalLessonName,
+        sheetsOf;
 
 /// The four shapes of a starter tree (O3). The learner picks one. [id] names the template in
 /// the goals diagram (`opmTemplate=<id>`, Task 9).
@@ -286,7 +292,8 @@ List<_Spec> _talk(List<SheetTools> sheets, ItemCatalog catalog,
     for (final s in topics)
       _Spec(
         key: 'topic.${s.key}',
-        canDo: 'I can chat about the topics of lesson ${s.lesson} in a talk.',
+        canDo:
+            'I can chat about the topics of ${goalLessonName(s.lesson)} in a talk.',
         toolIds: s.itemIds,
         keyPhrase: _sheetPhrase(s),
         source: s.label,
@@ -361,7 +368,7 @@ List<_Spec> _book(List<SheetTools> sheets, {bool kanji = true}) {
       _Spec(
         key: 'kana',
         canDo:
-            'I can read the words of lesson ${kanaSheet.lesson} aloud from kana.',
+            'I can read the words of ${goalLessonName(kanaSheet.lesson)} aloud from kana.',
         toolIds: kanaSheet.itemIds,
         keyPhrase: _phrase(kanaSheet.items, kKanaKeyPhrase),
         source: kanaSheet.label,
@@ -370,7 +377,7 @@ List<_Spec> _book(List<SheetTools> sheets, {bool kanji = true}) {
       _sheetSpec(
           s,
           s.kind == SheetKind.words
-              ? 'I can read the words of lesson ${s.lesson} on a page of the book.'
+              ? 'I can read the words of ${goalLessonName(s.lesson)} on a page of the book.'
               : 'I can read ${_patterns(s)} on a page of the book.'),
   ]);
   if (!kanji) return chain;
@@ -402,8 +409,8 @@ List<_Spec> _exam(List<SheetTools> sheets, ItemCatalog catalog,
       _sheetSpec(
           s,
           s.kind == SheetKind.words
-              ? 'I can answer exam questions on the words of lesson ${s.lesson}.'
-              : 'I can answer exam questions on the grammar of lesson ${s.lesson}.'),
+              ? 'I can answer exam questions on the words of ${goalLessonName(s.lesson)}.'
+              : 'I can answer exam questions on the grammar of ${goalLessonName(s.lesson)}.'),
   ]);
   final hear = [
     for (final i in catalog.items)
@@ -431,7 +438,7 @@ List<_Spec> _everyday(List<SheetTools> sheets) => _chain([
       for (final s in _byLesson(sheets.where((s) =>
           s.kind == SheetKind.words && _inRange(s.lesson, kEverydayLessons))))
         _sheetSpec(s,
-            'I can say the words of lesson ${s.lesson} out loud in an everyday talk.'),
+            'I can say the words of ${goalLessonName(s.lesson)} out loud in an everyday talk.'),
     ]);
 
 /// [specs] less each spec with tools that all sit in the [open] skills. A later spec gated on a

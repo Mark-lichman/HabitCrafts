@@ -283,6 +283,49 @@ void main() {
     });
   });
 
+  group('starter lessons use the starter label (#417)', () {
+    SheetTools sheet(SheetKind kind, int lesson) =>
+        SheetTools(kind: kind, lesson: lesson, items: const []);
+
+    test('a sheet label names lesson -19, lesson 0 and lesson 3', () {
+      expect(sheet(SheetKind.words, -19).label, 'Starter lesson 1 words');
+      expect(sheet(SheetKind.grammar, -19).label, 'Starter lesson 1 grammar');
+      expect(sheet(SheetKind.words, 0).label, 'Starter lesson 20 words');
+      expect(sheet(SheetKind.grammar, 0).label, 'Starter lesson 20 grammar');
+      expect(sheet(SheetKind.words, 3).label, 'Lesson 3 words');
+      expect(sheet(SheetKind.grammar, 3).label, 'Lesson 3 grammar');
+    });
+
+    test('a word sheet can-do names lesson -19, lesson 0 and lesson 3', () {
+      expect(SmallGoalDraft.fromSheet(sheet(SheetKind.words, -19), today).canDo,
+          'I can use the words of Starter lesson 1 in a short talk.');
+      expect(SmallGoalDraft.fromSheet(sheet(SheetKind.words, 0), today).canDo,
+          'I can use the words of Starter lesson 20 in a short talk.');
+      expect(SmallGoalDraft.fromSheet(sheet(SheetKind.words, 3), today).canDo,
+          'I can use the words of lesson 3 in a short talk.');
+    });
+
+    test('a starter recommendation carries the starter label', () {
+      final starter = ItemCatalog.fromDocs({
+        'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+      }, {
+        'lessons': [
+          {
+            'lesson': -19,
+            'items': [word('あい', 'love')],
+          },
+        ],
+      });
+      final r = recommendSmallGoals(
+          catalog: starter, today: today, leftLearning: (_) => false).single;
+      expect(r.source, 'Starter lesson 1 words');
+      expect(
+          r.canDo, 'I can use the words of Starter lesson 1 in a short talk.');
+      expect(r.successQuestions.first,
+          'Did I use the words of Starter lesson 1 in a short talk, outside the app?');
+    });
+  });
+
   group('the goal a draft makes, pure', () {
     test(
         'it keeps the key phrase, 3 questions, end date, milestone and if-then',

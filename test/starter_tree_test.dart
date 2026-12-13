@@ -767,4 +767,75 @@ void main() {
     expect(first.draft, isA<SmallGoalDraft>());
     expect(first.draft.source, 'Lesson 1 words');
   });
+
+  group('starter lessons use the starter label (#417)', () {
+    // Starter lessons -19 and 0 and course lesson 3, two kana words each.
+    final mixed = ItemCatalog.fromDocs({
+      'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+    }, {
+      'lessons': [
+        {
+          'lesson': -19,
+          'items': [word('かき', 'persimmon'), word('きく', 'chrysanthemum')],
+        },
+        {
+          'lesson': 0,
+          'items': [word('くつ', 'shoes'), word('けさ', 'this morning')],
+        },
+        {
+          'lesson': 3,
+          'items': [word('こい', 'carp'), word('さけ', 'salmon')],
+        },
+      ],
+    });
+    List<StarterSkill> mixedTree(StarterTemplate template) => starterTree(
+          big: goal('mixed', 'Talk with Takako-san over coffee.', today + 400),
+          template: template,
+          catalog: mixed,
+          today: today,
+          lessonsPerWeek: 5,
+          leftLearning: nothingLeft,
+        );
+
+    test('Talk with a person names starter lessons by the starter label', () {
+      final byKey = {
+        for (final s in mixedTree(StarterTemplate.talkWithAPerson)) s.key: s
+      };
+      expect(byKey['topic.words--19']!.draft.canDo,
+          'I can chat about the topics of Starter lesson 1 in a talk.');
+      expect(byKey['topic.words--19']!.draft.source, 'Starter lesson 1 words');
+      expect(byKey['topic.words-0']!.draft.canDo,
+          'I can chat about the topics of Starter lesson 20 in a talk.');
+      expect(byKey['topic.words-0']!.draft.source, 'Starter lesson 20 words');
+      expect(byKey['topic.words-3']!.draft.canDo,
+          'I can chat about the topics of lesson 3 in a talk.');
+      expect(byKey['topic.words-3']!.draft.source, 'Lesson 3 words');
+    });
+
+    test('Read a book names starter lessons by the starter label', () {
+      final byKey = {
+        for (final s in mixedTree(StarterTemplate.readABook)) s.key: s
+      };
+      expect(byKey['kana']!.draft.canDo,
+          'I can read the words of Starter lesson 1 aloud from kana.');
+      expect(byKey['kana']!.draft.source, 'Starter lesson 1 words');
+      expect(byKey['words-0']!.draft.canDo,
+          'I can read the words of Starter lesson 20 on a page of the book.');
+      expect(byKey['words-3']!.draft.canDo,
+          'I can read the words of lesson 3 on a page of the book.');
+      expect(byKey['words-3']!.draft.source, 'Lesson 3 words');
+    });
+
+    test('no can-do or source line prints a raw starter lesson number', () {
+      for (final template in StarterTemplate.values) {
+        for (final s in mixedTree(template)) {
+          expect(s.draft.canDo, isNot(contains('-19')), reason: s.key);
+          expect(s.draft.canDo, isNot(contains('lesson 0')), reason: s.key);
+          expect(s.draft.source ?? '', isNot(contains('-19')), reason: s.key);
+          expect(s.draft.source ?? '', isNot(contains('Lesson 0')),
+              reason: s.key);
+        }
+      }
+    });
+  });
 }
