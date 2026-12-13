@@ -31,7 +31,8 @@
 //     2026-11-30, Task 8, `creditOf`), and the card says so ([kAnswerShownVerdict]);
 //   * on a self-graded probe (conjugation, pair, table cell, word card) Got it or Knew it
 //     after the reveal is clear and Missed it or Not yet is wrong (PIN-13); a hint taken
-//     before the reveal makes Got it hinted;
+//     before the reveal makes Got it hinted. The word card's last rung is its reveal, so it
+//     then offers Not yet alone (#389);
 //   * unverified is never wrong before the revealing rung (after it, wrong, plan 2026-11-06,
 //     ASK-3): a typed check that could not judge asks the learner, Got it is `self`; on the
 //     Say-it track Missed it after an unverified check is unscored, as the speak drill grades
@@ -361,13 +362,50 @@ Widget _label(QuietRoomTokens t, String text) => Padding(
       child: Text(text, style: qrText(t, size: 13, color: t.inkMuted)),
     );
 
+/// The word joiner: no line break before or after it, and no width.
+const String _kWordJoiner = '⁠';
+
+/// [text] with a word joiner between the marks of each blank (a run of ＿ or _), so the
+/// blank never breaks across a line and reads as one blank (#393). The text reads as before.
+/// Pure.
+String keepBlankWhole(String text) => text.replaceAllMapped(
+    RegExp(r'[＿_]{2,}'), (m) => m[0]!.split('').join(_kWordJoiner));
+
 /// The card's question. Under a [WordGlossScope] each course word in it is tappable for its
-/// English ([GlossedText], Task 15); with none it is plain text.
+/// English ([GlossedText], Task 15); with none it is plain text. Its blank stays whole
+/// ([keepBlankWhole]).
 Widget _prompt(QuietRoomTokens t, String text) => Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: GlossedText(text,
+      child: GlossedText(keepBlankWhole(text),
           style:
               qrText(t, size: 22, weight: FontWeight.w600, color: t.inkStrong)),
+    );
+
+/// The key of the light card an item picture sits in ([_itemPicture]).
+const Key kItemPictureFrameKey = ValueKey('item-picture-frame');
+
+/// An item picture from the course cache, in a framed light card (#393): a picture drawn
+/// for a light page stays light in either theme, never on a black box. A picture that fails
+/// to load shows nothing, frame and all.
+Widget _itemPicture(QuietRoomTokens t, String file) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Image(
+        image: coursePicture(file),
+        height: 160,
+        frameBuilder: (context, child, frame, sync) => Container(
+          key: kItemPictureFrameKey,
+          padding: const EdgeInsets.all(QuietRoomMetrics.space8),
+          decoration: BoxDecoration(
+            color: const DaylightTokens().surface,
+            border: Border.all(color: t.border),
+            borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusMd),
+          ),
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusSm),
+              child: child),
+        ),
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      ),
     );
 
 Widget _answerLine(QuietRoomTokens t, String text) => Padding(
@@ -520,7 +558,8 @@ Widget _ladder(
 /// choice item has no hint button before the pick (the grammar screen's rule); its one hint
 /// is a tap on a word of the sentence, which the host marks (`afterWordGloss`, Task 15). The
 /// [english] sentence sits behind a free "Show English" tap, as on a fill-in card: a right
-/// pick after it is still a clear (operator ruling, 2026-11-06).
+/// pick after it is still a clear (operator ruling, 2026-11-06). On the session's second try
+/// after a wrong pick, that pick is marked and disabled (#391, [kRuledOutChoiceKey]).
 class ChooseProbe extends StatefulWidget {
   const ChooseProbe({
     super.key,
@@ -545,13 +584,46 @@ class ChooseProbe extends StatefulWidget {
   State<ChooseProbe> createState() => _ChooseProbeState();
 }
 
+/// The key of the choice a second try rules out ([ChooseProbe]).
+const Key kRuledOutChoiceKey = ValueKey('choose-ruled-out');
+
+/// A choice card's first wrong pick, held for its second try (#391). The session asks a
+/// first wrong once more on a fresh card for the same entry, built with the same item,
+/// probe and state; that card takes the pick and rules it out. Any choice card takes and
+/// clears it as it opens, so it never reaches a later card. A later return of the entry
+/// comes with the state the wrong left, so it rules nothing out.
+({
+  String itemId,
+  String probeId,
+  MasteryState state,
+  String pick
+})? _firstWrongPick;
+
 class _ChooseProbeState extends State<ChooseProbe> {
   String? _picked;
   Grade? _grade;
   bool _englishShown = false;
 
+  /// The first try's wrong pick on this card's second try: marked and disabled.
+  String? _ruledOut;
+
+  @override
+  void initState() {
+    super.initState();
+    final miss = _firstWrongPick;
+    _firstWrongPick = null;
+    if (miss != null &&
+        miss.itemId == widget.item.id &&
+        miss.probeId == widget.probe.id &&
+        miss.state == widget.state &&
+        miss.pick != widget.probe.answer &&
+        widget.options.contains(miss.pick)) {
+      _ruledOut = miss.pick;
+    }
+  }
+
   void _pick(String option) {
-    if (_picked != null) return;
+    if (_picked != null || option == _ruledOut) return;
     final grade = gradeAnswer(
         outcome: option == widget.probe.answer ? Outcome.right : Outcome.wrong,
         selfGraded: false);
@@ -559,8 +631,43 @@ class _ChooseProbeState extends State<ChooseProbe> {
       _picked = option;
       _grade = grade;
     });
+    // Only a first try's wrong earns a second try; a second try's wrong holds nothing.
+    if (grade == Grade.wrong && _ruledOut == null) {
+      _firstWrongPick = (
+        itemId: widget.item.id,
+        probeId: widget.probe.id,
+        state: widget.state,
+        pick: option,
+      );
+    }
     widget.onAnswer(_draft(widget.item, widget.probe, grade));
   }
+
+  /// The ruled-out choice: struck through, muted, and not tappable.
+  Widget _ruledOutChoice(QuietRoomTokens t, String option) => SizedBox(
+        key: kRuledOutChoiceKey,
+        height: QuietRoomMetrics.targetMin,
+        child: Semantics(
+          label: '$option, already tried',
+          excludeSemantics: true,
+          child: OutlinedButton(
+            onPressed: null,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: t.canvasSunken,
+              side: BorderSide(color: t.border),
+              shape: RoundedRectangleBorder(
+                  borderRadius:
+                      BorderRadius.circular(QuietRoomMetrics.radiusSm)),
+            ),
+            child: Text(option,
+                style: qrText(t,
+                        size: 14.5, weight: FontWeight.w600, color: t.inkSubtle)
+                    .copyWith(
+                        decoration: TextDecoration.lineThrough,
+                        decorationColor: t.inkSubtle)),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -570,8 +677,11 @@ class _ChooseProbeState extends State<ChooseProbe> {
       _prompt(t, widget.probe.text),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final o in widget.options)
-          _button(t, o, _picked == null ? () => _pick(o) : null,
-              primary: _picked != null && o == widget.probe.answer),
+          if (o == _ruledOut)
+            _ruledOutChoice(t, o)
+          else
+            _button(t, o, _picked == null ? () => _pick(o) : null,
+                primary: _picked != null && o == widget.probe.answer),
       ]),
       if (widget.english != null && _picked == null && !_englishShown)
         _quietButton(
@@ -827,7 +937,10 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
 ///
 /// Given the `card` probe, the widget asks card recall instead: think of the word, "Show me",
 /// then Knew it (clear) or Not yet (wrong), self-graded (PIN-13); a hint before the reveal
-/// makes Knew it hinted.
+/// makes Knew it hinted. Skip sits beside Show me before the reveal and is unscored (#388).
+/// The ladder's last rung reveals the card: no Show me, no second answer line and no Knew
+/// it, only Not yet, which logs the answer as shown (#389). A word with no hint steps has
+/// no such rung.
 ///
 /// Where the browser cannot record (plan 2026-11-19, Task 9, PIN-6) Say it is gone and
 /// Skip goes on the `typed` probe, so no spoken attempt is logged.
@@ -905,7 +1018,12 @@ class _WordRecallProbeState extends State<WordRecallProbe>
 
   List<String> get _steps => widget.hintSteps ?? wordHintSteps(widget.probe);
 
-  bool get _revealedByHint => _hintLevel >= _steps.length;
+  /// The ladder's last rung is taken, so the answer is on screen. A word with no hint steps
+  /// has no such rung: its Knew it after Show me still counts (#389).
+  bool get _revealedByHint => _steps.isNotEmpty && _hintLevel >= _steps.length;
+
+  /// The rung that shows the answer, as `gradeAnswer` takes it; null with no hint steps.
+  int? get _revealingLevel => _steps.isEmpty ? null : _steps.length;
 
   ProbeDef _probeFor(String template) =>
       widget.item.probes.where((p) => p.template == template).firstOrNull ??
@@ -923,7 +1041,7 @@ class _WordRecallProbeState extends State<WordRecallProbe>
         outcome: outcome,
         selfGraded: false,
         hintLevel: _hintLevel,
-        revealingHintLevel: _steps.length,
+        revealingHintLevel: _revealingLevel,
         revealed: _revealedByHint,
         selfOverride: selfOverride,
       );
@@ -964,7 +1082,7 @@ class _WordRecallProbeState extends State<WordRecallProbe>
       setState(() => _listening = false);
       final g = gradeSpokenAnswer(r.verdict,
           hintLevel: _hintLevel,
-          revealingHintLevel: _steps.length,
+          revealingHintLevel: _revealingLevel,
           revealed: _revealedByHint);
       _notScored = g.grade == Grade.unscored;
       _report(spoken, g.grade, spokenClose: g.spokenClose);
@@ -1016,13 +1134,22 @@ class _WordRecallProbeState extends State<WordRecallProbe>
         _grade0(Outcome.none));
   }
 
+  /// Skip on the card, before its reveal (#388): unscored on the card probe, so the
+  /// session says it does not count and asks it again later in the part.
+  void _cardSkip() {
+    if (_listening || _grade != null || _cardRevealed || _revealedByHint) {
+      return;
+    }
+    _report(widget.probe, _grade0(Outcome.none), revealed: false);
+  }
+
   void _cardMark(bool knewIt) => _report(
       widget.probe,
       gradeAnswer(
         outcome: knewIt ? Outcome.right : Outcome.wrong,
         selfGraded: true,
         hintLevel: _hintLevel,
-        revealingHintLevel: _steps.length,
+        revealingHintLevel: _revealingLevel,
         revealed: true,
       ),
       revealed: true);
@@ -1033,14 +1160,7 @@ class _WordRecallProbeState extends State<WordRecallProbe>
     final busy = _listening;
     final open = _grade == null && _awaiting == null;
     final children = <Widget>[
-      if (widget.picture != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Image(
-              image: coursePicture(widget.picture!),
-              height: 160,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-        ),
+      if (widget.picture != null) _itemPicture(t, widget.picture!),
       _label(
           t,
           _card
@@ -1057,13 +1177,27 @@ class _WordRecallProbeState extends State<WordRecallProbe>
           _quiet(t, _steps[i]),
     ];
     if (_card) {
+      // The ladder's last rung showed the answer: the card is revealed, so it offers no
+      // second Show me, no second answer line and no Knew it, which could not count (#389).
+      final revealed = _cardRevealed || _revealedByHint;
       children.addAll([
-        if (!_cardRevealed && _grade == null)
-          _button(t, 'Show me', () => setState(() => _cardRevealed = true),
-              primary: true),
+        // Skip moves on with no grade, as on the typed probe (#388).
+        if (!revealed && _grade == null)
+          Row(children: [
+            Expanded(
+                child: _button(t, 'Show me',
+                    busy ? null : () => setState(() => _cardRevealed = true),
+                    primary: true)),
+            const SizedBox(width: 10),
+            Expanded(child: _button(t, 'Skip', busy ? null : _cardSkip)),
+          ]),
         if (_cardRevealed) _answerLine(t, widget.probe.answer),
         if (_cardRevealed && _grade == null)
           _marks(t, miss: 'Not yet', got: 'Knew it', onMark: _cardMark),
+        if (_revealedByHint && !_cardRevealed && _grade == null)
+          SizedBox(
+              width: double.infinity,
+              child: _button(t, 'Not yet', () => _cardMark(false))),
       ]);
     } else {
       children.addAll([
@@ -1106,10 +1240,10 @@ class _WordRecallProbeState extends State<WordRecallProbe>
       ]);
     }
     if (_grade != null) {
-      // The ladder's last rung showed the answer: help, never a miss. A card's own reveal is
-      // its design, so Not yet there stays a plain wrong.
+      // The ladder's last rung showed the answer: help, never a miss, on the card too. A
+      // card's own Show me is its design, so Not yet after it stays a plain wrong.
       children.add(_verdict(t, _grade!,
-          spokenClose: _spokenClose, shown: !_card && _revealedByHint));
+          spokenClose: _spokenClose, shown: _revealedByHint));
     }
     return _ProbeFrame(
         item: widget.item, state: widget.state, children: children);
@@ -1504,14 +1638,7 @@ class _SayCardProbeState extends State<SayCardProbe>
     final g = _grade;
     final scored = g != null && g != Grade.unscored;
     return _ProbeFrame(item: widget.item, state: widget.state, children: [
-      if (widget.picture != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Image(
-              image: coursePicture(widget.picture!),
-              height: 160,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-        ),
+      if (widget.picture != null) _itemPicture(t, widget.picture!),
       // Every sayCardInstruction branch starts with 'Say ', so the type-it form swaps that verb.
       _label(
           t,
@@ -1939,14 +2066,7 @@ class _TeachCardState extends State<TeachCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _label(t, kTeachLabel),
-          if (c.picture != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Image(
-                  image: coursePicture(c.picture!),
-                  height: 160,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-            ),
+          if (c.picture != null) _itemPicture(t, c.picture!),
           _prompt(t, c.title),
           if (c.meaning != null)
             Padding(

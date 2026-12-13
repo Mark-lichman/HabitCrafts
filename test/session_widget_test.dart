@@ -1155,7 +1155,8 @@ void main() {
       expect(h.shows('$before$filled$after'), isFalse,
           reason: 'the answer stays hidden for the second try');
       expect(h.shows('Your answer: を'), isFalse);
-      expect(h.shows(probe.text), isTrue, reason: 'the same question');
+      expect(h.shows(keepBlankWhole(probe.text)), isTrue,
+          reason: 'the same question');
       expect(h.shows('Next'), isFalse);
       expect(find.byType(TextField), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'を');
@@ -2809,7 +2810,7 @@ void main() {
           pron);
       final say = probeOf(particle, kSayCardTemplate);
       expect(h.shows('Say the whole sentence'), isTrue);
-      expect(h.shows(say.text), isTrue);
+      expect(h.shows(keepBlankWhole(say.text)), isTrue);
       expect(
           h.shows(particleRowOf(particle.id)['example_en'] as String), isTrue,
           reason: "the builder passes the particle's English");
@@ -2856,7 +2857,7 @@ void main() {
       expect(row, greaterThan(0), reason: 'a say card past row 0');
       final rows = practiceRowsOf(grammar.id);
       expect(h.shows('Say the whole sentence'), isTrue);
-      expect(h.shows(say.text), isTrue);
+      expect(h.shows(keepBlankWhole(say.text)), isTrue);
       expect(h.shows(rows[row]['en'] as String), isTrue,
           reason: 'row $row English, through the twin id');
       expect(h.shows(say.answer), isFalse, reason: 'the prompt only (PIN-12)');
@@ -2909,7 +2910,7 @@ void main() {
           pron);
       final row = particleRowOf(keredo.id);
       final sentence = (row['sentences'] as List).cast<Map>()[1];
-      expect(h.shows(sentence['prompt'] as String), isTrue,
+      expect(h.shows(keepBlankWhole(sentence['prompt'] as String)), isTrue,
           reason: 'the card asks sentence 1');
       const typed = 'けど';
       expect(sentence['accepted'], contains(typed));
@@ -2965,7 +2966,7 @@ void main() {
       ));
       final h = Harness(tester, s);
       await h.settle();
-      expect(h.shows(sentence['prompt'] as String), isTrue,
+      expect(h.shows(keepBlankWhole(sentence['prompt'] as String)), isTrue,
           reason: 'the card asks sentence 1');
       await tester.enterText(find.byType(TextField), onlyOnSentence);
       await h.tap('Check');
@@ -2982,7 +2983,7 @@ void main() {
           tester, keredo, MasteryState.initial(keredo.id), pron);
       final row = particleRowOf(keredo.id);
       final cloze = row['cloze'] as Map;
-      expect(h.shows(cloze['prompt'] as String), isTrue);
+      expect(h.shows(keepBlankWhole(cloze['prompt'] as String)), isTrue);
       const typed = 'けれども';
       expect(cloze['accepted'], contains(typed));
       expect(cloze['answer'], isNot(typed));
