@@ -7,9 +7,9 @@
 //     draws it: a trunk, a branch per skill and the roots. Each branch shows its can-do, its
 //     tools, its key phrase, its days and its gate ("Opens after: …"), with an Edit and a Remove
 //     control. A tool word whose kana another tool of the tree shares shows its English beside
-//     it (item_label.dart; onboarding plan 2026-12-11, Task 5, #396). A gated skill is dashed, as a locked skill is on the quest tree. Edit changes the
-//     can-do and the key phrase, and the success questions are drafted again from the new
-//     can-do. Remove drops the skill and drops it from the gates of later skills
+//     it (item_label.dart; onboarding plan 2026-12-11, Task 5, #396). A gated skill is dashed,
+//     as a locked skill is on the quest tree. Edit changes the can-do and the key phrase, and
+//     the success questions are drafted again from the new can-do. Remove drops the skill and drops it from the gates of later skills
 //     ([removeStarterSkill]).
 // Nothing saves until the learner taps Save. Save writes every kept skill, with its gate, in one
 // batch ([GoalStore.saveSmallGoals]). Each skill becomes a small goal through the small goal
