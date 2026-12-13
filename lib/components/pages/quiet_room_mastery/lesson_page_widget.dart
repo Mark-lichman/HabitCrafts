@@ -40,6 +40,7 @@ import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_drills_widget.dart';
@@ -219,7 +220,7 @@ LessonPage lessonPageOf(int lesson, TopicIndex index,
       if (i.kind == ItemKind.word && i.lesson == lesson) i.id
   ];
   final all = [...grammarIds, ...wordIds];
-  final counts = index.topic('lesson.$lesson', '第$lesson課', all).counts;
+  final counts = index.topic('lesson.$lesson', lessonLabel(lesson), all).counts;
 
   final due = <(String, int, int)>[];
   for (var i = 0; i < all.length; i++) {
@@ -520,7 +521,7 @@ class _LessonPageWidgetState extends State<LessonPageWidget> {
         );
     final rows = <Widget Function()>[
       if (particle != null) () => ParticleBlock(particle: particle),
-      () => Text('第${page.lesson}課', style: qrTitle(t, size: 28)),
+      () => Text(lessonLabel(page.lesson), style: qrTitle(t, size: 28)),
       if (page.title != null)
         () => Padding(
               padding: const EdgeInsets.only(top: 4),

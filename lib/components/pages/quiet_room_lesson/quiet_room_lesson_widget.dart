@@ -50,6 +50,7 @@ import '/components/pages/quiet_room_mastery/scheduler.dart';
 import '/components/pages/quiet_room_practice/quiet_room_practice_widget.dart';
 import '/components/pages/quiet_room_practice/speech_service.dart';
 import '/quiet_room/lesson_catalog.dart';
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 
 /// The right padding a word card keeps clear for the Hear it speaker on top of it: the
@@ -355,7 +356,7 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
         Text(
-          '第${lesson.lesson}課',
+          lessonLabel(lesson.lesson),
           style: GoogleFonts.fraunces(
             fontSize: 26,
             fontWeight: FontWeight.w600,

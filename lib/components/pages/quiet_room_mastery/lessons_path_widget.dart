@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart' show ItemKind;
@@ -156,7 +157,7 @@ LessonPath lessonPathOf(TopicIndex index, Map<String, dynamic> grammar,
       title: titles[lesson],
       points: p.length,
       words: w.length,
-      counts: index.topic('lesson.$lesson', '第$lesson課', ids).counts,
+      counts: index.topic('lesson.$lesson', lessonLabel(lesson), ids).counts,
       pill: rollUp([for (final id in ids) index.statusOf(id)]),
     );
   }
@@ -341,7 +342,7 @@ class _PathRow extends StatelessWidget {
               children: [
                 Text(
                     [
-                      '第${row.lesson}課',
+                      lessonLabel(row.lesson),
                       if (row.title != null) row.title!,
                     ].join('  '),
                     style: qrText(t,
@@ -396,7 +397,7 @@ class _CurrentLessonRow extends StatelessWidget {
                             color: t.heroInkMuted)
                         .copyWith(letterSpacing: 11 * 0.08)),
                 const SizedBox(height: 8),
-                Text('第${row.lesson}課',
+                Text(lessonLabel(row.lesson),
                     style: qrTitle(t, size: 28).copyWith(color: t.heroInk)),
                 if (row.title != null) ...[
                   const SizedBox(height: 4),

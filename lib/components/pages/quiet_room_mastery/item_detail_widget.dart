@@ -79,6 +79,7 @@ import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/skill_detail_widget.dart' show SkillDetailWidget;
 import '/quiet_room/item_label.dart';
 import '/quiet_room/lesson_catalog.dart' show JpWord, LessonCatalog;
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/progress_marks.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -570,7 +571,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           ],
           if (item.lesson != null) ...[
             const SizedBox(height: 4),
-            Text('第${item.lesson}課',
+            Text(lessonLabel(item.lesson!),
                 style: qrText(t, size: 13, color: t.inkMuted)),
           ],
           const SizedBox(height: 12),
