@@ -12,9 +12,10 @@
 // own Patterns section. Each row names its state, and a Learning row shows its W/S/H/P tick
 // dots. A word whose kana another word of the skill shares shows its English beside it
 // (item_label.dart; onboarding plan 2026-12-11, Task 5, #396). No row shows a date or a
-// countdown. Tapping an item the catalog knows opens its item page. When every item has left Learning and the gate is open, "I did it" opens the
-// completion self-assessment (self_assessment_widget.dart, Task 17). While an item is still in
-// Learning, the screen says "I did it" opens later.
+// countdown. Tapping an item the catalog knows opens its item page. When every item has left
+// Learning and the gate is open, "I did it" opens the completion self-assessment
+// (self_assessment_widget.dart, Task 17). While an item is still in Learning, the screen says
+// "I did it" opens later.
 //
 // "Practice them now" (design update plan 2026-12-06, Task 11) opens the item page's practice
 // session ([PracticeSessionWidget], item_detail_widget.dart) over the skill's Learning items

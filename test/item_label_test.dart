@@ -152,6 +152,23 @@ void main() {
       expect(sameKanaOf(list), isEmpty);
       expect(itemListLabel(item(bridgeId), sameKana: sameKanaOf(list)), 'はし');
     });
+
+    test('a word the list repeats does not share its kana with itself', () {
+      expect(sameKanaOf([item(bridgeId), item(bridgeId)]), isEmpty);
+      expect(sameKanaOf([item(bridgeId), loneWord, item(bridgeId)]), isEmpty);
+      expect(
+          itemListLabel(item(bridgeId),
+              sameKana: sameKanaOf([item(bridgeId), item(bridgeId)])),
+          'はし');
+    });
+
+    test('a repeated word still shares its kana with another word', () {
+      expect(sameKanaOf([item(bridgeId), item(bridgeId), item(chopsticksId)]),
+          {'はし'});
+      expect(
+          sameKanaOf([item(chopsticksId), item(bridgeId), item(chopsticksId)]),
+          {'はし'});
+    });
   });
 
   group('the item page', () {

@@ -66,12 +66,15 @@ String? itemKanji(JpWord? word) {
   return null;
 }
 
-/// The kana that two or more word items of [items] share.
+/// The kana that two or more word items of [items] share. An item id that [items]
+/// repeats counts once, so a word that sits in two skills does not share with itself.
 Set<String> sameKanaOf(Iterable<ItemDef> items) {
+  final ids = <String>{};
   final seen = <String>{};
   final shared = <String>{};
   for (final i in items) {
     if (i.kind != ItemKind.word || i.title.isEmpty) continue;
+    if (!ids.add(i.id)) continue;
     if (!seen.add(i.title)) shared.add(i.title);
   }
   return shared;
