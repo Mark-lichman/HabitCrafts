@@ -73,8 +73,9 @@ class DrillAnswer {
 
   /// Whether the answer was already on screen when the learner answered: a self-graded
   /// reveal, a compare after a check that could not judge, or the hint ladder's last rung.
-  /// The Review session moves straight on after such a wrong; after any other wrong the
-  /// probe stays with the answer and one Next (operator ruling 2026-11-05). Not logged.
+  /// The Review session shows a Not quite card that says the card comes back after such a
+  /// wrong (#390); after any other wrong the probe stays with the answer and one Next
+  /// (operator ruling 2026-11-05). Not logged.
   final bool answerShown;
 
   /// The answer's instant; null means now.
