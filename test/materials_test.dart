@@ -239,9 +239,11 @@ void main() {
     test(
         'two samples that share a lesson number join into one lesson, '
         'the later items after the earlier ones', () {
-      SampleCourse sample(String id, List<String> words, String point) =>
+      SampleCourse sample(
+              String id, List<String> words, String point, List<int> missing) =>
           SampleCourse(id: id, lessons: {
             'course': id,
+            'missingLessons': missing,
             'lessons': [
               {
                 'lesson': 1,
@@ -264,11 +266,13 @@ void main() {
           });
 
       final joined = composeCourse(samples: [
-        sample('one', ['w_a', 'w_shared'], 'p_one'),
-        sample('two', ['w_shared', 'w_b'], 'p_two'),
+        sample('one', ['w_a', 'w_shared'], 'p_one', [2, 3]),
+        sample('two', ['w_shared', 'w_b'], 'p_two', [1, 3, 3]),
       ]);
       final lessons = json.decode(joined.lessons) as Map<String, dynamic>;
       final doc = JpLessonsDoc.fromJson(lessons);
+      expect(doc.missingLessons, [2, 3],
+          reason: 'a number is listed once, and never when a sample has it');
       expect(doc.lessons.map((l) => l.lesson), [1],
           reason: 'lesson 1 is listed once');
       expect(lessons['lessonCount'], 1);
