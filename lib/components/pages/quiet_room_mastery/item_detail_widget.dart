@@ -2,6 +2,10 @@
 //
 // The item page (plan 2026-11-02, Task 24, End state 9). One mastery item, read from its own
 // attempts only (PIN-1):
+//   * under a word's kana, its kanji form when it has one and its English, read from the
+//     word's JpWord by item id (item_label.dart; onboarding plan 2026-12-11, Task 5, #396), so
+//     two words with one kana read apart. A words file that fails to load leaves out the kanji
+//     and takes the English from the word's own card;
 //   * the state word, Mastered, waiting for a surprise check, Learning or New
 //     (probe_widgets.dart `itemStateLabel`, plan 2026-11-30, Task 10), and the state chip
 //     (progress_marks.dart): Learning, the checks while it waits, or Mastered;
@@ -71,7 +75,8 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart' show SmallGoal;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/skill_detail_widget.dart' show SkillDetailWidget;
-import '/quiet_room/lesson_catalog.dart' show LessonCatalog;
+import '/quiet_room/item_label.dart';
+import '/quiet_room/lesson_catalog.dart' show JpWord, LessonCatalog;
 import '/quiet_room/progress_marks.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -376,6 +381,10 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   ItemDetail? _detail;
   Object? _error;
 
+  /// The course word of a word item, for its kanji form and its English; null for any other
+  /// item, or when the words file did not load.
+  JpWord? _word;
+
   /// The goal source the open skills were read from, handed on to a skill's detail.
   GoalSource? _source;
 
@@ -420,6 +429,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       _store = null;
       _catalog = null;
       _detail = null;
+      _word = null;
       _error = null;
       _skills = const [];
       _load();
@@ -431,6 +441,8 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     // Best effort: the goals only add the "Part of" lines, so their load never holds or
     // fails the page.
     unawaited(_loadSkills(load));
+    // Best effort too: the word only adds its kanji form, so its load never holds the page.
+    unawaited(_loadWord(load));
     // The catalog has no such item: a shown old copy of it must go.
     var missing = false;
     try {
@@ -456,6 +468,20 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           if (missing) _detail = null;
         });
       }
+    }
+  }
+
+  /// Reads the course word whose item id is the page's, for its kanji form and its English.
+  /// Best effort: a words file that fails to load is reported and leaves no kanji line, and
+  /// the English comes from the word's own card.
+  Future<void> _loadWord(int load) async {
+    final itemId = widget.itemId;
+    try {
+      final word = (await ItemWords.load()).byItemId(itemId);
+      if (mounted && load == _loads) setState(() => _word = word);
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the word of the item $itemId');
+      if (mounted && load == _loads) setState(() => _word = null);
     }
   }
 
@@ -518,11 +544,28 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     final t = QuietRoomTokens.of(context);
     final item = d.item;
     final hasSayIt = item.probes.any((p) => p.template == kSayItTemplate);
+    // A word read from another course than the catalog's is no match for this item.
+    final word =
+        item.kind == ItemKind.word && _word?.kana == item.title ? _word : null;
+    final kanji = itemKanji(word);
+    final meaning = itemMeaning(item, word: word);
     return QrStudyScaffold(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
           Text(itemHeading(item), style: qrTitle(t, size: 28)),
+          if (kanji != null) ...[
+            const SizedBox(height: 2),
+            Text(kanji,
+                key: const ValueKey('item-kanji'),
+                style: qrText(t, size: 18, color: t.inkStrong)),
+          ],
+          if (meaning != null) ...[
+            const SizedBox(height: 2),
+            Text(meaning,
+                key: const ValueKey('item-meaning'),
+                style: qrText(t, size: 15, color: t.ink)),
+          ],
           if (item.lesson != null) ...[
             const SizedBox(height: 4),
             Text('第${item.lesson}課',
