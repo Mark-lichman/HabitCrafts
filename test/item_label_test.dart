@@ -231,6 +231,36 @@ void main() {
       ], contains('while loading the word of the item $bridgeId'));
     });
 
+    testWidgets(
+        'a words file from another course than the catalog\'s shows no kanji '
+        'and keeps the English from the card', (tester) async {
+      // The catalog's L32_06 is かさ "umbrella". The fixture course's L32_06 is はし 橋 "bridge".
+      final otherCourse = ItemCatalog.fromDocs({
+        'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+      }, {
+        'lessons': [
+          {
+            'lesson': 32,
+            'items': [
+              {'id': bridgeId, 'kana': 'かさ', 'gloss': 'umbrella'},
+            ],
+          },
+        ],
+      });
+      await pumpScreen(
+          tester,
+          ItemDetailWidget(
+              itemId: bridgeId,
+              store: JpStoreMemory(),
+              catalog: otherCourse,
+              goals: const FakeGoals(GoalSnapshot()),
+              clock: clock));
+      expect(find.text('umbrella'), findsOneWidget);
+      expect(find.byKey(const ValueKey('item-kanji')), findsNothing);
+      expect(find.text('橋'), findsNothing);
+      expect(find.text('bridge'), findsNothing);
+    });
+
     testWidgets('a grammar point shows no meaning line', (tester) async {
       await pumpScreen(
           tester,
