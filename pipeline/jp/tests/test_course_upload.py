@@ -292,7 +292,26 @@ def test_a_broken_index_stops_the_sample_upload_before_any_write(course):
     assert bucket.log == []
 
 
-@pytest.mark.parametrize("sample_id", ["", "Verb", "a/b", "..", "a b", "-x", "x" * 65])
+@pytest.mark.parametrize("samples", [None, ["x"], "x", {"id": "x"}, [{"id": "a"}, 3]])
+def test_an_index_whose_samples_are_not_rows_stops_before_any_write(course, samples):
+    # JSON that parses but holds no list of rows is refused before the course files go up.
+    bucket = FakeBucket()
+    bucket.files["samples/jp/index.json"] = json.dumps({"samples": samples}).encode("utf-8")
+    with pytest.raises(CourseRefused, match="index.json"):
+        course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    assert bucket.log == []
+
+
+def test_an_index_without_a_samples_key_takes_the_first_row(course):
+    bucket = FakeBucket()
+    bucket.files["samples/jp/index.json"] = b'{"note": "kept"}'
+    course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    index = bucket.json("samples/jp/index.json")
+    assert index["note"] == "kept"
+    assert index["samples"] == [{"id": "verb-pairs", "title": "Verb pairs", "sheetCount": 1}]
+
+
+@pytest.mark.parametrize("sample_id",["", "Verb", "a/b", "..", "a b", "-x", "x" * 65])
 def test_a_bad_sample_id_is_refused(course, sample_id):
     # The id becomes a Storage folder and a path on the device, so only a plain slug passes.
     bucket = FakeBucket()
