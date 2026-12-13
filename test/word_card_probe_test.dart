@@ -14,6 +14,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -29,8 +30,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
-import 'package:habit_craft/quiet_room/lesson_catalog.dart' show wordPicture;
+import 'package:habit_craft/quiet_room/lesson_catalog.dart'
+    show LessonCatalog, coursePicture, wordPicture;
 
+import 'course_fixture.dart' show FixtureCourseSource;
 import 'jp_screen_harness.dart' show holdHttpRequests;
 import 'support/fake_pronunciation.dart';
 
@@ -496,9 +499,11 @@ void main() {
     });
 
     testWidgets('the blank still reads as before', (tester) async {
-      expect(keepBlankWhole('やすみ＿＿。').replaceAll('⁠', ''), 'やすみ＿＿。');
+      const wordJoiner = '\u{2060}';
+      expect(wordJoiner.runes.single, 0x2060);
+      expect(keepBlankWhole('やすみ＿＿。').replaceAll(wordJoiner, ''), 'やすみ＿＿。');
       expect(keepBlankWhole('no blank here'), 'no blank here');
-      expect(keepBlankWhole('a ___ b'), 'a _⁠_⁠_ b');
+      expect(keepBlankWhole('a ___ b'), 'a _${wordJoiner}_${wordJoiner}_ b');
     });
 
     for (final dark in [false, true]) {
@@ -515,6 +520,7 @@ void main() {
                 picture: wordPicture('L30_02'),
                 onAnswer: (_) {}),
             theme: dark ? ThemeData.dark() : ThemeData.light());
+        await _loadPicture(tester, wordPicture('L30_02'));
         _expectFramed(tester);
       });
 
@@ -535,10 +541,64 @@ void main() {
                 picture: wordPicture('L30_02'),
                 onAnswer: (_) {}),
             theme: dark ? ThemeData.dark() : ThemeData.light());
+        await _loadPicture(tester, wordPicture('L30_02'));
         _expectFramed(tester);
       });
     }
+
+    Widget wordCard(String picture) => WordRecallProbe(
+        item: _word,
+        probe: _probe(_word, 'card'),
+        state: MasteryState.initial('L30_02'),
+        pronunciation: FakePronunciation(),
+        picture: picture,
+        onAnswer: (_) {});
+
+    testWidgets('a picture that still loads shows no frame', (tester) async {
+      // A file name no other test loads, so the image cache holds no copy of it.
+      await _pump(tester, wordCard('still_loading.webp'));
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.byKey(kItemPictureFrameKey), findsNothing,
+          reason: 'no empty frame while the picture loads');
+      await _loadPicture(tester, 'still_loading.webp');
+      _expectFramed(tester);
+    });
+
+    testWidgets('a picture that fails to load shows nothing, frame and all',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoPictureSource());
+      addTearDown(
+          () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
+      await _pump(tester, wordCard(wordPicture('L30_02')));
+      var failed = false;
+      await _loadPicture(tester, wordPicture('L30_02'),
+          onError: (_, __) => failed = true);
+      expect(failed, isTrue, reason: 'the picture bytes do not decode');
+      expect(find.byKey(kItemPictureFrameKey), findsNothing);
+      expect(find.byType(RawImage), findsNothing);
+    });
   });
+}
+
+/// Decodes [file]'s course picture for the card on screen, then draws the next frame. A
+/// widget test decodes only inside runAsync.
+Future<void> _loadPicture(WidgetTester tester, String file,
+    {ImageErrorListener? onError}) async {
+  await tester.runAsync(() => precacheImage(
+      coursePicture(file), tester.element(find.byType(Image)),
+      onError: onError));
+  await tester.pump();
+}
+
+/// Bytes that are no picture, so every decode of them fails.
+final Uint8List _notAPicture = Uint8List.fromList(const [0, 1, 2, 3]);
+
+/// The made-up course, with every picture failing to load.
+class _NoPictureSource extends FixtureCourseSource {
+  const _NoPictureSource();
+
+  @override
+  ImageProvider picture(String file) => MemoryImage(_notAPicture);
 }
 
 /// The picture sits inside the item picture frame, which is light and has a border.

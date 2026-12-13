@@ -479,6 +479,7 @@ such as "Practice · n of m". It writes each answer at once and shows its verdic
 with a hint and no credit, or Mastered. Clear shows no review date (#324).
 A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
 One more try." On a choice card the second try marks the first wrong pick and disables it (#391).
+The pick lives in memory only, so a second try reopened after a relaunch rules nothing out.
 A right second try earns nothing. After the second try, or when the answer was
 already on screen (Not yet, Missed it), the item returns at the end of its part, at most
 `kMaxReturns` times a session. At the target the **soft stop** offers Stop and Keep going. The

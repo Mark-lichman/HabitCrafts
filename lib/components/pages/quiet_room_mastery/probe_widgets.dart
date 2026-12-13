@@ -363,7 +363,7 @@ Widget _label(QuietRoomTokens t, String text) => Padding(
     );
 
 /// The word joiner: no line break before or after it, and no width.
-const String _kWordJoiner = '⁠';
+const String _kWordJoiner = '\u{2060}';
 
 /// [text] with a word joiner between the marks of each blank (a run of ＿ or _), so the
 /// blank never breaks across a line and reads as one blank (#393). The text reads as before.
@@ -385,25 +385,30 @@ Widget _prompt(QuietRoomTokens t, String text) => Padding(
 const Key kItemPictureFrameKey = ValueKey('item-picture-frame');
 
 /// An item picture from the course cache, in a framed light card (#393): a picture drawn
-/// for a light page stays light in either theme, never on a black box. A picture that fails
-/// to load shows nothing, frame and all.
+/// for a light page stays light in either theme, never on a black box. A picture that still
+/// loads keeps its space but shows no frame. A picture that fails to load shows nothing,
+/// frame and all.
 Widget _itemPicture(QuietRoomTokens t, String file) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Image(
         image: coursePicture(file),
         height: 160,
-        frameBuilder: (context, child, frame, sync) => Container(
-          key: kItemPictureFrameKey,
-          padding: const EdgeInsets.all(QuietRoomMetrics.space8),
-          decoration: BoxDecoration(
-            color: const DaylightTokens().surface,
-            border: Border.all(color: t.border),
-            borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusMd),
-          ),
-          child: ClipRRect(
-              borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusSm),
-              child: child),
-        ),
+        frameBuilder: (context, child, frame, sync) => frame == null
+            ? const SizedBox(height: 160 + 2 * QuietRoomMetrics.space8)
+            : Container(
+                key: kItemPictureFrameKey,
+                padding: const EdgeInsets.all(QuietRoomMetrics.space8),
+                decoration: BoxDecoration(
+                  color: const DaylightTokens().surface,
+                  border: Border.all(color: t.border),
+                  borderRadius:
+                      BorderRadius.circular(QuietRoomMetrics.radiusMd),
+                ),
+                child: ClipRRect(
+                    borderRadius:
+                        BorderRadius.circular(QuietRoomMetrics.radiusSm),
+                    child: child),
+              ),
         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
       ),
     );
@@ -590,8 +595,8 @@ const Key kRuledOutChoiceKey = ValueKey('choose-ruled-out');
 /// A choice card's first wrong pick, held for its second try (#391). The session asks a
 /// first wrong once more on a fresh card for the same entry, built with the same item,
 /// probe and state; that card takes the pick and rules it out. Any choice card takes and
-/// clears it as it opens, so it never reaches a later card. A later return of the entry
-/// comes with the state the wrong left, so it rules nothing out.
+/// clears it as it opens, so it never reaches a later card. The pick lives in memory only,
+/// so a second try reopened after a relaunch rules nothing out.
 ({
   String itemId,
   String probeId,
