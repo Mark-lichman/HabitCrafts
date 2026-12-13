@@ -49,22 +49,22 @@ class QuietRoomAuthEntry {
 }
 
 /// The setup every sign-in runs, kept from the generated pages: the sign-up form saves the
-/// name to `users/{uid}`, the onboard flag is set, and the account gets its group search row
-/// when it has none. Without that row the user is invisible to group search.
+/// name to `users/{uid}`, and the account gets its group search row when it has none.
+/// Without that row the user is invisible to group search. The generated pages also set an
+/// onboard flag, which is retired: the start gate reads the account's onboarding document
+/// instead (lib/quiet_room/onboarding/onboarding_gate.dart, onboarding plan Task 9).
 ///
 /// Before this plan only the email paths ran it, so a new Google or Apple account had no
 /// search row (#386). The search row names the user by the form name, else the provider's
 /// name, else the profile name. Each seam defaults to the live store.
 class AccountSetup {
   const AccountSetup({
-    this.markOnboard = _liveMarkOnboard,
     this.saveName = _liveSaveName,
     this.countSearchRows = _liveCountSearchRows,
     this.addSearchRow = _liveAddSearchRow,
     this.fallbackName = _liveFallbackName,
   });
 
-  final void Function() markOnboard;
   final Future<void> Function(String uid, String name) saveName;
   final Future<int> Function(String uid) countSearchRows;
   final Future<void> Function(String uid, String searchTerm) addSearchRow;
@@ -76,8 +76,6 @@ class AccountSetup {
     final typed = name?.trim() ?? '';
     if (typed.isNotEmpty) await saveName(uid, typed);
 
-    markOnboard();
-
     if (await countSearchRows(uid) > 0) return;
     final own = user.displayName?.trim() ?? '';
     await addSearchRow(
@@ -88,8 +86,6 @@ class AccountSetup {
                 ? own
                 : fallbackName());
   }
-
-  static void _liveMarkOnboard() => FFAppState().showOnboard = true;
 
   static Future<void> _liveSaveName(String uid, String name) =>
       UsersRecord.collection

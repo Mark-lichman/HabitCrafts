@@ -58,13 +58,6 @@ class _HomePageWidgetState extends State<HomePageWidget>
     // On page load action.
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       logFirebaseEvent('HOME_PAGE_PAGE_homePage_ON_INIT_STATE');
-      if (FFAppState().showOnboard) {
-        logFirebaseEvent('homePage_update_app_state');
-        FFAppState().showOnboard = false;
-        logFirebaseEvent('homePage_navigate_to');
-
-        context.pushNamed(OnboardingWidget.routeName);
-      }
       logFirebaseEvent('homePage_custom_action');
       _model.buildNumberOutput = await actions.getBuildNumber();
       if (!FFAppState().eulaAccepted) {

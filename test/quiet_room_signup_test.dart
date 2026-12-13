@@ -1,7 +1,8 @@
 // The Quiet Room sign-up page and the login's link to it (onboarding plan, Task 1, End state 1,
 // #386 and #387). The login shows "New here? Create an account" on every platform, and the link
-// opens the sign-up page. Email, Google and Apple each run the same account setup: the onboard
-// flag and the group search row. The email sign-up also saves the name.
+// opens the sign-up page. Email, Google and Apple each run the same account setup: the group
+// search row. The email sign-up also saves the name. The onboard flag the setup once set is
+// retired (Task 9): the start gate reads the account's onboarding document instead.
 //
 // Firebase is faked through `QuietRoomAuthEntry` and `AccountSetup`, the screens' test seams.
 // The screens sit in a small GoRouter with the app's route names, so `goNamed` and `pushNamed`
@@ -374,7 +375,6 @@ void main() {
     late int searchRows;
 
     AccountSetup setup() => AccountSetup(
-          markOnboard: () => log.add('onboard'),
           saveName: (uid, name) async => log.add('name:$uid:$name'),
           countSearchRows: (uid) async {
             log.add('count:$uid');
@@ -393,27 +393,27 @@ void main() {
         () async {
       await setup().run(_User('u1'), name: 'Aiko');
 
-      expect(log, ['name:u1:Aiko', 'onboard', 'count:u1', 'row:u1:Aiko']);
+      expect(log, ['name:u1:Aiko', 'count:u1', 'row:u1:Aiko']);
     });
 
     test('a new social account gets a search row under its own name', () async {
       await setup().run(_User('u2', name: 'Aiko G'));
 
-      expect(log, ['onboard', 'count:u2', 'row:u2:Aiko G']);
+      expect(log, ['count:u2', 'row:u2:Aiko G']);
     });
 
     test('with no name anywhere, the search row takes the profile name',
         () async {
       await setup().run(_User('u3'));
 
-      expect(log, ['onboard', 'count:u3', 'row:u3:Doc Name']);
+      expect(log, ['count:u3', 'row:u3:Doc Name']);
     });
 
     test('an account that has its search row gets no second one', () async {
       searchRows = 1;
       await setup().run(_User('u4', name: 'Aiko'));
 
-      expect(log, ['onboard', 'count:u4']);
+      expect(log, ['count:u4']);
     });
   });
 
