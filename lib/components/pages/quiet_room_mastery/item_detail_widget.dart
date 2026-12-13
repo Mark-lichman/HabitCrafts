@@ -45,12 +45,13 @@
 // 2026-11-05): a wrong shows no result card. It does not take the session's Not quite card
 // (#390), because practice asks each item once and nothing comes back to announce. When the
 // answer was already on screen (`DrillAnswer.answerShown`), practice moves straight on; else
-// the probe stays, showing the answer, under one Next. The topic page (Task 23) runs it over a topic's items. Every
-// unanswered card carries "Look at the sheet" under the session's rule (plan 2026-11-06,
-// Task 2; plan 2026-11-30, Task 8): an answer after a look is written `lookedAtLesson`, help
-// that earns nothing and is never a miss, and a clear after it is written hinted. Practice
-// asks each item once, so it gives no second try and no return. Every card also carries the
-// Discuss toggle, as the Review session's cards do; a mark leaves the grade as it was (PIN-6).
+// the probe stays, showing the answer, under one Next. The topic page (Task 23) runs it over a
+// topic's items. Every unanswered card carries "Look at the sheet" under the session's rule
+// (plan 2026-11-06, Task 2; plan 2026-11-30, Task 8): an answer after a look is written
+// `lookedAtLesson`, help that earns nothing and is never a miss, and a clear after it is
+// written hinted. Practice asks each item once, so it gives no second try and no return. Every
+// card also carries the Discuss toggle, as the Review session's cards do; a mark leaves the
+// grade as it was (PIN-6).
 // A spoken answer scores through Azure as in the Review session (plan 2026-11-06, Task 5,
 // PIN-2): practice hands one [PronunciationService] to the probe builder, built with
 // `PronunciationService.counting()` and disposed with it when none is injected.
