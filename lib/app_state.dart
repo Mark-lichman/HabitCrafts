@@ -22,9 +22,6 @@ class FFAppState extends ChangeNotifier {
   Future initializePersistedState() async {
     prefs = await SharedPreferences.getInstance();
     _safeInit(() {
-      _showOnboard = prefs.getBool('ff_showOnboard') ?? _showOnboard;
-    });
-    _safeInit(() {
       _noParentCategory =
           prefs.getString('ff_noParentCategory')?.ref ?? _noParentCategory;
     });
@@ -53,13 +50,6 @@ class FFAppState extends ChangeNotifier {
   }
 
   late SharedPreferences prefs;
-
-  bool _showOnboard = false;
-  bool get showOnboard => _showOnboard;
-  set showOnboard(bool value) {
-    _showOnboard = value;
-    prefs.setBool('ff_showOnboard', value);
-  }
 
   int _checkinSliderValue = 1;
   int get checkinSliderValue => _checkinSliderValue;

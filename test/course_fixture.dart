@@ -1,7 +1,8 @@
 // The course every Flutter test reads (plan 2026-11-30-learning-mastery-build, Tasks 19
 // and 27).
 //
-// The app reads the course from the signed-in account (lib/quiet_room/course_source.dart).
+// The app reads an account's own course from the signed-in account
+// (lib/quiet_room/course_source.dart).
 // A test has no account, so flutter_test_config.dart points LessonCatalog at
 // [FixtureCourseSource] before every test file runs. It reads the made-up course in
 // test/fixtures/course/, never course material (D4): the repo holds no real course.

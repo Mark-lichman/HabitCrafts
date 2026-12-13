@@ -585,8 +585,6 @@ class _SignupPageWidgetState extends State<SignupPageWidget> {
                               displayName: _model.nameFieldTextController.text,
                             ));
 
-                        logFirebaseEvent('Button_update_app_state');
-                        FFAppState().showOnboard = true;
                         logFirebaseEvent('Button_backend_call');
 
                         await UserGroupSearchRecord.collection

@@ -105,6 +105,7 @@ import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_catalog.dart' show coursePicture, wordPicture;
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/word_gloss.dart' show GlossedText, WordGlossScope;
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -2201,7 +2202,8 @@ const String kReviewTheLesson = 'Look at the sheet';
 /// The mark a card carries once its lesson was opened before the answer.
 const String kLessonReviewed = 'Lesson reviewed';
 
-/// The lesson a card's link names: 第N課 for an item a Mari lesson teaches, else the title of
+/// The lesson a card's link names: its [lessonLabel] for an item a course lesson teaches (第N課,
+/// or "Starter lesson K" for a starter lesson), else the title of
 /// the screen the kind opens on, as the drills screen shows it; an untaught particle opens
 /// its topic page, whose title is the topic's own, so its link says Particles. The name is
 /// never the item's title, which may be the card's answer.
@@ -2214,7 +2216,7 @@ String reviewLessonName(ItemDef item) {
     ItemKind.particle when lesson == null => 'Particles',
     ItemKind.grammar when lesson == null => 'Grammar',
     ItemKind.word when lesson == null => 'Words',
-    _ => '第$lesson課',
+    _ => lessonLabel(lesson!),
   };
 }
 

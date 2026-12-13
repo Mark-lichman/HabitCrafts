@@ -8,9 +8,10 @@
 //     --dart-define=COURSE=<folder that holds jp_grammar.json and jp_lessons.json>
 //
 // It runs under `flutter test` because the export reader imports Flutter. The item catalog
-// is read from the COURSE folder: the course is never in the repo (plan 2026-11-30, D4), so
-// pass the folder publish.py writes to report on a real export. With no COURSE it reads the
-// made-up test course in test/fixtures/course, whose items a real export does not hold.
+// is read from the COURSE folder: an account's own course is never in the repo (plan
+// 2026-11-30, D4), so pass the folder publish.py writes to report on a real export. With no
+// COURSE it reads the made-up test course in test/fixtures/course, whose items a real
+// export does not hold.
 // With no EXPORT it skips. The report reads and prints only: it writes no file and no store.
 //
 // The report shows what A1 assumes: no item is Mastered under the new rule until it passes

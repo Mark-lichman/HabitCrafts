@@ -4,14 +4,18 @@
 // 2026-11-28-habitcrafts-standards-hardening, Task 2). `jp_lessons.json` holds the words
 // and `jp_grammar.json` holds grammar, particles, verb pairs, reference tables and
 // conjugations. Both are written by pipeline/jp/publish.py, never by hand, and uploaded to
-// the learner's account: the course is per account and never in the repo (plan
-// 2026-11-30-learning-mastery-build, Task 19, D4). The files come from a [CourseSource],
-// the signed-in account's course cached on the device (course_source.dart). Each file is
-// read and parsed once per account and course upload, into typed classes that cover every
-// field today's parsers read: the lesson, library and practice screens and the item catalog
-// for the words, and the study kit and item catalog for the grammar. A new upload seen while
-// the app runs drops the parsed files and bumps [LessonCatalog.changes], which the Library
-// and the item page listen to (plan 2026-12-09-starter-tree, Task 1).
+// the learner's account: an account's own course is per account and never in the repo (plan
+// 2026-11-30-learning-mastery-build, Task 19, D4). An account with no course of its own
+// loads its materials instead: the starter course in the app bundle, which is in the repo,
+// and the samples it chose (plan 2026-12-11-onboarding, Task 7, materials.dart). The files
+// come from a [CourseSource], the signed-in account's course or materials cached on the
+// device (course_source.dart).
+//
+// Each file is read and parsed once per account and course upload, into typed classes that
+// cover every field today's parsers read: the lesson, library and practice screens and the
+// item catalog for the words, and the study kit and item catalog for the grammar. A new
+// upload seen while the app runs drops the parsed files and bumps [LessonCatalog.changes],
+// which the Library and the item page listen to (plan 2026-12-09-starter-tree, Task 1).
 //
 // A required field that is absent or has the wrong type throws a FormatException that
 // names it, so a pipeline change fails loudly instead of rendering a blank lesson. An

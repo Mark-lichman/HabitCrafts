@@ -355,8 +355,6 @@ class _LoginPageWidgetState extends State<LoginPageWidget> {
                                 return;
                               }
 
-                              logFirebaseEvent('Button_update_app_state');
-                              FFAppState().showOnboard = true;
                               logFirebaseEvent('Button_firestore_query');
                               _model.userSearch =
                                   await queryUserGroupSearchRecordCount(

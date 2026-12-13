@@ -41,15 +41,17 @@
 // an item whose due day has arrived is answered as a `review`; any other item, a New one
 // included, as `early`, where a clear, a hinted or a self answer changes nothing and a wrong
 // counts (due tomorrow, the count reset). It never writes the day's `DayRecord`, so practice
-// never moves today's session. It follows the session's wrong-answer rule (operator ruling
-// 2026-11-05, ASK-9): a wrong shows no result card. When the answer was already on screen
-// (`DrillAnswer.answerShown`), practice moves straight on; else the probe stays, showing the
-// answer, under one Next. The topic page (Task 23) runs it over a topic's items. Every
-// unanswered card carries "Look at the sheet" under the session's rule (plan 2026-11-06,
-// Task 2; plan 2026-11-30, Task 8): an answer after a look is written `lookedAtLesson`, help
-// that earns nothing and is never a miss, and a clear after it is written hinted. Practice
-// asks each item once, so it gives no second try and no return. Every card also carries the
-// Discuss toggle, as the Review session's cards do; a mark leaves the grade as it was (PIN-6).
+// never moves today's session. Practice keeps the ASK-9 no-card rule (operator ruling
+// 2026-11-05): a wrong shows no result card. It does not take the session's Not quite card
+// (#390), because practice asks each item once and nothing comes back to announce. When the
+// answer was already on screen (`DrillAnswer.answerShown`), practice moves straight on; else
+// the probe stays, showing the answer, under one Next. The topic page (Task 23) runs it over a
+// topic's items. Every unanswered card carries "Look at the sheet" under the session's rule
+// (plan 2026-11-06, Task 2; plan 2026-11-30, Task 8): an answer after a look is written
+// `lookedAtLesson`, help that earns nothing and is never a miss, and a clear after it is
+// written hinted. Practice asks each item once, so it gives no second try and no return. Every
+// card also carries the Discuss toggle, as the Review session's cards do; a mark leaves the
+// grade as it was (PIN-6).
 // A spoken answer scores through Azure as in the Review session (plan 2026-11-06, Task 5,
 // PIN-2): practice hands one [PronunciationService] to the probe builder, built with
 // `PronunciationService.counting()` and disposed with it when none is injected.
@@ -77,6 +79,7 @@ import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/skill_detail_widget.dart' show SkillDetailWidget;
 import '/quiet_room/item_label.dart';
 import '/quiet_room/lesson_catalog.dart' show JpWord, LessonCatalog;
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/progress_marks.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -568,7 +571,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           ],
           if (item.lesson != null) ...[
             const SizedBox(height: 4),
-            Text('第${item.lesson}課',
+            Text(lessonLabel(item.lesson!),
                 style: qrText(t, size: 13, color: t.inkMuted)),
           ],
           const SizedBox(height: 12),

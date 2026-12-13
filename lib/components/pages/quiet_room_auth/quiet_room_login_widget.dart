@@ -16,7 +16,7 @@
 // action, carrying a brand fill at full strength. [§1]
 //
 // The auth flow keeps the generated page's steps: validate, prepareAuthEvent, sign in, run
-// [AccountSetup] (the onboard flag, and the UserGroupSearchRecord row when absent), then route
+// [AccountSetup] (the UserGroupSearchRecord row when absent), then route
 // on. Email, Google and Apple all run that setup, on this screen and on the sign-up page
 // (quiet_room_signup_widget.dart, a part of this library so the two share their chrome).
 

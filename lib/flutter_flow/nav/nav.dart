@@ -48,6 +48,9 @@ import '/quiet_room/goals/goal_tree_widget.dart';
 import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
 import '/quiet_room/goals/starter_tree_widget.dart';
+import '/quiet_room/onboarding/onboarding_gate.dart';
+import '/quiet_room/onboarding/onboarding_state.dart'
+    show firebaseOnboardingCheck;
 import '/quiet_room/you_widget.dart' show YouWidget;
 
 export 'package:go_router/go_router.dart';
@@ -118,9 +121,10 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       // Signed out, the app opens on the login screen (plan 2026-11-30, Task 29, #306). The
       // course loads from the signed-in account, so a signed-out Japanese home had nothing to
       // show but a course error. `/`, `/homePage` and the error route all open the login, on
-      // the phone and the web. Signed in, they open Today. A sign-in at `/` re-runs the
+      // the phone and the web. Signed in, they open Today, or `/onboarding` until the
+      // account is onboarded (onboarding plan Task 9). A sign-in at `/` re-runs the
       // builder through `refreshListenable`, and the login's own `goNamed` goes to
-      // `homePage`, so either way the learner lands on Today.
+      // `homePage`, so either way the learner reaches the start gate.
       errorBuilder: (context, state) => _startScreen(appStateNotifier),
       routes: [
         FFRoute(
@@ -153,9 +157,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => ForgotPasswordWidget(),
         ),
         FFRoute(
-          name: OnboardingWidget.routeName,
-          path: OnboardingWidget.routePath,
-          builder: (context, params) => OnboardingWidget(),
+          // Onboarding (onboarding plan Task 9). The start gate sends an account here until
+          // its onboarding is done. It keeps the generated page's name and path, and the
+          // generated OnboardingWidget is deleted.
+          name: OnboardingPlaceholderWidget.routeName,
+          path: OnboardingPlaceholderWidget.routePath,
+          builder: (context, params) => const OnboardingPlaceholderWidget(),
         ),
         FFRoute(
           name: HomePageWidget.routeName,
@@ -869,9 +876,17 @@ extension GoRouterLocationExtension on GoRouter {
 bool _fromCard(FFParameters params) =>
     params.getParam('from', ParamType.String) == kFromCard;
 
-/// The screen `/`, `/homePage` and the error route open (Task 29): Today when signed in,
-/// else the login. With no `next`, a sign-in from it goes to `homePage`, which is Today.
-Widget _startScreen(AppStateNotifier appStateNotifier) =>
-    appStateNotifier.loggedIn
-        ? const QuietRoomTodayWidget()
-        : const QuietRoomLoginWidget();
+/// The screen `/`, `/homePage` and the error route open (Task 29): signed out, the login.
+/// With no `next`, a sign-in from it goes to `homePage`. Signed in, the onboarding gate
+/// (onboarding plan Task 9): Today once the account is onboarded, else `/onboarding`.
+Widget _startScreen(AppStateNotifier appStateNotifier) {
+  if (!appStateNotifier.loggedIn) return const QuietRoomLoginWidget();
+  final uid = appStateNotifier.user?.uid ?? '';
+  if (uid.isEmpty) return const QuietRoomTodayWidget();
+  return OnboardingGate(
+    key: ValueKey('onboarding-gate-$uid'),
+    uid: uid,
+    check: firebaseOnboardingCheck,
+    child: const QuietRoomTodayWidget(),
+  );
+}

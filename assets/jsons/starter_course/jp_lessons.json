@@ -1,0 +1,221 @@
+{
+ "course": "Starter course",
+ "note": "The first sounds: each character with its sound. Written by pipeline/jp/starter_kana.py, do not edit by hand.",
+ "lessonCount": 20,
+ "itemCount": 92,
+ "missingLessons": [],
+ "lessons": [
+  {
+   "lesson": -19,
+   "source": "starter hira a",
+   "items": [
+    {"id": "starter_hira_a", "kana": "あ", "gloss": "the sound a"},
+    {"id": "starter_hira_i", "kana": "い", "gloss": "the sound i"},
+    {"id": "starter_hira_u", "kana": "う", "gloss": "the sound u"},
+    {"id": "starter_hira_e", "kana": "え", "gloss": "the sound e"},
+    {"id": "starter_hira_o", "kana": "お", "gloss": "the sound o"}
+   ]
+  },
+  {
+   "lesson": -18,
+   "source": "starter hira ka",
+   "items": [
+    {"id": "starter_hira_ka", "kana": "か", "gloss": "the sound ka"},
+    {"id": "starter_hira_ki", "kana": "き", "gloss": "the sound ki"},
+    {"id": "starter_hira_ku", "kana": "く", "gloss": "the sound ku"},
+    {"id": "starter_hira_ke", "kana": "け", "gloss": "the sound ke"},
+    {"id": "starter_hira_ko", "kana": "こ", "gloss": "the sound ko"}
+   ]
+  },
+  {
+   "lesson": -17,
+   "source": "starter hira sa",
+   "items": [
+    {"id": "starter_hira_sa", "kana": "さ", "gloss": "the sound sa"},
+    {"id": "starter_hira_shi", "kana": "し", "gloss": "the sound shi"},
+    {"id": "starter_hira_su", "kana": "す", "gloss": "the sound su"},
+    {"id": "starter_hira_se", "kana": "せ", "gloss": "the sound se"},
+    {"id": "starter_hira_so", "kana": "そ", "gloss": "the sound so"}
+   ]
+  },
+  {
+   "lesson": -16,
+   "source": "starter hira ta",
+   "items": [
+    {"id": "starter_hira_ta", "kana": "た", "gloss": "the sound ta"},
+    {"id": "starter_hira_chi", "kana": "ち", "gloss": "the sound chi"},
+    {"id": "starter_hira_tsu", "kana": "つ", "gloss": "the sound tsu"},
+    {"id": "starter_hira_te", "kana": "て", "gloss": "the sound te"},
+    {"id": "starter_hira_to", "kana": "と", "gloss": "the sound to"}
+   ]
+  },
+  {
+   "lesson": -15,
+   "source": "starter hira na",
+   "items": [
+    {"id": "starter_hira_na", "kana": "な", "gloss": "the sound na"},
+    {"id": "starter_hira_ni", "kana": "に", "gloss": "the sound ni"},
+    {"id": "starter_hira_nu", "kana": "ぬ", "gloss": "the sound nu"},
+    {"id": "starter_hira_ne", "kana": "ね", "gloss": "the sound ne"},
+    {"id": "starter_hira_no", "kana": "の", "gloss": "the sound no"}
+   ]
+  },
+  {
+   "lesson": -14,
+   "source": "starter hira ha",
+   "items": [
+    {"id": "starter_hira_ha", "kana": "は", "gloss": "the sound ha"},
+    {"id": "starter_hira_hi", "kana": "ひ", "gloss": "the sound hi"},
+    {"id": "starter_hira_fu", "kana": "ふ", "gloss": "the sound fu"},
+    {"id": "starter_hira_he", "kana": "へ", "gloss": "the sound he"},
+    {"id": "starter_hira_ho", "kana": "ほ", "gloss": "the sound ho"}
+   ]
+  },
+  {
+   "lesson": -13,
+   "source": "starter hira ma",
+   "items": [
+    {"id": "starter_hira_ma", "kana": "ま", "gloss": "the sound ma"},
+    {"id": "starter_hira_mi", "kana": "み", "gloss": "the sound mi"},
+    {"id": "starter_hira_mu", "kana": "む", "gloss": "the sound mu"},
+    {"id": "starter_hira_me", "kana": "め", "gloss": "the sound me"},
+    {"id": "starter_hira_mo", "kana": "も", "gloss": "the sound mo"}
+   ]
+  },
+  {
+   "lesson": -12,
+   "source": "starter hira ya",
+   "items": [
+    {"id": "starter_hira_ya", "kana": "や", "gloss": "the sound ya"},
+    {"id": "starter_hira_yu", "kana": "ゆ", "gloss": "the sound yu"},
+    {"id": "starter_hira_yo", "kana": "よ", "gloss": "the sound yo"}
+   ]
+  },
+  {
+   "lesson": -11,
+   "source": "starter hira ra",
+   "items": [
+    {"id": "starter_hira_ra", "kana": "ら", "gloss": "the sound ra"},
+    {"id": "starter_hira_ri", "kana": "り", "gloss": "the sound ri"},
+    {"id": "starter_hira_ru", "kana": "る", "gloss": "the sound ru"},
+    {"id": "starter_hira_re", "kana": "れ", "gloss": "the sound re"},
+    {"id": "starter_hira_ro", "kana": "ろ", "gloss": "the sound ro"}
+   ]
+  },
+  {
+   "lesson": -10,
+   "source": "starter hira wa",
+   "items": [
+    {"id": "starter_hira_wa", "kana": "わ", "gloss": "the sound wa"},
+    {"id": "starter_hira_wo", "kana": "を", "gloss": "the sound wo"},
+    {"id": "starter_hira_n", "kana": "ん", "gloss": "the sound n"}
+   ]
+  },
+  {
+   "lesson": -9,
+   "source": "starter kata a",
+   "items": [
+    {"id": "starter_kata_a", "kana": "ア", "gloss": "the sound a"},
+    {"id": "starter_kata_i", "kana": "イ", "gloss": "the sound i"},
+    {"id": "starter_kata_u", "kana": "ウ", "gloss": "the sound u"},
+    {"id": "starter_kata_e", "kana": "エ", "gloss": "the sound e"},
+    {"id": "starter_kata_o", "kana": "オ", "gloss": "the sound o"}
+   ]
+  },
+  {
+   "lesson": -8,
+   "source": "starter kata ka",
+   "items": [
+    {"id": "starter_kata_ka", "kana": "カ", "gloss": "the sound ka"},
+    {"id": "starter_kata_ki", "kana": "キ", "gloss": "the sound ki"},
+    {"id": "starter_kata_ku", "kana": "ク", "gloss": "the sound ku"},
+    {"id": "starter_kata_ke", "kana": "ケ", "gloss": "the sound ke"},
+    {"id": "starter_kata_ko", "kana": "コ", "gloss": "the sound ko"}
+   ]
+  },
+  {
+   "lesson": -7,
+   "source": "starter kata sa",
+   "items": [
+    {"id": "starter_kata_sa", "kana": "サ", "gloss": "the sound sa"},
+    {"id": "starter_kata_shi", "kana": "シ", "gloss": "the sound shi"},
+    {"id": "starter_kata_su", "kana": "ス", "gloss": "the sound su"},
+    {"id": "starter_kata_se", "kana": "セ", "gloss": "the sound se"},
+    {"id": "starter_kata_so", "kana": "ソ", "gloss": "the sound so"}
+   ]
+  },
+  {
+   "lesson": -6,
+   "source": "starter kata ta",
+   "items": [
+    {"id": "starter_kata_ta", "kana": "タ", "gloss": "the sound ta"},
+    {"id": "starter_kata_chi", "kana": "チ", "gloss": "the sound chi"},
+    {"id": "starter_kata_tsu", "kana": "ツ", "gloss": "the sound tsu"},
+    {"id": "starter_kata_te", "kana": "テ", "gloss": "the sound te"},
+    {"id": "starter_kata_to", "kana": "ト", "gloss": "the sound to"}
+   ]
+  },
+  {
+   "lesson": -5,
+   "source": "starter kata na",
+   "items": [
+    {"id": "starter_kata_na", "kana": "ナ", "gloss": "the sound na"},
+    {"id": "starter_kata_ni", "kana": "ニ", "gloss": "the sound ni"},
+    {"id": "starter_kata_nu", "kana": "ヌ", "gloss": "the sound nu"},
+    {"id": "starter_kata_ne", "kana": "ネ", "gloss": "the sound ne"},
+    {"id": "starter_kata_no", "kana": "ノ", "gloss": "the sound no"}
+   ]
+  },
+  {
+   "lesson": -4,
+   "source": "starter kata ha",
+   "items": [
+    {"id": "starter_kata_ha", "kana": "ハ", "gloss": "the sound ha"},
+    {"id": "starter_kata_hi", "kana": "ヒ", "gloss": "the sound hi"},
+    {"id": "starter_kata_fu", "kana": "フ", "gloss": "the sound fu"},
+    {"id": "starter_kata_he", "kana": "ヘ", "gloss": "the sound he"},
+    {"id": "starter_kata_ho", "kana": "ホ", "gloss": "the sound ho"}
+   ]
+  },
+  {
+   "lesson": -3,
+   "source": "starter kata ma",
+   "items": [
+    {"id": "starter_kata_ma", "kana": "マ", "gloss": "the sound ma"},
+    {"id": "starter_kata_mi", "kana": "ミ", "gloss": "the sound mi"},
+    {"id": "starter_kata_mu", "kana": "ム", "gloss": "the sound mu"},
+    {"id": "starter_kata_me", "kana": "メ", "gloss": "the sound me"},
+    {"id": "starter_kata_mo", "kana": "モ", "gloss": "the sound mo"}
+   ]
+  },
+  {
+   "lesson": -2,
+   "source": "starter kata ya",
+   "items": [
+    {"id": "starter_kata_ya", "kana": "ヤ", "gloss": "the sound ya"},
+    {"id": "starter_kata_yu", "kana": "ユ", "gloss": "the sound yu"},
+    {"id": "starter_kata_yo", "kana": "ヨ", "gloss": "the sound yo"}
+   ]
+  },
+  {
+   "lesson": -1,
+   "source": "starter kata ra",
+   "items": [
+    {"id": "starter_kata_ra", "kana": "ラ", "gloss": "the sound ra"},
+    {"id": "starter_kata_ri", "kana": "リ", "gloss": "the sound ri"},
+    {"id": "starter_kata_ru", "kana": "ル", "gloss": "the sound ru"},
+    {"id": "starter_kata_re", "kana": "レ", "gloss": "the sound re"},
+    {"id": "starter_kata_ro", "kana": "ロ", "gloss": "the sound ro"}
+   ]
+  },
+  {
+   "lesson": 0,
+   "source": "starter kata wa",
+   "items": [
+    {"id": "starter_kata_wa", "kana": "ワ", "gloss": "the sound wa"},
+    {"id": "starter_kata_wo", "kana": "ヲ", "gloss": "the sound wo"},
+    {"id": "starter_kata_n", "kana": "ン", "gloss": "the sound n"}
+   ]
+  }
+ ]
+}

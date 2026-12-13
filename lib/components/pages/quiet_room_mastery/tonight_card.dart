@@ -36,7 +36,8 @@
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
-import '/quiet_room/course_source.dart' show CourseUnavailable;
+import '/quiet_room/course_source.dart'
+    show CourseNoMaterial, CourseUnavailable, kPickMaterialLine;
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
@@ -120,10 +121,13 @@ String extraPracticeEmptyLine(DayPlan plan, {bool courseEmpty = false}) {
   };
 }
 
-/// The line for an extra practice that failed to build with [error] (#322).
-String extraPracticeErrorLine(Object error) => error is CourseUnavailable
-    ? kExtraPracticeCourseUnavailable
-    : kExtraPracticeFailed;
+/// The line for an extra practice that failed to build with [error] (#322). An account with
+/// no course and no material is told to pick one (plan 2026-12-11-onboarding, Task 7).
+String extraPracticeErrorLine(Object error) => error is CourseNoMaterial
+    ? kPickMaterialLine
+    : error is CourseUnavailable
+        ? kExtraPracticeCourseUnavailable
+        : kExtraPracticeFailed;
 
 /// "1 card" or "N cards".
 String _cards(int n) => n == 1 ? '1 card' : '$n cards';
@@ -434,9 +438,11 @@ class TonightCard extends StatelessWidget {
     if (launch == null || launch.plan == null) {
       return card([
         Text(
-            error is CourseUnavailable
-                ? kTonightCourseUnavailable
-                : "Could not load today's plan: $error",
+            error is CourseNoMaterial
+                ? kPickMaterialLine
+                : error is CourseUnavailable
+                    ? kTonightCourseUnavailable
+                    : "Could not load today's plan: $error",
             style: qrText(t, color: t.clay600)),
       ]);
     }

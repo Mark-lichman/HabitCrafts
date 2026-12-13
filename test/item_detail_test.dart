@@ -1087,6 +1087,25 @@ void main() {
       }
     });
 
+    test(
+        'the practice header keeps the ASK-9 no-card rule and names why it skips '
+        "the session's #390 Not quite card", () {
+      // The comment block is whitespace-joined so a reflow does not break the check.
+      final header = File(
+              'lib/components/pages/quiet_room_mastery/item_detail_widget.dart')
+          .readAsStringSync()
+          .split('\n')
+          .takeWhile((l) => l.startsWith('//'))
+          .map((l) => l.replaceFirst(RegExp(r'^//\s?'), '').trim())
+          .join(' ');
+      expect(header, isNot(contains("follows the session's wrong-answer rule")),
+          reason:
+              'since #390 the session shows a Not quite card practice skips');
+      expect(header, contains('keeps the ASK-9 no-card rule'));
+      expect(header, contains('#390'));
+      expect(header, contains('Not quite'));
+    });
+
     testWidgets(
         'a due clear names no next review, on a Learning item or a Waiting one '
         '(#324, surprise checks)', (tester) async {

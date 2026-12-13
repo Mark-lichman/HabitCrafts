@@ -3,8 +3,6 @@ export '/components/pages/initial_page/initial_page_widget.dart'
     show InitialPageWidget;
 export '/components/pages/forgot_password/forgot_password_widget.dart'
     show ForgotPasswordWidget;
-export '/components/pages/onboarding/onboarding_widget.dart'
-    show OnboardingWidget;
 export '/components/pages/home_page/home_page_widget.dart' show HomePageWidget;
 export '/components/pages/login_page/login_page_widget.dart'
     show LoginPageWidget;
