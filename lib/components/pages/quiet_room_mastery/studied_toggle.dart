@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/lesson_catalog.dart' show LessonCatalog;
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart' show QrCard, qrText;
 import 'attempt.dart' show ItemKind;
@@ -392,7 +393,7 @@ List<StudiedSheet> studiedSheetsOf(ItemCatalog catalog) {
 
 /// The title of [sheet] on the Sheets list: "第12課 words", "第26課 grammar".
 String studiedSheetTitle(StudiedSheet sheet) =>
-    '第${sheet.lesson}課 ${sheet.kind == StudiedKind.words ? 'words' : 'grammar'}';
+    '${lessonLabel(sheet.lesson)} ${sheet.kind == StudiedKind.words ? 'words' : 'grammar'}';
 
 /// The line under [sheet]'s title: "24 words", "3 grammar points".
 String studiedSheetLine(StudiedSheet sheet) {

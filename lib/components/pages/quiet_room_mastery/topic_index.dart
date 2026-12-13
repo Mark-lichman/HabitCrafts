@@ -20,6 +20,7 @@
 // MasteryStatus (the hazard in jp_store.dart): an early hinted answer can make an item
 // Learning with no schedule, and it is still not yet known.
 
+import '/quiet_room/lesson_label.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import 'attempt.dart';
 import 'item_catalog.dart';
@@ -544,14 +545,19 @@ class TopicIndex {
           _lessons,
           _TopicDef(
             'lesson.$n.words',
-            '第$n課 words',
+            '${lessonLabel(n)} words',
             [
               for (final i in catalog.items)
                 if (i.kind == ItemKind.word && i.lesson == n) i.id
             ],
             subtitle: row['summary'] as String?,
           ),
-          ['第$n課 words', '第$n課', 'lesson $n', row['title'] as String? ?? '']);
+          [
+            '${lessonLabel(n)} words',
+            lessonLabel(n),
+            'lesson $n',
+            row['title'] as String? ?? ''
+          ]);
     }
 
     // The items' own fields: the title (pattern, reading, expression, pair), a grammar
