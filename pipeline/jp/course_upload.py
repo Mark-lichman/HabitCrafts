@@ -1,7 +1,7 @@
 """Course upload: the course folder -> the learner's account (plan
 2026-11-30-learning-mastery-build, Task 19, D4).
 
-The app loads the course from the signed-in account, never from the repo
+The app loads an account's own course from the signed-in account, never from the repo
 (lib/quiet_room/course_source.dart). This uploads the course folder (common.COURSE_DIR):
 
 - `jp_lessons.json` and `jp_grammar.json` to Storage at `users/<uid>/course/<name>`,

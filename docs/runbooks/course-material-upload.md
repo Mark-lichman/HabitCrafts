@@ -3,10 +3,10 @@
 Plan 2026-11-30-learning-mastery-build, Tasks 19 and 28 (D4, End state 12, backstops 3
 and 6).
 
-The app loads the Japanese course from the signed-in account, not from the repo. The
-course files sit in Storage under `users/<uid>/course/`. Their manifest is the Firestore
-document `users/<uid>/jp_course/manifest`. Only the owner can read them. The phone keeps a
-copy, so the course opens offline after the first load.
+The app loads an account's own Japanese course from the signed-in account, not from the
+repo. The course files sit in Storage under `users/<uid>/course/`. Their manifest is the
+Firestore document `users/<uid>/jp_course/manifest`. Only the owner can read them. The phone
+keeps a copy, so the course opens offline after the first load.
 
 Run these steps once before Task 20 merges. Task 20 deletes the course from the repo, so
 the copy in step 2 must exist first.
