@@ -460,6 +460,7 @@ void main() {
           .deleteUser(_FakeContext(), askPassword: () async => 'secret');
 
       expect(result.deleted, isTrue);
+      expect(user.tokenReads, 1);
       expect(user.calls, ['reauth:credential:password', 'delete']);
     });
 
