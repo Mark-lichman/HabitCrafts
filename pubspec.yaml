@@ -248,6 +248,8 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
+  # The starter course (pipeline/jp/starter_kana.py) needs its own entry,
+  # because a folder entry skips subfolders.
   assets:
     - assets/fonts/
     - assets/images/
@@ -257,7 +259,6 @@ flutter:
     - assets/rive_animations/
     - assets/pdfs/
     - assets/jsons/
-    # The starter course (pipeline/jp/starter_kana.py). A folder entry skips subfolders.
     - assets/jsons/starter_course/
 
 
