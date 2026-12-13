@@ -114,8 +114,10 @@ Mari. If she says no, take her samples out of `samples/jp/` and their rows out o
    `jp_grammar.json` and `img/`, the same shape as the course folder in step 2 above.
    The upload refuses a folder that lacks a course file or a picture a word names.
 2. **Pick the sample id.** It names the Storage folder, so use lowercase letters, digits,
-   `-` and `_` only, up to 64 characters, such as `verb-pairs`. An upload with an id that
-   is already in the index replaces that sample and its row.
+   `-` and `_` only, up to 64 characters, such as `verb-pairs`. An upload with an id already
+   in the index replaces that sample's manifest and its row. It deletes no file, so delete
+   a dropped file in the console. Give `--title` and `--sheets` again, because the row is
+   written whole.
 3. **Sign in and name the project.** Do the steps "Install the admin SDK", "Sign in for
    the upload" and `export GOOGLE_CLOUD_PROJECT=tiny-habits-jf61nl` as for a course.
 4. **Upload.** Run
@@ -133,7 +135,8 @@ client can write it. No rules deploy is needed for a sample.
 ## If something goes wrong
 
 - **"name the Storage bucket"**: pass `--bucket` or set `JP_COURSE_BUCKET`.
-- **"samples/jp/index.json is not JSON"**: the index in Storage was edited by hand. The
+- **"samples/jp/index.json is not JSON" or "has a samples value that is not a list of
+  rows"**: the index in Storage was edited by hand. The
   sample upload stops before it writes anything. Fix the file in the console, or delete
   it and upload each sample again.
 - **"not a sample id"**: use lowercase letters, digits, `-` and `_` only.

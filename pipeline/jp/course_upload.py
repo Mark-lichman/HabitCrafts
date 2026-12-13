@@ -189,8 +189,13 @@ def upload_sample(course_dir: Path, sample_id: str, title: str, client: SampleCl
         raise CourseRefused(f"sample {sample_id}: a sample holds at least one sheet")
     paths = course_paths(course_dir)
     folder = f"{SAMPLES}/{sample_id}"
-    # Read both before any write, so a broken index stops the upload untouched.
+    # Read and check both before any write, so a broken index stops the upload untouched.
     index = _read_json(client, SAMPLE_INDEX) or {}
+    listed = index.get("samples", [])
+    if not isinstance(listed, list) or not all(isinstance(r, dict) for r in listed):
+        raise CourseRefused(f"{SAMPLE_INDEX} has a samples value that is not a list of "
+                            "rows: fix or delete it, then upload again")
+    rows = [r for r in listed if r.get("id") != sample_id]
     have = _hashes(_read_json(client, f"{folder}/{SAMPLE_MANIFEST}"))
     manifest = build_manifest(paths)
     want = _hashes(manifest)
@@ -204,7 +209,6 @@ def upload_sample(course_dir: Path, sample_id: str, title: str, client: SampleCl
     stamp = (now or datetime.now(timezone.utc)).isoformat()
     published = {**manifest, "publishedAt": stamp}
     client.put_file(f"{folder}/{SAMPLE_MANIFEST}", _json_bytes(published), JSON_TYPE)
-    rows = [r for r in index.get("samples", []) if r.get("id") != sample_id]
     rows.append({"id": sample_id, "title": title.strip(), "sheetCount": sheets})
     index = {**index, "samples": sorted(rows, key=lambda r: str(r.get("id"))),
              "updatedAt": stamp}
