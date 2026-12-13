@@ -2,7 +2,11 @@
 //
 // The Review session (plan 2026-11-02, Task 18). [SessionWidget] walks one local day's
 // [DayPlan] one entry per screen, under a line naming the part of the daily lesson and the
-// position in it ("Practice · 3 of 5", plan 2026-11-30, Task 6). Each entry shows a probe widget (probe_widgets.dart); the probe hands on a
+// position in it ("Practice · 3 of 5", plan 2026-11-30, Task 6). The number is the card's
+// ([SectionNumbers], #390): a card takes the next number of its part the first time it shows
+// and keeps it when it comes back, and the total counts the part's different items, so a
+// re-ask or a skip never grows it and two different cards never share a number. Each entry
+// shows a probe widget (probe_widgets.dart); the probe hands on a
 // graded draft, and the session writes it through `JpStore.recordAnswer` at answer time, then
 // shows the verdict card:
 //
@@ -12,7 +16,7 @@
 // | clear                  | 正解! Nice., a +1 when it moved the item, no review date (#324) |
 // | hinted                 | Right with a hint, no tick (PIN-3); a spoken close shows Close, no credit (PIN-10) |
 // | self                   | Marked as got it, no credit (PIN-3)                    |
-// | wrong                  | no card (operator ruling 2026-11-05), see below        |
+// | wrong                  | Not quite and where it comes back, only when the answer was on screen (#390), see below |
 // | unscored               | Not counted; the entry moves to the end of its section |
 //
 // An unscored say card (a failed Azure call, a failed sign-in, silence) moves in another
@@ -29,18 +33,22 @@
 // A say card's verdict card offers [kPlayRecordingLabel] when its check kept a recording, so
 // the learner hears themselves (plan 2026-11-30, Task 9, Learning rule 6).
 //
-// A wrong shows no card. A first wrong whose answer was not on screen and not asked for (a
+// A first wrong whose answer was not on screen and not asked for (a
 // typed wrong, a wrong pick, a spoken wrong: [earnsSecondTry]) gets one more try (plan
 // 2026-11-30, Task 8, Learning rule 5): the wrong is written, the item's return is queued,
 // and the same entry is asked again on a fresh card under [kOneMoreTry], answer hidden. The
+// line has its own row on every card, empty until a second try, so it never moves the probe
+// down (#391). The
 // second try is written not due, so it is never a surprise check; a right one is hinted
 // ([afterSecondTry], [kSecondTryRight]) and earns nothing. When the answer was already on
 // screen (a self-graded Not yet or Missed it, the ladder's last rung,
-// `DrillAnswer.answerShown`), the session moves straight to the next entry. After a second
-// wrong, or Show answer, the probe stays with the full answer and the session adds one Next.
-// Either way the item returns at the end of the section it was answered in, at most
+// `DrillAnswer.answerShown`), the session shows a Not quite card under one Next (#390). After
+// a second wrong, or Show answer, the probe stays with the full answer and the session adds
+// one Next. Either way the item returns at the end of the section it was answered in, at most
 // [kMaxReturns] times a session (`DayPlan.afterWrong`), and the wrong schedules it Again for
-// another day. A hint or a reveal is help: it earns nothing and is never a miss (`creditOf`).
+// another day: the card, or the line over the held probe's Next, says [kComesBackLine] while
+// a return is queued, else [kComesBackAnotherDayLine], as a skip's card does. A hint or a
+// reveal is help: it earns nothing and is never a miss (`creditOf`).
 //
 // Look at the sheet (plan 2026-11-06, Task 2, D21; plan 2026-11-30, Task 8): every unanswered
 // card shows a quiet [ReviewLessonLink] naming the lesson ([reviewLessonDetail]), never the
@@ -128,7 +136,9 @@
 // found in the stored plan was taken: its ceiling lift and its end come back too, over the
 // entries the tap inserted (a re-ask of a block item is not one). The end card's counts come
 // from the day's review-session attempts in the store, a wrong with help counted with help and
-// never as missed (`_count`), and the mastered-today list from the
+// never as missed (`_count`), and a skip or a failed score in its own "not counted" part,
+// shown only when there is one, so the parts add up to the total (#392). The mastered-today
+// list comes from the
 // mastery states dated today, so a resume shows the day, not the sitting. An offer whose
 // entries are already in the plan was taken, so it never shows twice.
 //
@@ -208,17 +218,57 @@ String sectionLabel(PlanSection s) => switch (s) {
       PlanSection.keep => 'Keep',
     };
 
-/// The line above an entry: its part and its place in it, "Practice · 3 of 5".
-String sectionPosition(DayPlan plan, int index) {
-  final section = plan.entries[index].section;
-  var n = 0, of = 0;
-  for (var i = 0; i < plan.entries.length; i++) {
-    if (plan.entries[i].section != section) continue;
-    of++;
-    if (i <= index) n++;
+/// The place numbers of a session's cards, part by part (#390). A card takes the next number
+/// of its part the first time it shows, and keeps it when it comes back (a re-ask after a
+/// wrong, an entry a skip moved). A part's total counts its different items, so a return
+/// never grows it, and two different cards never share a number.
+class SectionNumbers {
+  SectionNumbers();
+
+  /// The numbers of a session resumed at [index] of [plan]: the cards before [index] in order,
+  /// then each entry a skip moved past it, because a moved entry was already shown.
+  factory SectionNumbers.resumed(DayPlan plan, int index) {
+    final n = SectionNumbers();
+    final entries = plan.entries;
+    for (var i = 0; i < entries.length && i < index; i++) {
+      n.numberOf(entries[i]);
+    }
+    for (var i = index; i < entries.length; i++) {
+      if (entries[i].requeued) n.numberOf(entries[i]);
+    }
+    return n;
   }
-  return '${sectionLabel(section)} · $n of $of';
+
+  final Map<String, int> _numbers = {};
+  final Map<PlanSection, int> _taken = {};
+
+  /// The number of [e]'s card in its part: its own once given, else the part's next.
+  int numberOf(QueueEntry e) => _numbers.putIfAbsent(
+      '${e.section.name}/${e.itemId}',
+      () => _taken[e.section] = (_taken[e.section] ?? 0) + 1);
+
+  /// The line above the entry at [index]: its part and its place in it, "Practice · 3 of 5".
+  String line(DayPlan plan, int index) {
+    final entry = plan.entries[index];
+    final items = {
+      for (final e in plan.entries)
+        if (e.section == entry.section) e.itemId
+    };
+    return '${sectionLabel(entry.section)} · ${numberOf(entry)} of ${items.length}';
+  }
 }
+
+/// The line above the entry at [index] of [plan], numbered as a session resumed there
+/// ([SectionNumbers.resumed]): "Practice · 3 of 5".
+String sectionPosition(DayPlan plan, int index) =>
+    SectionNumbers.resumed(plan, index).line(plan, index);
+
+/// The line under a miss or a skip whose item returns later in the part (#390).
+const String kComesBackLine = 'It comes back later in this part.';
+
+/// The line under a miss whose item has used its returns this session: the wrong schedules it
+/// for another day.
+const String kComesBackAnotherDayLine = 'It comes back another day.';
 
 /// The times one item returns later in the same session after a wrong (Learning rule 5,
 /// plan 2026-11-30, Task 8): `DayPlan.afterWrong` adds no re-ask past this many.
@@ -767,6 +817,9 @@ class SessionWidget extends StatefulWidget {
 class _SessionWidgetState extends State<SessionWidget> {
   late DayPlan _plan;
   late int _index;
+
+  /// The place number of each card shown, so a card asked again keeps its first (#390).
+  late final SectionNumbers _numbers;
   late final String _sessionId;
   SessionProbeBuilder? _builder;
   SessionTeachBuilder? _teachBuilder;
@@ -848,6 +901,10 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// The answer on screen was said aloud and its recording kept, so the verdict card offers
   /// to play it back (plan 2026-11-30, Task 9, Learning rule 6).
   bool _playable = false;
+
+  /// The item answered on screen returns later in this part: the plan holds an entry of it
+  /// after the next one asked. A miss or a skip card says so, or says another day (#390).
+  bool _comesBack = false;
   bool _lost = false;
   bool _justMastered = false;
 
@@ -893,6 +950,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     super.initState();
     _plan = widget.plan;
     _index = widget.position.clamp(0, _plan.entries.length);
+    _numbers = SectionNumbers.resumed(_plan, _index);
     _spent = _spentBefore(_plan.entries.take(_index), _plan.entries);
     _resumeCatchUp();
     _sessionId = widget.sessionId ??
@@ -1131,7 +1189,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     // A spoken answer on a say card (not a typed fallback, which goes on its twin).
     final spoken = formatOfTemplate(d.template) == AttemptFormat.say;
     if (retry && outcome != null) return _askAgain(attempt);
-    final line = sectionPosition(_plan, _index);
+    final line = _numbers.line(_plan, _index);
     var next = _plan;
     var nextIndex = _index + 1;
     if (outcome != null) {
@@ -1159,16 +1217,19 @@ class _SessionWidgetState extends State<SessionWidget> {
     _plan = next;
     await _saveDay(nextIndex);
     if (!mounted) return;
-    // A saved wrong shows no card: straight on when the answer was already on screen, else
-    // the probe stays with the answer under one Next (operator ruling 2026-11-05).
+    // A saved wrong whose answer was already on screen shows the miss card, which says the
+    // card comes back as a skip's card does (#390). Any other saved wrong keeps its probe on
+    // screen with the answer under one Next (operator ruling 2026-11-05).
     final wrong = grade == Grade.wrong && outcome != null;
-    final moveOn = wrong && d.answerShown;
     final hold = wrong && !d.answerShown;
+    final comesBack =
+        next.entries.skip(nextIndex).any((e) => e.itemId == item.id);
     setState(() {
       _grade = grade;
       _spokenClose = d.spokenClose;
       _lookedAtLesson = d.lookedAtLesson;
       _playable = spoken && _pronunciation?.lastRecording != null;
+      _comesBack = comesBack;
       _lost = outcome == null;
       _justMastered = justMastered;
       _regained = justMastered && before.status == MasteryStatus.shaky;
@@ -1177,13 +1238,8 @@ class _SessionWidgetState extends State<SessionWidget> {
       _index = nextIndex;
       _heldItem = hold ? item : null;
       _heldLine = hold ? line : null;
-      _phase = moveOn
-          ? _Phase.loading
-          : hold
-              ? _Phase.held
-              : _Phase.verdict;
+      _phase = hold ? _Phase.held : _Phase.verdict;
     });
-    if (moveOn) await _next();
   }
 
   /// After a first wrong [a] that was saved (Learning rule 5): the item's return goes to the
@@ -1392,7 +1448,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(sectionPosition(_plan, _index),
+        Text(_numbers.line(_plan, _index),
             style: qrText(t,
                 size: 13, weight: FontWeight.w600, color: t.inkMuted)),
         const SizedBox(height: QuietRoomMetrics.space8),
@@ -1416,16 +1472,17 @@ class _SessionWidgetState extends State<SessionWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(held ? _heldLine! : sectionPosition(_plan, _index),
+        Text(held ? _heldLine! : _numbers.line(_plan, _index),
             style: qrText(t,
                 size: 13, weight: FontWeight.w600, color: t.inkMuted)),
-        if (_secondTry && !held)
-          Padding(
-            padding: const EdgeInsets.only(top: QuietRoomMetrics.space8),
-            child: Text(kOneMoreTry,
-                style: qrText(t,
-                    size: 15, weight: FontWeight.w600, color: t.inkStrong)),
-          ),
+        // The second try's line has its own row on every card, empty until it shows, so it
+        // never moves the probe or its choices down under the learner's thumb (#391).
+        Padding(
+          padding: const EdgeInsets.only(top: QuietRoomMetrics.space8),
+          child: Text(_secondTry && !held ? kOneMoreTry : '',
+              style: qrText(t,
+                  size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+        ),
         const SizedBox(height: QuietRoomMetrics.space8),
         KeyedSubtree(
           key: ValueKey('session-probe-$_presentation'),
@@ -1461,8 +1518,13 @@ class _SessionWidgetState extends State<SessionWidget> {
             itemId: item.id,
             store: widget.store,
             clock: widget.clock),
-        if (held)
+        if (held) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: QuietRoomMetrics.space8),
+            child: _line(t, _comesBackLine),
+          ),
           _action(t, 'Next', () => _keepGoing(_Phase.held), primary: true),
+        ],
       ],
     );
   }
@@ -1569,12 +1631,16 @@ class _SessionWidgetState extends State<SessionWidget> {
             _title(t, 'Marked as got it'),
             _line(t, 'No credit this time.'),
           ],
-        // Never shown: a saved wrong asks again, moves on or holds its probe (`_onAnswer`).
-        Grade.wrong => [_title(t, 'Not quite')],
+        // A saved wrong whose answer was already on screen (#390); any other asks again or
+        // holds its probe (`_onAnswer`).
+        Grade.wrong => [
+            _title(t, 'Not quite'),
+            _line(t, _comesBackLine),
+          ],
         // Unknown is a later build's grade, never one this build gives (D3).
         Grade.unscored || Grade.unknown => [
             _title(t, 'Not counted'),
-            _line(t, 'It comes back later in this part.'),
+            _line(t, _comesBackLine),
           ],
       };
     }
@@ -1586,6 +1652,11 @@ class _SessionWidgetState extends State<SessionWidget> {
       _action(t, 'Next', () => _keepGoing(_Phase.verdict), primary: true),
     ]);
   }
+
+  /// Where the item answered on screen comes back: later in this part, or another day once it
+  /// has used its returns (or a skip already moved it once).
+  String get _comesBackLine =>
+      _comesBack ? kComesBackLine : kComesBackAnotherDayLine;
 
   /// The service that scored the spoken answers: the injected one, else the session's own.
   PronunciationService? get _pronunciation =>
@@ -1605,6 +1676,10 @@ class _SessionWidgetState extends State<SessionWidget> {
     final clear = _counts[Grade.clear] ?? 0;
     final hinted = (_counts[Grade.hinted] ?? 0) + (_counts[Grade.self] ?? 0);
     final wrong = _counts[Grade.wrong] ?? 0;
+    // A skip or a failed score is answered but neither right, help nor a miss: its own part,
+    // so the parts add up to the total (#392).
+    final notCounted =
+        (_counts[Grade.unscored] ?? 0) + (_counts[Grade.unknown] ?? 0);
     final left = _plan.entries.length - _index;
     final m = _moments;
     return _card(t, [
@@ -1645,8 +1720,10 @@ class _SessionWidgetState extends State<SessionWidget> {
               style: qrText(t,
                   size: 15, weight: FontWeight.w600, color: t.sage700)),
         ),
-      _line(t,
-          '$answered answered · $clear right · $hinted with help · $wrong missed'),
+      _line(
+          t,
+          '$answered answered · $clear right · $hinted with help · $wrong missed'
+          '${notCounted > 0 ? ' · $notCounted not counted' : ''}'),
       if (_oneMoreFits) _action(t, 'One more (10)', _oneMore),
       if (_catchUpOffered) _action(t, 'Catch up: 10 more', _catchUp),
       if (_stretchOffered) _action(t, '4 more new', _stretch),
