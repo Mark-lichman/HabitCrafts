@@ -154,5 +154,6 @@ client can write it. No rules deploy is needed for a sample.
   `firebasestorage.googleapis.com` request. Run the step
   "Let the web app read the bucket" again. Check that the origin in the address bar is
   in `firebase/storage-cors.json`.
-- **Another account sees no course**: expected. Each account has its own course. Upload to
-  that account's uid.
+- **Another account sees none of this course**: expected. Each account has its own course.
+  An account with no course of its own sees the starter course or the sample it picked, or
+  the prompt to pick one. Upload to that account's uid.

@@ -34,9 +34,11 @@ fails if this doc restates one.
 pipeline's inputs sit in the course input folder that `JP_COURSE_INPUT_DIR` names: `bundles/`,
 `drafts/`, `review/`, `corrections.json`, `particle_clozes.json`, `particle_english.json`,
 `particle_sentences.json`, `uses.json` and, when there are class notes, `class_notes.json`.
-The course the app loads sits in the course folder
+An account's own course, the one the app loads for it, sits in the course folder
 that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json` and `img/`. Only
-`kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo. A
+`kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo.
+A new account with no course loads the starter course, which `pipeline/jp/starter_kana.py`
+writes to `assets/jsons/starter_course/jp_lessons.json` in the repo. A
 catalog entry names a file by the variable of its folder, for example
 `JP_COURSE_INPUT_DIR/uses.json`. CI tests the pipeline on a made-up set under
 `pipeline/jp/tests/fixtures/`. The checks of this course, its counts included, run only when

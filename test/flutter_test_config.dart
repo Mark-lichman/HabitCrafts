@@ -1,8 +1,8 @@
 // Runs before every test file under test/ (flutter_test's `flutter_test_config.dart` hook).
 //
-// The app reads the course from the signed-in account, and a test has none, so every test
-// starts with LessonCatalog on the test course (course_fixture.dart). A test that needs
-// another source calls `LessonCatalog.useSourceForTest` itself.
+// The app reads an account's own course from the signed-in account, and a test has none,
+// so every test starts with LessonCatalog on the test course (course_fixture.dart). A test
+// that needs another source calls `LessonCatalog.useSourceForTest` itself.
 //
 // A right answer plays a chime (right_answer.dart). No test plays sound or opens the audio
 // platform channel, so every test starts with a silent chime; a test that counts the chime sets
