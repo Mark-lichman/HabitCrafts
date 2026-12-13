@@ -98,9 +98,48 @@ the copy in step 2 must exist first.
     and open Words. The words show, and a lesson with pictures shows its pictures. The
     browser keeps no copy, so it loads the course again on every visit.
 
+## Upload a sample sheet
+
+Plan 2026-12-11-onboarding, Task 8 (D7). A sample is one of Mari's sheets, published as a
+course folder that any signed-in learner can add in onboarding. It sits in Storage under
+`samples/jp/<sampleId>/`, not under an account. `samples/jp/index.json` lists every sample
+by `id`, `title` and `sheetCount`, and the onboarding material step reads that list.
+
+**Mari's permission covers testing only.** Before any store release, Mark clears it with
+Mari. If she says no, take her samples out of `samples/jp/` and their rows out of
+`samples/jp/index.json` before the release.
+
+1. **Make the sample's folder.** Use a folder outside every git checkout, one per sample,
+   such as `~/habitcrafts-samples/verb-pairs`. It holds `jp_lessons.json`,
+   `jp_grammar.json` and `img/`, the same shape as the course folder in step 2 above.
+   The upload refuses a folder that lacks a course file or a picture a word names.
+2. **Pick the sample id.** It names the Storage folder, so use lowercase letters, digits,
+   `-` and `_` only, up to 64 characters, such as `verb-pairs`. An upload with an id already
+   in the index replaces that sample's manifest and its row. It deletes no file, so delete
+   a dropped file in the console. Give `--title` and `--sheets` again, because the row is
+   written whole.
+3. **Sign in and name the project.** Do the steps "Install the admin SDK", "Sign in for
+   the upload" and `export GOOGLE_CLOUD_PROJECT=tiny-habits-jf61nl` as for a course.
+4. **Upload.** Run
+   `pipeline/.venv/Scripts/python pipeline/jp/course_upload.py --sample <sampleId> --title "<title>" --course-dir <folder> --bucket tiny-habits-jf61nl.firebasestorage.app`.
+   Add `--sheets <n>` when the folder holds more than one sheet. The title is what a
+   learner sees in the list. The upload sends the changed files, then
+   `samples/jp/<sampleId>/manifest.json`, then the index.
+5. **Check Storage.** The console shows `samples/jp/<sampleId>/` with both course files,
+   `img/` and `manifest.json`. `samples/jp/index.json` has a row with the id, title and
+   sheet count.
+
+The Storage rules already let any signed-in, non-anonymous user read `samples/`, and no
+client can write it. No rules deploy is needed for a sample.
+
 ## If something goes wrong
 
 - **"name the Storage bucket"**: pass `--bucket` or set `JP_COURSE_BUCKET`.
+- **"samples/jp/index.json is not JSON" or "has a samples value that is not a list of
+  rows"**: the index in Storage was edited by hand. The
+  sample upload stops before it writes anything. Fix the file in the console, or delete
+  it and upload each sample again.
+- **"not a sample id"**: use lowercase letters, digits, `-` and `_` only.
 - **"no jp_grammar.json" or "words name pictures that are not in img/"**: the course folder
   is incomplete. Copy the missing files from step 2, then upload again.
 - **`publish.py` stops with "No such file" for a bundle, a draft or a `.json` input**:

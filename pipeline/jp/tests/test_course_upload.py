@@ -7,6 +7,8 @@ made-up course in tests/fixtures/course/, through a fake account that records ea
 Storage write and the Firestore manifest. They pin the account layout the app reads
 (lib/quiet_room/course_source.dart): the files under users/<uid>/course/, pictures under
 img/, the manifest last, a re-upload that sends only changed files, and the refusals.
+The sample cases (plan 2026-12-11-onboarding, Task 8) pin the samples/jp/ layout the same
+way, through a fake bucket.
 """
 
 from __future__ import annotations
@@ -190,6 +192,176 @@ def test_publish_word_speech_runs_on_the_made_up_course(course):
     words = {w["id"]: w for l in json.loads(
         (course / "jp_lessons.json").read_text(encoding="utf-8"))["lessons"] for w in l["items"]}
     assert any("痛" in s for s in words["L02_01"].get("speech", []))
+
+
+# Samples (plan 2026-12-11-onboarding, Task 8, D7): a sample is a course folder that any
+# signed-in learner may add. It goes to Storage samples/jp/<sampleId>/ with its own
+# manifest file, and samples/jp/index.json lists every sample for the material step.
+
+
+class FakeBucket:
+    """The project's Storage, as the sample upload sees it."""
+
+    def __init__(self):
+        self.files: dict[str, bytes] = {}
+        self.types: dict[str, str] = {}
+        # Every write, in order.
+        self.log: list[str] = []
+
+    def get_file(self, path):
+        return self.files.get(path)
+
+    def put_file(self, path, data, content_type):
+        self.files[path] = data
+        self.types[path] = content_type
+        self.log.append(path)
+
+    def json(self, path):
+        return json.loads(self.files[path])
+
+
+def test_a_sample_goes_under_samples_with_its_manifest_then_the_index(course):
+    bucket = FakeBucket()
+    result = course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket,
+                                         now=NOW)
+
+    assert sorted(bucket.files) == [
+        "samples/jp/index.json",
+        "samples/jp/verb-pairs/img/L02_00.webp",
+        "samples/jp/verb-pairs/img/L02_01.webp",
+        "samples/jp/verb-pairs/jp_grammar.json",
+        "samples/jp/verb-pairs/jp_lessons.json",
+        "samples/jp/verb-pairs/manifest.json",
+    ]
+    # The course files first, then the sample's manifest, then the index: a learner who
+    # finds a sample in the index finds every file its manifest names.
+    assert bucket.log[-2:] == ["samples/jp/verb-pairs/manifest.json", "samples/jp/index.json"]
+    assert not any(p.startswith("users/") for p in bucket.files)
+    for name in ("jp_lessons.json", "jp_grammar.json"):
+        assert bucket.files[f"samples/jp/verb-pairs/{name}"] == (course / name).read_bytes()
+    assert bucket.types["samples/jp/verb-pairs/manifest.json"].startswith("application/json")
+    assert bucket.types["samples/jp/index.json"].startswith("application/json")
+    assert result["unchanged"] == 0
+
+
+def test_a_sample_manifest_has_the_course_manifest_shape(course):
+    # The app reads a sample's manifest as it reads an account's: the same keys, so
+    # CourseManifest.fromJson needs no second reader.
+    bucket = FakeBucket()
+    course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    manifest = bucket.json("samples/jp/verb-pairs/manifest.json")
+    assert manifest == {**build_manifest(course_paths(course)), "publishedAt": NOW.isoformat()}
+
+
+def test_the_index_lists_each_sample_id_title_and_sheet_count(course):
+    bucket = FakeBucket()
+    course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    course_upload.upload_sample(course, "adjectives", "Adjectives", bucket, sheets=2, now=NOW)
+    index = bucket.json("samples/jp/index.json")
+    assert index["samples"] == [
+        {"id": "adjectives", "title": "Adjectives", "sheetCount": 2},
+        {"id": "verb-pairs", "title": "Verb pairs", "sheetCount": 1},
+    ]
+    assert index["updatedAt"] == NOW.isoformat()
+
+
+def test_a_second_sample_upload_replaces_its_index_row_and_sends_only_changes(course):
+    bucket = FakeBucket()
+    course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    bucket.log.clear()
+
+    grammar = course / "jp_grammar.json"
+    grammar.write_text(grammar.read_text(encoding="utf-8").replace(
+        "Made-up lesson", "Made-up lesson, published again"), encoding="utf-8")
+    result = course_upload.upload_sample(course, "verb-pairs", "Verb pairs, Mari", bucket,
+                                         now=NOW)
+
+    assert bucket.log == ["samples/jp/verb-pairs/jp_grammar.json",
+                          "samples/jp/verb-pairs/manifest.json", "samples/jp/index.json"]
+    assert result["unchanged"] == 3
+    assert bucket.json("samples/jp/index.json")["samples"] == [
+        {"id": "verb-pairs", "title": "Verb pairs, Mari", "sheetCount": 1}]
+
+
+def test_a_broken_index_stops_the_sample_upload_before_any_write(course):
+    # An index that is not JSON is refused before any write, so no sample is lost from it.
+    bucket = FakeBucket()
+    bucket.files["samples/jp/index.json"] = b"not json"
+    with pytest.raises(CourseRefused, match="index.json"):
+        course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    assert bucket.log == []
+
+
+@pytest.mark.parametrize("samples", [None, ["x"], "x", {"id": "x"}, [{"id": "a"}, 3]])
+def test_an_index_whose_samples_are_not_rows_stops_before_any_write(course, samples):
+    # JSON that parses but holds no list of rows is refused before the course files go up.
+    bucket = FakeBucket()
+    bucket.files["samples/jp/index.json"] = json.dumps({"samples": samples}).encode("utf-8")
+    with pytest.raises(CourseRefused, match="index.json"):
+        course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    assert bucket.log == []
+
+
+def test_an_index_without_a_samples_key_takes_the_first_row(course):
+    bucket = FakeBucket()
+    bucket.files["samples/jp/index.json"] = b'{"note": "kept"}'
+    course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    index = bucket.json("samples/jp/index.json")
+    assert index["note"] == "kept"
+    assert index["samples"] == [{"id": "verb-pairs", "title": "Verb pairs", "sheetCount": 1}]
+
+
+@pytest.mark.parametrize("sample_id", ["", "Verb", "a/b", "..", "a b", "-x", "x" * 65])
+def test_a_bad_sample_id_is_refused(course, sample_id):
+    # The id becomes a Storage folder and a path on the device, so only a plain slug passes.
+    bucket = FakeBucket()
+    with pytest.raises(CourseRefused):
+        course_upload.upload_sample(course, sample_id, "Title", bucket, now=NOW)
+    assert bucket.log == []
+
+
+@pytest.mark.parametrize("title,sheets", [("", 1), ("  ", 1), ("Verb pairs", 0)])
+def test_a_sample_without_a_title_or_a_sheet_is_refused(course, title, sheets):
+    bucket = FakeBucket()
+    with pytest.raises(CourseRefused):
+        course_upload.upload_sample(course, "verb-pairs", title, bucket, sheets=sheets,
+                                    now=NOW)
+    assert bucket.log == []
+
+
+def test_a_sample_folder_without_a_course_file_is_refused(course):
+    (course / "jp_lessons.json").unlink()
+    bucket = FakeBucket()
+    with pytest.raises(CourseRefused, match="jp_lessons.json"):
+        course_upload.upload_sample(course, "verb-pairs", "Verb pairs", bucket, now=NOW)
+    assert bucket.log == []
+
+
+def test_the_sample_flag_uploads_a_sample_not_an_account(monkeypatch, course):
+    bucket = FakeBucket()
+    monkeypatch.setattr(course_upload, "FirebaseSampleClient", lambda b: bucket)
+    monkeypatch.setattr(course_upload, "FirebaseCourseClient",
+                        lambda b: pytest.fail("no account upload with --sample"))
+    assert course_upload.main(["--sample", "verb-pairs", "--title", "Verb pairs",
+                               "--sheets", "3", "--course-dir", str(course),
+                               "--bucket", "demo"]) == 0
+    assert bucket.json("samples/jp/index.json")["samples"] == [
+        {"id": "verb-pairs", "title": "Verb pairs", "sheetCount": 3}]
+
+
+@pytest.mark.parametrize("argv", [
+    # A sample names its own folder, so the account's course is never sent as a sample.
+    ["--sample", "verb-pairs", "--title", "Verb pairs"],
+    ["--sample", "verb-pairs", "--course-dir", "x"],
+    ["alice", "--sample", "verb-pairs", "--title", "T", "--course-dir", "x"],
+    [],
+])
+def test_the_command_line_refuses_a_mixed_or_half_sample(monkeypatch, argv):
+    monkeypatch.setattr(course_upload, "FirebaseSampleClient", lambda b: pytest.fail("sent"))
+    monkeypatch.setattr(course_upload, "FirebaseCourseClient", lambda b: pytest.fail("sent"))
+    with pytest.raises(SystemExit) as exit_:
+        course_upload.main(argv)
+    assert exit_.value.code == 2
 
 
 def test_publish_upload_flag_uploads_the_course_folder(monkeypatch, tmp_path):
