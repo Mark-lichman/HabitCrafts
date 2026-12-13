@@ -786,6 +786,10 @@ void main() {
           'lesson': 3,
           'items': [word('こい', 'carp'), word('さけ', 'salmon')],
         },
+        {
+          'lesson': 30,
+          'items': [word('しお', 'salt'), word('すし', 'sushi')],
+        },
       ],
     });
     List<StarterSkill> mixedTree(StarterTemplate template) => starterTree(
@@ -824,6 +828,24 @@ void main() {
       expect(byKey['words-3']!.draft.canDo,
           'I can read the words of lesson 3 on a page of the book.');
       expect(byKey['words-3']!.draft.source, 'Lesson 3 words');
+    });
+
+    test('Everyday talk names a course lesson by the shared label', () {
+      final byKey = {
+        for (final s in mixedTree(StarterTemplate.everydayTalk)) s.key: s
+      };
+      expect(byKey['words-3']!.draft.canDo,
+          'I can say the words of lesson 3 out loud in an everyday talk.');
+      expect(byKey['words-3']!.draft.source, 'Lesson 3 words');
+    });
+
+    test('Pass an exam names a course lesson by the shared label', () {
+      final byKey = {
+        for (final s in mixedTree(StarterTemplate.passAnExam)) s.key: s
+      };
+      expect(byKey['words-30']!.draft.canDo,
+          'I can answer exam questions on the words of lesson 30.');
+      expect(byKey['words-30']!.draft.source, 'Lesson 30 words');
     });
 
     test('no can-do or source line prints a raw starter lesson number', () {
