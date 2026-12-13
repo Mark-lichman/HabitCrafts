@@ -41,10 +41,11 @@
 // an item whose due day has arrived is answered as a `review`; any other item, a New one
 // included, as `early`, where a clear, a hinted or a self answer changes nothing and a wrong
 // counts (due tomorrow, the count reset). It never writes the day's `DayRecord`, so practice
-// never moves today's session. It follows the session's wrong-answer rule (operator ruling
-// 2026-11-05, ASK-9): a wrong shows no result card. When the answer was already on screen
-// (`DrillAnswer.answerShown`), practice moves straight on; else the probe stays, showing the
-// answer, under one Next. The topic page (Task 23) runs it over a topic's items. Every
+// never moves today's session. Practice keeps the ASK-9 no-card rule (operator ruling
+// 2026-11-05): a wrong shows no result card. It does not take the session's Not quite card
+// (#390), because practice asks each item once and nothing comes back to announce. When the
+// answer was already on screen (`DrillAnswer.answerShown`), practice moves straight on; else
+// the probe stays, showing the answer, under one Next. The topic page (Task 23) runs it over a topic's items. Every
 // unanswered card carries "Look at the sheet" under the session's rule (plan 2026-11-06,
 // Task 2; plan 2026-11-30, Task 8): an answer after a look is written `lookedAtLesson`, help
 // that earns nothing and is never a miss, and a clear after it is written hinted. Practice
