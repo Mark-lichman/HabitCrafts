@@ -289,6 +289,10 @@ A **spoken close** is hinted and earns no credit (PIN-10, plan 2026-11-06, ASK-2
 
 A conjugation, a verb pair, a table cell and a word card have no machine check. The learner
 thinks of the answer, reveals it and grades it: Got it is clear and Missed it is wrong.
+Before the reveal the word card also offers Skip, which is unscored, so the session says "Not
+counted" and asks the card again later in the part (#388). If the last hint step shows the answer,
+the card counts as revealed: it shows no Show me and no Knew it, only Not yet, which logs the answer
+as shown (#389). A word with no hint steps has no such step, so its Knew it stays clear.
 
 **Early practice** is an answer on an item that is not due, from any screen that asks an item
 outside the day's session (a word card, a drill, the grammar screen, the vocabulary speaking
@@ -474,7 +478,9 @@ The **Review session** (`session_widget.dart`) walks the lesson one item per scr
 such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
 with a hint and no credit, or Mastered. Clear shows no review date (#324).
 A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
-One more try." A right second try earns nothing. After the second try, or when the answer was
+One more try." On a choice card the second try marks the first wrong pick and disables it (#391).
+The pick lives in memory only, so a second try reopened after a relaunch rules nothing out.
+A right second try earns nothing. After the second try, or when the answer was
 already on screen (Not yet, Missed it), the item returns at the end of its part, at most
 `kMaxReturns` times a session. At the target the **soft stop** offers Stop and Keep going. The
 session never runs past the ceiling, `kCeilingSeconds`: what is left stays due and the next

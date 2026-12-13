@@ -281,7 +281,8 @@ void main() {
         'a tap shows the English in a small popup, and a right answer after it is '
         'hinted with the hinted line (write)', (tester) async {
       final store = await _session(tester, _nde, _fill);
-      expect(find.text('いぬが すき＿＿。'), findsOneWidget,
+      // The blank's marks are joined so it never breaks across a line (#393).
+      expect(find.text(keepBlankWhole('いぬが すき＿＿。')), findsOneWidget,
           reason: 'the sentence reads as before');
       expect(_popup(), isNull);
       await _tapWord(tester, 'いぬが');
@@ -312,7 +313,7 @@ void main() {
     testWidgets('the blank is no tap target, so a tap there marks nothing',
         (tester) async {
       final store = await _session(tester, _nde, _fill);
-      await _tapWord(tester, 'すき＿＿。');
+      await _tapWord(tester, keepBlankWhole('すき＿＿。'));
       expect(_popup(), isNull);
       await _typeRight(tester);
       expect((await _only(store)).grade, Grade.clear);

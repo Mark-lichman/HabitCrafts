@@ -1662,7 +1662,7 @@ void main() {
         (tester) async {
       await open(tester, english: 'I have a test tomorrow, you see.');
       expect(find.text('Say the whole sentence'), findsOneWidget);
-      expect(find.text(sayGrammar.text), findsOneWidget);
+      expect(find.text(keepBlankWhole(sayGrammar.text)), findsOneWidget);
       expect(find.text('I have a test tomorrow, you see.'), findsOneWidget);
       expect(find.text(sayGrammar.answer), findsNothing);
     });
