@@ -177,6 +177,10 @@ Map<String, Map<String, dynamic>> _seed(FirebaseFirestorePlatform firestore) {
       'display_name': 'Smoke',
       'photo_url': _pixel,
     },
+    // Onboarded, so the start gate opens Today at `/` (onboarding plan Task 9). Every other
+    // document exists with no fields, and an onboarding document with no `done` would send
+    // the start screen to `/onboarding`.
+    'users/$_uid/jp_profile/onboarding': {'step': 'welcome', 'done': true},
     'users/friend': {
       'uid': 'friend',
       'email': 'friend@example.com',

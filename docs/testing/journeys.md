@@ -35,8 +35,9 @@ onboarding → `/homePage`.
 1. A cold launch with no session lands on `/initialPage`, not `/homePage`.
 2. Sign-up creates exactly one `users/{uid}` document whose id equals the Firebase Auth uid.
 3. `created_time` is set; `display_name` and `email` are populated from the sign-up form.
-4. Onboarding is shown once — `FFAppState.showOnboard` is persisted false afterwards, and a
-   subsequent launch goes straight to `/homePage`.
+4. Onboarding is shown until it is done. `users/{uid}/jp_profile/onboarding` holds the step and
+   `done`, so a restart or another device resumes it. Once `done` is true, a launch goes straight
+   to `/homePage` (onboarding plan 2026-12-11, Task 9).
 5. EULA acceptance is recorded in `FFAppState.eulaAccepted`.
 
 **Data:** `users`
