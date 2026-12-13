@@ -86,18 +86,55 @@ class CourseNoMaterial extends CourseUnavailable {
   const CourseNoMaterial() : super(kPickMaterialLine);
 }
 
+/// True when [name] may become a file name in the device cache (plan
+/// 2026-12-11-onboarding, Task 20, #418). It refuses a name that is empty, starts with a
+/// dot, holds `/`, `\` or `..`, or holds a control character. Every manifest file key and
+/// picture key, from the account's course or a sample, and every picture asked for by name
+/// passes it before any cache path is built.
+bool isCourseFileName(String name) {
+  if (name.isEmpty || name.startsWith('.')) return false;
+  if (name.contains('/') || name.contains(r'\') || name.contains('..')) {
+    return false;
+  }
+  for (final c in name.codeUnits) {
+    if (c < 0x20 || (c >= 0x7f && c <= 0x9f)) return false;
+  }
+  return true;
+}
+
+/// A course file name [isCourseFileName] refused. It is reported and skipped, never
+/// written.
+class CourseFileNameRefused implements Exception {
+  const CourseFileNameRefused(this.name, this.where);
+
+  /// The refused name.
+  final String name;
+
+  /// Where the name came from, such as a manifest's `pictures`.
+  final String where;
+
+  @override
+  String toString() => 'CourseFileNameRefused: ${json.encode(name)} in $where';
+}
+
+/// Reports the refused [name] from [where] through the crash path.
+void _reportRefusedName(String name, String where) =>
+    reportCaught(CourseFileNameRefused(name, where), StackTrace.current,
+        reason: 'course file name refused');
+
 /// The manifest publish.py writes: a content hash per course file and per picture.
 class CourseManifest {
   const CourseManifest({required this.files, required this.pictures});
 
-  /// Reads the Firestore document's fields. Unknown keys are ignored. A missing or malformed
-  /// map reads as empty. Each key becomes a path in the device cache, so a file key is kept
-  /// only when it is [kCourseLessonsFile] or [kCourseGrammarFile], and a picture key only
-  /// when it is a plain `.webp` name ([isPlainPictureName]).
+  /// Reads the Firestore document's fields, or a sample's manifest file. Unknown keys are
+  /// ignored. A missing or malformed map reads as empty. Each key becomes a path in the
+  /// device cache, so a key [isCourseFileName] refuses is skipped and reported. Of the
+  /// rest, a file key is kept only when it is [kCourseLessonsFile] or [kCourseGrammarFile],
+  /// and a picture key only when it is a plain `.webp` name ([isPlainPictureName]).
   factory CourseManifest.fromJson(Map<String, Object?> json) => CourseManifest(
-        files: _hashes(json['files'],
+        files: _hashes(json['files'], 'files',
             (k) => k == kCourseLessonsFile || k == kCourseGrammarFile),
-        pictures: _hashes(json['pictures'], isPlainPictureName),
+        pictures: _hashes(json['pictures'], 'pictures', isPlainPictureName),
       );
 
   /// Course file name to its hash.
@@ -111,25 +148,30 @@ class CourseManifest {
       mapEquals(files, other.files) && mapEquals(pictures, other.pictures);
 
   /// True when [name] is a plain picture file name such as `L30_02.webp`: it ends in
-  /// `.webp`, has a name before it, and holds no `/`, no `\` and no `..`.
+  /// `.webp`, has a name before it, and passes [isCourseFileName].
   static bool isPlainPictureName(String name) =>
       name.length > '.webp'.length &&
       name.endsWith('.webp') &&
-      !name.contains('/') &&
-      !name.contains(r'\') &&
-      !name.contains('..');
+      isCourseFileName(name);
 
+  /// The string keys of the map [v] that [keep] accepts, to their string hashes. A key
+  /// [isCourseFileName] refuses is reported as from [section] and skipped.
   static Map<String, String> _hashes(
-          Object? v, bool Function(String key) keep) =>
-      v is Map
-          ? {
-              for (final e in v.entries)
-                if (e.key is String &&
-                    e.value is String &&
-                    keep(e.key as String))
-                  e.key as String: e.value as String,
-            }
-          : const {};
+      Object? v, String section, bool Function(String key) keep) {
+    if (v is! Map) return const {};
+    final out = <String, String>{};
+    for (final e in v.entries) {
+      final key = e.key;
+      if (key is! String) continue;
+      if (!isCourseFileName(key)) {
+        _reportRefusedName(key, 'the course manifest $section');
+        continue;
+      }
+      final hash = e.value;
+      if (hash is String && keep(key)) out[key] = hash;
+    }
+    return out;
+  }
 }
 
 /// The account's copy of the course: the manifest and the files it names.
@@ -279,8 +321,14 @@ class AccountCourseSource implements CourseSource, CourseChanges {
 
   /// The bytes of the picture [file]: the cached copy while it matches the manifest (or the
   /// sample's manifest, for a sample's picture), else downloaded and cached. Offline, any
-  /// cached copy.
+  /// cached copy. A name [isCourseFileName] refuses is reported and throws
+  /// [CourseUnavailable] before any cache read or download.
   Future<Uint8List> pictureBytes(String file) async {
+    if (!isCourseFileName(file)) {
+      _reportRefusedName(file, 'a picture asked for by name');
+      throw CourseUnavailable(
+          'not a course picture name: ${json.encode(file)}');
+    }
     final synced = await _sync();
     final path = 'img/$file';
     final want =
@@ -508,6 +556,9 @@ class AccountCourseSource implements CourseSource, CourseChanges {
         final sample = await synced.sample(id, remote, manifestTimeout);
         samples.add(sample.course);
         for (final e in sample.pictures.entries) {
+          // The sample's manifest already skipped a refused name. Checked again here,
+          // where the cache path is built.
+          if (!isCourseFileName(e.key)) continue;
           pictures.putIfAbsent(
               'img/${e.key}', () => (sampleId: id, hash: e.value));
         }
