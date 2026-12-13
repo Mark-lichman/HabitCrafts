@@ -60,9 +60,8 @@
 // A wrong answer the session holds never hides the answer (operator ruling 2026-11-05); a first
 // wrong that earns a second try moves to a fresh card first (plan 2026-11-30, Task 8). A draft
 // says whether the answer was already on screen (`DrillAnswer.answerShown`: a self-graded
-// reveal, a compare, the ladder's last rung); the session moves straight on after such a
-// wrong. After
-// any other wrong (a typed or spoken miss, a wrong pick, Show answer) the widget shows the
+// reveal, a compare, the ladder's last rung); the session shows a Not quite card that says
+// the card comes back, under one Next (#390). After any other wrong (a typed or spoken miss, a wrong pick, Show answer) the widget shows the
 // full answer, a fill-in as the whole sentence with the missing part filled in and marked,
 // and the learner's own answer when there is one, and the session adds one Next. The Review
 // session gives a first wrong (not revealed, answer not on screen) one more try on a fresh
