@@ -311,7 +311,7 @@ def test_an_index_without_a_samples_key_takes_the_first_row(course):
     assert index["samples"] == [{"id": "verb-pairs", "title": "Verb pairs", "sheetCount": 1}]
 
 
-@pytest.mark.parametrize("sample_id",["", "Verb", "a/b", "..", "a b", "-x", "x" * 65])
+@pytest.mark.parametrize("sample_id", ["", "Verb", "a/b", "..", "a b", "-x", "x" * 65])
 def test_a_bad_sample_id_is_refused(course, sample_id):
     # The id becomes a Storage folder and a path on the device, so only a plain slug passes.
     bucket = FakeBucket()
