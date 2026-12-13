@@ -1,7 +1,7 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // Where the course material comes from (plan 2026-11-30-learning-mastery-build, Task 19,
-// D4, End state 12). The course lives under the signed-in account, never in the repo:
+// D4, End state 12). An account's own course lives under that account, never in the repo:
 //
 // - Storage holds the files: `users/{uid}/course/jp_lessons.json`,
 //   `users/{uid}/course/jp_grammar.json` and each picture at `users/{uid}/course/img/<file>`.

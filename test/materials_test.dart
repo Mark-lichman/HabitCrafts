@@ -188,6 +188,23 @@ void main() {
   });
 
   group('composeCourse', () {
+    // The lesson_catalog.dart and course_source.dart headers say the starter course is in
+    // the repo and the app bundle. This reads the disk and pubspec.yaml, not the bundle.
+    test('the starter course is a file in the repo that pubspec.yaml bundles',
+        () {
+      expect(File(kStarterCourseAsset).existsSync(), isTrue,
+          reason: '$kStarterCourseAsset is not in the repo');
+      final folder = kStarterCourseAsset.substring(
+          0, kStarterCourseAsset.lastIndexOf('/'));
+      final listed = File('pubspec.yaml')
+          .readAsLinesSync()
+          .map((l) => l.trim())
+          .where((l) => l.startsWith('- '))
+          .map((l) => l.substring(2).trim());
+      expect(listed, contains('$folder/'),
+          reason: 'pubspec.yaml does not bundle $folder/');
+    });
+
     test('the starter course alone builds a catalog of its words', () async {
       final joined = composeCourse(
           starterLessons: _decode(
