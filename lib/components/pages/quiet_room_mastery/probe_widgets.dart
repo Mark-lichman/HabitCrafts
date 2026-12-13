@@ -636,7 +636,9 @@ class _ChooseProbeState extends State<ChooseProbe> {
       _picked = option;
       _grade = grade;
     });
-    // Only a first try's wrong earns a second try; a second try's wrong holds nothing.
+    // A first try's wrong earns a second try. A second try that ruled a pick out holds
+    // nothing; one reopened after a relaunch rules nothing out, so it holds its wrong like a
+    // first try (the pick lives in memory only).
     if (grade == Grade.wrong && _ruledOut == null) {
       _firstWrongPick = (
         itemId: widget.item.id,
