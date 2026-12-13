@@ -6,7 +6,8 @@
 //   * Step 2 shows the tree the starter tree module proposes ([starterTree]) as the quest tree
 //     draws it: a trunk, a branch per skill and the roots. Each branch shows its can-do, its
 //     tools, its key phrase, its days and its gate ("Opens after: …"), with an Edit and a Remove
-//     control. A gated skill is dashed, as a locked skill is on the quest tree. Edit changes the
+//     control. A tool word whose kana another tool of the tree shares shows its English beside
+//     it (item_label.dart; onboarding plan 2026-12-11, Task 5, #396). A gated skill is dashed, as a locked skill is on the quest tree. Edit changes the
 //     can-do and the key phrase, and the success questions are drafted again from the new
 //     can-do. Remove drops the skill and drops it from the gates of later skills
 //     ([removeStarterSkill]).
@@ -46,6 +47,7 @@ import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/progress_marks.dart' show MarkDot, MarkKind;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
@@ -538,9 +540,27 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
     ];
   }
 
-  String _tools(StarterSkill s) => [
-        for (final id in s.draft.toolIds) _catalog?.byId(id)?.title ?? id
-      ].join(', ');
+  /// A skill's tools, by name. A word whose kana another tool of the tree shares shows its
+  /// English beside it ([itemListLabel], #396).
+  String _tools(StarterSkill s) {
+    final catalog = _catalog;
+    final sameKana = catalog == null
+        ? const <String>{}
+        : sameKanaOf([
+            for (final k in _skills)
+              for (final id in k.draft.toolIds)
+                if (catalog.byId(id) case final item?) item
+          ]);
+    return [
+      for (final id in s.draft.toolIds)
+        if (catalog?.byId(id) case final item?)
+          sameKana.contains(item.title)
+              ? itemListLabel(item, sameKana: sameKana)
+              : item.title
+        else
+          id
+    ].join(', ');
+  }
 
   Widget _branch(QuietRoomTokens t, StarterSkill s) {
     final byKey = {for (final k in _skills) k.key: k.draft.canDo};
