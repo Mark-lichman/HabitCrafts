@@ -1033,6 +1033,41 @@ void main() {
       expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
     });
 
+    test('digital silence through the room window does not lock the room quiet',
+        () async {
+      // Past the room window, so every measure inside it sees no signal at all.
+      expect(PronunciationService.roomWindow.inMilliseconds, lessThan(600));
+      final rig = _Rig(reply: _fixture(_badFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(0, 600);
+      await rig.feed(_noise, PronunciationService.listenCap.inMilliseconds);
+      expect((await f).verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+    });
+
+    test(
+        'a voice after a late-opening microphone and noise ends the listen '
+        'on silence', () async {
+      expect(PronunciationService.roomWindow.inMilliseconds, lessThan(600));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(0, 600);
+      await rig.feed(_noise, 500);
+      await rig.feed(_loud, 800);
+      await rig.feed(_noise, _endsListenMs);
+      await _flush();
+      expect(done, isTrue,
+          reason: 'the room is the noise, so noise is silence');
+      expect(rig.clock.now().difference(started),
+          lessThan(PronunciationService.listenCap));
+      expect((await f).verdict, Judgement.correct);
+      expect(rig.events, ['signIn', 'score']);
+    });
+
     test('one dropped chunk in a noisy room does not turn noise into speech',
         () async {
       final rig = _Rig(reply: _fixture(_badFixture));
