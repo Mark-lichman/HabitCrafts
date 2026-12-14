@@ -23,7 +23,9 @@
 //     ([celebrationLines]);
 //   * the +1 lines, each with its skill colour dot ([plusOneLines]), as the FFAssess board lists
 //     them (design update plan Task 12, Phase 2 ruling, 2026-12-09): a Words and a Grammar line
-//     counted from the skill's items and their Mastered state, with "The rest count the day each
+//     counted from the skill's items and their Mastered state, and in a listening skill a
+//     Listening line as well, as the tree's `addsOf` counts them (onboarding plan Task 24,
+//     ruling 6A), with "The rest count the day each
 //     is Mastered" ([kRestCountLine]) under a line with items still to come, then 1 Conversation
 //     point ([kConversationPointLine]) with its "you said" tag ([kYouSaidTag]). An item counts on
 //     the day it reaches Mastered and the can-do on the learner's word, as `pointsForGoal`
@@ -73,6 +75,7 @@ import 'goal_tree_widget.dart'
         SkillBranch,
         coreSkillName,
         gateLine,
+        itemCoresOf,
         kGoalMissingLine,
         leftLearning;
 import 'skill_detail_widget.dart' show kNoSkillLine;
@@ -258,15 +261,15 @@ typedef PlusOneLine = ({
 /// "2 to go. The rest count the day each is Mastered."
 String restLine(int toGo) => '$toGo to go. $kRestCountLine';
 
-/// The +1 lines the done [skill] adds, from the points rules (`pointsForGoal`, goal_model.dart),
-/// in board order:
-///   * Words, then Grammar, when [kindOf] names an item of that kind: Words for a word and
-///     Grammar for any other kind, as the tree's `addsOf` splits them outside a listening skill,
-///     whose items `addsOf` counts toward Listening. This list still splits a listening skill's
-///     items by kind. "+N" counts the items
-///     Mastered (in [mastery]) on or after [since], the big goal's start day. An item Mastered
-///     before [since] was already the learner's and counts for neither. An item not Mastered
-///     yet adds the [restLine] note. An item with no known kind adds nothing;
+/// The +1 lines the done [skill] adds, from the points rules (`pointsForGoal`, goal_model.dart).
+/// They follow the tree's `addsOf` exactly (operator ruling 6A, 2026-12-13, Task 24), in
+/// [CoreSkill] order:
+///   * a Words, a Grammar and a Listening line, each when an item counts toward it
+///     (`itemCoresOf`): Words for a word, Grammar for any other kind ([kindOf]), and in a
+///     listening skill Listening as well for every item. "+N" counts the items Mastered (in
+///     [mastery]) on or after [since], the big goal's start day. An item Mastered before
+///     [since] was already the learner's and counts for none. An item not Mastered yet adds the
+///     [restLine] note. An item with no known kind adds nothing;
 ///   * 1 Conversation point for the can-do, on the learner's word.
 /// Pure.
 List<PlusOneLine> plusOneLines(SmallGoal skill,
@@ -280,19 +283,20 @@ List<PlusOneLine> plusOneLines(SmallGoal skill,
     for (final id in skill.itemIds.toSet()) {
       final kind = kindOf(id);
       if (kind == null) continue;
-      final core = kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar;
-      kinds.add(core);
       final day = mastery[id]?.masteredOn;
-      if (day == null) {
-        toGo[core] = (toGo[core] ?? 0) + 1;
-      } else if (since == null || day >= since) {
-        counted[core] = (counted[core] ?? 0) + 1;
+      for (final core in itemCoresOf(skill, kind)) {
+        kinds.add(core);
+        if (day == null) {
+          toGo[core] = (toGo[core] ?? 0) + 1;
+        } else if (since == null || day >= since) {
+          counted[core] = (counted[core] ?? 0) + 1;
+        }
       }
     }
   }
   return [
-    for (final core in const [CoreSkill.words, CoreSkill.grammar])
-      if (kinds.contains(core))
+    for (final core in CoreSkill.values)
+      if (core != CoreSkill.conversation && kinds.contains(core))
         (
           skill: core,
           label: '+${counted[core] ?? 0} ${coreSkillName(core)}',
@@ -432,7 +436,7 @@ class SelfAssessmentWidget extends StatefulWidget {
   final JpStore? store;
 
   /// Handed to the small goal setup that "Do it again" and "Level up" open. It also names the
-  /// item kinds for the celebration's Words and Grammar lines. Null loads the shipped catalog
+  /// item kinds for the celebration's Words, Grammar and Listening lines. Null loads the shipped catalog
   /// in the setup, and here after the save.
   final ItemCatalog? catalog;
   final Clock clock;
@@ -470,7 +474,7 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
   SelfAssessment? _done;
   ({int soFar, int waiting})? _units;
 
-  /// The item kinds for the Words and Grammar lines: [SelfAssessmentWidget.catalog], else the
+  /// The item kinds for the Words, Grammar and Listening lines: [SelfAssessmentWidget.catalog], else the
   /// shipped catalog, loaded once the celebration shows. Null until then, or if it fails.
   ItemCatalog? _catalog;
 
@@ -630,7 +634,7 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
     }
   }
 
-  /// Loads the shipped catalog for the Words and Grammar lines, after the celebration shows.
+  /// Loads the shipped catalog for the Words, Grammar and Listening lines, after the celebration shows.
   /// Until it loads, or if it fails, only the Conversation line shows.
   Future<void> _loadCatalog(int load) async {
     try {

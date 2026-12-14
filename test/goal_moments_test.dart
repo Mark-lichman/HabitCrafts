@@ -1,8 +1,9 @@
 // Tests for the goal moments (design update plan 2026-12-06, Task 12; the FFAssess board).
 //
-// The "I did it" celebration lists the skill's Words and Grammar lines with their colour dots,
+// The "I did it" celebration lists the skill's Words and Grammar lines with their colour dots
 // counted from the skill's items and their Mastered state, with the board copy "The rest count
-// the day each is Mastered" (Phase 2 ruling, Mark, 2026-12-09). It says what the done skill
+// the day each is Mastered" (Phase 2 ruling, Mark, 2026-12-09). A listening skill adds a
+// Listening line beside them, as the tree's addsOf counts it (onboarding plan Task 24). It says what the done skill
 // unlocks, the skills that open next, with a "See the branch" link to the tree. The big goal page
 // draws How much English as a small trend chart, oldest first, in place of the text line.
 //
@@ -66,13 +67,15 @@ SmallGoal skill(String id,
         List<String> gate = const [],
         int endDay = today + 5,
         int? doneDay,
-        String? canDo}) =>
+        String? canDo,
+        Set<CoreSkill> roots = const {}}) =>
     SmallGoal(
       id: id,
       bigGoalId: 'coffee',
       canDo: canDo ?? 'I can $id.',
       itemIds: items,
       gate: gate,
+      roots: roots,
       startDay: today - 20,
       endDay: endDay,
       milestoneDay: today,
@@ -227,6 +230,39 @@ void main() {
         (CoreSkill.words, '+0 Words', restLine(2)),
         (CoreSkill.conversation, kConversationPointLine, null),
       ]);
+    });
+
+    // Operator rulings 5B and 6A (2026-12-13, Task 24): in a listening skill each item counts
+    // toward Listening and toward its own kind, and the lines follow the tree's addsOf.
+    test('a listening skill shows Listening beside its Words and Grammar lines',
+        () {
+      final hear = skill('hear',
+          items: [words[0], words[1], pattern], roots: {CoreSkill.listening});
+      final all = {
+        for (final id in hear.itemIds)
+          id: MasteryState(
+              itemId: id,
+              status: MasteryStatus.mastered,
+              leftLearningOn: 380,
+              masteredOn: 390),
+      };
+      final lines =
+          plusOneLines(hear, kindOf: kindOf, mastery: all, since: goalStart);
+      expect(lines.map((l) => (l.skill, l.label, l.note)), [
+        (CoreSkill.words, '+2 Words', null),
+        (CoreSkill.grammar, '+1 Grammar', null),
+        (CoreSkill.listening, '+3 Listening', null),
+        (CoreSkill.conversation, kConversationPointLine, null),
+      ]);
+      // The lines name the same core skills, with the same counts, as the tree's node.
+      final adds = addsOf(hear, kindOf);
+      expect(adds, {
+        CoreSkill.words: 2,
+        CoreSkill.grammar: 1,
+        CoreSkill.listening: 3,
+        CoreSkill.conversation: 1,
+      });
+      expect(lines.map((l) => l.skill), adds.keys);
     });
 
     test('with no item kinds known, only the can-do line shows', () {
