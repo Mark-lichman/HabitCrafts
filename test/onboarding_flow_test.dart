@@ -67,7 +67,12 @@ const _cafeLessons = {
     {
       'lesson': 1,
       'items': [
-        {'id': 'w1', 'kana': 'みず', 'gloss': 'water'},
+        {
+          'id': 'w1',
+          'kana': 'みず',
+          'kanji': ['水'],
+          'gloss': 'water',
+        },
         {'id': 'w2', 'kana': 'おちゃ', 'gloss': 'tea'},
       ],
     },
@@ -239,6 +244,8 @@ void main() {
     // What it holds: its sheets, lessons and words, and a few of the words.
     expect(find.text('3 sheets · 2 lessons · 3 words'), findsOneWidget);
     expect(find.textContaining('みず'), findsOneWidget);
+    // The example shows the kana, never the kanji list.
+    expect(find.textContaining('水'), findsNothing);
     expect(find.textContaining('water'), findsOneWidget);
     expect(h.materials.added, isEmpty, reason: 'a look adds nothing');
     _expectPlainWords(tester);
