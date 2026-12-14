@@ -10,7 +10,12 @@
 //   * Audio: 16 kHz mono 16-bit PCM, wrapped as WAV here (PIN-6). That is the format Azure's
 //     short-audio endpoint takes.
 //   * Listening stops by itself after a silence that follows speech, or at [listenCap]
-//     (PIN-5). Silence before any speech never ends it.
+//     (PIN-5). Silence before any speech never ends it. Speech and silence are judged
+//     against the room (#423): each listen measures the room level over its first
+//     [roomWindow], so steady noise is never speech and noise after speech is silence. The
+//     recorder also asks the platform for noise suppression and echo cancellation.
+//   * [stopListening] is the Stop button (#423): it ends the listen at once and the check
+//     scores what was heard.
 //   * [level] and [levels] carry the live sound level for the drill's animation (PIN-7).
 //   * PronScore decides (PIN-10): [correctCutoff] and up is correct, [closeCutoff] and up is
 //     close, below is wrong (PIN-4).
@@ -122,17 +127,27 @@ class SystemPronClock implements PronClock {
 class RecordPackageRecorder implements PronRecorder {
   AudioRecorder? _rec;
 
+  /// The recorder settings (#423). The format stays 16-bit mono PCM at [sampleRate], the WAV
+  /// Azure takes (PIN-6). The platform's noise suppression and echo cancellation are on, and
+  /// Android records from its voice-recognition source, so the phone favors the near speaker
+  /// over the room.
+  static RecordConfig config(int sampleRate) => RecordConfig(
+        encoder: AudioEncoder.pcm16bits,
+        sampleRate: sampleRate,
+        numChannels: 1,
+        noiseSuppress: true,
+        echoCancel: true,
+        androidConfig: const AndroidRecordConfig(
+            audioSource: AndroidAudioSource.voiceRecognition),
+      );
+
   @override
   Future<Stream<Uint8List>?> start(int sampleRate) async {
     try {
       final rec = _rec ??= AudioRecorder();
       // On Android this asks for RECORD_AUDIO. On web the browser raises its own prompt.
       if (!await rec.hasPermission()) return null;
-      return await rec.startStream(RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: sampleRate,
-        numChannels: 1,
-      ));
+      return await rec.startStream(config(sampleRate));
     } catch (e, st) {
       // No microphone reads as unverified, so the learner self-checks. The cause still
       // reaches Crashlytics, because a recorder that throws is a device fault.
@@ -461,14 +476,46 @@ class PronunciationService {
   /// grammar sentence (#180).
   static const Duration listenCap = Duration(seconds: 20);
 
-  /// A chunk at or above this level (dB full scale) counts as speech.
+  /// The lowest speech level (dB full scale). In a quiet room a chunk at or above it counts
+  /// as speech. A noisy room raises the speech level above it ([speechLevelFor], #423).
   static const double speechDbfs = -40;
 
-  /// A chunk below this level counts as silence. A chunk between the two levels does not
-  /// refresh the last-speech time and does not end the listen by itself. The silence span is
-  /// measured from the last chunk at or above [speechDbfs]. A chunk below this level ends the
+  /// The lowest silence level. In a quiet room a chunk below it counts as silence. A noisy
+  /// room raises the silence level above it ([silenceLevelFor], #423). A chunk between the
+  /// two levels does not refresh the last-speech time and does not end the listen by itself.
+  /// The silence span is measured from the last speech chunk. A silence chunk ends the
   /// listen once that span reaches [silenceAfterSpeech].
   static const double silenceDbfs = -50;
+
+  /// How long each listen measures the room before it judges any chunk (#423). The room
+  /// level is the median level of the chunks in this span.
+  static const Duration roomWindow = Duration(milliseconds: 400);
+
+  /// A chunk counts as speech only this far above the room level (#423).
+  static const double speechMarginDb = 12;
+
+  /// A chunk counts as silence below this far above the room level, so steady room noise
+  /// is silence (#423).
+  static const double silenceMarginDb = 4;
+
+  /// The speech level never rises above this, so a learner who speaks from the first chunk,
+  /// which makes the room level their own voice, is still heard (#423).
+  static const double speechCeilingDbfs = -20;
+
+  /// The silence level stays at least this far below the speech level (#423).
+  static const double speechSilenceGapDb = 6;
+
+  /// The speech level for a room measured at [roomDbfs]: [speechMarginDb] above the room,
+  /// never below [speechDbfs] and never above [speechCeilingDbfs] (#423).
+  static double speechLevelFor(double roomDbfs) =>
+      (roomDbfs + speechMarginDb).clamp(speechDbfs, speechCeilingDbfs);
+
+  /// The silence level for a room measured at [roomDbfs]: [silenceMarginDb] above the room,
+  /// never below [silenceDbfs], and [speechSilenceGapDb] or more below the speech level
+  /// (#423).
+  static double silenceLevelFor(double roomDbfs) => math.min(
+      math.max(silenceDbfs, roomDbfs + silenceMarginDb),
+      speechLevelFor(roomDbfs) - speechSilenceGapDb);
 
   /// The level shown as 0 by [level]; 0 dBFS shows as 1.
   static const double levelFloorDbfs = -60;
@@ -549,6 +596,15 @@ class PronunciationService {
     _cancelledStart = _starts;
     final a = _active;
     if (a != null) await a.finish(cancelled: true);
+  }
+
+  /// The Stop button (#423): ends the listen in progress at once, and its [check] scores
+  /// what was heard, by the same speech rule as a listen that stops by itself. A listen that
+  /// heard no speech returns unverified and makes no call. Does nothing when no listen is
+  /// open, a recorder start still pending included.
+  Future<void> stopListening() async {
+    final a = _active;
+    if (a != null) await a.finish();
   }
 
   /// Returns the WAV, or null when there is nothing worth scoring (no microphone, no speech,
@@ -698,6 +754,10 @@ String _toHiragana(String s) {
 }
 
 /// One recording session: collects PCM, drives the live level and decides when to stop.
+///
+/// The speech and silence levels adapt to the room (#423). The chunks of the first
+/// [PronunciationService.roomWindow] measure the room and are judged only once it is known,
+/// so steady noise is never speech and noise after speech counts as silence.
 class _Listen {
   _Listen(this.svc);
 
@@ -710,6 +770,13 @@ class _Listen {
   DateTime? _lastSpeech;
   bool _heardSpeech = false;
   bool _finishing = false;
+
+  /// The chunks heard before the room level is known, with their times and levels.
+  final List<(DateTime, double)> _early = [];
+
+  /// The speech and silence levels for this room. Null until the room is measured.
+  double? _speechAt;
+  double? _silenceAt;
 
   static final int _maxBytes = PronunciationService.sampleRate *
       2 *
@@ -735,11 +802,17 @@ class _Listen {
     svc._setLevel(db.isFinite ? ((db - floor) / -floor).clamp(0.0, 1.0) : 0.0);
 
     final now = svc._clock.now();
-    if (db >= PronunciationService.speechDbfs) {
+    final speechAt = _speechAt;
+    if (speechAt == null) {
+      _early.add((now, db));
+      if (now.difference(_started) >= PronunciationService.roomWindow) {
+        _measureRoom();
+      }
+    } else if (db >= speechAt) {
       _heardSpeech = true;
       _lastSpeech = now;
     } else if (_heardSpeech &&
-        db < PronunciationService.silenceDbfs &&
+        db < _silenceAt! &&
         now.difference(_lastSpeech!) >=
             PronunciationService.silenceAfterSpeech) {
       finish();
@@ -749,6 +822,32 @@ class _Listen {
         room <= chunk.length) {
       finish();
     }
+  }
+
+  /// Sets the room's speech and silence levels from the median level of the early chunks,
+  /// then judges those chunks for speech. Digital silence (no signal at all) is not room
+  /// noise, so it is left out. With no other chunk, the levels stay at their quiet-room floor.
+  void _measureRoom() {
+    if (_speechAt != null) return;
+    final levels = [
+      for (final (_, db) in _early)
+        if (db.isFinite) db
+    ]..sort();
+    final n = levels.length;
+    final roomDbfs = n == 0
+        ? double.negativeInfinity
+        : n.isOdd
+            ? levels[n ~/ 2]
+            : (levels[n ~/ 2 - 1] + levels[n ~/ 2]) / 2;
+    final speechAt = _speechAt = PronunciationService.speechLevelFor(roomDbfs);
+    _silenceAt = PronunciationService.silenceLevelFor(roomDbfs);
+    for (final (at, db) in _early) {
+      if (db >= speechAt) {
+        _heardSpeech = true;
+        _lastSpeech = at;
+      }
+    }
+    _early.clear();
   }
 
   /// Ends the listen. Never throws and always completes [done], whatever the stream's cancel
@@ -761,6 +860,8 @@ class _Listen {
     }
     _finishing = true;
     _cap?.cancel();
+    // A Stop or the end of the stream inside the room window judges what it has.
+    _measureRoom();
     // Each call gets its own guard, so a cancel that throws still reaches stop() and the
     // microphone is released. A throw at either call leaves the microphone in an unknown
     // state, so its audio is not scored (PIN-3). The callers of finish are unawaited timer
