@@ -276,7 +276,7 @@ StarterProposal proposeStarterTree({
   final placed = placeBy(big.dueDay);
   if (placed.leftOut == 0) return StarterProposal(skills: placed.skills);
   // With no due day in the way, every skill fits: the last end day keeps them all.
-  final all = placeBy(_noDueDay).skills;
+  final all = placeBy(kNoDueDay).skills;
   return StarterProposal(
     skills: placed.skills,
     leftOut: placed.leftOut,
@@ -285,8 +285,9 @@ StarterProposal proposeStarterTree({
   );
 }
 
-/// A due day no tree reaches.
-const int _noDueDay = 1 << 40;
+/// A due day no tree reaches. It must fit in 31 bits, because a shift past 31 bits is 0 on the
+/// web build, and a due day of 0 leaves every skill out. Public only so a test can pin that.
+const int kNoDueDay = 1 << 30;
 
 /// A proposed skill before its days are set.
 class _Spec {
