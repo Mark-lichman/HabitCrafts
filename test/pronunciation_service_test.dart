@@ -67,6 +67,10 @@ const _soft =
     2600; // about -22 dBFS: a voice 13 dB above [_noise], below the speech ceiling
 const _dip =
     1300; // about -28 dBFS: a softer syllable of [_soft], 7 dB above [_noise]
+const _nearCeiling =
+    2067; // about -24 dBFS: steady noise less than the gap below the speech ceiling
+const _overCeiling =
+    4125; // about -18 dBFS: steady noise above the speech ceiling
 
 /// The level of [_pcm] at [amp] in dB full scale, by the square-wave rule: the RMS of a
 /// square wave is its amplitude. It does not go through [PronunciationService.dbfs].
@@ -1133,6 +1137,103 @@ void main() {
       expect(PronunciationService.speechLevelFor(0),
           PronunciationService.speechCeilingDbfs,
           reason: 'a learner who speaks from the first chunk is still heard');
+    });
+
+    // The three tests below pin what the lesson
+    // docs/learnings/azure-scoring-constants-need-a-real-device-run.md says about steady
+    // noise. Their levels are amplitudes checked by [_dbfsOf], not by the level functions.
+    test('steady noise well below the speech ceiling is silence after speech',
+        () async {
+      expect(
+          _dbfsOf(_voice),
+          lessThan(PronunciationService.speechCeilingDbfs -
+              PronunciationService.speechSilenceGapDb -
+              1));
+      expect(_dbfsOf(_voice), greaterThan(PronunciationService.speechDbfs),
+          reason: 'the old fixed rule counted this noise as speech');
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_voice, 1000);
+      await rig.feed(_loud, 1000);
+      await rig.feed(_voice, _endsListenMs);
+      await _flush();
+      expect(done, isTrue);
+      expect(rig.clock.now().difference(started),
+          lessThan(PronunciationService.listenCap));
+      expect((await f).verdict, Judgement.correct);
+    });
+
+    test(
+        'steady noise just below the speech ceiling is not silence, so speech '
+        'over it runs to the cap', () async {
+      expect(_dbfsOf(_nearCeiling), closeTo(-24, 0.1));
+      expect(_dbfsOf(_nearCeiling),
+          lessThan(PronunciationService.speechCeilingDbfs));
+      expect(
+          _dbfsOf(_nearCeiling),
+          greaterThan(PronunciationService.speechCeilingDbfs -
+              PronunciationService.speechSilenceGapDb));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_nearCeiling, 1000);
+      await rig.feed(_loud, 1000);
+      await rig.feed(
+          _nearCeiling, PronunciationService.listenCap.inMilliseconds - 2500);
+      await _flush();
+      expect(done, isFalse, reason: 'this noise is neither speech nor silence');
+      await rig.feed(_nearCeiling, 1000);
+      await f;
+      expect(
+          rig.clock.now().difference(started), PronunciationService.listenCap);
+    });
+
+    test('steady noise above the speech ceiling counts as speech', () async {
+      expect(_dbfsOf(_overCeiling), closeTo(-18, 0.1));
+      expect(_dbfsOf(_overCeiling),
+          greaterThan(PronunciationService.speechCeilingDbfs));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(
+          _overCeiling, PronunciationService.listenCap.inMilliseconds + 500);
+      await f;
+      expect(
+          rig.clock.now().difference(started), PronunciationService.listenCap);
+      expect(rig.events, ['signIn', 'score'],
+          reason: 'noise alone below the ceiling is never sent for scoring');
+    });
+
+    test('the device-run lesson names each level with its constant', () {
+      final lesson = File('docs/learnings/'
+              'azure-scoring-constants-need-a-real-device-run.md')
+          .readAsStringSync();
+      final body = lesson
+          .substring(lesson.indexOf('---', 3) + 3)
+          .replaceAll(RegExp(r'\s+'), ' ');
+      final named = {
+        for (final m in RegExp(r'`(\w+)` \((-?\d+)\)').allMatches(body))
+          m.group(1)!: num.parse(m.group(2)!)
+      };
+      expect(named, {
+        'speechDbfs': PronunciationService.speechDbfs,
+        'silenceDbfs': PronunciationService.silenceDbfs,
+        'speechSilenceGapDb': PronunciationService.speechSilenceGapDb,
+        'speechCeilingDbfs': PronunciationService.speechCeilingDbfs,
+      });
+      expect(RegExp(r'\d\s*dB').hasMatch(body), isFalse,
+          reason: 'a level in the lesson goes beside its constant name');
+      expect(body, contains('`listenCap`'));
+      expect(body, contains('exact zeros between words'));
+      for (final flag in ['noiseSuppress', 'echoCancel']) {
+        expect(body, contains('`$flag`'));
+      }
     });
 
     test('the recorder asks the platform for its voice filters', () {
