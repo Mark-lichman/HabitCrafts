@@ -2,6 +2,7 @@
 name: a-semantics-with-excludesemantics-over-an-inkwell-drops-the-tap-action-unless-the-semantics-sets-ontap
 description: A Semantics node with excludeSemantics over an InkWell hides the tap action unless the node sets onTap
 metadata:
+  promoted: dev/2026-12-09-starter-tree@phase-4
   type: project
   keywords: [Hear it speaker, dead tap strip, excludeSemantics, Semantics onTap, InkWell, screen reader, TalkBack, tap action, containsSemantics hasTapAction, day picker, QrChoice, accessibility]
   provenance: code-verified
@@ -32,6 +33,8 @@ The trade-off stays open as an operator `ask`: the strip under the speaker, abou
 Ink side effect of the same move: [[an-iconbutton-moved-onto-an-opaque-container-needs-a-transparent-material-under-material-2-or-its-ink-is-hidden]].
 Verified at the phase 4 landed tip. Verify before acting: Grep `Hear it` in `lib/components/pages/quiet_room_lesson/quiet_room_lesson_widget.dart`.
 
+Phase 5 recurrence (onboarding plan, Task 16): the new `ProgressDotsInfoButton` in `lib/quiet_room/progress_dots_info.dart` wrapped an `InkWell` in `ExcludeSemantics` under a `Semantics` node with `button` and `label` and no `onTap`. Two audit seats caught it, and a late-fix task put `onTap: () => showProgressDotsInfo(context)` and `excludeSemantics: true` on the node, as `big_goal_widget.dart` does.
+The task test only used `find.bySemanticsLabel`, which checks the label and not the action, so it could not fail. A new widget still repeats this trap unless the worker reads this lesson, so a plan slice that adds a tappable icon should name the `hasTapAction` check.
 Related: [[a-plain-materialapp-test-runs-only-the-fallback-arm-of-a-gorouter-maybeof-branch]], the same trap that a green widget test does not run the arm that matters.
 
 Verify still present before acting: Grep `excludeSemantics` in `lib/` @ phase 2, read on the `_refinery` worktree at the landed tip cbca8c0 (rung 2).
