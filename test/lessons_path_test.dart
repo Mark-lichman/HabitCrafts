@@ -1,13 +1,15 @@
 // Tests for the lesson path (plan 2026-11-02, Task 26, End states 1 and 9).
 //
 // The path is one vertical list read from a `TopicIndex` over the test course and a memory
-// store, with an injected clock. The cases: 第26課 to 第50課 in order, each with its title, what
-// it holds and the counts over its items (PIN-1), never a Done mark or a percentage; the current
-// lesson as the one loud row (the last grammar lesson opened, else the first with an item not
-// yet Mastered); a Words-only section for 第2課 to 第25課, where a lesson with no sheet says so;
-// a row opening the lesson page, by route name under the app router; a 第26課 to 第50課 row
-// making its lesson the current one when it opens (operator ruling ASK-11); and the home's
-// Lessons tab opening the path instead of a fixed lesson.
+// store, with an injected clock. The cases: the course's own grammar lessons (第26課 and up) in
+// order, each with its title, what it holds and the counts over its items (PIN-1), never a Done
+// mark or a percentage; a course lesson above 第50課 on the path (onboarding plan 2026-12-11,
+// Task 22); the current lesson as the one loud row (the last grammar lesson opened, else the
+// first with an item not yet Mastered); a Words-only section for the course lessons below
+// 第26課, where a lesson with no sheet says so; starter lessons under the starter label; a row
+// opening the lesson page, by route name under the app router; a grammar row making its lesson
+// the current one when it opens (operator ruling ASK-11); and the home's Lessons tab opening
+// the path instead of a fixed lesson.
 
 import 'dart:convert';
 import 'dart:io';
@@ -36,6 +38,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_wid
     show kLastGrammarLessonKey;
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
+import 'package:habit_craft/quiet_room/lesson_label.dart';
 
 import 'jp_screen_harness.dart'
     show ReportCapture, holdHttpRequests, kReportCaughtLibrary, pumpStudyScreen;
@@ -51,8 +54,44 @@ Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
 final grammar = _read('test/fixtures/course/jp_grammar.json');
-final catalog = ItemCatalog.fromDocs(
-    grammar, _read('test/fixtures/course/jp_lessons.json'));
+final lessonsDoc = _read('test/fixtures/course/jp_lessons.json');
+final catalog = ItemCatalog.fromDocs(grammar, lessonsDoc);
+
+/// The lessons the test course names with no usable sheet.
+final List<int> missing =
+    (lessonsDoc['missingLessons'] as List).cast<int>().toList();
+
+/// Every lesson the test course has, in order: a word sheet, a grammar lesson, or a lesson
+/// it names with no sheet. Read from the files, so a new fixture lesson needs no test edit.
+final List<int> courseLessons = ({
+  for (final l in (lessonsDoc['lessons'] as List).cast<Map<String, dynamic>>())
+    if ((l['items'] as List).isNotEmpty) l['lesson'] as int,
+  for (final g in (grammar['grammar'] as List).cast<Map<String, dynamic>>())
+    g['lesson'] as int,
+  ...missing,
+}.toList()
+  ..sort());
+
+/// The course lessons in the grammar section (第26課 and up), then the Words-only ones.
+final List<int> courseGrammarLessons = [
+  for (final l in courseLessons)
+    if (l >= 26) l
+];
+final List<int> courseWordsLessons = [
+  for (final l in courseLessons)
+    if (l < 26) l
+];
+
+/// A copy of the decoded file [doc] where each `lesson` [moves] names moves to its new number.
+Map<String, dynamic> renumbered(
+    Map<String, dynamic> doc, String key, Map<int, int> moves) {
+  final copy = json.decode(json.encode(doc)) as Map<String, dynamic>;
+  for (final l in (copy[key] as List).cast<Map<String, dynamic>>()) {
+    final to = moves[l['lesson']];
+    if (to != null) l['lesson'] = to;
+  }
+  return copy;
+}
 
 const int today = 300;
 
@@ -123,6 +162,7 @@ Widget path(JpStore store) => LessonsPathWidget(
       store: store,
       catalog: catalog,
       grammar: grammar,
+      missingLessons: missing,
       clock: FixedClock(at(today)),
     );
 
@@ -174,12 +214,15 @@ void main() {
   });
 
   group('lessonPathOf', () {
-    test('lists 第26課 to 第50課 in order with titles, then 第2課 to 第25課', () async {
-      final p = lessonPathOf(await indexOf(JpStoreMemory()), grammar);
-      expect([for (final r in p.grammar) r.lesson],
-          [for (var l = 26; l <= 50; l++) l]);
-      expect([for (final r in p.wordsOnly) r.lesson],
-          [for (var l = 2; l <= 25; l++) l]);
+    test(
+        'lists the course grammar lessons in order with titles, then its '
+        'Words-only lessons', () async {
+      final p = lessonPathOf(await indexOf(JpStoreMemory()), grammar,
+          missingLessons: missing);
+      expect([for (final r in p.grammar) r.lesson], courseGrammarLessons);
+      expect([for (final r in p.wordsOnly) r.lesson], courseWordsLessons);
+      // The course has no 第36課, so the path shows none (the old path listed 26 to 50).
+      expect(courseGrammarLessons, isNot(contains(36)));
       for (final r in p.grammar) {
         expect(r.title, grammarTitle(r.lesson), reason: '第${r.lesson}課');
         expect(r.points, grammarOf(r.lesson).length);
@@ -224,11 +267,47 @@ void main() {
 
     test('a lesson with no sheet keeps its row, says so and has no counts',
         () async {
-      final p = lessonPathOf(await indexOf(JpStoreMemory()), grammar);
+      final p = lessonPathOf(await indexOf(JpStoreMemory()), grammar,
+          missingLessons: missing);
       final r18 = p.wordsOnly.firstWhere((r) => r.lesson == 18);
       expect(r18.isEmpty, isTrue);
       expect(r18.holds, 'No word sheet');
       expect(r18.countsLine, isNull);
+    });
+
+    test('a course lesson above 50 is on the path, in the grammar section',
+        () async {
+      // The course moves its 第33課 words to 第52課 and its 第45課 grammar to 第55課.
+      final g = renumbered(grammar, 'grammar', {45: 55});
+      final c =
+          ItemCatalog.fromDocs(g, renumbered(lessonsDoc, 'lessons', {33: 52}));
+      final index = await TopicIndex.load(
+          store: JpStoreMemory(), catalog: c, grammar: g, today: today);
+      final p = lessonPathOf(index, g, missingLessons: missing);
+      final numbers = [for (final r in p.grammar) r.lesson];
+      expect(numbers, containsAllInOrder([41, 52, 55]));
+      // 第45課 had only grammar, so it leaves the path. 第33課 keeps its grammar row.
+      expect(numbers, isNot(contains(45)));
+      final r52 = p.grammar.firstWhere((r) => r.lesson == 52);
+      expect(r52.words, wordsOf(33).length);
+      expect(r52.points, 0);
+      final r33 = p.grammar.firstWhere((r) => r.lesson == 33);
+      expect(r33.words, 0);
+      final r55 = p.grammar.firstWhere((r) => r.lesson == 55);
+      expect(r55.points, grammarOf(45).length);
+      expect(r55.title, grammarTitle(45));
+    });
+
+    test('starter lessons sit in the Words-only section in order', () async {
+      final starter = _read('assets/jsons/starter_course/jp_lessons.json');
+      final g = Map<String, dynamic>.of(grammar)..['grammar'] = const [];
+      final c = ItemCatalog.fromDocs(g, starter);
+      final index = await TopicIndex.load(
+          store: JpStoreMemory(), catalog: c, grammar: g, today: today);
+      final p = lessonPathOf(index, g);
+      expect(p.grammar, isEmpty);
+      expect([for (final r in p.wordsOnly) r.lesson],
+          [for (var l = 1 - kStarterLessonCount; l <= 0; l++) l]);
     });
   });
 
@@ -264,14 +343,17 @@ void main() {
       expect(find.text(kLessonsTitle), findsOneWidget);
       expect(find.text(kPathGrammarHeading), findsOneWidget);
       expect(find.text(kWordsOnlyHeading), findsOneWidget);
-      for (var l = 27; l <= 50; l++) {
+      for (final l in courseGrammarLessons.skip(1)) {
         expect(find.byKey(ValueKey('path-$l')), findsOneWidget, reason: '第$l課');
         expect(find.text(rowHeading(l)), findsOneWidget);
       }
-      for (var l = 2; l <= 25; l++) {
+      // The widget reads the course's no-sheet lessons itself, so 第1課 shows too.
+      for (final l in courseWordsLessons) {
         expect(find.byKey(ValueKey('path-$l')), findsOneWidget, reason: '第$l課');
         expect(find.text('第$l課'), findsOneWidget);
       }
+      expect(find.byKey(const ValueKey('path-36')), findsNothing,
+          reason: 'the course has no 第36課');
       final r30 = find.byKey(const ValueKey('path-30'));
       final total30 = grammarOf(30).length + wordsOf(30).length;
       expect(
@@ -293,6 +375,73 @@ void main() {
           findsOneWidget);
       expect(find.text('Done'), findsNothing);
       expect(find.textContaining('%'), findsNothing);
+    });
+
+    testWidgets(
+        'a course lesson above 50 shows, opens and becomes the current lesson',
+        (tester) async {
+      final g = renumbered(grammar, 'grammar', {45: 55});
+      final c =
+          ItemCatalog.fromDocs(g, renumbered(lessonsDoc, 'lessons', {33: 52}));
+      final store = JpStoreMemory();
+      SharedPreferences.setMockInitialValues({});
+      bigView(tester);
+      await tester.pumpWidget(MaterialApp(
+          home: LessonsPathWidget(
+              store: store,
+              catalog: c,
+              grammar: g,
+              missingLessons: missing,
+              clock: FixedClock(at(today)))));
+      await settle(tester);
+
+      expect(find.text('第52課'), findsOneWidget);
+      expect(find.text(['第55課', grammarTitle(45)!].join('  ')), findsOneWidget);
+      final f = find.byKey(const ValueKey('path-55'));
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await settle(tester);
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is LessonPageWidget && w.lesson == 55),
+          findsOneWidget);
+      expect(await store.lastLesson(), '55',
+          reason: 'a grammar lesson above 50 is a grammar lesson too (ASK-11)');
+    });
+
+    testWidgets(
+        'a starter course prints its lessons through the starter label and '
+        'opens one', (tester) async {
+      final starter = _read('assets/jsons/starter_course/jp_lessons.json');
+      final g = Map<String, dynamic>.of(grammar)..['grammar'] = const [];
+      final c = ItemCatalog.fromDocs(g, starter);
+      SharedPreferences.setMockInitialValues({});
+      bigView(tester);
+      await tester.pumpWidget(MaterialApp(
+          home: LessonsPathWidget(
+              store: JpStoreMemory(),
+              catalog: c,
+              grammar: g,
+              missingLessons: const [],
+              clock: FixedClock(at(today)))));
+      await settle(tester);
+
+      expect(find.text(lessonLabel(-19)), findsOneWidget);
+      expect(find.text('Starter lesson 1'), findsOneWidget);
+      expect(find.text('Starter lesson 20'), findsOneWidget);
+      expect(find.textContaining('第-'), findsNothing);
+      expect(find.textContaining('第0課'), findsNothing);
+      expect(find.text(kPathGrammarHeading), findsNothing,
+          reason: 'a course with no grammar lesson has no grammar section');
+
+      final f = find.byKey(const ValueKey('path--19'));
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await settle(tester);
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is LessonPageWidget && w.lesson == -19),
+          findsOneWidget);
     });
 
     testWidgets('with no lesson opened yet, 第26課 is the one loud row',
