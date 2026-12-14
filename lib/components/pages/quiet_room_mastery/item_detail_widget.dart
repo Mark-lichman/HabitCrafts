@@ -12,11 +12,12 @@
 //   * the path, from the FFItemPath board (design update plan 2026-12-06, Task 5): in Learning
 //     (and New) the tick dots per format and the tick rule with the ticks to go
 //     ([tickRuleLine]), with an "i" beside the dots that opens what they mean
-//     (progress_dots_info.dart; onboarding plan 2026-12-11, Task 16, #321); while the item waits for a surprise check
-//     (`MasteryState.waitsForCheck`) the check circles and [kNextCheckLine]; once Mastered
-//     with all its checks, "You know <word> for good." The page shows no date and no
-//     countdown: no next review day, no check day. An item with no schedule and no seed says
-//     it is not in the daily lesson yet ([kNotQueuedLine]);
+//     (progress_dots_info.dart; onboarding plan 2026-12-11, Task 16, #321);
+//     while the item waits for a surprise check (`MasteryState.waitsForCheck`) the check
+//     circles and [kNextCheckLine]; once Mastered with all its checks, "You know <word> for
+//     good." The page shows no date and no countdown: no next review day, no check day. An
+//     item with no schedule and no seed says it is not in the daily lesson yet
+//     ([kNotQueuedLine]);
 //   * "Part of: <skill>" for each open skill the item is a tool of ([openSkillsOf]), read from
 //     the loaded goals, each a link to that skill's detail. A goal load that fails is reported
 //     and shows no such line;

@@ -1309,8 +1309,8 @@ void main() {
     });
 
     test(
-        'a word and a grammar item in a listening skill each count toward Listening and their own kind',
-        () {
+        'a word and a grammar item in a listening skill each count toward Listening '
+        'and their own kind', () {
       final tree = goalTreeOf(
           big('coffee'),
           [

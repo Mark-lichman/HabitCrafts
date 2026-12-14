@@ -77,8 +77,8 @@ const _overCeiling =
     4125; // about -18 dBFS: steady noise above the speech ceiling
 const _faded =
     58; // about -55 dBFS: [_noise] after a platform suppressor fades it (operator ruling, #433)
-const _rampDip =
-    10; // about -70 dBFS: a microphone ramp-up dip in the first signal chunk (operator ruling, #433)
+// about -70 dBFS: a microphone ramp-up dip in the first signal chunk (operator ruling, #433)
+const _rampDip = 10;
 
 /// The level of [_pcm] at [amp] in dB full scale, by the square-wave rule: the RMS of a
 /// square wave is its amplitude. It does not go through [PronunciationService.dbfs].
