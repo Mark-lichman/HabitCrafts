@@ -27,3 +27,5 @@ The rules deploy is the same case: the web deploy never publishes `firebase/fire
 
 Verify still present before acting: `webpush` in `firebase/functions/index.js` and runbook section 2 in `docs/web-app-runbook.md` @ phase 5 (integration tip 97afac9).
 Related: [[web-push-link-built-from-route-name-not-route-path]].
+
+> archived 2026-12-14: resolved — moved to archive

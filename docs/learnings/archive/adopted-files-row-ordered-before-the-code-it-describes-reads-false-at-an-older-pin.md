@@ -28,3 +28,5 @@ Tasks 14 and 16 also edited adjacent rows of the same file, and that did conflic
 
 Verify still present before acting: the `push_notifications_util.dart` row in `docs/architecture/adopted-files.md` and `vapidKey` in the util file @ phase 4 tip cc5bd6e.
 Grounding: read in the refinery worktree whose HEAD was the landed tip.
+
+> archived 2026-12-14: resolved — moved to archive

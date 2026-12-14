@@ -28,3 +28,5 @@ Other facts from the same task:
 
 Locate-cue: verify still present before acting. Found at `pipeline/jp/course_upload.py` (`SAMPLE_INDEX`, `SAMPLE_MANIFEST`, `upload_sample`) @ phase 3.
 Related: [[a-web-build-that-downloads-course-files-with-getdata-needs-a-cors-config-on-the-storage-bucket]], [[course-manifest-keys-reach-the-device-cache-path-with-no-name-check]].
+
+> archived 2026-12-14: resolved — moved to archive

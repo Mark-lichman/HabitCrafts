@@ -31,3 +31,5 @@ Operator question (open):
 Add a test with interleaved offline answers from two devices, whichever fork wins.
 
 Verify still present before acting: `appendRemoteEvents`, `exportLog` and `replayLog` in `jp_store.dart` on `integration/jp-web-sync/phase-1` @ phase 1 (tip 74c4260).
+
+> archived 2026-12-14: resolved — moved to archive

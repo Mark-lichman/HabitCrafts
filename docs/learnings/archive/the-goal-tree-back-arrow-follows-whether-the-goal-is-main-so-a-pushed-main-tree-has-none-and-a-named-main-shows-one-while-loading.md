@@ -25,3 +25,5 @@ The tests check the loaded state for a named goal and the loading state only on 
 Related: [[the-goals-tab-is-the-current-tab-and-takes-no-tap-on-a-tree-opened-for-a-goal-that-is-not-the-main-goal]], [[hand-built-back-controls-call-maybepop-and-do-nothing-when-the-screen-is-the-only-route]].
 
 Verify still present before acting: Grep `_isMain` and `showBack` in `lib/quiet_room/goals/` @ phase 2, read at the landed tip cbca8c0 (rung 2).
+
+> archived 2026-12-14: resolved — moved to archive

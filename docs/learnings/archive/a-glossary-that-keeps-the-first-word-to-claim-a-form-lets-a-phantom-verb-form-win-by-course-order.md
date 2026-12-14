@@ -21,3 +21,5 @@ Rule: when a lookup map merges forms from several readings, register the certain
 Related: [[verbs-are-written-in-dictionary-form-never-masu-form]], [[a-matcher-given-extra-forms-must-test-the-exact-answer-before-any-containment-overlap]].
 
 Grounding: Grep on the `_refinery` worktree of the design-update run, branch ref equal to the landed tip (rung 2). Verify still present before acting: Grep `_formTiers` in `lib/quiet_room/word_gloss.dart`.
+
+> archived 2026-12-14: resolved — moved to archive

@@ -26,3 +26,5 @@ Verify still present before acting: Read `_uncovered` in `lib/quiet_room/goals/s
 Grounding: read at the late-fix task worktree, HEAD `e820b3f`. That commit is the second parent of the landed tip `2265165` (rung 2, matched by branch name, because the gitdir path holds a session id and not the plan slug).
 Supersedes the phase 5 version of this lesson (same tier, code-verified).
 Related: [[a-second-starter-tree-on-a-goal-that-has-skills-saves-a-full-second-tree-because-starter-tree-reads-no-small-goals]], [[a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff]].
+
+> archived 2026-12-14: resolved — moved to archive

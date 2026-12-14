@@ -32,3 +32,5 @@ A test could open a document route by URL, push a page over it and assert the fi
 
 Construct found: inline `FutureBuilder` with `ffParams.completeFutures()` in `lib/flutter_flow/nav/nav.dart` @ phase 4 tip cc5bd6e.
 Grounding: read in the refinery worktree whose HEAD was the landed tip.
+
+> archived 2026-12-14: resolved — moved to archive

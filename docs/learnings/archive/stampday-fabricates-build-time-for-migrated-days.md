@@ -23,3 +23,5 @@ Note that `stampDay` uses the store clock, not the relaunch `FixedClock`.
 Note also that `session_widget._insert` rewrites the plan JSON, which counts as a new build.
 
 Verify still present before acting: `stampDay` in `jp_store.dart` on `integration/jp-web-sync/phase-1` @ phase 1 (tip 74c4260).
+
+> archived 2026-12-14: resolved — moved to archive

@@ -20,3 +20,5 @@ The job also pins `setup-java` to Java 21, which firebase-tools needs. See [[lan
 The `setup-java` and `setup-node` SHA pins were never confirmed offline, so check them on the first CI run, because a wrong SHA fails at action checkout.
 
 Verify still present before acting: the `firestore-rules-tests` job in `.github/workflows/ci.yml` on `integration/jp-web-sync/phase-1` @ phase 1 (tip 74c4260).
+
+> archived 2026-12-14: resolved — moved to archive

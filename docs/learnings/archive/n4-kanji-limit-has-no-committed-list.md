@@ -12,3 +12,5 @@ Phase 4 committed `pipeline/jp/kanji_n5_n4.json` (Tanos N5 79 + N4 166, pages ar
 twin against it. Operator rulings (2026-10-26): 私{わたし} for the pronoun (私 is on the N4 page), and
 words with kanji outside the list are hiragana in their twin. Superseded: the earlier state with no
 committed list or test.
+
+> archived 2026-12-14: resolved — moved to archive

@@ -31,3 +31,5 @@ Grep every reader of the changed field, and every comment that states the old ru
 
 Related: [[event-time-compares-must-use-event-milliseconds-in-every-reader]], [[pre-v3-study-import-mints-fresh-event-ids-and-uploads-history-twice]].
 Verify still present before acting: `_sayItKey` at `lib/components/pages/quiet_room_mastery/study_export.dart` line 468 @ phase 3 (read on the integration tip 6273976, refinery worktree).
+
+> archived 2026-12-14: resolved — moved to archive

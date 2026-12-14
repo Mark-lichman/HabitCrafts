@@ -12,3 +12,5 @@ Task 10 added `source_file` to `catalog.TYPES` but not to the `CatalogEntry` `ty
 contract test in `pipeline/jp/tests/test_catalog_sources.py`: validate the built catalog through
 `ResultList` and compare the Literal to `TYPES`, in order. Pydantic drops undeclared keys silently, so
 assert key membership before reading a value.
+
+> archived 2026-12-14: resolved — moved to archive

@@ -25,3 +25,5 @@ Rule: when a doc clause reuses a term that has a code definition, Grep the term 
 
 Verify still present before acting: Grep `locked or not` in `docs/opm-goals.md` and `docs/opm-goals.gen.js` @ phase 5. Read on the integration worktree at `d4080c7`, the same tree as the landed tip `c3b2f2b` (rung 2).
 Related: [[a-second-starter-tree-on-a-goal-that-has-skills-saves-a-full-second-tree-because-starter-tree-reads-no-small-goals]], [[a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff]].
+
+> archived 2026-12-14: resolved — moved to archive

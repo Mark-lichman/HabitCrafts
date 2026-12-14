@@ -21,3 +21,5 @@ Rule: when a plan adds a screen, name the task that links to it, or the screen i
 The `/quietRoomGoals` route passes the web route smoke test, so a green route test does not prove a learner can reach it.
 
 Verify still present before acting: Grep `AllGoalsWidget.routeName` and `quietRoomGoals` under `lib` @ phase 4. Read on the `_refinery` worktree (HEAD `fad19b2`, same tree as the landed tip, rung 2). A later phase may have added the link.
+
+> archived 2026-12-14: resolved — moved to archive

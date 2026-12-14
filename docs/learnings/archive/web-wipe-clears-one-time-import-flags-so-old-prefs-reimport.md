@@ -33,3 +33,5 @@ Rule: derive a keep-list by prefix only if a test uses the real flag constants.
 
 Related: [[sign-out-wipe-must-clear-sync-cursor-and-replay-flag]].
 Verify still present before acting: `kMigrationMetaPrefix` use in `clearRecord` (`jp_store_memory.dart` line 285) @ phase 3 (read on the integration tip 6273976, refinery worktree).
+
+> archived 2026-12-14: resolved — moved to archive

@@ -27,3 +27,5 @@ Grep `legacyEventId(` for callers whenever the legacy ruling changes.
 
 Related: [[sync-pusher-must-dedup-legacy-events-by-event-id-not-jpevent-equality]], [[id-only-jpevent-equality-weakens-event-list-assertions]].
 Verify still present before acting: `deviceId: device` in `_importOnce` @ phase 2 (tip 77441d6).
+
+> archived 2026-12-14: resolved — moved to archive

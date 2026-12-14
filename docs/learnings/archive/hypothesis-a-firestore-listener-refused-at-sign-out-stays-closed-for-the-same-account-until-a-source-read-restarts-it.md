@@ -27,3 +27,5 @@ Rules:
 Related: [[web-sign-out-and-phone-account-switch-edges-await-an-operator-decision]], [[a-static-cached-future-that-reads-a-source-moved-off-the-bundle-keeps-one-failed-load-and-the-first-account]].
 
 Grounding: landed-tip reads failed. Rung 1: working directory HEAD was `exp/extraction-lab` at d7d4e3b, not the landed tip 284fedb. Rung 2: the `_refinery20` entry's path was reaped. Source is the pinned `auditSha` verdicts. Verify before acting: Grep `_watchFailedFor` in `lib/quiet_room/course_source.dart`.
+
+> archived 2026-12-14: resolved — moved to archive

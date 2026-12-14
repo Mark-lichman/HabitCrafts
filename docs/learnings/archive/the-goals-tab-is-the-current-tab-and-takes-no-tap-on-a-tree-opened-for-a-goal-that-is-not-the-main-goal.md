@@ -27,3 +27,5 @@ Rule: when a task moves a behavior into a shared widget, check whether the behav
 Related: [[a-nav-tab-for-the-location-under-a-pushed-screen-is-a-dead-tap-until-the-pageless-routes-are-popped]], [[the-goal-tree-back-arrow-follows-whether-the-goal-is-main-so-a-pushed-main-tree-has-none-and-a-named-main-shows-one-while-loading]].
 
 Grounding: Read and Grep on the `_refinery` worktree of the onboarding run, HEAD `4b6f24b`, the second parent of the landed merge `503b475` (rung 2). Verify still present before acting: Grep `_isMain ? QuietRoomTab.goals` and `_supportsAnother` in `lib/quiet_room/goals/goal_tree_widget.dart`, and `onTap: active ? null` in `lib/quiet_room/quiet_room_nav_bar.dart`.
+
+> archived 2026-12-14: resolved — moved to archive

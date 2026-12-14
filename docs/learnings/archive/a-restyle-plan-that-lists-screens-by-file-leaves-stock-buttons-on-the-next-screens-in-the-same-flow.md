@@ -29,3 +29,5 @@ A test that counts stock buttons per screen cannot find a screen the plan did no
 Related: [[a-new-state-predicate-must-replace-the-old-status-test-at-every-display-site-not-only-the-pages-the-slice-names]], the same gap for a rule change.
 
 Verify still present before acting: Grep `FilledButton|OutlinedButton|TextButton` in `lib/quiet_room/goals/` @ phase 2, read on the `_refinery` worktree at the landed tip cbca8c0 (rung 2: 12 hits in those 3 files, none elsewhere).
+
+> archived 2026-12-14: resolved — moved to archive

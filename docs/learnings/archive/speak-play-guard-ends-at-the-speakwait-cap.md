@@ -11,3 +11,5 @@ metadata:
 the wait in `SpeechService.speakWait`, a 3-second cap. A sentence longer than the cap keeps playing
 after Play and Speak re-enable. It is bounded: a tail reaches at most Close, which goes to self-check.
 The cap is the operator's ruling of 2026-10-26 (PIN-15), held in one named constant.
+
+> archived 2026-12-14: resolved — moved to archive

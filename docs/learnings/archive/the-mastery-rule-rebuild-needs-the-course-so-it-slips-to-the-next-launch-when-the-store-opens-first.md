@@ -29,3 +29,5 @@ Rule: when a startup step moves its data source from the bundle to the account, 
 Related: [[a-static-cached-future-that-reads-a-source-moved-off-the-bundle-keeps-one-failed-load-and-the-first-account]].
 
 Grounding: Read at the `_refinery` worktree of this run (HEAD 3bf9852, the phase integration tip carried unchanged by landed merge 7c84b60; rung 2 by branch). Verify still present before acting: Grep `upgradeMasteryRule` in `lib/components/pages/quiet_room_mastery/jp_store_sqlite.dart`.
+
+> archived 2026-12-14: resolved — moved to archive

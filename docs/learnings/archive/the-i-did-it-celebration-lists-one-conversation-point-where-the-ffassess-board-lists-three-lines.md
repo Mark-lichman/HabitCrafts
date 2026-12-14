@@ -23,3 +23,5 @@ Rule: when a screen lists "what this adds", build each line from the same rule t
 Related: [[goal-pace-math-compares-unmet-tools-to-8-new-a-day-though-the-lesson-teaches-2-a-day]].
 
 Grounding: Read on the `_refinery` worktree of the design-update run, branch ref equal to `8d3ec59`, the second parent of the landed merge `ae7431d` (rung 2). Verify still present before acting: Grep `plusOneLines` in `lib/quiet_room/goals/self_assessment_widget.dart`.
+
+> archived 2026-12-14: resolved — moved to archive

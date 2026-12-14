@@ -19,3 +19,5 @@ Status at the landed tip `77b94af`: still live and unruled. Audit rounds scored 
 Rule: when a plan quotes UI copy built from a model field, read the field's doc and a real seeded value before copying the example. Give the test fixture a realistic value, here a sentence that ends in a period.
 
 Grounding: Grep on the `_refinery` worktree, HEAD equal to the landed tip (rung 2). Verify still present before acting: Grep `is ready` in `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart` (line 298 at the tip).
+
+> archived 2026-12-14: resolved — moved to archive
