@@ -793,8 +793,8 @@ class _Listen {
   final List<double> _sorted = [];
 
   /// The room level and the silence level that follows from it. The room level is null
-  /// until a chunk that carries a signal measures it. The silence level is set at the first
-  /// measure.
+  /// until a chunk that carries a signal measures it. The silence level is set at every
+  /// measure, and the first measure makes it non-null.
   double? _roomDbfs;
   double? _silenceAt;
 
