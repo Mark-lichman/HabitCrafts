@@ -45,6 +45,8 @@ import '/components/pages/quiet_room_mastery/session_widget.dart'
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/progress_marks.dart' show FormatTickRow;
+import '/quiet_room/quiet_room_controls.dart'
+    show QrPrimaryButton, QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart' show dayLabel;
@@ -349,10 +351,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton(
+              child: QrPrimaryButton(
                 key: const ValueKey('skill-i-did-it'),
                 onPressed: () => _openSelfAssessment(skill),
-                child: const Text('I did it'),
+                label: 'I did it',
               ),
             ),
           ] else if (status == SkillStatus.growing) ...[
@@ -365,10 +367,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton(
+              child: QrSecondaryButton(
                 key: const ValueKey('skill-practice-now'),
                 onPressed: () => _practice(practice),
-                child: const Text(kPracticeThemNow),
+                label: kPracticeThemNow,
               ),
             ),
           ],
