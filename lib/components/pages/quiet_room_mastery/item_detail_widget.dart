@@ -11,7 +11,8 @@
 //     (progress_marks.dart): Learning, the checks while it waits, or Mastered;
 //   * the path, from the FFItemPath board (design update plan 2026-12-06, Task 5): in Learning
 //     (and New) the tick dots per format and the tick rule with the ticks to go
-//     ([tickRuleLine]); while the item waits for a surprise check
+//     ([tickRuleLine]), with an "i" beside the dots that opens what they mean
+//     (progress_dots_info.dart; onboarding plan 2026-12-11, Task 16, #321); while the item waits for a surprise check
 //     (`MasteryState.waitsForCheck`) the check circles and [kNextCheckLine]; once Mastered
 //     with all its checks, "You know <word> for good." The page shows no date and no
 //     countdown: no next review day, no check day. An item with no schedule and no seed says
@@ -80,6 +81,7 @@ import '/quiet_room/goals/skill_detail_widget.dart' show SkillDetailWidget;
 import '/quiet_room/item_label.dart';
 import '/quiet_room/lesson_catalog.dart' show JpWord, LessonCatalog;
 import '/quiet_room/lesson_label.dart';
+import '/quiet_room/progress_dots_info.dart' show ProgressDotsInfoButton;
 import '/quiet_room/progress_marks.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -633,7 +635,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   List<Widget> _path(QuietRoomTokens t, ItemDetail d) {
     final s = d.state;
     final item = d.item;
-    final Widget marks;
+    Widget marks;
     final String line;
     if (s.waitsForCheck) {
       marks = CheckCircles(checks: s.checks);
@@ -647,6 +649,15 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           ticks: {for (final f in AttemptFormat.values) f: s.ticks(f)},
           formats: item.formats);
       line = tickRuleLine(ticksToGo(item, s));
+      // The "i" beside the dots says what they mean (onboarding plan Task 16, #321).
+      marks = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: marks),
+          const SizedBox(width: 4),
+          const ProgressDotsInfoButton(),
+        ],
+      );
     }
     return [
       Align(alignment: Alignment.centerLeft, child: marks),
