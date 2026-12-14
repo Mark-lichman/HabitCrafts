@@ -45,6 +45,7 @@ import '/quiet_room/goals/all_goals_widget.dart';
 import '/quiet_room/goals/big_goal_widget.dart';
 import '/quiet_room/goals/goal_setup_widget.dart';
 import '/quiet_room/goals/goal_tree_widget.dart';
+import '/quiet_room/goals/north_star_tree_widget.dart';
 import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
 import '/quiet_room/goals/starter_tree_widget.dart';
@@ -336,7 +337,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         ),
         // All goals, the goal tree and the skill detail (plan 2026-11-30, Task 15). Each reads
         // the account's goals itself, so a deep link or a refresh lands on the same goal or
-        // skill. The tree with no goal shows the main goal.
+        // skill. The tree with no goal is the Goals tab: the north star tree when any goal
+        // supports another, else the main goal's tree (plan 2026-12-11 onboarding, Task 10).
         FFRoute(
           name: AllGoalsWidget.routeName,
           path: AllGoalsWidget.routePath,
@@ -345,9 +347,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: GoalTreeWidget.routeName,
           path: GoalTreeWidget.routePath,
-          builder: (context, params) => GoalTreeWidget(
-            goalId: params.getParam('goal', ParamType.String),
-          ),
+          builder: (context, params) {
+            final goal = params.getParam<String>('goal', ParamType.String);
+            return goal == null || goal.isEmpty
+                ? const NorthStarTreeWidget()
+                : GoalTreeWidget(goalId: goal);
+          },
         ),
         FFRoute(
           name: SkillDetailWidget.routeName,

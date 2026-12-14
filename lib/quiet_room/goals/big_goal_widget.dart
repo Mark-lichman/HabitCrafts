@@ -16,6 +16,11 @@
 // checks also stops it. The AI checks (C1, C3, C6) run on save only when their flag is on
 // (D13). An AI fail stops that save only.
 //
+// "This supports…" (plan 2026-12-11 onboarding, Task 10, #394): when the account holds other
+// big goals, the form offers each one ([supportChoices], goal_model.dart), and the new goal saves
+// the one picked as [BigGoal.supportsGoalId]. A new goal is supported by no goal yet, so no
+// choice closes a cycle. The goals load beside the form, and a failed read offers no link.
+//
 // Upkeep. With a goal id the screen shows that goal and lets the learner pause it, drop it or
 // take it up again at any time. The words treat this as a normal choice. An active or paused
 // goal can also be marked complete at any time (Task 17): its study state is left as it is, so an
@@ -315,6 +320,12 @@ const String kCompleteLine =
     'You can mark the whole goal complete at any time. Items still in '
     'Learning stay there, and can join a new goal.';
 
+/// The heading over the goals a new big goal can support (plan 2026-12-11 onboarding, Task 10).
+const String kSupportsHeading = 'This supports…';
+
+/// The choice that links the new goal to no other goal.
+const String kSupportsNoneLabel = 'No other goal';
+
 /// The due date choices, in weeks from today.
 const List<int> kDueWeeks = [12, 26, 52];
 
@@ -331,6 +342,7 @@ class BigGoalDraft {
     this.action = '',
     this.lessonsPerWeek = kDefaultLessonsPerWeek,
     this.target,
+    this.supportsGoalId,
   });
 
   /// The learner's own reason (C1).
@@ -353,6 +365,10 @@ class BigGoalDraft {
   /// The new words and grammar the learner expects the goal to take (C4), or null.
   final int? target;
 
+  /// The goal this one supports ("This supports…", plan 2026-12-11 onboarding, Task 10), or
+  /// null for none.
+  final String? supportsGoalId;
+
   bool get hasIfThen => cue.trim().isNotEmpty && action.trim().isNotEmpty;
 
   /// Every field a save needs is filled: the why, the end state, the due date and the if-then.
@@ -371,6 +387,7 @@ class BigGoalDraft {
     String? action,
     int? lessonsPerWeek,
     Object? target = _keep,
+    Object? supportsGoalId = _keep,
   }) =>
       BigGoalDraft(
         why: why ?? this.why,
@@ -381,12 +398,15 @@ class BigGoalDraft {
         action: action ?? this.action,
         lessonsPerWeek: lessonsPerWeek ?? this.lessonsPerWeek,
         target: identical(target, _keep) ? this.target : target as int?,
+        supportsGoalId: identical(supportsGoalId, _keep)
+            ? this.supportsGoalId
+            : supportsGoalId as String?,
       );
 }
 
 /// The active big goal [draft] makes, with [id], set on [today]. The draft must be
-/// [BigGoalDraft.complete]. The goal keeps the draft's lessons a week, and its target as the
-/// size estimate.
+/// [BigGoalDraft.complete]. The goal keeps the draft's lessons a week, its target as the size
+/// estimate, and the goal it supports.
 BigGoal buildBigGoal(BigGoalDraft draft,
         {required String id, required int today}) =>
     BigGoal(
@@ -399,6 +419,7 @@ BigGoal buildBigGoal(BigGoalDraft draft,
       ifThen: IfThen(cue: draft.cue.trim(), action: draft.action.trim()),
       lessonsPerWeek: draft.lessonsPerWeek,
       sizeEstimate: draft.target,
+      supportsGoalId: draft.supportsGoalId,
     );
 
 /// One step of the guided path: its name, its question, and the draft field it fills.
@@ -538,6 +559,10 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
   Object? _saveError;
   List<GoalCheck> _ai = const [];
 
+  /// The account's goals the new goal may support ([supportChoices]). Empty until they load,
+  /// or when the account holds none.
+  List<BigGoal> _choices = const [];
+
   final _woop = TextEditingController();
   final _endState = TextEditingController();
   final _why = TextEditingController();
@@ -573,6 +598,22 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
     } else {
       _mode = _Mode.choose;
       _loaded = true;
+      _loadChoices();
+    }
+  }
+
+  /// Loads the goals a new goal may support, for "This supports…". Setup does not wait on it: a
+  /// failed read is reported and offers no link.
+  Future<void> _loadChoices() async {
+    final load = ++_loads;
+    try {
+      final goals = await (widget.goals ?? sharedGoalSource()).load();
+      if (mounted && load == _loads) {
+        setState(() => _choices = supportChoices(null, goals.bigGoals));
+      }
+    } catch (e, s) {
+      reportCaught(e, s,
+          reason: 'while loading the goals a big goal can support');
     }
   }
 
@@ -709,8 +750,13 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
 
   Future<void> _save() async {
     if (_saving) return;
+    final draft = _current;
+    final supports = draft.supportsGoalId;
     final goal = buildBigGoal(
-      _current,
+      // A link to a goal no longer offered is dropped, never saved.
+      supports == null || _choices.any((g) => g.id == supports)
+          ? draft
+          : draft.copyWith(supportsGoalId: null),
       id: widget.newId?.call() ??
           'big-${widget.clock.now().microsecondsSinceEpoch}',
       today: _today,
@@ -905,6 +951,26 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
       _heading(t, _guided ? 'Outcome: why it matters' : 'Why'),
       _field(_why, 'big-why', 'Why it matters to you',
           hint: kWoopSteps[1].hint),
+      if (_choices.isNotEmpty) ...[
+        _heading(t, kSupportsHeading),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          QrChoice(
+            key: const ValueKey('big-supports-none'),
+            label: kSupportsNoneLabel,
+            selected: d.supportsGoalId == null,
+            onSelected: () =>
+                setState(() => _draft = d.copyWith(supportsGoalId: null)),
+          ),
+          for (final g in _choices)
+            QrChoice(
+              key: ValueKey('big-supports-${g.id}'),
+              label: g.endState,
+              selected: d.supportsGoalId == g.id,
+              onSelected: () =>
+                  setState(() => _draft = d.copyWith(supportsGoalId: g.id)),
+            ),
+        ]),
+      ],
       _heading(t, 'Due date'),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final w in kDueWeeks)

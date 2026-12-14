@@ -448,7 +448,7 @@ How much English → one feeling word → the celebration → the tree.
 Sheets and a lesson.
 
 **Assertions:**
-1. The course loads from the account, not from the app bundle.
+1. An account's own course loads from the account, not from the app bundle.
 2. With no network, word lists, grammar lessons and pictures still show.
 3. Another account cannot read this account's course files.
 

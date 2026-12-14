@@ -2,7 +2,10 @@
 // 6): the day picker that replaces `showDatePicker` on the goal screens, the quiet text link,
 // the primary button, the secondary button and the heading. Each control draws from the Quiet
 // Room tokens (lib/flutter_flow/quiet_room.dart) in both palettes, never from the Material
-// theme's blue.
+// theme's blue. Plan 2026-12-11 onboarding, Task 13: no `lib/quiet_room/goals/` file builds a
+// stock FilledButton, OutlinedButton or TextButton, so every goal screen draws these controls.
+
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
@@ -59,8 +62,47 @@ Color? textColor(WidgetTester tester, String label) {
   return rich.text.style?.color;
 }
 
+/// A call that builds a stock Material button, such as `FilledButton(` or `TextButton.icon(`.
+final stockButton = RegExp(
+    r'\b(FilledButton|OutlinedButton|TextButton|ElevatedButton)(\.(icon|tonal|tonalIcon))?\s*\(');
+
+/// Each stock button call in the Dart [source], as "line: text". Line comments do not count.
+List<String> stockButtonLines(String source) => [
+      for (final (i, line) in source.split('\n').indexed)
+        if (stockButton.hasMatch(line.split('//').first))
+          '${i + 1}: ${line.trim()}',
+    ];
+
 void main() {
   setUpAll(holdHttpRequests);
+
+  group('the goal screens', () {
+    test('the scan finds a stock button and skips a comment', () {
+      expect(stockButtonLines('  child: FilledButton(\n'), hasLength(1));
+      expect(stockButtonLines('OutlinedButton (onPressed: f)'), hasLength(1));
+      expect(stockButtonLines('TextButton.icon(onPressed: f)'), hasLength(1));
+      expect(stockButtonLines('// a TextButton( in a comment'), isEmpty);
+      expect(stockButtonLines('QrPrimaryButton(label: "Save")'), isEmpty);
+      expect(stockButtonLines('tester.widget<FilledButton>(f)'), isEmpty);
+    });
+
+    test('no lib/quiet_room/goals/ file builds a stock button', () {
+      final files = Directory('lib/quiet_room/goals')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .toList();
+      expect(files, isNotEmpty);
+      final found = <String>[
+        for (final f in files)
+          for (final line in stockButtonLines(f.readAsStringSync()))
+            '${f.path}:$line',
+      ];
+      expect(found, isEmpty,
+          reason: 'Use QrPrimaryButton, QrSecondaryButton or QrQuietLink '
+              'from lib/quiet_room/quiet_room_controls.dart');
+    });
+  });
 
   group('the primary button', () {
     for (final (name, theme, QuietRoomTokens t) in [

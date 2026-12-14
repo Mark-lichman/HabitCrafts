@@ -105,7 +105,9 @@ signed-in Today screen's daily lesson card is the Japanese home's Tonight card (
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
 session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
 practice card. `test/quiet_room_today_tonight_test.dart` holds that. The Library's Japanese
-vocabulary card opens the Review session. The signed-in Today screen carries the same quiet
+vocabulary card opens the Review session. The Library's Lessons tab links to the lesson path
+and lists the course's lessons, and a row there or on its Sheets tab opens that lesson's page
+(`test/library_lessons_open_test.dart`). The signed-in Today screen carries the same quiet
 links as the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
 `nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
 `test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
@@ -117,7 +119,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | Screen | File | What it does |
 | --- | --- | --- |
 | Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the lesson card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the lesson moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
-| Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path: one row per grammar lesson with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before the first grammar lesson: a lesson with a word sheet shows its words and counts, and one without says it has no word sheet. A row opens the lesson page |
+| Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path over the lessons the course really has (`courseLessonNumbers`, no fixed range): one row per grammar lesson (第26課 and up) with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before 第26課, starter lessons under their starter label: a lesson with a word sheet shows its words and counts, and one the course names without a sheet says it has no word sheet. A row opens the lesson page |
 | Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and no date (only an item not yet queued says so), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
 | Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
 | Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
@@ -195,8 +197,16 @@ example that joins forms with ／ becomes one sentence per form.
   function's secret, never in the app.
 - **Stops listening by itself.** The live level animation follows the microphone, and the listen
   ends after a silence that follows speech, or at a cap. The timings are
-  `PronunciationService.silenceAfterSpeech` and `PronunciationService.listenCap`. Stop stays as a
-  way out of a false start, and its attempt is dropped instead of shown.
+  `PronunciationService.silenceAfterSpeech` and `PronunciationService.listenCap`. Speech and
+  silence are judged against the room (#423): each listen measures the room level from its first
+  `PronunciationService.roomWindow` on, so steady background noise is never speech. The room
+  level is a low level of the listen so far (`PronunciationService.roomPercentile`) and only
+  falls, so a learner who speaks at once is heard after their first quiet stretch. The recorder
+  also turns on the platform's noise suppression and echo cancellation, and Android records
+  from its voice-recognition source.
+- **Stop scores, Cancel drops.** Stop beside the listening bars ends the listen at once and
+  scores what was heard, on the speak drill and on a session's say cards (#423). Cancel on the
+  speak drill throws a false start away, and its attempt is dropped instead of shown.
 - **One check at a time.** Speak and Next wait until a check returns, so two checks never share
   the microphone.
 

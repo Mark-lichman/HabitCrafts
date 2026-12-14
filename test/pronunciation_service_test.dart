@@ -12,12 +12,20 @@
 //   * plan 2026-11-30, Task 9: a say card whose Azure call fails, whose sign-in fails or that
 //     hears only silence grades unscored (`gradeSpokenAnswer`), and the learner can play back
 //     the recording of any check that heard speech, scored or not (Learning rule 6).
+//   * #423: in a room with steady noise above the old -40 dBFS speech level, speech still ends
+//     on the silence rule, not the cap, and noise alone below the speech ceiling runs to the
+//     cap as unverified, never wrong. Noise above the ceiling counts as speech and is scored.
+//     `stopListening` (the Stop button) ends a listen at once and scores what was
+//     heard. The recorder asks the platform for noise suppression and echo cancellation.
+//     A learner who speaks at once, below the speech ceiling, is heard when the first quiet
+//     stretch shows the real room, and the silence span still starts at their last sound.
 //
 // Every seam is faked: no microphone, no network, no Firebase.
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -30,6 +38,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.da
 import 'package:habit_craft/components/pages/quiet_room_practice/anon_caller.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
+import 'package:record/record.dart' show AndroidAudioSource, AudioEncoder;
 
 const _goodFixture =
     'firebase/speech_functions/fixtures/azure-reply-L26-1-mark.json';
@@ -51,6 +60,22 @@ Uint8List _pcm(int amp, int ms) {
 
 const _loud = 8000; // about -12 dBFS
 const _quiet = 30; // about -61 dBFS
+const _noise =
+    580; // about -35 dBFS: steady room noise, above the old -40 speech level (#423)
+const _voice =
+    1030; // about -30 dBFS: an ordinary voice, below the speech ceiling (#423)
+const _soft =
+    2600; // about -22 dBFS: a voice 13 dB above [_noise], below the speech ceiling
+const _dip =
+    1300; // about -28 dBFS: a softer syllable of [_soft], 7 dB above [_noise]
+const _nearCeiling =
+    2067; // about -24 dBFS: steady noise less than the gap below the speech ceiling
+const _overCeiling =
+    4125; // about -18 dBFS: steady noise above the speech ceiling
+
+/// The level of [_pcm] at [amp] in dB full scale, by the square-wave rule: the RMS of a
+/// square wave is its amplitude. It does not go through [PronunciationService.dbfs].
+double _dbfsOf(int amp) => 20 * math.log(amp / 32768) / math.ln10;
 
 class _FakeTimer implements Timer {
   _FakeTimer(this.due, this.callback);
@@ -856,6 +881,439 @@ void main() {
       expect(rig.service.listening.value, isFalse);
       expect(listening, [true, false]);
       await sub.cancel();
+    });
+  });
+
+  group('check(): a noisy room (#423)', () {
+    test('speech over steady noise ends on the silence rule, not the cap',
+        () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_noise, 1000);
+      expect(done, isFalse, reason: 'room noise is not speech');
+      await rig.feed(_loud, 1000);
+      await rig.feed(_noise, _endsListenMs);
+      await _flush();
+      expect(done, isTrue,
+          reason: 'noise after speech counts as silence and ends the listen');
+      expect(rig.clock.now().difference(started),
+          lessThan(PronunciationService.listenCap));
+      expect(rig.recorder.stops, 1);
+      expect((await f).verdict, Judgement.correct);
+      expect(rig.events, ['signIn', 'score']);
+    });
+
+    test('a pause over noise inside the sentence does not end the listen',
+        () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      await rig.feed(_noise, 500);
+      await rig.feed(_loud, 500);
+      await rig.feed(_noise, 600);
+      await rig.feed(_loud, 500);
+      expect(done, isFalse);
+      await rig.feed(_noise, _endsListenMs);
+      await f;
+      expect(done, isTrue);
+    });
+
+    test('noise alone runs to the cap and is unverified, never wrong',
+        () async {
+      final rig = _Rig(reply: _fixture(_badFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      await rig.feed(
+          _noise, PronunciationService.listenCap.inMilliseconds - 500);
+      expect(done, isFalse, reason: 'only the cap ends a noise-only listen');
+      await rig.feed(_noise, 1000);
+      final r = await f;
+      expect(r.verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+      expect(rig.service.lastRecording, isNull);
+    });
+
+    test('speech from the first chunk still counts in a quiet room', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_loud, 200);
+      await rig.feed(_quiet, _endsListenMs);
+      expect((await f).verdict, Judgement.correct);
+    });
+
+    test('the test voices sit below the speech ceiling', () {
+      // These levels make the cases below real: a voice at or above the ceiling is heard
+      // whatever the room level is, so it could not show the defect.
+      expect(_dbfsOf(_voice), closeTo(-30, 0.1));
+      expect(_dbfsOf(_soft), closeTo(-22, 0.1));
+      expect(_dbfsOf(_noise), closeTo(-35, 0.1));
+      expect(_dbfsOf(_quiet), closeTo(-61, 0.5));
+      for (final amp in [_voice, _soft]) {
+        expect(
+            _dbfsOf(amp), lessThan(PronunciationService.speechCeilingDbfs - 1));
+        expect(_dbfsOf(amp), greaterThan(PronunciationService.speechDbfs));
+      }
+      expect(_dbfsOf(_soft) - _dbfsOf(_noise),
+          greaterThan(PronunciationService.speechMarginDb));
+      // The softer syllable is neither speech nor silence in the noisy room, and it would
+      // be silence against a room level raised to the voice.
+      expect(_dbfsOf(_dip), closeTo(-28, 0.1));
+      expect(_dbfsOf(_dip) - _dbfsOf(_noise),
+          greaterThan(PronunciationService.silenceMarginDb));
+      expect(_dbfsOf(_dip) - _dbfsOf(_noise),
+          lessThan(PronunciationService.speechMarginDb));
+      expect(
+          _dbfsOf(_dip),
+          lessThan(PronunciationService.speechCeilingDbfs -
+              PronunciationService.speechSilenceGapDb));
+      expect(PronunciationService.roomPercentile, greaterThan(0));
+      expect(PronunciationService.roomPercentile, lessThan(0.5));
+    });
+
+    test(
+        'an ordinary voice from the first chunk is heard once the room falls '
+        'quiet, and the silence span starts at its last sound', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_voice, 600);
+      final silence = PronunciationService.silenceAfterSpeech.inMilliseconds;
+      await rig.feed(_quiet, silence - 100);
+      await _flush();
+      expect(done, isFalse,
+          reason: 'the silence span starts at the last voice chunk');
+      await rig.feed(_quiet, 100);
+      await _flush();
+      expect(done, isTrue, reason: 'the voice was heard, so silence ends it');
+      expect(rig.clock.now().difference(started),
+          Duration(milliseconds: 600 + silence));
+      expect(rig.clock.now().difference(started),
+          lessThan(PronunciationService.listenCap));
+      expect((await f).verdict, Judgement.correct);
+      expect(rig.events, ['signIn', 'score']);
+      expect(rig.service.lastRecording, isNotNull);
+    });
+
+    test('a voice chunk heard late never moves the last-speech time back',
+        () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      // The loud chunks are heard at once. The ordinary ones before them are heard only
+      // when the quiet stretch lowers the room level.
+      await rig.feed(_voice, 300);
+      await rig.feed(_loud, 200);
+      final silence = PronunciationService.silenceAfterSpeech.inMilliseconds;
+      await rig.feed(_quiet, silence - 100);
+      await _flush();
+      expect(done, isFalse,
+          reason: 'the silence span starts at the last loud chunk');
+      await rig.feed(_quiet, 100);
+      await _flush();
+      expect(done, isTrue);
+      expect(rig.clock.now().difference(started),
+          Duration(milliseconds: 500 + silence));
+      expect((await f).verdict, Judgement.correct);
+    });
+
+    test('digital silence before steady noise does not make the room quiet',
+        () async {
+      final rig = _Rig(reply: _fixture(_badFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      // A microphone that sends no signal while it opens.
+      await rig.feed(0, 200);
+      await rig.feed(_noise, PronunciationService.listenCap.inMilliseconds);
+      expect((await f).verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+    });
+
+    test('digital silence through the room window does not lock the room quiet',
+        () async {
+      // Past the room window, so every measure inside it sees no signal at all.
+      expect(PronunciationService.roomWindow.inMilliseconds, lessThan(600));
+      final rig = _Rig(reply: _fixture(_badFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(0, 600);
+      await rig.feed(_noise, PronunciationService.listenCap.inMilliseconds);
+      expect((await f).verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+    });
+
+    test(
+        'a voice after a late-opening microphone and noise ends the listen '
+        'on silence', () async {
+      expect(PronunciationService.roomWindow.inMilliseconds, lessThan(600));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(0, 600);
+      await rig.feed(_noise, 500);
+      await rig.feed(_loud, 800);
+      await rig.feed(_noise, _endsListenMs);
+      await _flush();
+      expect(done, isTrue,
+          reason: 'the room is the noise, so noise is silence');
+      expect(rig.clock.now().difference(started),
+          lessThan(PronunciationService.listenCap));
+      expect((await f).verdict, Judgement.correct);
+      expect(rig.events, ['signIn', 'score']);
+    });
+
+    test('one dropped chunk in a noisy room does not turn noise into speech',
+        () async {
+      final rig = _Rig(reply: _fixture(_badFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      await rig.feed(_noise, 1000);
+      await rig.feed(_quiet, 100);
+      await rig.feed(
+          _noise, PronunciationService.listenCap.inMilliseconds - 1600);
+      expect(done, isFalse, reason: 'only the cap ends a noise-only listen');
+      await rig.feed(_noise, 1000);
+      expect((await f).verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+    });
+
+    test('a long voice over noise never raises the room level', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_noise, 500);
+      // Long enough that the voice is most of the listen so far, and that a room level
+      // raised to the voice would leave the later voice chunks unheard for a full
+      // silence span.
+      await rig.feed(_soft, 6000);
+      // A softer syllable. It is above the noisy room's silence level, so it is no silence.
+      // Against a room level raised to the voice it would be silence and end the listen.
+      await rig.feed(_dip, 100);
+      await _flush();
+      expect(done, isFalse, reason: 'the learner is still speaking');
+      await rig.feed(_soft, 500);
+      final silence = PronunciationService.silenceAfterSpeech.inMilliseconds;
+      await rig.feed(_noise, silence - 100);
+      await _flush();
+      expect(done, isFalse,
+          reason: 'every voice chunk is speech, the last one included');
+      await rig.feed(_noise, 100);
+      await _flush();
+      expect(done, isTrue);
+      expect(rig.clock.now().difference(started),
+          Duration(milliseconds: 7100 + silence));
+      expect((await f).verdict, Judgement.correct);
+    });
+
+    test('a quiet room keeps the fixed levels, a noisy one raises them', () {
+      expect(PronunciationService.speechLevelFor(-61),
+          PronunciationService.speechDbfs);
+      expect(PronunciationService.silenceLevelFor(-61),
+          PronunciationService.silenceDbfs);
+      expect(PronunciationService.speechLevelFor(double.negativeInfinity),
+          PronunciationService.speechDbfs);
+      expect(PronunciationService.silenceLevelFor(double.negativeInfinity),
+          PronunciationService.silenceDbfs);
+      final noisy = PronunciationService.dbfs(_pcm(_noise, 100));
+      expect(noisy, closeTo(-35, 0.5));
+      expect(PronunciationService.speechLevelFor(noisy), greaterThan(noisy));
+      expect(PronunciationService.silenceLevelFor(noisy), greaterThan(noisy),
+          reason: 'the room level itself is silence');
+      expect(PronunciationService.silenceLevelFor(noisy),
+          lessThan(PronunciationService.speechLevelFor(noisy)));
+      expect(PronunciationService.speechLevelFor(0),
+          PronunciationService.speechCeilingDbfs,
+          reason: 'a learner who speaks from the first chunk is still heard');
+    });
+
+    // The three tests below pin what the lesson
+    // docs/learnings/azure-scoring-constants-need-a-real-device-run.md says about steady
+    // noise. Their levels are amplitudes checked by [_dbfsOf], not by the level functions.
+    test('steady noise well below the speech ceiling is silence after speech',
+        () async {
+      expect(
+          _dbfsOf(_voice),
+          lessThan(PronunciationService.speechCeilingDbfs -
+              PronunciationService.speechSilenceGapDb -
+              1));
+      expect(_dbfsOf(_voice), greaterThan(PronunciationService.speechDbfs),
+          reason: 'the old fixed rule counted this noise as speech');
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_voice, 1000);
+      await rig.feed(_loud, 1000);
+      await rig.feed(_voice, _endsListenMs);
+      await _flush();
+      expect(done, isTrue);
+      expect(rig.clock.now().difference(started),
+          lessThan(PronunciationService.listenCap));
+      expect((await f).verdict, Judgement.correct);
+    });
+
+    test(
+        'steady noise just below the speech ceiling is not silence, so speech '
+        'over it runs to the cap', () async {
+      expect(_dbfsOf(_nearCeiling), closeTo(-24, 0.1));
+      expect(_dbfsOf(_nearCeiling),
+          lessThan(PronunciationService.speechCeilingDbfs));
+      expect(
+          _dbfsOf(_nearCeiling),
+          greaterThan(PronunciationService.speechCeilingDbfs -
+              PronunciationService.speechSilenceGapDb));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_nearCeiling, 1000);
+      await rig.feed(_loud, 1000);
+      await rig.feed(
+          _nearCeiling, PronunciationService.listenCap.inMilliseconds - 2500);
+      await _flush();
+      expect(done, isFalse, reason: 'this noise is neither speech nor silence');
+      await rig.feed(_nearCeiling, 1000);
+      await f;
+      expect(
+          rig.clock.now().difference(started), PronunciationService.listenCap);
+    });
+
+    test('steady noise above the speech ceiling counts as speech', () async {
+      expect(_dbfsOf(_overCeiling), closeTo(-18, 0.1));
+      expect(_dbfsOf(_overCeiling),
+          greaterThan(PronunciationService.speechCeilingDbfs));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(
+          _overCeiling, PronunciationService.listenCap.inMilliseconds + 500);
+      await f;
+      expect(
+          rig.clock.now().difference(started), PronunciationService.listenCap);
+      expect(rig.events, ['signIn', 'score'],
+          reason:
+              'noise at or above the ceiling counts as speech, so it is sent for scoring');
+    });
+
+    test('the device-run lesson names each level with its constant', () {
+      final lesson = File('docs/learnings/'
+              'azure-scoring-constants-need-a-real-device-run.md')
+          .readAsStringSync();
+      final body = lesson
+          .substring(lesson.indexOf('---', 3) + 3)
+          .replaceAll(RegExp(r'\s+'), ' ');
+      final named = {
+        for (final m in RegExp(r'`(\w+)` \((-?\d+)\)').allMatches(body))
+          m.group(1)!: num.parse(m.group(2)!)
+      };
+      expect(named, {
+        'speechDbfs': PronunciationService.speechDbfs,
+        'silenceDbfs': PronunciationService.silenceDbfs,
+        'speechSilenceGapDb': PronunciationService.speechSilenceGapDb,
+        'speechCeilingDbfs': PronunciationService.speechCeilingDbfs,
+      });
+      expect(RegExp(r'\d\s*dB').hasMatch(body), isFalse,
+          reason: 'a level in the lesson goes beside its constant name');
+      expect(body, contains('`listenCap`'));
+      expect(body, contains('exact zeros between words'));
+      for (final flag in ['noiseSuppress', 'echoCancel']) {
+        expect(body, contains('`$flag`'));
+      }
+    });
+
+    test('the recorder asks the platform for its voice filters', () {
+      final c = RecordPackageRecorder.config(PronunciationService.sampleRate);
+      expect(c.noiseSuppress, isTrue);
+      expect(c.echoCancel, isTrue);
+      expect(c.androidConfig.audioSource, AndroidAudioSource.voiceRecognition);
+      expect(c.encoder, AudioEncoder.pcm16bits);
+      expect(c.sampleRate, 16000);
+      expect(c.numChannels, 1);
+    });
+  });
+
+  group('stopListening(): the Stop button (#423)', () {
+    test('ends the listen at once and scores what was heard', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_noise, 500);
+      await rig.feed(_loud, 1000);
+      await rig.feed(_noise, 300);
+      await rig.service.stopListening();
+      final r = await f;
+      expect(r.verdict, Judgement.correct);
+      expect(rig.recorder.stops, 1);
+      expect(rig.service.listening.value, isFalse);
+      expect(rig.events, ['signIn', 'score']);
+      expect(rig.service.lastRecording, isNotNull);
+    });
+
+    test('a Stop before the room level is known still scores speech', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_loud, 200);
+      await rig.service.stopListening();
+      expect((await f).verdict, Judgement.correct);
+    });
+
+    test('a Stop after an ordinary voice from the first chunk still scores',
+        () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_voice, 600);
+      await rig.feed(_quiet, 300);
+      await rig.service.stopListening();
+      expect((await f).verdict, Judgement.correct);
+      expect(rig.events, ['signIn', 'score']);
+      expect(rig.service.lastRecording, isNotNull);
+    });
+
+    test('a gap between words inside the room window sets the room level',
+        () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_voice, 200);
+      await rig.feed(_quiet, 100);
+      await rig.service.stopListening();
+      expect((await f).verdict, Judgement.correct);
+      expect(rig.events, ['signIn', 'score']);
+    });
+
+    test('a Stop that heard only noise is unverified, with no call', () async {
+      final rig = _Rig(reply: _fixture(_badFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_noise, 2000);
+      await rig.service.stopListening();
+      expect((await f).verdict, Judgement.unverified);
+      expect(rig.events, isEmpty);
+    });
+
+    test('does nothing when no listen is open', () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      await rig.service.stopListening();
+      expect(rig.recorder.stops, 0);
     });
   });
 

@@ -113,8 +113,15 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await settle(tester);
 }
 
+/// Whether the button under [key] takes a tap. The key sits on a Quiet Room control, so this
+/// reads the Material button it builds.
 bool enabled(WidgetTester tester, String key) =>
-    tester.widget<ButtonStyleButton>(find.byKey(ValueKey(key))).onPressed !=
+    tester
+        .widget<ButtonStyleButton>(find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            matchRoot: true))
+        .onPressed !=
     null;
 
 /// Every word on screen, lower case.

@@ -680,8 +680,9 @@ String goalLineOf(SkillBranch b) {
 /// The moments of a session that ended on [day], over [catalog], the mastery states [mastery]
 /// and the learner's [goals]. Pure.
 ///
-/// The goal line reads the main goal ([mainGoalOf]) and its first skill, end day first, that
-/// is open (growing or ready) and holds items. The level-up line compares each level skill,
+/// The goal line reads the main goal ([mainGoalOf]) and its first skill in gate order
+/// (inGateOrder, goal_tree_widget.dart) that is open (growing or ready) and holds items. A
+/// skill waits behind the skill its gate names, also when it ends first. The level-up line compares each level skill,
 /// Listening then Conversation, before [day] and with it, and names the first that crossed a
 /// level: one line, never two.
 SessionMoments sessionMomentsOf({

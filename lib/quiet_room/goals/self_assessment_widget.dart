@@ -60,6 +60,8 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/progress_marks.dart' show SkillDot;
+import '/quiet_room/quiet_room_controls.dart'
+    show QrPrimaryButton, QrQuietLink, QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart' show GoalSetupWidget, dayLabel;
@@ -259,7 +261,9 @@ String restLine(int toGo) => '$toGo to go. $kRestCountLine';
 /// The +1 lines the done [skill] adds, from the points rules (`pointsForGoal`, goal_model.dart),
 /// in board order:
 ///   * Words, then Grammar, when [kindOf] names an item of that kind: Words for a word and
-///     Grammar for any other kind, as the tree's `addsOf` splits them. "+N" counts the items
+///     Grammar for any other kind, as the tree's `addsOf` splits them outside a listening skill,
+///     whose items `addsOf` counts toward Listening. This list still splits a listening skill's
+///     items by kind. "+N" counts the items
 ///     Mastered (in [mastery]) on or after [since], the big goal's start day. An item Mastered
 ///     before [since] was already the learner's and counts for neither. An item not Mastered
 ///     yet adds the [restLine] note. An item with no known kind adds nothing;
@@ -733,20 +737,20 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
         padding: const EdgeInsets.only(top: 24),
         child: Row(children: [
           if (back)
-            TextButton(
+            QrSecondaryButton(
               key: const ValueKey('ia-back'),
               onPressed: () => setState(() => _page--),
-              child: const Text('Back'),
+              label: 'Back',
             ),
           const Spacer(),
           forward,
         ]),
       );
 
-  Widget _next(bool ready) => FilledButton(
+  Widget _next(bool ready) => QrPrimaryButton(
         key: const ValueKey('ia-next'),
         onPressed: ready ? () => setState(() => _page++) : null,
-        child: const Text('Next'),
+        label: 'Next',
       );
 
   /// The question page on show: [_page] 0, 1 or 2.
@@ -835,18 +839,18 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
               ),
             ),
             const SizedBox(width: 8),
-            TextButton(
+            QrSecondaryButton(
               key: const ValueKey('ia-feeling-add'),
               onPressed: _own.text.trim().isEmpty ? null : _addOwn,
-              child: const Text('Add'),
+              label: 'Add',
             ),
           ]),
         ],
         _pageButtons(t,
-            forward: FilledButton(
+            forward: QrPrimaryButton(
               key: const ValueKey('ia-submit'),
               onPressed: _complete && !_saving ? _submit : null,
-              child: Text(_saving ? 'Saving…' : 'Finish'),
+              label: _saving ? 'Saving…' : 'Finish',
             )),
         if (_saveError != null)
           Padding(
@@ -912,10 +916,10 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
           style: qrText(t, size: 15, weight: FontWeight.w600, color: t.ink)),
       Align(
         alignment: Alignment.centerLeft,
-        child: TextButton(
+        child: QrQuietLink(
           key: const ValueKey('ia-see-branch'),
           onPressed: () => _backToQuest(skill),
-          child: const Text(kSeeTheBranch),
+          label: kSeeTheBranch,
         ),
       ),
     ];
@@ -964,24 +968,24 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
         ),
       Wrap(spacing: 10, runSpacing: 10, children: [
         if (retry)
-          OutlinedButton(
+          QrSecondaryButton(
             key: const ValueKey('ia-again'),
             onPressed: () => _openSetup(again: true),
-            child: const Text(kDoItAgain),
+            label: kDoItAgain,
           ),
-        OutlinedButton(
+        QrSecondaryButton(
           key: const ValueKey('ia-level-up'),
           onPressed: () => _openSetup(again: false),
-          child: const Text(kLevelUp),
+          label: kLevelUp,
         ),
       ]),
       const SizedBox(height: 24),
       SizedBox(
         width: double.infinity,
-        child: FilledButton(
+        child: QrPrimaryButton(
           key: const ValueKey('ia-back-to-quest'),
           onPressed: () => _backToQuest(skill),
-          child: const Text(kBackToTheQuest),
+          label: kBackToTheQuest,
         ),
       ),
     ];
