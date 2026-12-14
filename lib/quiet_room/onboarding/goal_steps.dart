@@ -725,15 +725,24 @@ class _TreeStepState extends _GoalStepState<TreeStep> {
   }
 
   /// Saves the tree as the starter tree screen saves it: [starterSmallGoals], one batch.
-  Future<void> _save(BigGoal first, List<StarterSkill> skills) => advance(
-      () => widget.deps.store.saveSmallGoals(starterSmallGoals(
-            skills,
-            big: first,
-            idOf: onboardingSkillId,
-            catalog: _catalog,
-            openIds: {for (final s in _open) s.id},
-          )),
-      kOnboardingStepFirstDay);
+  /// Once the batch saves, the step shows the saved tree. If the step save after it fails,
+  /// a retry then only moves the step and never saves a second shape on the first goal.
+  Future<void> _save(BigGoal first, List<StarterSkill> skills) =>
+      advance(() async {
+        final goals = starterSmallGoals(
+          skills,
+          big: first,
+          idOf: onboardingSkillId,
+          catalog: _catalog,
+          openIds: {for (final s in _open) s.id},
+        );
+        await widget.deps.store.saveSmallGoals(goals);
+        if (mounted) {
+          setState(() => _open = goals);
+        } else {
+          _open = goals;
+        }
+      }, kOnboardingStepFirstDay);
 
   @override
   Widget body(QuietRoomTokens t) {

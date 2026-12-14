@@ -89,6 +89,22 @@ class _FlakyGoalStore extends GoalStore {
   }
 }
 
+/// An onboarding store whose next [failures] saves fail.
+class _FlakyOnboardingStore extends OnboardingStore {
+  _FlakyOnboardingStore({required super.firestore, required super.uid});
+
+  int failures = 0;
+
+  @override
+  Future<void> save(OnboardingState state) {
+    if (failures > 0) {
+      failures--;
+      return Future.error(StateError('offline'));
+    }
+    return super.save(state);
+  }
+}
+
 class _Harness {
   _Harness() : firestore = FakeFirebaseFirestore() {
     goals = _FlakyGoalStore(firestore: firestore, uid: 'u1');
@@ -149,8 +165,8 @@ class _Harness {
         supportsGoalId: kOnboardingNorthStarId,
       );
 
-  Widget widget() => OnboardingWidget(
-        store: store,
+  Widget widget({OnboardingStore? onboarding}) => OnboardingWidget(
+        store: onboarding ?? store,
         materials: _Materials(),
         shelf: SampleShelf(
           readIndex: () => throw UnimplementedError('no shelf'),
@@ -590,5 +606,57 @@ void main() {
     expect((await h.doc())!['step'], kOnboardingStepTree);
     expect(await h.small(), isEmpty);
     expect(capture.reasons, contains(kGoalStepSaveFailedReason));
+  });
+
+  testWidgets(
+      'a saved tree whose step save fails shows as saved, so no second shape saves',
+      (tester) async {
+    final capture = CaughtCapture();
+    final h = _Harness();
+    final first = h.firstGoal();
+    await h.goals.saveBigGoal(h.northStar());
+    await h.goals.saveBigGoal(first);
+    await h.at(kOnboardingStepTree);
+    final onboarding = _FlakyOnboardingStore(firestore: h.firestore, uid: 'u1');
+    await _pump(tester, h.widget(onboarding: onboarding));
+    await _tap(
+        tester, find.byKey(const ValueKey('tree-template-everydayTalk')));
+
+    onboarding.failures = 1;
+    await _tap(tester, find.text(kTreeSaveLabel));
+
+    final want = {
+      for (final g in starterSmallGoals(
+          starterTree(
+            big: first,
+            template: StarterTemplate.everydayTalk,
+            catalog: catalog,
+            today: today,
+            lessonsPerWeek: 5,
+            leftLearning: (_) => false,
+          ),
+          big: first,
+          idOf: onboardingSkillId,
+          catalog: catalog))
+        g.id,
+    };
+    expect(want, isNotEmpty);
+    expect({for (final g in await h.small()) g.id}, want);
+    expect((await h.doc())!['step'], kOnboardingStepTree);
+    expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
+    expect(capture.reasons, contains(kOnboardingSaveFailedReason));
+
+    // The step shows the saved tree: no shape to pick, no Save, no other shape.
+    expect(find.text(kTreeSavedLine), findsOneWidget);
+    for (final t in StarterTemplate.values) {
+      expect(find.byKey(ValueKey('tree-template-${t.id}')), findsNothing);
+    }
+    expect(find.text(kTreeSaveLabel), findsNothing);
+    expect(find.text(kTreeOtherShapeLabel), findsNothing);
+
+    // The retry only moves the step. The saved small goals stay the first shape's.
+    await _tap(tester, find.text(kTreeContinueLabel));
+    expect((await h.doc())!['step'], kOnboardingStepFirstDay);
+    expect({for (final g in await h.small()) g.id}, want);
   });
 }
