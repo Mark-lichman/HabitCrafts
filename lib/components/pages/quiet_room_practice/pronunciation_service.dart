@@ -21,8 +21,8 @@
 //     the listen so far and only falls, so a learner who speaks at once is heard when the
 //     first quiet stretch shows the real room. A steady stretch at the room level that
 //     lasts [roomWindow] confirms the room, so a later fall (a suppressor fading the noise)
-//     never turns the earlier noise into speech (operator ruling, #433). The recorder also asks the
-//     platform for noise suppression and echo cancellation.
+//     never turns the earlier noise into speech (operator ruling, #433).
+//     The recorder also asks the platform for noise suppression and echo cancellation.
 //   * [stopListening] is the Stop button (#423): it ends the listen at once and the check
 //     scores what was heard.
 //   * [level] and [levels] carry the live sound level for the drill's animation (PIN-7).
@@ -506,8 +506,8 @@ class PronunciationService {
   /// quietest chunk, so one dropped chunk in a noisy room does not make the room read as
   /// quiet. With five counted chunks or fewer it is the quietest chunk (operator ruling,
   /// #433). Only chunks that carry a signal count, and the listen's first chunk that
-  /// carries a signal never counts (operator ruling, #433). The room level only falls during a listen: a later quiet stretch lowers it, and a
-  /// long loud stretch never raises it.
+  /// carries a signal never counts (operator ruling, #433). The room level only falls during
+  /// a listen: a later quiet stretch lowers it, and a long loud stretch never raises it.
   static const double roomPercentile = 0.2;
 
   /// A chunk counts as speech only this far above the room level (#423).
@@ -779,15 +779,16 @@ String _toHiragana(String s) {
 ///
 /// The speech and silence levels adapt to the room (#423). No chunk is judged before
 /// [PronunciationService.roomWindow] has passed, and the first chunk that carries a signal
-/// never sets the room (operator ruling, #433). Steady noise at or above [PronunciationService.speechCeilingDbfs] counts
-/// as speech. Steady noise from speechLevelFor(room) -
-/// [PronunciationService.speechSilenceGapDb] up to the speech level is neither speech nor
-/// silence, so a listen that heard speech runs to [PronunciationService.listenCap] there,
-/// and Stop ends it. Quieter steady noise after speech counts as silence. The room level
-/// can fall later in the listen. Each fall judges the chunks not yet counted as speech
-/// again, so a voice that was first read as the room is still heard, with its own times.
-/// A steady stretch at the room level that lasts [PronunciationService.roomWindow] bounds
-/// that: no chunk before it is judged again (operator ruling, #433, [_confirmRoom]).
+/// never sets the room (operator ruling, #433). Steady noise at or above
+/// [PronunciationService.speechCeilingDbfs] counts as speech. Steady noise from
+/// speechLevelFor(room) - [PronunciationService.speechSilenceGapDb] up to the speech level
+/// is neither speech nor silence, so a listen that heard speech runs to
+/// [PronunciationService.listenCap] there, and Stop ends it. Quieter steady noise after
+/// speech counts as silence. The room level can fall later in the listen. Each fall judges
+/// the chunks not yet counted as speech again, so a voice that was first read as the room
+/// is still heard, with its own times. A steady stretch at the room level that lasts
+/// [PronunciationService.roomWindow] bounds that: no chunk before it is judged again
+/// (operator ruling, #433, [_confirmRoom]).
 class _Listen {
   _Listen(this.svc);
 
@@ -920,8 +921,8 @@ class _Listen {
     });
   }
 
-  /// Bounds how far back a falling room judges again (operator ruling, #433). A chunk is steady when
-  /// it is silence against the measured room and no more than
+  /// Bounds how far back a falling room judges again (operator ruling, #433). A chunk is
+  /// steady when it is silence against the measured room and no more than
   /// [PronunciationService.silenceMarginDb] below the room level. Once a steady stretch has
   /// lasted [PronunciationService.roomWindow], the room it shows is confirmed: every chunk
   /// heard so far that is not speech stays unheard, whatever the room level does later. So
