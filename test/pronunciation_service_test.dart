@@ -73,9 +73,9 @@ const _nearCeiling =
 const _overCeiling =
     4125; // about -18 dBFS: steady noise above the speech ceiling
 const _faded =
-    58; // about -55 dBFS: [_noise] after a platform suppressor fades it (ruling 7B)
+    58; // about -55 dBFS: [_noise] after a platform suppressor fades it (operator ruling, #433)
 const _rampDip =
-    10; // about -70 dBFS: a microphone ramp-up dip in the first chunk (ruling 8B)
+    10; // about -70 dBFS: a microphone ramp-up dip in the first chunk (operator ruling, #433)
 
 /// The level of [_pcm] at [amp] in dB full scale, by the square-wave rule: the RMS of a
 /// square wave is its amplitude. It does not go through [PronunciationService.dbfs].
@@ -1125,7 +1125,7 @@ void main() {
 
     test(
         'steady noise that a suppressor fades after the start is not speech '
-        '(ruling 7B)', () async {
+        '(#433)', () async {
       expect(_dbfsOf(_faded), closeTo(-55, 0.1));
       // The faded level makes the noise speech against it, so only the bound on judging
       // earlier chunks again keeps the noise unheard.
@@ -1149,7 +1149,7 @@ void main() {
       expect(rig.service.lastRecording, isNull);
     });
 
-    test('a quiet first chunk does not set the room (ruling 8B)', () async {
+    test('a quiet first chunk does not set the room (#433)', () async {
       expect(_dbfsOf(_rampDip), closeTo(-70, 0.5));
       // Against a room set by the dip, the noise would be speech.
       expect(_dbfsOf(_noise),
