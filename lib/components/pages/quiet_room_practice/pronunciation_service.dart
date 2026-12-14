@@ -495,8 +495,10 @@ class PronunciationService {
 
   /// The room level is the level at this share of the listen's chunks so far, counted from
   /// the quietest (#423). A low share, so the gaps between a learner's words set the room
-  /// level and their voice does not. Above the quietest chunk, so one dropped chunk in a
-  /// noisy room does not make the room read as quiet. The room level only falls during a
+  /// level and their voice does not. From the sixth chunk that carries a signal on, it sits
+  /// above the quietest chunk, so one dropped chunk in a noisy room does not make the room
+  /// read as quiet. With five such chunks or fewer it is the quietest chunk. Only chunks
+  /// that carry a signal count. The room level only falls during a
   /// listen: a later quiet stretch lowers it, and a long loud stretch never raises it.
   static const double roomPercentile = 0.2;
 
