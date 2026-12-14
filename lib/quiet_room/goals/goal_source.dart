@@ -24,8 +24,9 @@
 // "I did it" and then-and-now (self_assessment_widget.dart, Task 17) do the same. The goal
 // screens, GoalTreeWidget (goal_tree_widget.dart), SkillDetailWidget (skill_detail_widget.dart)
 // and AllGoalsWidget (all_goals_widget.dart), also read [sharedGoalSource] when no source is
-// passed, as does the north star tree (NorthStarTreeWidget). The milestone reminders (milestone_reminder.dart, Task 17) read the snapshot the
-// Japanese home and TonightPanel already loaded.
+// passed, as does the north star tree (NorthStarTreeWidget). The milestone reminders
+// (milestone_reminder.dart, Task 17) read the snapshot the Japanese home and TonightPanel already
+// loaded.
 // A test passes its own source, or sets one with [debugSetSharedGoalSource].
 //
 // Live goals (plan 2026-12-09 starter tree, Task 2, PIN-3): [GoalSource.changes] streams the
