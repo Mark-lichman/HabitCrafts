@@ -55,7 +55,9 @@
 // with its first showing. The speech widgets carry a listen token: a listen or a check that
 // lands after the widget has gone, or after Skip, is dropped, and leaving mid-listen cancels
 // it. A listen that throws frees the controls and goes to reportCaught, the route the
-// recorder's lost write takes (S4), so it is recorded as a handled error.
+// recorder's lost write takes (S4), so it is recorded as a handled error. While the
+// microphone is open, Stop beside the listening bars ends the listen and the check scores
+// what was heard (#423).
 //
 // A wrong answer the session holds never hides the answer (operator ruling 2026-11-05); a first
 // wrong that earns a second try moves to a fresh card first (plan 2026-11-30, Task 8). A draft
@@ -106,6 +108,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_catalog.dart' show coursePicture, wordPicture;
 import '/quiet_room/lesson_label.dart';
+import '/quiet_room/quiet_room_controls.dart' show QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/word_gloss.dart' show GlossedText, WordGlossScope;
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -2320,7 +2323,23 @@ class ReviewLessonLink extends StatelessWidget {
 
 /// The listening animation while a spoken card listens (#180): the speaking drill's
 /// [ListeningBars], fed by the service's live sound level. It stays flat while Azure scores.
+/// Beside it, Stop shows while the microphone is open (#423): it ends the listen at once and
+/// the card's check scores what was heard, so a noisy room never holds the card to the cap.
 Widget _bars(PronunciationService pronunciation) => Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: ListeningBars(level: pronunciation.level),
+      child: Row(children: [
+        Expanded(child: ListeningBars(level: pronunciation.level)),
+        ValueListenableBuilder<bool>(
+          valueListenable: pronunciation.listening,
+          builder: (context, open, _) => open
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 10),
+                  child: QrSecondaryButton(
+                      label: 'Stop',
+                      onPressed: () =>
+                          unawaited(pronunciation.stopListening())),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ]),
     );
