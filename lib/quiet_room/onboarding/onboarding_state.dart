@@ -2,9 +2,9 @@
 //
 // The onboarding step (plan 2026-12-11-onboarding, Task 9, End state 5, A4). One Firestore
 // document, `users/{uid}/jp_profile/onboarding`, holds where the learner is in onboarding: the
-// step, the material choice, the level answer (Task 14) and `done`. It lives on the account, not the device, so the step
-// survives a restart and a switch to another device. The rules let only the owner read or
-// write it, signed in with a real account and with a `users/{uid}` profile
+// step, the material choice, the level answer (Task 14) and `done`. It lives on the account, not
+// the device, so the step survives a restart and a switch to another device. The rules let only
+// the owner read or write it, signed in with a real account and with a `users/{uid}` profile
 // (firebase/firestore.rules, `jpOwner`). Account delete removes it with the rest of
 // `users/{uid}`.
 //
