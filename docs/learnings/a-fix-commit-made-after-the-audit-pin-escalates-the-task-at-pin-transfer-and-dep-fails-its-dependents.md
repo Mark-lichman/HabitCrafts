@@ -2,6 +2,7 @@
 name: a-fix-commit-made-after-the-audit-pin-escalates-the-task-at-pin-transfer-and-dep-fails-its-dependents
 description: "Hypothesis: a commit after the audited pin changes the tree, so pin transfer escalates and dependent tasks fail."
 metadata:
+  promoted: dev/2026-12-07-design-update@phase-2
   type: project
   keywords: [pin transfer, tree-mismatch, escalate, dep-failed, absorb, ace charge, audited pin, held land, approved tree, tip probe, false alarm, manual land, end state unverified, held escalation]
   provenance: agent-unverified
@@ -57,5 +58,13 @@ Resolution in design-update phase 2 (read from the audit log of the relaunch, la
 - The worker report still named `cdeb1ba` as its tip. A plan-faithfulness seat noted that git showed the rebased `f430770`, and the diff of the three task files between the two was empty. Git rules over the worker report.
 - End state 5 then attested `met` at the merge tip, because `test/quest_log_test.dart` was on the branch. The earlier `unverified` was an effect of the hold, not of the test.
 - Likely cause of the different outcome: the first run's tree mismatch came from the ace commit with a stale base, and the relaunch rebased onto the new base and re-audited the rebased tip. This is a hypothesis from the audit log and not an evidence-trail diagnosis.
+
+Recurrence in onboarding phase 3, Task 7 (read from the audit log, not re-read from git). This one has no absorb finding and no ace commit, so it weakens the "ace commit" cause above.
+- The audits at pin `24b6483` ended `approve` with 0 fix rounds. The only finding was a Nit note. The task branch held two commits (`98cdc3b`, `24b6483`), both `+` in the cherry list.
+- Pin transfer returned `tree-mismatch` and escalated with "branch tip carries content committed after approval". Its own record showed `head_sha`, `source_sha` and `content_sha` all equal to `24b6483`. The patch id and content id were equal before and after the rebase. The rebase was a no-op. The record's `approved_tree` (`e9b8e85`) differed from `content_tree` and `head_tree` (`2e3be2f`).
+- So the tip equaled the audited pin and the trees still differed. Hypothesis, not refuted: the approved tree is taken from an earlier tip of the task branch, for example one that existed before the recovery relaunch. This pass could not read git.
+- Effects: Task 9 (`deps: [7]`) returned `dep-failed`. The phase landed `held:escalation` with Tasks 6, 8, seed-1 and 18 merged. End state 3 named `test/course_starter_test.dart` and `test/materials_test.dart`, which exist only on the Task 7 branch, so flutter reported "Does not exist" and both gate-audit seats attested it `unverified` and not unmet.
+- Tasks 6, 8 and seed-1 came back `recovered:pre-merged` on the adopted integration branch. Task 18 merged normally in the same run, so the hold hit only the dependency chain of Task 7.
+- Before the operator relaunches, compare the branch tip with the last `headSha` in the audit log. Here they match, so land by hand after the full gate.
 
 Related: [[ace-commits-after-the-audited-pin-stay-out-of-a-manual-land]], [[recovery-relaunch-can-hold-on-pin-transfer-finish-by-hand]].

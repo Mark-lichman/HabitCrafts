@@ -23,6 +23,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dar
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
 import 'package:habit_craft/quiet_room/course_source.dart';
+import 'package:habit_craft/quiet_room/onboarding/onboarding_gate.dart';
 
 import 'jp_screen_harness.dart';
 
@@ -34,7 +35,8 @@ class _User extends BaseAuthUser {
   @override
   bool get emailVerified => loggedIn;
   @override
-  AuthUserInfo get authUserInfo => const AuthUserInfo();
+  AuthUserInfo get authUserInfo =>
+      AuthUserInfo(uid: loggedIn ? 'signed-in' : null);
   @override
   Future? delete() => null;
   @override
@@ -134,15 +136,20 @@ void main() {
   });
 
   group('signed in', () {
+    // Today sits behind the onboarding gate (onboarding plan Task 9), which opens it once
+    // the account is onboarded. onboarding_gate_test.dart tests the gate itself.
+    Matcher todayBehindGate() => isA<OnboardingGate>()
+        .having((g) => g.uid, 'uid', 'signed-in')
+        .having((g) => g.child, 'child', isA<QuietRoomTodayWidget>());
+
     testWidgets('/, /homePage and the error route open Today', (tester) async {
       final router = _router(loggedIn: true);
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-      expect(_routeScreen(tester, router, '/'), isA<QuietRoomTodayWidget>());
+      expect(_routeScreen(tester, router, '/'), todayBehindGate());
       expect(_routeScreen(tester, router, HomePageWidget.routePath),
-          isA<QuietRoomTodayWidget>(),
+          todayBehindGate(),
           reason: 'the login goes to homePage after a sign-in');
-      expect(_errorScreen(tester, router, '/nowhere'),
-          isA<QuietRoomTodayWidget>());
+      expect(_errorScreen(tester, router, '/nowhere'), todayBehindGate());
     });
 
     test('the login goes to a registered homePage route', () {

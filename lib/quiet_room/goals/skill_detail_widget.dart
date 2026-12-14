@@ -10,10 +10,12 @@
 // [alreadyYours]). Then the items in three sections with counts: Mastered, Waiting for a check
 // and Learning ([skillItemPlaceOf], the item page's own split). The grammar points sit in their
 // own Patterns section. Each row names its state, and a Learning row shows its W/S/H/P tick
-// dots. No row shows a date or a countdown. Tapping an item the catalog knows opens its item
-// page. When every item has left Learning and the gate is open, "I did it" opens the
-// completion self-assessment (self_assessment_widget.dart, Task 17). While an item is still in
-// Learning, the screen says "I did it" opens later.
+// dots. A word whose kana another word of the skill shares shows its English beside it
+// (item_label.dart; onboarding plan 2026-12-11, Task 5, #396). No row shows a date or a
+// countdown. Tapping an item the catalog knows opens its item page. When every item has left
+// Learning and the gate is open, "I did it" opens the completion self-assessment
+// (self_assessment_widget.dart, Task 17). While an item is still in Learning, the screen says
+// "I did it" opens later.
 //
 // "Practice them now" (design update plan 2026-12-06, Task 11) opens the item page's practice
 // session ([PracticeSessionWidget], item_detail_widget.dart) over the skill's Learning items
@@ -24,8 +26,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
-import '/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart'
-    show itemHeading;
 import '/components/pages/quiet_room_mastery/attempt.dart'
     show AttemptFormat, ItemKind;
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -43,7 +43,10 @@ import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/components/pages/quiet_room_mastery/session_widget.dart'
     show SessionProbeBuilder;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/progress_marks.dart' show FormatTickRow;
+import '/quiet_room/quiet_room_controls.dart'
+    show QrPrimaryButton, QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart' show dayLabel;
@@ -348,10 +351,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton(
+              child: QrPrimaryButton(
                 key: const ValueKey('skill-i-did-it'),
                 onPressed: () => _openSelfAssessment(skill),
-                child: const Text('I did it'),
+                label: 'I did it',
               ),
             ),
           ] else if (status == SkillStatus.growing) ...[
@@ -364,10 +367,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton(
+              child: QrSecondaryButton(
                 key: const ValueKey('skill-practice-now'),
                 onPressed: () => _practice(practice),
-                child: const Text(kPracticeThemNow),
+                label: kPracticeThemNow,
               ),
             ),
           ],
@@ -439,6 +442,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   /// One grouped section: its heading with its count, then a row per item.
   Widget _section(
       QuietRoomTokens t, String key, String heading, List<String> ids) {
+    final sameKana = _sameKana;
     return Padding(
       key: ValueKey('skill-section-$key'),
       padding: const EdgeInsets.only(bottom: 16),
@@ -449,15 +453,29 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
               style: qrText(t,
                   size: 13, weight: FontWeight.w600, color: t.inkMuted)),
           const SizedBox(height: 2),
-          for (final id in ids) _row(t, id, skillItemPlaceOf(_mastery[id])),
+          for (final id in ids)
+            _row(t, id, skillItemPlaceOf(_mastery[id]), sameKana),
         ],
       ),
     );
   }
 
-  /// One item: its heading and its state. A Learning row adds the item's W/S/H/P tick dots,
-  /// when the catalog knows its formats. No row shows a date.
-  Widget _row(QuietRoomTokens t, String id, SkillItemState state) {
+  /// The kana that two or more of the skill's words share, across every section (#396).
+  Set<String> get _sameKana {
+    final catalog = _catalog;
+    final skill = _skill;
+    if (catalog == null || skill == null) return const {};
+    return sameKanaOf([
+      for (final id in skill.itemIds)
+        if (catalog.byId(id) case final item?) item
+    ]);
+  }
+
+  /// One item: its heading and its state. A word whose kana another of the skill's words
+  /// shares shows its English beside it ([itemListLabel], #396). A Learning row adds the
+  /// item's W/S/H/P tick dots, when the catalog knows its formats. No row shows a date.
+  Widget _row(QuietRoomTokens t, String id, SkillItemState state,
+      Set<String> sameKana) {
     final item = _catalog?.byId(id);
     final s = _mastery[id];
     return InkWell(
@@ -471,7 +489,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
             Row(
               children: [
                 Expanded(
-                  child: Text(item == null ? id : itemHeading(item),
+                  child: Text(
+                      item == null
+                          ? id
+                          : itemListLabel(item, sameKana: sameKana),
                       style: qrText(t, size: 15, color: t.inkStrong)),
                 ),
                 const SizedBox(width: 12),

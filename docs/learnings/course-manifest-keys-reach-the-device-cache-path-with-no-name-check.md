@@ -1,8 +1,8 @@
 ---
 name: course-manifest-keys-reach-the-device-cache-path-with-no-name-check
-description: Phase 6 Task 30 added the manifest key check, and only the picture read path still skips a name check
+description: "Resolved in two phases, one name check now covers account and sample manifests and the picture read path."
 metadata:
-  promoted: dev/2026-11-30-learning-mastery@phase-5
+  promoted: dev/2026-11-30-learning-mastery@phase-6
   type: project
   keywords: [CourseManifest.fromJson, manifest key, path traversal, DirectoryCourseCache, course_cache_io, jp_course manifest, #297, key name check, course_source.dart, cache index, defense in depth]
   provenance: code-verified
@@ -15,6 +15,13 @@ metadata:
 **Superseded in Phase 6 (same tier, code-verified).** Task 30 landed the key check this lesson said was missing. At the landed tip, `CourseManifest.fromJson` in `lib/quiet_room/course_source.dart` keeps a `files` key only when it is `kCourseLessonsFile` or `kCourseGrammarFile`. It keeps a picture key only when `CourseManifest.isPlainPictureName` accepts it (ends in `.webp`, no `/`, no `\`, no `..`). `test/course_cache_hardening_test.dart` covers it. Read the Phase 5 text below as history.
 
 One residual remains, rated Nit by the security seat and left as a note. `AccountCourseSource.pictureBytes` still builds `img/$file` with no name check. Its only caller passes the last path segment of a catalog name, so no `/` survives. The catalog comes from the owner's own course file. Add `isPlainPictureName` there only if a second caller appears. Verify still present before acting: Grep `isPlainPictureName` in `lib/quiet_room/course_source.dart`.
+
+Resolved in onboarding phase 3, Task 20 (#418, code-verified at the landed content). A sample course manifest also carries picture names that become `img/<name>` cache paths, and the Task 7 audit rated that a Nit (only the admin SDK writes `samples/jp/`). The operator ruled one name check for sample and account manifests, routed to Task 20.
+- `isCourseFileName` in `lib/quiet_room/course_source.dart` is the one check. `CourseManifest.fromJson` uses it for both the account manifest and the sample `manifest.json` (`_hashes` reports and skips a refused key).
+- The picture read path now uses it too: a refused name is reported and throws. The residual above is closed.
+- `_loadMaterials` skips a refused sample picture key with the same check. `test/course_file_name_test.dart` covers it.
+- New residual, Nit, left as a note: each `fromJson` parse calls `_reportRefusedName` once per refused key, with no cap. The account manifest watch parses on every snapshot, so a manifest with many bad keys sends many non-fatal crash reports. Only the account owner or the sample publisher writes it.
+- When a task reads a new manifest into the device cache, reuse `isCourseFileName` and `CourseManifest.isPlainPictureName`. Do not add a second copy of the check.
 
 Lesson for rulings: the Phase 5 ruling listed this item, no task owned it, and it shipped one phase later only because the plan gave it its own task (Task 30). An absorb list item needs a named owner task.
 

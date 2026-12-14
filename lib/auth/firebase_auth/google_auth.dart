@@ -18,14 +18,24 @@ Future<UserCredential?> googleSignInFunc({
     return firebaseAuth.signInWithPopup(GoogleAuthProvider());
   }
 
+  final credential = await googleAuthCredential();
+  if (credential == null) {
+    return null;
+  }
+  return firebaseAuth.signInWithCredential(credential);
+}
+
+/// Opens the Google account picker on a phone and returns the picked
+/// account's Firebase credential, or null when the picker closes. Sign-in and
+/// the Delete Account re-authentication both use it.
+Future<AuthCredential?> googleAuthCredential() async {
   await signOutWithGoogle().catchError((_) => null);
   final googleAuth = await (await _googleSignIn.signIn())?.authentication;
   if (googleAuth == null) {
     return null;
   }
-  final credential = GoogleAuthProvider.credential(
+  return GoogleAuthProvider.credential(
       idToken: googleAuth.idToken, accessToken: googleAuth.accessToken);
-  return firebaseAuth.signInWithCredential(credential);
 }
 
 Future signOutWithGoogle() => _googleSignIn.signOut();

@@ -3,8 +3,8 @@ then an upload to the learner's account.
 Run after s01..s05 and refresh_fixtures.py: python publish.py --upload <uid>
 
 The course folder is COURSE_DIR (common.py, JP_COURSE_DIR), outside the repo: the app
-loads the course from the signed-in account, and course material never enters the repo
-(plan 2026-11-30-learning-mastery-build, Task 19, D4). With --upload, course_upload.py
+loads an account's own course from the signed-in account, and course material never
+enters the repo (plan 2026-11-30-learning-mastery-build, Task 19, D4). With --upload, course_upload.py
 sends the folder to Storage under users/<uid>/course/ and writes the manifest last
 (docs/runbooks/course-material-upload.md). Without it, the folder is only rewritten.
 

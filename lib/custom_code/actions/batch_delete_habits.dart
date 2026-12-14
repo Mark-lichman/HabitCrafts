@@ -17,9 +17,9 @@ import '/quiet_room/report_caught.dart';
 
 /// Deletes every listed habit document in one batch.
 ///
-/// A failed commit is reported through [reportCaught] and then rethrown, so the
-/// Delete Account button stops before it deletes the user (S4). [db] defaults to
-/// [FirebaseFirestore.instance], and a test passes an in-memory one.
+/// A failed commit is reported through [reportCaught] and then rethrown, so a
+/// caller such as `deleteAccountData` stops before its next step (S4). [db]
+/// defaults to [FirebaseFirestore.instance], and a test passes an in-memory one.
 Future batchDeleteHabits(List<DocumentReference> docsToDelete,
     {FirebaseFirestore? db}) async {
   try {

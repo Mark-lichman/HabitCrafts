@@ -591,7 +591,8 @@ void main() {
         (tester) async {
       await pumpSession(tester, catalog.byId(kClassPointId)!);
       final prompts = [
-        for (final p in classPoint['practice'] as List) p['prompt'] as String
+        for (final p in classPoint['practice'] as List)
+          keepBlankWhole(p['prompt'] as String)
       ];
       expect(
           prompts.where((p) => find.text(p).evaluate().isNotEmpty), isNotEmpty,

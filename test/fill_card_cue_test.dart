@@ -146,7 +146,8 @@ void main() {
       // Under "Fill in the missing part", above the sentence.
       final label = tester.getTopLeft(find.text('Fill in the missing part')).dy;
       final at = tester.getTopLeft(find.byKey(kFillCueKey)).dy;
-      final sentence = tester.getTopLeft(find.text(probe.text)).dy;
+      final sentence =
+          tester.getTopLeft(find.text(keepBlankWhole(probe.text))).dy;
       expect(label < at && at < sentence, isTrue, reason: why);
     }
   });

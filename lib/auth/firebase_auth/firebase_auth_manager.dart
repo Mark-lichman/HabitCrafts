@@ -10,6 +10,7 @@ import '../../flutter_flow/flutter_flow_util.dart';
 import '/backend/backend.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:stream_transform/stream_transform.dart';
+import '/quiet_room/delete_account.dart';
 import 'anonymous_auth.dart';
 import 'apple_auth.dart';
 import 'firebase_user_provider.dart';
@@ -52,7 +53,8 @@ class FirebaseAuthManager extends AuthManager
         GithubSignInManager,
         PhoneSignInManager {
   /// Every argument is a test seam. The defaults are the live Firebase
-  /// instance, the `users/{uid}` profile create, analytics and the platform.
+  /// instance, the `users/{uid}` profile create, analytics, the platform, the
+  /// clock and the phone's Google account picker.
   FirebaseAuthManager({
     FirebaseAuth Function()? auth,
     Future Function(User user) createUser = maybeCreateUser,
@@ -60,11 +62,15 @@ class FirebaseAuthManager extends AuthManager
         logFirebaseAuthEvent,
     void Function(String name) logEvent = logFirebaseEvent,
     bool isWeb = kIsWeb,
+    DateTime Function() now = DateTime.now,
+    Future<AuthCredential?> Function() googleCredential = googleAuthCredential,
   })  : _authOf = auth ?? _liveAuth,
         _createUser = createUser,
         _logAuthEvent = logAuthEvent,
         _logEvent = logEvent,
-        _isWeb = isWeb;
+        _isWeb = isWeb,
+        _now = now,
+        _googleCredential = googleCredential;
 
   static FirebaseAuth _liveAuth() => FirebaseAuth.instance;
 
@@ -73,6 +79,12 @@ class FirebaseAuthManager extends AuthManager
   final void Function(User? user, String method) _logAuthEvent;
   final void Function(String name) _logEvent;
   final bool _isWeb;
+  final DateTime Function() _now;
+  final Future<AuthCredential?> Function() _googleCredential;
+
+  /// An Auth delete needs a sign-in younger than this, so an older one
+  /// re-authenticates first.
+  static const Duration recentSignIn = Duration(minutes: 5);
 
   FirebaseAuth get _auth => _authOf();
 
@@ -88,25 +100,106 @@ class FirebaseAuthManager extends AuthManager
     return _auth.signOut();
   }
 
+  /// Deletes the signed-in Auth user, and returns how the attempt ended.
+  ///
+  /// A sign-in older than [recentSignIn] re-authenticates first: the password
+  /// through [askPassword], or the same Google or Apple provider. The server
+  /// trigger `deleteAllUserData` then deletes the account's data. Any result
+  /// other than [DeleteUserResult.deleted] means nothing was deleted and the
+  /// learner is still signed in. The method shows nothing itself, because the
+  /// page checks the result. An error that is not a `FirebaseAuthException`
+  /// reaches the caller. [context] is unused and kept for [AuthManager].
   @override
-  Future deleteUser(BuildContext context) async {
+  Future<DeleteUserResult> deleteUser(
+    BuildContext context, {
+    Future<String?> Function()? askPassword,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      return const DeleteUserResult.failed(kDeleteNotSignedIn);
+    }
     try {
-      if (!loggedIn) {
-        print('Error: delete user attempted with no logged in user!');
-        return;
+      final recent =
+          _isWeb ? _signedInRecentlyWeb(user) : await _signedInRecently(user);
+      if (!recent) {
+        final reauthenticated = await _reauthenticate(user, askPassword);
+        if (reauthenticated == null) {
+          return const DeleteUserResult.failed(kDeleteSignInAgain);
+        }
+        if (!reauthenticated) return DeleteUserResult.cancelledResult;
       }
-      logFirebaseEvent("DELETE_USER");
-      await currentUser?.delete();
+      _logEvent('DELETE_USER');
+      await user.delete();
+      return DeleteUserResult.deletedResult;
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'requires-recent-login') {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(
-                  'Too long since most recent sign in. Sign in again before deleting your account.')),
-        );
+      final message = deleteFailureMessage(e.code, e.message);
+      return message == null
+          ? DeleteUserResult.cancelledResult
+          : DeleteUserResult.failed(message);
+    }
+  }
+
+  bool _isRecent(DateTime? signIn) =>
+      signIn != null && _now().difference(signIn) < recentSignIn;
+
+  /// On the phone the check reads this device's ID token `authTime`. The
+  /// account-wide `metadata.lastSignInTime` also moves when another device
+  /// signs in, and then `user.delete` throws `requires-recent-login`. A token
+  /// read that throws counts as not recent, so the learner re-authenticates.
+  Future<bool> _signedInRecently(User user) async {
+    try {
+      return _isRecent((await user.getIdTokenResult()).authTime);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// On the web the check reads `metadata.lastSignInTime` with no `await`, so
+  /// the re-auth popup still opens inside the learner's tap. A recent sign-in
+  /// on another device can skip re-auth here, and the delete then fails safe
+  /// with [kDeleteSignInAgain].
+  bool _signedInRecentlyWeb(User user) =>
+      _isRecent(user.metadata.lastSignInTime);
+
+  /// Re-authenticates [user] with the first provider it signed in with that
+  /// the app supports. Returns true when it did, false when the learner
+  /// cancelled, and null when no supported provider is linked. On the web the
+  /// popup opens with no `await` ahead of it, so it stays inside the tap.
+  Future<bool?> _reauthenticate(
+    User user,
+    Future<String?> Function()? askPassword,
+  ) async {
+    for (final info in user.providerData) {
+      switch (info.providerId) {
+        case 'password':
+          final email = user.email;
+          if (email == null || askPassword == null) continue;
+          final password = await askPassword();
+          if (password == null || password.isEmpty) return false;
+          await user.reauthenticateWithCredential(
+              EmailAuthProvider.credential(email: email, password: password));
+          return true;
+        case 'google.com':
+          if (_isWeb) {
+            await user.reauthenticateWithPopup(GoogleAuthProvider());
+            return true;
+          }
+          final credential = await _googleCredential();
+          if (credential == null) return false;
+          await user.reauthenticateWithCredential(credential);
+          return true;
+        case 'apple.com':
+          if (_isWeb) {
+            await user.reauthenticateWithPopup(OAuthProvider('apple.com')
+              ..addScope('email')
+              ..addScope('name'));
+          } else {
+            await user.reauthenticateWithProvider(AppleAuthProvider());
+          }
+          return true;
       }
     }
+    return null;
   }
 
   @override

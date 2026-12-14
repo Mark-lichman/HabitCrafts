@@ -45,9 +45,19 @@ import '/quiet_room/goals/all_goals_widget.dart';
 import '/quiet_room/goals/big_goal_widget.dart';
 import '/quiet_room/goals/goal_setup_widget.dart';
 import '/quiet_room/goals/goal_tree_widget.dart';
+import '/quiet_room/goals/north_star_tree_widget.dart';
 import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
 import '/quiet_room/goals/starter_tree_widget.dart';
+import '/quiet_room/onboarding/first_day_step.dart'
+    show onboardingFirstDaySteps;
+import '/quiet_room/onboarding/goal_steps.dart'
+    show firebaseOnboardingGoalSteps;
+import '/quiet_room/onboarding/onboarding_gate.dart';
+import '/quiet_room/onboarding/onboarding_state.dart'
+    show firebaseOnboardingCheck;
+import '/quiet_room/onboarding/onboarding_widget.dart'
+    show FirebaseOnboardingWidget, OnboardingWidget;
 import '/quiet_room/you_widget.dart' show YouWidget;
 
 export 'package:go_router/go_router.dart';
@@ -118,9 +128,10 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       // Signed out, the app opens on the login screen (plan 2026-11-30, Task 29, #306). The
       // course loads from the signed-in account, so a signed-out Japanese home had nothing to
       // show but a course error. `/`, `/homePage` and the error route all open the login, on
-      // the phone and the web. Signed in, they open Today. A sign-in at `/` re-runs the
+      // the phone and the web. Signed in, they open Today, or `/onboarding` until the
+      // account is onboarded (onboarding plan Task 9). A sign-in at `/` re-runs the
       // builder through `refreshListenable`, and the login's own `goNamed` goes to
-      // `homePage`, so either way the learner lands on Today.
+      // `homePage`, so either way the learner reaches the start gate.
       errorBuilder: (context, state) => _startScreen(appStateNotifier),
       routes: [
         FFRoute(
@@ -153,9 +164,18 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => ForgotPasswordWidget(),
         ),
         FFRoute(
+          // Onboarding (onboarding plan Task 9). The start gate sends an account here until
+          // its onboarding is done. It keeps the generated page's name and path, and the
+          // generated OnboardingWidget is deleted. The Quiet Room onboarding steps fill it
+          // (onboarding plan Task 14, onboarding_widget.dart), with the north star, goal,
+          // habit and tree steps after the level (Task 15, goal_steps.dart), and the first
+          // lesson step last (Task 16, first_day_step.dart).
           name: OnboardingWidget.routeName,
           path: OnboardingWidget.routePath,
-          builder: (context, params) => OnboardingWidget(),
+          builder: (context, params) => FirebaseOnboardingWidget(laterSteps: {
+            ...firebaseOnboardingGoalSteps(),
+            ...onboardingFirstDaySteps(),
+          }),
         ),
         FFRoute(
           name: HomePageWidget.routeName,
@@ -170,9 +190,11 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => LoginPageWidget(),
         ),
         FFRoute(
-          name: SignupPageWidget.routeName,
-          path: SignupPageWidget.routePath,
-          builder: (context, params) => SignupPageWidget(),
+          // The Quiet Room sign-up (onboarding plan Task 1, #387). It keeps the generated
+          // page's name and path, so the generated SignupPageWidget stays in the tree unused.
+          name: QuietRoomSignupWidget.routeName,
+          path: QuietRoomSignupWidget.routePath,
+          builder: (context, params) => const QuietRoomSignupWidget(),
         ),
         FFRoute(
           name: GroupsPageWidget.routeName,
@@ -327,7 +349,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         ),
         // All goals, the goal tree and the skill detail (plan 2026-11-30, Task 15). Each reads
         // the account's goals itself, so a deep link or a refresh lands on the same goal or
-        // skill. The tree with no goal shows the main goal.
+        // skill. The tree with no goal is the Goals tab: the north star tree when any goal
+        // supports another, else the main goal's tree (plan 2026-12-11 onboarding, Task 10).
         FFRoute(
           name: AllGoalsWidget.routeName,
           path: AllGoalsWidget.routePath,
@@ -336,9 +359,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: GoalTreeWidget.routeName,
           path: GoalTreeWidget.routePath,
-          builder: (context, params) => GoalTreeWidget(
-            goalId: params.getParam('goal', ParamType.String),
-          ),
+          builder: (context, params) {
+            final goal = params.getParam<String>('goal', ParamType.String);
+            return goal == null || goal.isEmpty
+                ? const NorthStarTreeWidget()
+                : GoalTreeWidget(goalId: goal);
+          },
         ),
         FFRoute(
           name: SkillDetailWidget.routeName,
@@ -867,9 +893,17 @@ extension GoRouterLocationExtension on GoRouter {
 bool _fromCard(FFParameters params) =>
     params.getParam('from', ParamType.String) == kFromCard;
 
-/// The screen `/`, `/homePage` and the error route open (Task 29): Today when signed in,
-/// else the login. With no `next`, a sign-in from it goes to `homePage`, which is Today.
-Widget _startScreen(AppStateNotifier appStateNotifier) =>
-    appStateNotifier.loggedIn
-        ? const QuietRoomTodayWidget()
-        : const QuietRoomLoginWidget();
+/// The screen `/`, `/homePage` and the error route open (Task 29): signed out, the login.
+/// With no `next`, a sign-in from it goes to `homePage`. Signed in, the onboarding gate
+/// (onboarding plan Task 9): Today once the account is onboarded, else `/onboarding`.
+Widget _startScreen(AppStateNotifier appStateNotifier) {
+  if (!appStateNotifier.loggedIn) return const QuietRoomLoginWidget();
+  final uid = appStateNotifier.user?.uid ?? '';
+  if (uid.isEmpty) return const QuietRoomTodayWidget();
+  return OnboardingGate(
+    key: ValueKey('onboarding-gate-$uid'),
+    uid: uid,
+    check: firebaseOnboardingCheck,
+    child: const QuietRoomTodayWidget(),
+  );
+}

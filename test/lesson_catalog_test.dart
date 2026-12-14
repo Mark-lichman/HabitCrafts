@@ -1,7 +1,8 @@
 // Tests for the lesson catalog (plan 2026-11-28-habitcrafts-standards-hardening, Task 2) and
 // its course source (plan 2026-11-30-learning-mastery-build, Task 19, End state 12).
 //
-// The course lives under the signed-in account, never in the repo (D4). Every case here
+// An account's own course lives under that account, never in the repo (D4). The starter
+// course in the app bundle is the other source (materials_test.dart). Every case here
 // loads the small made-up course in test/fixtures/course/ through [AccountCourseSource],
 // with a fake account (manifest plus files) and an in-memory device cache. The field groups
 // pin what today's parsers read: the lesson, library, practice and item catalog code for

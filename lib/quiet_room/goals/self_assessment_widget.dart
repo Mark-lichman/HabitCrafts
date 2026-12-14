@@ -23,12 +23,13 @@
 //     ([celebrationLines]);
 //   * the +1 lines, each with its skill colour dot ([plusOneLines]), as the FFAssess board lists
 //     them (design update plan Task 12, Phase 2 ruling, 2026-12-09): a Words and a Grammar line
-//     counted from the skill's items and their Mastered state, with "The rest count the day each
-//     is Mastered" ([kRestCountLine]) under a line with items still to come, then 1 Conversation
-//     point ([kConversationPointLine]) with its "you said" tag ([kYouSaidTag]). An item counts on
-//     the day it reaches Mastered and the can-do on the learner's word, as `pointsForGoal`
-//     (goal_model.dart) scores them. The item kinds come from the catalog: with none known, only
-//     the Conversation line shows;
+//     counted from the skill's items and their Mastered state, and in a listening skill a
+//     Listening line as well, as the tree's `addsOf` counts them (onboarding plan Task 24,
+//     ruling 6A), with "The rest count the day each is Mastered" ([kRestCountLine]) under a line
+//     with items still to come, then 1 Conversation point ([kConversationPointLine]) with its "you
+//     said" tag ([kYouSaidTag]). An item counts on the day it reaches Mastered and the can-do on
+//     the learner's word, as `pointsForGoal` (goal_model.dart) scores them. The item kinds come
+//     from the catalog: with none known, only the Conversation line shows;
 //   * what the skill unlocks, the skills that open next ([unlocksOf]), with a "See the branch"
 //     link ([kSeeTheBranch]) to the tree. Nothing to unlock shows neither;
 //   * the units of the big goal so far and still waiting ([unitsOf]);
@@ -60,6 +61,8 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/progress_marks.dart' show SkillDot;
+import '/quiet_room/quiet_room_controls.dart'
+    show QrPrimaryButton, QrQuietLink, QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart' show GoalSetupWidget, dayLabel;
@@ -71,6 +74,7 @@ import 'goal_tree_widget.dart'
         SkillBranch,
         coreSkillName,
         gateLine,
+        itemCoresOf,
         kGoalMissingLine,
         leftLearning;
 import 'skill_detail_widget.dart' show kNoSkillLine;
@@ -118,7 +122,8 @@ const String kConversationPointLine = '+1 Conversation';
 /// The tag on a self-reported point.
 const String kYouSaidTag = 'you said';
 
-/// Under a Words or Grammar line with items not Mastered yet, in the FFAssess board's words.
+/// Under a Words, Grammar or Listening line with items not Mastered yet, in the FFAssess
+/// board's words.
 const String kRestCountLine = 'The rest count the day each is Mastered.';
 
 /// The link from what a done skill unlocks to the tree.
@@ -256,13 +261,15 @@ typedef PlusOneLine = ({
 /// "2 to go. The rest count the day each is Mastered."
 String restLine(int toGo) => '$toGo to go. $kRestCountLine';
 
-/// The +1 lines the done [skill] adds, from the points rules (`pointsForGoal`, goal_model.dart),
-/// in board order:
-///   * Words, then Grammar, when [kindOf] names an item of that kind: Words for a word and
-///     Grammar for any other kind, as the tree's `addsOf` splits them. "+N" counts the items
-///     Mastered (in [mastery]) on or after [since], the big goal's start day. An item Mastered
-///     before [since] was already the learner's and counts for neither. An item not Mastered
-///     yet adds the [restLine] note. An item with no known kind adds nothing;
+/// The +1 lines the done [skill] adds, from the points rules (`pointsForGoal`, goal_model.dart).
+/// They follow the tree's `addsOf` exactly (operator ruling 6A, 2026-12-13, Task 24), in
+/// [CoreSkill] order:
+///   * a Words, a Grammar and a Listening line, each when an item counts toward it
+///     (`itemCoresOf`): Words for a word, Grammar for any other kind ([kindOf]), and in a
+///     listening skill Listening as well for every item. "+N" counts the items Mastered (in
+///     [mastery]) on or after [since], the big goal's start day. An item Mastered before
+///     [since] was already the learner's and counts for none. An item not Mastered yet adds the
+///     [restLine] note. An item with no known kind adds nothing;
 ///   * 1 Conversation point for the can-do, on the learner's word.
 /// Pure.
 List<PlusOneLine> plusOneLines(SmallGoal skill,
@@ -276,19 +283,20 @@ List<PlusOneLine> plusOneLines(SmallGoal skill,
     for (final id in skill.itemIds.toSet()) {
       final kind = kindOf(id);
       if (kind == null) continue;
-      final core = kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar;
-      kinds.add(core);
       final day = mastery[id]?.masteredOn;
-      if (day == null) {
-        toGo[core] = (toGo[core] ?? 0) + 1;
-      } else if (since == null || day >= since) {
-        counted[core] = (counted[core] ?? 0) + 1;
+      for (final core in itemCoresOf(skill, kind)) {
+        kinds.add(core);
+        if (day == null) {
+          toGo[core] = (toGo[core] ?? 0) + 1;
+        } else if (since == null || day >= since) {
+          counted[core] = (counted[core] ?? 0) + 1;
+        }
       }
     }
   }
   return [
-    for (final core in const [CoreSkill.words, CoreSkill.grammar])
-      if (kinds.contains(core))
+    for (final core in CoreSkill.values)
+      if (core != CoreSkill.conversation && kinds.contains(core))
         (
           skill: core,
           label: '+${counted[core] ?? 0} ${coreSkillName(core)}',
@@ -428,8 +436,8 @@ class SelfAssessmentWidget extends StatefulWidget {
   final JpStore? store;
 
   /// Handed to the small goal setup that "Do it again" and "Level up" open. It also names the
-  /// item kinds for the celebration's Words and Grammar lines. Null loads the shipped catalog
-  /// in the setup, and here after the save.
+  /// item kinds for the celebration's Words, Grammar and Listening lines. Null loads the shipped
+  /// catalog in the setup, and here after the save.
   final ItemCatalog? catalog;
   final Clock clock;
 
@@ -466,8 +474,8 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
   SelfAssessment? _done;
   ({int soFar, int waiting})? _units;
 
-  /// The item kinds for the Words and Grammar lines: [SelfAssessmentWidget.catalog], else the
-  /// shipped catalog, loaded once the celebration shows. Null until then, or if it fails.
+  /// The item kinds for the Words, Grammar and Listening lines: [SelfAssessmentWidget.catalog],
+  /// else the shipped catalog, loaded once the celebration shows. Null until then, or if it fails.
   ItemCatalog? _catalog;
 
   int _loads = 0;
@@ -626,8 +634,8 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
     }
   }
 
-  /// Loads the shipped catalog for the Words and Grammar lines, after the celebration shows.
-  /// Until it loads, or if it fails, only the Conversation line shows.
+  /// Loads the shipped catalog for the Words, Grammar and Listening lines, after the celebration
+  /// shows. Until it loads, or if it fails, only the Conversation line shows.
   Future<void> _loadCatalog(int load) async {
     try {
       final catalog = await ItemCatalog.load();
@@ -733,20 +741,20 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
         padding: const EdgeInsets.only(top: 24),
         child: Row(children: [
           if (back)
-            TextButton(
+            QrSecondaryButton(
               key: const ValueKey('ia-back'),
               onPressed: () => setState(() => _page--),
-              child: const Text('Back'),
+              label: 'Back',
             ),
           const Spacer(),
           forward,
         ]),
       );
 
-  Widget _next(bool ready) => FilledButton(
+  Widget _next(bool ready) => QrPrimaryButton(
         key: const ValueKey('ia-next'),
         onPressed: ready ? () => setState(() => _page++) : null,
-        child: const Text('Next'),
+        label: 'Next',
       );
 
   /// The question page on show: [_page] 0, 1 or 2.
@@ -835,18 +843,18 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
               ),
             ),
             const SizedBox(width: 8),
-            TextButton(
+            QrSecondaryButton(
               key: const ValueKey('ia-feeling-add'),
               onPressed: _own.text.trim().isEmpty ? null : _addOwn,
-              child: const Text('Add'),
+              label: 'Add',
             ),
           ]),
         ],
         _pageButtons(t,
-            forward: FilledButton(
+            forward: QrPrimaryButton(
               key: const ValueKey('ia-submit'),
               onPressed: _complete && !_saving ? _submit : null,
-              child: Text(_saving ? 'Saving…' : 'Finish'),
+              label: _saving ? 'Saving…' : 'Finish',
             )),
         if (_saveError != null)
           Padding(
@@ -912,10 +920,10 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
           style: qrText(t, size: 15, weight: FontWeight.w600, color: t.ink)),
       Align(
         alignment: Alignment.centerLeft,
-        child: TextButton(
+        child: QrQuietLink(
           key: const ValueKey('ia-see-branch'),
           onPressed: () => _backToQuest(skill),
-          child: const Text(kSeeTheBranch),
+          label: kSeeTheBranch,
         ),
       ),
     ];
@@ -964,24 +972,24 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
         ),
       Wrap(spacing: 10, runSpacing: 10, children: [
         if (retry)
-          OutlinedButton(
+          QrSecondaryButton(
             key: const ValueKey('ia-again'),
             onPressed: () => _openSetup(again: true),
-            child: const Text(kDoItAgain),
+            label: kDoItAgain,
           ),
-        OutlinedButton(
+        QrSecondaryButton(
           key: const ValueKey('ia-level-up'),
           onPressed: () => _openSetup(again: false),
-          child: const Text(kLevelUp),
+          label: kLevelUp,
         ),
       ]),
       const SizedBox(height: 24),
       SizedBox(
         width: double.infinity,
-        child: FilledButton(
+        child: QrPrimaryButton(
           key: const ValueKey('ia-back-to-quest'),
           onPressed: () => _backToQuest(skill),
-          child: const Text(kBackToTheQuest),
+          label: kBackToTheQuest,
         ),
       ),
     ];

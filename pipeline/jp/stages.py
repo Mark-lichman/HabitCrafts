@@ -61,4 +61,6 @@ HELPERS: dict[str, str] = {
                       "word-list extractor is not part of this pipeline, so that pass runs no "
                       "stage. It also holds add_class_words, which publish.py calls on every "
                       "publish.",
+    "starter_kana.py": "writes the built-in starter course asset from a fixed chart; it reads "
+                       "no source, so it runs no stage",
 }

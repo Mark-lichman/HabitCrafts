@@ -15,6 +15,7 @@
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
@@ -272,7 +273,7 @@ class _DiscussListWidgetState extends State<DiscussListWidget> {
                   style: qrText(t,
                       size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
               if (item?.lesson != null)
-                Text('第${item!.lesson}課',
+                Text(lessonLabel(item!.lesson!),
                     style: qrText(t, size: 12.5, color: t.inkMuted)),
               if (m.note != null) ...[
                 const SizedBox(height: 4),

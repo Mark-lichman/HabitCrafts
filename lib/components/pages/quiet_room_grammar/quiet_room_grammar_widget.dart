@@ -64,6 +64,7 @@ import '/components/pages/quiet_room_mastery/studied_toggle.dart'
     show StudiedLessonToggle;
 import '/components/pages/quiet_room_practice/speech_service.dart';
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 import 'quiet_room_speak_widget.dart';
@@ -517,7 +518,7 @@ class _QuietRoomGrammarWidgetState extends State<QuietRoomGrammarWidget> {
                   '${points.map((p) => p['lesson']).toSet().join(', ')}';
         } else {
           points = (lesson['points'] as List).cast<Map<String, dynamic>>();
-          heading = '第${lesson['lesson']}課';
+          heading = lessonLabel(lesson['lesson'] as int);
           sub = [if (title.isNotEmpty) title, '${points.length} points']
               .join(' · ');
         }
@@ -755,7 +756,7 @@ class _PointCardState extends State<_PointCard>
           const SizedBox(height: 4),
           Text(
             [
-              if (widget.lesson != null) '第${widget.lesson}課',
+              if (widget.lesson != null) lessonLabel(widget.lesson!),
               for (final u in (p['uses'] as List? ?? const []).cast<String>())
                 widget.useNames[u] ?? u,
             ].join(' · '),

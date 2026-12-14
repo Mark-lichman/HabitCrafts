@@ -34,9 +34,11 @@ fails if this doc restates one.
 pipeline's inputs sit in the course input folder that `JP_COURSE_INPUT_DIR` names: `bundles/`,
 `drafts/`, `review/`, `corrections.json`, `particle_clozes.json`, `particle_english.json`,
 `particle_sentences.json`, `uses.json` and, when there are class notes, `class_notes.json`.
-The course the app loads sits in the course folder
+An account's own course, the one the app loads for it, sits in the course folder
 that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json` and `img/`. Only
-`kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo. A
+`kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo.
+A new account with no course loads the starter course, which `pipeline/jp/starter_kana.py`
+writes to `assets/jsons/starter_course/jp_lessons.json` in the repo. A
 catalog entry names a file by the variable of its folder, for example
 `JP_COURSE_INPUT_DIR/uses.json`. CI tests the pipeline on a made-up set under
 `pipeline/jp/tests/fixtures/`. The checks of this course, its counts included, run only when
@@ -103,7 +105,9 @@ signed-in Today screen's daily lesson card is the Japanese home's Tonight card (
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
 session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
 practice card. `test/quiet_room_today_tonight_test.dart` holds that. The Library's Japanese
-vocabulary card opens the Review session. The signed-in Today screen carries the same quiet
+vocabulary card opens the Review session. The Library's Lessons tab links to the lesson path
+and lists the course's lessons, and a row there or on its Sheets tab opens that lesson's page
+(`test/library_lessons_open_test.dart`). The signed-in Today screen carries the same quiet
 links as the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
 `nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
 `test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
@@ -115,7 +119,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | Screen | File | What it does |
 | --- | --- | --- |
 | Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the lesson card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the lesson moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
-| Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path: one row per grammar lesson with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before the first grammar lesson: a lesson with a word sheet shows its words and counts, and one without says it has no word sheet. A row opens the lesson page |
+| Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path over the lessons the course really has (`courseLessonNumbers`, no fixed range): one row per grammar lesson (第26課 and up) with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before 第26課, starter lessons under their starter label: a lesson with a word sheet shows its words and counts, and one the course names without a sheet says it has no word sheet. A row opens the lesson page |
 | Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and no date (only an item not yet queued says so), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
 | Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
 | Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
@@ -193,8 +197,23 @@ example that joins forms with ／ becomes one sentence per form.
   function's secret, never in the app.
 - **Stops listening by itself.** The live level animation follows the microphone, and the listen
   ends after a silence that follows speech, or at a cap. The timings are
-  `PronunciationService.silenceAfterSpeech` and `PronunciationService.listenCap`. Stop stays as a
-  way out of a false start, and its attempt is dropped instead of shown.
+  `PronunciationService.silenceAfterSpeech` and `PronunciationService.listenCap`. Speech and
+  silence are judged against the room (#423): each listen measures the room level from its first
+  `PronunciationService.roomWindow` on, and its first chunk that carries a signal never sets
+  the room (#433). Steady background noise at or above `PronunciationService.speechCeilingDbfs`
+  counts as speech. Steady noise from `PronunciationService.speechLevelFor(room)` minus
+  `PronunciationService.speechSilenceGapDb` up to the speech level is neither speech nor
+  silence, so a listen that heard speech runs to `PronunciationService.listenCap` there, and
+  Stop ends it. Quieter steady noise is silence after speech. The room level is a low level of
+  the listen so far (`PronunciationService.roomPercentile`) and only falls, so a learner who
+  speaks at once is heard after their first quiet stretch. A steady stretch at the room level
+  that lasts `PronunciationService.roomWindow` confirms the room, so a later fall (a suppressor
+  that fades the noise) never turns the earlier noise into speech. The recorder also turns on
+  the platform's noise suppression and echo cancellation, and Android records from its
+  voice-recognition source.
+- **Stop scores, Cancel drops.** Stop beside the listening bars ends the listen at once and
+  scores what was heard, on the speak drill and on a session's say cards (#423). Cancel on the
+  speak drill throws a false start away, and its attempt is dropped instead of shown.
 - **One check at a time.** Speak and Next wait until a check returns, so two checks never share
   the microphone.
 
@@ -289,6 +308,10 @@ A **spoken close** is hinted and earns no credit (PIN-10, plan 2026-11-06, ASK-2
 
 A conjugation, a verb pair, a table cell and a word card have no machine check. The learner
 thinks of the answer, reveals it and grades it: Got it is clear and Missed it is wrong.
+Before the reveal the word card also offers Skip, which is unscored, so the session says "Not
+counted" and asks the card again later in the part (#388). If the last hint step shows the answer,
+the card counts as revealed: it shows no Show me and no Knew it, only Not yet, which logs the answer
+as shown (#389). A word with no hint steps has no such step, so its Knew it stays clear.
 
 **Early practice** is an answer on an item that is not due, from any screen that asks an item
 outside the day's session (a word card, a drill, the grammar screen, the vocabulary speaking
@@ -474,7 +497,9 @@ The **Review session** (`session_widget.dart`) walks the lesson one item per scr
 such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
 with a hint and no credit, or Mastered. Clear shows no review date (#324).
 A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
-One more try." A right second try earns nothing. After the second try, or when the answer was
+One more try." On a choice card the second try marks the first wrong pick and disables it (#391).
+The pick lives in memory only, so a second try reopened after a relaunch rules nothing out.
+A right second try earns nothing. After the second try, or when the answer was
 already on screen (Not yet, Missed it), the item returns at the end of its part, at most
 `kMaxReturns` times a session. At the target the **soft stop** offers Stop and Keep going. The
 session never runs past the ceiling, `kCeilingSeconds`: what is left stays due and the next

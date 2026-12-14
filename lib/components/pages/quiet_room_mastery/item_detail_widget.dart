@@ -2,16 +2,22 @@
 //
 // The item page (plan 2026-11-02, Task 24, End state 9). One mastery item, read from its own
 // attempts only (PIN-1):
+//   * under a word's kana, its kanji form when it has one and its English, read from the
+//     word's JpWord by item id (item_label.dart; onboarding plan 2026-12-11, Task 5, #396), so
+//     two words with one kana read apart. A words file that fails to load leaves out the kanji
+//     and takes the English from the word's own card;
 //   * the state word, Mastered, waiting for a surprise check, Learning or New
 //     (probe_widgets.dart `itemStateLabel`, plan 2026-11-30, Task 10), and the state chip
 //     (progress_marks.dart): Learning, the checks while it waits, or Mastered;
 //   * the path, from the FFItemPath board (design update plan 2026-12-06, Task 5): in Learning
 //     (and New) the tick dots per format and the tick rule with the ticks to go
-//     ([tickRuleLine]); while the item waits for a surprise check
-//     (`MasteryState.waitsForCheck`) the check circles and [kNextCheckLine]; once Mastered
-//     with all its checks, "You know <word> for good." The page shows no date and no
-//     countdown: no next review day, no check day. An item with no schedule and no seed says
-//     it is not in the daily lesson yet ([kNotQueuedLine]);
+//     ([tickRuleLine]), with an "i" beside the dots that opens what they mean
+//     (progress_dots_info.dart; onboarding plan 2026-12-11, Task 16, #321);
+//     while the item waits for a surprise check (`MasteryState.waitsForCheck`) the check
+//     circles and [kNextCheckLine]; once Mastered with all its checks, "You know <word> for
+//     good." The page shows no date and no countdown: no next review day, no check day. An
+//     item with no schedule and no seed says it is not in the daily lesson yet
+//     ([kNotQueuedLine]);
 //   * "Part of: <skill>" for each open skill the item is a tool of ([openSkillsOf]), read from
 //     the loaded goals, each a link to that skill's detail. A goal load that fails is reported
 //     and shows no such line;
@@ -37,15 +43,17 @@
 // an item whose due day has arrived is answered as a `review`; any other item, a New one
 // included, as `early`, where a clear, a hinted or a self answer changes nothing and a wrong
 // counts (due tomorrow, the count reset). It never writes the day's `DayRecord`, so practice
-// never moves today's session. It follows the session's wrong-answer rule (operator ruling
-// 2026-11-05, ASK-9): a wrong shows no result card. When the answer was already on screen
-// (`DrillAnswer.answerShown`), practice moves straight on; else the probe stays, showing the
-// answer, under one Next. The topic page (Task 23) runs it over a topic's items. Every
-// unanswered card carries "Look at the sheet" under the session's rule (plan 2026-11-06,
-// Task 2; plan 2026-11-30, Task 8): an answer after a look is written `lookedAtLesson`, help
-// that earns nothing and is never a miss, and a clear after it is written hinted. Practice
-// asks each item once, so it gives no second try and no return. Every card also carries the
-// Discuss toggle, as the Review session's cards do; a mark leaves the grade as it was (PIN-6).
+// never moves today's session. Practice keeps the ASK-9 no-card rule (operator ruling
+// 2026-11-05): a wrong shows no result card. It does not take the session's Not quite card
+// (#390), because practice asks each item once and nothing comes back to announce. When the
+// answer was already on screen (`DrillAnswer.answerShown`), practice moves straight on; else
+// the probe stays, showing the answer, under one Next. The topic page (Task 23) runs it over a
+// topic's items. Every unanswered card carries "Look at the sheet" under the session's rule
+// (plan 2026-11-06, Task 2; plan 2026-11-30, Task 8): an answer after a look is written
+// `lookedAtLesson`, help that earns nothing and is never a miss, and a clear after it is
+// written hinted. Practice asks each item once, so it gives no second try and no return. Every
+// card also carries the Discuss toggle, as the Review session's cards do; a mark leaves the
+// grade as it was (PIN-6).
 // A spoken answer scores through Azure as in the Review session (plan 2026-11-06, Task 5,
 // PIN-2): practice hands one [PronunciationService] to the probe builder, built with
 // `PronunciationService.counting()` and disposed with it when none is injected.
@@ -71,7 +79,10 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart' show SmallGoal;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/skill_detail_widget.dart' show SkillDetailWidget;
-import '/quiet_room/lesson_catalog.dart' show LessonCatalog;
+import '/quiet_room/item_label.dart';
+import '/quiet_room/lesson_catalog.dart' show JpWord, LessonCatalog;
+import '/quiet_room/lesson_label.dart';
+import '/quiet_room/progress_dots_info.dart' show ProgressDotsInfoButton;
 import '/quiet_room/progress_marks.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -376,6 +387,10 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   ItemDetail? _detail;
   Object? _error;
 
+  /// The course word of a word item, for its kanji form and its English; null for any other
+  /// item, or when the words file did not load.
+  JpWord? _word;
+
   /// The goal source the open skills were read from, handed on to a skill's detail.
   GoalSource? _source;
 
@@ -420,6 +435,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       _store = null;
       _catalog = null;
       _detail = null;
+      _word = null;
       _error = null;
       _skills = const [];
       _load();
@@ -431,6 +447,8 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     // Best effort: the goals only add the "Part of" lines, so their load never holds or
     // fails the page.
     unawaited(_loadSkills(load));
+    // Best effort too: the word only adds its kanji form, so its load never holds the page.
+    unawaited(_loadWord(load));
     // The catalog has no such item: a shown old copy of it must go.
     var missing = false;
     try {
@@ -456,6 +474,20 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           if (missing) _detail = null;
         });
       }
+    }
+  }
+
+  /// Reads the course word whose item id is the page's, for its kanji form and its English.
+  /// Best effort: a words file that fails to load is reported and leaves no kanji line, and
+  /// the English comes from the word's own card.
+  Future<void> _loadWord(int load) async {
+    final itemId = widget.itemId;
+    try {
+      final word = (await ItemWords.load()).byItemId(itemId);
+      if (mounted && load == _loads) setState(() => _word = word);
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the word of the item $itemId');
+      if (mounted && load == _loads) setState(() => _word = null);
     }
   }
 
@@ -518,14 +550,31 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     final t = QuietRoomTokens.of(context);
     final item = d.item;
     final hasSayIt = item.probes.any((p) => p.template == kSayItTemplate);
+    // A word read from another course than the catalog's is no match for this item.
+    final word =
+        item.kind == ItemKind.word && _word?.kana == item.title ? _word : null;
+    final kanji = itemKanji(word);
+    final meaning = itemMeaning(item, word: word);
     return QrStudyScaffold(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
           Text(itemHeading(item), style: qrTitle(t, size: 28)),
+          if (kanji != null) ...[
+            const SizedBox(height: 2),
+            Text(kanji,
+                key: const ValueKey('item-kanji'),
+                style: qrText(t, size: 18, color: t.inkStrong)),
+          ],
+          if (meaning != null) ...[
+            const SizedBox(height: 2),
+            Text(meaning,
+                key: const ValueKey('item-meaning'),
+                style: qrText(t, size: 15, color: t.ink)),
+          ],
           if (item.lesson != null) ...[
             const SizedBox(height: 4),
-            Text('第${item.lesson}課',
+            Text(lessonLabel(item.lesson!),
                 style: qrText(t, size: 13, color: t.inkMuted)),
           ],
           const SizedBox(height: 12),
@@ -587,7 +636,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   List<Widget> _path(QuietRoomTokens t, ItemDetail d) {
     final s = d.state;
     final item = d.item;
-    final Widget marks;
+    Widget marks;
     final String line;
     if (s.waitsForCheck) {
       marks = CheckCircles(checks: s.checks);
@@ -601,6 +650,15 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           ticks: {for (final f in AttemptFormat.values) f: s.ticks(f)},
           formats: item.formats);
       line = tickRuleLine(ticksToGo(item, s));
+      // The "i" beside the dots says what they mean (onboarding plan Task 16, #321).
+      marks = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: marks),
+          const SizedBox(width: 4),
+          const ProgressDotsInfoButton(),
+        ],
+      );
     }
     return [
       Align(alignment: Alignment.centerLeft, child: marks),

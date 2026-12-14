@@ -2,6 +2,7 @@
 name: a-claimed-comment-width-limit-needs-a-grep-because-dart-format-leaves-comments-alone
 description: A commit that claims no comment line passes 100 columns can be wrong because dart format never reflows comments
 metadata:
+  promoted: dev/2026-11-30-learning-mastery@phase-1
   type: project
   keywords: [comment width, 100 columns, dart format, rewrap, long comment line, commit message claim, worker report, cosmetic nit, seed_confirm_widget.dart]
   provenance: agent-unverified
@@ -22,4 +23,8 @@ The pinned blob outranks the worker report.
 
 Audit finding resolved or not landed: task seed-13 held on a rebase conflict and did not land. At the phase-1 integration tip the file has no line past 100 columns, so this is recorded as a pattern, not a live instance.
 Grounding: Grep on a `_refinery` worktree whose HEAD equals `e3ebc76`, the tip named in the gate-audit `auditSha` entry. The landed-tip anchor itself was unrecorded.
-Related: [[ci-runs-dart-format-check-that-no-worker-gate-runs]].
+Phase 5 recurrence (onboarding plan): the p5-polish task wrapped three over-width comment lines in `pronunciation_service.dart` and grepped only that file. The audit seats then found the same defect in four sibling files from the same phase: a test comment, a doc line on `kRestCountLine`, an `item_detail_widget.dart` header line, and a test title string.
+Each came from a ruling cite or a task cite pushed into an existing comment. A second polish pass wrapped them, and the terminal audit approved with no findings.
+At the phase 5 tip a Grep of `^.{101,}$` finds no hit in those four files plus `pronunciation_service.dart`.
+Rule: sweep the width grep over every file the phase touched (`git diff --name-only` against the phase base), not only the file the finding named. A sibling grep that stops at one file hides the class.
+Related: [[ci-runs-dart-format-check-that-no-worker-gate-runs]], [[a-sweep-that-qualifies-a-claim-by-grepping-fixed-phrases-misses-spelling-twins-and-a-false-exclusion-reason]].

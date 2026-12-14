@@ -26,8 +26,9 @@
 // (`TopicIndex.load` plus the attempt log) and reads it again when the learner comes back from
 // the review, an item page or the grammar screen.
 //
-// [openLessonPage] opens the page as a plain route. The lesson path (Task 26) reaches it by
-// its route name under the app's router (`nav.dart`), else through [openLessonPage].
+// [openLessonPage] opens the page as a plain route. The lesson path (Task 26), the Library's
+// Lessons tab and the Sheets list reach it through [openLessonPageRoute]: by its route name
+// under the app's router (`nav.dart`), else through [openLessonPage].
 //
 // A practice card's "Review the lesson" on a particle that a Mari lesson teaches opens this
 // page at the particle (plan 2026-11-06, Task 1, PIN-5): [LessonPageWidget.particleId] puts a
@@ -40,6 +41,7 @@ import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_drills_widget.dart';
@@ -219,7 +221,7 @@ LessonPage lessonPageOf(int lesson, TopicIndex index,
       if (i.kind == ItemKind.word && i.lesson == lesson) i.id
   ];
   final all = [...grammarIds, ...wordIds];
-  final counts = index.topic('lesson.$lesson', '第$lesson課', all).counts;
+  final counts = index.topic('lesson.$lesson', lessonLabel(lesson), all).counts;
 
   final due = <(String, int, int)>[];
   for (var i = 0; i < all.length; i++) {
@@ -257,6 +259,29 @@ LessonPage lessonPageOf(int lesson, TopicIndex index,
     sayItTries: tries,
     sayItClear: clear,
   );
+}
+
+/// Opens the page of [lesson] and completes when it closes: by route name under the app's
+/// router when no [store] was injected, else as a plain page ([openLessonPage]) over the same
+/// store. The lesson path, the Library's Lessons tab and the Sheets list open a lesson this way
+/// (onboarding plan 2026-12-11, Task 22).
+Future<void> openLessonPageRoute(BuildContext context, int lesson,
+    {JpStore? store,
+    ItemCatalog? catalog,
+    Map<String, dynamic>? grammar,
+    Clock clock = const SystemClock(),
+    SessionProbeBuilder? probeBuilder}) async {
+  if (store == null && GoRouter.maybeOf(context) != null) {
+    await context.pushNamed(LessonPageWidget.routeName,
+        queryParameters: {'lesson': '$lesson'});
+    return;
+  }
+  await openLessonPage(context, lesson,
+      store: store,
+      catalog: catalog,
+      grammar: grammar,
+      clock: clock,
+      probeBuilder: probeBuilder);
 }
 
 /// Opens the page of 第[lesson]課, and completes when it closes.
@@ -520,7 +545,7 @@ class _LessonPageWidgetState extends State<LessonPageWidget> {
         );
     final rows = <Widget Function()>[
       if (particle != null) () => ParticleBlock(particle: particle),
-      () => Text('第${page.lesson}課', style: qrTitle(t, size: 28)),
+      () => Text(lessonLabel(page.lesson), style: qrTitle(t, size: 28)),
       if (page.title != null)
         () => Padding(
               padding: const EdgeInsets.only(top: 4),

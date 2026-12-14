@@ -101,8 +101,10 @@ When something misbehaves, look in `custom_code/` first.
 ## State management
 
 A single `FFAppState` singleton behind `ChangeNotifierProvider`, hydrated from shared preferences
-at startup before `runApp`. It holds onboarding flags, EULA acceptance, the check-in slider value,
-temporary document references used to pass data between screens, and cached contact lookups.
+at startup before `runApp`. It holds the first-run tooltip flags, EULA acceptance, the
+check-in slider value, temporary document references used to pass data between screens, and cached contact lookups. The
+onboarding step lives on the account in `users/{uid}/jp_profile/onboarding` (onboarding plan
+Task 9), not in `FFAppState`.
 
 Two observations. Temporary refs (`_tempHabitRef`, `_tempReminderRef`, `_tempActivityRef`) are
 global mutable state used as an inter-screen argument channel — workable, but it means screen

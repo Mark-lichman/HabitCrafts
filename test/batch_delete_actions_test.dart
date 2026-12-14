@@ -1,7 +1,7 @@
-// The two seam batch deletes that the Delete Account button awaits (Task 11, S4, PIN-8).
+// The two seam batch deletes that deleteAccountData awaits (Task 11, S4, PIN-8).
 // Each action runs against an in-memory Firestore. The suite checks that the listed documents
 // are gone once the future completes, and that a failing commit is reported through
-// reportCaught and then reaches the caller, so the account delete stops. The failure is
+// reportCaught and then reaches the caller, so deleteAccountData stops. The failure is
 // planted with mock_exceptions on one document's `delete`, which the batch commit calls.
 
 import 'package:cloud_firestore/cloud_firestore.dart';

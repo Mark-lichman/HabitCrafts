@@ -64,6 +64,7 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/components/pages/quiet_room_mastery/studied.dart';
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lesson_label.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
 import 'big_goal_widget.dart';
@@ -182,12 +183,20 @@ class SheetTools {
   /// A stable key: "words-3".
   String get key => '${kind.name}-$lesson';
 
+  /// "Lesson 3 words" for a course lesson, "Starter lesson 1 words" for starter lesson -19
+  /// (#417).
   String get label => kind == SheetKind.words
-      ? 'Lesson $lesson words'
-      : 'Lesson $lesson grammar';
+      ? '${goalLessonName(lesson, capital: true)} words'
+      : '${goalLessonName(lesson, capital: true)} grammar';
 
   List<String> get itemIds => [for (final i in items) i.id];
 }
+
+/// How a goal line names [lesson]: "lesson 3" ("Lesson 3" with [capital]) for a course lesson,
+/// the starter label from [lessonLabel] below 1, so lesson -19 reads "Starter lesson 1" (#417).
+String goalLessonName(int lesson, {bool capital = false}) => lesson >= 1
+    ? '${capital ? 'Lesson' : 'lesson'} $lesson'
+    : lessonLabel(lesson);
 
 /// Every word sheet, then every grammar sheet, each by lesson number. Pure.
 List<SheetTools> sheetsOf(ItemCatalog catalog) {
@@ -240,7 +249,7 @@ class SmallGoalDraft {
     final end = today + kSmallGoalMinDays;
     final titles = [for (final i in sheet.items) i.title];
     final canDo = sheet.kind == SheetKind.words
-        ? 'I can use the words of lesson ${sheet.lesson} in a short talk.'
+        ? 'I can use the words of ${goalLessonName(sheet.lesson)} in a short talk.'
         : 'I can use ${titles.take(2).join(' and ')} in a short talk.';
     return SmallGoalDraft(
       canDo: canDo,
@@ -761,7 +770,11 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         _saving = false;
         _saved = true;
       });
-      popOrGo(context, GoalTreeWidget.routePath);
+      // With no screen below, return to the tree of the goal the small goal joined (Task 23).
+      popOrGo(
+          context,
+          Uri(path: GoalTreeWidget.routePath, queryParameters: {'goal': big.id})
+              .toString());
     } catch (e, s) {
       reportCaught(e, s, reason: 'while saving a small goal');
       if (mounted) {
