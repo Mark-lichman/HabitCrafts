@@ -9,7 +9,7 @@
 // MTQuestTree): each node says what it adds, a done node shows its day, the feeling picked in
 // "I did it" and a "you said" tag, a ready skill has a gold outline and an inline "I did it",
 // "+ New small goal" sits at the bottom, and on a tree for a goal that is not the main goal
-// the Goals tab opens the main goal's tree.
+// the Goals tab opens the Goals tab page, the main goal's tree when no goal supports another.
 //
 // Board 22 (plan 2026-12-11 onboarding, Task 11, End states 4 and 6): the skills are paired
 // pills in gate order, a locked skill has its gate caption under its pill, the milestone node
@@ -675,7 +675,8 @@ void main() {
   });
 
   // Phase 1 ruling (End state 1): on a tree for a goal that is not the main goal, the Goals tab
-  // is not the current tab, and a tap on it opens the main goal's tree.
+  // is not the current tab, and a tap on it opens the Goals tab page. No goal in these fixtures
+  // supports another, so that page is the main goal's tree (onboarding plan Task 10).
   group('the Goals tab', () {
     testWidgets('marks the main goal\'s tree current, and no other tree',
         (tester) async {

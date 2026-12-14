@@ -1207,7 +1207,8 @@ void main() {
       expect(
           rig.clock.now().difference(started), PronunciationService.listenCap);
       expect(rig.events, ['signIn', 'score'],
-          reason: 'noise alone below the ceiling is never sent for scoring');
+          reason:
+              'noise at or above the ceiling counts as speech, so it is sent for scoring');
     });
 
     test('the device-run lesson names each level with its constant', () {

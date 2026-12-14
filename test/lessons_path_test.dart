@@ -38,6 +38,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_wid
     show kLastGrammarLessonKey;
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lesson_label.dart';
 
 import 'jp_screen_harness.dart'
@@ -580,6 +581,38 @@ void main() {
       await settle(tester);
       expect(find.text('the lesson page'), findsOneWidget);
       expect(pushed, '41');
+    });
+
+    testWidgets(
+        'with no catalog injected the path reads the no-sheet lessons from '
+        'the course', (tester) async {
+      // LessonCatalog caches each read. A read first made inside a test's fake async zone
+      // never completes in the next test, so read the course outside it first.
+      await tester.runAsync(() async {
+        await LessonCatalog.lessons();
+        await LessonCatalog.grammar();
+        await ItemCatalog.load();
+      });
+      expect((await tester.runAsync(LessonCatalog.lessons))!.missingLessons,
+          contains(1));
+      expect(
+          (lessonsDoc['lessons'] as List).cast<Map<String, dynamic>>().where(
+              (l) => l['lesson'] == 1 && (l['items'] as List).isNotEmpty),
+          isEmpty,
+          reason:
+              '第1課 has no sheet, so only missingLessons puts it on the path');
+      SharedPreferences.setMockInitialValues({});
+      bigView(tester);
+      await tester.pumpWidget(MaterialApp(
+          home: LessonsPathWidget(
+              store: JpStoreMemory(), clock: FixedClock(at(today)))));
+      await settle(tester);
+
+      final f = find.byKey(const ValueKey('path-1'));
+      await tester.ensureVisible(f);
+      expect(f, findsOneWidget);
+      expect(find.descendant(of: f, matching: find.text('No word sheet')),
+          findsOneWidget);
     });
   });
 

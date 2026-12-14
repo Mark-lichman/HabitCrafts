@@ -57,8 +57,9 @@
 //
 // Only the main goal's tree is the Goals tab: no goal named, or the main goal named. A tree for
 // any other goal (a paused goal, a second goal, a goal not on the account) marks no tab
-// current, so its Goals tab takes a tap and opens the main goal's tree (Phase 1 ruling, End
-// state 1).
+// current, so its Goals tab takes a tap and opens the Goals tab page: the north star tree when
+// any goal supports another, else the main goal's tree (Phase 1 ruling, End state 1; onboarding
+// plan Task 10).
 //
 // The tree wears the shared Quiet Room controls (quiet_room_controls.dart, plan 2026-12-09, Task
 // 5): the goal's end state is a Quiet Room heading, "Pause or drop" is a quiet link, "I did it"
@@ -443,7 +444,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   /// Whether the account holds any big goal, active or not.
   bool _anyGoal = false;
 
-  /// Whether this screen is the Goals tab: no goal named, or the main goal named.
+  /// Whether this tree marks the Goals tab current: no goal named, or the main goal named.
   bool _isMain = false;
 
   /// Whether the goal shown supports another goal on the account, so its tree links up to the
