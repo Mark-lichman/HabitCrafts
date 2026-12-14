@@ -23,6 +23,8 @@ import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/quiet_room_controls.dart'
+    show QrPrimaryButton, QrSecondaryButton;
 import 'goal_model.dart';
 import 'goal_source.dart';
 import 'self_assessment_widget.dart';
@@ -161,15 +163,15 @@ class _MilestoneReminderCardState extends State<MilestoneReminderCard> {
                 if (r.kind == ReminderKind.onTheDay) ...[
                   const SizedBox(height: 10),
                   Wrap(spacing: 10, children: [
-                    FilledButton(
+                    QrPrimaryButton(
                       key: ValueKey('reminder-yes-${r.skill.id}'),
                       onPressed: () => _yes(r.skill),
-                      child: const Text('Yes'),
+                      label: 'Yes',
                     ),
-                    OutlinedButton(
+                    QrSecondaryButton(
                       key: ValueKey('reminder-not-yet-${r.skill.id}'),
                       onPressed: () => setState(() => _putAway.add(r.skill.id)),
-                      child: const Text('Not yet'),
+                      label: 'Not yet',
                     ),
                   ]),
                 ],
