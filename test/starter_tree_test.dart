@@ -3,9 +3,13 @@
 // A made-up course and the four goals of D6: coffee with a friend (Talk with a person), the
 // Little Prince (Read a book), JLPT N4 (Pass an exam) and Speak like a 5-year-old (Everyday
 // talk). Each tree has no gate cycle, gates only on earlier skills, takes every tool from the
-// course, ends every skill on or before the due day, and carries a key phrase in kana.
+// course, ends every skill on or before the due day, and carries a key phrase that is a short
+// sentence or a pattern as written, never a word (onboarding plan 2026-12-11, Task 12, #395).
+// A near due day counts the skills it left out and offers the due day that keeps them (#397).
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
+    show ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart'
     show kNewPerDay, kTeachPerDay;
@@ -32,27 +36,57 @@ List<Map<String, dynamic>> wordsFor(int lesson) {
   ];
 }
 
+/// The example of lesson 26 too long to be a key phrase (#395).
+const String longExample = 'すみませんが、この びじゅつかんの なかでは しゃしんを とらないで ください。';
+
+/// The short example of lesson 26: it uses the word かな of word lesson 26 (#395).
+const String shortExample = 'かなを よみたいです。';
+
+/// The one practice item of lesson 27, whose say card says the whole sentence (#395).
+const String practicePrompt = 'いっしょに ＿＿ましょう。';
+const String practiceAnswer = 'たべ';
+
 /// A made-up course: word lessons 1 to 5 (lesson 2 holds a repair word), word lessons 26 to
-/// 28, and grammar lessons 26 to 29 (lesson 29 has a kanji pattern).
+/// 28, and grammar lessons 26 to 29. Lesson 26 has a long and a short example, lesson 27 a
+/// practice sentence, lesson 28 the split pattern しか〜ません with no sentence, and lesson 29
+/// a kanji pattern.
 final catalog = ItemCatalog.fromDocs({
   'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
   'grammar': [
     {
       'lesson': 26,
       'points': [
-        {'id': 'g.tai', 'pattern': '〜たいです'},
+        {
+          'id': 'g.tai',
+          'pattern': '〜たいです',
+          'examples': [
+            {'jp': longExample},
+            {'jp': shortExample},
+          ],
+        },
         {'id': 'g.suki', 'pattern': '〜がすきです'},
       ],
     },
     {
       'lesson': 27,
       'points': [
-        {'id': 'g.mashou', 'pattern': '～ましょう'},
+        {
+          'id': 'g.mashou',
+          'pattern': '～ましょう',
+          'practice': [
+            {
+              'kind': 'fill',
+              'prompt': practicePrompt,
+              'answer': practiceAnswer
+            },
+          ],
+        },
       ],
     },
     {
       'lesson': 28,
       'points': [
+        {'id': 'g.shika', 'pattern': 'しか〜ません'},
         {'id': 'g.nagara', 'pattern': '〜ながら'},
       ],
     },
@@ -263,10 +297,26 @@ void main() {
         }
       });
 
-      test('carries a key phrase in kana and a can-do to gain', () {
+      test(
+          'carries a key phrase, a sentence or a pattern as written, never a '
+          'word and never a pattern with its 〜 cut (#395), and a can-do to gain',
+          () {
+        final words = {
+          for (final i in catalog.items)
+            if (i.kind == ItemKind.word) i.title
+        };
         for (final s in tree) {
-          expect(isKana(s.draft.keyPhrase), isTrue,
-              reason: '${s.key}: ${s.draft.keyPhrase}');
+          final phrase = s.draft.keyPhrase;
+          final titles = [
+            for (final id in s.draft.toolIds) catalog.byId(id)!.title
+          ];
+          expect(isKeyPhraseSentence(phrase) || titles.contains(phrase), isTrue,
+              reason: '${s.key}: $phrase');
+          expect(words, isNot(contains(phrase)), reason: '${s.key}: $phrase');
+          for (final t in titles.where((t) => RegExp('[〜～]').hasMatch(t))) {
+            expect(phrase, isNot(t.replaceAll(RegExp('[〜～]'), '').trim()),
+                reason: '${s.key}: $phrase');
+          }
           expect(checkApproach(s.draft.canDo).outcome, CheckOutcome.pass,
               reason: s.draft.canDo);
           expect(s.draft.successQuestions, hasLength(kSuccessQuestionCount));
@@ -422,18 +472,50 @@ void main() {
       }
     });
 
-    test('a grammar pattern with kanji falls back to a kana key phrase', () {
-      final g29 = tree.firstWhere((s) => s.key == 'grammar-29');
-      expect(g29.draft.keyPhrase, isNot(contains('下')));
-      expect(isKana(g29.draft.keyPhrase), isTrue);
-    });
-
-    test('a grammar key phrase drops the wave dash and the full-width tilde',
+    test('a grammar skill takes the first short example of its sheet (#395)',
         () {
       final byKey = {for (final s in tree) s.key: s.draft.keyPhrase};
-      expect(byKey['grammar-26'], 'たいです');
-      expect(byKey['grammar-27'], 'ましょう');
+      expect(byKey['grammar-26'], shortExample);
+      expect(byKey['grammar-26'], isNot(longExample));
     });
+
+    test('a grammar skill with no example takes a say card sentence (#395)',
+        () {
+      final byKey = {for (final s in tree) s.key: s.draft.keyPhrase};
+      expect(
+          byKey['grammar-27'], wholeSentence(practicePrompt, practiceAnswer));
+      expect(isKeyPhraseSentence(byKey['grammar-27']!), isTrue);
+    });
+
+    test(
+        'a grammar skill with no sentence takes its pattern as written, never '
+        'with its 〜 cut (#395)', () {
+      final byKey = {for (final s in tree) s.key: s.draft.keyPhrase};
+      expect(byKey['grammar-28'], 'しか〜ません');
+      expect(byKey['grammar-28'], isNot('しかません'));
+      expect(byKey['grammar-29'], '〜て下さい');
+    });
+
+    test(
+        "a word skill takes a sentence of its lesson's grammar that uses its "
+        'words, else the stock phrase, never a word (#395)', () {
+      final byKey = {for (final s in tree) s.key: s.draft.keyPhrase};
+      expect(byKey['words-26'], shortExample);
+      expect(byKey['words-27'], kWordsKeyPhrase);
+      // Lesson 1 has no grammar, so kana reading keeps its own phrase.
+      expect(byKey['kana'], kKanaKeyPhrase);
+    });
+  });
+
+  test('isKeyPhraseSentence takes short kana sentences only (#395)', () {
+    expect(isKeyPhraseSentence('かなを よみたいです。'), isTrue);
+    expect(isKeyPhraseSentence(' もう いちど '), isTrue);
+    expect(isKeyPhraseSentence('みます'), isFalse, reason: 'a single word');
+    expect(isKeyPhraseSentence('しかません'), isFalse);
+    expect(isKeyPhraseSentence('しか〜 ません'), isFalse, reason: 'a 〜 mark');
+    expect(isKeyPhraseSentence('ここで ＿＿ ください。'), isFalse, reason: 'a blank');
+    expect(isKeyPhraseSentence('ほんを 読みます'), isFalse, reason: 'kanji');
+    expect(isKeyPhraseSentence(longExample), isFalse, reason: 'too long');
   });
 
   group('Pass an exam: the JLPT N4 tree', () {
@@ -470,6 +552,75 @@ void main() {
       final byKey = {for (final s in tree) s.key: s};
       expect(byKey['grammar-26']!.gate, ['words-26']);
       expect(byKey['grammar-29']!.gate, ['grammar-28']);
+    });
+
+    test('each grammar skill has a key phrase of its own grammar (#395)', () {
+      final phrases = [
+        for (final s in tree)
+          if (s.key.startsWith('grammar-')) s.draft.keyPhrase
+      ];
+      expect(phrases, hasLength(4));
+      expect(phrases.toSet(), hasLength(4));
+      expect(phrases, isNot(contains(kGrammarKeyPhrase)));
+    });
+  });
+
+  group('what the due day leaves out (#397)', () {
+    final (_, template) = d6[3];
+    final full = treeOf(goal('five', 'Speak like a 5-year-old.', today + 400),
+        StarterTemplate.everydayTalk);
+
+    StarterProposal proposal(int dueDay) => proposeStarterTree(
+          big: goal('five', 'Speak like a 5-year-old.', dueDay),
+          template: template,
+          catalog: catalog,
+          today: today,
+          lessonsPerWeek: 5,
+          leftLearning: nothingLeft,
+        );
+
+    test('a near due day counts the skills it left out, gated ones too', () {
+      final near = proposal(today + 40);
+      expect(near.skills.map((s) => s.key), ['words-1', 'words-2']);
+      // words-3 ends past the due day with under 2 weeks left; words-4 and words-5 wait on it.
+      expect(near.leftOut, 3);
+      expect(near.leftOut, full.length - near.skills.length);
+    });
+
+    test('it offers the due day that keeps every skill', () {
+      final near = proposal(today + 40);
+      expect(near.dueDayForAll, full.last.draft.endDay);
+      final later = proposal(near.dueDayForAll!);
+      expect(later.skills.map((s) => s.key), full.map((s) => s.key));
+      expect(later.skills.map((s) => s.draft.endDay),
+          full.map((s) => s.draft.endDay));
+      expect(later.leftOut, 0);
+      expect(later.dueDayForAll, isNull);
+    });
+
+    // The Dart VM keeps 64-bit shifts, so only this range check can see a sentinel that the web
+    // build turns into 0 (a shift past 31 bits).
+    test('the no-due-day sentinel is the same number on the web and the phone',
+        () {
+      expect(kNoDueDay, lessThanOrEqualTo(0x7fffffff));
+      expect(kNoDueDay, greaterThan(full.last.draft.endDay));
+      // 100 years past today, in days: no tree of the course ends later.
+      expect(kNoDueDay, greaterThan(today + 36525));
+    });
+
+    test('a due day under 2 weeks after the last start leaves one skill out',
+        () {
+      final tight = proposal(full.last.startDay + kSmallGoalMinDays - 1);
+      expect(tight.skills, hasLength(full.length - 1));
+      expect(tight.leftOut, 1);
+      expect(tight.dueDayForAll, full.last.draft.endDay);
+    });
+
+    test('starterTree gives the proposal\'s skills', () {
+      final near = proposal(today + 40);
+      final tree = treeOf(
+          goal('five', 'Speak like a 5-year-old.', today + 40), template);
+      expect(tree.map((s) => s.key), near.skills.map((s) => s.key));
     });
   });
 

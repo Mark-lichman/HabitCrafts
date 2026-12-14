@@ -9,8 +9,12 @@
 //     control. A tool word whose kana another tool of the tree shares shows its English beside
 //     it (item_label.dart; onboarding plan 2026-12-11, Task 5, #396). A gated skill is dashed,
 //     as a locked skill is on the quest tree. Edit changes the can-do and the key phrase, and
-//     the success questions are drafted again from the new can-do. Remove drops the skill and
-//     drops it from the gates of later skills ([removeStarterSkill]).
+//     the success questions are drafted again from the new can-do. Remove drops the skill,
+//     drops it from the gates of later skills, and moves the later skills up to close the gap
+//     ([removeStarterSkill], onboarding plan 2026-12-11, Task 12, #397).
+//   * When the big goal's due day left skills out, step 2 says how many ([starterLeftOutLine])
+//     and offers the due day that keeps them all ([proposeStarterTree]). Taking it proposes the
+//     tree again by that day, and Save then saves the big goal with it first (#397).
 // Nothing saves until the learner taps Save. Save writes every kept skill, with its gate, in one
 // batch ([GoalStore.saveSmallGoals]). Each skill becomes a small goal through the small goal
 // setup's own builder ([buildSmallGoal], goal_setup_widget.dart), with its start day, its roots
@@ -89,26 +93,73 @@ String starterTemplateLine(StarterTemplate t) => switch (t) {
             'each said out loud.',
     };
 
-/// [skills] without the skill [key], and without [key] in any gate. Pure.
-List<StarterSkill> removeStarterSkill(List<StarterSkill> skills, String key) =>
-    [
-      for (final s in skills)
-        if (s.key != key)
-          s.gate.contains(key)
-              ? _with(s, gate: [
-                  for (final g in s.gate)
-                    if (g != key) g
-                ])
-              : s,
-    ];
+/// Step 2's line when [big]'s due day left [n] skills out (#397).
+String starterLeftOutLine(int n, int dueDay) =>
+    'The due day, ${dayLabel(dueDay)}, leaves out ${n == 1 ? '1 skill' : '$n skills'}.';
 
-/// [s] with a new [gate] or [draft].
+/// The offer of the due day that keeps every skill (#397).
+String starterLaterDueLine(int dueDay) =>
+    'Move the due day to ${dayLabel(dueDay)}';
+
+/// Step 2's line once the learner took the later due day: Save saves it to the big goal.
+String starterMovedDueLine(int dueDay) =>
+    'Save moves the due day to ${dayLabel(dueDay)}.';
+
+/// [skills] without the skill [key], and without [key] in any gate. The later skills move up
+/// to close the gap (#397): from [today], in tree order, each starts when the one before it
+/// ends and its gates end, as [starterTree] laid them out, and keeps its span. A gate on an
+/// open skill ([openEnds], id to end day) holds it to the day after that skill ends. A gate
+/// neither names holds it to its own start day. No skill moves later. Pure.
+List<StarterSkill> removeStarterSkill(
+  List<StarterSkill> skills,
+  String key, {
+  required int today,
+  Map<String, int> openEnds = const {},
+}) {
+  final out = <StarterSkill>[];
+  final endOf = <String, int>{};
+  var cursor = today;
+  for (final s in skills) {
+    if (s.key == key) continue;
+    final gate = [
+      for (final g in s.gate)
+        if (g != key) g
+    ];
+    final beside = s.waitsFor != null;
+    var start = beside ? today : cursor;
+    for (final g in gate) {
+      final ready = endOf[g] ??
+          switch (openEnds[g]) { final e? => e + 1, null => s.startDay };
+      if (ready > start) start = ready;
+    }
+    if (start > s.startDay) start = s.startDay;
+    final shift = start - s.startDay;
+    final d = s.draft;
+    final moved = _with(s,
+        gate: gate,
+        startDay: start,
+        draft: shift == 0
+            ? d
+            : d.copyWith(
+                endDay: d.endDay + shift,
+                milestoneDay:
+                    d.milestoneDay == null ? null : d.milestoneDay! + shift,
+                examDay: d.examDay == null ? null : d.examDay! + shift,
+              ));
+    out.add(moved);
+    endOf[s.key] = moved.draft.endDay;
+    if (!beside) cursor = moved.draft.endDay;
+  }
+  return out;
+}
+
+/// [s] with a new [gate], [draft] or [startDay].
 StarterSkill _with(StarterSkill s,
-        {List<String>? gate, SmallGoalDraft? draft}) =>
+        {List<String>? gate, SmallGoalDraft? draft, int? startDay}) =>
     StarterSkill(
       key: s.key,
       draft: draft ?? s.draft,
-      startDay: s.startDay,
+      startDay: startDay ?? s.startDay,
       roots: s.roots,
       gate: gate ?? s.gate,
       waitsFor: s.waitsFor,
@@ -190,6 +241,9 @@ Set<String> coveredToolsOf(BigGoal big, Iterable<SmallGoal> smallGoals) => {
 /// Saves the small goals of a starter tree, all at once.
 typedef SmallGoalsSaver = Future<void> Function(List<SmallGoal> goals);
 
+/// Saves a big goal whose due day the starter tree moved (#397).
+typedef BigGoalSaver = Future<void> Function(BigGoal goal);
+
 /// The starter tree screen.
 class StarterTreeWidget extends StatefulWidget {
   const StarterTreeWidget({
@@ -199,6 +253,7 @@ class StarterTreeWidget extends StatefulWidget {
     this.store,
     this.catalog,
     this.save,
+    this.saveBig,
     this.clock = const SystemClock(),
     this.newId,
   });
@@ -220,6 +275,10 @@ class StarterTreeWidget extends StatefulWidget {
 
   /// Null saves to the account's goal store in one batch.
   final SmallGoalsSaver? save;
+
+  /// Saves the big goal when the learner took a later due day. Null saves to the account's
+  /// goal store.
+  final BigGoalSaver? saveBig;
   final Clock clock;
 
   /// Makes each new small goal's id. Null uses the clock.
@@ -247,6 +306,14 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
   /// The proposed skills the learner keeps, in tree order.
   List<StarterSkill> _skills = const [];
 
+  /// How many skills the due day left out of the proposal, and the due day that keeps them all
+  /// (#397).
+  int _leftOut = 0;
+  int? _dueDayForAll;
+
+  /// The later due day the learner took, or null to keep the big goal's. Save saves it.
+  int? _movedDueDay;
+
   /// The key of the skill being edited, or null.
   String? _editing;
   final _canDo = TextEditingController();
@@ -273,6 +340,9 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
       _error = null;
       _template = null;
       _skills = const [];
+      _leftOut = 0;
+      _dueDayForAll = null;
+      _movedDueDay = null;
       _editing = null;
       _load();
     }
@@ -326,15 +396,22 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
     }
   }
 
-  void _pick(StarterTemplate template) {
+  /// The big goal the tree is proposed for: the goal, with the later due day once taken.
+  BigGoal? get _target {
     final big = _big;
+    final moved = _movedDueDay;
+    return big == null || moved == null ? big : big.copyWith(dueDay: moved);
+  }
+
+  void _pick(StarterTemplate template) {
+    final big = _target;
     final catalog = _catalog;
     if (big == null || catalog == null) return;
     setState(() {
       _template = template;
       _editing = null;
       _saveError = null;
-      _skills = starterTree(
+      final proposal = proposeStarterTree(
         big: big,
         template: template,
         catalog: catalog,
@@ -343,11 +420,25 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
         leftLearning: (id) => leftLearning(_mastery[id]),
         openSkills: _open,
       );
+      _skills = proposal.skills;
+      _leftOut = proposal.leftOut;
+      _dueDayForAll = proposal.dueDayForAll;
     });
   }
 
+  /// Takes the due day that keeps every skill and proposes the tree again by it (#397).
+  void _takeLaterDueDay() {
+    final template = _template;
+    final later = _dueDayForAll;
+    if (template == null || later == null) return;
+    _movedDueDay = later;
+    _pick(template);
+  }
+
   void _remove(String key) => setState(() {
-        _skills = removeStarterSkill(_skills, key);
+        _skills = removeStarterSkill(_skills, key,
+            today: widget.clock.today(),
+            openEnds: {for (final o in _open) o.id: o.endDay});
         if (_editing == key) _editing = null;
       });
 
@@ -381,9 +472,19 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
     await store.saveSmallGoals(goals);
   }
 
+  Future<void> _defaultSaveBig(BigGoal goal) async {
+    final source = _source;
+    final store = source is GoalStore ? source : sharedGoalSource();
+    if (store is! GoalStore) {
+      throw StateError('Sign in to save a goal.');
+    }
+    await store.saveBigGoal(goal);
+  }
+
   Future<void> _save() async {
-    final big = _big;
+    final big = _target;
     if (big == null || _saving || _skills.isEmpty || _editing != null) return;
+    final moved = _movedDueDay != null;
     final stamp = widget.clock.now().microsecondsSinceEpoch;
     var n = 0;
     final goals = starterSmallGoals(
@@ -398,6 +499,8 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
       _saveError = null;
     });
     try {
+      // The later due day lands first, so no saved skill ends past the goal's due day.
+      if (moved) await (widget.saveBig ?? _defaultSaveBig)(big);
       await (widget.save ?? _defaultSave)(goals);
       if (!mounted) return;
       setState(() => _saving = false);
@@ -487,12 +590,38 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
           onPressed: _saving
               ? null
               : () => setState(() {
+                    // A later due day taken for one shape does not carry to the next.
                     _template = null;
                     _editing = null;
+                    _movedDueDay = null;
+                    _leftOut = 0;
+                    _dueDayForAll = null;
                   }),
         ),
       ),
       const SizedBox(height: 8),
+      if (_movedDueDay case final moved?)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(starterMovedDueLine(moved),
+              key: const ValueKey('starter-moved-due'),
+              style: qrText(t, size: 13, color: t.ink)),
+        ),
+      if (_leftOut > 0 && _target != null) ...[
+        Text(starterLeftOutLine(_leftOut, _target!.dueDay),
+            key: const ValueKey('starter-left-out'),
+            style: qrText(t, size: 13, color: t.ink)),
+        if (_dueDayForAll case final later?)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: QrQuietLink(
+              key: const ValueKey('starter-later-due'),
+              label: starterLaterDueLine(later),
+              onPressed: _saving ? null : _takeLaterDueDay,
+            ),
+          ),
+        const SizedBox(height: 8),
+      ],
       if (_skills.isEmpty)
         Text(kStarterEmptyLine, style: qrText(t, size: 15, color: t.inkMuted))
       else
