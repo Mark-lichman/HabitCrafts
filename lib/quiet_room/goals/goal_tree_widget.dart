@@ -2,19 +2,26 @@
 //
 // The goal tree (plan 2026-11-30, Task 15, End state 16; spec
 // docs/learning-and-mastery-pathways.md, "Completion self-assessment" rules and "Good goals"
-// rules). One big goal drawn as a tree:
-//   * the crown: the goal's end state and its skills done, "2 of 7 skills done";
-//   * the trunk: a line from the crown down to the roots;
-//   * a branch per goal skill (small goal): its can-do, one bar of its items past Learning
-//     ("2 of 3 past Learning"), what it adds, and its status. A locked skill is drawn dashed
-//     and names its gate: "Opens after: I can order." A gate id that names no skill stays shut
-//     and shows the id;
-//   * the roots: the core skills the goal's skills build.
+// rules). One big goal drawn as a tree, in the style of board 22 (plan 2026-12-11 onboarding,
+// Task 11, D8):
+//   * the milestone node: the goal's due day ([milestoneLine]) and its crown, its skills done,
+//     "2 of 7 skills done", under the goal's end state;
+//   * the trunk: a line down the middle from the milestone node to the roots row;
+//   * the goal skills (small goals) as pills in gate order ([inGateOrder]), two to a row
+//     ([pairsOf]), one each side of the trunk. Each pill holds its can-do, one bar of its items
+//     past Learning ("2 of 3 past Learning"), what it adds, and its status. A locked skill's pill
+//     is dashed, with its gate caption under it: "Opens after: I can order." A gate id that
+//     names no skill stays shut and shows the id;
+//   * the roots row: the core skills the goal's skills build, each with its colour dot.
+// A goal that supports another ([BigGoal.supportsGoalId]) links up to the north star tree
+// (north_star_tree_widget.dart, Task 10) with "Up to your north star".
 // The quest tree board (MTQuestTree, plan 2026-12-06 design update, Task 6) draws each node:
 //   * what it adds ([addsLine]): "adds 3 Grammar, 1 Conversation", each core skill with its
 //     colour dot ([SkillDot], progress_marks.dart). The points rules (goal_model.dart) count
-//     each item once, Words for a word and Grammar for any other item, as the small goal
-//     setup names the roots (`rootsOf`), and 1 Conversation for the can-do;
+//     each item once and 1 Conversation for the can-do. In a listening skill (Listening in its
+//     roots) each item counts toward Listening (#398). In any other skill a word counts toward
+//     Words and any other item toward Grammar, as the small goal setup names the roots
+//     (`rootsOf`);
 //   * a done node: its day, the feeling picked in its latest "I did it" ([doneLine]), and the
 //     "you said" tag of the self-reported can-do point;
 //   * a ready node: a gold outline and an inline "I did it", which opens the self-assessment
@@ -86,6 +93,7 @@ import 'big_goal_widget.dart';
 import 'goal_model.dart';
 import 'goal_setup_widget.dart';
 import 'goal_source.dart';
+import 'north_star_tree_widget.dart' show NorthStarTreeWidget;
 import 'self_assessment_widget.dart'
     show SelfAssessmentWidget, assessmentsOf, kYouSaidTag;
 import 'skill_detail_widget.dart';
@@ -108,6 +116,9 @@ const String kNewSmallGoalLine = '+ New small goal';
 
 /// The inline button on a ready skill that opens its self-assessment.
 const String kIDidItLine = 'I did it';
+
+/// The link on the tree of a goal that supports another, up to the north star tree.
+const String kUpToNorthStarLine = 'Up to your north star';
 
 /// Whether an item in [state] has left Learning: waiting for a surprise check, or Mastered. A
 /// cached old-rule Shaky item reads as Mastered. No state yet is still Learning.
@@ -153,16 +164,21 @@ class SkillBranch {
   int get total => skill.itemIds.length;
 }
 
-/// The points [skill] adds per core skill, in [CoreSkill] order: one per item, Words for a word
-/// and Grammar for any other kind ([kindOf]), and 1 Conversation for its can-do. An item listed
-/// twice counts once. An item with no known kind adds nothing. Pure.
+/// The points [skill] adds per core skill, in [CoreSkill] order: one per item, and 1
+/// Conversation for its can-do. In a listening skill (one whose roots hold Listening) each item
+/// counts toward Listening (#398). In any other skill a word counts toward Words and any other
+/// kind ([kindOf]) toward Grammar. An item listed twice counts once. An item with no known kind
+/// adds nothing. Pure.
 Map<CoreSkill, int> addsOf(
     SmallGoal skill, ItemKind? Function(String itemId) kindOf) {
+  final listening = skill.roots.contains(CoreSkill.listening);
   final counts = <CoreSkill, int>{};
   for (final id in skill.itemIds.toSet()) {
     final kind = kindOf(id);
     if (kind == null) continue;
-    final core = kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar;
+    final core = listening
+        ? CoreSkill.listening
+        : (kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar);
     counts[core] = (counts[core] ?? 0) + 1;
   }
   counts[CoreSkill.conversation] = (counts[CoreSkill.conversation] ?? 0) + 1;
@@ -179,7 +195,7 @@ class GoalTree {
 
   final BigGoal goal;
 
-  /// The goal's skills, end day first (ties by id).
+  /// The goal's skills in gate order ([inGateOrder]).
   final List<SkillBranch> branches;
 
   /// The core skills the goal's skills build, in [CoreSkill] order.
@@ -204,13 +220,10 @@ GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
     if (seen == null || a.day > seen.day) latest[a.smallGoalId] = a;
   }
   bool left(String id) => leftLearning(mastery[id]);
-  final skills = [
+  final skills = inGateOrder([
     for (final s in all)
       if (s.bigGoalId == goal.id) s
-  ]..sort((a, b) {
-      final byEnd = a.endDay.compareTo(b.endDay);
-      return byEnd != 0 ? byEnd : a.id.compareTo(b.id);
-    });
+  ]);
   final branches = [
     for (final s in skills)
       () {
@@ -238,6 +251,35 @@ GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
   );
 }
 
+/// [skills] in gate order: each skill after the skills its gate names, and otherwise end day
+/// first (ties by id). A gate id that names none of [skills] orders nothing. A gate cycle a
+/// broken save left takes the first remaining skill by end day, so each skill shows once.
+/// Pure.
+List<SmallGoal> inGateOrder(Iterable<SmallGoal> skills) {
+  final left = skills.toList()
+    ..sort((a, b) {
+      final byEnd = a.endDay.compareTo(b.endDay);
+      return byEnd != 0 ? byEnd : a.id.compareTo(b.id);
+    });
+  final ids = {for (final s in left) s.id};
+  final placed = <String>{};
+  final out = <SmallGoal>[];
+  while (left.isNotEmpty) {
+    final free = left.indexWhere(
+        (s) => s.gate.every((g) => !ids.contains(g) || placed.contains(g)));
+    final next = left.removeAt(free < 0 ? 0 : free);
+    placed.add(next.id);
+    out.add(next);
+  }
+  return out;
+}
+
+/// [xs] two to a row, in order. The last row holds one when [xs] is odd. Pure.
+List<List<T>> pairsOf<T>(List<T> xs) => [
+      for (var i = 0; i < xs.length; i += 2)
+        xs.sublist(i, i + 2 > xs.length ? xs.length : i + 2)
+    ];
+
 /// The main goal among [bigGoals]: the active goal due first (ties by id), or null when no
 /// goal is active.
 BigGoal? mainGoalOf(Iterable<BigGoal> bigGoals) {
@@ -254,6 +296,9 @@ BigGoal? mainGoalOf(Iterable<BigGoal> bigGoals) {
 /// The crown: "2 of 7 skills done".
 String crownLine(GoalTree tree) =>
     '${tree.done} of ${tree.branches.length} skills done';
+
+/// The milestone node's day: "Due Fri, Jan 9", the goal's due day.
+String milestoneLine(GoalTree tree) => 'Due ${dayLabel(tree.goal.dueDay)}';
 
 /// The bar's words: "2 of 3 past Learning".
 String pastLine(SkillBranch b) => '${b.past} of ${b.total} past Learning';
@@ -289,10 +334,11 @@ String? doneLine(SkillBranch b) {
       : 'Done ${dayLabel(day)} · felt $feeling';
 }
 
-/// The status words under a branch. A growing skill has none: its bar says it. A done skill
-/// shows [doneLine].
+/// The status words in a skill's pill. A growing skill has none: its bar says it. A locked
+/// skill has none: its gate caption ([gateLine]) sits under the pill. A done skill shows
+/// [doneLine].
 String? statusLine(SkillBranch b) => switch (b.status) {
-      SkillStatus.locked => gateLine(b),
+      SkillStatus.locked => null,
       SkillStatus.growing => null,
       SkillStatus.ready => 'Every item has left Learning',
       SkillStatus.done => doneLine(b),
@@ -399,6 +445,10 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
 
   /// Whether this screen is the Goals tab: no goal named, or the main goal named.
   bool _isMain = false;
+
+  /// Whether the goal shown supports another goal on the account, so its tree links up to the
+  /// north star tree.
+  bool _supportsAnother = false;
   bool _loaded = false;
   Object? _error;
 
@@ -478,6 +528,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           _assessments = assessments;
           _tree = _draw();
           _anyGoal = goals.bigGoals.isNotEmpty;
+          _supportsAnother =
+              goal != null && supportedGoalOf(goal, goals.bigGoals) != null;
           _isMain = _noGoalNamed(id) || (main != null && main.id == id);
           _loaded = true;
         });
@@ -611,6 +663,16 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens the north star tree (north_star_tree_widget.dart, plan 2026-12-11 onboarding, Task
+  /// 10), the level above a goal that supports another.
+  Future<void> _openNorthStar() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => NorthStarTreeWidget(
+          goals: _source, store: _store, catalog: widget.catalog),
+    ));
+    if (mounted) await _load();
+  }
+
   /// Opens the big goal setup for a first goal (big_goal_widget.dart, Task 24).
   Future<void> _setFirstGoal() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -677,6 +739,15 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
           QrHeading(tree.goal.endState, size: 24),
+          if (_supportsAnother)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: QrQuietLink(
+                key: const ValueKey('tree-up'),
+                label: kUpToNorthStarLine,
+                onPressed: _openNorthStar,
+              ),
+            ),
           if (_upkeepLabel(tree.goal.status) case final label?)
             Align(
               alignment: Alignment.centerLeft,
@@ -687,28 +758,27 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
               ),
             ),
           const SizedBox(height: 12),
-          _crown(t, tree),
-          // The trunk runs from the crown past every branch to the roots.
+          // The trunk runs down the middle from the milestone node past every pair of skill
+          // pills to the roots row.
           Stack(children: [
-            Positioned(
-              left: 14,
-              top: 0,
-              bottom: 0,
-              child: Container(
+            Positioned.fill(
+              child: Center(
+                child: SizedBox(
                   key: const ValueKey('tree-trunk'),
-                  width: 4,
-                  color: t.brand300),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 12),
-                  for (final b in tree.branches) _branch(t, b),
-                  _roots(t, tree),
-                ],
+                  width: _trunkWidth,
+                  height: double.infinity,
+                  child: ColoredBox(color: t.brand300),
+                ),
               ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _milestone(t, tree),
+                const SizedBox(height: 16),
+                for (final pair in pairsOf(tree.branches)) _pair(t, pair),
+                _roots(t, tree),
+              ],
             ),
           ]),
           if (tree.goal.status == GoalStatus.active) ...[
@@ -744,19 +814,56 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     );
   }
 
-  Widget _crown(QuietRoomTokens t, GoalTree tree) => Align(
-        alignment: Alignment.centerLeft,
+  /// The trunk's width, and the stub that joins a pill to it.
+  static const double _trunkWidth = 4;
+  static const double _stub = 10;
+
+  /// The pill's corner radius: a capsule.
+  static const double _pillRadius = 24;
+
+  /// The milestone node at the top of the trunk: the goal's due day and its crown, "1 of 3
+  /// skills done".
+  Widget _milestone(QuietRoomTokens t, GoalTree tree) => Center(
         child: Container(
-          key: const ValueKey('tree-crown'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          key: const ValueKey('tree-milestone'),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           decoration: BoxDecoration(
             color: t.goldSurface,
-            border: Border.all(color: t.gold400),
-            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: t.gold400, width: 2),
+            borderRadius: BorderRadius.circular(_pillRadius),
           ),
-          child: Text(crownLine(tree),
-              style: qrText(t,
-                  size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.flag_rounded, size: 18, color: t.gold500),
+              const SizedBox(width: 6),
+              Text(milestoneLine(tree),
+                  style: qrText(t, size: 13, color: t.inkMuted)),
+            ]),
+            const SizedBox(height: 2),
+            KeyedSubtree(
+              key: const ValueKey('tree-crown'),
+              child: Text(crownLine(tree),
+                  textAlign: TextAlign.center,
+                  style: qrText(t,
+                      size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+            ),
+          ]),
+        ),
+      );
+
+  /// One row of the tree: two skill pills, one each side of the trunk, or one on the left.
+  Widget _pair(QuietRoomTokens t, List<SkillBranch> pair) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _branch(t, pair.first, left: true)),
+            const SizedBox(width: _trunkWidth),
+            Expanded(
+                child: pair.length > 1
+                    ? _branch(t, pair[1], left: false)
+                    : const SizedBox.shrink()),
+          ],
         ),
       );
 
@@ -795,13 +902,15 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     );
   }
 
-  Widget _branch(QuietRoomTokens t, SkillBranch b) {
+  /// One skill as a pill joined to the trunk by a stub, [left] or right of it. A locked skill's
+  /// pill is dashed, with its gate caption under it.
+  Widget _branch(QuietRoomTokens t, SkillBranch b, {required bool left}) {
     final locked = b.status == SkillStatus.locked;
     final ready = b.status == SkillStatus.ready;
     final done = b.status == SkillStatus.done;
     final status = statusLine(b);
     final body = Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -866,7 +975,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     final card = locked
         ? CustomPaint(
             key: ValueKey('tree-card-${b.skill.id}'),
-            painter: DashedBorderPainter(color: t.borderControl),
+            painter: DashedBorderPainter(
+                color: t.borderControl, radius: _pillRadius),
             child: body)
         : DecoratedBox(
             key: ValueKey('tree-card-${b.skill.id}'),
@@ -875,69 +985,81 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
               border: ready
                   ? Border.all(color: t.gold500, width: 2)
                   : Border.all(color: t.border),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(_pillRadius),
             ),
             child: body);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        key: ValueKey('tree-branch-${b.skill.id}'),
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _openSkill(b),
-        child: Row(
-          children: [
-            // The branch leaves the trunk.
-            Container(width: 14, height: 3, color: t.brand300),
-            Expanded(child: card),
-          ],
-        ),
+    // The stub that joins the pill to the trunk, on the trunk's side.
+    final stub = Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Container(width: _stub, height: 3, color: t.brand300),
+    );
+    return InkWell(
+      key: ValueKey('tree-branch-${b.skill.id}'),
+      borderRadius: BorderRadius.circular(_pillRadius),
+      onTap: () => _openSkill(b),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!left) stub,
+              Expanded(child: card),
+              if (left) stub,
+            ],
+          ),
+          if (locked)
+            Padding(
+              key: ValueKey('tree-gate-${b.skill.id}'),
+              padding: EdgeInsets.fromLTRB(
+                  left ? 14 : _stub + 14, 4, left ? _stub + 14 : 14, 0),
+              child: Text(gateLine(b),
+                  style: qrText(t, size: 12, color: t.inkMuted)
+                      .copyWith(fontStyle: FontStyle.italic)),
+            ),
+        ],
       ),
     );
   }
 
-  Widget _roots(QuietRoomTokens t, GoalTree tree) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Row(
+  /// The roots row at the foot of the trunk: the core skills the goal's skills build, each with
+  /// its colour dot.
+  Widget _roots(QuietRoomTokens t, GoalTree tree) => Container(
+        key: const ValueKey('tree-roots'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: t.surfaceTinted,
+          borderRadius: BorderRadius.circular(_pillRadius),
+        ),
+        child: Column(
           children: [
-            Container(width: 14, height: 3, color: t.brand300),
-            Expanded(
-              child: Container(
-                key: const ValueKey('tree-roots'),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: t.surfaceTinted,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Roots',
-                        style: qrText(t, size: 13, color: t.inkMuted)),
-                    const SizedBox(height: 6),
-                    if (tree.roots.isEmpty)
-                      Text('No core skill named yet',
-                          style: qrText(t, size: 13, color: t.inkMuted)),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (final r in tree.roots)
-                          Container(
-                            key: ValueKey('tree-root-${r.name}'),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: t.surface,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(coreSkillName(r),
-                                style: qrText(t, size: 13, color: t.ink)),
-                          ),
-                      ],
+            Text('Roots', style: qrText(t, size: 13, color: t.inkMuted)),
+            const SizedBox(height: 6),
+            if (tree.roots.isEmpty)
+              Text('No core skill named yet',
+                  style: qrText(t, size: 13, color: t.inkMuted)),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final r in tree.roots)
+                  Container(
+                    key: ValueKey('tree-root-${r.name}'),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(_pillRadius),
                     ),
-                  ],
-                ),
-              ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      SkillDot(skill: r),
+                      const SizedBox(width: 6),
+                      Text(coreSkillName(r),
+                          style: qrText(t, size: 13, color: t.ink)),
+                    ]),
+                  ),
+              ],
             ),
           ],
         ),
