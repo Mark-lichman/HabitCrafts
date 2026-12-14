@@ -2,7 +2,10 @@
 //
 // Step 1 picks a template. Step 2 shows the proposed tree as the quest tree draws it: each
 // skill's can-do, tools, key phrase and dates, with a remove and an edit control. Removing a
-// skill also removes it from the gates of later skills. Nothing saves until Save, and Save
+// skill also removes it from the gates of later skills, and moves the later skills up to close
+// the gap. A near due day says how many skills it left out and offers a later due day, which
+// Save saves to the big goal (onboarding plan 2026-12-11, Task 12, #397). Nothing saves until
+// Save, and Save
 // writes every kept skill with its gate in one batch. The saved tree then shows the gated
 // skills as locked. The quest tree offers "Build a starter tree": a primary button on a goal
 // with no skills, a quiet link on a goal with skills.
@@ -46,13 +49,16 @@ final catalog = ItemCatalog.fromDocs({
   ],
 });
 
-BigGoal goal({String id = 'five', GoalStatus status = GoalStatus.active}) =>
+BigGoal goal(
+        {String id = 'five',
+        GoalStatus status = GoalStatus.active,
+        int? dueDay}) =>
     BigGoal(
       id: id,
       why: 'Because I want to.',
       endState: 'Speak like a 5-year-old.',
       startDay: today,
-      dueDay: today + 400,
+      dueDay: dueDay ?? today + 400,
       checkInWeekday: DateTime.sunday,
       ifThen: const IfThen(cue: 'it is Sunday', action: 'check in'),
       status: status,
@@ -121,10 +127,62 @@ void main() {
       final tree = everyday();
       expect([for (final s in tree) s.key],
           ['words-1', 'words-2', 'words-3', 'words-4']);
-      final kept = removeStarterSkill(tree, 'words-2');
+      final kept = removeStarterSkill(tree, 'words-2', today: today);
       expect([for (final s in kept) s.key], ['words-1', 'words-3', 'words-4']);
       expect(kept[1].gate, isEmpty);
       expect(kept[2].gate, ['words-3']);
+    });
+
+    test('removing the first skill moves the later skills up to today (#397)',
+        () {
+      final tree = everyday();
+      final kept = removeStarterSkill(tree, 'words-1', today: today);
+      expect([for (final s in kept) s.key], ['words-2', 'words-3', 'words-4']);
+      expect(kept.first.startDay, today);
+      for (var i = 1; i < kept.length; i++) {
+        expect(kept[i].startDay, kept[i - 1].draft.endDay, reason: kept[i].key);
+      }
+      for (final s in kept) {
+        final before = tree.singleWhere((b) => b.key == s.key);
+        expect(
+            s.draft.endDay - s.startDay, before.draft.endDay - before.startDay,
+            reason: '${s.key} keeps its span');
+        expect(s.draft.milestoneDay, s.draft.endDay, reason: s.key);
+        expect(s.startDay, lessThan(before.startDay), reason: s.key);
+      }
+    });
+
+    test('removing a middle skill closes the gap after it (#397)', () {
+      final tree = everyday();
+      final kept = removeStarterSkill(tree, 'words-2', today: today);
+      expect(kept.first.startDay, tree.first.startDay);
+      expect(kept.first.draft.endDay, tree.first.draft.endDay);
+      expect(kept[1].startDay, tree.first.draft.endDay);
+      expect(kept[2].startDay, kept[1].draft.endDay);
+    });
+
+    test('a skill gated on an open skill stays after it ends (#397)', () {
+      final tree = [
+        for (final s in everyday())
+          s.key == 'words-3'
+              ? StarterSkill(
+                  key: s.key,
+                  draft: s.draft
+                      .copyWith(endDay: today + 74, milestoneDay: today + 74),
+                  startDay: today + 60,
+                  roots: s.roots,
+                  gate: const ['words-2', 'old'])
+              : s,
+      ];
+      final kept = removeStarterSkill(tree, 'words-2',
+          today: today, openEnds: {'old': today + 50});
+      final w3 = kept.singleWhere((s) => s.key == 'words-3');
+      expect(w3.gate, ['old']);
+      expect(w3.startDay, today + 51);
+      expect(w3.draft.endDay, today + 65);
+      // An unknown gate holds a skill where it was.
+      final stray = removeStarterSkill(tree, 'words-2', today: today);
+      expect(stray.singleWhere((s) => s.key == 'words-3').startDay, today + 60);
     });
 
     test('the small goals carry each kept skill, its roots and its gate as ids',
@@ -156,7 +214,7 @@ void main() {
     test(
         'a gate id that names an existing small goal saves unchanged, and an '
         'unknown key does not (#376)', () {
-      final tree = removeStarterSkill(everyday(), 'words-1');
+      final tree = removeStarterSkill(everyday(), 'words-1', today: today);
       final gated = [
         for (final s in tree)
           s.key == 'words-2'
@@ -345,6 +403,110 @@ void main() {
           inCard('words-3', find.textContaining('Opens after')), findsNothing);
       expect(inCard('words-4', find.textContaining('Opens after')),
           findsOneWidget);
+    });
+
+    testWidgets(
+        'removing the first skill moves the next one up to today (#397)',
+        (tester) async {
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      final tree = everyday();
+      final span = tree[1].draft.endDay - tree[1].startDay;
+      await tap(tester, find.byKey(const ValueKey('starter-remove-words-1')));
+      expect(
+          inCard('words-2',
+              find.text('${dayLabel(today)} to ${dayLabel(today + span)}')),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'a near due day says how many skills it left out, and the later due '
+        'day it offers keeps them all and saves with the tree (#397)',
+        (tester) async {
+      final near = goal(dueDay: today + 30);
+      final (goals, store) = await account(tester, big: near);
+      final bigSaves = <BigGoal>[];
+      final calls = <List<SmallGoal>>[];
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId,
+              save: (g) async => calls.add(g),
+              saveBig: (b) async => bigSaves.add(b)));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      final full = everyday();
+      // words-1 and words-2 fit by the due day; words-3 and words-4 do not.
+      expect(card('words-2'), findsOneWidget);
+      expect(card('words-3'), findsNothing);
+      expect(find.text(starterLeftOutLine(2, near.dueDay)), findsOneWidget);
+      expect(
+          find.text(
+              'The due day, ${dayLabel(near.dueDay)}, leaves out 2 skills.'),
+          findsOneWidget);
+      final later = find.byKey(const ValueKey('starter-later-due'));
+      expect(tester.widget(later), isA<QrQuietLink>());
+      expect(
+          find.descendant(
+              of: later,
+              matching: find.text(starterLaterDueLine(full.last.draft.endDay))),
+          findsOneWidget);
+      expect(bigSaves, isEmpty, reason: 'nothing saves before Save');
+
+      await tap(tester, later);
+      for (final s in full) {
+        expect(card(s.key), findsOneWidget, reason: s.key);
+      }
+      expect(find.byKey(const ValueKey('starter-left-out')), findsNothing);
+      expect(find.text(starterMovedDueLine(full.last.draft.endDay)),
+          findsOneWidget);
+      expect(bigSaves, isEmpty, reason: 'nothing saves before Save');
+
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      expect(bigSaves.single.id, 'five');
+      expect(bigSaves.single.dueDay, full.last.draft.endDay);
+      expect(bigSaves.single.endState, near.endState);
+      expect(calls.single, hasLength(full.length));
+      for (final g in calls.single) {
+        expect(g.endDay, lessThanOrEqualTo(bigSaves.single.dueDay));
+      }
+    });
+
+    testWidgets('a due day that leaves nothing out offers no later due day',
+        (tester) async {
+      final calls = <BigGoal>[];
+      final (goals, store) = await account(tester);
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId,
+              save: (_) async {},
+              saveBig: (b) async => calls.add(b)));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      expect(find.byKey(const ValueKey('starter-left-out')), findsNothing);
+      expect(find.byKey(const ValueKey('starter-later-due')), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      expect(calls, isEmpty, reason: 'the big goal keeps its due day');
     });
 
     testWidgets(
