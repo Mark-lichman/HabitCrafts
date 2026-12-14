@@ -5,9 +5,8 @@
 // skill also removes it from the gates of later skills, and moves the later skills up to close
 // the gap. A near due day says how many skills it left out and offers a later due day, which
 // Save saves to the big goal (onboarding plan 2026-12-11, Task 12, #397). Nothing saves until
-// Save, and Save
-// writes every kept skill with its gate in one batch. The saved tree then shows the gated
-// skills as locked. The quest tree offers "Build a starter tree": a primary button on a goal
+// Save, and Save writes every kept skill with its gate in one batch. The saved tree then
+// shows the gated skills as locked. The quest tree offers "Build a starter tree": a primary button on a goal
 // with no skills, a quiet link on a goal with skills.
 //
 // The course and goals are made up (D4).
@@ -484,6 +483,74 @@ void main() {
       for (final g in calls.single) {
         expect(g.endDay, lessThanOrEqualTo(bigSaves.single.dueDay));
       }
+    });
+
+    testWidgets(
+        'Pick another shape drops the later due day taken for the first shape',
+        (tester) async {
+      final near = goal(dueDay: today + 30);
+      final (goals, store) = await account(tester, big: near);
+      final bigSaves = <BigGoal>[];
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId,
+              save: (_) async {},
+              saveBig: (b) async => bigSaves.add(b)));
+      final everydayTalk =
+          find.byKey(const ValueKey('starter-template-everydayTalk'));
+      await tap(tester, everydayTalk);
+      await tap(tester, find.byKey(const ValueKey('starter-later-due')));
+      expect(find.byKey(const ValueKey('starter-moved-due')), findsOneWidget);
+
+      await tap(tester, find.byKey(const ValueKey('starter-repick')));
+      await tap(tester, everydayTalk);
+      expect(find.byKey(const ValueKey('starter-moved-due')), findsNothing);
+      expect(find.byKey(const ValueKey('starter-left-out')), findsOneWidget);
+      expect(find.text(starterLeftOutLine(2, near.dueDay)), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      expect(bigSaves, isEmpty, reason: 'the big goal keeps its due day');
+    });
+
+    testWidgets(
+        'Save writes the later due day before the skills, and a failed due-day '
+        'save writes no skill', (tester) async {
+      Future<List<String>> saveWith(
+          Future<void> Function(BigGoal) saveBig, List<String> order) async {
+        final (goals, store) =
+            await account(tester, big: goal(dueDay: today + 30));
+        await pumpScreen(
+            tester,
+            StarterTreeWidget(
+                key: UniqueKey(),
+                bigGoalId: 'five',
+                goals: goals,
+                store: store,
+                catalog: catalog,
+                clock: clock,
+                newId: nextId,
+                save: (_) async => order.add('small'),
+                saveBig: saveBig));
+        await tap(tester,
+            find.byKey(const ValueKey('starter-template-everydayTalk')));
+        await tap(tester, find.byKey(const ValueKey('starter-later-due')));
+        await tap(tester, find.byKey(const ValueKey('starter-save')));
+        return order;
+      }
+
+      final order = <String>[];
+      await saveWith((_) async => order.add('big'), order);
+      expect(order, ['big', 'small']);
+
+      final failed = <String>[];
+      await saveWith((_) async => throw StateError('offline'), failed);
+      expect(failed, isEmpty, reason: 'no skill saves past the old due day');
+      expect(find.textContaining('Could not save the tree'), findsOneWidget);
     });
 
     testWidgets('a due day that leaves nothing out offers no later due day',

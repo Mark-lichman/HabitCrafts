@@ -590,8 +590,12 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
           onPressed: _saving
               ? null
               : () => setState(() {
+                    // A later due day taken for one shape does not carry to the next.
                     _template = null;
                     _editing = null;
+                    _movedDueDay = null;
+                    _leftOut = 0;
+                    _dueDayForAll = null;
                   }),
         ),
       ),
