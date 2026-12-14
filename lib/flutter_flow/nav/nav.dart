@@ -49,6 +49,8 @@ import '/quiet_room/goals/north_star_tree_widget.dart';
 import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
 import '/quiet_room/goals/starter_tree_widget.dart';
+import '/quiet_room/onboarding/goal_steps.dart'
+    show firebaseOnboardingGoalSteps;
 import '/quiet_room/onboarding/onboarding_gate.dart';
 import '/quiet_room/onboarding/onboarding_state.dart'
     show firebaseOnboardingCheck;
@@ -163,10 +165,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           // Onboarding (onboarding plan Task 9). The start gate sends an account here until
           // its onboarding is done. It keeps the generated page's name and path, and the
           // generated OnboardingWidget is deleted. The Quiet Room onboarding steps fill it
-          // (onboarding plan Task 14, onboarding_widget.dart).
+          // (onboarding plan Task 14, onboarding_widget.dart), with the north star, goal,
+          // habit and tree steps after the level (Task 15, goal_steps.dart).
           name: OnboardingWidget.routeName,
           path: OnboardingWidget.routePath,
-          builder: (context, params) => const FirebaseOnboardingWidget(),
+          builder: (context, params) => FirebaseOnboardingWidget(
+              laterSteps: firebaseOnboardingGoalSteps()),
         ),
         FFRoute(
           name: HomePageWidget.routeName,
