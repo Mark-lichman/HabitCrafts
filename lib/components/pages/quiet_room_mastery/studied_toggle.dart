@@ -14,7 +14,8 @@
 // move either.
 //
 // [StudiedLessonToggle] is the toggle of one lesson: the lesson page, the grammar screen and the
-// Sheets list ([StudiedSheetsList], on the Library's Sheets tab) show it. The goal items come
+// Sheets list ([StudiedSheetsList], on the Library's Sheets tab) show it. A Sheets row opens
+// its lesson's page on a tap outside the switch (onboarding plan 2026-12-11, Task 22). The goal items come
 // from the shared goal source by default (`SharedGoalSource`, goal_source.dart): the signed-in
 // learner's goal store, or no goals when signed out.
 
@@ -30,6 +31,7 @@ import 'attempt.dart' show ItemKind;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
+import 'lesson_page_widget.dart' show openLessonPageRoute;
 import 'mastery_rule.dart' show MasteryStatus;
 import 'seed.dart' show SeedLessons;
 import 'studied.dart';
@@ -47,6 +49,11 @@ const String kStudiedSavedMoveUnknown =
 /// The key of the switch of [lesson] of [kind]: `studied-words-12`, `studied-grammar-26`.
 ValueKey<String> studiedSwitchKey(StudiedKind kind, int lesson) =>
     ValueKey('studied-${kind.wire}-$lesson');
+
+/// The key of the Sheets row of [lesson] of [kind], whose tap opens the lesson page:
+/// `sheet-open-words-12`.
+ValueKey<String> sheetOpenKey(StudiedKind kind, int lesson) =>
+    ValueKey('sheet-open-${kind.wire}-$lesson');
 
 /// What one studied change moved: the untouched items whose "met" changed.
 class StudiedMove {
@@ -405,7 +412,8 @@ String studiedSheetLine(StudiedSheet sheet) {
 
 /// The Sheets list: every word list and grammar lesson with its Studied toggle. It reads the
 /// catalog and the studied set at open and again when a new course upload arrives, and each
-/// saved toggle change updates its studied set.
+/// saved toggle change updates its studied set. A tap on a row outside its switch opens that
+/// lesson's page ([openLessonPageRoute]); the switch keeps its own tap.
 class StudiedSheetsList extends StatefulWidget {
   const StudiedSheetsList({
     super.key,
@@ -471,6 +479,19 @@ class _StudiedSheetsListState extends State<StudiedSheetsList> {
     }
   }
 
+  /// Counts the lesson pages opened from this list ([_open]).
+  int _opened = 0;
+
+  /// Opens the page of [lesson] (onboarding plan 2026-12-11, Task 22). Its own Studied toggles
+  /// can change the studied set, so the list reads it again when the page returns.
+  Future<void> _open(int lesson) async {
+    await openLessonPageRoute(context, lesson,
+        store: widget.store, catalog: widget.catalog);
+    if (!mounted) return;
+    await _load();
+    if (mounted) setState(() => _opened++);
+  }
+
   /// Keeps [_studied] current after a toggle saves, so a toggle that a search hides and shows
   /// again starts from the stored state, not the load-time one.
   void _changed(StudiedKind kind, int lesson, bool on) {
@@ -516,7 +537,12 @@ class _StudiedSheetsListState extends State<StudiedSheetsList> {
             key: ValueKey('sheet-${s.kind.wire}-${s.lesson}'),
             padding: const EdgeInsets.only(bottom: 9),
             child: QrCard(
+              key: sheetOpenKey(s.kind, s.lesson),
+              onTap: () => _open(s.lesson),
               child: StudiedLessonToggle(
+                // A new key after the lesson page returns, so the switch shows the state the
+                // page may have changed.
+                key: ValueKey('sheet-toggle-$_opened'),
                 kind: s.kind,
                 lesson: s.lesson,
                 title: studiedSheetTitle(s),
