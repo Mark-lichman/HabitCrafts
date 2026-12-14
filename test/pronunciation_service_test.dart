@@ -1323,6 +1323,18 @@ void main() {
       }
     });
 
+    test('the Speak-drill doc bounds "never speech" by the speech ceiling', () {
+      final doc = File('docs/japanese-lessons.md')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+          doc,
+          contains('steady background noise below '
+              '`PronunciationService.speechCeilingDbfs` is never speech'));
+      expect(doc, isNot(contains('steady background noise is never speech')),
+          reason: 'noise at or above the ceiling counts as speech');
+    });
+
     test('the recorder asks the platform for its voice filters', () {
       final c = RecordPackageRecorder.config(PronunciationService.sampleRate);
       expect(c.noiseSuppress, isTrue);
