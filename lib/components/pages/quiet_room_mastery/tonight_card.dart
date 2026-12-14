@@ -17,7 +17,8 @@
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the lesson moved
 //     on the goal ([lessonMovedOf]). A day whose plan held nothing is never done (#322): the
 //     card says the course is empty ([kTonightCourseEmpty]) or that nothing is due
-//     ([kNothingDueToday]);
+//     ([kNothingDueToday]). Before the first seed, the card says the pace
+//     ([kTodayPaceLine], onboarding plan 2026-12-11, Task 16, #328);
 //   * on a finished day, the Extra practice card: a session on an extra plan
 //     (`buildPlan(extra: true)`, [openExtraPractice]), New and Practice only, in the formats
 //     not earned today. It writes its answers and leaves the day's record to the daily lesson
@@ -76,10 +77,16 @@ const String kNothingDueToday = 'Nothing is due today.';
 const String kTonightCourseEmpty =
     'Your course has no lessons to study yet, so there is no lesson today.';
 
-/// The lesson card's line before the first seed: Start opens the seed confirmation. Only
-/// [TonightPanel] shows it: the Japanese home opens the seed confirmation in its place.
-const String kTonightFirstLaunch =
-    'Tick the lessons you have studied, and the first lesson is built from them.';
+/// The pace of the daily lesson (onboarding plan 2026-12-11, Task 16, #328): the new items it
+/// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more. The first lesson
+/// step of onboarding shows it too (onboarding/first_day_step.dart).
+const String kTodayPaceLine =
+    '$kTeachPerDay new items a day. Mark a lesson Studied to add its words.';
+
+/// The lesson card's line before the first seed, Today's first-run line: the pace
+/// ([kTodayPaceLine]). Start opens the seed confirmation. Only [TonightPanel] shows it: the
+/// Japanese home opens the seed confirmation in its place.
+const String kTonightFirstLaunch = kTodayPaceLine;
 
 /// The Extra practice card (plan 2026-11-30, Task 11; Daily lesson rule 7).
 const String kExtraPractice = 'Extra practice';
