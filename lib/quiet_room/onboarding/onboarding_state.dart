@@ -2,9 +2,9 @@
 //
 // The onboarding step (plan 2026-12-11-onboarding, Task 9, End state 5, A4). One Firestore
 // document, `users/{uid}/jp_profile/onboarding`, holds where the learner is in onboarding: the
-// step, the material choice and `done`. It lives on the account, not the device, so the step
-// survives a restart and a switch to another device. The rules let only the owner read or
-// write it, signed in with a real account and with a `users/{uid}` profile
+// step, the material choice, the level answer (Task 14) and `done`. It lives on the account, not
+// the device, so the step survives a restart and a switch to another device. The rules let only
+// the owner read or write it, signed in with a real account and with a `users/{uid}` profile
 // (firebase/firestore.rules, `jpOwner`). Account delete removes it with the rest of
 // `users/{uid}`.
 //
@@ -31,6 +31,7 @@ class OnboardingState {
     this.step = kOnboardingStepWelcome,
     this.material,
     this.sampleId,
+    this.level,
     this.done = false,
   });
 
@@ -46,6 +47,7 @@ class OnboardingState {
       step: text('step') ?? kOnboardingStepWelcome,
       material: text('material'),
       sampleId: text('sampleId'),
+      level: text('level'),
       done: map['done'] == true,
     );
   }
@@ -60,6 +62,11 @@ class OnboardingState {
   /// The sample the learner chose, when [material] is a sample.
   final String? sampleId;
 
+  /// The learner's answer on the level step (Task 14, D4): one of the ids in
+  /// onboarding_widget.dart's `kOnboardingLevels`, or null before the answer. Left out of the
+  /// document when null, so a save without it keeps the stored answer.
+  final String? level;
+
   /// Onboarding is finished. The start screen then opens Today.
   final bool done;
 
@@ -67,6 +74,7 @@ class OnboardingState {
         'step': step,
         if (material != null) 'material': material,
         if (sampleId != null) 'sampleId': sampleId,
+        if (level != null) 'level': level,
         'done': done,
       };
 }
