@@ -19,6 +19,9 @@
 //     heard. The recorder asks the platform for noise suppression and echo cancellation.
 //     A learner who speaks at once, below the speech ceiling, is heard when the first quiet
 //     stretch shows the real room, and the silence span still starts at their last sound.
+//   * #433: steady noise that a suppressor fades after the start is not speech, because a
+//     steady stretch of roomWindow confirms the room, and a quiet first chunk never sets
+//     the room, also when digital silence from a late-opening microphone comes before it.
 //
 // Every seam is faked: no microphone, no network, no Firebase.
 
@@ -75,7 +78,7 @@ const _overCeiling =
 const _faded =
     58; // about -55 dBFS: [_noise] after a platform suppressor fades it (operator ruling, #433)
 const _rampDip =
-    10; // about -70 dBFS: a microphone ramp-up dip in the first chunk (operator ruling, #433)
+    10; // about -70 dBFS: a microphone ramp-up dip in the first signal chunk (operator ruling, #433)
 
 /// The level of [_pcm] at [amp] in dB full scale, by the square-wave rule: the RMS of a
 /// square wave is its amplitude. It does not go through [PronunciationService.dbfs].
@@ -1165,6 +1168,29 @@ void main() {
       expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
       expect(rig.service.lastRecording, isNull);
     });
+
+    // A late-opening microphone sends digital silence, then its ramp-up dip. The dip is
+    // the first chunk that carries a signal, so it never sets the room either. The
+    // digital silence ends inside the room window in one case and past it in the other.
+    for (final silentMs in [200, 600]) {
+      test(
+          'a quiet first signal chunk after ${silentMs}ms of digital silence '
+          'does not set the room (#433)', () async {
+        expect(
+            _dbfsOf(_noise),
+            greaterThan(
+                PronunciationService.speechLevelFor(_dbfsOf(_rampDip))));
+        final rig = _Rig(reply: _fixture(_goodFixture));
+        final f = rig.service.check(_sentence);
+        await _flush();
+        await rig.feed(0, silentMs);
+        await rig.feed(_rampDip, 100);
+        await rig.feed(
+            _noise, PronunciationService.listenCap.inMilliseconds + 500);
+        expect((await f).verdict, Judgement.unverified);
+        expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+      });
+    }
 
     test('a quiet first chunk before steady noise ends unverified on a Stop',
         () async {
