@@ -12,16 +12,19 @@
 //     past Learning ("2 of 3 past Learning"), what it adds, and its status. A locked skill's pill
 //     is dashed, with its gate caption under it: "Opens after: I can order." A gate id that
 //     names no skill stays shut and shows the id;
-//   * the roots row: the core skills the goal's skills build, each with its colour dot.
+//   * the roots row: the core skills some skill on the tree adds to ([addsOf]), in [CoreSkill]
+//     order, each with its colour dot (operator ruling 4A, 2026-12-13, Task 24). Kanji shows
+//     only once an item kind adds to it, and no item kind does yet. Until the item kinds load,
+//     the row lists the core skills the skills name, less Kanji.
 // A goal that supports another ([BigGoal.supportsGoalId]) links up to the north star tree
 // (north_star_tree_widget.dart, Task 10) with "Up to your north star".
 // The quest tree board (MTQuestTree, plan 2026-12-06 design update, Task 6) draws each node:
 //   * what it adds ([addsLine]): "adds 3 Grammar, 1 Conversation", each core skill with its
 //     colour dot ([SkillDot], progress_marks.dart). The points rules (goal_model.dart) count
-//     each item once and 1 Conversation for the can-do. In a listening skill (Listening in its
-//     roots) each item counts toward Listening (#398). In any other skill a word counts toward
-//     Words and any other item toward Grammar, as the small goal setup names the roots
-//     (`rootsOf`);
+//     each item once and 1 Conversation for the can-do. A word counts toward Words and any
+//     other item toward Grammar, as the small goal setup names the roots (`rootsOf`). In a
+//     listening skill (Listening in its roots) each item counts toward Listening as well, so one
+//     item adds to two core skills (#398, operator ruling 5B, 2026-12-13, Task 24);
 //   * a done node: its day, the feeling picked in its latest "I did it" ([doneLine]), and the
 //     "you said" tag of the self-reported can-do point;
 //   * a ready node: a gold outline and an inline "I did it", which opens the self-assessment
@@ -170,22 +173,29 @@ class SkillBranch {
   int get total => skill.itemIds.length;
 }
 
-/// The points [skill] adds per core skill, in [CoreSkill] order: one per item, and 1
-/// Conversation for its can-do. In a listening skill (one whose roots hold Listening) each item
-/// counts toward Listening (#398). In any other skill a word counts toward Words and any other
-/// kind ([kindOf]) toward Grammar. An item listed twice counts once. An item with no known kind
-/// adds nothing. Pure.
+/// The core skills one item of [kind] in [skill] counts toward: Words for a word and Grammar for
+/// any other kind. In a listening skill (one whose roots hold Listening) the item counts toward
+/// Listening too (#398, operator ruling 5B, 2026-12-13), so one item adds to two core skills.
+/// Pure.
+List<CoreSkill> itemCoresOf(SmallGoal skill, ItemKind kind) => [
+      kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar,
+      if (skill.roots.contains(CoreSkill.listening)) CoreSkill.listening,
+    ];
+
+/// The points [skill] adds per core skill, in [CoreSkill] order: one per item for each core
+/// skill it counts toward ([itemCoresOf]), and 1 Conversation for its can-do. A word counts
+/// toward Words and any other kind ([kindOf]) toward Grammar. In a listening skill each item
+/// counts toward Listening as well. An item listed twice counts once. An item with no known
+/// kind adds nothing. Pure.
 Map<CoreSkill, int> addsOf(
     SmallGoal skill, ItemKind? Function(String itemId) kindOf) {
-  final listening = skill.roots.contains(CoreSkill.listening);
   final counts = <CoreSkill, int>{};
   for (final id in skill.itemIds.toSet()) {
     final kind = kindOf(id);
     if (kind == null) continue;
-    final core = listening
-        ? CoreSkill.listening
-        : (kind == ItemKind.word ? CoreSkill.words : CoreSkill.grammar);
-    counts[core] = (counts[core] ?? 0) + 1;
+    for (final core in itemCoresOf(skill, kind)) {
+      counts[core] = (counts[core] ?? 0) + 1;
+    }
   }
   counts[CoreSkill.conversation] = (counts[CoreSkill.conversation] ?? 0) + 1;
   return {
@@ -204,7 +214,7 @@ class GoalTree {
   /// The goal's skills in gate order ([inGateOrder]).
   final List<SkillBranch> branches;
 
-  /// The core skills the goal's skills build, in [CoreSkill] order.
+  /// The core skills some skill adds to, in [CoreSkill] order (see [goalTreeOf]).
   final List<CoreSkill> roots;
 
   /// The skills marked done: the crown.
@@ -246,7 +256,18 @@ GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
         );
       }(),
   ];
-  final roots = {for (final s in skills) ...s.roots};
+  // The roots row lists the core skills some skill adds to (operator ruling 4A, 2026-12-13).
+  // Until the item kinds are known it lists the core skills the skills name, less any no item
+  // kind can add to (Kanji: no item kind is a kanji).
+  final roots = kindOf == null
+      ? {
+          for (final s in skills) ...s.roots,
+        }.where(_anItemCanAddTo)
+      : {
+          for (final b in branches)
+            for (final e in b.adds!.entries)
+              if (e.value > 0) e.key
+        };
   return GoalTree(
     goal: goal,
     branches: branches,
@@ -256,6 +277,9 @@ GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
     ],
   );
 }
+
+/// Whether any skill can add to [core] ([addsOf]): Kanji is out, since no item kind is a kanji.
+bool _anItemCanAddTo(CoreSkill core) => core != CoreSkill.kanji;
 
 /// [skills] in gate order: each skill after the skills its gate names, and otherwise end day
 /// first (ties by id). A gate id that names none of [skills] orders nothing. A gate cycle a
@@ -1056,8 +1080,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     );
   }
 
-  /// The roots row at the foot of the trunk: the core skills the goal's skills build, each with
-  /// its colour dot.
+  /// The roots row at the foot of the trunk: the core skills some skill adds to
+  /// ([GoalTree.roots]), each with its colour dot.
   Widget _roots(QuietRoomTokens t, GoalTree tree) => Container(
         key: const ValueKey('tree-roots'),
         padding: const EdgeInsets.all(12),
