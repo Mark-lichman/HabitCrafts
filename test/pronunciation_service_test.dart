@@ -72,6 +72,10 @@ const _nearCeiling =
     2067; // about -24 dBFS: steady noise less than the gap below the speech ceiling
 const _overCeiling =
     4125; // about -18 dBFS: steady noise above the speech ceiling
+const _faded =
+    58; // about -55 dBFS: [_noise] after a platform suppressor fades it (ruling 7B)
+const _rampDip =
+    10; // about -70 dBFS: a microphone ramp-up dip in the first chunk (ruling 8B)
 
 /// The level of [_pcm] at [amp] in dB full scale, by the square-wave rule: the RMS of a
 /// square wave is its amplitude. It does not go through [PronunciationService.dbfs].
@@ -1117,6 +1121,61 @@ void main() {
       expect(rig.clock.now().difference(started),
           Duration(milliseconds: 7100 + silence));
       expect((await f).verdict, Judgement.correct);
+    });
+
+    test(
+        'steady noise that a suppressor fades after the start is not speech '
+        '(ruling 7B)', () async {
+      expect(_dbfsOf(_faded), closeTo(-55, 0.1));
+      // The faded level makes the noise speech against it, so only the bound on judging
+      // earlier chunks again keeps the noise unheard.
+      expect(_dbfsOf(_noise),
+          greaterThan(PronunciationService.speechLevelFor(_dbfsOf(_faded))));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_noise, 1000);
+      await rig.feed(
+          _faded, PronunciationService.listenCap.inMilliseconds - 1500);
+      expect(done, isFalse, reason: 'no speech, so only the cap ends it');
+      await rig.feed(_faded, 1000);
+      final r = await f;
+      expect(
+          rig.clock.now().difference(started), PronunciationService.listenCap);
+      expect(r.verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+      expect(rig.service.lastRecording, isNull);
+    });
+
+    test('a quiet first chunk does not set the room (ruling 8B)', () async {
+      expect(_dbfsOf(_rampDip), closeTo(-70, 0.5));
+      // Against a room set by the dip, the noise would be speech.
+      expect(_dbfsOf(_noise),
+          greaterThan(PronunciationService.speechLevelFor(_dbfsOf(_rampDip))));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_rampDip, 100);
+      await rig.feed(
+          _noise, PronunciationService.listenCap.inMilliseconds + 500);
+      final r = await f;
+      expect(r.verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+      expect(rig.service.lastRecording, isNull);
+    });
+
+    test('a quiet first chunk before steady noise ends unverified on a Stop',
+        () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_rampDip, 100);
+      await rig.feed(_noise, 2000);
+      await rig.service.stopListening();
+      expect((await f).verdict, Judgement.unverified);
+      expect(rig.events, isEmpty);
     });
 
     test('a quiet room keeps the fixed levels, a noisy one raises them', () {
