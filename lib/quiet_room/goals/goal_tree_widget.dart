@@ -56,10 +56,15 @@
 // but none active, "See all goals" opens All goals. So the tab is never blank.
 //
 // Only the main goal's tree marks the Goals tab current: no goal named, or the main goal
-// named. A tree for any other goal (a paused goal, a second goal, a goal not on the account)
-// marks no tab current, so its Goals tab takes a tap and opens the Goals tab page: the north star tree when
-// any goal supports another, else the main goal's tree (Phase 1 ruling, End state 1; onboarding
-// plan Task 10).
+// named while no goal supports another. A tree for any other goal (a paused goal, a second
+// goal, a goal not on the account) marks no tab current, so its Goals tab takes a tap and opens
+// the Goals tab page: the north star tree when any goal supports another, else the main goal's
+// tree (Phase 1 ruling, End state 1; onboarding plan Task 10). With a north star, a named goal's
+// tree is never the Goals tab page, so even the main goal's named tree marks no tab current
+// and its Goals tab opens the north star tree (operator ruling 2A, 2026-12-13, Task 23).
+//
+// [shortTermGoalOf] is the goal Today's MAIN QUEST card shows: the active goal due first among
+// those no active goal supports. Today opens its tree by name (operator ruling 1, Task 23).
 //
 // The tree wears the shared Quiet Room controls (quiet_room_controls.dart, plan 2026-12-09, Task
 // 5): the goal's end state is a Quiet Room heading, "Pause or drop" is a quiet link, "I did it"
@@ -294,6 +299,27 @@ BigGoal? mainGoalOf(Iterable<BigGoal> bigGoals) {
   return active.isEmpty ? null : active.first;
 }
 
+/// The short-term goal among [bigGoals]: the goal in progress that Today's MAIN QUEST card
+/// shows (operator ruling 1, 2026-12-13). Among the active goals that no other active goal
+/// supports ([BigGoal.supportsGoalId]), the one due first (ties by id). A north star that an
+/// active goal supports gives way to that goal. With no link every active goal qualifies, so it
+/// is [mainGoalOf]. If a cycle a broken save left rules out every active goal, it falls back to
+/// [mainGoalOf]. Null when no goal is active. Pure.
+BigGoal? shortTermGoalOf(Iterable<BigGoal> bigGoals) {
+  final active = [
+    for (final b in bigGoals)
+      if (b.status == GoalStatus.active) b
+  ];
+  final supported = {
+    for (final b in active) supportedGoalOf(b, active)?.id,
+  };
+  return mainGoalOf([
+        for (final b in active)
+          if (!supported.contains(b.id)) b
+      ]) ??
+      mainGoalOf(active);
+}
+
 /// The crown: "2 of 7 skills done".
 String crownLine(GoalTree tree) =>
     '${tree.done} of ${tree.branches.length} skills done';
@@ -444,7 +470,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   /// Whether the account holds any big goal, active or not.
   bool _anyGoal = false;
 
-  /// Whether this tree marks the Goals tab current: no goal named, or the main goal named.
+  /// Whether this tree marks the Goals tab current: no goal named, or the main goal named while
+  /// no goal supports another.
   bool _isMain = false;
 
   /// Whether the goal shown supports another goal on the account, so its tree links up to the
@@ -531,7 +558,13 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           _anyGoal = goals.bigGoals.isNotEmpty;
           _supportsAnother =
               goal != null && supportedGoalOf(goal, goals.bigGoals) != null;
-          _isMain = _noGoalNamed(id) || (main != null && main.id == id);
+          // Operator ruling 2A (2026-12-13): with a north star the Goals tab page is the north
+          // star tree, so a named goal's tree is not that page.
+          _isMain = _noGoalNamed(id) ||
+              (main != null &&
+                  main.id == id &&
+                  !goals.bigGoals
+                      .any((b) => supportedGoalOf(b, goals.bigGoals) != null));
           _loaded = true;
         });
       }

@@ -6,10 +6,12 @@
 // ([QuietRoomNavBar], quiet_room_nav_bar.dart) pinned at the bottom.
 //
 // The habit card, "Add a habit" and the 14-day dots are retired (PIN-2), so Today reads no
-// habits. The MAIN QUEST card ([MainQuestCard]) shows the main goal ([mainGoalOf]): its name,
-// its skills done ("2 of 7 skills done"), and the first skill ready for "I did it" when one is.
-// A can-do is a full sentence, so that line reads "Ready: I can order food." ([readyLine]), the
-// Daily lesson card's done-card line. A tap opens the goal tree. With no big goal it reads "Set
+// habits. The MAIN QUEST card ([MainQuestCard]) shows the short-term goal in progress
+// ([shortTermGoalOf]), never the north star it supports (operator ruling 1, 2026-12-13; plan
+// 2026-12-11 onboarding, Task 23): its name, its skills done ("2 of 7 skills done"), and the
+// first skill ready for "I did it" when one is. A can-do is a full sentence, so that line reads
+// "Ready: I can order food." ([readyLine]), the Daily lesson card's done-card line. A tap opens
+// that goal's own tree (`/quietRoomGoalTree?goal=<id>`). With no big goal it reads "Set
 // your first goal" and opens the big goal setup. With goals but none active it opens All goals.
 // The card listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09, Task
 // 2) and reloads when a goal changes, so a goal saved on the web shows on an open phone.
@@ -63,7 +65,7 @@ import '/quiet_room/goals/goal_tree_widget.dart'
         crownLine,
         goalTreeOf,
         kSetFirstGoalLine,
-        mainGoalOf;
+        shortTermGoalOf;
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 
@@ -197,19 +199,20 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
   }
 }
 
-/// What the MAIN QUEST card shows: the main goal's tree, or why there is none.
+/// What the MAIN QUEST card shows: the short-term goal's tree, or why there is none.
 class _Quest {
   const _Quest({this.tree, this.anyGoal = false});
 
-  /// The main goal as a tree. Null when no goal is active.
+  /// The short-term goal ([shortTermGoalOf]) as a tree. Null when no goal is active.
   final GoalTree? tree;
 
   /// Whether the account holds any big goal at all, active or not.
   final bool anyGoal;
 }
 
-/// The MAIN QUEST card on Today: the main goal's name, its skills done and the ready skill,
-/// opening the goal tree. With no big goal: "Set your first goal", opening the big goal setup.
+/// The MAIN QUEST card on Today: the short-term goal's name, its skills done and the ready
+/// skill, opening that goal's own tree. With no big goal: "Set your first goal", opening the big
+/// goal setup.
 class MainQuestCard extends StatefulWidget {
   const MainQuestCard({super.key, required this.goals, this.store});
 
@@ -268,20 +271,20 @@ class _MainQuestCardState extends State<MainQuestCard> {
   Future<_Quest> _load() async {
     try {
       final goals = await widget.goals.load();
-      final main = mainGoalOf(goals.bigGoals);
-      if (main == null) return _Quest(anyGoal: goals.bigGoals.isNotEmpty);
+      final short = shortTermGoalOf(goals.bigGoals);
+      if (short == null) return _Quest(anyGoal: goals.bigGoals.isNotEmpty);
       final store = widget.store ?? await sharedJpStore();
       final mastery = await store.allMastery();
       return _Quest(
-          tree: goalTreeOf(main, goals.smallGoals, mastery), anyGoal: true);
+          tree: goalTreeOf(short, goals.smallGoals, mastery), anyGoal: true);
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the main quest on Today');
       rethrow;
     }
   }
 
-  Future<void> _open(String route) async {
-    await context.pushNamed(route);
+  Future<void> _open(String route, Map<String, String> query) async {
+    await context.pushNamed(route, queryParameters: query);
     refresh();
   }
 
@@ -319,7 +322,8 @@ class _MainQuestCardState extends State<MainQuestCard> {
             title: tree.goal.endState,
             lines: [crownLine(tree)],
             ready: ready == null ? null : readyLine(ready.skill.canDo),
-            route: GoalTreeWidget.routeName);
+            route: GoalTreeWidget.routeName,
+            query: {'goal': tree.goal.id});
       },
     );
   }
@@ -328,13 +332,14 @@ class _MainQuestCardState extends State<MainQuestCard> {
           {required String title,
           required List<String> lines,
           String? ready,
-          required String route}) =>
+          required String route,
+          Map<String, String> query = const {}}) =>
       Material(
         color: Colors.transparent,
         child: InkWell(
           key: const ValueKey('quest-card'),
           borderRadius: BorderRadius.circular(12),
-          onTap: () => _open(route),
+          onTap: () => _open(route, query),
           child: Container(
             constraints:
                 const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),

@@ -16,6 +16,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
@@ -645,6 +646,41 @@ void main() {
       expect(g.endDay, today + 14);
       expect(g.milestoneDay, today + 14);
       expect(find.text(kGoalSavedLine), findsOneWidget);
+    });
+
+    testWidgets(
+        'opened with no screen below, Save returns to the tree of the goal the '
+        'small goal joined (Task 23)', (tester) async {
+      tester.view.physicalSize = const Size(1000, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final saved = <SmallGoal>[];
+      final router = GoRouter(
+        initialLocation: '/setup',
+        routes: [
+          GoRoute(path: '/setup', builder: (_, __) => setup(saved)),
+          GoRoute(
+            path: GoalTreeWidget.routePath,
+            builder: (_, state) => Scaffold(
+                body: Text('tree ${state.uri.queryParameters['goal']}')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump();
+
+      await tap(tester, find.byKey(const ValueKey('goal-rec-0')));
+      await toSummary(tester);
+      await tap(tester, find.byKey(const ValueKey('goal-save')));
+      await tester.pumpAndSettle();
+
+      expect(saved, hasLength(1));
+      expect(router.routerDelegate.currentConfiguration.uri.toString(),
+          '${GoalTreeWidget.routePath}?goal=coffee');
+      expect(find.text('tree coffee'), findsOneWidget);
     });
 
     testWidgets('with no source and no saver, Save writes to the goal store',

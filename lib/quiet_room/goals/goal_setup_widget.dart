@@ -770,7 +770,11 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         _saving = false;
         _saved = true;
       });
-      popOrGo(context, GoalTreeWidget.routePath);
+      // With no screen below, return to the tree of the goal the small goal joined (Task 23).
+      popOrGo(
+          context,
+          Uri(path: GoalTreeWidget.routePath, queryParameters: {'goal': big.id})
+              .toString());
     } catch (e, s) {
       reportCaught(e, s, reason: 'while saving a small goal');
       if (mounted) {

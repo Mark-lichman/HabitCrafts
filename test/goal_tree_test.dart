@@ -349,6 +349,63 @@ void main() {
       expect(mainGoalOf([big('x', status: GoalStatus.paused)]), isNull);
     });
 
+    group('the short-term goal (operator ruling 1, 2026-12-13)', () {
+      test('with no goal supporting another it is the main goal', () {
+        final goals = [big('b', due: 80), big('a', due: 80), big('c', due: 70)];
+        expect(shortTermGoalOf(goals)?.id, 'c');
+        expect(shortTermGoalOf(goals)?.id, mainGoalOf(goals)?.id);
+        expect(
+            shortTermGoalOf([big('b', due: 80), big('a', due: 80)])?.id, 'a');
+        expect(shortTermGoalOf([big('x', status: GoalStatus.paused)]), isNull);
+        expect(shortTermGoalOf(const []), isNull);
+      });
+
+      test('a north star due first gives way to the goal that supports it', () {
+        final goals = [
+          big('star', due: 50),
+          big('kana', due: 90).copyWith(supportsGoalId: 'star'),
+        ];
+        expect(mainGoalOf(goals)?.id, 'star');
+        expect(shortTermGoalOf(goals)?.id, 'kana');
+      });
+
+      test('a paused supporter leaves its north star short-term', () {
+        final goals = [
+          big('star', due: 50),
+          big('kana', due: 30, status: GoalStatus.paused)
+              .copyWith(supportsGoalId: 'star'),
+        ];
+        expect(shortTermGoalOf(goals)?.id, 'star');
+        // A chain three deep: the goal at the bottom is the short-term goal.
+        expect(
+            shortTermGoalOf([
+              big('star', due: 10),
+              big('mid', due: 20).copyWith(supportsGoalId: 'star'),
+              big('low', due: 90).copyWith(supportsGoalId: 'mid'),
+              big('solo', due: 95),
+            ])?.id,
+            'low');
+      });
+
+      test(
+          'a cycle that rules out every active goal falls back to the main goal',
+          () {
+        final goals = [
+          big('a', due: 10).copyWith(supportsGoalId: 'b'),
+          big('b', due: 20).copyWith(supportsGoalId: 'a'),
+        ];
+        expect(shortTermGoalOf(goals)?.id, 'a');
+        expect(shortTermGoalOf(goals)?.id, mainGoalOf(goals)?.id);
+        // The other order: the fallback follows the due day, not list order.
+        final swapped = [
+          big('a', due: 20).copyWith(supportsGoalId: 'b'),
+          big('b', due: 10).copyWith(supportsGoalId: 'a'),
+        ];
+        expect(shortTermGoalOf(swapped)?.id, 'b');
+        expect(shortTermGoalOf(swapped)?.id, mainGoalOf(swapped)?.id);
+      });
+    });
+
     test('each item of a skill reads Mastered, waiting or learning', () {
       expect(skillItemStateOf(state('x', MasteryStatus.mastered)),
           SkillItemState.mastered);
