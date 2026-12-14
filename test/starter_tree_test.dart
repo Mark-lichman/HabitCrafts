@@ -598,6 +598,16 @@ void main() {
       expect(later.dueDayForAll, isNull);
     });
 
+    // The Dart VM keeps 64-bit shifts, so only this range check can see a sentinel that the web
+    // build turns into 0 (a shift past 31 bits).
+    test('the no-due-day sentinel is the same number on the web and the phone',
+        () {
+      expect(kNoDueDay, lessThanOrEqualTo(0x7fffffff));
+      expect(kNoDueDay, greaterThan(full.last.draft.endDay));
+      // 100 years past today, in days: no tree of the course ends later.
+      expect(kNoDueDay, greaterThan(today + 36525));
+    });
+
     test('a due day under 2 weeks after the last start leaves one skill out',
         () {
       final tight = proposal(full.last.startDay + kSmallGoalMinDays - 1);
