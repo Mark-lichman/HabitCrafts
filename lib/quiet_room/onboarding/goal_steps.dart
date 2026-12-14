@@ -23,7 +23,7 @@
 // saves its goals first, then the next step to the onboarding document. A failed goal save
 // keeps the step on screen, saves no step, and says why.
 //
-// Plain words (D4): no line here names the writing systems or a test level. A can-do the
+// Plain words (D4): no line here says kana or names a test level. A can-do the
 // starter tree writes with the word for the Japanese letters reads "Japanese letters" here
 // ([onboardingPlain]).
 

@@ -5,7 +5,7 @@
 // and saves it through the starter tree screen's save path (`starterSmallGoals`, then
 // `GoalStore.saveSmallGoals`). Each step saves the next step to the onboarding document, so a
 // restart opens the step the learner was on, with its answers filled in. No line on these
-// steps names the writing systems or a test level (D4).
+// steps says kana or names a test level (D4).
 //
 // Firestore is fake_cloud_firestore. A second widget on the same fake is a restart or a second
 // device. The course is made up: four word lessons of three words each.
@@ -213,7 +213,7 @@ String _screenText(WidgetTester tester) => [
       ],
     ].join('\n');
 
-/// D4: no onboarding line names the writing systems or a test level.
+/// D4: no onboarding line says kana or names a test level.
 final RegExp _notPlain =
     RegExp(r'kana|hiragana|katakana|jlpt|\bN[1-5]\b', caseSensitive: false);
 
