@@ -386,6 +386,24 @@ void main() {
             ])?.id,
             'low');
       });
+
+      test(
+          'a cycle that rules out every active goal falls back to the main goal',
+          () {
+        final goals = [
+          big('a', due: 10).copyWith(supportsGoalId: 'b'),
+          big('b', due: 20).copyWith(supportsGoalId: 'a'),
+        ];
+        expect(shortTermGoalOf(goals)?.id, 'a');
+        expect(shortTermGoalOf(goals)?.id, mainGoalOf(goals)?.id);
+        // The other order: the fallback follows the due day, not list order.
+        final swapped = [
+          big('a', due: 20).copyWith(supportsGoalId: 'b'),
+          big('b', due: 10).copyWith(supportsGoalId: 'a'),
+        ];
+        expect(shortTermGoalOf(swapped)?.id, 'b');
+        expect(shortTermGoalOf(swapped)?.id, mainGoalOf(swapped)?.id);
+      });
     });
 
     test('each item of a skill reads Mastered, waiting or learning', () {
