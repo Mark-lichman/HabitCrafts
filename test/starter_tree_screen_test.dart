@@ -184,6 +184,67 @@ void main() {
       expect(stray.singleWhere((s) => s.key == 'words-3').startDay, today + 60);
     });
 
+    test(
+        'a proposal leaves out each removed key, drops it from gates, and '
+        'ignores a key the tree lacks (Task 25)', () {
+      StarterProposal propose(int dueDay, Set<String> removed) =>
+          proposeStarterTree(
+            big: goal(dueDay: dueDay),
+            template: StarterTemplate.everydayTalk,
+            catalog: catalog,
+            today: today,
+            lessonsPerWeek: 5,
+            leftLearning: (_) => false,
+            removed: removed,
+          );
+      final full = everyday();
+      final kept = removeStarterSkill(full, 'words-2', today: today);
+      final p = propose(today + 30, const {'words-2'});
+      expect([for (final s in p.skills) s.key], ['words-1', 'words-3']);
+      expect(p.skills[1].gate, isEmpty);
+      expect(p.leftOut, 1);
+      expect(p.dueDayForAll, kept.last.draft.endDay);
+      final far = propose(today + 400, const {'words-2'});
+      expect(
+          [for (final s in far.skills) s.key], [for (final s in kept) s.key]);
+      expect([for (final s in far.skills) s.draft.endDay],
+          [for (final s in kept) s.draft.endDay]);
+      final stray = propose(today + 30, const {'nope'});
+      final plain = propose(today + 30, const {});
+      expect([for (final s in stray.skills) s.key],
+          [for (final s in plain.skills) s.key]);
+      expect(stray.dueDayForAll, plain.dueDayForAll);
+    });
+
+    test(
+        'an edit applies to the skill of its key only, and an edit whose key '
+        'no skill has is dropped (Task 25)', () {
+      final tree = everyday();
+      const edit = (canDo: 'I can greet Takako-san.', keyPhrase: 'こんにちは');
+      List<Object?> shape(StarterSkill s) => [
+            s.key,
+            s.draft.canDo,
+            s.draft.keyPhrase,
+            s.draft.toolIds,
+            s.startDay,
+            s.draft.endDay,
+            s.gate,
+          ];
+      final edited = applyStarterEdits(tree, {'words-1': edit, 'nope': edit});
+      expect([for (final s in edited) s.key], [for (final s in tree) s.key]);
+      expect(edited.first.draft.canDo, 'I can greet Takako-san.');
+      expect(edited.first.draft.keyPhrase, 'こんにちは');
+      expect(edited.first.draft.toolIds, tree.first.draft.toolIds);
+      for (var i = 1; i < tree.length; i++) {
+        expect(shape(edited[i]), shape(tree[i]), reason: tree[i].key);
+      }
+      final none = applyStarterEdits(tree, {'nope': edit});
+      expect(
+          [for (final s in none) shape(s)], [for (final s in tree) shape(s)]);
+      expect([for (final s in applyStarterEdits(tree, const {})) shape(s)],
+          [for (final s in tree) shape(s)]);
+    });
+
     test('the small goals carry each kept skill, its roots and its gate as ids',
         () {
       final tree = everyday();
@@ -515,6 +576,161 @@ void main() {
       expect(find.text(starterLeftOutLine(2, near.dueDay)), findsOneWidget);
       await tap(tester, find.byKey(const ValueKey('starter-save')));
       expect(bigSaves, isEmpty, reason: 'the big goal keeps its due day');
+    });
+
+    testWidgets(
+        'Pick another shape drops each Remove and Edit made for the first '
+        'shape (Task 25)', (tester) async {
+      final (goals, store) = await account(tester);
+      final calls = <List<SmallGoal>>[];
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId,
+              save: (g) async => calls.add(g),
+              saveBig: (_) async {}));
+      final everydayTalk =
+          find.byKey(const ValueKey('starter-template-everydayTalk'));
+      await tap(tester, everydayTalk);
+      final full = everyday();
+      await tap(tester, find.byKey(const ValueKey('starter-remove-words-2')));
+      await tap(tester, find.byKey(const ValueKey('starter-edit-words-1')));
+      await tester.enterText(find.byKey(const ValueKey('starter-edit-cando')),
+          'I can greet Takako-san.');
+      await tester.enterText(
+          find.byKey(const ValueKey('starter-edit-phrase')), 'こんにちは');
+      await tap(tester, find.byKey(const ValueKey('starter-edit-done')));
+      expect(card('words-2'), findsNothing);
+      expect(inCard('words-1', find.text('I can greet Takako-san.')),
+          findsOneWidget);
+
+      await tap(tester, find.byKey(const ValueKey('starter-repick')));
+      await tap(tester, everydayTalk);
+      for (final s in full) {
+        expect(card(s.key), findsOneWidget, reason: s.key);
+      }
+      expect(
+          inCard('words-1', find.text(full.first.draft.canDo)), findsOneWidget);
+      expect(
+          inCard('words-1',
+              find.text('Key phrase: ${full.first.draft.keyPhrase}')),
+          findsOneWidget);
+      expect(find.text('I can greet Takako-san.'), findsNothing);
+
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      expect(calls.single, hasLength(full.length));
+      expect(calls.single.first.canDo, full.first.draft.canDo);
+      expect(calls.single.first.keyPhrase, full.first.draft.keyPhrase);
+    });
+
+    testWidgets(
+        'taking the later due day keeps each Remove and Edit, and the offered '
+        'day counts only the skills on screen (Task 25, ruling 3A)',
+        (tester) async {
+      final near = goal(dueDay: today + 30);
+      final (goals, store) = await account(tester, big: near);
+      final bigSaves = <BigGoal>[];
+      final calls = <List<SmallGoal>>[];
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId,
+              save: (g) async => calls.add(g),
+              saveBig: (b) async => bigSaves.add(b)));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      final full = everyday();
+      final later = find.byKey(const ValueKey('starter-later-due'));
+      expect(
+          find.descendant(
+              of: later,
+              matching: find.text(starterLaterDueLine(full.last.draft.endDay))),
+          findsOneWidget);
+
+      await tap(tester, find.byKey(const ValueKey('starter-remove-words-2')));
+      await tap(tester, find.byKey(const ValueKey('starter-edit-words-1')));
+      await tester.enterText(find.byKey(const ValueKey('starter-edit-cando')),
+          'I can greet Takako-san.');
+      await tester.enterText(
+          find.byKey(const ValueKey('starter-edit-phrase')), 'こんにちは');
+      await tap(tester, find.byKey(const ValueKey('starter-edit-done')));
+
+      // Without words-2 the whole tree ends sooner, so the offer moves the due day less.
+      final kept = removeStarterSkill(full, 'words-2', today: today);
+      final keptEnd = kept.last.draft.endDay;
+      expect(keptEnd, lessThan(full.last.draft.endDay));
+      expect(find.text(starterLeftOutLine(1, near.dueDay)), findsOneWidget);
+      expect(
+          find.descendant(
+              of: later, matching: find.text(starterLaterDueLine(keptEnd))),
+          findsOneWidget);
+
+      await tap(tester, later);
+      expect(card('words-2'), findsNothing, reason: 'the removed skill');
+      for (final k in const ['words-1', 'words-3', 'words-4']) {
+        expect(card(k), findsOneWidget, reason: k);
+      }
+      expect(inCard('words-1', find.text('I can greet Takako-san.')),
+          findsOneWidget);
+      expect(inCard('words-1', find.text('Key phrase: こんにちは')), findsOneWidget);
+      expect(find.byKey(const ValueKey('starter-left-out')), findsNothing);
+      expect(find.text(starterMovedDueLine(keptEnd)), findsOneWidget);
+
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      expect(bigSaves.single.dueDay, keptEnd);
+      expect(calls.single, hasLength(3));
+      expect(calls.single.first.canDo, 'I can greet Takako-san.');
+      expect(calls.single.first.keyPhrase, 'こんにちは');
+      for (final g in calls.single) {
+        expect(g.endDay, lessThanOrEqualTo(keptEnd));
+      }
+    });
+
+    testWidgets(
+        'a Remove made after an Edit keeps the Edit, since the Remove '
+        'proposes the tree again (Task 25, ruling 3A)', (tester) async {
+      final (goals, store) = await account(tester);
+      final calls = <List<SmallGoal>>[];
+      await pumpScreen(
+          tester,
+          StarterTreeWidget(
+              bigGoalId: 'five',
+              goals: goals,
+              store: store,
+              catalog: catalog,
+              clock: clock,
+              newId: nextId,
+              save: (g) async => calls.add(g),
+              saveBig: (_) async {}));
+      await tap(
+          tester, find.byKey(const ValueKey('starter-template-everydayTalk')));
+      await tap(tester, find.byKey(const ValueKey('starter-edit-words-1')));
+      await tester.enterText(find.byKey(const ValueKey('starter-edit-cando')),
+          'I can greet Takako-san.');
+      await tester.enterText(
+          find.byKey(const ValueKey('starter-edit-phrase')), 'こんにちは');
+      await tap(tester, find.byKey(const ValueKey('starter-edit-done')));
+
+      await tap(tester, find.byKey(const ValueKey('starter-remove-words-3')));
+      expect(card('words-3'), findsNothing, reason: 'the removed skill');
+      expect(inCard('words-1', find.text('I can greet Takako-san.')),
+          findsOneWidget);
+      expect(inCard('words-1', find.text('Key phrase: こんにちは')), findsOneWidget);
+
+      await tap(tester, find.byKey(const ValueKey('starter-save')));
+      expect(calls.single, hasLength(3));
+      expect(calls.single.first.canDo, 'I can greet Takako-san.');
+      expect(calls.single.first.keyPhrase, 'こんにちは');
     });
 
     testWidgets(

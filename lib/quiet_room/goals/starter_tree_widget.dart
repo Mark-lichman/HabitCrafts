@@ -11,10 +11,14 @@
 //     as a locked skill is on the quest tree. Edit changes the can-do and the key phrase, and
 //     the success questions are drafted again from the new can-do. Remove drops the skill,
 //     drops it from the gates of later skills, and moves the later skills up to close the gap
-//     ([removeStarterSkill], onboarding plan 2026-12-11, Task 12, #397).
+//     (onboarding plan 2026-12-11, Task 12, #397): the screen records the removed key and
+//     proposes the tree again without it ([proposeStarterTree]'s removed keys), so a skill the
+//     due day left out can now fit. [removeStarterSkill] removes a skill from a laid-out tree.
 //   * When the big goal's due day left skills out, step 2 says how many ([starterLeftOutLine])
-//     and offers the due day that keeps them all ([proposeStarterTree]). Taking it proposes the
-//     tree again by that day, and Save then saves the big goal with it first (#397).
+//     and offers the due day that keeps every kept skill ([proposeStarterTree]). Taking it
+//     proposes the tree again by that day with the learner's Removes and Edits re-applied by
+//     key ([applyStarterEdits], Task 25, ruling 3A). Save then saves the big goal with it first
+//     (#397).
 // Nothing saves until the learner taps Save. Save writes every kept skill, with its gate, in one
 // batch ([GoalStore.saveSmallGoals]). Each skill becomes a small goal through the small goal
 // setup's own builder ([buildSmallGoal], goal_setup_widget.dart), with its start day, its roots
@@ -184,6 +188,21 @@ StarterSkill editStarterSkill(StarterSkill s,
       ));
 }
 
+/// The learner's edit of one skill on the review screen ([editStarterSkill]).
+typedef StarterEdit = ({String canDo, String keyPhrase});
+
+/// [skills] with each edit of [edits] applied to the skill of its key ([editStarterSkill]). An
+/// edit whose key no skill has is dropped (Task 25, ruling 3A). Pure.
+List<StarterSkill> applyStarterEdits(
+        List<StarterSkill> skills, Map<String, StarterEdit> edits) =>
+    [
+      for (final s in skills)
+        if (edits[s.key] case final e?)
+          editStarterSkill(s, canDo: e.canDo, keyPhrase: e.keyPhrase)
+        else
+          s
+    ];
+
 /// The small goals [skills] save as, serving [big]. [idOf] names each one. A gate names the
 /// small goal ids of kept skills, passes a gate id in [openIds] (an existing small goal of the
 /// goal) through unchanged, and drops any other key. A waiting skill adds [kKanjiItemsGate].
@@ -314,6 +333,11 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
   /// The later due day the learner took, or null to keep the big goal's. Save saves it.
   int? _movedDueDay;
 
+  /// The skill keys the learner removed, and the can-do and key phrase of each skill they
+  /// edited, by key. A new proposal of the same template re-applies both (Task 25, ruling 3A).
+  final Set<String> _removed = {};
+  final Map<String, StarterEdit> _edits = {};
+
   /// The key of the skill being edited, or null.
   String? _editing;
   final _canDo = TextEditingController();
@@ -343,6 +367,8 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
       _leftOut = 0;
       _dueDayForAll = null;
       _movedDueDay = null;
+      _removed.clear();
+      _edits.clear();
       _editing = null;
       _load();
     }
@@ -403,13 +429,23 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
     return big == null || moved == null ? big : big.copyWith(dueDay: moved);
   }
 
+  /// Picks [template] on step 1: a fresh tree, with no Remove or Edit of an earlier pick.
   void _pick(StarterTemplate template) {
+    _removed.clear();
+    _edits.clear();
+    _template = template;
+    _propose();
+  }
+
+  /// Proposes the picked template's tree by the target due day, leaves out each removed key,
+  /// and re-applies each edit by key ([applyStarterEdits], Task 25, ruling 3A). The left-out
+  /// count and the offered later due day then count only the skills on screen.
+  void _propose() {
     final big = _target;
     final catalog = _catalog;
-    if (big == null || catalog == null) return;
+    final template = _template;
+    if (big == null || catalog == null || template == null) return;
     setState(() {
-      _template = template;
-      _editing = null;
       _saveError = null;
       final proposal = proposeStarterTree(
         big: big,
@@ -419,28 +455,31 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
         lessonsPerWeek: big.lessonsPerWeek ?? kDefaultLessonsPerWeek,
         leftLearning: (id) => leftLearning(_mastery[id]),
         openSkills: _open,
+        removed: _removed,
       );
-      _skills = proposal.skills;
+      _skills = applyStarterEdits(proposal.skills, _edits);
+      // An open editor stays open while its skill is still on screen.
+      if (!_skills.any((s) => s.key == _editing)) _editing = null;
       _leftOut = proposal.leftOut;
       _dueDayForAll = proposal.dueDayForAll;
     });
   }
 
-  /// Takes the due day that keeps every skill and proposes the tree again by it (#397).
+  /// Takes the due day that keeps every kept skill and proposes the tree again by it (#397). The
+  /// learner's Removes and Edits carry over (Task 25, ruling 3A).
   void _takeLaterDueDay() {
-    final template = _template;
     final later = _dueDayForAll;
-    if (template == null || later == null) return;
+    if (_template == null || later == null) return;
     _movedDueDay = later;
-    _pick(template);
+    _propose();
   }
 
-  void _remove(String key) => setState(() {
-        _skills = removeStarterSkill(_skills, key,
-            today: widget.clock.today(),
-            openEnds: {for (final o in _open) o.id: o.endDay});
-        if (_editing == key) _editing = null;
-      });
+  /// Records the Remove by key and proposes the tree again without it, so the later skills move
+  /// up to close the gap and a skill the due day left out can now fit.
+  void _remove(String key) {
+    _removed.add(key);
+    _propose();
+  }
 
   void _edit(StarterSkill s) {
     _canDo.text = s.draft.canDo;
@@ -452,13 +491,8 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
     final key = _editing;
     if (key == null) return;
     setState(() {
-      _skills = [
-        for (final s in _skills)
-          s.key == key
-              ? editStarterSkill(s,
-                  canDo: _canDo.text, keyPhrase: _keyPhrase.text)
-              : s
-      ];
+      _edits[key] = (canDo: _canDo.text, keyPhrase: _keyPhrase.text);
+      _skills = applyStarterEdits(_skills, {key: _edits[key]!});
       _editing = null;
     });
   }
@@ -590,10 +624,13 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
           onPressed: _saving
               ? null
               : () => setState(() {
-                    // A later due day taken for one shape does not carry to the next.
+                    // A later due day, a Remove or an Edit made for one shape does not
+                    // carry to the next.
                     _template = null;
                     _editing = null;
                     _movedDueDay = null;
+                    _removed.clear();
+                    _edits.clear();
                     _leftOut = 0;
                     _dueDayForAll = null;
                   }),
