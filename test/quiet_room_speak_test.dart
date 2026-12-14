@@ -1119,14 +1119,15 @@ void main() {
       expect(rig.mic.starts, 1);
     });
 
-    testWidgets('Stop drops the listen it cut short and scores nothing',
+    testWidgets('Cancel drops the listen it cut short and scores nothing',
         (tester) async {
       final rig = Rig(reply: fixture(_goodFixture));
       await rig.open(tester);
       await rig.tapSpeak(tester);
       await rig.feed(tester, _loud, 300);
 
-      await tester.tap(find.text('Stop'));
+      // Cancel throws the listen away. Stop would score it (#423, listen_stop_button_test).
+      await tester.tap(find.text('Cancel'));
       await rig.settle(tester);
       expect(find.text('Listening'), findsNothing);
       expect(find.text('Hearing you'), findsNothing);
@@ -1142,7 +1143,7 @@ void main() {
     });
 
     testWidgets(
-        'Stop keeps Speak disabled until a pending microphone start resolves',
+        'Cancel keeps Speak disabled until a pending microphone start resolves',
         (tester) async {
       final rig = Rig(reply: fixture(_goodFixture));
       rig.mic.startGate = Completer<void>();
@@ -1152,9 +1153,11 @@ void main() {
       expect(rig.mic.starts, 1);
       expect(rig.mic.open, isFalse, reason: 'the start is still pending');
 
-      // Stop lands while the start is pending. The check still owns the microphone it is
+      // Cancel lands while the start is pending. The check still owns the microphone it is
       // about to open, so Speak waits for it.
-      await tester.tap(find.text('Stop'));
+      expect(buttonAction(tester, 'Stop'), isNull,
+          reason: 'Stop is off until the microphone opens');
+      await tester.tap(find.text('Cancel'));
       await rig.settle(tester);
       expect(find.text('Listening'), findsNothing);
       expect(buttonAction(tester, 'Speak'), isNull,
@@ -1300,7 +1303,8 @@ void main() {
       expect(find.text('Nothing was scored this time.'), findsOneWidget);
     });
 
-    testWidgets('a Stop before the mic opens never waits on a cancelled score',
+    testWidgets(
+        'a Cancel before the mic opens never waits on a cancelled score',
         (tester) async {
       final rig = Rig(reply: fixture(_goodFixture))
         ..scoreGate = Completer<void>();
@@ -1311,13 +1315,13 @@ void main() {
       await rig.settle(tester);
       expect(buttonAction(tester, 'Speak'), isNotNull);
 
-      // The next Speak is still stopping the voice when Stop lands: no microphone has
+      // The next Speak is still stopping the voice when Cancel lands: no microphone has
       // opened, so nothing is in flight for this attempt. The cancelled score is still out.
       rig.tts.stopGate = Completer<void>();
       await rig.tapSpeak(tester);
       await rig.settle(tester);
       expect(rig.mic.starts, 1, reason: 'the voice stop holds the microphone');
-      await tester.tap(find.text('Stop'));
+      await tester.tap(find.text('Cancel'));
       await rig.settle(tester);
       expect(buttonAction(tester, 'Speak'), isNotNull,
           reason: 'Speak must not wait for the score the Cancel dropped');
@@ -1356,7 +1360,7 @@ void main() {
       expect(find.text('Not quite'), findsNothing);
       expect(find.text('Listening'), findsOneWidget);
       expect(rig.mic.open, isTrue);
-      await tester.tap(find.text('Stop'));
+      await tester.tap(find.text('Cancel'));
       await rig.settle(tester);
     });
 
@@ -1728,12 +1732,13 @@ void main() {
       expect(await rig.attempts(tester), isEmpty);
     });
 
-    testWidgets('a listen cut short with Stop writes nothing', (tester) async {
+    testWidgets('a listen cut short with Cancel writes nothing',
+        (tester) async {
       final rig = Rig(reply: fixture(_goodFixture));
       await rig.open(tester);
       await rig.tapSpeak(tester);
       await rig.feed(tester, _loud, 300);
-      await tester.tap(find.text('Stop'));
+      await tester.tap(find.text('Cancel'));
       await rig.settle(tester);
       expect(await rig.attempts(tester), isEmpty);
     });

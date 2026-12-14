@@ -16,9 +16,10 @@
 //     sign-in happens only when a recording is ready to score (PIN-9).
 //   * Listening: the live level animation is fed from the service's sound level, and the
 //     service ends the listen after a silence that follows speech. No Stop tap is needed
-//     (PIN-7). Stop stays as a way out of a false start.
+//     (PIN-7). In a noisy room the learner can tap Stop, which ends the listen at once and
+//     scores what was heard (#423). Cancel throws a false start away and scores nothing.
 //   * One check at a time: Speak and Next wait until the check returns, so two checks never
-//     share the microphone. Stop and a pause while listening wait for it too, because a
+//     share the microphone. Cancel and a pause while listening wait for it too, because a
 //     recorder start still pending closes its microphone only once it resolves. Cancel on
 //     the Checking panel retires the attempt instead: the microphone is already closed, so
 //     a new Speak may start while the old score is still out, and that late score is
@@ -61,6 +62,8 @@
 // matches. A typed sentence logs nothing: no `speak_score` event, no Say-it attempt, and no
 // tally, because nothing was said. Speak waits, disabled, until the browser has answered.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_mastery/drill_recorder.dart';
@@ -80,6 +83,7 @@ import '/components/pages/quiet_room_practice/pronunciation_service.dart';
 import '/components/pages/quiet_room_practice/speech_service.dart'
     show SpeechService, SpeechSupport, typeItLine;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/quiet_room_controls.dart' show QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 
@@ -514,7 +518,7 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
   bool _done = false;
 
   /// True from Speak until the check returns, or until a retire on the Checking panel
-  /// (Cancel, a pause) frees it early. A retire while listening (Stop, a pause) waits for
+  /// (Cancel, a pause) frees it early. A retire while listening (Cancel, a pause) waits for
   /// the check. Speak and Next wait meanwhile, so one check owns the microphone at a time.
   bool _busy = false;
 
@@ -523,14 +527,15 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
   bool _micOpened = false;
   bool _scoring = false;
 
-  /// True after Stop or a pause. The check winds down and its result is dropped.
+  /// True after a retire (Cancel or a pause). The check winds down and its result is
+  /// dropped. Stop does not set it: a stopped listen is scored (#423).
   bool _stopped = false;
 
   /// The check in flight, so a retire while listening can wait for it. The service marks a
   /// check cancelled only once its recorder start has resolved, so a retire that freed Speak
   /// at once could let a second check open the microphone the first is about to close.
   /// A Cancel on Checking leaves the dropped check here until its score lands, so Speak
-  /// clears it first: a Stop before the new microphone opens must not wait on that score.
+  /// clears it first: a Cancel before the new microphone opens must not wait on that score.
   Future<PronunciationResult>? _check;
   bool _heardVoice = false;
 
@@ -553,7 +558,7 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
   int _seen = 0;
   int _right = 0;
 
-  /// Bumped by every Speak and every retire (Stop, Cancel, a pause, dispose). A check whose
+  /// Bumped by every Speak and every retire (Cancel, a pause, dispose). A check whose
   /// attempt is no longer current drops its result instead of showing or keeping it.
   int _attempt = 0;
 
@@ -681,7 +686,7 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
       _logged = null;
       _loggedSentence = null;
       _selfMark = null;
-      // The check a Cancel on Checking left behind is not this attempt's: a Stop that
+      // The check a Cancel on Checking left behind is not this attempt's: a Cancel that
       // lands while the voice stop below is pending must not wait for its score.
       _check = null;
     });
@@ -693,7 +698,7 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
       // check() never throws: anything it cannot score comes back unverified (PIN-3).
       check = _check = _svc.check(s.kana);
       final r = await check;
-      // Stop, Cancel or a pause retired this attempt while it ran: its result is dropped,
+      // Cancel or a pause retired this attempt while it ran: its result is dropped,
       // not shown, counted or kept.
       if (!mounted || attempt != _attempt) return;
       final entry = SpeakAttempt.of(s.kana, r, DateTime.now());
@@ -727,7 +732,8 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
   }
 
   /// Retires the attempt in flight, so its result is dropped, then frees the buttons once
-  /// the microphone is closed. Stop, Cancel on Checking, and a pause all end here.
+  /// the microphone is closed. Cancel while listening, Cancel on Checking, and a pause all
+  /// end here. Stop does not: it ends the listen and the check is scored ([_stopListening]).
   Future<void> _retire() async {
     final retired = ++_attempt;
     setState(() => _stopped = true);
@@ -1070,19 +1076,39 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
         borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusSm),
       );
 
+  /// Stop (#423): ends the listen at once, and the check scores what was heard through the
+  /// usual path (Checking, then the result). The attempt stays current, so nothing is dropped.
+  void _stopListening() => unawaited(_svc.stopListening());
+
   /// The live level while the microphone is open (PIN-7). The service ends the listen by
-  /// itself; Stop only throws away a false start.
+  /// itself. Beside the bars, Stop ends it at once and scores what was heard (#423), and is
+  /// on only while the microphone is open. Cancel throws away a false start.
   Widget _listeningPanel(QuietRoomTokens t) {
     return Container(
       decoration: _panel(t),
       padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
       child: Column(
         children: [
-          ListeningBars(
-            level: _svc.level,
-            onRealDetected: () {
-              if (mounted && !_heardVoice) setState(() => _heardVoice = true);
-            },
+          Row(
+            children: [
+              Expanded(
+                child: ListeningBars(
+                  level: _svc.level,
+                  onRealDetected: () {
+                    if (mounted && !_heardVoice) {
+                      setState(() => _heardVoice = true);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              ValueListenableBuilder<bool>(
+                valueListenable: _svc.listening,
+                builder: (context, open, _) => QrSecondaryButton(
+                    label: 'Stop',
+                    onPressed: open && !_stopped ? _stopListening : null),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Row(
@@ -1094,7 +1120,7 @@ class _QuietRoomSpeakWidgetState extends State<QuietRoomSpeakWidget>
               const SizedBox(width: 10),
               TextButton(
                 onPressed: _retire,
-                child: Text('Stop',
+                child: Text('Cancel',
                     style: qrText(t,
                         size: 13, weight: FontWeight.w600, color: t.brand600)),
               ),

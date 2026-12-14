@@ -195,8 +195,16 @@ example that joins forms with ／ becomes one sentence per form.
   function's secret, never in the app.
 - **Stops listening by itself.** The live level animation follows the microphone, and the listen
   ends after a silence that follows speech, or at a cap. The timings are
-  `PronunciationService.silenceAfterSpeech` and `PronunciationService.listenCap`. Stop stays as a
-  way out of a false start, and its attempt is dropped instead of shown.
+  `PronunciationService.silenceAfterSpeech` and `PronunciationService.listenCap`. Speech and
+  silence are judged against the room (#423): each listen measures the room level from its first
+  `PronunciationService.roomWindow` on, so steady background noise is never speech. The room
+  level is a low level of the listen so far (`PronunciationService.roomPercentile`) and only
+  falls, so a learner who speaks at once is heard after their first quiet stretch. The recorder
+  also turns on the platform's noise suppression and echo cancellation, and Android records
+  from its voice-recognition source.
+- **Stop scores, Cancel drops.** Stop beside the listening bars ends the listen at once and
+  scores what was heard, on the speak drill and on a session's say cards (#423). Cancel on the
+  speak drill throws a false start away, and its attempt is dropped instead of shown.
 - **One check at a time.** Speak and Next wait until a check returns, so two checks never share
   the microphone.
 
