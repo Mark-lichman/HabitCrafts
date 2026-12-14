@@ -12,10 +12,17 @@
 //   * Listening stops by itself after a silence that follows speech, or at [listenCap]
 //     (PIN-5). Silence before any speech never ends it. Speech and silence are judged
 //     against the room (#423): each listen measures the room level from its first
-//     [roomWindow] on, so steady noise is never speech and noise after speech is silence.
-//     The room level is a low level of the listen so far and only falls, so a learner who
-//     speaks at once is heard when the first quiet stretch shows the real room. The
-//     recorder also asks the platform for noise suppression and echo cancellation.
+//     [roomWindow] on, once a counted chunk exists, and its first chunk that carries a
+//     signal never sets the room (operator ruling, #433).
+//     Steady noise at or above [speechCeilingDbfs] counts as speech. Steady noise from
+//     speechLevelFor(room) - [speechSilenceGapDb] up to the speech level is neither speech
+//     nor silence, so a listen that heard speech runs to [listenCap] there, and Stop ends
+//     it. Quieter steady noise is silence after speech. The room level is a low level of
+//     the listen so far and only falls, so a learner who speaks at once is heard when the
+//     first quiet stretch shows the real room. A steady stretch at the room level that
+//     lasts [roomWindow] confirms the room, so a later fall (a suppressor fading the noise)
+//     never turns the earlier noise into speech (operator ruling, #433). The recorder also asks the
+//     platform for noise suppression and echo cancellation.
 //   * [stopListening] is the Stop button (#423): it ends the listen at once and the check
 //     scores what was heard.
 //   * [level] and [levels] carry the live sound level for the drill's animation (PIN-7).
@@ -490,16 +497,17 @@ class PronunciationService {
   static const double silenceDbfs = -50;
 
   /// How long each listen hears the room before it judges any chunk (#423). After this span
-  /// every new chunk measures the room again ([roomPercentile]).
+  /// every new chunk measures the room again, once a counted chunk exists ([roomPercentile]).
   static const Duration roomWindow = Duration(milliseconds: 400);
 
   /// The room level is the level at this share of the listen's chunks so far, counted from
   /// the quietest (#423). A low share, so the gaps between a learner's words set the room
-  /// level and their voice does not. From the sixth chunk that carries a signal on, it sits
-  /// above the quietest chunk, so one dropped chunk in a noisy room does not make the room
-  /// read as quiet. With five such chunks or fewer it is the quietest chunk. Only chunks
-  /// that carry a signal count. The room level only falls during a
-  /// listen: a later quiet stretch lowers it, and a long loud stretch never raises it.
+  /// level and their voice does not. From the sixth counted chunk on, it sits above the
+  /// quietest chunk, so one dropped chunk in a noisy room does not make the room read as
+  /// quiet. With five counted chunks or fewer it is the quietest chunk (operator ruling,
+  /// #433). Only chunks that carry a signal count, and the listen's first chunk that
+  /// carries a signal never counts (operator ruling, #433). The room level only falls during a listen: a later quiet stretch lowers it, and a
+  /// long loud stretch never raises it.
   static const double roomPercentile = 0.2;
 
   /// A chunk counts as speech only this far above the room level (#423).
@@ -511,7 +519,9 @@ class PronunciationService {
 
   /// The speech level never rises above this, so a loud voice is heard at once even while
   /// the room level is still that voice (#423). A voice below it that fills the listen so
-  /// far is heard once a quiet stretch lowers the room level ([roomPercentile]).
+  /// far is heard once a quiet stretch lowers the room level ([roomPercentile]), unless a
+  /// steady stretch of [roomWindow] already confirmed that level as the room
+  /// (_Listen._confirmRoom).
   static const double speechCeilingDbfs = -20;
 
   /// The silence level stays at least this far below the speech level (#423).
@@ -768,10 +778,16 @@ String _toHiragana(String s) {
 /// One recording session: collects PCM, drives the live level and decides when to stop.
 ///
 /// The speech and silence levels adapt to the room (#423). No chunk is judged before
-/// [PronunciationService.roomWindow] has passed, so steady noise is never speech and noise
-/// after speech counts as silence. The room level can fall later in the listen. Each fall
-/// judges the chunks not yet counted as speech again, so a voice that was first read as
-/// the room is still heard, with its own times.
+/// [PronunciationService.roomWindow] has passed, and the first chunk that carries a signal
+/// never sets the room (operator ruling, #433). Steady noise at or above [PronunciationService.speechCeilingDbfs] counts
+/// as speech. Steady noise from speechLevelFor(room) -
+/// [PronunciationService.speechSilenceGapDb] up to the speech level is neither speech nor
+/// silence, so a listen that heard speech runs to [PronunciationService.listenCap] there,
+/// and Stop ends it. Quieter steady noise after speech counts as silence. The room level
+/// can fall later in the listen. Each fall judges the chunks not yet counted as speech
+/// again, so a voice that was first read as the room is still heard, with its own times.
+/// A steady stretch at the room level that lasts [PronunciationService.roomWindow] bounds
+/// that: no chunk before it is judged again (operator ruling, #433, [_confirmRoom]).
 class _Listen {
   _Listen(this.svc);
 
@@ -786,13 +802,23 @@ class _Listen {
   bool _finishing = false;
 
   /// The chunks not counted as speech so far, with their times and levels. A lower room
-  /// level can still turn one into speech. Digital silence is never speech, so it is left
-  /// out.
+  /// level can still turn one into speech, until a steady stretch confirms the room
+  /// ([_confirmRoom]). Digital silence is never speech, so it is left out.
   final List<(DateTime, double)> _unheard = [];
 
-  /// The level of every chunk so far, in rising order. Digital silence (no signal at all)
-  /// is not room noise, so it is left out.
+  /// The level of every chunk so far that carries a signal, but the first such chunk, in
+  /// rising order. The first chunk that carries a signal can be a microphone ramp-up dip,
+  /// even after digital silence from a late-opening microphone, so it never sets the room
+  /// (operator ruling, #433). Digital silence (no signal at all) is not room noise, so it
+  /// is left out too.
   final List<double> _sorted = [];
+
+  /// Whether a chunk that carries a signal has arrived, so the next one is not the first.
+  bool _sawSignal = false;
+
+  /// When the current steady stretch at the room level started, or null outside one
+  /// ([_confirmRoom]).
+  DateTime? _steadySince;
 
   /// The room level and the silence level that follows from it. The room level is null
   /// until a chunk that carries a signal measures it. The silence level is set at every
@@ -824,8 +850,14 @@ class _Listen {
     svc._setLevel(db.isFinite ? ((db - floor) / -floor).clamp(0.0, 1.0) : 0.0);
 
     final now = svc._clock.now();
+    final first = db.isFinite && !_sawSignal;
     if (db.isFinite) {
+      _sawSignal = true;
       _unheard.add((now, db));
+    }
+    // The first chunk that carries a signal is judged but never measures the room
+    // (operator ruling, #433).
+    if (db.isFinite && !first) {
       var lo = 0;
       var hi = _sorted.length;
       while (lo < hi) {
@@ -838,9 +870,14 @@ class _Listen {
       }
       _sorted.insert(lo, db);
     }
-    if (_roomDbfs != null ||
-        now.difference(_started) >= PronunciationService.roomWindow) {
+    // No chunk is judged until one measures the room. The first chunk that carries a
+    // signal can arrive past the room window, after digital silence, and the quiet-room
+    // floor would read steady noise in it as speech.
+    if (_sorted.isNotEmpty &&
+        (_roomDbfs != null ||
+            now.difference(_started) >= PronunciationService.roomWindow)) {
       _measureRoom();
+      _confirmRoom(now, db);
       // A speech chunk has just set the last-speech time to now, so it never ends the listen.
       if (_heardSpeech &&
           db < _silenceAt! &&
@@ -857,10 +894,12 @@ class _Listen {
   }
 
   /// Measures the room from the chunks so far ([PronunciationService.roomPercentile]), sets
-  /// the silence level, then judges every chunk not yet counted as speech. The room level
+  /// the silence level, then judges every chunk not yet counted as speech and not yet
+  /// confirmed as the room ([_confirmRoom]). The room level
   /// only falls. A chunk that a lower room level turns into speech keeps its own time, so
-  /// the silence span still starts at the learner's last sound. With no chunk that carries
-  /// a signal, the levels sit at their quiet-room floor for this call only. The room level
+  /// the silence span still starts at the learner's last sound. With no chunk that measures
+  /// the room, the levels sit at their quiet-room floor for this call only. Only [finish]
+  /// measures then, so a Stop still judges what it has. The room level
   /// stays unset, so digital silence from a microphone that opens late never locks it
   /// at negative infinity.
   void _measureRoom() {
@@ -881,6 +920,33 @@ class _Listen {
     });
   }
 
+  /// Bounds how far back a falling room judges again (operator ruling, #433). A chunk is steady when
+  /// it is silence against the measured room and no more than
+  /// [PronunciationService.silenceMarginDb] below the room level. Once a steady stretch has
+  /// lasted [PronunciationService.roomWindow], the room it shows is confirmed: every chunk
+  /// heard so far that is not speech stays unheard, whatever the room level does later. So
+  /// steady noise that a platform suppressor fades after the start is never turned into
+  /// speech. A voice from the first chunk is still heard if it leaves that band (a louder
+  /// syllable or a gap) within [PronunciationService.roomWindow] of the first measure. A
+  /// voice held in the band longer is taken as the room: a voice held within
+  /// [PronunciationService.silenceMarginDb] of one level for two roomWindows with no gap
+  /// reads as the room, the accepted trade-off of this bound (operator ruling, #433).
+  void _confirmRoom(DateTime now, double db) {
+    final room = _roomDbfs;
+    final steady = room != null &&
+        db.isFinite &&
+        db < _silenceAt! &&
+        db >= room - PronunciationService.silenceMarginDb;
+    if (!steady) {
+      _steadySince = null;
+      return;
+    }
+    final since = _steadySince ??= now;
+    if (now.difference(since) >= PronunciationService.roomWindow) {
+      _unheard.clear();
+    }
+  }
+
   /// Ends the listen. Never throws and always completes [done], whatever the stream's cancel
   /// or the recorder's stop does, so [PronunciationService.check] cannot hang on a recorder
   /// seam that throws (the real one swallows its own errors; a seam need not).
@@ -891,8 +957,8 @@ class _Listen {
     }
     _finishing = true;
     _cap?.cancel();
-    // A Stop or the end of the stream inside the room window judges what it has. After the
-    // window the newest chunk has already measured the room, so this changes nothing.
+    // A Stop or the end of the stream before a chunk measures the room judges what it has.
+    // After that the newest chunk has already measured the room, so this changes nothing.
     _measureRoom();
     // Each call gets its own guard, so a cancel that throws still reaches stop() and the
     // microphone is released. A throw at either call leaves the microphone in an unknown
