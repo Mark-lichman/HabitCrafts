@@ -11,6 +11,11 @@
 // "+ New small goal" sits at the bottom, and on a tree for a goal that is not the main goal
 // the Goals tab opens the main goal's tree.
 //
+// Board 22 (plan 2026-12-11 onboarding, Task 11, End states 4 and 6): the skills are paired
+// pills in gate order, a locked skill has its gate caption under its pill, the milestone node
+// tops the trunk and the roots row ends it. A listening skill adds to Listening (#398). A goal
+// that supports another links up to the north star tree.
+//
 // The goals and items are made up (D4).
 
 import 'dart:io';
@@ -36,6 +41,8 @@ import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart'
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/north_star_tree_widget.dart'
+    show NorthStarTreeWidget, kNorthStarTitle;
 import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart'
     show SelfAssessmentWidget, kYouSaidTag;
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
@@ -1090,6 +1097,260 @@ void main() {
       expect(find.byType(GoalTreeWidget), findsOneWidget);
       expect(navCurrent(tester), QuietRoomTab.goals);
       expect(back, findsNothing);
+    });
+  });
+
+  // Plan 2026-12-11 onboarding, Task 11 (#398, D8, End states 4 and 6; board 22): the goal tree
+  // draws a trunk, the skills as paired pills in gate order, a gate caption under each locked
+  // skill, the milestone node and the roots row. A listening skill adds to Listening. A goal that
+  // supports another links back up to the north star tree.
+  group('the goal tree, board 22', () {
+    test('the skills come in gate order: each after the skills it waits for',
+        () {
+      // "late" ends first but waits for "first", which ends last.
+      final tree = goalTreeOf(big('coffee'), [
+        small('late', gate: ['first'], endDay: 10),
+        small('first', endDay: 50),
+        small('free', endDay: 20),
+        small('gone', gate: ['not-a-skill'], endDay: 5),
+      ], const {});
+      // A gate that names no skill on the goal orders nothing: "gone" ends first.
+      expect(tree.branches.map((b) => b.skill.id),
+          ['gone', 'free', 'first', 'late']);
+    });
+
+    test('a gate cycle a broken save left orders each skill once', () {
+      final order = inGateOrder([
+        small('a', gate: ['b'], endDay: 10),
+        small('b', gate: ['a'], endDay: 20),
+        small('c', gate: ['a'], endDay: 5),
+      ]);
+      expect(order.map((s) => s.id).toList()..sort(), ['a', 'b', 'c']);
+    });
+
+    test('the pills pair up, two to a row, the last one alone when odd', () {
+      expect(pairsOf([1, 2, 3, 4, 5]), [
+        [1, 2],
+        [3, 4],
+        [5],
+      ]);
+      expect(pairsOf(<int>[]), isEmpty);
+    });
+
+    test('the milestone node reads the goal\'s due day', () {
+      final goals = coffeeGoals();
+      final tree =
+          goalTreeOf(goals.bigGoals.first, goals.smallGoals, coffeeMastery());
+      expect(milestoneLine(tree), 'Due ${dayLabel(90)}');
+    });
+
+    test('a listening skill adds to Listening, not Words (#398)', () {
+      final ids = wordIds;
+      final tree = goalTreeOf(
+          big('coffee'),
+          [
+            small('sheet', items: ids, roots: {CoreSkill.words}, endDay: 10),
+            small('hear',
+                items: ids,
+                roots: {
+                  CoreSkill.words,
+                  CoreSkill.listening,
+                  CoreSkill.conversation
+                },
+                endDay: 20),
+          ],
+          const {},
+          kindOf: (id) => catalog.byId(id)?.kind);
+      final hear = tree.branches.firstWhere((b) => b.skill.id == 'hear');
+      expect(addsLine(hear), 'adds 3 Listening, 1 Conversation');
+      final sheet = tree.branches.firstWhere((b) => b.skill.id == 'sheet');
+      expect(addsLine(sheet), 'adds 3 Words, 1 Conversation');
+      // Every root the tree lists has a skill that adds to it.
+      expect(tree.roots, contains(CoreSkill.listening));
+      for (final r in tree.roots) {
+        expect(tree.branches.any((b) => (b.adds?[r] ?? 0) > 0), isTrue,
+            reason: '${r.name} has a skill that adds to it');
+      }
+    });
+
+    test('a grammar item in a listening skill counts toward Listening too', () {
+      final tree = goalTreeOf(
+          big('coffee'),
+          [
+            small('repair',
+                items: ['w1', 'g1'],
+                roots: {CoreSkill.grammar, CoreSkill.listening}),
+          ],
+          const {},
+          kindOf: (id) => const {
+                'w1': ItemKind.word,
+                'g1': ItemKind.grammar,
+              }[id]);
+      expect(
+          addsLine(tree.branches.single), 'adds 2 Listening, 1 Conversation');
+    });
+
+    testWidgets(
+        'draws the milestone node, the trunk, pills in pairs and the roots row',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(coffeeGoals()),
+              store: store,
+              catalog: catalog));
+
+      final milestone = find.byKey(const ValueKey('tree-milestone'));
+      expect(
+          find.descendant(
+              of: milestone, matching: find.text('Due ${dayLabel(90)}')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: milestone,
+              matching: find.byKey(const ValueKey('tree-crown'))),
+          findsOneWidget);
+
+      Rect at(String key) => tester.getRect(find.byKey(ValueKey(key)));
+      final trunk = at('tree-trunk');
+      final greet = at('tree-branch-greet');
+      final order = at('tree-branch-order');
+      final chat = at('tree-branch-chat');
+      // greet and order are a pair: one row, one each side of the trunk.
+      expect(greet.top, order.top);
+      expect(greet.right, lessThanOrEqualTo(trunk.left));
+      expect(order.left, greaterThanOrEqualTo(trunk.right));
+      // chat is on the next row.
+      expect(chat.top, greaterThan(greet.bottom));
+      // The milestone sits above the pills, the roots row under them, and the trunk joins them.
+      expect(at('tree-milestone').bottom, lessThanOrEqualTo(greet.top));
+      expect(at('tree-roots').top, greaterThanOrEqualTo(chat.bottom));
+      expect(trunk.top, lessThanOrEqualTo(at('tree-milestone').bottom));
+      expect(trunk.bottom, greaterThanOrEqualTo(at('tree-roots').top));
+      // Each pill is a capsule: its corners round more than a card's.
+      final card = tester
+          .widget<DecoratedBox>(find.byKey(const ValueKey('tree-card-order')));
+      expect(
+          ((card.decoration as BoxDecoration).borderRadius as BorderRadius)
+              .topLeft
+              .x,
+          greaterThanOrEqualTo(20));
+      // Each root carries its colour dot.
+      for (final r in [
+        CoreSkill.words,
+        CoreSkill.grammar,
+        CoreSkill.conversation
+      ]) {
+        final dots = tester.widgetList<SkillDot>(find.descendant(
+            of: find.byKey(ValueKey('tree-root-${r.name}')),
+            matching: find.byType(SkillDot)));
+        expect(dots.map((d) => d.skill), [r]);
+      }
+    });
+
+    testWidgets('a locked skill has its gate caption under its pill',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(coffeeGoals()),
+              store: store,
+              catalog: catalog));
+
+      final caption = find.byKey(const ValueKey('tree-gate-chat'));
+      expect(
+          find.descendant(
+              of: caption, matching: find.text('Opens after: I can order.')),
+          findsOneWidget);
+      expect(
+          tester.getRect(caption).top,
+          greaterThanOrEqualTo(tester
+              .getRect(find.byKey(const ValueKey('tree-card-chat')))
+              .bottom));
+      // Only the locked skill has one.
+      for (final id in ['greet', 'order']) {
+        expect(find.byKey(ValueKey('tree-gate-$id')), findsNothing, reason: id);
+      }
+    });
+
+    testWidgets('fits a phone screen with no overflow', (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      tester.view.physicalSize = const Size(360, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+          home: GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(readyGoals()),
+              store: store,
+              catalog: catalog)));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('tree-branch-tea')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a goal that supports another links back up to the north star',
+        (tester) async {
+      final goals = coffeeGoals();
+      final snapshot = GoalSnapshot(bigGoals: [
+        ...goals.bigGoals,
+        big('kanji', due: 120, endState: 'Kanji from zero.')
+            .copyWith(supportsGoalId: 'coffee'),
+      ], smallGoals: goals.smallGoals);
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'kanji',
+              goals: FakeGoals(snapshot),
+              store: store,
+              catalog: catalog));
+
+      final up = find.byKey(const ValueKey('tree-up'));
+      expect(tester.widget(up), isA<QrQuietLink>());
+      expect(find.descendant(of: up, matching: find.text(kUpToNorthStarLine)),
+          findsOneWidget);
+
+      await tapThrough(tester, up);
+      expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+      expect(find.text(kNorthStarTitle), findsOneWidget);
+      expect(find.text('Kanji from zero.'), findsOneWidget);
+    });
+
+    testWidgets('a goal that supports none has no link up', (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      // coffee is the north star here: kanji supports it, it supports none.
+      final goals = coffeeGoals();
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(GoalSnapshot(bigGoals: [
+                ...goals.bigGoals,
+                big('kanji').copyWith(supportsGoalId: 'coffee'),
+              ], smallGoals: goals.smallGoals)),
+              store: store,
+              catalog: catalog));
+      expect(find.byKey(const ValueKey('tree-up')), findsNothing);
+      // A link to a goal not on the account is no link.
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              key: const ValueKey('orphan'),
+              goalId: 'coffee',
+              goals: FakeGoals(GoalSnapshot(bigGoals: [
+                big('coffee', due: 90, endState: 'Coffee with Takako-san.')
+                    .copyWith(supportsGoalId: 'gone'),
+              ], smallGoals: goals.smallGoals)),
+              store: store,
+              catalog: catalog));
+      expect(find.byKey(const ValueKey('tree-up')), findsNothing);
     });
   });
 }
