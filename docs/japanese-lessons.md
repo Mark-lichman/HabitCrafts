@@ -199,7 +199,8 @@ example that joins forms with ／ becomes one sentence per form.
   ends after a silence that follows speech, or at a cap. The timings are
   `PronunciationService.silenceAfterSpeech` and `PronunciationService.listenCap`. Speech and
   silence are judged against the room (#423): each listen measures the room level from its first
-  `PronunciationService.roomWindow` on, so steady background noise is never speech. The room
+  `PronunciationService.roomWindow` on, so steady background noise below
+  `PronunciationService.speechCeilingDbfs` is never speech. The room
   level is a low level of the listen so far (`PronunciationService.roomPercentile`) and only
   falls, so a learner who speaks at once is heard after their first quiet stretch. The recorder
   also turns on the platform's noise suppression and echo cancellation, and Android records
