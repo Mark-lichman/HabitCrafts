@@ -189,6 +189,112 @@ void main() {
     });
   });
 
+  // A goal that supports another (plan 2026-12-11 onboarding, Task 10, #394, End state 6).
+  group('BigGoal supports', () {
+    BigGoal supporting(String id, String? supports, {int due = 450}) =>
+        BigGoal.fromMap({
+          ..._big(id: id).toMap(),
+          'dueDay': due,
+          if (supports != null) 'supportsGoalId': supports,
+        });
+
+    test('an older goal with no link reads as supporting nothing', () {
+      expect(BigGoal.fromMap(_big().toMap()).supportsGoalId, isNull);
+    });
+
+    test('a goal that supports nothing writes no supportsGoalId key', () {
+      expect(_big().toMap().containsKey('supportsGoalId'), isFalse);
+    });
+
+    test('the link round-trips and holds every old key unchanged', () {
+      final g = supporting('kanji', 'read');
+      expect(g.supportsGoalId, 'read');
+      final wire = g.toMap();
+      expect(wire['supportsGoalId'], 'read');
+      expect(BigGoal.fromMap(wire).toMap(), wire);
+      final old = _big(id: 'kanji').toMap();
+      expect(
+          wire.keys.toSet().difference(old.keys.toSet()), {'supportsGoalId'});
+      for (final key in old.keys) {
+        expect(wire[key], old[key], reason: key);
+      }
+    });
+
+    test('a link of the wrong type, or empty, reads as null and never throws',
+        () {
+      for (final bad in <Object?>[42, '', true, <String, dynamic>{}]) {
+        final g = BigGoal.fromMap({..._big().toMap(), 'supportsGoalId': bad});
+        expect(g.supportsGoalId, isNull, reason: '$bad');
+        expect(g.toMap().containsKey('supportsGoalId'), isFalse,
+            reason: '$bad');
+      }
+    });
+
+    test('the constructor takes the link, and a status change keeps it', () {
+      const g = BigGoal(
+        id: 'b',
+        why: 'w',
+        endState: 'e',
+        startDay: 1,
+        dueDay: 2,
+        checkInWeekday: DateTime.monday,
+        ifThen: IfThen(cue: 'c', action: 'a'),
+        supportsGoalId: 'star',
+      );
+      expect(g.copyWith(status: GoalStatus.paused).supportsGoalId, 'star');
+      expect(g.copyWith(supportsGoalId: null).supportsGoalId, isNull);
+      expect(g.copyWith(supportsGoalId: 'other').supportsGoalId, 'other');
+    });
+
+    test('the goal it supports is null for none, itself or a missing goal', () {
+      final goals = [
+        supporting('star', null),
+        supporting('read', 'star'),
+        supporting('self', 'self'),
+        supporting('lost', 'gone'),
+      ];
+      expect(supportedGoalOf(goals[0], goals), isNull);
+      expect(supportedGoalOf(goals[1], goals)?.id, 'star');
+      expect(supportedGoalOf(goals[2], goals), isNull);
+      expect(supportedGoalOf(goals[3], goals), isNull);
+    });
+
+    test('a new goal may support any goal on the account, due first', () {
+      final goals = [
+        supporting('read', 'star', due: 300),
+        supporting('star', null, due: 500),
+        supporting('kanji', 'read', due: 200),
+      ];
+      expect([for (final g in supportChoices(null, goals)) g.id],
+          ['kanji', 'read', 'star']);
+    });
+
+    test('a goal may never support itself or a goal under it: no cycle', () {
+      // kanji supports read, read supports star.
+      final goals = [
+        supporting('star', null, due: 500),
+        supporting('read', 'star', due: 300),
+        supporting('kanji', 'read', due: 200),
+        supporting('trip', null, due: 100),
+      ];
+      expect([for (final g in supportChoices('star', goals)) g.id], ['trip']);
+      expect([for (final g in supportChoices('read', goals)) g.id],
+          ['trip', 'star']);
+      expect([for (final g in supportChoices('kanji', goals)) g.id],
+          ['trip', 'read', 'star']);
+      expect(supportWouldCycle('star', 'kanji', goals), isTrue);
+      expect(supportWouldCycle('star', 'star', goals), isTrue);
+      expect(supportWouldCycle('kanji', 'star', goals), isFalse);
+    });
+
+    test('a cycle a broken save left on the account never loops', () {
+      final goals = [supporting('a', 'b'), supporting('b', 'a')];
+      expect(supportWouldCycle('c', 'a', goals), isFalse);
+      expect(supportWouldCycle('a', 'b', goals), isTrue);
+      expect([for (final g in supportChoices('c', goals)) g.id], ['a', 'b']);
+    });
+  });
+
   group('SmallGoal', () {
     test(
         'holds can-do, items, gate, roots, dates, key phrase, 3 success questions',

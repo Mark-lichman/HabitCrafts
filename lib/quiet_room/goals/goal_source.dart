@@ -24,16 +24,17 @@
 // "I did it" and then-and-now (self_assessment_widget.dart, Task 17) do the same. The goal
 // screens, GoalTreeWidget (goal_tree_widget.dart), SkillDetailWidget (skill_detail_widget.dart)
 // and AllGoalsWidget (all_goals_widget.dart), also read [sharedGoalSource] when no source is
-// passed. The milestone reminders (milestone_reminder.dart, Task 17) read the snapshot the
+// passed, as does the north star tree (NorthStarTreeWidget). The milestone reminders (milestone_reminder.dart, Task 17) read the snapshot the
 // Japanese home and TonightPanel already loaded.
 // A test passes its own source, or sets one with [debugSetSharedGoalSource].
 //
 // Live goals (plan 2026-12-09 starter tree, Task 2, PIN-3): [GoalSource.changes] streams the
 // goals each time they change. The goal store streams them from a snapshot listener on
 // `users/{uid}/jp_goals`, so a goal saved on the web reaches an open phone, and the other way
-// round. Today's MAIN QUEST card, the quest tree (GoalTreeWidget) and the quest log
-// (AllGoalsWidget) listen through [listenToGoals] and reload on each emit. Every other reader
-// keeps the one-time [GoalSource.load].
+// round. Today's MAIN QUEST card, the quest tree (GoalTreeWidget), the north star tree
+// (NorthStarTreeWidget, north_star_tree_widget.dart, plan 2026-12-11 onboarding, Task 10) and
+// the quest log (AllGoalsWidget) listen through [listenToGoals] and reload on each emit. Every
+// other reader keeps the one-time [GoalSource.load].
 
 import 'dart:async';
 
