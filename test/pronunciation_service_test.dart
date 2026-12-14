@@ -1323,16 +1323,70 @@ void main() {
       }
     });
 
-    test('the Speak-drill doc bounds "never speech" by the speech ceiling', () {
+    test('the Speak-drill doc states the steady-noise rule of the listen', () {
       final doc = File('docs/japanese-lessons.md')
           .readAsStringSync()
           .replaceAll(RegExp(r'\s+'), ' ');
+      final from = doc.indexOf('**Stops listening by itself.**');
+      final to = doc.indexOf('**Stop scores, Cancel drops.**');
+      expect(from, isNonNegative);
+      expect(to, greaterThan(from));
+      final rule = doc.substring(from, to);
+
+      expect(rule,
+          contains('its first chunk that carries a signal never sets the room'),
+          reason: 'a microphone ramp-up dip cannot set the room (#433)');
       expect(
-          doc,
-          contains('steady background noise below '
-              '`PronunciationService.speechCeilingDbfs` is never speech'));
-      expect(doc, isNot(contains('steady background noise is never speech')),
-          reason: 'noise at or above the ceiling counts as speech');
+          rule,
+          contains('Steady background noise at or above '
+              '`PronunciationService.speechCeilingDbfs` counts as speech.'));
+      expect(
+          rule,
+          contains(
+              'Steady noise from `PronunciationService.speechLevelFor(room)` '
+              'minus `PronunciationService.speechSilenceGapDb` up to the speech '
+              'level is neither speech nor silence, so a listen that heard speech '
+              'runs to `PronunciationService.listenCap` there, and Stop ends it.'));
+      expect(rule, contains('Quieter steady noise is silence after speech.'));
+      expect(
+          rule,
+          contains('A steady stretch at the room level that lasts '
+              '`PronunciationService.roomWindow` confirms the room, so a later '
+              'fall (a suppressor that fades the noise) never turns the earlier '
+              'noise into speech.'));
+      expect(doc, isNot(contains('is never speech')),
+          reason: 'noise at or above the ceiling counts as speech, and the '
+              'band below the speech level is neither speech nor silence');
+
+      // Each member the rule names is declared in the service, and the rule gives
+      // no level or time as a bare number.
+      final source = File('lib/components/pages/quiet_room_practice/'
+              'pronunciation_service.dart')
+          .readAsStringSync();
+      final members = {
+        for (final m
+            in RegExp(r'`PronunciationService\.(\w+)').allMatches(rule))
+          m.group(1)!
+      };
+      expect(
+          members,
+          containsAll([
+            'silenceAfterSpeech',
+            'listenCap',
+            'roomWindow',
+            'speechCeilingDbfs',
+            'speechLevelFor',
+            'speechSilenceGapDb',
+            'roomPercentile',
+          ]));
+      for (final member in members) {
+        expect(
+            RegExp('static [^;=(\\n]*\\b$member\\b\\s*[=(]').hasMatch(source),
+            isTrue,
+            reason: '$member is a static member of PronunciationService');
+      }
+      expect(RegExp(r'\d\s*(dB|ms\b|s\b)').hasMatch(rule), isFalse,
+          reason: 'a level or a time in the rule goes by its constant name');
     });
 
     test('the recorder asks the platform for its voice filters', () {
