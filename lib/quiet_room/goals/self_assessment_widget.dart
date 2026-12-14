@@ -122,7 +122,7 @@ const String kConversationPointLine = '+1 Conversation';
 /// The tag on a self-reported point.
 const String kYouSaidTag = 'you said';
 
-/// Under a Words or Grammar line with items not Mastered yet, in the FFAssess board's words.
+/// Under a Words, Grammar or Listening line with items not Mastered yet, in the FFAssess board's words.
 const String kRestCountLine = 'The rest count the day each is Mastered.';
 
 /// The link from what a done skill unlocks to the tree.
