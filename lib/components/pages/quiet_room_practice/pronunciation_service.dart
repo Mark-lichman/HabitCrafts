@@ -12,8 +12,8 @@
 //   * Listening stops by itself after a silence that follows speech, or at [listenCap]
 //     (PIN-5). Silence before any speech never ends it. Speech and silence are judged
 //     against the room (#423): each listen measures the room level from its first
-//     [roomWindow] on, and its first chunk that carries a signal never sets the room
-//     (operator ruling, #433).
+//     [roomWindow] on, once a counted chunk exists, and its first chunk that carries a
+//     signal never sets the room (operator ruling, #433).
 //     Steady noise at or above [speechCeilingDbfs] counts as speech. Steady noise from
 //     speechLevelFor(room) - [speechSilenceGapDb] up to the speech level is neither speech
 //     nor silence, so a listen that heard speech runs to [listenCap] there, and Stop ends
@@ -497,7 +497,7 @@ class PronunciationService {
   static const double silenceDbfs = -50;
 
   /// How long each listen hears the room before it judges any chunk (#423). After this span
-  /// every new chunk measures the room again ([roomPercentile]).
+  /// every new chunk measures the room again, once a counted chunk exists ([roomPercentile]).
   static const Duration roomWindow = Duration(milliseconds: 400);
 
   /// The room level is the level at this share of the listen's chunks so far, counted from
