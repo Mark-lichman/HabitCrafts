@@ -253,7 +253,7 @@ GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
 
 /// [skills] in gate order: each skill after the skills its gate names, and otherwise end day
 /// first (ties by id). A gate id that names none of [skills] orders nothing. A gate cycle a
-/// broken save left takes the first skill of the cycle by end day, so each skill shows once.
+/// broken save left takes the first remaining skill by end day, so each skill shows once.
 /// Pure.
 List<SmallGoal> inGateOrder(Iterable<SmallGoal> skills) {
   final left = skills.toList()
@@ -1026,7 +1026,6 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   /// its colour dot.
   Widget _roots(QuietRoomTokens t, GoalTree tree) => Container(
         key: const ValueKey('tree-roots'),
-        margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: t.surfaceTinted,

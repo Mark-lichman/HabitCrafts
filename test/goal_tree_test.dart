@@ -1126,6 +1126,8 @@ void main() {
         small('c', gate: ['a'], endDay: 5),
       ]);
       expect(order.map((s) => s.id).toList()..sort(), ['a', 'b', 'c']);
+      // The cycle takes the first remaining skill by end day: c waits on a, yet goes first.
+      expect(order.map((s) => s.id), ['c', 'a', 'b']);
     });
 
     test('the pills pair up, two to a row, the last one alone when odd', () {
@@ -1229,6 +1231,13 @@ void main() {
       expect(at('tree-roots').top, greaterThanOrEqualTo(chat.bottom));
       expect(trunk.top, lessThanOrEqualTo(at('tree-milestone').bottom));
       expect(trunk.bottom, greaterThanOrEqualTo(at('tree-roots').top));
+      // The trunk ends at the foot of the roots row's tinted box, not past it.
+      final rootsBox = tester.getRect(find
+          .descendant(
+              of: find.byKey(const ValueKey('tree-roots')),
+              matching: find.byType(DecoratedBox))
+          .first);
+      expect(trunk.bottom, rootsBox.bottom);
       // Each pill is a capsule: its corners round more than a card's.
       final card = tester
           .widget<DecoratedBox>(find.byKey(const ValueKey('tree-card-order')));
