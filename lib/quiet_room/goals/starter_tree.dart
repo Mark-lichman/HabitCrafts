@@ -237,7 +237,10 @@ List<StarterSkill> starterTree({
     ).skills;
 
 /// The [starterTree] of the same inputs, with how many skills [big]'s due day left out and the
-/// due day that keeps them all (#397). Pure.
+/// due day that keeps them all (#397). [removed] names the skill keys the learner removed on the
+/// review screen: the tree leaves them out, drops them from every gate, and lays out the rest
+/// from [today], so the left-out count and the due day that keeps them all count only the kept
+/// skills. A removed key the tree lacks changes nothing. Pure.
 StarterProposal proposeStarterTree({
   required BigGoal big,
   required StarterTemplate template,
@@ -247,21 +250,32 @@ StarterProposal proposeStarterTree({
   required bool Function(String itemId) leftLearning,
   int dailyNew = kTeachPerDay,
   List<SmallGoal> openSkills = const [],
+  Set<String> removed = const {},
 }) {
   bool open(SheetTools s) => s.items.any((i) => !leftLearning(i.id));
   final sheets = sheetsOf(catalog).where(open).toList();
   final phrases = _Phrases(catalog);
   final kanjiWaits = openSkills.any((s) => s.gate.contains(kKanjiItemsGate));
-  final specs = _uncovered(
-      switch (template) {
-        StarterTemplate.talkWithAPerson =>
-          _talk(sheets, catalog, leftLearning, phrases),
-        StarterTemplate.readABook => _book(sheets, phrases, kanji: !kanjiWaits),
-        StarterTemplate.passAnExam =>
-          _exam(sheets, catalog, leftLearning, phrases),
-        StarterTemplate.everydayTalk => _everyday(sheets, phrases),
-      },
-      openSkills);
+  final specs = [
+    for (final s in _uncovered(
+        switch (template) {
+          StarterTemplate.talkWithAPerson =>
+            _talk(sheets, catalog, leftLearning, phrases),
+          StarterTemplate.readABook =>
+            _book(sheets, phrases, kanji: !kanjiWaits),
+          StarterTemplate.passAnExam =>
+            _exam(sheets, catalog, leftLearning, phrases),
+          StarterTemplate.everydayTalk => _everyday(sheets, phrases),
+        },
+        openSkills))
+      if (!removed.contains(s.key))
+        removed.isEmpty
+            ? s
+            : s.withGate([
+                for (final k in s.gate)
+                  if (!removed.contains(k)) k
+              ]),
+  ];
   ({List<StarterSkill> skills, int leftOut}) placeBy(int dueDay) => _place(
         specs,
         today: today,
