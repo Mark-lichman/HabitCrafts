@@ -25,12 +25,11 @@
 //     them (design update plan Task 12, Phase 2 ruling, 2026-12-09): a Words and a Grammar line
 //     counted from the skill's items and their Mastered state, and in a listening skill a
 //     Listening line as well, as the tree's `addsOf` counts them (onboarding plan Task 24,
-//     ruling 6A), with "The rest count the day each
-//     is Mastered" ([kRestCountLine]) under a line with items still to come, then 1 Conversation
-//     point ([kConversationPointLine]) with its "you said" tag ([kYouSaidTag]). An item counts on
-//     the day it reaches Mastered and the can-do on the learner's word, as `pointsForGoal`
-//     (goal_model.dart) scores them. The item kinds come from the catalog: with none known, only
-//     the Conversation line shows;
+//     ruling 6A), with "The rest count the day each is Mastered" ([kRestCountLine]) under a line
+//     with items still to come, then 1 Conversation point ([kConversationPointLine]) with its "you
+//     said" tag ([kYouSaidTag]). An item counts on the day it reaches Mastered and the can-do on
+//     the learner's word, as `pointsForGoal` (goal_model.dart) scores them. The item kinds come
+//     from the catalog: with none known, only the Conversation line shows;
 //   * what the skill unlocks, the skills that open next ([unlocksOf]), with a "See the branch"
 //     link ([kSeeTheBranch]) to the tree. Nothing to unlock shows neither;
 //   * the units of the big goal so far and still waiting ([unitsOf]);
@@ -436,8 +435,8 @@ class SelfAssessmentWidget extends StatefulWidget {
   final JpStore? store;
 
   /// Handed to the small goal setup that "Do it again" and "Level up" open. It also names the
-  /// item kinds for the celebration's Words, Grammar and Listening lines. Null loads the shipped catalog
-  /// in the setup, and here after the save.
+  /// item kinds for the celebration's Words, Grammar and Listening lines. Null loads the shipped
+  /// catalog in the setup, and here after the save.
   final ItemCatalog? catalog;
   final Clock clock;
 
@@ -474,8 +473,8 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
   SelfAssessment? _done;
   ({int soFar, int waiting})? _units;
 
-  /// The item kinds for the Words, Grammar and Listening lines: [SelfAssessmentWidget.catalog], else the
-  /// shipped catalog, loaded once the celebration shows. Null until then, or if it fails.
+  /// The item kinds for the Words, Grammar and Listening lines: [SelfAssessmentWidget.catalog],
+  /// else the shipped catalog, loaded once the celebration shows. Null until then, or if it fails.
   ItemCatalog? _catalog;
 
   int _loads = 0;
@@ -634,8 +633,8 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
     }
   }
 
-  /// Loads the shipped catalog for the Words, Grammar and Listening lines, after the celebration shows.
-  /// Until it loads, or if it fails, only the Conversation line shows.
+  /// Loads the shipped catalog for the Words, Grammar and Listening lines, after the celebration
+  /// shows. Until it loads, or if it fails, only the Conversation line shows.
   Future<void> _loadCatalog(int load) async {
     try {
       final catalog = await ItemCatalog.load();

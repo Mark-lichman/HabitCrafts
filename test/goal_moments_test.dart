@@ -3,9 +3,10 @@
 // The "I did it" celebration lists the skill's Words and Grammar lines with their colour dots
 // counted from the skill's items and their Mastered state, with the board copy "The rest count
 // the day each is Mastered" (Phase 2 ruling, Mark, 2026-12-09). A listening skill adds a
-// Listening line beside them, as the tree's addsOf counts it (onboarding plan Task 24). It says what the done skill
-// unlocks, the skills that open next, with a "See the branch" link to the tree. The big goal page
-// draws How much English as a small trend chart, oldest first, in place of the text line.
+// Listening line beside them, as the tree's addsOf counts it (onboarding plan Task 24). It says
+// what the done skill unlocks, the skills that open next, with a "See the branch" link to the
+// tree. The big goal page draws How much English as a small trend chart, oldest first, in place of
+// the text line.
 //
 // The goals are made up (D4). The items come from the test course fixture.
 
