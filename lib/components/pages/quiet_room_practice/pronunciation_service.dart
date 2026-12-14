@@ -792,8 +792,9 @@ class _Listen {
   /// is not room noise, so it is left out.
   final List<double> _sorted = [];
 
-  /// The room level and the silence level that follows from it. Null until the room is
-  /// measured.
+  /// The room level and the silence level that follows from it. The room level is null
+  /// until a chunk that carries a signal measures it. The silence level is set at the first
+  /// measure.
   double? _roomDbfs;
   double? _silenceAt;
 
@@ -857,13 +858,15 @@ class _Listen {
   /// the silence level, then judges every chunk not yet counted as speech. The room level
   /// only falls. A chunk that a lower room level turns into speech keeps its own time, so
   /// the silence span still starts at the learner's last sound. With no chunk that carries
-  /// a signal, the levels stay at their quiet-room floor.
+  /// a signal, the levels sit at their quiet-room floor for this call only. The room level
+  /// stays unset, so digital silence from a microphone that opens late never locks it
+  /// at negative infinity.
   void _measureRoom() {
     final n = _sorted.length;
     final low = n == 0
         ? double.negativeInfinity
         : _sorted[((n - 1) * PronunciationService.roomPercentile).floor()];
-    final room = _roomDbfs = math.min(_roomDbfs ?? low, low);
+    final room = n == 0 ? low : (_roomDbfs = math.min(_roomDbfs ?? low, low));
     final speechAt = PronunciationService.speechLevelFor(room);
     _silenceAt = PronunciationService.silenceLevelFor(room);
     _unheard.removeWhere((c) {
