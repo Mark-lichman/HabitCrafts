@@ -177,6 +177,49 @@ void main() {
       expect(m.goalLine, 'I can talk about food · 3 of 3 · ready');
     });
 
+    test(
+        'the goal line takes the first open skill in gate order, not by end day',
+        () {
+      SmallGoal skill(String id, String canDo, List<String> items, int endDay,
+              {List<String> gate = const [], int? doneDay}) =>
+          SmallGoal(
+            id: id,
+            bigGoalId: 'trip',
+            canDo: canDo,
+            itemIds: items,
+            gate: gate,
+            startDay: 10,
+            endDay: endDay,
+            milestoneDay: endDay - 10,
+            keyPhrase: 'たべものがすきです',
+            successQuestions: const ['One?', 'Two?', 'Three?'],
+            doneDay: doneDay,
+          );
+      // "way" ends first, and its gate "greet" ends last. Gate order puts "way" after
+      // "greet", so "drink" comes before both. By end day "way" comes first.
+      GoalSnapshot snapshot({int? drinkDone}) => GoalSnapshot(bigGoals: const [
+            bigGoal
+          ], smallGoals: [
+            skill('way', 'I can ask the way.',
+                [for (final w in words.take(3)) w.id], 100,
+                gate: const ['greet']),
+            skill('drink', 'I can order a drink.', [words[3].id, words[4].id],
+                200,
+                doneDay: drinkDone),
+            skill('greet', 'I can greet a guest.', [words[5].id], 300,
+                doneDay: today - 1),
+          ]);
+      String? line(GoalSnapshot g) => sessionMomentsOf(
+              day: today, catalog: catalog, mastery: states(), goals: g)
+          .goalLine;
+
+      // "way" and "drink" are both open: "way" is ready, "drink" is growing.
+      expect(line(snapshot()), 'I can order a drink · 0 of 2 · 2 to go');
+      // With "drink" done, the open skill left is "way".
+      expect(line(snapshot(drinkDone: today - 1)),
+          'I can ask the way · 3 of 3 · ready');
+    });
+
     test('no main goal, or every skill done, shows no goal line', () {
       expect(
           sessionMomentsOf(day: today, catalog: catalog, mastery: states())
