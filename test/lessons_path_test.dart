@@ -348,7 +348,8 @@ void main() {
         expect(find.byKey(ValueKey('path-$l')), findsOneWidget, reason: '第$l課');
         expect(find.text(rowHeading(l)), findsOneWidget);
       }
-      // The widget reads the course's no-sheet lessons itself, so 第1課 shows too.
+      // The path takes the course's no-sheet lessons as missingLessons, so 第1課 shows too.
+      // The widget's own read is the no-catalog test below.
       for (final l in courseWordsLessons) {
         expect(find.byKey(ValueKey('path-$l')), findsOneWidget, reason: '第$l課');
         expect(find.text('第$l課'), findsOneWidget);

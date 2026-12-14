@@ -13,8 +13,9 @@
 //     hears only silence grades unscored (`gradeSpokenAnswer`), and the learner can play back
 //     the recording of any check that heard speech, scored or not (Learning rule 6).
 //   * #423: in a room with steady noise above the old -40 dBFS speech level, speech still ends
-//     on the silence rule, not the cap, and noise alone runs to the cap as unverified, never
-//     wrong. `stopListening` (the Stop button) ends a listen at once and scores what was
+//     on the silence rule, not the cap, and noise alone below the speech ceiling runs to the
+//     cap as unverified, never wrong. Noise above the ceiling counts as speech and is scored.
+//     `stopListening` (the Stop button) ends a listen at once and scores what was
 //     heard. The recorder asks the platform for noise suppression and echo cancellation.
 //     A learner who speaks at once, below the speech ceiling, is heard when the first quiet
 //     stretch shows the real room, and the silence span still starts at their last sound.

@@ -262,7 +262,8 @@ String restLine(int toGo) => '$toGo to go. $kRestCountLine';
 /// in board order:
 ///   * Words, then Grammar, when [kindOf] names an item of that kind: Words for a word and
 ///     Grammar for any other kind, as the tree's `addsOf` splits them outside a listening skill,
-///     whose items `addsOf` counts toward Listening. "+N" counts the items
+///     whose items `addsOf` counts toward Listening. This list still splits a listening skill's
+///     items by kind. "+N" counts the items
 ///     Mastered (in [mastery]) on or after [since], the big goal's start day. An item Mastered
 ///     before [since] was already the learner's and counts for neither. An item not Mastered
 ///     yet adds the [restLine] note. An item with no known kind adds nothing;

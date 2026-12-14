@@ -55,9 +55,9 @@
 // it says so and offers "Set your first goal", which opens the big goal setup. With big goals
 // but none active, "See all goals" opens All goals. So the tab is never blank.
 //
-// Only the main goal's tree is the Goals tab: no goal named, or the main goal named. A tree for
-// any other goal (a paused goal, a second goal, a goal not on the account) marks no tab
-// current, so its Goals tab takes a tap and opens the Goals tab page: the north star tree when
+// Only the main goal's tree marks the Goals tab current: no goal named, or the main goal
+// named. A tree for any other goal (a paused goal, a second goal, a goal not on the account)
+// marks no tab current, so its Goals tab takes a tap and opens the Goals tab page: the north star tree when
 // any goal supports another, else the main goal's tree (Phase 1 ruling, End state 1; onboarding
 // plan Task 10).
 //
