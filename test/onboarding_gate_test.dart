@@ -21,6 +21,8 @@ import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_w
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
 import 'package:habit_craft/quiet_room/onboarding/onboarding_gate.dart';
 import 'package:habit_craft/quiet_room/onboarding/onboarding_state.dart';
+import 'package:habit_craft/quiet_room/onboarding/onboarding_widget.dart'
+    show FirebaseOnboardingWidget, OnboardingWidget;
 
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -383,12 +385,13 @@ void main() {
       }
     });
 
-    testWidgets('/onboarding builds the Quiet Room placeholder',
+    testWidgets('/onboarding builds the onboarding steps (Task 14)',
         (tester) async {
       final router = appRouter();
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
       expect(routeScreen(tester, router, '/onboarding'),
-          isA<OnboardingPlaceholderWidget>());
+          isA<FirebaseOnboardingWidget>());
+      expect(OnboardingWidget.routeName, OnboardingPlaceholderWidget.routeName);
       expect(router.namedLocation(OnboardingPlaceholderWidget.routeName),
           '/onboarding');
     });

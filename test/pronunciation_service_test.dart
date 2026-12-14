@@ -19,6 +19,9 @@
 //     heard. The recorder asks the platform for noise suppression and echo cancellation.
 //     A learner who speaks at once, below the speech ceiling, is heard when the first quiet
 //     stretch shows the real room, and the silence span still starts at their last sound.
+//   * #433: steady noise that a suppressor fades after the start is not speech, because a
+//     steady stretch of roomWindow confirms the room, and a quiet first chunk never sets
+//     the room, also when digital silence from a late-opening microphone comes before it.
 //
 // Every seam is faked: no microphone, no network, no Firebase.
 
@@ -72,6 +75,10 @@ const _nearCeiling =
     2067; // about -24 dBFS: steady noise less than the gap below the speech ceiling
 const _overCeiling =
     4125; // about -18 dBFS: steady noise above the speech ceiling
+const _faded =
+    58; // about -55 dBFS: [_noise] after a platform suppressor fades it (operator ruling, #433)
+// about -70 dBFS: a microphone ramp-up dip in the first signal chunk (operator ruling, #433)
+const _rampDip = 10;
 
 /// The level of [_pcm] at [amp] in dB full scale, by the square-wave rule: the RMS of a
 /// square wave is its amplitude. It does not go through [PronunciationService.dbfs].
@@ -1119,6 +1126,84 @@ void main() {
       expect((await f).verdict, Judgement.correct);
     });
 
+    test(
+        'steady noise that a suppressor fades after the start is not speech '
+        '(#433)', () async {
+      expect(_dbfsOf(_faded), closeTo(-55, 0.1));
+      // The faded level makes the noise speech against it, so only the bound on judging
+      // earlier chunks again keeps the noise unheard.
+      expect(_dbfsOf(_noise),
+          greaterThan(PronunciationService.speechLevelFor(_dbfsOf(_faded))));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      var done = false;
+      final f = rig.service.check(_sentence).whenComplete(() => done = true);
+      await _flush();
+      final started = rig.clock.now();
+      await rig.feed(_noise, 1000);
+      await rig.feed(
+          _faded, PronunciationService.listenCap.inMilliseconds - 1500);
+      expect(done, isFalse, reason: 'no speech, so only the cap ends it');
+      await rig.feed(_faded, 1000);
+      final r = await f;
+      expect(
+          rig.clock.now().difference(started), PronunciationService.listenCap);
+      expect(r.verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+      expect(rig.service.lastRecording, isNull);
+    });
+
+    test('a quiet first chunk does not set the room (#433)', () async {
+      expect(_dbfsOf(_rampDip), closeTo(-70, 0.5));
+      // Against a room set by the dip, the noise would be speech.
+      expect(_dbfsOf(_noise),
+          greaterThan(PronunciationService.speechLevelFor(_dbfsOf(_rampDip))));
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_rampDip, 100);
+      await rig.feed(
+          _noise, PronunciationService.listenCap.inMilliseconds + 500);
+      final r = await f;
+      expect(r.verdict, Judgement.unverified);
+      expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+      expect(rig.service.lastRecording, isNull);
+    });
+
+    // A late-opening microphone sends digital silence, then its ramp-up dip. The dip is
+    // the first chunk that carries a signal, so it never sets the room either. The
+    // digital silence ends inside the room window in one case and past it in the other.
+    for (final silentMs in [200, 600]) {
+      test(
+          'a quiet first signal chunk after ${silentMs}ms of digital silence '
+          'does not set the room (#433)', () async {
+        expect(
+            _dbfsOf(_noise),
+            greaterThan(
+                PronunciationService.speechLevelFor(_dbfsOf(_rampDip))));
+        final rig = _Rig(reply: _fixture(_goodFixture));
+        final f = rig.service.check(_sentence);
+        await _flush();
+        await rig.feed(0, silentMs);
+        await rig.feed(_rampDip, 100);
+        await rig.feed(
+            _noise, PronunciationService.listenCap.inMilliseconds + 500);
+        expect((await f).verdict, Judgement.unverified);
+        expect(rig.events, isEmpty, reason: 'noise is not sent for scoring');
+      });
+    }
+
+    test('a quiet first chunk before steady noise ends unverified on a Stop',
+        () async {
+      final rig = _Rig(reply: _fixture(_goodFixture));
+      final f = rig.service.check(_sentence);
+      await _flush();
+      await rig.feed(_rampDip, 100);
+      await rig.feed(_noise, 2000);
+      await rig.service.stopListening();
+      expect((await f).verdict, Judgement.unverified);
+      expect(rig.events, isEmpty);
+    });
+
     test('a quiet room keeps the fixed levels, a noisy one raises them', () {
       expect(PronunciationService.speechLevelFor(-61),
           PronunciationService.speechDbfs);
@@ -1236,6 +1321,72 @@ void main() {
       for (final flag in ['noiseSuppress', 'echoCancel']) {
         expect(body, contains('`$flag`'));
       }
+    });
+
+    test('the Speak-drill doc states the steady-noise rule of the listen', () {
+      final doc = File('docs/japanese-lessons.md')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      final from = doc.indexOf('**Stops listening by itself.**');
+      final to = doc.indexOf('**Stop scores, Cancel drops.**');
+      expect(from, isNonNegative);
+      expect(to, greaterThan(from));
+      final rule = doc.substring(from, to);
+
+      expect(rule,
+          contains('its first chunk that carries a signal never sets the room'),
+          reason: 'a microphone ramp-up dip cannot set the room (#433)');
+      expect(
+          rule,
+          contains('Steady background noise at or above '
+              '`PronunciationService.speechCeilingDbfs` counts as speech.'));
+      expect(
+          rule,
+          contains(
+              'Steady noise from `PronunciationService.speechLevelFor(room)` '
+              'minus `PronunciationService.speechSilenceGapDb` up to the speech '
+              'level is neither speech nor silence, so a listen that heard speech '
+              'runs to `PronunciationService.listenCap` there, and Stop ends it.'));
+      expect(rule, contains('Quieter steady noise is silence after speech.'));
+      expect(
+          rule,
+          contains('A steady stretch at the room level that lasts '
+              '`PronunciationService.roomWindow` confirms the room, so a later '
+              'fall (a suppressor that fades the noise) never turns the earlier '
+              'noise into speech.'));
+      expect(doc, isNot(contains('is never speech')),
+          reason: 'noise at or above the ceiling counts as speech, and the '
+              'band below the speech level is neither speech nor silence');
+
+      // Each member the rule names is declared in the service, and the rule gives
+      // no level or time as a bare number.
+      final source = File('lib/components/pages/quiet_room_practice/'
+              'pronunciation_service.dart')
+          .readAsStringSync();
+      final members = {
+        for (final m
+            in RegExp(r'`PronunciationService\.(\w+)').allMatches(rule))
+          m.group(1)!
+      };
+      expect(
+          members,
+          containsAll([
+            'silenceAfterSpeech',
+            'listenCap',
+            'roomWindow',
+            'speechCeilingDbfs',
+            'speechLevelFor',
+            'speechSilenceGapDb',
+            'roomPercentile',
+          ]));
+      for (final member in members) {
+        expect(
+            RegExp('static [^;=(\\n]*\\b$member\\b\\s*[=(]').hasMatch(source),
+            isTrue,
+            reason: '$member is a static member of PronunciationService');
+      }
+      expect(RegExp(r'\d\s*(dB|ms\b|s\b)').hasMatch(rule), isFalse,
+          reason: 'a level or a time in the rule goes by its constant name');
     });
 
     test('the recorder asks the platform for its voice filters', () {

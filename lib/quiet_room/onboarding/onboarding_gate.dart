@@ -14,8 +14,9 @@
 // change, and a remembered account shows Today on the first frame with no second read. A
 // "not onboarded" answer is never remembered, because onboarding sets `done` later.
 //
-// [OnboardingPlaceholderWidget] is the `/onboarding` screen until Phase 5 of the plan puts the
-// onboarding steps there. It keeps the route name `onboarding`, which the push handler knows.
+// [OnboardingPlaceholderWidget] holds the `/onboarding` route name and path, which the push
+// handler knows. Since Task 14 the route builds the onboarding steps there
+// (onboarding_widget.dart), and the placeholder screen stays only for the gate's own tests.
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -105,7 +106,8 @@ class _OnboardingGateState extends State<OnboardingGate> {
           child: const SizedBox.expand());
 }
 
-/// The `/onboarding` screen until the plan's Phase 5 fills it with the onboarding steps.
+/// The `/onboarding` route name and path, and a plain Quiet Room screen the gate's tests route
+/// to. The app's route builds the onboarding steps (onboarding_widget.dart) instead.
 class OnboardingPlaceholderWidget extends StatelessWidget {
   const OnboardingPlaceholderWidget({super.key});
 

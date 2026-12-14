@@ -13,8 +13,9 @@
 //
 // Board 22 (plan 2026-12-11 onboarding, Task 11, End states 4 and 6): the skills are paired
 // pills in gate order, a locked skill has its gate caption under its pill, the milestone node
-// tops the trunk and the roots row ends it. A listening skill adds to Listening (#398). A goal
-// that supports another links up to the north star tree.
+// tops the trunk and the roots row ends it. A listening skill adds each item to Listening and
+// to its own kind (#398, ruling 5B), and the roots row lists only the core skills some skill
+// adds to (ruling 4A, Task 24). A goal that supports another links up to the north star tree.
 //
 // The goals and items are made up (D4).
 
@@ -330,12 +331,25 @@ void main() {
       expect(tree.branches.single.gate, ['gone']);
     });
 
-    test('the roots are the core skills the goal\'s skills build', () {
+    test(
+        'with no item kinds known, the roots are the core skills the skills name',
+        () {
       final goals = coffeeGoals();
       final tree =
           goalTreeOf(goals.bigGoals.first, goals.smallGoals, coffeeMastery());
       expect(tree.roots,
           [CoreSkill.words, CoreSkill.grammar, CoreSkill.conversation]);
+    });
+
+    test(
+        'with the item kinds known, the roots are the core skills the skills add to',
+        () {
+      final goals = coffeeGoals();
+      final tree = goalTreeOf(
+          goals.bigGoals.first, goals.smallGoals, coffeeMastery(),
+          kindOf: (id) => catalog.byId(id)?.kind);
+      // Every item is a word: no skill adds to Grammar, though "order" names it.
+      expect(tree.roots, [CoreSkill.words, CoreSkill.conversation]);
     });
 
     test('the main goal is the active goal due first', () {
@@ -347,6 +361,63 @@ void main() {
           'c');
       expect(mainGoalOf([big('b', due: 80), big('a', due: 80)])?.id, 'a');
       expect(mainGoalOf([big('x', status: GoalStatus.paused)]), isNull);
+    });
+
+    group('the short-term goal (operator ruling 1, 2026-12-13)', () {
+      test('with no goal supporting another it is the main goal', () {
+        final goals = [big('b', due: 80), big('a', due: 80), big('c', due: 70)];
+        expect(shortTermGoalOf(goals)?.id, 'c');
+        expect(shortTermGoalOf(goals)?.id, mainGoalOf(goals)?.id);
+        expect(
+            shortTermGoalOf([big('b', due: 80), big('a', due: 80)])?.id, 'a');
+        expect(shortTermGoalOf([big('x', status: GoalStatus.paused)]), isNull);
+        expect(shortTermGoalOf(const []), isNull);
+      });
+
+      test('a north star due first gives way to the goal that supports it', () {
+        final goals = [
+          big('star', due: 50),
+          big('kana', due: 90).copyWith(supportsGoalId: 'star'),
+        ];
+        expect(mainGoalOf(goals)?.id, 'star');
+        expect(shortTermGoalOf(goals)?.id, 'kana');
+      });
+
+      test('a paused supporter leaves its north star short-term', () {
+        final goals = [
+          big('star', due: 50),
+          big('kana', due: 30, status: GoalStatus.paused)
+              .copyWith(supportsGoalId: 'star'),
+        ];
+        expect(shortTermGoalOf(goals)?.id, 'star');
+        // A chain three deep: the goal at the bottom is the short-term goal.
+        expect(
+            shortTermGoalOf([
+              big('star', due: 10),
+              big('mid', due: 20).copyWith(supportsGoalId: 'star'),
+              big('low', due: 90).copyWith(supportsGoalId: 'mid'),
+              big('solo', due: 95),
+            ])?.id,
+            'low');
+      });
+
+      test(
+          'a cycle that rules out every active goal falls back to the main goal',
+          () {
+        final goals = [
+          big('a', due: 10).copyWith(supportsGoalId: 'b'),
+          big('b', due: 20).copyWith(supportsGoalId: 'a'),
+        ];
+        expect(shortTermGoalOf(goals)?.id, 'a');
+        expect(shortTermGoalOf(goals)?.id, mainGoalOf(goals)?.id);
+        // The other order: the fallback follows the due day, not list order.
+        final swapped = [
+          big('a', due: 20).copyWith(supportsGoalId: 'b'),
+          big('b', due: 10).copyWith(supportsGoalId: 'a'),
+        ];
+        expect(shortTermGoalOf(swapped)?.id, 'b');
+        expect(shortTermGoalOf(swapped)?.id, mainGoalOf(swapped)?.id);
+      });
     });
 
     test('each item of a skill reads Mastered, waiting or learning', () {
@@ -450,10 +521,13 @@ void main() {
       expect(find.byKey(const ValueKey('tree-branch-pack')), findsNothing);
       expect(find.text('2 of 3 past Learning'), findsOneWidget);
       expect(find.byKey(const ValueKey('tree-roots')), findsOneWidget);
-      for (final r in ['words', 'grammar', 'conversation']) {
+      // Every item is a word, so no skill adds to Grammar though "order" names it (ruling 4A).
+      for (final r in ['words', 'conversation']) {
         expect(find.byKey(ValueKey('tree-root-$r')), findsOneWidget);
       }
-      expect(find.byKey(const ValueKey('tree-root-kanji')), findsNothing);
+      for (final r in ['kanji', 'grammar']) {
+        expect(find.byKey(ValueKey('tree-root-$r')), findsNothing);
+      }
     });
 
     testWidgets('a locked skill is dashed and names its gate', (tester) async {
@@ -1103,8 +1177,9 @@ void main() {
 
   // Plan 2026-12-11 onboarding, Task 11 (#398, D8, End states 4 and 6; board 22): the goal tree
   // draws a trunk, the skills as paired pills in gate order, a gate caption under each locked
-  // skill, the milestone node and the roots row. A listening skill adds to Listening. A goal that
-  // supports another links back up to the north star tree.
+  // skill, the milestone node and the roots row. A listening skill adds each item to Listening
+  // and to its own kind, and the roots row lists only the core skills some skill adds to (Task
+  // 24, rulings 5B and 4A). A goal that supports another links back up to the north star tree.
   group('the goal tree, board 22', () {
     test('the skills come in gate order: each after the skills it waits for',
         () {
@@ -1147,7 +1222,64 @@ void main() {
       expect(milestoneLine(tree), 'Due ${dayLabel(90)}');
     });
 
-    test('a listening skill adds to Listening, not Words (#398)', () {
+    // Operator ruling 5B (2026-12-13, Task 24): each item of a listening skill counts toward
+    // Listening and toward its own kind.
+    test('a listening skill with 2 words and 1 grammar item adds 3, 2 and 1',
+        () {
+      final tree = goalTreeOf(
+          big('coffee'),
+          [
+            small('hear',
+                items: ['w1', 'w2', 'g1'], roots: {CoreSkill.listening}),
+          ],
+          const {},
+          kindOf: (id) => const {
+                'w1': ItemKind.word,
+                'w2': ItemKind.word,
+                'g1': ItemKind.grammar,
+              }[id]);
+      final hear = tree.branches.single;
+      expect(hear.adds, {
+        CoreSkill.words: 2,
+        CoreSkill.grammar: 1,
+        CoreSkill.listening: 3,
+        CoreSkill.conversation: 1,
+      });
+      expect(addsLine(hear),
+          'adds 2 Words, 1 Grammar, 3 Listening, 1 Conversation');
+      // The roots row lists each core skill the skill adds to, in CoreSkill order.
+      expect(tree.roots, [
+        CoreSkill.words,
+        CoreSkill.grammar,
+        CoreSkill.listening,
+        CoreSkill.conversation,
+      ]);
+    });
+
+    // Operator ruling 4A (2026-12-13, Task 24): the roots row lists only the core skills some
+    // skill on the tree adds to. No item kind is Kanji, so Kanji never shows.
+    test(
+        'a tree whose skills name Kanji but add no kanji item has no Kanji root',
+        () {
+      final ids = wordIds;
+      final tree = goalTreeOf(
+          big('coffee'),
+          [
+            small('read',
+                items: ids,
+                roots: {CoreSkill.kanji, CoreSkill.words, CoreSkill.grammar}),
+          ],
+          const {},
+          kindOf: (id) => catalog.byId(id)?.kind);
+      expect(tree.roots, [CoreSkill.words, CoreSkill.conversation]);
+      // With the item kinds not known yet, Kanji still does not show.
+      final early = goalTreeOf(big('coffee'), [
+        small('read', items: ids, roots: {CoreSkill.kanji, CoreSkill.words}),
+      ], const {});
+      expect(early.roots, isNot(contains(CoreSkill.kanji)));
+    });
+
+    test('a listening skill adds to Listening and to Words (#398)', () {
       final ids = wordIds;
       final tree = goalTreeOf(
           big('coffee'),
@@ -1165,7 +1297,7 @@ void main() {
           const {},
           kindOf: (id) => catalog.byId(id)?.kind);
       final hear = tree.branches.firstWhere((b) => b.skill.id == 'hear');
-      expect(addsLine(hear), 'adds 3 Listening, 1 Conversation');
+      expect(addsLine(hear), 'adds 3 Words, 3 Listening, 1 Conversation');
       final sheet = tree.branches.firstWhere((b) => b.skill.id == 'sheet');
       expect(addsLine(sheet), 'adds 3 Words, 1 Conversation');
       // Every root the tree lists has a skill that adds to it.
@@ -1176,7 +1308,9 @@ void main() {
       }
     });
 
-    test('a grammar item in a listening skill counts toward Listening too', () {
+    test(
+        'a word and a grammar item in a listening skill each count toward Listening '
+        'and their own kind', () {
       final tree = goalTreeOf(
           big('coffee'),
           [
@@ -1189,8 +1323,30 @@ void main() {
                 'w1': ItemKind.word,
                 'g1': ItemKind.grammar,
               }[id]);
+      expect(addsLine(tree.branches.single),
+          'adds 1 Words, 1 Grammar, 2 Listening, 1 Conversation');
+    });
+
+    testWidgets('the roots row shows no Kanji root when no skill adds kanji',
+        (tester) async {
+      final ids = wordIds;
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+              goalId: 'coffee',
+              goals: FakeGoals(GoalSnapshot(bigGoals: [
+                big('coffee')
+              ], smallGoals: [
+                small('read', items: ids, roots: {CoreSkill.kanji}),
+              ])),
+              store: store,
+              catalog: catalog));
+      expect(find.byKey(const ValueKey('tree-roots')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-root-kanji')), findsNothing);
+      expect(find.byKey(const ValueKey('tree-root-words')), findsOneWidget);
       expect(
-          addsLine(tree.branches.single), 'adds 2 Listening, 1 Conversation');
+          find.byKey(const ValueKey('tree-root-conversation')), findsOneWidget);
     });
 
     testWidgets(
@@ -1247,12 +1403,9 @@ void main() {
               .topLeft
               .x,
           greaterThanOrEqualTo(20));
-      // Each root carries its colour dot.
-      for (final r in [
-        CoreSkill.words,
-        CoreSkill.grammar,
-        CoreSkill.conversation
-      ]) {
+      // Each root carries its colour dot. The coffee items are all words, so no skill adds to
+      // Grammar and the row has no Grammar root (ruling 4A, Task 24).
+      for (final r in [CoreSkill.words, CoreSkill.conversation]) {
         final dots = tester.widgetList<SkillDot>(find.descendant(
             of: find.byKey(ValueKey('tree-root-${r.name}')),
             matching: find.byType(SkillDot)));

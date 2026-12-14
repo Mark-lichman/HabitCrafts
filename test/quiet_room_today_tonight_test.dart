@@ -457,7 +457,7 @@ void main() {
     });
 
     testWidgets(
-        'on a first launch the card asks for the studied lessons, and Start opens the '
+        'on a first launch the card says the pace, and Start opens the '
         'seed confirmation', (tester) async {
       final store = JpStoreMemory();
       await pumpToday(tester, store);

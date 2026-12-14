@@ -199,11 +199,18 @@ example that joins forms with ／ becomes one sentence per form.
   ends after a silence that follows speech, or at a cap. The timings are
   `PronunciationService.silenceAfterSpeech` and `PronunciationService.listenCap`. Speech and
   silence are judged against the room (#423): each listen measures the room level from its first
-  `PronunciationService.roomWindow` on, so steady background noise is never speech. The room
-  level is a low level of the listen so far (`PronunciationService.roomPercentile`) and only
-  falls, so a learner who speaks at once is heard after their first quiet stretch. The recorder
-  also turns on the platform's noise suppression and echo cancellation, and Android records
-  from its voice-recognition source.
+  `PronunciationService.roomWindow` on, and its first chunk that carries a signal never sets
+  the room (#433). Steady background noise at or above `PronunciationService.speechCeilingDbfs`
+  counts as speech. Steady noise from `PronunciationService.speechLevelFor(room)` minus
+  `PronunciationService.speechSilenceGapDb` up to the speech level is neither speech nor
+  silence, so a listen that heard speech runs to `PronunciationService.listenCap` there, and
+  Stop ends it. Quieter steady noise is silence after speech. The room level is a low level of
+  the listen so far (`PronunciationService.roomPercentile`) and only falls, so a learner who
+  speaks at once is heard after their first quiet stretch. A steady stretch at the room level
+  that lasts `PronunciationService.roomWindow` confirms the room, so a later fall (a suppressor
+  that fades the noise) never turns the earlier noise into speech. The recorder also turns on
+  the platform's noise suppression and echo cancellation, and Android records from its
+  voice-recognition source.
 - **Stop scores, Cancel drops.** Stop beside the listening bars ends the listen at once and
   scores what was heard, on the speak drill and on a session's say cards (#423). Cancel on the
   speak drill throws a false start away, and its attempt is dropped instead of shown.
