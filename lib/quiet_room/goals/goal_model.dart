@@ -7,6 +7,9 @@
 // - A big goal ([BigGoal]) holds the why, the end state with its due day, the weekly check-in
 //   day, a required if-then and a status, and an optional pace: lessons a week and a size
 //   estimate (plan 2026-12-09 starter tree, Task 6). Pausing or dropping is a normal choice.
+//   A big goal may support another big goal ([BigGoal.supportsGoalId], plan 2026-12-11
+//   onboarding, Task 10, #394): the goal at the top of a chain of such links is a north star.
+//   [supportChoices] lists the goals one may support without closing a cycle.
 // - A small goal ([SmallGoal]) is a goal skill: a can-do with its items (the tools), a gate of
 //   other skills that must be done first, the core skills it builds (its roots), an end day, a
 //   milestone day, a key phrase, 3 success questions, an optional if-then, and the judge of each
@@ -133,6 +136,12 @@ enum SkillStatus {
 String _str(Object? v) => v is String ? v : '';
 int _int(Object? v, [int fallback = 0]) => v is int ? v : fallback;
 int? _intOrNull(Object? v) => v is int ? v : null;
+
+/// [v] as a non-empty string, else null.
+String? _idOrNull(Object? v) => v is String && v.isNotEmpty ? v : null;
+
+/// Marks a `copyWith` argument the caller left out, so null can still clear a field.
+const Object _unset = Object();
 List<String> _strings(Object? v) =>
     v is List ? [for (final e in v) _str(e)] : const <String>[];
 
@@ -220,6 +229,7 @@ class BigGoal {
     this.rawStatus,
     this.lessonsPerWeek,
     this.sizeEstimate,
+    this.supportsGoalId,
   });
 
   factory BigGoal.fromMap(Map<String, dynamic> m) {
@@ -228,6 +238,7 @@ class BigGoal {
     return BigGoal(
       lessonsPerWeek: _intOrNull(m['lessonsPerWeek']),
       sizeEstimate: _intOrNull(m['sizeEstimate']),
+      supportsGoalId: _idOrNull(m['supportsGoalId']),
       id: _str(m['id']),
       why: _str(m['why']),
       endState: _str(m['endState']),
@@ -271,6 +282,12 @@ class BigGoal {
   /// About how many new words and grammar the learner expects the goal to take, or null.
   final int? sizeEstimate;
 
+  /// The id of the big goal this goal supports, or null when it supports none (plan
+  /// 2026-12-11 onboarding, Task 10, #394). A goal an older build wrote has none.
+  final String? supportsGoalId;
+
+  /// A copy with the fields given. [supportsGoalId] left out keeps the link, and null clears
+  /// it.
   BigGoal copyWith({
     String? why,
     String? endState,
@@ -278,6 +295,7 @@ class BigGoal {
     int? checkInWeekday,
     IfThen? ifThen,
     GoalStatus? status,
+    Object? supportsGoalId = _unset,
   }) =>
       BigGoal(
         id: id,
@@ -291,10 +309,13 @@ class BigGoal {
         rawStatus: status == null ? rawStatus : null,
         lessonsPerWeek: lessonsPerWeek,
         sizeEstimate: sizeEstimate,
+        supportsGoalId: identical(supportsGoalId, _unset)
+            ? this.supportsGoalId
+            : supportsGoalId as String?,
       );
 
-  /// The wire map. A null pace field is left out, so a goal with no pace writes the same keys
-  /// an older build wrote.
+  /// The wire map. A null pace field or a null [supportsGoalId] is left out, so a goal with
+  /// neither writes the same keys an older build wrote.
   Map<String, dynamic> toMap() => {
         'id': id,
         'why': why,
@@ -306,8 +327,43 @@ class BigGoal {
         'status': rawStatus ?? status.name,
         if (lessonsPerWeek != null) 'lessonsPerWeek': lessonsPerWeek,
         if (sizeEstimate != null) 'sizeEstimate': sizeEstimate,
+        if (supportsGoalId != null) 'supportsGoalId': supportsGoalId,
       };
 }
+
+/// The goal in [goals] that [goal] supports, or null when it names none, names itself or names
+/// a goal not in [goals].
+BigGoal? supportedGoalOf(BigGoal goal, Iterable<BigGoal> goals) {
+  final id = goal.supportsGoalId;
+  if (id == null || id == goal.id) return null;
+  return goals.where((g) => g.id == id).firstOrNull;
+}
+
+/// Whether [goalId] supporting [targetId] would close a cycle: [targetId] is [goalId], or
+/// [goalId] sits up [targetId]'s chain of supported goals. A cycle already in [goals] (a broken
+/// save) ends the walk, so it never loops.
+bool supportWouldCycle(
+    String goalId, String targetId, Iterable<BigGoal> goals) {
+  final byId = {for (final g in goals) g.id: g};
+  final seen = <String>{};
+  String? at = targetId;
+  while (at != null && seen.add(at)) {
+    if (at == goalId) return true;
+    at = byId[at]?.supportsGoalId;
+  }
+  return false;
+}
+
+/// The goals in [goals] that goal [goalId] may support, due first (ties by id): every other
+/// goal, less any that would close a cycle ([supportWouldCycle]). Null [goalId] is a new goal,
+/// which no goal supports yet, so it may support any goal.
+List<BigGoal> supportChoices(String? goalId, Iterable<BigGoal> goals) => [
+      for (final g in goals)
+        if (goalId == null || !supportWouldCycle(goalId, g.id, goals)) g
+    ]..sort((a, b) {
+        final byDue = a.dueDay.compareTo(b.dueDay);
+        return byDue != 0 ? byDue : a.id.compareTo(b.id);
+      });
 
 /// A small goal: one goal skill under a big goal.
 class SmallGoal {

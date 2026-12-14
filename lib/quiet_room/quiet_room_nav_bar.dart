@@ -3,7 +3,9 @@
 // The shared Quiet Room nav bar (plan 2026-12-06 design update, Task 1, D1 and D3). One bar,
 // five tabs, on every main screen:
 //   * Today: the signed-in home, served at `homePage` (nav.dart has no `quietRoomToday` route);
-//   * Goals: the main goal's tree, `/quietRoomGoalTree` with no goal named;
+//   * Goals: `/quietRoomGoalTree` with no goal named, which builds the north star tree
+//     (north_star_tree_widget.dart, plan 2026-12-11 onboarding, Task 10) when any goal
+//     supports another, else the main goal's tree;
 //   * Library: the Quiet Room Library, served at `libraryPage` (nav.dart registers no
 //     `/quietRoomLibrary` route; `libraryPage` builds QuietRoomLibraryWidget);
 //   * Progress: the quest log, `/quietRoomGoals`, which carries the Study record link;
@@ -12,8 +14,8 @@
 // A tab switches with `goNamed`, not `pushNamed`, so moving between tabs never grows the back
 // stack. The current tab does nothing when tapped. A screen that belongs to no tab passes no
 // current tab, so every tab takes a tap: a goal's tree for a goal that is not the main goal is
-// not the Goals tab, and its Goals tab opens the main goal's tree (design update Phase 1
-// ruling, Task 6).
+// not the Goals tab, and its Goals tab opens the Goals tab's tree: the north star tree, or the
+// main goal's tree (design update Phase 1 ruling, Task 6; onboarding plan Task 10).
 //
 // A screen opened with `Navigator.push` (a goal's tree from All goals, All goals from the tree)
 // sits over the router's page as a route with no page. The router does not know that route, so
