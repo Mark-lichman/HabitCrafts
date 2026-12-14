@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
@@ -281,6 +282,7 @@ void main() {
   testWidgets(
       'the item page shows an "i" beside the dots line that opens the same '
       'text (#321)', (tester) async {
+    final semantics = tester.ensureSemantics();
     final catalog = ItemCatalog.fromDocs(
         _read('test/fixtures/course/jp_grammar.json'),
         _read('test/fixtures/course/jp_lessons.json'));
@@ -323,6 +325,18 @@ void main() {
     await tester.tap(find.text(kProgressDotsCloseLabel));
     await tester.pumpAndSettle();
     expect(dialog, findsNothing);
+
+    // A screen reader can fire the "i": its node is a button with a tap action, and the
+    // semantic tap opens the same dialog as a finger tap.
+    final node = tester.getSemantics(find.bySemanticsLabel(kProgressDotsTitle));
+    expect(node, containsSemantics(isButton: true, hasTapAction: true));
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(dialog, findsOneWidget);
+    await tester.tap(find.text(kProgressDotsCloseLabel));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    semantics.dispose();
   });
 
   testWidgets("Today's first-run line says the pace (#328)", (tester) async {

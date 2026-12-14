@@ -116,18 +116,19 @@ class ProgressDotsInfoButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
+    // excludeSemantics drops the InkWell's own tap action, so the Semantics carries it.
     return Semantics(
       button: true,
       label: kProgressDotsTitle,
-      child: ExcludeSemantics(
-        child: InkWell(
-          key: const ValueKey('progress-dots-info'),
-          customBorder: const CircleBorder(),
-          onTap: () => showProgressDotsInfo(context),
-          child: SizedBox.square(
-            dimension: QuietRoomMetrics.targetMin,
-            child: Icon(Icons.info_outline, size: 20, color: t.inkMuted),
-          ),
+      onTap: () => showProgressDotsInfo(context),
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('progress-dots-info'),
+        customBorder: const CircleBorder(),
+        onTap: () => showProgressDotsInfo(context),
+        child: SizedBox.square(
+          dimension: QuietRoomMetrics.targetMin,
+          child: Icon(Icons.info_outline, size: 20, color: t.inkMuted),
         ),
       ),
     );
