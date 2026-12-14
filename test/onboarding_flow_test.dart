@@ -400,6 +400,63 @@ void main() {
     expect(find.byKey(const ValueKey('onboarding-welcome')), findsOneWidget);
   });
 
+  group('a step that does not save keeps the step and says why', () {
+    Future<({CaughtCapture capture, _Harness h, void Function(bool) setFail})>
+        open(WidgetTester tester, OnboardingState? saved) async {
+      final capture = CaughtCapture();
+      final h = _Harness();
+      if (saved != null) await h.store.save(saved);
+      var fail = true;
+      await _pump(
+          tester,
+          OnboardingWidget(
+            store:
+                _FlakyStore(h.firestore, () => false, failingSave: () => fail),
+            materials: h.materials,
+            shelf: h.storage.shelf,
+          ));
+      return (capture: capture, h: h, setFail: (bool v) => fail = v);
+    }
+
+    testWidgets('Begin on the welcome', (tester) async {
+      final o = await open(tester, null);
+
+      await _tap(tester, find.text(kOnboardingBeginLabel));
+      expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
+      expect(o.capture.reasons, contains(kOnboardingSaveFailedReason));
+      expect(find.byKey(const ValueKey('onboarding-welcome')), findsOneWidget);
+      expect(await o.h.doc(), isNull);
+
+      // The store recovers, and a second tap moves on.
+      o.setFail(false);
+      await _tap(tester, find.text(kOnboardingBeginLabel));
+      expect(find.text(kOnboardingSaveFailedLine), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding-material')), findsOneWidget);
+      expect((await o.h.doc())!['step'], kOnboardingStepMaterial);
+    });
+
+    testWidgets('a level answer', (tester) async {
+      final o = await open(
+          tester,
+          const OnboardingState(
+              step: kOnboardingStepLevel, material: 'starter'));
+
+      await _tap(tester, find.text(kOnboardingLevels[1].label));
+      expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
+      expect(o.capture.reasons, contains(kOnboardingSaveFailedReason));
+      expect(find.byKey(const ValueKey('onboarding-level')), findsOneWidget);
+      expect((await o.h.doc())!['step'], kOnboardingStepLevel);
+
+      o.setFail(false);
+      await _tap(tester, find.text(kOnboardingLevels[1].label));
+      expect(find.text(kOnboardingSaveFailedLine), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding-level')), findsNothing);
+      final doc = (await o.h.doc())!;
+      expect(doc['step'], kOnboardingStepNorthStar);
+      expect(doc['level'], kOnboardingLevels[1].id);
+    });
+  });
+
   group('on a wide web window', () {
     for (final step in [
       kOnboardingStepWelcome,
@@ -422,16 +479,26 @@ void main() {
   });
 }
 
-/// A store whose load throws while [failing] is true.
+/// A store whose load throws while [failing] is true, and whose save throws while
+/// [failingSave] is true.
 class _FlakyStore extends OnboardingStore {
-  _FlakyStore(FakeFirebaseFirestore firestore, this.failing)
-      : super(firestore: firestore, uid: 'u1');
+  _FlakyStore(FakeFirebaseFirestore firestore, this.failing,
+      {bool Function()? failingSave})
+      : failingSave = failingSave ?? (() => false),
+        super(firestore: firestore, uid: 'u1');
 
   final bool Function() failing;
+  final bool Function() failingSave;
 
   @override
   Future<OnboardingState?> load() {
     if (failing()) throw StateError('offline');
     return super.load();
+  }
+
+  @override
+  Future<void> save(OnboardingState state) {
+    if (failingSave()) throw StateError('offline');
+    return super.save(state);
   }
 }

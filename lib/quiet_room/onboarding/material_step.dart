@@ -131,12 +131,10 @@ SampleHoldings parseSampleHoldings(Object? doc) {
       if (item is! Map) continue;
       wordCount++;
       if (examples.length >= _exampleCount) continue;
-      final kanji = item['kanji'];
+      // The example shows the kana. A learner who knows no kanji reads it.
       final kana = item['kana'];
       final gloss = item['gloss'];
-      final word = kanji is String && kanji.isNotEmpty
-          ? kanji
-          : (kana is String ? kana : '');
+      final word = kana is String ? kana : '';
       if (word.isNotEmpty && gloss is String && gloss.isNotEmpty) {
         examples.add((word: word, meaning: gloss));
       }
