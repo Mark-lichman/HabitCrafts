@@ -299,10 +299,10 @@ void main() {
   });
 
   group('listen timing (#180)', () {
-    test('a 3 s pause ends a listen, 20 s caps it, the call gives up at 30 s',
+    test('a 2 s pause ends a listen, 20 s caps it, the call gives up at 30 s',
         () {
       expect(
-          PronunciationService.silenceAfterSpeech, const Duration(seconds: 3));
+          PronunciationService.silenceAfterSpeech, const Duration(seconds: 2));
       expect(PronunciationService.listenCap, const Duration(seconds: 20));
       expect(PronunciationService.callTimeout, const Duration(seconds: 30));
       expect(PronunciationService.callTimeout > PronunciationService.listenCap,

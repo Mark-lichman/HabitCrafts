@@ -477,9 +477,9 @@ class PronunciationService {
   /// 16 kHz mono 16-bit PCM (PIN-6).
   static const int sampleRate = 16000;
 
-  /// How long a quiet stretch after speech must last before listening stops (PIN-5). Three
+  /// How long a quiet stretch after speech must last before listening stops (PIN-5). Two
   /// seconds, so a slow, long sentence with pauses is not cut off (#180).
-  static const Duration silenceAfterSpeech = Duration(seconds: 3);
+  static const Duration silenceAfterSpeech = Duration(seconds: 2);
 
   /// The longest a listen runs, speech or not (PIN-5). Twenty seconds fits a slow, long
   /// grammar sentence (#180).
