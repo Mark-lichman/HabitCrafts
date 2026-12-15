@@ -469,7 +469,7 @@ class PronunciationService {
   }
 
   /// PronScore at or above this is correct (PIN-4). Tune from the drill's Recent scores.
-  static const double correctCutoff = 80;
+  static const double correctCutoff = 75;
 
   /// PronScore at or above this, and below [correctCutoff], is close (PIN-4).
   static const double closeCutoff = 60;

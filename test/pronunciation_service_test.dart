@@ -283,15 +283,15 @@ final int _endsListenMs =
 
 void main() {
   group('cutoffs (PIN-4, PIN-10)', () {
-    test('are 80 and 60, as named constants', () {
-      expect(PronunciationService.correctCutoff, 80);
+    test('are 75 and 60, as named constants', () {
+      expect(PronunciationService.correctCutoff, 75);
       expect(PronunciationService.closeCutoff, 60);
     });
 
-    test('80 or more is correct, 60 to 79 close, below 60 wrong', () {
+    test('75 or more is correct, 60 to 74 close, below 60 wrong', () {
       expect(PronunciationService.verdictFor(100), Judgement.correct);
-      expect(PronunciationService.verdictFor(80), Judgement.correct);
-      expect(PronunciationService.verdictFor(79.9), Judgement.close);
+      expect(PronunciationService.verdictFor(75), Judgement.correct);
+      expect(PronunciationService.verdictFor(74.9), Judgement.close);
       expect(PronunciationService.verdictFor(60), Judgement.close);
       expect(PronunciationService.verdictFor(59.9), Judgement.wrong);
       expect(PronunciationService.verdictFor(0), Judgement.wrong);
