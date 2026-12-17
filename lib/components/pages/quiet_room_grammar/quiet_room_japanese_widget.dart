@@ -70,6 +70,7 @@ import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 import 'quiet_room_drills_widget.dart';
@@ -288,6 +289,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   /// The core skills, or null when they failed to load (the failure is reported).
   CoreSkills? _skills;
   GoalSnapshot _goals = GoalSnapshot.empty;
+
+  /// The lessons the launch built the day's plan with; extra practice uses them too.
+  List<LessonSheet>? _lessons;
   late HomeTab _tab = widget.tab;
 
   /// Extra practice is being built or is open, so a second tap does nothing.
@@ -350,8 +354,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
       final goals = await _loadGoals();
+      final lessons = await launchLessons();
       final launch = await onLaunch(widget.clock.now(), store, catalog,
-          LaunchSettings(goals: _Loaded(goals)));
+          LaunchSettings(goals: _Loaded(goals), lessons: lessons));
       final record =
           await loadHomeRecord(store, catalog.byId, launch.day, goals: goals);
       final skills = await _loadSkills(store, catalog, goals);
@@ -361,6 +366,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           _record = record;
           _skills = skills;
           _goals = goals;
+          _lessons = lessons;
           _extraNote = null;
           _launchError = null;
         });
@@ -419,7 +425,8 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           store: store,
           catalog: catalog,
           goals: _goals,
-          clock: widget.clock);
+          clock: widget.clock,
+          lessons: _lessons);
       if (!mounted) return;
       if (note != null) {
         setState(() => _extraNote = note);
