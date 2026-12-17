@@ -363,7 +363,7 @@ void main() {
 
       final plan = await practice(store);
       final scope = scoredIn(recent.lessons);
-      expect(newIds(plan), isNotEmpty);
+      expect(lessonNewIds(plan), isNotEmpty);
       expect(onlyFoundationOutside(plan, scope), isTrue,
           reason: '${plan.entries}');
       expect(newIds(plan).intersection(scoredIn(old.lessons)), isEmpty);
@@ -397,7 +397,7 @@ void main() {
           atUtc: atDay(today - 1).toUtc());
 
       final plan = await practice(store);
-      expect(newIds(plan), isNotEmpty);
+      expect(lessonNewIds(plan), isNotEmpty);
       expect(
           newIds(plan).intersection(scoredIn([sheet.lessons.first])), isEmpty);
 
