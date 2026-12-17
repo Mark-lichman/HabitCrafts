@@ -1,0 +1,622 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// Cuts each sheet into lessons and gives each item its tries (plan
+// 2026-12-16-lessons-and-learning-tree, Task 4, D2, D7, D8, PIN-2).
+//
+// The cut walks a sheet's items in sheet order and fills a lesson toward the lesson
+// minutes target, [kLessonMinMinutes] to [kLessonMaxMinutes]. The estimate is the try count
+// times [kSecondsPerTry]. The target guides the cut and is not a hard limit:
+// * a pattern stays in one lesson with the words its examples use, so a block that ties
+//   them is never cut, even when it runs past the target;
+// * the last lesson of a sheet may run short, and stands.
+//
+// Each word gets a new card, pick the meaning, hear and pick, and say it. Each pattern gets
+// its rule card, then fill the key and build with tiles (or role-play, for a line with a
+// speaker) per example. Each marked table cell gets pick the marked cell. With no picture,
+// the new card shows the word large and hear and pick shows English choices (D8). No match
+// pairs and no odd one out (PIN-7). The misses round is added at run time
+// ([withMissesRound]).
+//
+// The course gives the lean records when it has them (`jp_lessons_lean.json`), else the
+// existing words and grammar files: [loadLessonSheets]. The build is pure: the same
+// records always give the same lessons, with no clock and no random source.
+
+import 'dart:convert';
+
+import '../../components/pages/quiet_room_mastery/attempt.dart'
+    show AttemptFormat;
+import '../lesson_catalog.dart';
+import 'lesson_model.dart';
+
+/// The lesson minutes target: a lesson aims at this many minutes or more (D2).
+const int kLessonMinMinutes = 10;
+
+/// The lesson minutes target: a lesson aims at this many minutes or fewer (D2).
+const int kLessonMaxMinutes = 15;
+
+/// The seconds one try takes in the estimate (assumption A3, backstop row 1).
+const int kSecondsPerTry = 20;
+
+/// Choices for a word: its own meaning and up to three others from the same sheet, as
+/// `lean.CHOICES` builds them in the pipeline.
+const int kWordChoices = 4;
+
+/// The most tries a lesson takes before the cut closes it.
+const int _maxTries = kLessonMaxMinutes * 60 ~/ kSecondsPerTry;
+
+/// The blank a fill-the-key try shows in place of the key.
+const String _blank = '＿＿';
+
+// ---------------------------------------------------------------------------
+// Entry points
+
+/// The sheets of the lean records [doc], each cut into lessons, in file order.
+List<LessonSheet> buildLeanSheets(LeanDoc doc) =>
+    [for (final s in doc.sheets) _cut(_fromLean(s))];
+
+/// The sheets of the existing course files, one per lesson number in number order: the
+/// lesson's words from [words] and its grammar points from [grammar].
+List<LessonSheet> buildCourseSheets(JpLessonsDoc words, JpGrammarDoc grammar) {
+  final numbers = {
+    ...words.lessons.map((l) => l.lesson),
+    ...grammar.lessons.map((l) => l.lesson),
+  }.toList()
+    ..sort();
+  return [
+    for (final n in numbers)
+      _cut(_fromCourse(
+          n, words.lessonByNumber(n), _grammarLesson(grammar, n), grammar.raw)),
+  ];
+}
+
+/// The course's sheets cut into lessons: from the lean file when [readFile] gives one,
+/// else from the existing course files [words] and [grammar].
+///
+/// A course with no lean file is the usual case for an older upload, and [readFile] then
+/// fails, so a failed read means "no lean file". A lean file that is read but is not lean
+/// records throws a FormatException, as a broken course file does in LessonCatalog.
+Future<List<LessonSheet>> loadLessonSheets({
+  required Future<String> Function(String name) readFile,
+  required Future<JpLessonsDoc> Function() words,
+  required Future<JpGrammarDoc> Function() grammar,
+}) async {
+  String? text;
+  try {
+    text = await readFile(kCourseLeanFile);
+  } on Object {
+    // No lean file: the existing course files below are the lessons' source.
+    text = null;
+  }
+  if (text != null) {
+    final doc = json.decode(text);
+    if (doc is! Map<String, Object?>) {
+      throw const FormatException(
+          '$kCourseLeanFile: the top level is not an object');
+    }
+    return buildLeanSheets(LeanDoc.fromJson(doc));
+  }
+  return buildCourseSheets(await words(), await grammar());
+}
+
+/// [loadLessonSheets] over the signed-in account's course ([LessonCatalog]).
+Future<List<LessonSheet>> courseLessonSheets() => loadLessonSheets(
+      readFile: LessonCatalog.source.readFile,
+      words: LessonCatalog.lessons,
+      grammar: LessonCatalog.grammar,
+    );
+
+/// The misses round of [missed]: each answerable try once, in the order given, marked as
+/// the misses round. A try with no answer (a new card, a rule card) is left out.
+List<LessonTry> missesRound(Iterable<LessonTry> missed) {
+  final seen = <String>{};
+  return [
+    for (final t in missed)
+      if (t.answerable && seen.add(t.key)) t.inMissesRound(),
+  ];
+}
+
+/// The run's try list: [tries], then a misses round of the [missed] tries in their order
+/// in [tries]. Nothing is added when none was missed.
+List<LessonTry> withMissesRound(
+    List<LessonTry> tries, Iterable<LessonTry> missed) {
+  final keys = {for (final t in missed) t.key};
+  return [
+    ...tries,
+    ...missesRound(tries.where((t) => keys.contains(t.key))),
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// One sheet, from either source
+
+/// A word of a sheet, with the forms an example may spell it with.
+class _Word {
+  const _Word(this.item, this.kind, this.forms);
+
+  final LessonItem item;
+
+  /// The lean kind, or `word` for the existing course files. Choices prefer the same kind.
+  final String kind;
+  final List<String> forms;
+}
+
+/// A pattern, sentence or table of a sheet: its item, its tries, and the texts whose words
+/// it must stay with.
+class _Extra {
+  const _Extra(this.item, this.tries, this.texts);
+
+  final LessonItem item;
+  final List<LessonTry> tries;
+  final List<String> texts;
+}
+
+class _Sheet {
+  const _Sheet(this.id, this.number, this.title, this.words, this.extras);
+
+  final String id;
+  final int? number;
+  final String title;
+  final List<_Word> words;
+  final List<_Extra> extras;
+}
+
+/// Numbers each try within its kind and item, so [LessonTry.key] is unique.
+class _Tries {
+  final List<LessonTry> list = [];
+  final Map<String, int> _counts = {};
+
+  void add({
+    required TryKind kind,
+    required String itemId,
+    required AttemptFormat? format,
+    required String prompt,
+    required String answer,
+    String en = '',
+    List<String> choices = const [],
+    List<String?> choicePictures = const [],
+    ChoiceMode choiceMode = ChoiceMode.text,
+    String? picture,
+    List<String> tiles = const [],
+    String? speaker,
+  }) {
+    final slot = '${kind.name}:$itemId';
+    final index = _counts[slot] ?? 0;
+    _counts[slot] = index + 1;
+    list.add(LessonTry(
+      kind: kind,
+      itemId: itemId,
+      format: format,
+      prompt: prompt,
+      answer: answer,
+      en: en,
+      choices: List.unmodifiable(choices),
+      choicePictures: List.unmodifiable(choicePictures),
+      choiceMode: choiceMode,
+      picture: picture,
+      tiles: List.unmodifiable(tiles),
+      speaker: speaker,
+      index: index,
+    ));
+  }
+}
+
+int? _numberOf(String sheetId) {
+  final m = RegExp(r'(\d+)$').firstMatch(sheetId);
+  return m == null ? null : int.parse(m[1]!);
+}
+
+_Sheet _fromLean(LeanSheet s) {
+  final words = [
+    for (final i in s.items)
+      _Word(
+        LessonItem(
+          id: i.itemId(s.id),
+          kind: LessonItemKind.word,
+          label: i.surface,
+          kana: i.kana,
+          en: i.en,
+          picture: i.picture,
+        ),
+        i.kind,
+        [i.surface, i.kana],
+      ),
+  ];
+  final extras = <_Extra>[];
+  final attached = <int>{};
+  for (final (k, p) in s.patterns.indexed) {
+    final id = '${s.id}.p$k';
+    final tries = _Tries()
+      ..add(
+          kind: TryKind.ruleCard,
+          itemId: id,
+          format: null,
+          prompt: p.pattern,
+          answer: p.explain);
+    final texts = <String>[];
+    for (final (n, e) in s.examples.indexed) {
+      if (attached.contains(n) || !e.plain.contains(p.key)) continue;
+      attached.add(n);
+      texts.addAll([e.plain, e.kana]);
+      tries.add(
+          kind: TryKind.fillKey,
+          itemId: id,
+          format: AttemptFormat.write,
+          prompt: e.plain.replaceFirst(p.key, _blank),
+          answer: p.key,
+          en: e.en);
+      _exampleTry(tries, id, e, s.examples);
+    }
+    extras.add(_Extra(
+        LessonItem(id: id, kind: LessonItemKind.pattern, label: p.pattern),
+        tries.list,
+        texts));
+  }
+  for (final (n, e) in s.examples.indexed) {
+    if (attached.contains(n)) continue;
+    final id = '${s.id}.e$n';
+    final tries = _Tries();
+    _exampleTry(tries, id, e, s.examples);
+    extras.add(_Extra(
+        LessonItem(
+            id: id,
+            kind: LessonItemKind.sentence,
+            label: e.plain,
+            kana: e.kana,
+            en: e.en),
+        tries.list,
+        [e.plain, e.kana]));
+  }
+  for (final (k, t) in s.tables.indexed) {
+    final id = '${s.id}.t$k';
+    extras.add(_Extra(
+        LessonItem(id: id, kind: LessonItemKind.table, label: t.title),
+        _tableTries(id, t), const []));
+  }
+  return _Sheet(s.id, _numberOf(s.id), s.title, words, extras);
+}
+
+/// A lean example's try: role-play for a line with a speaker, else build with tiles when it
+/// has two or more phrases.
+void _exampleTry(
+    _Tries tries, String id, LeanExample e, List<LeanExample> all) {
+  final speaker = e.speaker;
+  if (speaker != null) {
+    final you = speaker == 'you';
+    tries.add(
+      kind: TryKind.rolePlay,
+      itemId: id,
+      // A `you` line is said. A `staff` line is heard, and its meaning picked.
+      format: you ? AttemptFormat.say : AttemptFormat.hear,
+      prompt: e.plain,
+      answer: you ? e.kana : e.en,
+      en: e.en,
+      choices: you
+          ? const []
+          : _distinct([e.en, ...all.map((o) => o.en)], kWordChoices),
+      choiceMode: you ? ChoiceMode.text : ChoiceMode.english,
+      speaker: speaker,
+    );
+    return;
+  }
+  final tiles = e.tiles;
+  if (tiles.length < 2) return;
+  tries.add(
+      kind: TryKind.buildTiles,
+      itemId: id,
+      format: AttemptFormat.write,
+      prompt: e.en,
+      answer: tiles.join(),
+      en: e.en,
+      tiles: tiles);
+}
+
+/// One try per marked cell: its row and column labels as the prompt, the marked cell as the
+/// answer, and the unmarked cells of its row, then of its column, as the other choices. A
+/// cell with no other choice gets no try, as in `lean._table_tries`.
+List<LessonTry> _tableTries(String id, LeanTable t) {
+  final cells = t.cells;
+  final marked = t.marked.toSet();
+  final tries = _Tries();
+  for (final (r, c) in t.marked) {
+    if (r <= 0 || c <= 0 || r >= cells.length || c >= cells[r].length) {
+      continue;
+    }
+    final answer = cells[r][c];
+    final choices = [answer];
+    final body = [
+      for (var j = 1; j < cells[r].length; j++) (r, j),
+      for (var i = 1; i < cells.length; i++) (i, c),
+    ];
+    for (final (i, j) in body) {
+      if (j >= cells[i].length) continue;
+      final text = cells[i][j];
+      if (!marked.contains((i, j)) &&
+          text.trim().isNotEmpty &&
+          !choices.contains(text)) {
+        choices.add(text);
+      }
+    }
+    if (choices.length < 2) continue;
+    tries.add(
+        kind: TryKind.pickCell,
+        itemId: id,
+        format: AttemptFormat.pick,
+        prompt: '${cells[r][0]} · ${cells[0][c]}',
+        answer: answer,
+        choices: choices);
+  }
+  return tries.list;
+}
+
+GrammarLesson? _grammarLesson(JpGrammarDoc grammar, int n) {
+  for (final g in grammar.lessons) {
+    if (g.lesson == n) return g;
+  }
+  return null;
+}
+
+/// The `explain` line of the grammar point [id] in the grammar file's map, or empty.
+String _explainOf(Map<String, Object?> raw, String id) {
+  for (final lesson in (raw['grammar'] as List?) ?? const []) {
+    if (lesson is! Map) continue;
+    for (final point in (lesson['points'] as List?) ?? const []) {
+      if (point is Map && point['id'] == id) {
+        final explain = point['explain'];
+        return explain is String ? explain : '';
+      }
+    }
+  }
+  return '';
+}
+
+_Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
+    Map<String, Object?> raw) {
+  final id = 'L${number.toString().padLeft(2, '0')}';
+  final words = [
+    for (final w in lesson?.items ?? const <JpWord>[])
+      _Word(
+        LessonItem(
+          id: w.itemId,
+          kind: LessonItemKind.word,
+          label: w.kana,
+          kana: w.kana,
+          en: w.gloss,
+          picture: w.image?.split('/').last,
+        ),
+        'word',
+        [w.kana, ...w.kanji],
+      ),
+  ];
+  final extras = <_Extra>[];
+  for (final p in grammar?.points ?? const <GrammarPoint>[]) {
+    final tries = _Tries()
+      ..add(
+          kind: TryKind.ruleCard,
+          itemId: p.id,
+          format: null,
+          prompt: p.pattern,
+          answer: _explainOf(raw, p.id));
+    for (final q in p.practice) {
+      final options = q.raw['options'];
+      final choose = q.kind == 'choose' && options is List;
+      if (q.kind != 'fill' && !choose) continue;
+      tries.add(
+        kind: TryKind.fillKey,
+        itemId: p.id,
+        format: choose ? AttemptFormat.pick : AttemptFormat.write,
+        prompt: q.prompt,
+        answer: q.answer,
+        en: q.raw['en'] is String ? q.raw['en']! as String : '',
+        choices: choose ? options.whereType<String>().toList() : const [],
+      );
+    }
+    for (final e in p.examples) {
+      final tiles = e.jp.split(' ').where((t) => t.isNotEmpty).toList();
+      if (tiles.length < 2) continue;
+      tries.add(
+          kind: TryKind.buildTiles,
+          itemId: p.id,
+          format: AttemptFormat.write,
+          prompt: e.en,
+          answer: tiles.join(),
+          en: e.en,
+          tiles: tiles);
+    }
+    extras.add(_Extra(
+      LessonItem(id: p.id, kind: LessonItemKind.pattern, label: p.pattern),
+      tries.list,
+      [...p.examples.map((e) => e.jp), ...p.practice.map((q) => q.prompt)],
+    ));
+  }
+  return _Sheet(id, number, grammar?.title ?? '', words, extras);
+}
+
+// ---------------------------------------------------------------------------
+// Tries of a word
+
+/// Up to [n] of [texts], each once, in order.
+List<String> _distinct(Iterable<String> texts, int n) {
+  final out = <String>[];
+  for (final t in texts) {
+    if (out.length == n) break;
+    if (!out.contains(t)) out.add(t);
+  }
+  return out;
+}
+
+/// The words a pick or hear try of word [k] offers: the word, then up to [kWordChoices] - 1
+/// others of the same sheet, the same kind first, each group in sheet order from the word
+/// on. No two share a reading or a meaning. As `lean._choices` picks them.
+List<LessonItem> _choiceWords(List<_Word> words, int k) {
+  final word = words[k];
+  final ring = [...words.skip(k + 1), ...words.take(k)];
+  final picked = [word.item];
+  for (final other in [
+    ...ring.where((o) => o.kind == word.kind),
+    ...ring.where((o) => o.kind != word.kind),
+  ]) {
+    if (picked.length == kWordChoices) break;
+    if (picked
+        .every((p) => p.en != other.item.en && p.kana != other.item.kana)) {
+      picked.add(other.item);
+    }
+  }
+  return picked;
+}
+
+List<LessonTry> _wordTries(List<_Word> words, int k) {
+  final item = words[k].item;
+  final choices = _choiceWords(words, k);
+  final pictures = [for (final c in choices) c.picture];
+  final allPictures = pictures.every((p) => p != null);
+  return (_Tries()
+        ..add(
+          kind: TryKind.newCard,
+          itemId: item.id,
+          format: null,
+          prompt: item.label,
+          answer: item.kana,
+          en: item.en,
+          picture: item.picture,
+          // With no picture, the card shows the word large (D8).
+          choiceMode:
+              item.picture == null ? ChoiceMode.text : ChoiceMode.picture,
+        )
+        ..add(
+          kind: TryKind.pickMeaning,
+          itemId: item.id,
+          format: AttemptFormat.pick,
+          prompt: item.label,
+          answer: item.en,
+          choices: [for (final c in choices) c.en],
+          choiceMode: ChoiceMode.english,
+          picture: item.picture,
+        )
+        ..add(
+          kind: TryKind.hearPick,
+          itemId: item.id,
+          format: AttemptFormat.hear,
+          prompt: item.kana,
+          answer: item.en,
+          choices: [for (final c in choices) c.en],
+          // Pictures only when every choice has one, else English (D8).
+          choicePictures: allPictures ? pictures : const [],
+          choiceMode: allPictures ? ChoiceMode.picture : ChoiceMode.english,
+          picture: item.picture,
+        )
+        ..add(
+          kind: TryKind.sayIt,
+          itemId: item.id,
+          format: AttemptFormat.say,
+          prompt: item.en,
+          answer: item.kana,
+          en: item.en,
+          picture: item.picture,
+        ))
+      .list;
+}
+
+// ---------------------------------------------------------------------------
+// The cut
+
+/// A run of the sheet the cut never splits: one word, or a pattern with its words.
+class _Block {
+  _Block(this.items, this.tries);
+
+  final List<LessonItem> items;
+  final List<LessonTry> tries;
+}
+
+final RegExp _kanji = RegExp(r'[々㐀-䶿一-鿿]');
+
+/// True if [form] names a word in a text: two or more characters, or a kanji. A single
+/// kana would match almost any sentence.
+bool _usable(String form) => form.length >= 2 || _kanji.hasMatch(form);
+
+/// The first and last word of [words] that [texts] use, or null when they use none.
+(int, int)? _span(List<_Word> words, List<String> texts) {
+  int? first;
+  int? last;
+  for (final (i, w) in words.indexed) {
+    final used =
+        w.forms.where(_usable).any((f) => texts.any((t) => t.contains(f)));
+    if (!used) continue;
+    first ??= i;
+    last = i;
+  }
+  return first == null ? null : (first, last!);
+}
+
+LessonSheet _cut(_Sheet s) {
+  final extras = s.extras.where((e) => e.tries.isNotEmpty).toList();
+  final spans = [for (final e in extras) _span(s.words, e.texts)];
+
+  // Joins overlapping spans, so a block holds every pattern that shares its words.
+  final ends = <int, int>{};
+  final sorted = spans.whereType<(int, int)>().toList()
+    ..sort((a, b) => a.$1.compareTo(b.$1));
+  int? start;
+  var end = -1;
+  for (final (a, b) in sorted) {
+    if (start != null && a <= end) {
+      if (b > end) end = b;
+      continue;
+    }
+    if (start != null) ends[start] = end;
+    start = a;
+    end = b;
+  }
+  if (start != null) ends[start] = end;
+
+  final blocks = <_Block>[];
+  var i = 0;
+  while (i < s.words.length) {
+    final last = ends[i] ?? i;
+    final block = _Block([], []);
+    for (var w = i; w <= last; w++) {
+      block.items.add(s.words[w].item);
+      block.tries.addAll(_wordTries(s.words, w));
+    }
+    for (final (k, e) in extras.indexed) {
+      final span = spans[k];
+      if (span != null && span.$1 >= i && span.$1 <= last) {
+        block.items.add(e.item);
+        block.tries.addAll(e.tries);
+      }
+    }
+    blocks.add(block);
+    i = last + 1;
+  }
+  // A pattern, sentence or table that uses no word of the sheet follows the words.
+  for (final (k, e) in extras.indexed) {
+    if (spans[k] == null) blocks.add(_Block([e.item], [...e.tries]));
+  }
+
+  final lessons = <Lesson>[];
+  var items = <LessonItem>[];
+  var tries = <LessonTry>[];
+  void close() {
+    if (tries.isEmpty) return;
+    lessons.add(Lesson(
+      sheetId: s.id,
+      number: lessons.length + 1,
+      items: List.unmodifiable(items),
+      tries: List.unmodifiable(tries),
+      minutes: tries.length * kSecondsPerTry / 60,
+    ));
+    items = [];
+    tries = [];
+  }
+
+  for (final b in blocks) {
+    if (tries.length + b.tries.length > _maxTries) close();
+    items.addAll(b.items);
+    tries.addAll(b.tries);
+  }
+  close();
+  return LessonSheet(
+      id: s.id,
+      number: s.number,
+      title: s.title,
+      lessons: List.unmodifiable(lessons));
+}

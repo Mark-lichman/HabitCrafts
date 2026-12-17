@@ -30,6 +30,12 @@ import 'course_fixture_io.dart'
 /// The folder that holds the made-up course.
 const String kTestCourseDir = 'test/fixtures/course';
 
+/// The lean records of the made-up pipeline course (plan
+/// 2026-12-16-lessons-and-learning-tree, Task 4). Dart tests read the pipeline's own file
+/// in place, never a copy, so the Dart reader and pipeline/jp/lean.py share one fixture.
+const String kLeanFixturePath =
+    'pipeline/jp/tests/fixtures/course/jp_lessons_lean.json';
+
 /// The real course folder that `JP_COURSE_DIR` names, or null when it names none (plan
 /// 2026-11-30, backstop 6). The repo holds no real course, so a check that proves real
 /// course content runs only on a machine that has one, and is skipped elsewhere.

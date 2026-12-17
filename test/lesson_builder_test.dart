@@ -1,0 +1,424 @@
+// Lesson building (plan 2026-12-16-lessons-and-learning-tree, Task 4, End state 2).
+//
+// Every made-up course sheet cuts into lessons in sheet order, each estimate aimed at the
+// lesson minutes target, no lesson split mid-pattern, and a text try in place of every
+// missing picture (PIN-2, PIN-8). The made-up course is the test course in
+// test/fixtures/course/ and the lean records in pipeline/jp/tests/fixtures/course/.
+
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/quiet_room/course_source.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+
+import 'course_fixture.dart';
+import 'course_fixture_io.dart' as disk;
+
+/// The test course's words and grammar files, read from disk.
+(JpLessonsDoc, JpGrammarDoc) _testCourse() => (
+      JpLessonsDoc.fromJson(
+          json.decode(disk.readText('$kTestCourseDir/$kCourseLessonsFile'))
+              as Map<String, Object?>),
+      JpGrammarDoc.fromJson(
+          json.decode(disk.readText('$kTestCourseDir/$kCourseGrammarFile'))
+              as Map<String, Object?>),
+    );
+
+LeanDoc _leanFixture() => LeanDoc.fromJson(
+    json.decode(disk.readText(kLeanFixturePath)) as Map<String, Object?>);
+
+/// A made-up sheet of [words] words, then one pattern whose examples use the words
+/// numbered in [patternWords].
+LeanSheet _bigSheet(int words, {List<int> patternWords = const []}) {
+  final items = [
+    for (var i = 0; i < words; i++)
+      {
+        'id': 'B_$i',
+        'kind': 'vocabulary',
+        'surface': 'ことば${'あいうえおかきくけこさしすせそたちつてとなにぬねの'[i % 25]}$i',
+        'kana': 'ことば${'あいうえおかきくけこさしすせそたちつてとなにぬねの'[i % 25]}',
+        'en': 'word $i',
+      },
+  ];
+  return LeanSheet.fromJson({
+    'id': 'B01',
+    'title': 'Made-up big sheet',
+    'items': items,
+    'examples': [
+      if (patternWords.isNotEmpty)
+        {
+          'text':
+              '${patternWords.map((i) => items[i]['surface']).join(' ')} を みます。',
+          'en': 'I see them.',
+        },
+    ],
+    'patterns': [
+      if (patternWords.isNotEmpty)
+        {'pattern': 'N を みます', 'explain': 'を marks the thing.', 'key': 'を'},
+    ],
+    'tables': [],
+  });
+}
+
+/// Every try of [sheet]'s lessons, lesson by lesson.
+List<LessonTry> _allTries(LessonSheet sheet) =>
+    [for (final l in sheet.lessons) ...l.tries];
+
+/// The item ids of [sheet]'s lessons in order, each id once, as the lessons first meet them.
+List<String> _itemOrder(LessonSheet sheet) {
+  final seen = <String>[];
+  for (final l in sheet.lessons) {
+    for (final i in l.items) {
+      if (!seen.contains(i.id)) seen.add(i.id);
+    }
+  }
+  return seen;
+}
+
+void main() {
+  group('the lesson minutes target', () {
+    test('is 10 to 15 minutes, and a try takes its share of a minute', () {
+      expect(kLessonMinMinutes, 10);
+      expect(kLessonMaxMinutes, 15);
+      expect(kSecondsPerTry, greaterThan(0));
+    });
+
+    test('a lesson estimate is its try count times the seconds per try', () {
+      final sheet = buildLeanSheets(_leanFixture()).first;
+      for (final l in sheet.lessons) {
+        expect(l.minutes, l.tries.length * kSecondsPerTry / 60);
+      }
+    });
+  });
+
+  group('the test course, from the existing course files', () {
+    late List<LessonSheet> sheets;
+    late JpLessonsDoc words;
+    late JpGrammarDoc grammar;
+
+    setUp(() {
+      (words, grammar) = _testCourse();
+      sheets = buildCourseSheets(words, grammar);
+    });
+
+    test('gives one sheet per lesson number, in number order', () {
+      final numbers = {
+        ...words.lessons.map((l) => l.lesson),
+        ...grammar.lessons.map((l) => l.lesson),
+      }.toList()
+        ..sort();
+      expect(sheets.map((s) => s.number), numbers);
+      expect(sheets.map((s) => s.id),
+          numbers.map((n) => 'L${n.toString().padLeft(2, '0')}'));
+    });
+
+    test('every sheet has lessons, each with tries', () {
+      for (final s in sheets) {
+        expect(s.lessons, isNotEmpty, reason: s.id);
+        for (final l in s.lessons) {
+          expect(l.tries, isNotEmpty, reason: l.id);
+          expect(l.sheetId, s.id);
+        }
+        expect(s.lessons.map((l) => l.number),
+            List.generate(s.lessons.length, (i) => i + 1));
+      }
+    });
+
+    test('every word of a sheet is taught, in sheet order', () {
+      for (final w in words.lessons) {
+        final sheet = sheets.firstWhere((s) => s.number == w.lesson);
+        final taught =
+            _itemOrder(sheet).where((id) => !id.startsWith('mari.')).toList();
+        expect(taught, w.items.map((i) => i.itemId), reason: sheet.id);
+      }
+    });
+
+    test('a sheet over the target cuts into lessons, none past it but the last',
+        () {
+      final big = sheets.firstWhere((s) => s.number == 6);
+      expect(big.lessons.length, greaterThan(1),
+          reason: 'lesson 6 holds 14 words, past 15 minutes as one lesson');
+      for (final l in big.lessons.take(big.lessons.length - 1)) {
+        expect(l.minutes, lessThanOrEqualTo(kLessonMaxMinutes), reason: l.id);
+        expect(l.minutes, greaterThanOrEqualTo(kLessonMinMinutes),
+            reason: l.id);
+      }
+    });
+
+    test('a grammar point stays in one lesson with the words its examples use',
+        () {
+      for (final s in sheets) {
+        for (final l in s.lessons) {
+          for (final item
+              in l.items.where((i) => i.kind == LessonItemKind.pattern)) {
+            // Every try of the pattern sits in this lesson.
+            final elsewhere = s.lessons
+                .where((o) => o != l)
+                .expand((o) => o.tries)
+                .where((t) => t.itemId == item.id);
+            expect(elsewhere, isEmpty, reason: '${item.id} split');
+          }
+        }
+      }
+    });
+
+    test('a grammar point gets its rule card and its fill tries', () {
+      final s = sheets.firstWhere((s) => s.number == 26);
+      final point = grammar.lessons
+          .firstWhere((g) => g.lesson == 26)
+          .points
+          .firstWhere((p) => p.id == 'mari.L26.1');
+      final tries = _allTries(s).where((t) => t.itemId == point.id).toList();
+      expect(tries.first.kind, TryKind.ruleCard);
+      expect(tries.first.format, isNull);
+      final fills = tries.where((t) => t.kind == TryKind.fillKey).toList();
+      expect(fills.map((t) => t.answer), point.practice.map((p) => p.answer));
+      expect(fills.first.format, AttemptFormat.write,
+          reason: 'a fill question is typed');
+      expect(fills[1].format, AttemptFormat.pick,
+          reason: 'a choose question is picked');
+      expect(fills[1].choices, ['のむ', 'のみます', 'のんで']);
+      final builds = tries.where((t) => t.kind == TryKind.buildTiles).toList();
+      expect(builds.map((t) => t.tiles),
+          point.examples.map((e) => e.jp.split(' ')));
+    });
+
+    test('a word without a picture gets text tries in its place (PIN-8)', () {
+      final s = sheets.firstWhere((s) => s.number == 33);
+      final ochiru = _allTries(s).where((t) => t.itemId == 'w.ochiru');
+      final card = ochiru.firstWhere((t) => t.kind == TryKind.newCard);
+      expect(card.picture, isNull);
+      expect(card.choiceMode, ChoiceMode.text,
+          reason: 'the new card shows the word large');
+      final hear = ochiru.firstWhere((t) => t.kind == TryKind.hearPick);
+      expect(hear.choiceMode, ChoiceMode.english);
+      expect(hear.choices.first, 'to fall');
+    });
+
+    test('a word with a picture shows it on its new card and hear choices', () {
+      final s = sheets.firstWhere((s) => s.number == 2);
+      final cat = _allTries(s).where((t) => t.itemId == 'L02_00');
+      final card = cat.firstWhere((t) => t.kind == TryKind.newCard);
+      expect(card.picture, 'L02_00.webp');
+      expect(card.choiceMode, ChoiceMode.picture);
+      final hear = cat.firstWhere((t) => t.kind == TryKind.hearPick);
+      expect(hear.choiceMode, ChoiceMode.picture);
+      expect(hear.choicePictures, everyElement(isNotNull));
+      expect(hear.choicePictures.first, 'L02_00.webp');
+    });
+  });
+
+  group('the lean records of the made-up pipeline course', () {
+    late List<LessonSheet> sheets;
+
+    setUp(() => sheets = buildLeanSheets(_leanFixture()));
+
+    test('keep their sheet order', () {
+      expect(sheets.map((s) => s.id), ['L02', 'L03']);
+      expect(sheets.first.title, 'Made-up sheet: pets and drinks');
+    });
+
+    test('teach every item in sheet order', () {
+      final doc = _leanFixture();
+      for (final s in sheets) {
+        final lean = doc.sheets.firstWhere((l) => l.id == s.id);
+        final words = _itemOrder(s)
+            .where((id) => lean.items.any((i) => i.itemId(lean.id) == id));
+        expect(words, lean.items.map((i) => i.itemId(lean.id)));
+      }
+    });
+
+    test('a word gets a new card, pick the meaning, hear and pick, and say it',
+        () {
+      final tries =
+          _allTries(sheets.first).where((t) => t.itemId == 'L02_00').toList();
+      expect(tries.map((t) => t.kind), [
+        TryKind.newCard,
+        TryKind.pickMeaning,
+        TryKind.hearPick,
+        TryKind.sayIt,
+      ]);
+      expect(tries.map((t) => t.format), [
+        null,
+        AttemptFormat.pick,
+        AttemptFormat.hear,
+        AttemptFormat.say,
+      ]);
+      // The same choices lean.py builds: the item, then the same kind from the item on.
+      expect(tries[1].choices, ['cat', 'it hurts', 'to drink', 'dog']);
+    });
+
+    test('a word without a picture gets text tries (PIN-8)', () {
+      final tries =
+          _allTries(sheets.first).where((t) => t.itemId == 'L02_inu').toList();
+      final card = tries.firstWhere((t) => t.kind == TryKind.newCard);
+      expect(card.picture, isNull);
+      expect(card.choiceMode, ChoiceMode.text);
+      expect(card.prompt, '犬');
+      final hear = tries.firstWhere((t) => t.kind == TryKind.hearPick);
+      expect(hear.choiceMode, ChoiceMode.english);
+      expect(hear.choices.first, 'dog');
+    });
+
+    test('hear and pick shows English when any choice has no picture', () {
+      // L02_00 has a picture, but its choices hold words with none.
+      final hear = _allTries(sheets.first).firstWhere(
+          (t) => t.itemId == 'L02_00' && t.kind == TryKind.hearPick);
+      expect(hear.choiceMode, ChoiceMode.english);
+    });
+
+    test('a pattern keeps its rule card, fill-the-key and build tries together',
+        () {
+      final s = sheets.first;
+      final o = _allTries(s).where((t) => t.itemId == 'L02.p0').toList();
+      expect(o.first.kind, TryKind.ruleCard);
+      expect(o.first.prompt, 'N を V ます');
+      final fills = o.where((t) => t.kind == TryKind.fillKey).toList();
+      expect(fills, isNotEmpty);
+      expect(fills.every((t) => t.answer == 'を'), isTrue);
+      expect(fills.first.prompt, '水＿＿ 飲みます。');
+      final build = o.firstWhere((t) => t.kind == TryKind.buildTiles);
+      expect(build.tiles, ['水を', '飲みます。']);
+      expect(build.answer, '水を飲みます。');
+      final role = o.firstWhere((t) => t.kind == TryKind.rolePlay);
+      expect(role.speaker, isNotNull);
+    });
+
+    test('a role-play line says or hears by its speaker', () {
+      final roles = _allTries(sheets.first)
+          .where((t) => t.kind == TryKind.rolePlay)
+          .toList();
+      expect(roles.map((t) => t.speaker), containsAll(['staff', 'you']));
+      for (final t in roles) {
+        expect(t.format,
+            t.speaker == 'you' ? AttemptFormat.say : AttemptFormat.hear);
+      }
+    });
+
+    test('a marked table cell gets a pick the marked cell try', () {
+      final cells = _allTries(sheets.first)
+          .where((t) => t.kind == TryKind.pickCell)
+          .toList();
+      expect(cells.map((t) => t.answer), ['いっぽん', 'さんぼん']);
+      expect(cells.first.choices, ['いっぽん', 'いちまい', 'にほん']);
+      expect(cells.first.prompt, '1 · ほん');
+      expect(cells.every((t) => t.format == AttemptFormat.pick), isTrue);
+    });
+
+    test('a short sheet makes one short lesson that stands', () {
+      final weather = sheets.last;
+      expect(weather.lessons, hasLength(1));
+      expect(weather.lessons.single.minutes, lessThan(kLessonMinMinutes));
+    });
+  });
+
+  group('the cut', () {
+    test('fills each lesson toward the target and lets a short last one stand',
+        () {
+      final sheet = buildLeanSheets(LeanDoc(sheets: [_bigSheet(30)])).single;
+      expect(sheet.lessons.length, greaterThan(1));
+      for (final l in sheet.lessons.take(sheet.lessons.length - 1)) {
+        expect(
+            l.minutes, inInclusiveRange(kLessonMinMinutes, kLessonMaxMinutes),
+            reason: l.id);
+      }
+      expect(sheet.lessons.last.minutes, lessThanOrEqualTo(kLessonMaxMinutes));
+      expect(_itemOrder(sheet), List.generate(30, (i) => 'B_$i'));
+    });
+
+    test('never splits a pattern from its words', () {
+      // Words 9 to 12 sit across the first cut, and the pattern uses 9 and 12.
+      final sheet = buildLeanSheets(LeanDoc(sheets: [
+        _bigSheet(30, patternWords: [9, 12])
+      ])).single;
+      final holding = sheet.lessons
+          .where((l) => l.items.any((i) => i.id == 'B01.p0'))
+          .toList();
+      expect(holding, hasLength(1));
+      final ids = holding.single.items.map((i) => i.id);
+      expect(ids, containsAll(['B_9', 'B_10', 'B_11', 'B_12']));
+      expect(_itemOrder(sheet).where((id) => id.startsWith('B_')),
+          List.generate(30, (i) => 'B_$i'));
+    });
+
+    test('lets a block past the target stand as one long lesson', () {
+      // One pattern ties all 20 words: past 15 minutes, and never cut.
+      final sheet = buildLeanSheets(LeanDoc(sheets: [
+        _bigSheet(20, patternWords: [0, 19])
+      ])).single;
+      expect(sheet.lessons, hasLength(1));
+      expect(sheet.lessons.single.minutes, greaterThan(kLessonMaxMinutes));
+    });
+
+    test('is pure: the same records give the same lessons', () {
+      final a = buildLeanSheets(_leanFixture());
+      final b = buildLeanSheets(_leanFixture());
+      expect(a.map((s) => s.lessons.map((l) => l.tries.map((t) => t.key))),
+          b.map((s) => s.lessons.map((l) => l.tries.map((t) => t.key))));
+    });
+  });
+
+  group('the misses round', () {
+    late Lesson lesson;
+
+    setUp(() => lesson = buildLeanSheets(_leanFixture()).first.lessons.first);
+
+    test('adds each missed try once, at the end, marked as the misses round',
+        () {
+      final answerable = lesson.tries.where((t) => t.answerable).toList();
+      final missed = [answerable[3], answerable[1], answerable[3]];
+      final run = withMissesRound(lesson.tries, missed);
+      expect(run.take(lesson.tries.length), lesson.tries);
+      final round = run.skip(lesson.tries.length).toList();
+      expect(round.map((t) => t.key), [answerable[1].key, answerable[3].key]);
+      expect(round.every((t) => t.round == TryRound.misses), isTrue);
+      expect(lesson.tries.every((t) => t.round == TryRound.first), isTrue);
+    });
+
+    test('skips a try with no answer, and adds nothing when none was missed',
+        () {
+      final card = lesson.tries.firstWhere((t) => t.kind == TryKind.newCard);
+      expect(missesRound([card]), isEmpty);
+      expect(withMissesRound(lesson.tries, const []), lesson.tries);
+    });
+  });
+
+  group('the course loader', () {
+    test('reads the lean file when present', () async {
+      final sheets = await loadLessonSheets(
+        readFile: (name) async {
+          expect(name, kCourseLeanFile);
+          return disk.readText(kLeanFixturePath);
+        },
+        words: () => throw StateError('the words file is not read'),
+        grammar: () => throw StateError('the grammar file is not read'),
+      );
+      expect(sheets.map((s) => s.id), ['L02', 'L03']);
+    });
+
+    test('reads the existing course files when there is no lean file',
+        () async {
+      final (words, grammar) = _testCourse();
+      final sheets = await loadLessonSheets(
+        readFile: (name) async => throw StateError('$name: not in the course'),
+        words: () async => words,
+        grammar: () async => grammar,
+      );
+      expect(sheets.map((s) => s.id), contains('L06'));
+    });
+
+    test('refuses a lean file that is present but not lean records', () {
+      expect(
+        loadLessonSheets(
+          readFile: (_) async => '{"sheets": 3}',
+          words: () => throw StateError('not read'),
+          grammar: () => throw StateError('not read'),
+        ),
+        throwsFormatException,
+      );
+    });
+  });
+}
