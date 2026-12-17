@@ -1,7 +1,8 @@
 // Generates opm-sheet-extraction.drawio (7 OPDs): a learner adds a study sheet in the app, a
 // server function reads it, and its items join the course (plan 2026-12-11 onboarding, draft).
 // SD4 to SD6 carry the rulings of plan 2026-12-16 (lessons-and-learning-tree): D5, D8 and D12.
-// pipeline/jp/tests/test_opm_sync.py binds this file to opm-sheet-extraction.md. It builds on opm-lesson-extraction (SD Content Extracting, SD3 Structured Sources) and on
+// pipeline/jp/tests/test_opm_sync.py binds this file to opm-sheet-extraction.md.
+// It builds on opm-lesson-extraction (SD Content Extracting, SD3 Structured Sources) and on
 // opm-goals (SD1 Starter Tree Building). Object names match those files where the thing is the same.
 // Edit coords here, re-run:
 //   node docs/opm-sheet-extraction.gen.js [out.drawio]
