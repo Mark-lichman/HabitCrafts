@@ -16,14 +16,17 @@
 //     Given the course's lesson cut (`lessons`), every one of these sources passes one more
 //     filter: an item is new only while it is on an unfinished lesson added in the recent
 //     window (`kRecentLessonDays`, daily_choosing.dart; plan 2026-12-16, Task 7, D10). A goal
-//     item or a first-course item outside that window waits. A build with no lesson cut
-//     keeps the sources above unfiltered.
+//     item or a first-course item outside that window waits. A foundation item
+//     (`ItemDef.isFoundation`) sits on no lesson and passes the filter, so a grammar point
+//     still opens after its conjugation ideas (operator ruling 2026-12-17). A build with no
+//     lesson cut keeps the sources above unfiltered.
 //   * Practice: items in Learning. Goal items from studied lessons first, then goal items a
 //     lesson taught, with [kStudiedWordPlaces] places kept for studied words no goal uses,
 //     latest lesson first. When goal items run short, studied items fill the rest, then any
 //     other item in Learning. An untouched item on a studied lesson is new to Learning: it may
 //     fill a place too, it counts toward the day's cap of new items, and it pauses with New.
-//     With the lesson cut, it must also pass the recent-lesson filter New passes.
+//     With the lesson cut, it must also pass the recent-lesson filter New passes, which a
+//     foundation item passes too.
 //   * Keep: today's surprise checks, at most [kChecksPerDay] (check_scheduler.dart), and about
 //     1 day in [kResurfaceEvery] one Mastered item that FSRS says is due ([resurfacesByFsrs]).
 //
