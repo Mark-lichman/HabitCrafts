@@ -246,8 +246,9 @@ Home shows daily practice beside one lesson suggestion: the oldest unfinished le
 10. **New only from recent lessons.** Every source of New items passes this filter: lesson items,
     goal items and the first-course fallback of rule 8. An item counts as New only while it comes
     from an unfinished lesson added in the recent window (`kRecentLessonDays`, plan 2026-12-16,
-    Task 7). A goal item or a first-course item outside that window waits (operator ruling
-    2026-12-16). The numbers of rules 1 and 5 and Learning rule 9 stay.
+    Task 7). A lesson is added on the day its sheet was marked studied or on the day of its first
+    lesson answer, whichever is earlier. A goal item or a first-course item outside that window
+    waits (operator ruling 2026-12-16). The numbers of rules 1 and 5 and Learning rule 9 stay.
 
 **Known gap.** Goals with aggressive dates should allow the learner to focus more on new material,
 as a tradeoff against practice and mastery. The shares above are fixed for now. A later version
