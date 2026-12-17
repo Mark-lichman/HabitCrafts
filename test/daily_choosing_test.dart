@@ -3,7 +3,9 @@
 // Daily practice takes new items only from unfinished lessons added in the recent window
 // (kRecentLessonDays, PIN-10). Every source of New passes this filter: the studied lessons,
 // the goal items and the first-course fallback (pathways doc, Daily practice rules 8 and
-// 10). The numbers of plan 2026-11-30 D17 stay. Home's one lesson is the oldest unfinished
+// 10). A foundation item sits on no lesson, so the filter lets it through, and a grammar
+// point still opens after its conjugation ideas (operator ruling 2026-12-17). The numbers
+// of plan 2026-11-30 D17 stay. Home's one lesson is the oldest unfinished
 // lesson, and the rest follow it for "Choose another" (PIN-11).
 //
 // A lesson is added on the day its sheet was marked studied, or on the day of its first
@@ -168,6 +170,18 @@ Set<String> newIds(DayPlan p) => {
       for (final e in p.entries)
         if (e.section == PlanSection.newItems || e.fresh) e.itemId
     };
+
+/// [newIds] without the foundation items: the New that a lesson scopes. A foundation item sits
+/// on no lesson, so the recent-lesson filter lets it through (operator ruling 2026-12-17).
+Set<String> lessonNewIds(DayPlan p) => {
+      for (final id in newIds(p))
+        if (!(catalog.byId(id)?.isFoundation ?? false)) id
+    };
+
+/// Whether every New of [p] outside the lessons is a foundation item.
+bool onlyFoundationOutside(DayPlan p, Set<String> scope) => newIds(p)
+    .where((id) => !scope.contains(id))
+    .every((id) => catalog.byId(id)?.isFoundation ?? false);
 
 /// The first sheet of the test course, outside [skip], with at least [lessons] lessons that
 /// each hold 3 or more scored items.
@@ -350,27 +364,32 @@ void main() {
       final plan = await practice(store);
       final scope = scoredIn(recent.lessons);
       expect(newIds(plan), isNotEmpty);
-      expect(scope.containsAll(newIds(plan)), isTrue,
+      expect(onlyFoundationOutside(plan, scope), isTrue,
           reason: '${plan.entries}');
       expect(newIds(plan).intersection(scoredIn(old.lessons)), isEmpty);
     });
 
     test(
-        'a sheet added 13 days ago gives New, one added 14 days ago gives none',
-        () async {
+        'a sheet added 13 days ago gives New, one added 14 days ago gives no '
+        'lesson New', () async {
       final sheet = wordSheet();
       final inWindow = JpStoreMemory();
       await studyOn(inWindow, {sheet.number!}, today - 13);
-      expect(newIds(await practice(inWindow)), isNotEmpty);
+      expect(lessonNewIds(await practice(inWindow)), isNotEmpty);
 
       final outside = JpStoreMemory();
       await studyOn(outside, {sheet.number!}, today - 14);
       final plan = await practice(outside);
-      expect(newIds(plan), isEmpty, reason: '${plan.entries}');
-      expect(plan.section(PlanSection.newItems), isEmpty);
+      expect(lessonNewIds(plan), isEmpty, reason: '${plan.entries}');
+      expect(
+          plan
+              .section(PlanSection.newItems)
+              .every((e) => catalog.byId(e.itemId)?.isFoundation ?? false),
+          isTrue,
+          reason: '${plan.entries}');
     });
 
-    test('a finished lesson gives no New', () async {
+    test('a finished lesson gives no lesson New', () async {
       final sheet = wordSheet(lessons: 2);
       final store = JpStoreMemory();
       await studyOn(store, {sheet.number!}, today - 2);
@@ -385,7 +404,7 @@ void main() {
       for (final l in sheet.lessons) {
         await store.markLessonDone(l.id, atUtc: atDay(today - 1).toUtc());
       }
-      expect(newIds(await practice(store)), isEmpty);
+      expect(lessonNewIds(await practice(store)), isEmpty);
     });
 
     test('a goal item outside the recent lessons waits', () async {
@@ -432,6 +451,74 @@ void main() {
       expect(plan.section(PlanSection.newItems).length,
           inInclusiveRange(1, kNewPerLesson));
       expect(plan.newCap, kNewPerDay);
+    });
+
+    test(
+        'a foundation item sits on no lesson, so a grammar point\'s conjugation '
+        'idea still opens before it (operator ruling 2026-12-17)', () async {
+      // A grammar point of a lesson whose prereqs are all askable foundation items.
+      bool askableFoundation(String id) {
+        final d = catalog.byId(id);
+        return d != null && d.isFoundation && d.scoredProbes.isNotEmpty;
+      }
+
+      late final LessonSheet sheet;
+      late final ItemDef point;
+      search:
+      for (final s in sheets) {
+        for (final l in s.lessons) {
+          for (final i in l.items) {
+            final d = catalog.byId(i.id);
+            if (d != null &&
+                d.kind == ItemKind.grammar &&
+                d.scoredProbes.isNotEmpty &&
+                d.prereqs.isNotEmpty &&
+                d.prereqs.every(askableFoundation)) {
+              sheet = s;
+              point = d;
+              break search;
+            }
+          }
+        }
+      }
+      final ideas = point.prereqs.toSet();
+      // Foundation items sit on no lesson, so no lesson's scope holds them.
+      for (final s in sheets) {
+        for (final l in s.lessons) {
+          expect(scoredIn([l]).intersection(ideas), isEmpty);
+        }
+      }
+
+      // Every other item is already in Learning, from practice answers that add no lesson.
+      final store = JpStoreMemory();
+      for (final i in catalog.items) {
+        if (i.scoredProbes.isEmpty ||
+            i.id == point.id ||
+            ideas.contains(i.id)) {
+          continue;
+        }
+        await lessonAnswer(store, i, today - 1, source: Source.review);
+      }
+      await studyOn(store, {sheet.number!}, today - 1,
+          grammar: {sheet.number!});
+
+      final plan = await practice(store);
+      final order = [for (final e in plan.entries) e.itemId];
+      expect(newIds(plan).intersection(ideas), isNotEmpty,
+          reason: 'the conjugation idea is New: ${plan.entries}');
+      if (order.contains(point.id)) {
+        for (final idea in ideas) {
+          expect(order.indexOf(idea),
+              inInclusiveRange(0, order.indexOf(point.id) - 1),
+              reason: '$idea opens before ${point.id}: ${plan.entries}');
+        }
+      }
+    });
+
+    test('a learner with no lesson answer gets no lesson-scoped New', () async {
+      final store = JpStoreMemory();
+      final plan = await practice(store);
+      expect(newIds(plan), isEmpty, reason: '${plan.entries}');
     });
 
     test('a build with no lesson cut keeps the older New sources', () async {
