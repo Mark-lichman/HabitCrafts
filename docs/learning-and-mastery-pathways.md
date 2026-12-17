@@ -18,6 +18,8 @@ its number. It never restates the value, so the doc cannot drift from the app.
 | Places for studied words no goal uses | `kStudiedWordPlaces` | `plan_builder.dart` |
 | Shortest and longest small goal, in days | `kSmallGoalMinDays`, `kSmallGoalMaxDays` | `lib/quiet_room/goals/goal_checks.dart` |
 | Recommended small goals shown at most | `kMaxRecommendations` | `lib/quiet_room/goals/goal_setup_widget.dart` |
+| Success questions on each small goal | `kSuccessQuestionCount` | `lib/quiet_room/goals/goal_model.dart` |
+| Predicted recall the scheduler aims for after Mastered | `fsrsDesiredRetention` | `lib/components/pages/quiet_room_mastery/fsrs.dart` |
 | Lesson time target | `kLessonTargetMinutes` (plan 2026-12-16, Task 4) | `lib/quiet_room/lessons/lesson_builder.dart` |
 | Days a lesson stays a source of new items | `kRecentLessonDays` (plan 2026-12-16, Task 7) | `lib/quiet_room/lessons/daily_choosing.dart` |
 | Width where the tree panel sits beside the session | `kWideLayoutBreakpoint` (plan 2026-12-16, Task 9) | `lib/quiet_room/tree/session_layout.dart` |
@@ -179,7 +181,7 @@ practice asks a check. A lesson never does.
 7. **Mastered.** After the last right check (`kChecksToMaster`). The item's unit counts that day.
 8. **After Mastered.** The item resurfaces as an occasional surprise in daily practice, never as
    a scheduled review the learner sees. The app's scheduler (FSRS, a spaced repetition scheduler)
-   picks the day, at about 90% predicted recall. A miss keeps the Mastered label but resets the check
+   picks the day, at the target predicted recall (`fsrsDesiredRetention`). A miss keeps the Mastered label but resets the check
    count to 0. The item then needs a full new set of surprise checks. Points never go down.
 9. **Old rule.** Items Mastered under the old rule stay Mastered. No item reached it, so this has
    no effect.
@@ -262,7 +264,7 @@ it is done through a short self-assessment. The app records no conversations.
 4. A small goal runs between `kSmallGoalMinDays` and `kSmallGoalMaxDays` days and shows the big goal it serves.
 5. The learner picks a key phrase: the line they plan to say. The celebration quotes it.
 6. An if-then plan is optional: "When Takako-san asks about lunch, I will…"
-7. The learner writes 3 success questions at creation (below).
+7. The learner writes the success questions (`kSuccessQuestionCount`) at creation (below).
 8. An exam is a small goal. The exam date becomes its end date. Its words and patterns join the
    same daily practice and mastery rule. There is no separate exam plan.
 
@@ -290,7 +292,7 @@ to her answer." Tools: おすすめは何ですか, 〜はどうですか, そ�
 The learner opens it when they feel a goal skill is done. Every answer takes one tap, with no
 required free text.
 
-1. The 3 success questions, answered "Yes" or "Not yet".
+1. The success questions (`kSuccessQuestionCount`), answered "Yes" or "Not yet".
 2. "How much help did you need?" None, A little, A lot.
 3. "How much English did you use?" None, A little (1 or 2 English words, then back to Japanese),
    A lot.
@@ -339,8 +341,8 @@ Each check is pass, ask or fail, never a score. A gap prompts a question, not a 
 | --- | --- | --- |
 | Example | Coffee with Takako-san | Food talk |
 | Why (C1) | Asked once | Borrowed from the big goal |
-| End state and date (C3) | Set by the learner with a due date when making the goal. Example: "By March 31, 2027, a 30-minute coffee with no English, or a little." | Can-do sentence, 3 success questions and an end date ("by Dec 26") |
-| Measures | How much English, from the completion self-assessments | Learning measure, judged by the app: 15 new words and 2 patterns past Learning. Real-world measure, judged by the learner: the milestone, with all 3 success questions "yes". |
+| End state and date (C3) | Set by the learner with a due date when making the goal. Example: "By March 31, 2027, a 30-minute coffee with no English, or a little." | Can-do sentence, the success questions (`kSuccessQuestionCount`) and an end date ("by Dec 26") |
+| Measures | How much English, from the completion self-assessments | Learning measure, judged by the app: 15 new words and 2 patterns past Learning. Real-world measure, judged by the learner: the milestone, with every success question "yes". |
 | Stretch (C4) | The weeks and the weekly time fit the target | One line of math: "25 of 40 words known. 15 new fit in about 2 weeks." The pace uses the daily new-item count (`kNewPerDay`). A warning shows if open goals need more than the daily new-item limit. |
 | Short-term step (C5) | A weekly action | A milestone: "At coffee on Sat, Dec 12, ask Takako-san what she likes to eat." |
 | Key phrase | None | The line the learner plans to say, picked from the tools or written. The celebration quotes it. |
