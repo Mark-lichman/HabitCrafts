@@ -480,6 +480,53 @@ void main() {
     });
   });
 
+  group('a ragged table', () {
+    // Hand-edited lean records the pipeline refuses: a label row shorter than a marked
+    // row, a blank marked cell, and a marked cell past its own row.
+    List<LessonTry> cellTries() => _allTries(buildLeanSheets(LeanDoc(sheets: [
+          LeanSheet.fromJson({
+            'id': 'R01',
+            'title': 'Made-up ragged sheet',
+            'items': [],
+            'examples': [],
+            'patterns': [],
+            'tables': [
+              {
+                'title': 'Ragged',
+                'cells': [
+                  ['', 'a'],
+                  ['1', 'x', 'y', 'z'],
+                  ['2', '', 'w'],
+                ],
+                'marked': [
+                  [1, 1],
+                  [1, 2],
+                  [2, 1],
+                  [2, 3],
+                ],
+              },
+            ],
+          }),
+        ])).single)
+            .where((t) => t.kind == TryKind.pickCell)
+            .toList();
+
+    test('builds without a throw', () {
+      expect(cellTries, returnsNormally);
+    });
+
+    test('gives a try only to the marked cell inside the label row', () {
+      final tries = cellTries();
+      expect(tries.map((t) => t.answer), ['x']);
+      expect(tries.single.prompt, '1 · a');
+      expect(tries.single.choices, ['x', 'z']);
+    });
+
+    test('gives a blank marked cell no try', () {
+      expect(cellTries().where((t) => t.answer.trim().isEmpty), isEmpty);
+    });
+  });
+
   group('the misses round', () {
     late Lesson lesson;
 

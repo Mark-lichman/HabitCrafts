@@ -12,10 +12,10 @@
 //
 // Each word gets a new card, pick the meaning, hear and pick, and say it. Each pattern gets
 // its rule card, then fill the key and build with tiles (or role-play, for a line with a
-// speaker) per example. A pick try with fewer than two choices is left out. Each marked table cell gets pick the marked cell. With no picture,
-// the new card shows the word large and hear and pick shows English choices (D8). No match
-// pairs and no odd one out (PIN-7). The misses round is added at run time
-// ([withMissesRound]).
+// speaker) per example. A pick try with fewer than two choices is left out. Each marked
+// table cell gets pick the marked cell. With no picture, the new card shows the word large
+// and hear and pick shows English choices (D8). No match pairs and no odd one out (PIN-7).
+// The misses round is added at run time ([withMissesRound]).
 //
 // The course gives the lean records when it has them (`jp_lessons_lean.json`), else the
 // existing words and grammar files: [loadLessonSheets]. The build is pure: the same
@@ -339,13 +339,20 @@ void _exampleTry(
 
 /// One try per marked cell: its row and column labels as the prompt, the marked cell as the
 /// answer, and the unmarked cells of its row, then of its column, as the other choices. A
-/// cell with no other choice gets no try, as in `lean._table_tries`.
+/// cell with no other choice gets no try, as in `lean._table_tries`. A marked cell outside
+/// its row or past the label row, or a blank marked cell, gets no try: the pipeline refuses
+/// both, so only a hand-edited file reaches this.
 List<LessonTry> _tableTries(String id, LeanTable t) {
   final cells = t.cells;
   final marked = t.marked.toSet();
   final tries = _Tries();
   for (final (r, c) in t.marked) {
-    if (r <= 0 || c <= 0 || r >= cells.length || c >= cells[r].length) {
+    if (r <= 0 ||
+        c <= 0 ||
+        r >= cells.length ||
+        c >= cells[r].length ||
+        c >= cells[0].length ||
+        cells[r][c].trim().isEmpty) {
       continue;
     }
     final answer = cells[r][c];
