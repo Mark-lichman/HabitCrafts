@@ -515,7 +515,7 @@ void main() {
       }
     });
 
-    test('a learner with no lesson answer gets no lesson-scoped New', () async {
+    test('a learner with no lesson answer gets no New', () async {
       final store = JpStoreMemory();
       final plan = await practice(store);
       expect(newIds(plan), isEmpty, reason: '${plan.entries}');

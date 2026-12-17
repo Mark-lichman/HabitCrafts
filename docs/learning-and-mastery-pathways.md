@@ -203,7 +203,7 @@ Home shows daily practice beside one lesson suggestion: the oldest unfinished le
 
 | Part | What it is | Share of the items | Source |
 | --- | --- | --- | --- |
-| New | Items the learner has not practiced. One not on a sheet opens with a teach card. | About 20%, at most `kNewPerLesson` | The goal's open small goals, nearest due date first. With no goal, the studied lessons in lesson order. With no goal and nothing studied, the first lessons of the course (rule 8). Rule 10 filters all three sources: lesson items, goal items and the rule 8 fallback count as New only while they come from unfinished lessons of the recent window |
+| New | Items the learner has not practiced. One not on a sheet opens with a teach card. | About 20%, at most `kNewPerLesson` | The goal's open small goals, nearest due date first. With no goal, the studied lessons in lesson order. With no goal and nothing studied, the first lessons of the course (rule 8). Rule 10 filters all three sources: lesson items, goal items and the rule 8 fallback count as New only while they come from unfinished lessons of the recent window. Foundation items sit on no lesson and pass the filter (rule 10) |
 | Practice | Items in Learning | About 50% | Goal items from sheets, then goal items a lesson taught, plus `kStudiedWordPlaces` places for studied words no goal uses |
 | Keep | Surprise checks, and Mastered items resurfacing as occasional surprises | About 30% | What the schedule picks for today |
 
