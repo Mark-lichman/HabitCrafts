@@ -12,8 +12,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
@@ -91,6 +93,25 @@ Lesson _wordLesson(String sheetId, int number, List<String> words) => Lesson(
 const Set<AttemptFormat> _wordFormats = {_pick, _hear, _say};
 
 int get _wordNeed => _wordFormats.map(_need).reduce((a, b) => a + b);
+
+/// A catalog stand-in where every item is a word of [_wordFormats].
+Set<AttemptFormat>? _wordFormatsOf(String _) => _wordFormats;
+
+Map<String, Object?> _readJson(String path) =>
+    json.decode(disk.readText(path)) as Map<String, Object?>;
+
+/// The item catalog of the made-up course, as the app builds it.
+final ItemCatalog _catalog = ItemCatalog.fromDocs(
+    _readJson('$kTestCourseDir/jp_grammar.json'),
+    _readJson('$kTestCourseDir/jp_lessons.json'));
+
+/// The made-up course cut into lessons, as the app cuts it.
+final List<LessonSheet> _courseSheets = buildCourseSheets(
+    JpLessonsDoc.fromJson(_readJson('$kTestCourseDir/jp_lessons.json')),
+    JpGrammarDoc.fromJson(_readJson('$kTestCourseDir/jp_grammar.json')));
+
+/// The catalog's formats of item [id], as callers pass them.
+Set<AttemptFormat>? _catalogFormatsOf(String id) => _catalog.byId(id)?.formats;
 
 SmallGoal _skill(String id, List<String> itemIds,
         {List<String> gate = const [], int? doneDay}) =>
@@ -201,7 +222,11 @@ void main() {
 
     LessonPill pillOf(Map<String, MasteryState> mastery,
             {Set<String> done = const {}}) =>
-        learningTreeOf(sheets: [sheet], mastery: mastery, lessonsDone: done)
+        learningTreeOf(
+                sheets: [sheet],
+                mastery: mastery,
+                formatsOf: _wordFormatsOf,
+                lessonsDone: done)
             .branches
             .single
             .pills
@@ -232,21 +257,18 @@ void main() {
       expect(more.status, SkillStatus.growing);
     });
 
-    test('the pill reads the formats from the lesson\'s tries by default', () {
-      final p = pillOf(const {});
-      expect(p.items.first.leaves.map((l) => l.format), [_pick, _hear, _say]);
-    });
-
-    test('a caller\'s item formats win over the tries', () {
+    test('the leaves come from the caller\'s formats, never the tries', () {
+      // The lesson tries pick, hear and say for both words. Item a has pick and write,
+      // and the catalog knows no b, so b grows no leaf.
       final tree = learningTreeOf(
         sheets: [sheet],
         mastery: const {},
-        formatsOf: (id) => id == 'a' ? {_pick} : null,
+        formatsOf: (id) => id == 'a' ? {_pick, _write} : null,
       );
       final p = tree.branches.single.pills.single;
-      expect(p.items.first.leaves.map((l) => l.format), [_pick]);
-      expect(p.items.last.leaves.map((l) => l.format), [_pick, _hear, _say]);
-      expect(p.need, _need(_pick) + _wordNeed);
+      expect(p.items.first.leaves.map((l) => l.format), [_pick, _write]);
+      expect(p.items.last.leaves, isEmpty);
+      expect(p.need, _need(_pick) + _need(_write));
     });
 
     test('every item past Learning fills the pill and makes it ready', () {
@@ -287,6 +309,7 @@ void main() {
           LessonSheet(id: 'S1', number: 1, title: '', lessons: [lesson])
         ],
         mastery: mastery,
+        formatsOf: _wordFormatsOf,
         smallGoals: [
           _skill('k', ['a', 'b'])
         ],
@@ -307,6 +330,7 @@ void main() {
           'b': _past('b', _wordFormats,
               checks: kChecksToMaster, status: MasteryStatus.mastered),
         },
+        formatsOf: _wordFormatsOf,
         smallGoals: [
           _skill('k', ['a', 'b', 'c'])
         ],
@@ -327,6 +351,7 @@ void main() {
       final tree = learningTreeOf(
         sheets: const [],
         mastery: {'a': _past('a', _wordFormats)},
+        formatsOf: _wordFormatsOf,
         smallGoals: all,
       );
       expect({
@@ -341,7 +366,10 @@ void main() {
 
     test('a skill with no items has an empty fill', () {
       final tree = learningTreeOf(
-          sheets: const [], mastery: const {}, smallGoals: [_skill('k', [])]);
+          sheets: const [],
+          mastery: const {},
+          formatsOf: _wordFormatsOf,
+          smallGoals: [_skill('k', [])]);
       expect(tree.skills.single.fill, 0);
     });
   });
@@ -355,7 +383,8 @@ void main() {
       final s2 = LessonSheet(id: 'S2', number: 2, title: 'Two', lessons: [
         _wordLesson('S2', 1, ['c']),
       ]);
-      final tree = learningTreeOf(sheets: [s1, s2], mastery: const {});
+      final tree = learningTreeOf(
+          sheets: [s1, s2], mastery: const {}, formatsOf: _wordFormatsOf);
       expect(tree.branches.map((b) => b.sheet.id), ['S1', 'S2']);
       expect(
           tree.branches.first.pills.map((p) => p.lesson.id), ['S1.1', 'S1.2']);
@@ -373,6 +402,7 @@ void main() {
           'a': _learning('a', {_pick: 1}),
           'b': _past('b', _wordFormats)
         },
+        formatsOf: _wordFormatsOf,
       );
       final b = tree.branches.single;
       expect(b.ticks, 1 + _wordNeed);
@@ -386,6 +416,7 @@ void main() {
       final tree = learningTreeOf(
         sheets: [sheet],
         mastery: const {},
+        formatsOf: _wordFormatsOf,
         smallGoals: [
           _skill('covered', ['a', 'x']),
           _skill('uncovered', ['x', 'y']),
@@ -397,10 +428,13 @@ void main() {
     });
 
     test('with no sheet, every goal is a gap and the tree is empty', () {
-      final tree =
-          learningTreeOf(sheets: const [], mastery: const {}, smallGoals: [
-        _skill('k', ['a'])
-      ]);
+      final tree = learningTreeOf(
+          sheets: const [],
+          mastery: const {},
+          formatsOf: _wordFormatsOf,
+          smallGoals: [
+            _skill('k', ['a'])
+          ]);
       expect(tree.branches, isEmpty);
       expect(tree.gaps.map((g) => g.skill.id), ['k']);
       expect(tree.isEmpty, isTrue);
@@ -411,18 +445,27 @@ void main() {
         _wordLesson('S1', 1, ['a'])
       ]);
       final tree = learningTreeOf(
-          sheets: [sheet], mastery: {'a': _past('a', _wordFormats)});
+          sheets: [sheet],
+          mastery: {'a': _past('a', _wordFormats)},
+          formatsOf: _wordFormatsOf);
       expect(tree.item('a')!.stage, ItemStage.bud);
       expect(tree.item('nope'), isNull);
     });
   });
 
   group('the made-up course', () {
+    /// The ticks the catalog says [itemIds] need: one leaf per catalog format.
+    int catalogNeed(Iterable<String> itemIds) => [
+          for (final id in itemIds)
+            for (final f in _catalogFormatsOf(id) ?? const <AttemptFormat>{})
+              _need(f)
+        ].fold(0, (a, b) => a + b);
+
     test('every lean sheet is a branch of seed items in lesson order', () {
-      final doc = LeanDoc.fromJson(
-          json.decode(disk.readText(kLeanFixturePath)) as Map<String, Object?>);
+      final doc = LeanDoc.fromJson(_readJson(kLeanFixturePath));
       final sheets = buildLeanSheets(doc);
-      final tree = learningTreeOf(sheets: sheets, mastery: const {});
+      final tree = learningTreeOf(
+          sheets: sheets, mastery: const {}, formatsOf: _catalogFormatsOf);
       expect(tree.branches.map((b) => b.sheet.id), sheets.map((s) => s.id));
       for (final (k, b) in tree.branches.indexed) {
         expect(b.pills.map((p) => p.lesson.id),
@@ -431,9 +474,70 @@ void main() {
           expect(p.items.map((i) => i.itemId), p.lesson.items.map((i) => i.id));
           expect(p.items.every((i) => i.stage == ItemStage.seed), isTrue);
           expect(p.fill, 0);
+          // The leaves follow the catalog, never the lesson's tries.
+          expect(p.need, catalogNeed(p.lesson.items.map((i) => i.id)),
+              reason: p.lesson.id);
+        }
+      }
+    });
+
+    test('every course lesson pill needs the ticks its catalog formats need',
+        () {
+      final tree = learningTreeOf(
+          sheets: _courseSheets,
+          mastery: const {},
+          formatsOf: _catalogFormatsOf);
+      expect(tree.branches, isNotEmpty);
+      for (final b in tree.branches) {
+        for (final p in b.pills) {
+          expect(p.need, catalogNeed(p.lesson.items.map((i) => i.id)),
+              reason: p.lesson.id);
           expect(p.need, greaterThan(0), reason: p.lesson.id);
         }
       }
+    });
+
+    test('a word with a typed probe in the catalog shows a write leaf', () {
+      // The word lesson tries pick, hear and say, but the catalog's typed probe gives the
+      // word a write format, and the fold's Learning exit asks for it.
+      final pill = [
+        for (final b in learningTreeOf(
+                sheets: _courseSheets,
+                mastery: const {},
+                formatsOf: _catalogFormatsOf)
+            .branches)
+          ...b.pills
+      ].firstWhere((p) => p.lesson.items.any((i) {
+            final def = _catalog.byId(i.id);
+            return def != null &&
+                def.kind == ItemKind.word &&
+                def.formats.contains(_write);
+          }));
+      final word = pill.items.firstWhere((i) {
+        final def = _catalog.byId(i.itemId);
+        return def != null && def.kind == ItemKind.word;
+      });
+      final formats = _catalog.byId(word.itemId)!.formats;
+      expect(formats, contains(_write));
+      expect(word.leaves.map((l) => l.format), contains(_write));
+      expect(word.leaves.map((l) => l.format).toSet(), formats);
+
+      // A write tick grows the word's write leaf and the lesson pill's fill.
+      final before = pill.fill;
+      final after = learningTreeOf(
+        sheets: _courseSheets,
+        mastery: {
+          word.itemId: _learning(word.itemId, {_write: 1})
+        },
+        formatsOf: _catalogFormatsOf,
+      );
+      final grown = after.item(word.itemId)!;
+      expect(grown.leaves.firstWhere((l) => l.format == _write).have, 1);
+      final grownPill = [for (final b in after.branches) ...b.pills]
+          .firstWhere((p) => p.lesson.id == pill.lesson.id);
+      expect(grownPill.ticks, 1);
+      expect(grownPill.fill, closeTo(1 / pill.need, 1e-9));
+      expect(grownPill.fill, greaterThan(before));
     });
   });
 
