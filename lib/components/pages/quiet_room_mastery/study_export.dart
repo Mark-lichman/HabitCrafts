@@ -5,10 +5,11 @@
 //   line 1   the header: {"format": "habitcrafts.jp.study", "version": 3, "exportedAtUtc",
 //            "attempts": n, "seeds": n, "notes": n, "discuss": n, "events": n}
 //   then     {"type": "seed", ...SeedEvent}, {"type": "attempt", ...Attempt}, the note lines,
-//            the discuss lines, then {"type": "speak_score" | "last_lesson" | "studied" | <an
-//            unknown kind's raw name>, "eventId", "deviceId", "atUtc", "body"}: seeds first,
-//            each log kind in log order, the notes and then the Discuss lines by item id and
-//            event order, then the speak_score, last_lesson, studied and unknown event lines
+//            the discuss lines, then {"type": "speak_score" | "last_lesson" | "studied" |
+//            "lesson_done" | <an unknown kind's raw name>, "eventId", "deviceId", "atUtc",
+//            "body"}: seeds first, each log kind in log order, the notes and then the Discuss
+//            lines by item id and event order, then the speak_score, last_lesson, studied,
+//            lesson_done and unknown event lines
 //            together in event order, so the same record exports the same bytes from either
 //            store.
 // Version 3 (plan 2026-11-19, Task 1) carries the global event ids and event times: every seed
@@ -16,14 +17,15 @@
 // line with its `eventId`, `deviceId` and `atUtc`. A legacy event (a row from before event ids)
 // has no device id, so its line has no `deviceId`. A note line with `"note": null` clears the
 // note; a discuss line with `"cleared": true` clears the mark. The header counts lines, and
-// `events` counts the say-it score, last-lesson and studied lines and the unknown event lines.
-// A `studied` line (plan 2026-11-30, Task 5, D10) is one studied lesson change; an older build
-// keeps it as an unknown event line.
+// `events` counts the say-it score, last-lesson, studied and lesson-done lines and the unknown
+// event lines. A `studied` line (plan 2026-11-30, Task 5, D10) is one studied lesson change,
+// and a `lesson_done` line (plan 2026-12-16, Task 5, PIN-4) one ended first run of a lesson;
+// an older build keeps either as an unknown event line.
 // An event of a kind a later build writes (plan 2026-11-30, Task 1, D3) is exported as one more
 // event line under its raw kind name. It shares the plain event lines with speak_score,
-// last_lesson and studied, all together in event order, after the Discuss lines. Import
-// keeps a line of a type it does not know as that unknown event when it has an event's shape,
-// and skips it otherwise: it never refuses the file for an unknown line type.
+// last_lesson, studied and lesson_done, all together in event order, after the Discuss lines.
+// Import keeps a line of a type it does not know as that unknown event when it has an event's
+// shape, and skips it otherwise: it never refuses the file for an unknown line type.
 // Version 2 (the Discuss marks) and version 1 (before them, no `discuss` count and no discuss
 // lines) carry no event ids; this build still reads both, and the store gives each event an id
 // when it imports them (End state 8 of plan 2026-11-02). An older build refuses version 3.
@@ -69,6 +71,7 @@ const Set<JpEventKind> _plainEventKinds = {
   JpEventKind.speakScore,
   JpEventKind.lastLesson,
   JpEventKind.studied,
+  JpEventKind.lessonDone,
   JpEventKind.unknown,
 };
 
@@ -271,6 +274,7 @@ StudyLog decodeStudyExport(String text) {
         case 'speak_score':
         case 'last_lesson':
         case 'studied':
+        case 'lesson_done':
           eventLines++;
           final body = j['body'];
           if (body is! Map) throw const FormatException('no body');
