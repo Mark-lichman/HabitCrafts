@@ -249,7 +249,9 @@ class LearningTree {
 /// The learning tree of [sheets] over the fold's item states [mastery].
 ///
 /// [lessonsDone] holds the ids of the lessons whose first run has ended
-/// (`resolveLessonsDone`). [smallGoals] give the skill pills and the gaps. [formatsOf] names an
+/// (`resolveLessonsDone`). [smallGoals] give the skill pills and the gaps.
+/// [smallGoals] holds the goals to show (the caller leaves out paused and dropped goals), and
+/// each one with no item on any sheet becomes a gap. [formatsOf] names an
 /// item's formats, as the item catalog does; when it is absent or returns null, the item's
 /// formats are those of its answerable tries across [sheets]. Pure.
 LearningTree learningTreeOf({
