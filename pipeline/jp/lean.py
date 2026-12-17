@@ -33,7 +33,7 @@ import json
 from pathlib import Path
 
 from common import is_kana
-from ruby import HAS_KANJI, kana_of, plain_of, ruby_errors
+from ruby import BRACE, HAS_KANJI, kana_of, plain_of, ruby_errors
 from vocab_clean import romaji
 
 LEAN_FILE = "jp_lessons_lean.json"
@@ -103,6 +103,11 @@ def _example_errors(example: dict, where: str) -> list[str]:
     text = example.get("text")
     if _text(text):
         errs += [f"{where}: {e}" for e in ruby_errors(text, kana_of(text))]
+        # ruby_errors names an empty reading and a reading with a kanji; this names the rest.
+        for m in BRACE.finditer(text):
+            reading = m.group()[1:-1]
+            if reading and not HAS_KANJI.search(reading) and not is_kana(reading):
+                errs.append(f"{where}: reading {m.group()} is not kana")
     speaker = example.get("speaker")
     if speaker is not None and speaker not in SPEAKERS:
         errs.append(f"{where}: 'speaker' is {speaker!r}, not one of {', '.join(SPEAKERS)}")
@@ -193,11 +198,19 @@ def _squash(text: str) -> str:
     return "".join(text.split())
 
 
+def _ends_with_particle(phrase: str) -> bool:
+    """True if [phrase], as printed and before its punctuation, closes with a bare は or へ.
+    A は or へ inside braces is part of a kanji word's reading, never a particle."""
+    printed = plain_of(phrase).rstrip("".join(_PUNCT))
+    return printed[-1:] in _PARTICLE_END
+
+
 def _tiles(text: str) -> list[dict]:
     """One tile per phrase of the example, in order: as printed, with its braces, in kana and
     in romaji."""
     return [{"text": plain_of(p), "ruby": p, "kana": kana_of(p),
-             "romaji": romaji_of(kana_of(p), tile=True)} for p in text.split()]
+             "romaji": romaji_of(kana_of(p), tile=_ends_with_particle(p))}
+            for p in text.split()]
 
 
 def _example(example: dict) -> dict:

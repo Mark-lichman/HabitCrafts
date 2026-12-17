@@ -103,6 +103,20 @@ def test_romaji_is_built_per_tile_and_reads_a_closing_wa_and_o(doc):
     assert lean.romaji_of("は", tile=True) == "ha"
 
 
+def test_a_tile_reads_a_printed_closing_wa_and_e_but_never_one_in_braces():
+    def tile_romaji(text: str) -> list[str]:
+        return [t["romaji"] for t in lean._tiles(text)]
+    # A は or へ in braces is the word's reading.
+    assert tile_romaji("母{はは}。") == ["haha."]
+    assert tile_romaji("母{はは}") == ["haha"]
+    assert tile_romaji("上{うえ}へ") == ["uee"]
+    # A printed は or へ, before punctuation or not, is the particle.
+    assert tile_romaji("わたしは") == ["watashiwa"]
+    assert tile_romaji("母{はは}は。") == ["hahawa."]
+    assert tile_romaji("うちへ。") == ["uchie."]
+    assert tile_romaji("母{はは}が") == ["hahaga"]
+
+
 def test_speakers_stay_on_their_lines(doc):
     built = lean.build(doc)
     assert _example(built, "なにを 飲{の}みますか。")["speaker"] == "staff"
@@ -183,6 +197,13 @@ def _edit(doc: dict, path: str, value) -> dict:
 MISSING = object()
 
 
+def test_a_reading_in_katakana_passes_and_a_bad_reading_is_named_once(doc):
+    assert lean.errors(_edit(doc, "sheets.0.examples.0.text", "水{ミズ}を 飲{の}みます。")) == []
+    for text in ("水{水}を のみます。", "水{}を のみます。"):
+        found = lean.errors(_edit(doc, "sheets.0.examples.0.text", text))
+        assert len(found) == 1, found
+
+
 @pytest.mark.parametrize("path, value, reason", [
     ("sheets", {}, "'sheets'"),
     ("sheets.0.id", "", "'id'"),
@@ -194,6 +215,7 @@ MISSING = object()
     ("sheets.0.examples.0.text", "水を 飲{の}みます。", "no reading"),
     ("sheets.0.examples.0.text", "みず{みず}を のみます。", "does not follow a kanji"),
     ("sheets.0.examples.0.text", "水{水}を のみます。", "holds a kanji"),
+    ("sheets.0.examples.0.text", "水{mizu}を 飲{の}みます。", "not kana"),
     ("sheets.0.examples.0.en", MISSING, "'en'"),
     ("sheets.0.examples.2.speaker", "waiter", "'speaker'"),
     ("sheets.0.patterns.0.key", "", "'key'"),
