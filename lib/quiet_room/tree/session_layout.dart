@@ -169,6 +169,8 @@ TreePanelData lessonPanelData(Lesson lesson,
     );
 
 /// A lesson session with its live tree panel (D12). The route that opens a lesson hosts it.
+/// A route that hosts it inside QrStudyScaffold must pass `maxWidth: double.infinity`, or
+/// the layout never reaches the wide arm.
 class LessonSessionScreen extends StatefulWidget {
   const LessonSessionScreen({
     super.key,

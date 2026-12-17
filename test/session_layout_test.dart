@@ -585,6 +585,55 @@ void main() {
     });
   });
 
+  // The app passes the system text scale through, so the stage track's label must fit
+  // the panel's width at a large scale. Every stage is drawn: the petals one carries the
+  // longest label, its check count.
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+        'at a ${scale}x text scale every stage track fits the panel width',
+        (tester) async {
+      await _size(tester, 400);
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+              size: const Size(400, 1600),
+              textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: kTreePanelWidth,
+                child: TreePanelWidget(
+                  data: TreePanelData(items: [
+                    for (final s in ItemStage.values)
+                      TreePanelItem(
+                        label: 'item ${s.name}',
+                        growth: ItemGrowth(
+                          itemId: s.name,
+                          stage: s,
+                          leaves: const [
+                            TreeLeaf(
+                                format: AttemptFormat.pick, have: 1, need: 3),
+                            TreeLeaf(
+                                format: AttemptFormat.hear, have: 0, need: 3),
+                          ],
+                          petals: s == ItemStage.petals ? 2 : 0,
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+          find.byKey(const ValueKey('tree-stage-name petals')), findsOneWidget);
+    });
+  }
+
   test('the panel keeps the newest gains first, at most kTreePanelGains', () {
     final c = TreePanelController(const TreePanelData());
     for (var i = 1; i <= kTreePanelGains + 1; i++) {

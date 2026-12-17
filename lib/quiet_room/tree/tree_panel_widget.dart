@@ -10,9 +10,9 @@
 // * a "now" mark on the item and the leaf of the try on screen;
 // * the newest gains, newest first.
 //
-// It only draws. [TreePanelController] holds what it draws, and the session layout
-// (session_layout.dart) rebuilds the panel when the controller changes, so the panel
-// updates after each answer. Every stage and leaf comes from the tree model
+// It only draws. [TreePanelController] holds what it draws, and [LiveTreePanel] (below)
+// rebuilds the panel when the controller changes, so the panel updates after each
+// answer. The session layout (session_layout.dart) only places it. Every stage and leaf comes from the tree model
 // (learning_tree.dart), which reads the fold. The panel holds no rule of its own.
 
 import 'package:flutter/foundation.dart';
@@ -116,7 +116,7 @@ class TreePanelData {
   /// The session's items, in session order.
   final List<TreePanelItem> items;
 
-  /// The item of the try on screen; null between tries.
+  /// The item of the latest try shown; it stays marked until the next try.
   final String? nowItemId;
 
   /// The format of the try on screen; null for a try with no answer, or one not known yet.
@@ -412,12 +412,15 @@ class _StageTrack extends StatelessWidget {
             ),
           ],
           const SizedBox(width: 6),
-          Text(
-              stage == ItemStage.petals
-                  ? '${kStageNames[stage]} · ${checksLabel(petals)}'
-                  : kStageNames[stage]!,
-              key: ValueKey('tree-stage-name $itemId'),
-              style: qrText(t, size: 12, color: t.inkMuted)),
+          // Flexible, so a large text scale wraps the label and keeps the check count.
+          Flexible(
+            child: Text(
+                stage == ItemStage.petals
+                    ? '${kStageNames[stage]} · ${checksLabel(petals)}'
+                    : kStageNames[stage]!,
+                key: ValueKey('tree-stage-name $itemId'),
+                style: qrText(t, size: 12, color: t.inkMuted)),
+          ),
         ]),
       ),
     );
