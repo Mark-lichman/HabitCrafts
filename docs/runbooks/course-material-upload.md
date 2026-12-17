@@ -86,6 +86,7 @@ the copy in step 2 must exist first.
    sends only the files that changed.
 8. **Check the account.** In the Firebase console, Storage shows
    `users/<uid>/course/jp_lessons.json`, `jp_grammar.json` and `img/` with every picture.
+   If the course folder holds `jp_lessons_lean.json`, Storage shows it there too.
    Firestore shows `users/<uid>/jp_course/manifest` with `files`, `pictures` and
    `publishedAt`.
 9. **Check the phone (backstop 3).** Install the build only after its CI is all green.
@@ -126,7 +127,8 @@ Mari. If she says no, take her samples out of `samples/jp/` and their rows out o
    learner sees in the list. The upload sends the changed files, then
    `samples/jp/<sampleId>/manifest.json`, then the index.
 5. **Check Storage.** The console shows `samples/jp/<sampleId>/` with both course files,
-   `img/` and `manifest.json`. `samples/jp/index.json` has a row with the id, title and
+   `img/` and `manifest.json`, plus `jp_lessons_lean.json` if the folder holds it.
+   `samples/jp/index.json` has a row with the id, title and
    sheet count.
 
 The Storage rules already let any signed-in, non-anonymous user read `samples/`, and no
@@ -142,6 +144,9 @@ client can write it. No rules deploy is needed for a sample.
 - **"not a sample id"**: use lowercase letters, digits, `-` and `_` only.
 - **"no jp_grammar.json" or "words name pictures that are not in img/"**: the course folder
   is incomplete. Copy the missing files from step 2, then upload again.
+- **"jp_lessons_lean.json is not valid lean records", "is not JSON" or "is not a JSON
+  object" on that file**: the lean file in the course folder is broken. The upload stops
+  before any write. Fix the file, then upload again.
 - **`publish.py` stops with "No such file" for a bundle, a draft or a `.json` input**:
   `JP_COURSE_INPUT_DIR` is unset or the input folder is incomplete. Set it, and copy the
   missing files as the step "Name the folder for the pipeline" says.

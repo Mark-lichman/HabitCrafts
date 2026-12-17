@@ -70,10 +70,11 @@ def test_the_course_goes_under_the_account_with_the_manifest_last(course):
         "users/alice/course/img/L02_01.webp",
         "users/alice/course/jp_grammar.json",
         "users/alice/course/jp_lessons.json",
+        "users/alice/course/jp_lessons_lean.json",
     ]
     assert accounts.log[-1] == ("manifest", "alice")
     assert all(kind == "put" for kind, _ in accounts.log[:-1])
-    for name in ("jp_lessons.json", "jp_grammar.json"):
+    for name in ("jp_lessons.json", "jp_grammar.json", "jp_lessons_lean.json"):
         assert accounts.files[f"users/alice/course/{name}"] == (course / name).read_bytes()
     assert accounts.types["users/alice/course/jp_lessons.json"].startswith("application/json")
     assert accounts.types["users/alice/course/img/L02_00.webp"] == "image/webp"
@@ -85,7 +86,8 @@ def test_the_manifest_holds_a_hash_per_file_and_per_picture(course):
     upload(course, "alice", accounts, now=NOW)
     manifest = accounts.manifests["alice"]
     assert manifest["files"] == {
-        n: sha256((course / n).read_bytes()) for n in ("jp_lessons.json", "jp_grammar.json")}
+        n: sha256((course / n).read_bytes())
+        for n in ("jp_lessons.json", "jp_grammar.json", "jp_lessons_lean.json")}
     assert manifest["pictures"] == {
         p.name: sha256(p.read_bytes()) for p in (course / "img").glob("*.webp")}
     assert manifest["publishedAt"] == NOW.isoformat()
@@ -116,7 +118,8 @@ def test_a_second_upload_sends_only_the_changed_files(course):
 
     assert accounts.log == [("put", "users/alice/course/jp_grammar.json"),
                             ("manifest", "alice")]
-    assert result["unchanged"] == 3
+    # The words file, the lean file and the two pictures.
+    assert result["unchanged"] == 4
     assert accounts.manifests["alice"]["files"]["jp_grammar.json"] == sha256(grammar.read_bytes())
 
 
@@ -231,6 +234,7 @@ def test_a_sample_goes_under_samples_with_its_manifest_then_the_index(course):
         "samples/jp/verb-pairs/img/L02_01.webp",
         "samples/jp/verb-pairs/jp_grammar.json",
         "samples/jp/verb-pairs/jp_lessons.json",
+        "samples/jp/verb-pairs/jp_lessons_lean.json",
         "samples/jp/verb-pairs/manifest.json",
     ]
     # The course files first, then the sample's manifest, then the index: a learner who
@@ -278,7 +282,7 @@ def test_a_second_sample_upload_replaces_its_index_row_and_sends_only_changes(co
 
     assert bucket.log == ["samples/jp/verb-pairs/jp_grammar.json",
                           "samples/jp/verb-pairs/manifest.json", "samples/jp/index.json"]
-    assert result["unchanged"] == 3
+    assert result["unchanged"] == 4
     assert bucket.json("samples/jp/index.json")["samples"] == [
         {"id": "verb-pairs", "title": "Verb pairs, Mari", "sheetCount": 1}]
 

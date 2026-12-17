@@ -27,6 +27,9 @@
 // nothing. Early practice on an item that is not due (PIN-14, ASK-2) earns no tick and is
 // never a check; its wrong moves a New item to Learning and nothing else. An old stored
 // source (`Source.keepSharp`) folds as ordinary credit (D18). Only a due answer can be a check.
+// A lesson's first-run answer (`Source.lesson`) earns Learning credit as practice does, and is
+// never a check, due or not. An answer in a repeated lesson (`Source.lessonRepeat`) changes
+// nothing (plan 2026-12-16, Task 5, PIN-3).
 //
 // The numbers are constants so they can change later: the log replays.
 
@@ -41,7 +44,11 @@ import 'attempt.dart';
 /// `learning-mastery-2`: a word gains a hear format (item_catalog.dart, wordHearOptions)
 /// (plan 2026-11-30, Task 7), so a word
 /// cached as Waiting or Mastered without its hear credits rebuilds as Learning.
-const String kMasteryRuleVersion = 'learning-mastery-2';
+///
+/// `learning-mastery-3`: the fold reads the lesson sources (plan 2026-12-16, Task 5). An older
+/// build folded a synced lesson answer as unknown and cached no credit for it, so the first
+/// open of this build replays the log and credits it.
+const String kMasteryRuleVersion = 'learning-mastery-3';
 
 /// The 3 surprise checks that make an item Mastered.
 const int kChecksToMaster = 3;
@@ -440,6 +447,8 @@ MasteryState masteryAfter(
   // Nothing scored and the Say-it track leave the state as it was.
   if (attempt.grade == Grade.unscored) return state;
   if (attempt.source == Source.sayIt) return state;
+  // An answer in a repeated lesson changes nothing (plan 2026-12-16, PIN-3).
+  if (attempt.source == Source.lessonRepeat) return state;
   // Early practice on an item that is not due (PIN-14, ASK-2): only a wrong is recorded, and
   // a miss in Learning moves no tick, so early practice never changes the ticks or checks.
   if (attempt.source == Source.early && attempt.grade != Grade.wrong) {
@@ -451,10 +460,12 @@ MasteryState masteryAfter(
   final wasMastered = state.status == MasteryStatus.mastered ||
       state.status == MasteryStatus.shaky;
   // An answer with the legacy `Source.keepSharp` source (D18) is a kept review though its
-  // item is not due. It is never a check: [_check] still requires wasDue.
+  // item is not due. It is never a check: [_check] still requires wasDue. A lesson answer is
+  // no review, so it is never a kept one either (PIN-3).
   final kept = wasMastered &&
       (attempt.wasDue || attempt.source == Source.keepSharp) &&
-      attempt.source != Source.early;
+      attempt.source != Source.early &&
+      attempt.source != Source.lesson;
   final base = state.copyWith(
     lastScoredDay: day,
     keptReviews: state.keptReviews + (kept ? 1 : 0),
@@ -509,8 +520,12 @@ MasteryState _learn(
 /// Waiting or Mastered: a due answer inside its window is a surprise check.
 MasteryState _check(MasteryState s, Attempt attempt, AnswerCredit credit,
     {required bool mastered}) {
-  // Early practice and an answer that was not due are never a check.
-  if (!attempt.wasDue || attempt.source == Source.early) return s;
+  // Early practice, a lesson answer and an answer that was not due are never a check (PIN-3).
+  if (!attempt.wasDue ||
+      attempt.source == Source.early ||
+      attempt.source == Source.lesson) {
+    return s;
+  }
   if (credit == AnswerCredit.none) return s;
   final day = attempt.localDay;
   if (mastered && credit == AnswerCredit.miss) {

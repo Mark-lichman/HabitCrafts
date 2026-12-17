@@ -1,0 +1,374 @@
+"""The lean contract on the made-up course (plan 2026-12-16-lessons-and-learning-tree, Task 3,
+D16, End state 11).
+
+The extraction model writes lean records: items, examples, patterns and tables. lean.py checks
+them and builds, in code, what a lesson's tries need: tiles from an example's spaces, hiragana
+from its braces (ruby.kana_of), romaji, word choices from the same sheet, and table tries from
+the marked cells. These cases read tests/fixtures/course/jp_lessons_lean.json in place, the
+file the Dart reader parses too (Task 4), so both sides share one fixture. The fixture path is
+fixed here, not read from JP_COURSE_DIR, so a real course folder never changes these pins.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+JP = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(JP))
+
+import pytest  # noqa: E402
+
+import course_upload  # noqa: E402
+import lean  # noqa: E402
+from ruby import kana_of, plain_of  # noqa: E402
+
+COURSE = Path(__file__).parent / "fixtures" / "course"
+LEAN = COURSE / lean.LEAN_FILE
+LESSON_DOC = JP.parents[1] / "docs" / "japanese-lessons.md"
+
+
+@pytest.fixture
+def doc() -> dict:
+    return json.loads(LEAN.read_text(encoding="utf-8"))
+
+
+def _sheet(built: dict, sheet_id: str) -> dict:
+    return next(s for s in built["sheets"] if s["id"] == sheet_id)
+
+
+def _example(built: dict, text: str) -> dict:
+    return next(e for s in built["sheets"] for e in s["examples"] if e["text"] == text)
+
+
+def test_the_file_name_is_the_one_the_upload_sends():
+    assert lean.LEAN_FILE == "jp_lessons_lean.json"
+
+
+def test_the_made_up_course_has_valid_lean_records(doc):
+    assert lean.errors(doc) == []
+    assert lean.load(LEAN) == doc
+
+
+def test_lean_items_share_the_made_up_course_ids_and_readings(doc):
+    # The lean file and jp_lessons.json describe one made-up course: a word in both keeps
+    # one id and one reading, so the app joins them without a second key.
+    words = {w["id"]: w for l in json.loads(
+        (COURSE / "jp_lessons.json").read_text(encoding="utf-8"))["lessons"] for w in l["items"]}
+    shared = [i for s in doc["sheets"] for i in s["items"] if i["id"] in words]
+    assert {i["id"] for i in shared} == set(words)
+    for item in shared:
+        assert item["kana"] == words[item["id"]]["kana"], item["id"]
+
+
+def test_tiles_are_the_examples_phrases_split_at_its_spaces(doc):
+    built = lean.build(doc)
+    ex = _example(built, "水{みず}を 飲{の}みます。")
+    assert [t["text"] for t in ex["tiles"]] == ["水を", "飲みます。"]
+    assert [t["ruby"] for t in ex["tiles"]] == ["水{みず}を", "飲{の}みます。"]
+    assert [t["kana"] for t in ex["tiles"]] == ["みずを", "のみます。"]
+    for s in built["sheets"]:
+        for e in s["examples"]:
+            # The tiles join back to the sentence as printed.
+            assert "".join(t["text"] for t in e["tiles"]) == e["plain"]
+            assert len(e["tiles"]) == len(e["text"].split())
+
+
+def test_hiragana_comes_from_the_braces_by_kana_of(doc):
+    built = lean.build(doc)
+    for s in built["sheets"]:
+        for e in s["examples"]:
+            assert e["kana"] == kana_of(e["text"]).replace(" ", "")
+            assert e["plain"] == plain_of(e["text"]).replace(" ", "")
+            assert not lean.HAS_KANJI.search(e["kana"])
+    assert _example(built, "頭{あたま}が いたいんです。")["kana"] == "あたまがいたいんです。"
+
+
+def test_romaji_is_built_per_tile_and_reads_a_closing_wa_and_o(doc):
+    built = lean.build(doc)
+    assert _example(built, "水{みず}を 飲{の}みます。")["romaji"] == "mizuo nomimasu."
+    assert _example(built, "わたしは 犬{いぬ}が すきです。")["romaji"] == \
+        "watashiwa inuga sukidesu."
+    assert _example(built, "なにを 飲{の}みますか。")["romaji"] == "nanio nomimasuka."
+    items = {i["id"]: i for i in _sheet(built, "L02")["items"]}
+    assert items["L02_00"]["romaji"] == "neko"
+    assert items["w.nomu"]["romaji"] == "nomimasu"
+    # A word is read as written: only a tile's closing は or へ is a particle.
+    assert lean.romaji_of("はは") == "haha"
+    assert lean.romaji_of("わたしは") == "watashiha"
+    assert lean.romaji_of("わたしは", tile=True) == "watashiwa"
+    assert lean.romaji_of("うちへ", tile=True) == "uchie"
+    assert lean.romaji_of("は", tile=True) == "ha"
+
+
+def test_a_tile_reads_a_printed_closing_wa_and_e_but_never_one_in_braces():
+    def tile_romaji(text: str) -> list[str]:
+        return [t["romaji"] for t in lean._tiles(text)]
+    # A は or へ in braces is the word's reading.
+    assert tile_romaji("母{はは}。") == ["haha."]
+    assert tile_romaji("母{はは}") == ["haha"]
+    assert tile_romaji("上{うえ}へ") == ["uee"]
+    # A printed は or へ, before punctuation or not, is the particle.
+    assert tile_romaji("わたしは") == ["watashiwa"]
+    assert tile_romaji("母{はは}は。") == ["hahawa."]
+    assert tile_romaji("うちへ。") == ["uchie."]
+    assert tile_romaji("母{はは}が") == ["hahaga"]
+
+
+def test_speakers_stay_on_their_lines(doc):
+    built = lean.build(doc)
+    assert _example(built, "なにを 飲{の}みますか。")["speaker"] == "staff"
+    assert _example(built, "水{みず}を ください。")["speaker"] == "you"
+    assert _example(built, "水{みず}を 飲{の}みます。")["speaker"] is None
+
+
+def test_word_choices_come_from_the_same_sheet(doc):
+    built = lean.build(doc)
+    for s, source in zip(built["sheets"], doc["sheets"]):
+        own = {(i["kana"], i["en"]) for i in source["items"]}
+        for item in s["items"]:
+            choices = item["choices"]
+            # The answer first, then other words of this sheet, never another sheet's.
+            assert choices[0] == {"id": item["id"], "kana": item["kana"], "en": item["en"]}
+            assert {(c["kana"], c["en"]) for c in choices} <= own
+            assert len({c["en"] for c in choices}) == len(choices)
+            assert len(choices) == min(lean.CHOICES, len(own))
+    l02 = {i["id"]: i for i in _sheet(built, "L02")["items"]}
+    # Same kind first, in sheet order after the item: the counter is the last pick.
+    assert [c["id"] for c in l02["L02_00"]["choices"]] == ["L02_00", "L02_01", "w.nomu", "L02_inu"]
+    assert [c["id"] for c in l02["L02_mizu"]["choices"]] == ["L02_mizu", "L02_00", "L02_01", "w.nomu"]
+    assert [c["id"] for c in l02["L02_hon"]["choices"]] == ["L02_hon", "L02_00", "L02_01", "w.nomu"]
+    l03 = {i["id"]: i for i in _sheet(built, "L03")["items"]}
+    assert [c["id"] for c in l03["L03_ame"]["choices"]] == ["L03_ame", "L03_kaze"]
+
+
+def test_table_tries_come_from_the_marked_cells(doc):
+    built = lean.build(doc)
+    tries = _sheet(built, "L02")["tableTries"]
+    assert tries == [
+        {"table": 0, "row": 1, "col": 1, "prompt": ["1", "ほん"], "answer": "いっぽん",
+         "choices": ["いっぽん", "いちまい", "にほん"]},
+        {"table": 0, "row": 3, "col": 1, "prompt": ["3", "ほん"], "answer": "さんぼん",
+         "choices": ["さんぼん", "さんまい", "にほん"]},
+    ]
+    assert _sheet(built, "L03")["tableTries"] == []
+
+
+@pytest.mark.parametrize("cells, marked", [
+    # The only body cell is the marked one.
+    ([["", "ほん"], ["1", "いっぽん"]], [[1, 1]]),
+    # The other body cells of the row and column are marked too.
+    ([["", "ほん", "まい"], ["1", "いっぽん", "いちまい"]], [[1, 1], [1, 2]]),
+    # The other body cell repeats the answer.
+    ([["", "ほん", "まい"], ["1", "いっぽん", "いっぽん"]], [[1, 1]]),
+])
+def test_a_marked_cell_with_no_other_choice_gets_no_try(doc, cells, marked):
+    doc["sheets"][0]["tables"] = [{"cells": cells, "marked": marked}]
+    assert lean.errors(doc) == []
+    assert lean.build(doc)["sheets"][0]["tableTries"] == []
+
+
+def test_a_marked_cell_with_one_other_choice_gets_a_try(doc):
+    doc["sheets"][0]["tables"] = [{"cells": [["", "ほん", "まい"], ["1", "いっぽん", "いちまい"]],
+                                   "marked": [[1, 1]]}]
+    assert lean.build(doc)["sheets"][0]["tableTries"] == [
+        {"table": 0, "row": 1, "col": 1, "prompt": ["1", "ほん"], "answer": "いっぽん",
+         "choices": ["いっぽん", "いちまい"]},
+    ]
+
+
+def test_patterns_pass_through_with_their_key(doc):
+    built = lean.build(doc)
+    assert [p["key"] for p in _sheet(built, "L02")["patterns"]] == ["を", "んです"]
+
+
+def test_the_build_is_the_same_every_time(doc):
+    assert lean.build(doc) == lean.build(copy.deepcopy(doc))
+    # The build never changes its input.
+    before = copy.deepcopy(doc)
+    lean.build(doc)
+    assert doc == before
+
+
+def test_an_unknown_kind_and_an_unknown_field_stay_opaque(doc):
+    doc["sheets"][0]["items"][0]["kind"] = "symbol-from-a-later-build"
+    doc["sheets"][0]["items"][0]["level"] = "N5"
+    assert lean.errors(doc) == []
+    item = lean.build(doc)["sheets"][0]["items"][0]
+    assert item["kind"] == "symbol-from-a-later-build"
+    assert item["level"] == "N5"
+
+
+def _edit(doc: dict, path: str, value) -> dict:
+    """[doc] with the value at the dotted [path] replaced (a missing value deletes it)."""
+    doc = copy.deepcopy(doc)
+    *head, last = path.split(".")
+    node = doc
+    for key in head:
+        node = node[int(key)] if isinstance(node, list) else node[key]
+    if isinstance(node, list):
+        node[int(last)] = value
+    elif value is MISSING:
+        del node[last]
+    else:
+        node[last] = value
+    return doc
+
+
+MISSING = object()
+
+
+def test_a_reading_in_katakana_passes_and_a_bad_reading_is_named_once(doc):
+    assert lean.errors(_edit(doc, "sheets.0.examples.0.text", "水{ミズ}を 飲{の}みます。")) == []
+    for text in ("水{水}を のみます。", "水{}を のみます。"):
+        found = lean.errors(_edit(doc, "sheets.0.examples.0.text", text))
+        assert len(found) == 1, found
+
+
+@pytest.mark.parametrize("path, value, reason", [
+    ("sheets", {}, "'sheets'"),
+    ("sheets.0.id", "", "'id'"),
+    ("sheets.1.id", "L02", "twice"),
+    ("sheets.0.items.0.kind", "", "'kind'"),
+    ("sheets.0.items.0.surface", MISSING, "'surface'"),
+    ("sheets.0.items.0.kana", "猫", "'kana'"),
+    ("sheets.0.items.0.en", " ", "'en'"),
+    ("sheets.0.examples.0.text", "水を 飲{の}みます。", "no reading"),
+    ("sheets.0.examples.0.text", "みず{みず}を のみます。", "does not follow a kanji"),
+    ("sheets.0.examples.0.text", "水{水}を のみます。", "holds a kanji"),
+    ("sheets.0.examples.0.text", "水{mizu}を 飲{の}みます。", "not kana"),
+    ("sheets.0.examples.0.en", MISSING, "'en'"),
+    ("sheets.0.examples.2.speaker", "waiter", "'speaker'"),
+    ("sheets.0.patterns.0.key", "", "'key'"),
+    ("sheets.0.tables.0.marked", [[0, 1]], "label"),
+    ("sheets.0.tables.0.marked", [[1, 0]], "label"),
+    ("sheets.0.tables.0.marked", [[9, 1]], "outside"),
+    ("sheets.0.tables.0.marked", [[1, 1], [1, 1]], "twice"),
+    ("sheets.0.tables.0.marked", [["1", 1]], "row and column"),
+    ("sheets.0.tables.0.cells", [["", "ほん"], ["1"]], "row"),
+])
+def test_a_broken_record_is_named(doc, path, value, reason):
+    found = lean.errors(_edit(doc, path, value))
+    assert found, f"{path}={value!r} passed"
+    assert any(reason in e for e in found), found
+    with pytest.raises(lean.LeanRefused):
+        lean.build(_edit(doc, path, value))
+
+
+def test_a_marked_empty_cell_is_refused(doc):
+    doc["sheets"][0]["tables"][0]["cells"][2][2] = ""
+    doc["sheets"][0]["tables"][0]["marked"] = [[2, 2]]
+    assert any("empty" in e for e in lean.errors(doc))
+
+
+# The upload: course_upload.py publishes the lean file per account, beside the course files.
+
+
+class FakeAccounts:
+    """Storage and Firestore of one project, as the upload sees them."""
+
+    def __init__(self):
+        self.files: dict[str, bytes] = {}
+        self.manifests: dict[str, dict] = {}
+        self.log: list[str] = []
+
+    def manifest(self, uid):
+        return self.manifests.get(uid)
+
+    def put_file(self, path, data, content_type):
+        self.files[path] = data
+        self.log.append(path)
+
+    def set_manifest(self, uid, manifest):
+        self.manifests[uid] = manifest
+        self.log.append(f"manifest {uid}")
+
+
+@pytest.fixture
+def course(tmp_path) -> Path:
+    return Path(shutil.copytree(COURSE, tmp_path / "course"))
+
+
+def test_the_upload_publishes_the_lean_file_beside_the_course_files(course):
+    accounts = FakeAccounts()
+    course_upload.upload(course, "alice", accounts)
+    for name in ("jp_lessons.json", "jp_grammar.json", lean.LEAN_FILE):
+        assert accounts.files[f"users/alice/course/{name}"] == (course / name).read_bytes()
+    assert accounts.manifests["alice"]["files"][lean.LEAN_FILE] == \
+        course_upload.sha256((course / lean.LEAN_FILE).read_bytes())
+    assert accounts.log[-1] == "manifest alice"
+
+
+def test_a_course_without_a_lean_file_still_uploads(course):
+    (course / lean.LEAN_FILE).unlink()
+    accounts = FakeAccounts()
+    course_upload.upload(course, "alice", accounts)
+    assert f"users/alice/course/{lean.LEAN_FILE}" not in accounts.files
+    assert set(accounts.manifests["alice"]["files"]) == {"jp_lessons.json", "jp_grammar.json"}
+
+
+def test_broken_lean_records_stop_the_upload_before_any_write(course, doc):
+    doc["sheets"][0]["examples"][0]["text"] = "水を 飲{の}みます。"
+    (course / lean.LEAN_FILE).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+    accounts = FakeAccounts()
+    with pytest.raises(course_upload.CourseRefused, match="no reading"):
+        course_upload.upload(course, "alice", accounts)
+    assert accounts.log == []
+
+
+def test_a_lean_file_that_is_not_json_stops_the_upload(course):
+    (course / lean.LEAN_FILE).write_text("not json", encoding="utf-8")
+    accounts = FakeAccounts()
+    with pytest.raises(course_upload.CourseRefused, match="JSON"):
+        course_upload.upload(course, "alice", accounts)
+    assert accounts.log == []
+
+
+def test_a_lean_item_whose_picture_is_missing_stops_the_upload(course, doc):
+    doc["sheets"][1]["items"][0]["image"] = "assets/lessons/img/L03_ame.webp"
+    (course / lean.LEAN_FILE).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+    accounts = FakeAccounts()
+    with pytest.raises(course_upload.CourseRefused, match="L03_ame.webp"):
+        course_upload.upload(course, "alice", accounts)
+    assert accounts.log == []
+
+
+def _course_folder_names(text: str) -> tuple[set[str], set[str]]:
+    """The names in docs/japanese-lessons.md's data-file table rows, and the names in its
+    sentence that lists the course folder (`JP_COURSE_DIR` names: ...)."""
+    rows = set(re.findall(r"^\| `([^`]+)` \|", text, flags=re.M))
+    flat = " ".join(text.split())
+    listed = re.search(r"that `JP_COURSE_DIR` names: (.*?)\. Only", flat)
+    return rows, set(re.findall(r"`([^`]+)`", listed.group(1))) if listed else set()
+
+
+def test_the_lesson_doc_names_every_file_the_upload_sends():
+    # The doc's course folder list and its data-file table read their names from the
+    # upload's own tuples, so a file the upload sends cannot drop out of the doc.
+    rows, listed = _course_folder_names(LESSON_DOC.read_text(encoding="utf-8"))
+    sent = {*course_upload.COURSE_FILES, *course_upload.OPTIONAL_FILES,
+            f"{course_upload.PICTURES}/"}
+    assert sent - rows == set(), "the data-file table lacks a row for a file the upload sends"
+    assert sent - listed == set(), "the course folder list lacks a file the upload sends"
+
+
+def test_the_doc_scan_catches_a_dropped_file():
+    # The scan above must be able to fail: a doc without the lean row or its list entry is
+    # caught on each site alone.
+    text = LESSON_DOC.read_text(encoding="utf-8")
+    no_row = "\n".join(line for line in text.splitlines()
+                       if not line.startswith(f"| `{lean.LEAN_FILE}` |"))
+    assert lean.LEAN_FILE not in _course_folder_names(no_row)[0]
+    no_list = " ".join(text.split()).replace(f", when it has one, `{lean.LEAN_FILE}`", "")
+    assert lean.LEAN_FILE not in _course_folder_names(no_list)[1]
+
+
+def test_a_file_that_is_not_json_is_refused(tmp_path):
+    bad = tmp_path / lean.LEAN_FILE
+    bad.write_text("not json", encoding="utf-8")
+    with pytest.raises(lean.LeanRefused, match="JSON"):
+        lean.load(bad)

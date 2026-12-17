@@ -33,8 +33,8 @@ OUT_DIR = Path(os.environ.get("JP_OUT_DIR", Path(__file__).parent / "out"))
 INPUT_DIR = Path(os.environ.get("JP_COURSE_INPUT_DIR", Path.home() / "habitcrafts-course-input"))
 # The reviewed extraction bundles publish.py and catalog.py read, one folder per source.
 BUNDLE_DIR = INPUT_DIR / "bundles"
-# The course folder: jp_lessons.json, jp_grammar.json and img/, the files the app loads
-# from the learner's account (plan 2026-11-30-learning-mastery-build, Task 19, D4). It sits
+# The course folder: jp_lessons.json, jp_grammar.json, img/ and, when it has one,
+# jp_lessons_lean.json (lean.LEAN_FILE), the files the app loads from the learner's account (plan 2026-11-30-learning-mastery-build, Task 19, D4). It sits
 # outside the repo: course material never enters the repo again. publish.py and
 # vocab_clean.py write it, and course_upload.py uploads it to an account. JP_COURSE_DIR
 # names it (docs/runbooks/course-material-upload.md).

@@ -35,7 +35,8 @@ pipeline's inputs sit in the course input folder that `JP_COURSE_INPUT_DIR` name
 `drafts/`, `review/`, `corrections.json`, `particle_clozes.json`, `particle_english.json`,
 `particle_sentences.json`, `uses.json` and, when there are class notes, `class_notes.json`.
 An account's own course, the one the app loads for it, sits in the course folder
-that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json` and `img/`. Only
+that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json`, `img/` and, when it has
+one, `jp_lessons_lean.json`. Only
 `kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo.
 A new account with no course loads the starter course, which `pipeline/jp/starter_kana.py`
 writes to `assets/jsons/starter_course/jp_lessons.json` in the repo. A
@@ -64,8 +65,9 @@ catalog entry names a file by the variable of its folder, for example
 | `particle_sentences.json` | more cloze sentences for each particle, with English, beside its lesson example; published in each particle's `sentences` with the file's `reviewed` flag | LM Drafting, checked by `publish.particle_sentences()` and a judge pass recorded in the file | an LM, then Mark's review |
 | `class_notes.json` | optional: grammar points and words from Mark's classes, with a `reviewed` flag. A class point (`class.L<n>.<k>`) passes the same draft rules as Mari's points and publishes in its lesson's `points` after Mari's. A class word joins its lesson's word list in `jp_lessons.json` as `class_L<n>_<k>`, with no picture. Append new words at the end of the list. A word's id counts its place among its lesson's class words, and its study record follows the id, so removing or moving a word gives its record to the next word. Each one's catalog entry has a `from` of `class_notes.json`. With no file, the course publishes as before | Mark's class notes, drafted by an LM | an LM, then Mark's review; `publish.py` checks it and writes the words into `jp_lessons.json` |
 | `img/` | illustrations for the speaking drill | embedded images in the Langoal sheets | the vocabulary extractor |
+| `jp_lessons_lean.json` | optional: the lean records of a sheet, its items, examples, patterns and tables, which the app cuts into lessons. With no file, the app builds lessons from `jp_lessons.json` and `jp_grammar.json` | the extraction model, run on a sheet | the extraction model; `pipeline/jp/lean.py` checks it, and `course_upload.py` sends it when the course folder holds it |
 
-The `jp_lessons.json`, `jp_grammar.json` and `img/` rows sit in the course folder
+The `jp_lessons.json`, `jp_grammar.json`, `img/` and `jp_lessons_lean.json` rows sit in the course folder
 (`JP_COURSE_DIR`). The `bundles/`, `drafts/` and other input rows sit in the course input
 folder (`JP_COURSE_INPUT_DIR`). Each extractor writes `out/<source>/lesson_bundle.json`, which git
 ignores, and `pipeline/jp/refresh_fixtures.py` copies a reviewed run into `bundles/`, where

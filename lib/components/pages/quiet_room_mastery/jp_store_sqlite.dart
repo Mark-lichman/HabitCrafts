@@ -902,6 +902,7 @@ class JpStoreSqlite extends JpStore {
             case JpEventKind.speakScore:
             case JpEventKind.lastLesson:
             case JpEventKind.studied:
+            case JpEventKind.lessonDone:
             // A later build's kind: kept as an opaque side event, unchanged (D3).
             case JpEventKind.unknown:
               await _insertEvent(txn, e, pushed: true);

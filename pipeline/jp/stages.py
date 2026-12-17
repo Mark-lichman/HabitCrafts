@@ -63,4 +63,8 @@ HELPERS: dict[str, str] = {
                       "publish.",
     "starter_kana.py": "writes the built-in starter course asset from a fixed chart; it reads "
                        "no source, so it runs no stage",
+    "lean.py": "checks the lean records of docs/opm-sheet-extraction.md (Item Mining's Raw "
+               "Items) and builds tiles, hiragana, romaji, choices and table tries from them. "
+               "That model's stages are not in STAGE_IO, so it runs no stage here; "
+               "course_upload.py calls its check before an upload.",
 }
