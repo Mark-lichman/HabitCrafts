@@ -110,7 +110,7 @@ Plan 1 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
   8. Library shows Your tree in place of Sheets and the course rows, and keeps the Week rows · check: `/c/src/flutter/bin/flutter test test/library_tree_test.dart`.
   9. Home shows daily practice and one lesson card · check: `/c/src/flutter/bin/flutter test test/quiet_room_today_tonight_test.dart`.
   10. No code name, learner string, test or doc says "daily lesson" in any spelling, outside plans, lessons, red-team reports, specs, roadmaps and ADRs (PIN-15) · check: `git grep -niE "daily[ _-]?lesson" -- lib test docs ':!docs/plans' ':!docs/learnings' ':!docs/red-team' ':!docs/specs' ':!docs/roadmaps' ':!docs/adr'; test $? -eq 1 && echo NO-DAILY-LESSON`.
-  11. The pipeline builds tiles, hiragana and choices from lean records of the made-up course · check: `python -m pytest pipeline/jp/tests/test_lean.py -q`.
+  11. The pipeline builds tiles, hiragana and choices from lean records of the made-up course · check: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean.py -q`.
   12. The OPM diagram matches its generator · check: `node docs/opm-sheet-extraction.gen.js && git diff --exit-code docs/opm-sheet-extraction.drawio && echo OPM-IN-SYNC`.
   13. Every CI job passes on the final PR · gate: `.github/workflows/ci.yml`.
   14. A real lesson on a phone lands near the 10 to 15 minute target · backstop: row 1.
@@ -126,7 +126,7 @@ Phase 0 (docs) → Phase 1 (pure core) → Phase 2 (session) → Phase 3 (tree s
 ### Task 1: Land the OPM edits
 - Files: `docs/opm-sheet-extraction.md`, `docs/opm-sheet-extraction.gen.js`, `docs/opm-sheet-extraction.drawio`, `pipeline/jp/tests/test_opm_sync.py`
 - Plan slice: bring the 2026-12-16 OPM edits committed on branch `plan/sheet-extraction-opm` (SD1 lean contract, SD2 Phrase kind, SD4 Lesson Building, SD5 Goal Linking, SD6 Daily Choosing, the extraction test, Q13 to Q19). Add this plan's rulings: lesson pills fill by ticks (D5), the picture fallback (D8), the phone tree toggle (D12). Regenerate the diagram from the generator. Extend `test_opm_sync.py` to bind this OPM's text to its generator, as it does for `opm-lesson-extraction`.
-- Done when: `node docs/opm-sheet-extraction.gen.js && git diff --exit-code docs/opm-sheet-extraction.drawio && python -m pytest pipeline/jp/tests/test_opm_sync.py -q && echo OPM-IN-SYNC`
+- Done when: `node docs/opm-sheet-extraction.gen.js && git diff --exit-code docs/opm-sheet-extraction.drawio && pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_opm_sync.py -q && echo OPM-IN-SYNC`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
@@ -146,7 +146,7 @@ Phase 0 (docs) → Phase 1 (pure core) → Phase 2 (session) → Phase 3 (tree s
 ### Task 3: The lean contract in the pipeline
 - Files: `pipeline/jp/lean.py`, `pipeline/jp/tests/test_lean.py`, `pipeline/jp/course_upload.py`, `pipeline/jp/tests/fixtures/course/jp_lessons_lean.json`
 - Plan slice: define the lean records (PIN-16). Build from them, in code: tiles from the example's spaces, hiragana from the braces with `ruby.py` `kana_of`, romaji, word choices from the same lesson, table tries from marked cells. `course_upload.py` publishes `jp_lessons_lean.json` per account beside the existing files. Test on the made-up course.
-- Done when: `python -m pytest pipeline/jp/tests/test_lean.py -q`
+- Done when: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean.py -q`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
