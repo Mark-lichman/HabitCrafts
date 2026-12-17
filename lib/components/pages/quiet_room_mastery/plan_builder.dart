@@ -13,11 +13,17 @@
 //     course ([firstLessonsIntake], operator ruling 2026-12-06, #322): words and grammar taken
 //     in turn, lowest lesson first, each opened with a teach card. Once a lesson is studied or a
 //     goal supplies items, the rules above take over.
+//     Given the course's lesson cut (`lessons`), every one of these sources passes one more
+//     filter: an item is new only while it is on an unfinished lesson added in the recent
+//     window (`kRecentLessonDays`, daily_choosing.dart; plan 2026-12-16, Task 7, D10). A goal
+//     item or a first-course item outside that window waits. A build with no lesson cut
+//     keeps the sources above unfiltered.
 //   * Practice: items in Learning. Goal items from studied lessons first, then goal items a
 //     lesson taught, with [kStudiedWordPlaces] places kept for studied words no goal uses,
 //     latest lesson first. When goal items run short, studied items fill the rest, then any
 //     other item in Learning. An untouched item on a studied lesson is new to Learning: it may
 //     fill a place too, it counts toward the day's cap of new items, and it pauses with New.
+//     With the lesson cut, it must also pass the recent-lesson filter New passes.
 //   * Keep: today's surprise checks, at most [kChecksPerDay] (check_scheduler.dart), and about
 //     1 day in [kResurfaceEvery] one Mastered item that FSRS says is due ([resurfacesByFsrs]).
 //
@@ -43,11 +49,14 @@
 import 'dart:convert';
 
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lessons/daily_choosing.dart';
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
 import 'check_scheduler.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
+import 'jp_event.dart' show JpEventKind;
 import 'jp_store.dart';
 import 'local_day.dart';
 import 'mastery_rule.dart';
@@ -686,7 +695,10 @@ List<AttemptFormat>? formatsAfterUnscoredSay(ItemDef item, QueueEntry entry) {
 
 /// Builds [day]'s daily lesson from the record and [goals] (see the file comment), or with
 /// [extra] an extra practice. [day] defaults to [clock]'s today. [daysMissed] is the number of
-/// local days with no session since the last one; two or more pauses New (D9).
+/// local days with no session since the last one; two or more pauses New (D9). [lessons] is
+/// the course cut into lessons (lesson_builder.dart): given, New and the untouched items of
+/// Practice come only from the unfinished lessons added in the recent window
+/// ([LessonStanding.newItemScope]). Null keeps the New sources unfiltered.
 Future<DayPlan> buildPlan({
   int? day,
   PlanBudget budget = PlanBudget.standard,
@@ -697,6 +709,7 @@ Future<DayPlan> buildPlan({
   bool extra = false,
   Clock clock = const SystemClock(),
   Scheduler scheduler = const FsrsScheduler(),
+  List<LessonSheet>? lessons,
 }) async {
   final today = day ?? clock.today();
   final returnMode = daysMissed >= kReturnModeDaysMissed;
@@ -711,6 +724,18 @@ Future<DayPlan> buildPlan({
   bool untouched(String id) => statusOf(id) == MasteryStatus.neu;
   bool learning(String id) => statusOf(id) == MasteryStatus.learning;
   bool askable(String id) => items[id]?.scoredProbes.isNotEmpty ?? false;
+
+  // The items that may be new today: those of the unfinished lessons added in the recent
+  // window (D10). Null, with no lesson cut, lets every item through.
+  final Set<String>? newScope = lessons == null
+      ? null
+      : LessonStanding.fromRecord(
+          lessons,
+          studiedEvents: await store.eventsOfKind(JpEventKind.studied),
+          attempts: attempts,
+          done: await store.lessonsDone(),
+        ).newItemScope(today);
+  bool mayBeNew(String id) => newScope == null || newScope.contains(id);
 
   // The day's new items so far: each item's first answer, and whether it was on a sheet. A
   // later build's grade, source or template (D3) moves nothing, so it is no first answer.
@@ -801,9 +826,11 @@ Future<DayPlan> buildPlan({
   final hasGoals = goalIds.isNotEmpty;
   final anyGoal = goalIds.toSet();
 
-  // Practice candidates, in tiers. An untouched item may join only when it is on a sheet.
+  // Practice candidates, in tiers. An untouched item may join only when it is on a sheet and
+  // may be new today.
   bool practiceable(String id) =>
-      askable(id) && (learning(id) || (untouched(id) && met.contains(id)));
+      askable(id) &&
+      (learning(id) || (untouched(id) && met.contains(id) && mayBeNew(id)));
   final goalTier = [
     for (final id in goalIds)
       if (met.contains(id) && practiceable(id)) id,
@@ -841,7 +868,7 @@ Future<DayPlan> buildPlan({
       final item = items[id]!;
       if (!fits(item)) return false;
       if (untouched(id)) {
-        if (fresh <= 0) return false;
+        if (fresh <= 0 || !mayBeNew(id)) return false;
         fresh--;
       }
       taken.add(id);
@@ -894,11 +921,13 @@ Future<DayPlan> buildPlan({
   if (newSkip == NewSkip.none && room > 0) {
     final most = [kNewPerLesson, room, newLeft].reduce((a, b) => a < b ? a : b);
     final Iterable<ItemDef> candidates;
+    // Every source passes the recent-lesson filter ([mayBeNew], D10).
     if (hasGoals) {
       // The goal's open small goals, nearest due date first: items not on a sheet, taught.
       candidates = [
         for (final id in goalIds)
-          if (untouched(id) && !met.contains(id) && askable(id)) items[id]!
+          if (untouched(id) && !met.contains(id) && askable(id) && mayBeNew(id))
+            items[id]!
       ];
     } else if (studiedSet.isEmpty) {
       // No goal and no studied lesson: the first lessons' untouched items, words and grammar
@@ -907,7 +936,7 @@ Future<DayPlan> buildPlan({
           catalog,
           {
             for (final i in catalog.items)
-              if (!untouched(i.id) || !askable(i.id)) i.id
+              if (!untouched(i.id) || !askable(i.id) || !mayBeNew(i.id)) i.id
           },
           budget.lessonSize * 4);
     } else {
@@ -916,14 +945,19 @@ Future<DayPlan> buildPlan({
           catalog,
           {
             for (final i in catalog.items)
-              if (!met.contains(i.id) || !untouched(i.id) || !askable(i.id))
+              if (!met.contains(i.id) ||
+                  !untouched(i.id) ||
+                  !askable(i.id) ||
+                  !mayBeNew(i.id))
                 i.id
           },
           budget.lessonSize * 4);
     }
     for (final item in candidates) {
       if (newEntries.length >= most) break;
-      if (planned.contains(item.id) || !fits(item)) continue;
+      if (planned.contains(item.id) || !fits(item) || !mayBeNew(item.id)) {
+        continue;
+      }
       final teach = !met.contains(item.id);
       if (teach) {
         if (teachLeft <= 0) continue;
