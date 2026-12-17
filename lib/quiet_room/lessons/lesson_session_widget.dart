@@ -23,7 +23,8 @@
 //   event (PIN-4). A lesson some device already finished is a repeat: its answers log as
 //   `Source.lessonRepeat`, which changes nothing, and it writes no second `lesson_done`.
 //
-// The first run ends when the run's last try is answered, the misses round included.
+// The first run ends when the learner taps Finish past the run's last answer, the misses
+// round included. That tap writes lesson_done.
 //
 // A write that fails is reported (S4) and the sheet says the answer was not saved
 // (`kAnswerNotSaved`). The tree panel (Task 9) and the lesson end (Task 10) read the run
@@ -83,6 +84,14 @@ const String kLessonNotStarted = 'This lesson could not start.';
 
 /// The line of a first run whose end did not reach the study record.
 const String kLessonEndNotSaved = 'The end of this lesson was not saved.';
+
+/// The key of pool tile [i]. A tile whose text an earlier tile shares adds its occurrence
+/// number, so equal tiles in one sentence never share a key. The first occurrence keeps the
+/// bare `tile <text>` key.
+String poolTileKey(List<String> tiles, int i) {
+  final n = tiles.take(i).where((x) => x == tiles[i]).length;
+  return n == 0 ? 'tile ${tiles[i]}' : 'tile ${tiles[i]} #$n';
+}
 
 /// One answered try, as the session hands it to [LessonSessionWidget.onAnswered].
 class LessonAnswered {
@@ -838,7 +847,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
           for (final i in tileOrder(lt))
             if (!_built.contains(i))
               ActionChip(
-                key: ValueKey('tile ${lt.tiles[i]}'),
+                key: ValueKey(poolTileKey(lt.tiles, i)),
                 label: Text(lt.tiles[i]),
                 onPressed: open ? () => setState(() => _built.add(i)) : null,
               ),

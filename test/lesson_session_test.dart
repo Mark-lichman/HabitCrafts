@@ -896,6 +896,55 @@ void main() {
       expect((await run.store.attempts()).single.grade, Grade.wrong);
     });
 
+    // Two equal phrases once shared one key, which a debug build asserts on.
+    const twin = LessonTry(
+      kind: TryKind.buildTiles,
+      itemId: 'p1',
+      format: AttemptFormat.write,
+      prompt: 'Hello (on the phone).',
+      answer: 'もしもし',
+      en: 'Hello (on the phone).',
+      tiles: ['もし', 'もし'],
+    );
+
+    for (final order in const [
+      ['tile もし', 'tile もし #1'],
+      ['tile もし #1', 'tile もし'],
+    ]) {
+      testWidgets(
+          'build with two equal tiles keys each one, tapped ${order[0]} first',
+          (tester) async {
+        final run = await _pump(tester, _lesson(const [twin]));
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('tile もし')), findsOneWidget);
+        expect(find.byKey(const ValueKey('tile もし #1')), findsOneWidget);
+        await _tap(tester, ValueKey(order[0]));
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(ValueKey(order[0])), findsNothing);
+        expect(find.byKey(ValueKey(order[1])), findsOneWidget);
+        await _tap(tester, ValueKey(order[1]));
+        await _tap(tester, const ValueKey('check-answer'));
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('answer-right')), findsOneWidget);
+        expect((await run.store.attempts()).single.grade, Grade.clear);
+      });
+    }
+
+    test('a pool tile key numbers only the later equal tiles', () {
+      const tiles = ['a', 'b', 'a', 'c', 'a', 'b'];
+      expect([
+        for (var i = 0; i < tiles.length; i++) poolTileKey(tiles, i)
+      ], [
+        'tile a',
+        'tile b',
+        'tile a #1',
+        'tile c',
+        'tile a #2',
+        'tile b #1',
+      ]);
+      expect(poolTileKey(const ['ねこが', 'います。'], 1), 'tile います。');
+    });
+
     testWidgets('fill the key takes a typed answer', (tester) async {
       await _pump(tester, _lesson(const [_fillKey]));
       await _answer(tester, _fillKey, right: false);
