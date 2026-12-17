@@ -4,7 +4,8 @@
 // drawn from the Play board (docs/design/lessons-and-learning-tree.md, "The layout").
 //
 // The panel shows:
-// * the sheet's lesson pill, filled by its items' Learning ticks (D5, [LessonPill]);
+// * the sheet's lesson pill in a lesson session, filled by its items' Learning ticks (D5,
+//   [LessonPill]); daily practice spans many lessons, so its panel shows none;
 // * the items of the session, each with its stage track (seed, leaves, bud, petals,
 //   blossom) and its leaves, one per format, as tick dots;
 // * a "now" mark on the item and the leaf of the try on screen;
