@@ -686,3 +686,163 @@ def test_opm_grading_names_the_word_tap_as_a_hinted_source(drawio_text):
         "the generator's Grading box omits the word tap"
     assert "grammar hint, word tap or lesson review: hinted" in drawio_text, \
         "the drawn Grading box omits the word tap"
+
+
+# ───────────── plan 2026-12-16 (lessons-and-learning-tree), Task 1 ─────────────
+# The sheet extraction OPM has no STAGE_IO, so its text is bound to its generator directly:
+# the .drawio is a fresh run of the generator, each OPD page has its OPL section, every bold
+# name in a section is drawn on its page, every drawn process is named in its section, and the
+# open questions table matches the drawn Open boxes. The plan's rulings D5, D8 and D12 are
+# stated in both the text and the drawing, each with its plan date.
+
+SHEET_GEN = DOCS / "opm-sheet-extraction.gen.js"
+SHEET_DRAWIO = DOCS / "opm-sheet-extraction.drawio"
+SHEET_OPL = DOCS / "opm-sheet-extraction.md"
+
+# Each ruling of plan 2026-12-16 and the words its text and its drawn box must carry.
+SHEET_RULINGS = {
+    "D5": ("lesson pill", "ticks", "skill pill"),
+    "D8": ("picture", "word large", "english choices"),
+    "D12": ("tree panel", "tree button", "phone"),
+}
+
+
+@pytest.fixture(scope="module")
+def sheet_drawio_text() -> str:
+    return SHEET_DRAWIO.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def _sheet_pages(drawio_text: str) -> dict[str, str]:
+    """{OPD key: page XML}, the key being the first word of the page name (`SD`, `SD4`)."""
+    pages = re.findall(r'<diagram name="([^"]*)".*?</diagram>', drawio_text, flags=re.S)
+    bodies = re.findall(r'<diagram name="[^"]*".*?</diagram>', drawio_text, flags=re.S)
+    keyed = {name.split()[0]: body for name, body in zip(pages, bodies)}
+    assert len(keyed) == len(pages), f"two pages share one OPD key: {pages}"
+    return keyed
+
+
+def _sheet_sections(md: str) -> dict[str, str]:
+    """{OPD key: section text} for every `## SDn — ...` heading of the OPL md."""
+    found = re.findall(r"^## (SD\d*) — .*?\n(.*?)(?=^## |\Z)", md, flags=re.S | re.M)
+    return {key: text for key, text in found}
+
+
+def _titles(page_xml: str, processes_only: bool = False) -> set[str]:
+    """The bold title of every vertex on one page, or of every process ellipse only."""
+    titles = set()
+    for cell in ET.fromstring(page_xml).iter("mxCell"):
+        style = cell.get("style") or ""
+        if cell.get("vertex") != "1" or (processes_only and not style.startswith("ellipse;")):
+            continue
+        m = re.match(r"<b>(.*?)</b>", html.unescape(cell.get("value", "")))
+        if m:
+            titles.add(html.unescape(m.group(1)))
+    return titles
+
+
+def _bold_names(section: str) -> set[str]:
+    return set(re.findall(r"\*\*(.+?)\*\*", _one_line(section)))
+
+
+def _section_page_mismatch(section: str, page_xml: str) -> list[str]:
+    """What one OPL section and its drawn page disagree on: a bold name in the text that the
+    page does not draw, or a drawn process the text does not name in bold."""
+    drawn = _titles(page_xml)
+    named = _bold_names(section)
+    out = [f"not drawn: {n}" for n in sorted(named - drawn)]
+    out += [f"not in the text: {p}" for p in sorted(_titles(page_xml, True) - named)]
+    return out
+
+
+def _open_questions(md: str) -> dict[str, str]:
+    """{question: OPD key} from the `## Open questions` table."""
+    return dict(re.findall(r"^\| (Q\d+) \| (SD\d*) \|", md, flags=re.M))
+
+
+def _drawn_questions(page_xml: str) -> set[str]:
+    return {q for v in _cell_values(page_xml) for q in re.findall(r"\b(Q\d+):", v)}
+
+
+def _ruling_blocks(text: str, ruling: str) -> list[str]:
+    """Every bullet or paragraph of [text] that cites [ruling] of plan 2026-12-16."""
+    blocks = re.split(r"\n(?=- |\n)", text)
+    return [_one_line(b).lower() for b in blocks
+            if f"plan 2026-12-16, {ruling})" in _one_line(b)]
+
+
+def test_sheet_drawio_is_a_fresh_run_of_its_generator(tmp_path, sheet_drawio_text):
+    node = shutil.which("node")
+    assert node, "node is required to check the diagram against its generator"
+    out = tmp_path / "fresh.drawio"
+    subprocess.run([node, str(SHEET_GEN), str(out)], check=True, capture_output=True)
+    fresh = out.read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert sheet_drawio_text == fresh, "run: node docs/opm-sheet-extraction.gen.js, then commit"
+
+
+def test_sheet_opm_has_one_section_per_drawn_page(sheet_drawio_text):
+    pages = _sheet_pages(sheet_drawio_text)
+    sections = _sheet_sections(SHEET_OPL.read_text(encoding="utf-8"))
+    assert set(pages) == set(sections), f"pages {sorted(pages)}, sections {sorted(sections)}"
+    assert {"SD4", "SD5", "SD6"} <= set(pages)
+
+
+def test_sheet_opm_text_and_drawing_name_the_same_things(sheet_drawio_text):
+    pages = _sheet_pages(sheet_drawio_text)
+    sections = _sheet_sections(SHEET_OPL.read_text(encoding="utf-8"))
+    for key, section in sections.items():
+        assert _section_page_mismatch(section, pages[key]) == [], f"{key} text and drawing differ"
+
+
+def test_sheet_opm_open_questions_match_the_drawn_open_boxes(sheet_drawio_text):
+    pages = _sheet_pages(sheet_drawio_text)
+    table = _open_questions(SHEET_OPL.read_text(encoding="utf-8"))
+    assert {f"Q{n}" for n in range(13, 20)} <= set(table), "Q13 to Q19 missing from the table"
+    for key, page_xml in pages.items():
+        wanted = {q for q, opd in table.items() if opd == key}
+        assert _drawn_questions(page_xml) == wanted, f"{key} draws other open questions"
+
+
+def test_sheet_opm_states_the_plan_rulings(sheet_drawio_text):
+    md = SHEET_OPL.read_text(encoding="utf-8")
+    values = [_one_line(re.sub(r"<[^>]+>", " ", v)).lower()
+              for page in _sheet_pages(sheet_drawio_text).values() for v in _cell_values(page)]
+    for ruling, words in SHEET_RULINGS.items():
+        text = _ruling_blocks(md, ruling)
+        assert text, f"the OPL md does not cite (plan 2026-12-16, {ruling})"
+        drawn = [v for v in values if f"plan 2026-12-16, {ruling.lower()})" in v]
+        assert drawn, f"no drawn box cites (plan 2026-12-16, {ruling})"
+        for word in words:
+            assert any(word in b for b in text), f"the md's {ruling} text omits {word}"
+            assert any(word in v for v in drawn), f"the drawn {ruling} box omits {word}"
+
+
+def test_sheet_opm_labels_name_their_plan(sheet_drawio_text):
+    md = SHEET_OPL.read_text(encoding="utf-8")
+    assert _bare_plan_labels(_one_line(md)) == [], "a PIN or D label in the sheet OPM names no plan"
+    for key, page_xml in _sheet_pages(sheet_drawio_text).items():
+        for value in _cell_values(page_xml):
+            assert _bare_plan_labels(value) == [], f"{key} draws a bare label in: {value}"
+
+
+def test_sheet_opm_binding_guards_can_fail():
+    page = ('<diagram name="SD9 x"><mxGraphModel><root>'
+            '<mxCell id="P" style="ellipse;fillColor=#f0f0f0;" vertex="1" '
+            'value="&lt;b&gt;Tick Judging&lt;/b&gt;"/>'
+            '<mxCell id="O" style="rounded=0;" vertex="1" value="&lt;b&gt;Study Record&lt;/b&gt;"/>'
+            '<mxCell id="Q" style="text;" vertex="1" value="&lt;b&gt;Open&lt;/b&gt;&lt;br&gt;Q4: x"/>'
+            '</root></mxGraphModel></diagram>')
+    good = "- **Tick Judging** affects **Study Record**."
+    assert _section_page_mismatch(good, page) == []
+    # A name the text adds and the page does not draw.
+    assert _section_page_mismatch(good + " It requires **Lesson Run**.", page) == \
+        ["not drawn: Lesson Run"]
+    # A drawn process the text no longer names.
+    assert _section_page_mismatch("- **Study Record** holds ticks.", page) == \
+        ["not in the text: Tick Judging"]
+    assert _drawn_questions(page) == {"Q4"}
+    assert _open_questions("| Q4 | SD9 | Why? |\n| Q5 | SD | How? |") == {"Q4": "SD9", "Q5": "SD"}
+    assert _sheet_pages(f"<mxfile>{page}</mxfile>").keys() == {"SD9"}
+    md = "## SD9 — X\n\n- a lesson pill (plan 2026-12-16, D5).\n\n## Open questions\n"
+    assert _sheet_sections(md).keys() == {"SD9"}
+    assert _ruling_blocks(md, "D5") == ["- a lesson pill (plan 2026-12-16, d5)."]
+    assert _ruling_blocks(md, "D8") == []

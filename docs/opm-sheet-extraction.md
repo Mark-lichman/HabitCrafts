@@ -2,7 +2,9 @@
 
 Status: draft, 2026-12-11. Expanded 2026-12-16 with SD4 to SD6 for the round 2 lesson design
 (the canvas "HabitCrafts Lessons and Daily Practice"). It feeds plan
-`docs/plans/2026-12-11-onboarding.md`. Mark reviews it in draw.io before the plan is final.
+`docs/plans/2026-12-11-onboarding.md`. Mark reviews it in draw.io before the plan is final. SD4
+to SD6 also carry three rulings of `docs/plans/2026-12-16-lessons-and-learning-tree.md`
+(plan 2026-12-16, D5, D8 and D12). Each cites its plan date where it applies.
 
 A learner adds a study sheet in the app. A server function reads it, the learner checks what it
 found, and the items join the course. This model builds on
@@ -21,7 +23,10 @@ node docs/opm-sheet-extraction.gen.js
 
 The `.gen.js` file is the source. An edit made in draw.io must be copied back into it, or the
 next run undoes it. This file is separate from `opm-lesson-extraction`, because
-`pipeline/jp/tests/test_opm_sync.py` ties that file's process boxes to `STAGE_IO`.
+`pipeline/jp/tests/test_opm_sync.py` ties that file's process boxes to `STAGE_IO`. The same test
+ties this file to its generator: each OPD page has its section here, every bold name in a section
+is drawn on its page, every drawn process is named in bold in its section, and the open questions
+match the drawn Open boxes.
 
 Colour key: a blue process is an AI model call (server only). A grey process is our own code. An
 orange process is the learner. An orange dashed arrow is an asynchronous hop: the next process
@@ -121,6 +126,8 @@ All in our own code. No AI model runs here.
 - **Lesson Splitting** requires **Learner Items** and **Time Budget**, and yields **Lessons**
   (`users/{uid}/jp_lessons/{lessonId}`): the sheet, the order, the items, the minutes and the
   type. A lesson takes 10 to 15 minutes, in the sheet's order.
+- **Lessons** exhibit a lesson pill on the tree. The pill fills by its items' Learning ticks
+  (plan 2026-12-16, D5).
 - **Lesson Splitting** invokes **Audio Rendering** once the lessons are saved.
 - **Audio Rendering** requires **Cast** and **Azure Speech**, and yields **Audio Files**, one per
   item and example, with a slow copy. It retries from the job.
@@ -129,15 +136,23 @@ All in our own code. No AI model runs here.
   fill the key, say, pick the marked cell, and a rule card for each pattern. Tiles are the
   example split at its spaces, kana come from the braces, romaji from the kana, and choices from
   the same lesson's items and the key's particle set.
+- **Try Building** uses the sheet's own picture for an item when the sheet has one. With none,
+  the new card shows the word large and hear and pick shows English choices. Generated pictures
+  wait for plan 2 (plan 2026-12-16, D8).
 - **Learner** handles **Lesson Running**, which consumes **Tries** and yields **Lesson Run**.
 - **Lesson Run** can be *first run* or *repeat*.
 - **Lesson Running** invokes **Tick Judging** for each answer.
 - **Tick Judging** requires **Lesson Run** and affects **Study Record**. On a first run, a right
   answer without help earns a tick, once per format per day. A repeat earns nothing.
+- **Tick Judging** affects **Tree Panel** after each answer: the live tree with the lesson pill,
+  the session's items and the newest gains. On a wide screen the tree panel sits beside the
+  session. On a phone a tree button opens it as a sheet. The breakpoint lives in code
+  (plan 2026-12-16, D12).
 
 Rules: a lesson moves an item from Not met into Learning. Nothing in a lesson counts toward
 Mastered. Opening the rule card during a try is help, so that try earns no tick. A misses-round
-answer, right without help after a miss the same day, earns the tick.
+answer, right without help after a miss the same day, earns the tick. A lesson pill fills by its
+items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5).
 
 ## SD5 — Goal Linking (in-zoom)
 

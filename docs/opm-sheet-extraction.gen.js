@@ -1,5 +1,7 @@
 // Generates opm-sheet-extraction.drawio (7 OPDs): a learner adds a study sheet in the app, a
 // server function reads it, and its items join the course (plan 2026-12-11 onboarding, draft).
+// SD4 to SD6 carry the rulings of plan 2026-12-16 (lessons-and-learning-tree): D5, D8 and D12.
+// pipeline/jp/tests/test_opm_sync.py binds this file to opm-sheet-extraction.md.
 // It builds on opm-lesson-extraction (SD Content Extracting, SD3 Structured Sources) and on
 // opm-goals (SD1 Starter Tree Building). Object names match those files where the thing is the same.
 // Edit coords here, re-run:
@@ -146,11 +148,13 @@ raw('LEG0', S.note, 40, 1370, 600, 190, LEGEND('<b>SD rule:</b> no item reaches 
 raw('Q0', S.gap, 680, 1370, 600, 150, esc('<b>Open</b><br>Q1: Does a sample copy into Learner Items (shown), or does the catalog read Sample Sheets in place?<br>Q2: The limits: pages a day, uploads a day, the monthly cap.<br>Q3: Does Item Adding also write the sheet as a Library entry, or does Library read Learner Items grouped by sheetId?'));
 
 node('GLK', S.detZ, 380, 1180, 300, 80, 'Goal Linking', 'connect the sheet to a goal|find the gaps ' + dot + 'in-zoomed in SD5');
-node('LBD', S.detZ, 720, 1180, 300, 80, 'Lesson Building', 'cut the sheet into lessons|voices ' + dot + 'tries ' + dot + 'in-zoomed in SD4');
-node('DCH', S.detZ, 1080, 1180, 300, 80, 'Daily Choosing', 'home: one lesson suggestion|and the daily practice ' + dot + 'SD6');
+node('LBD', S.detZ, 720, 1180, 260, 80, 'Lesson Building', 'cut the sheet into lessons|voices ' + dot + 'tries ' + dot + 'in-zoomed in SD4');
+node('LSN0', S.obj, 1010, 1185, 190, 70, 'Lessons', 'cut from each sheet');
+node('DCH', S.detZ, 1240, 1180, 300, 80, 'Daily Choosing', 'home: one lesson suggestion|and the daily practice ' + dot + 'SD6');
 edge('invoke', 'REV', 'GLK', { exit: [0, 0.8], entry: [0, 0.5], pts: [[355, 824], [355, 1220]], label: 'Looks right' });
-edge('instr', 'CAT', 'LBD', { exit: [0.8, 1], entry: [0.5, 0], pts: [[1456, 1130], [870, 1130]] });
-edge('instr', 'LBD', 'DCH', { exit: [1, 0.5], entry: [0, 0.5], label: 'Lessons' });
+edge('instr', 'CAT', 'LBD', { exit: [0.8, 1], entry: [0.5, 0], pts: [[1456, 1130], [850, 1130]] });
+edge('result', 'LBD', 'LSN0', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('instr', 'LSN0', 'DCH', { exit: [1, 0.5], entry: [0, 0.5] });
 
 const p0 = page('SD &#8212; Sheet Adding', 'opd-sd', 1620, 1600);
 
@@ -331,12 +335,12 @@ node('TTS', S.ctrl, 60, 520, 230, 60, 'Azure Speech', 'text to speech ' + dot + 
 node('ENG', S.ctrl, 60, 630, 230, 60, 'Conjugation Engine', 'checks forms (opm-lesson-extraction)');
 
 node('SPL', S.det, 380, 90, 300, 90, 'Lesson Splitting', 'cut by the time budget, in the sheet&#39;s order|one general kind leads each lesson');
-node('LSN', S.store, 720, 80, 400, 110, 'Lessons', 'users/{uid}/jp_lessons/{lessonId}|sheet ' + dot + 'order ' + dot + 'items ' + dot + 'minutes ' + dot + 'type|first run done: yes or no');
+node('LSN', S.store, 720, 80, 400, 130, 'Lessons', 'users/{uid}/jp_lessons/{lessonId}|sheet ' + dot + 'order ' + dot + 'items ' + dot + 'minutes ' + dot + 'type|first run done: yes or no|lesson pill fill: its items&#39; Learning ticks (plan 2026-12-16, D5)');
 node('AUD', S.det, 380, 240, 300, 90, 'Audio Rendering', 'once per item and example, async|retries from the job ' + dot + 'a slow copy too');
 node('AFL', S.store, 720, 240, 400, 80, 'Audio Files', 'Storage: users/{uid}/audio/{hash}.mp3|replays cost nothing');
 
-node('TRB', S.det, 380, 400, 300, 110, 'Try Building', 'on the device, at lesson start|tiles: split the example at its spaces|kana: from the braces ' + dot + 'romaji: from kana|choices: same-lesson items, the key&#39;s particle set');
-node('TRY', S.objTop, 720, 390, 400, 130, 'Tries', 'new card ' + dot + 'pick ' + dot + 'hear and pick|build with tiles ' + dot + 'fill the key ' + dot + 'say|pick the marked cell (a table)|the rule card for each pattern');
+node('TRB', S.det, 380, 400, 300, 130, 'Try Building', 'on the device, at lesson start|tiles: split the example at its spaces|kana: from the braces ' + dot + 'romaji: from kana|choices: same-lesson items, the key&#39;s particle set|picture: the sheet&#39;s own, when it has one');
+node('TRY', S.objTop, 720, 390, 400, 150, 'Tries', 'new card ' + dot + 'pick ' + dot + 'hear and pick|build with tiles ' + dot + 'fill the key ' + dot + 'say|pick the marked cell (a table)|the rule card for each pattern|no sheet picture: the word large on the new card,|English choices in hear and pick (plan 2026-12-16, D8)');
 
 node('LRN4', S.ctrl, 60, 760, 230, 50, 'Learner', '');
 node('RUNL', S.human, 380, 600, 300, 90, 'Lesson Running', 'new card, then tries ' + dot + 'a misses round|the rule card one tap away');
@@ -346,6 +350,7 @@ node('LR2', S.state, 865, 650, 120, 30, 'repeat', '');
 
 node('TJD', S.det, 380, 760, 300, 100, 'Tick Judging', 'first run only: right without help,|once per format per day earns a tick|a repeat earns nothing');
 node('SREC', S.store, 720, 760, 400, 100, 'Study Record', 'answers and ticks (opm-goals SD2)|Not met ' + dot + 'Learning ' + dot + 'left Learning ' + dot + 'Mastered');
+node('TPN', S.objTop, 1150, 750, 410, 110, 'Tree Panel', 'the live tree: lesson pill, items, gains|wide screen: beside the session|phone: a tree button opens it as a sheet|(plan 2026-12-16, D12)');
 
 edge('instr', 'LIT4', 'SPL', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('instr', 'BUD', 'SPL', { exit: [1, 0.3], entry: [0, 0.8], pts: [[340, 257], [340, 162]] });
@@ -354,9 +359,9 @@ edge('invoke', 'SPL', 'AUD', { exit: [0.5, 1], entry: [0.5, 0], label: 'lessons 
 edge('instr', 'CAST', 'AUD', { exit: [1, 0.3], entry: [0, 0.7] });
 edge('instr', 'TTS', 'AUD', { exit: [1, 0.5], entry: [0.1, 0.9], pts: [[350, 550], [350, 321]] });
 edge('result', 'AUD', 'AFL', { exit: [1, 0.5], entry: [0, 0.5] });
-edge('instr', 'LSN', 'TRB', { exit: [0.1, 1], entry: [1, 0.2], pts: [[760, 220], [700, 220], [700, 422]] });
-edge('instr', 'AFL', 'TRB', { exit: [0.1, 1], entry: [1, 0.5], pts: [[760, 360], [705, 360], [705, 455]] });
-edge('instr', 'ENG', 'TRB', { exit: [1, 0.5], entry: [0, 0.8], pts: [[340, 660], [340, 488]] });
+edge('instr', 'LSN', 'TRB', { exit: [0.1, 1], entry: [1, 0.2], pts: [[760, 225], [700, 225], [700, 426]] });
+edge('instr', 'AFL', 'TRB', { exit: [0.1, 1], entry: [1, 0.5], pts: [[760, 360], [705, 360], [705, 465]] });
+edge('instr', 'ENG', 'TRB', { exit: [1, 0.5], entry: [0, 0.8], pts: [[340, 660], [340, 504]] });
 edge('result', 'TRB', 'TRY', { exit: [1, 0.6], entry: [0, 0.5] });
 edge('consume', 'TRY', 'RUNL', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 560], [700, 560], [700, 627]] });
 edge('agent', 'LRN4', 'RUNL', { exit: [0.5, 0], entry: [0, 0.5], pts: [[175, 645]] });
@@ -364,11 +369,12 @@ edge('result', 'RUNL', 'LRUN', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('invoke', 'RUNL', 'TJD', { exit: [0.5, 1], entry: [0.5, 0], label: 'each answer' });
 edge('instr', 'LRUN', 'TJD', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 730], [700, 730], [700, 790]] });
 edge('effect', 'TJD', 'SREC', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('effect', 'TJD', 'TPN', { exit: [0.5, 1], entry: [0.5, 1], pts: [[530, 900], [1355, 900]], label: 'after each answer' });
 
-raw('LEG4', S.note, 40, 1240, 620, 190, LEGEND('<b>SD4 rules:</b> a lesson takes 10 to 15 minutes. Its first run earns Learning ticks by the pathway rules. A repeat changes no tick and no check. Nothing in a lesson counts toward Mastered. Opening the rule card during a try is help, so that try earns no tick.'));
+raw('LEG4', S.note, 40, 1240, 620, 220, LEGEND('<b>SD4 rules:</b> a lesson takes 10 to 15 minutes. Its first run earns Learning ticks by the pathway rules. A repeat changes no tick and no check. Nothing in a lesson counts toward Mastered. Opening the rule card during a try is help, so that try earns no tick. A lesson pill fills by its items&#39; Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5).'));
 raw('Q4', S.gap, 700, 1240, 620, 150, esc('<b>Open</b><br>Q13: Lesson Splitting by the time budget only, or also at the sheet&#39;s own section breaks?<br>Q14: Audio Rendering on the server after Looks right (shown), or on the device at first play?<br>Q15: The Cast voices, and the cost bar for Azure text to speech.'));
 
-const p4 = page('SD4 &#8212; Lesson Building', 'opd-sd4', 1620, 1450);
+const p4 = page('SD4 &#8212; Lesson Building', 'opd-sd4', 1620, 1480);
 
 /* ═══════════════════════ SD5 — Goal Linking ═══════════════════════ */
 // Rulings 2026-12-16: a goal's skills come from uploaded sheets, a new sheet offers to connect to
@@ -390,6 +396,7 @@ node('GPS', S.objTop, 720, 520, 400, 90, 'Gaps', 'shown on the goal tree|&#34;No
 node('GFL', S.human, 380, 680, 300, 80, 'Gap Filling', 'add a sheet (Sheet Capturing)|or make a lesson from the tools');
 node('LMK', S.lm, 380, 820, 300, 90, 'Lesson Making', 'writes a short sheet for the tools:|words, examples, one pattern');
 node('GSH', S.objTop, 720, 820, 400, 90, 'Made Sheet', 'provenance: made ' + dot + 'the lean records|goes to Item Reviewing like an upload');
+node('REV5', S.human, 380, 950, 300, 70, 'Item Reviewing', 'the made sheet, like an upload (SD)');
 
 edge('agent', 'LRN5', 'GCN', { exit: [1, 0.5], entry: [0, 0.4] });
 edge('instr', 'FND5', 'GCN', { exit: [1, 0.3], entry: [0, 0.8], pts: [[340, 211], [340, 154]] });
@@ -405,6 +412,8 @@ edge('consume', 'GPS', 'GFL', { exit: [0.1, 1], entry: [1, 0.5], pts: [[760, 720
 edge('agent', 'LRN5', 'GFL', { exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 720]] });
 edge('invoke', 'GFL', 'LMK', { exit: [0.5, 1], entry: [0.5, 0], label: 'Make a lesson' });
 edge('result', 'LMK', 'GSH', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('consume', 'GSH', 'REV5', { exit: [0.1, 1], entry: [1, 0.5], pts: [[760, 985]] });
+edge('agent', 'LRN5', 'REV5', { exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 985]] });
 
 raw('LEG5', S.note, 40, 1070, 620, 190, LEGEND('<b>SD5 rules:</b> a new sheet offers a goal before it joins the course, and Not now is fine. A goal with no sheet shows as a gap, never as an error. A goal item on no sheet becomes a lesson and starts the Learning pathway: it never goes straight to practice. A made sheet is reviewed like an upload.'));
 raw('Q5', S.gap, 700, 1070, 620, 140, esc('<b>Open</b><br>Q16: Does Lesson Making ship in the first release, or does a gap only ask for a sheet?<br>Q17: Tool Matching: by kana only, or by meaning too, with the learner confirming?'));
