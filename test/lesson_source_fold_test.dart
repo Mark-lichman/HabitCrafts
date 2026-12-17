@@ -290,6 +290,24 @@ void main() {
       expect(asLesson, isNot(waitingSrs));
     });
 
+    // A cached old-rule Shaky state folds as Mastered (masteryAfter), so it is past Learning
+    // too. The oracle is a hand table over every status, not the code under test.
+    test('isPastLearning reads every status as the fold does', () {
+      bool expected(MasteryStatus s) => switch (s) {
+            MasteryStatus.neu => false,
+            MasteryStatus.learning => false,
+            MasteryStatus.waiting => true,
+            MasteryStatus.mastered => true,
+            MasteryStatus.shaky => true,
+          };
+      expect(isPastLearning(null), isFalse);
+      for (final s in MasteryStatus.values) {
+        expect(isPastLearning(MasteryState(itemId: word.id, status: s)),
+            expected(s),
+            reason: '$s');
+      }
+    });
+
     test('the replay reads the state before each answer', () {
       const scheduler = FsrsScheduler();
       ItemDefLike? lookup(String id) => id == word.id ? word : null;
