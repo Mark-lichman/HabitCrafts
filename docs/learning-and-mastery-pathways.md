@@ -172,7 +172,7 @@ practice asks a check. A lesson never does.
    day gets a pile.
 6. **Miss before Mastered.** The item returns to Learning and starts again from zero in every
    format.
-7. **Mastered.** After the third right check. The item's unit counts that day.
+7. **Mastered.** After the last right check (`kChecksToMaster`). The item's unit counts that day.
 8. **After Mastered.** The item resurfaces as an occasional surprise in daily practice, never as
    a scheduled review the learner sees. The app's scheduler (FSRS, a spaced repetition scheduler)
    picks the day, at about 90% predicted recall. A miss keeps the Mastered label but resets the check
@@ -180,7 +180,7 @@ practice asks a check. A lesson never does.
 9. **Old rule.** Items Mastered under the old rule stay Mastered. No item reached it, so this has
    no effect.
 
-**Why the last window reaches about three weeks.** It is not the habit myth. Cepeda 2008 found a
+**Why the last window is the longest.** It is not the habit myth. Cepeda 2008 found a
 gap of about three weeks close to the best review gap for remembering something for a year. Habit
 formation is a separate matter: a median of 66 days (Lally 2010).
 
@@ -418,7 +418,7 @@ summaries, not full texts. "Unverified" marks a source the agents could not conf
 | Credits spread over days | [Vaughn, Dunlosky and Rawson 2016](https://link.springer.com/10.3758/s13421-016-0606-y) | Later spaced relearning can outweigh extra correct recalls in the first session. Full results unverified. | Medium |
 | Relearning gets faster | [Dunlosky et al. 2023](https://www.unh.edu/teaching-learning-resource-hub/sites/default/files/media/2023-06/itow-successive-relearning-dunlosky-greve-badali-wissman-rawson.pdf) | Each relearning session takes less time than the one before. | Strong |
 | One credit a day | [Nakata 2017](https://www.cambridge.org/core/journals/studies-in-second-language-acquisition/article/does-repeated-practice-make-perfect-the-effects-of-withinsession-repeated-retrieval-on-second-language-vocabulary-learning/F14BA8A576CD2563D14CEA46E35D842E) | More retrievals in a session help, but per minute one retrieval gives the most gain. | Strong |
-| Check windows, a gap of about three weeks in the last window | [Cepeda et al. 2008](https://www.evullab.org/pdf/CepedaVulRohrerWixtedPashler-PS-2008.pdf) | The best gap shrinks as a share of the retention time. A gap that is too short costs more than one too long. | Strong |
+| Check windows, the gap before the last check | [Cepeda et al. 2008](https://www.evullab.org/pdf/CepedaVulRohrerWixtedPashler-PS-2008.pdf) | The best gap shrinks as a share of the retention time. A gap that is too short costs more than one too long. | Strong |
 | Check windows | [Latimier, Peyre and Ramus 2021](https://link.springer.com/10.1007/s10648-020-09572-8) | Spaced beats massed retrieval (g = 0.74). Expanding and equal gaps do not differ. | Strong |
 | Check windows | [Karpicke and Bauernschmidt 2011](https://pcllab.github.io/downloads/2011/2011_Karpicke_Bauernschmidt_JEPLMC.pdf) | Total spacing matters, not whether gaps expand. | Strong |
 | Scheduler after Mastered | [Settles and Meeder 2016](https://aclanthology.org/P16-1174) | Duolingo's model predicts recall per item and raised engagement 12%. | Strong |
