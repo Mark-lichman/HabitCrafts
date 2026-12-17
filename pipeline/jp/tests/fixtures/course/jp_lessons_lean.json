@@ -1,0 +1,54 @@
+{
+ "note": "Lean records of the made-up pipeline course (plan 2026-12-16-lessons-and-learning-tree, D16). Written for the tests. It is not course material (plan 2026-11-30, D4).",
+ "contract": "lean",
+ "sheets": [
+  {
+   "id": "L02",
+   "title": "Made-up sheet: pets and drinks",
+   "items": [
+    {"id": "L02_00", "kind": "vocabulary", "surface": "猫", "kana": "ねこ", "en": "cat", "image": "assets/lessons/img/L02_00.webp"},
+    {"id": "L02_01", "kind": "vocabulary", "surface": "いたいです", "kana": "いたいです", "en": "it hurts", "image": "assets/lessons/img/L02_01.webp"},
+    {"id": "w.nomu", "kind": "vocabulary", "surface": "飲みます", "kana": "のみます", "en": "to drink"},
+    {"id": "L02_inu", "kind": "vocabulary", "surface": "犬", "kana": "いぬ", "en": "dog"},
+    {"id": "L02_mizu", "kind": "vocabulary", "surface": "水", "kana": "みず", "en": "water"},
+    {"id": "L02_hon", "kind": "counter", "surface": "本", "kana": "ほん", "en": "counter for long things"}
+   ],
+   "examples": [
+    {"text": "水{みず}を 飲{の}みます。", "en": "I drink water."},
+    {"text": "わたしは 犬{いぬ}が すきです。", "en": "I like dogs."},
+    {"text": "なにを 飲{の}みますか。", "en": "What will you drink?", "speaker": "staff"},
+    {"text": "水{みず}を ください。", "en": "Water, please.", "speaker": "you"},
+    {"text": "頭{あたま}が いたいんです。", "en": "My head hurts, you see."}
+   ],
+   "patterns": [
+    {"pattern": "N を V ます", "explain": "を marks the thing the verb acts on.", "key": "を"},
+    {"pattern": "ふつうForm＋んです", "explain": "Gives a reason, or asks for one.", "key": "んです"}
+   ],
+   "tables": [
+    {
+     "title": "Counting long things and flat things",
+     "cells": [
+      ["", "ほん", "まい"],
+      ["1", "いっぽん", "いちまい"],
+      ["2", "にほん", "にまい"],
+      ["3", "さんぼん", "さんまい"]
+     ],
+     "marked": [[1, 1], [3, 1]]
+    }
+   ]
+  },
+  {
+   "id": "L03",
+   "title": "Made-up sheet: the weather",
+   "items": [
+    {"id": "L03_ame", "kind": "vocabulary", "surface": "雨", "kana": "あめ", "en": "rain"},
+    {"id": "L03_kaze", "kind": "vocabulary", "surface": "風", "kana": "かぜ", "en": "wind"}
+   ],
+   "examples": [
+    {"text": "きょうは 雨{あめ}です。", "en": "It is raining today."}
+   ],
+   "patterns": [],
+   "tables": []
+  }
+ ]
+}
