@@ -156,6 +156,29 @@ def test_table_tries_come_from_the_marked_cells(doc):
     assert _sheet(built, "L03")["tableTries"] == []
 
 
+@pytest.mark.parametrize("cells, marked", [
+    # The only body cell is the marked one.
+    ([["", "ほん"], ["1", "いっぽん"]], [[1, 1]]),
+    # The other body cells of the row and column are marked too.
+    ([["", "ほん", "まい"], ["1", "いっぽん", "いちまい"]], [[1, 1], [1, 2]]),
+    # The other body cell repeats the answer.
+    ([["", "ほん", "まい"], ["1", "いっぽん", "いっぽん"]], [[1, 1]]),
+])
+def test_a_marked_cell_with_no_other_choice_gets_no_try(doc, cells, marked):
+    doc["sheets"][0]["tables"] = [{"cells": cells, "marked": marked}]
+    assert lean.errors(doc) == []
+    assert lean.build(doc)["sheets"][0]["tableTries"] == []
+
+
+def test_a_marked_cell_with_one_other_choice_gets_a_try(doc):
+    doc["sheets"][0]["tables"] = [{"cells": [["", "ほん", "まい"], ["1", "いっぽん", "いちまい"]],
+                                   "marked": [[1, 1]]}]
+    assert lean.build(doc)["sheets"][0]["tableTries"] == [
+        {"table": 0, "row": 1, "col": 1, "prompt": ["1", "ほん"], "answer": "いっぽん",
+         "choices": ["いっぽん", "いちまい"]},
+    ]
+
+
 def test_patterns_pass_through_with_their_key(doc):
     built = lean.build(doc)
     assert [p["key"] for p in _sheet(built, "L02")["patterns"]] == ["を", "んです"]

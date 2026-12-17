@@ -18,8 +18,9 @@ words file keeps its `image` paths, whose file name the app reads.
 
 The upload refuses a folder that lacks either course file, or a word whose picture is not
 in img/: the app would show a blank card. A lean file is optional, as an older course has
-none, but one that fails lean.errors() is refused before any write. Run it through publish.py (`--upload <uid>`) or
-on its own: python course_upload.py <uid> [--bucket <bucket>]. The steps Mark runs are in
+none, but one that fails lean.errors() is refused before any write.
+Run it through publish.py (`--upload <uid>`) or on its own:
+python course_upload.py <uid> [--bucket <bucket>]. The steps Mark runs are in
 docs/runbooks/course-material-upload.md.
 
 With --sample <sampleId> it uploads a folder as a sample instead (plan 2026-12-11-onboarding,

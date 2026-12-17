@@ -21,7 +21,8 @@ file, `jp_lessons_lean.json`, holds one record per sheet:
   page prints. `marked` lists the body cells the page marks, as [row, column].
 
 Code builds, from these records: tiles from an example's spaces, hiragana from its braces
-(ruby.kana_of), romaji, word choices from the same sheet, and one table try per marked cell.
+(ruby.kana_of), romaji, word choices from the same sheet, and a table try per marked cell
+that has another choice.
 An unknown kind or field passes through untouched, so a later contract stays opaque here.
 The build is pure: the same records always give the same tries.
 """
@@ -245,7 +246,8 @@ def _choices(items: list[dict], k: int) -> list[dict]:
 
 def _table_tries(tables: list[dict]) -> list[dict]:
     """One try per marked cell: its row and column labels as the prompt, the marked cell as
-    the answer, and the unmarked cells of its row, then of its column, as the other choices."""
+    the answer, and the unmarked cells of its row, then of its column, as the other choices.
+    A marked cell with no other choice gets no try: a pick that cannot be missed earns nothing."""
     tries = []
     for t, table in enumerate(tables):
         cells = table["cells"]
@@ -259,6 +261,8 @@ def _table_tries(tables: list[dict]) -> list[dict]:
                 text = cells[cell[0]][cell[1]]
                 if cell not in marked and text.strip() and text not in choices:
                     choices.append(text)
+            if len(choices) < 2:
+                continue
             tries.append({"table": t, "row": r, "col": c, "prompt": [cells[r][0], cells[0][c]],
                           "answer": answer, "choices": choices})
     return tries
