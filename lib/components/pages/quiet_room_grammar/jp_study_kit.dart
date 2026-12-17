@@ -122,7 +122,8 @@ class BackToPracticeBar extends StatelessWidget {
   }
 }
 
-/// Canvas ground, a back arrow, and content held to the reading width. With [fromCard] the
+/// Canvas ground, a back arrow, and content held to the reading width, or to [maxWidth]
+/// when a screen sets it. With [fromCard] the
 /// [BackToPracticeBar] sits over the content. With no screen below, the back arrow goes to
 /// the Japanese home (`/`, #266).
 class QrStudyScaffold extends StatelessWidget {
