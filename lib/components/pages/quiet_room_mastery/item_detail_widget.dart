@@ -293,6 +293,26 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
   );
 }
 
+/// What a history row shows for an answer of a lesson's first run (`Source.lesson`).
+const String kHistoryInALesson = 'in a lesson';
+
+/// What a history row shows for an answer of a repeated lesson (`Source.lessonRepeat`).
+const String kHistoryLessonRepeat = 'lesson repeat';
+
+/// What a history row names as the place of the answer [a] on [item]. A lesson answer logs
+/// its try key as the probe id (`pickMeaning:w1:0`), which no probe of the item has, so the
+/// row names the lesson run. Every other source names its probe with [probeLabel].
+String historyProbeLabel(ItemDef item, Attempt a) => switch (a.source) {
+      Source.lesson => kHistoryInALesson,
+      Source.lessonRepeat => kHistoryLessonRepeat,
+      Source.review ||
+      Source.keepSharp ||
+      Source.early ||
+      Source.sayIt ||
+      Source.unknown =>
+        probeLabel(item, a.probeId),
+    };
+
 /// The learner-facing name of a probe: the question kind for a word; for another kind its
 /// text, prefixed 'Say: ' on a say card or 'Choose: ' on a particle's choose card, and
 /// joined to the answer by an arrow on a pair direction.
@@ -718,7 +738,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       if (a.lookedAtLesson) 'looked at the sheet',
       if (a.source == Source.early) 'early',
       if (a.source == Source.sayIt) 'say it',
-      probeLabel(item, a.probeId),
+      historyProbeLabel(item, a),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
