@@ -13,6 +13,9 @@ file, `jp_lessons_lean.json`, holds one record per sheet:
 
 - An item is a word or phrase: its kind, its surface as printed, its reading in kana and its
   English. `id` and `image` join it to the course's word file and its picture, when it has one.
+  Its kana may also print the slot mark ○ and the marks 。 and ？, so a Phrase frame such as
+  ○○をください keeps its form. A `phrase` item reads a closing は or へ as wa or e, as a tile
+  does; any other item reads as written.
 - An example is one string. Its phrases are split by spaces, and each kanji word is followed
   by its reading in braces, as ruby.py writes it: `水{みず}を 飲{の}みます。`. The speaker is
   `staff` or `you` when the page shows a question and its reply.
@@ -47,6 +50,11 @@ _PUNCT = {"。": ".", "、": ",", "？": "?", "！": "!", "．": ".", "，": ","
 _PUNCT_TABLE = str.maketrans(_PUNCT)
 # A tile's closing particle, read as spoken.
 _PARTICLE_END = {"は": "wa", "へ": "e"}
+# Marks an item's kana may print beside its kana (ruling (a), 2026-12-17): the slot mark of a
+# Phrase frame such as ○○をください, and the sentence marks 。 and ？.
+_ITEM_MARKS = "○。？"
+# The item kind whose closing は or へ is the particle, as a tile's is (ruling (b), 2026-12-17).
+PHRASE = "phrase"
 
 __all__ = ["CHOICES", "HAS_KANJI", "LEAN_FILE", "LeanRefused", "SPEAKERS", "build", "errors",
            "load", "romaji_of"]
@@ -91,7 +99,8 @@ def _list(record: dict, field: str, where: str, errs: list[str]) -> list:
 def _item_errors(item: dict, where: str) -> list[str]:
     errs = _need(item, ("kind", "surface", "kana", "en"), where)
     kana = item.get("kana")
-    if _text(kana) and not is_kana(kana):
+    # The marks pass beside kana, never alone: the rest must still be kana.
+    if _text(kana) and not is_kana(kana.translate({ord(m): None for m in _ITEM_MARKS})):
         errs.append(f"{where}: 'kana' is not kana: {kana!r}")
     for f in ("id", "image"):
         if f in item and not _text(item[f]):
@@ -183,8 +192,9 @@ def errors(doc: dict) -> list[str]:
 
 def romaji_of(kana: str, tile: bool = False) -> str:
     """Hepburn romaji of [kana], with half-width punctuation. With [tile], a closing は or へ
-    after other kana is the particle (wa, e), as a phrase tile ends with its particle. A word
-    is read as written, so はは stays haha."""
+    after other kana is the particle (wa, e), as a phrase tile ends with its particle. The
+    build reads a `phrase` item this way too, so こんにちは is konnichiwa. A word is read as
+    written, so はは stays haha."""
     body, tail = kana, ""
     while body and body[-1] in _PUNCT:
         body, tail = body[:-1], _PUNCT[body[-1]] + tail
@@ -281,7 +291,7 @@ def build(doc: dict) -> dict:
         items = sheet.get("items", [])
         sheets.append({
             **sheet,
-            "items": [{**item, "romaji": romaji_of(item["kana"]),
+            "items": [{**item, "romaji": romaji_of(item["kana"], tile=item["kind"] == PHRASE),
                        "choices": _choices(items, k)} for k, item in enumerate(items)],
             "examples": [_example(e) for e in sheet.get("examples", [])],
             "patterns": sheet.get("patterns", []),
