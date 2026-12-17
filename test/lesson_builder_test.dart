@@ -84,6 +84,8 @@ void main() {
       expect(kLessonMinMinutes, 10);
       expect(kLessonMaxMinutes, 15);
       expect(kSecondsPerTry, greaterThan(0));
+      // The docs name the target by this constant, so a rename fails to compile here.
+      expect(kLessonTargetMinutes, (kLessonMinMinutes, kLessonMaxMinutes));
     });
 
     test('a lesson estimate is its try count times the seconds per try', () {
@@ -178,6 +180,12 @@ void main() {
       expect(fills.map((t) => t.answer), point.practice.map((p) => p.answer));
       expect(fills.first.format, AttemptFormat.write,
           reason: 'a fill question is typed');
+      expect(fills.first.accepted, ['なんですよ'],
+          reason: 'an accepted answer of the practice item counts as right');
+      expect(fills.first.inMissesRound().accepted, ['なんですよ'],
+          reason: 'the misses round keeps the accepted answers');
+      expect(
+          fills.map((t) => t.accepted), point.practice.map((p) => p.accepted));
       expect(fills[1].format, AttemptFormat.pick,
           reason: 'a choose question is picked');
       expect(fills[1].choices, ['のむ', 'のみます', 'のんで']);
@@ -358,6 +366,117 @@ void main() {
       final b = buildLeanSheets(_leanFixture());
       expect(a.map((s) => s.lessons.map((l) => l.tries.map((t) => t.key))),
           b.map((s) => s.lessons.map((l) => l.tries.map((t) => t.key))));
+    });
+  });
+
+  group('every missing picture (PIN-8)', () {
+    test('gets a text new card and English hear choices, in both sources', () {
+      final (words, grammar) = _testCourse();
+      final sheets = [
+        ...buildCourseSheets(words, grammar),
+        ...buildLeanSheets(_leanFixture()),
+      ];
+      var checked = 0;
+      for (final s in sheets) {
+        for (final l in s.lessons) {
+          for (final item in l.items.where(
+              (i) => i.kind == LessonItemKind.word && i.picture == null)) {
+            final tries = l.tries.where((t) => t.itemId == item.id).toList();
+            final card = tries.firstWhere((t) => t.kind == TryKind.newCard);
+            expect(card.picture, isNull, reason: item.id);
+            expect(card.choiceMode, ChoiceMode.text, reason: item.id);
+            final hear = tries.firstWhere((t) => t.kind == TryKind.hearPick);
+            expect(hear.choiceMode, ChoiceMode.english, reason: item.id);
+            checked++;
+          }
+        }
+      }
+      expect(checked, greaterThan(2),
+          reason: 'the sweep covers more than the two spot-checked words');
+    });
+  });
+
+  group('fill the key', () {
+    LessonTry fillOf(String text, String key) {
+      final sheet = buildLeanSheets(LeanDoc(sheets: [
+        LeanSheet.fromJson({
+          'id': 'K01',
+          'title': 'Made-up key sheet',
+          'items': [],
+          'examples': [
+            {'text': text, 'en': 'A made-up line.'},
+          ],
+          'patterns': [
+            {'pattern': 'made-up', 'explain': 'A made-up key.', 'key': key},
+          ],
+          'tables': [],
+        }),
+      ])).single;
+      return _allTries(sheet).firstWhere((t) => t.kind == TryKind.fillKey);
+    }
+
+    test('blanks the phrase that ends with the key, not a word that holds it',
+        () {
+      // The first に sits inside にほん, and the particle に ends that phrase.
+      expect(fillOf('にほんに いきます。', 'に').prompt, 'にほん＿＿ いきます。');
+    });
+
+    test('blanks a key before an end mark', () {
+      expect(fillOf('あたまが いたいんです。', 'んです').prompt, 'あたまが いたい＿＿。');
+    });
+
+    test('blanks the first match when no phrase ends with the key', () {
+      expect(fillOf('にほんごを はなします。', 'ほん').prompt, 'に＿＿ごを はなします。');
+    });
+  });
+
+  group('a one-word sheet', () {
+    late LessonSheet sheet;
+
+    setUp(() => sheet = buildLeanSheets(LeanDoc(sheets: [
+          LeanSheet.fromJson({
+            'id': 'O01',
+            'title': 'Made-up one-word sheet',
+            'items': [
+              {
+                'id': 'O_0',
+                'kind': 'vocabulary',
+                'surface': 'ねこ',
+                'kana': 'ねこ',
+                'en': 'cat'
+              },
+            ],
+            'examples': [
+              {'text': 'ねこが います。', 'en': 'There is a cat.', 'speaker': 'staff'},
+            ],
+            'patterns': [],
+            'tables': [],
+          }),
+        ])).single);
+
+    test('gives its word no pick with a single choice', () {
+      final tries = _allTries(sheet).where((t) => t.itemId == 'O_0');
+      expect(tries.map((t) => t.kind), [TryKind.newCard, TryKind.sayIt]);
+    });
+
+    test('gives a staff line with a single meaning no role-play', () {
+      expect(
+          _allTries(sheet).where((t) => t.kind == TryKind.rolePlay), isEmpty);
+    });
+
+    test('every pick try of every source has two or more choices', () {
+      final (words, grammar) = _testCourse();
+      final all = [
+        ...buildCourseSheets(words, grammar),
+        ...buildLeanSheets(_leanFixture()),
+        sheet,
+      ].expand(_allTries);
+      for (final t in all.where((t) =>
+          t.kind == TryKind.pickMeaning ||
+          t.kind == TryKind.hearPick ||
+          (t.kind == TryKind.rolePlay && t.speaker == 'staff'))) {
+        expect(t.choices.length, greaterThanOrEqualTo(2), reason: t.key);
+      }
     });
   });
 

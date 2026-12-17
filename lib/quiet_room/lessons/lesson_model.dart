@@ -394,6 +394,7 @@ class LessonTry {
     required this.format,
     required this.prompt,
     required this.answer,
+    this.accepted = const [],
     this.en = '',
     this.choices = const [],
     this.choicePictures = const [],
@@ -418,6 +419,9 @@ class LessonTry {
 
   /// The right answer, or the text a no-answer try teaches.
   final String answer;
+
+  /// Other answers that count as right, as the course file's practice item lists them.
+  final List<String> accepted;
 
   /// The English of the prompt, when the try has one.
   final String en;
@@ -456,6 +460,7 @@ class LessonTry {
         format: format,
         prompt: prompt,
         answer: answer,
+        accepted: accepted,
         en: en,
         choices: choices,
         choicePictures: choicePictures,

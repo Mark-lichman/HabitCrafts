@@ -12,7 +12,7 @@
 //
 // Each word gets a new card, pick the meaning, hear and pick, and say it. Each pattern gets
 // its rule card, then fill the key and build with tiles (or role-play, for a line with a
-// speaker) per example. Each marked table cell gets pick the marked cell. With no picture,
+// speaker) per example. A pick try with fewer than two choices is left out. Each marked table cell gets pick the marked cell. With no picture,
 // the new card shows the word large and hear and pick shows English choices (D8). No match
 // pairs and no odd one out (PIN-7). The misses round is added at run time
 // ([withMissesRound]).
@@ -33,6 +33,9 @@ const int kLessonMinMinutes = 10;
 
 /// The lesson minutes target: a lesson aims at this many minutes or fewer (D2).
 const int kLessonMaxMinutes = 15;
+
+/// The lesson time target the docs name: [kLessonMinMinutes] to [kLessonMaxMinutes].
+const (int, int) kLessonTargetMinutes = (kLessonMinMinutes, kLessonMaxMinutes);
 
 /// The seconds one try takes in the estimate (assumption A3, backstop row 1).
 const int kSecondsPerTry = 20;
@@ -84,7 +87,7 @@ Future<List<LessonSheet>> loadLessonSheets({
   try {
     text = await readFile(kCourseLeanFile);
   } on Object {
-    // No lean file: the existing course files below are the lessons' source.
+    // quiet: no lean file is the usual case for an older upload, so the course files below are the source
     text = null;
   }
   if (text != null) {
@@ -171,6 +174,7 @@ class _Tries {
     required AttemptFormat? format,
     required String prompt,
     required String answer,
+    List<String> accepted = const [],
     String en = '',
     List<String> choices = const [],
     List<String?> choicePictures = const [],
@@ -188,6 +192,7 @@ class _Tries {
       format: format,
       prompt: prompt,
       answer: answer,
+      accepted: List.unmodifiable(accepted),
       en: en,
       choices: List.unmodifiable(choices),
       choicePictures: List.unmodifiable(choicePictures),
@@ -241,7 +246,7 @@ _Sheet _fromLean(LeanSheet s) {
           kind: TryKind.fillKey,
           itemId: id,
           format: AttemptFormat.write,
-          prompt: e.plain.replaceFirst(p.key, _blank),
+          prompt: _blankKey(e, p.key),
           answer: p.key,
           en: e.en);
       _exampleTry(tries, id, e, s.examples);
@@ -275,13 +280,37 @@ _Sheet _fromLean(LeanSheet s) {
   return _Sheet(s.id, _numberOf(s.id), s.title, words, extras);
 }
 
+final RegExp _endMarks = RegExp(r'[。、？！]+$');
+
+/// The fill-the-key prompt of [e]: the first phrase that ends with [key] (end marks aside)
+/// gets its ending blanked, so a key that also sits inside an earlier word is not the one
+/// blanked. With no such phrase, the first match in the sentence is blanked.
+String _blankKey(LeanExample e, String key) {
+  final tiles = e.tiles;
+  for (final (i, tile) in tiles.indexed) {
+    final bare = tile.replaceFirst(_endMarks, '');
+    if (!bare.endsWith(key)) continue;
+    return [
+      ...tiles.take(i),
+      tile.replaceRange(bare.length - key.length, bare.length, _blank),
+      ...tiles.skip(i + 1),
+    ].join(' ');
+  }
+  return e.plain.replaceFirst(key, _blank);
+}
+
 /// A lean example's try: role-play for a line with a speaker, else build with tiles when it
-/// has two or more phrases.
+/// has two or more phrases. A `staff` line with fewer than two meanings to pick from gets no
+/// try, as a pick that cannot be missed would earn a free tick.
 void _exampleTry(
     _Tries tries, String id, LeanExample e, List<LeanExample> all) {
   final speaker = e.speaker;
   if (speaker != null) {
     final you = speaker == 'you';
+    final choices = you
+        ? const <String>[]
+        : _distinct([e.en, ...all.map((o) => o.en)], kWordChoices);
+    if (!you && choices.length < 2) return;
     tries.add(
       kind: TryKind.rolePlay,
       itemId: id,
@@ -290,9 +319,7 @@ void _exampleTry(
       prompt: e.plain,
       answer: you ? e.kana : e.en,
       en: e.en,
-      choices: you
-          ? const []
-          : _distinct([e.en, ...all.map((o) => o.en)], kWordChoices),
+      choices: choices,
       choiceMode: you ? ChoiceMode.text : ChoiceMode.english,
       speaker: speaker,
     );
@@ -406,6 +433,7 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
         format: choose ? AttemptFormat.pick : AttemptFormat.write,
         prompt: q.prompt,
         answer: q.answer,
+        accepted: q.accepted,
         en: q.raw['en'] is String ? q.raw['en']! as String : '',
         choices: choose ? options.whereType<String>().toList() : const [],
       );
@@ -469,41 +497,46 @@ List<LessonTry> _wordTries(List<_Word> words, int k) {
   final choices = _choiceWords(words, k);
   final pictures = [for (final c in choices) c.picture];
   final allPictures = pictures.every((p) => p != null);
-  return (_Tries()
-        ..add(
-          kind: TryKind.newCard,
-          itemId: item.id,
-          format: null,
-          prompt: item.label,
-          answer: item.kana,
-          en: item.en,
-          picture: item.picture,
-          // With no picture, the card shows the word large (D8).
-          choiceMode:
-              item.picture == null ? ChoiceMode.text : ChoiceMode.picture,
-        )
-        ..add(
-          kind: TryKind.pickMeaning,
-          itemId: item.id,
-          format: AttemptFormat.pick,
-          prompt: item.label,
-          answer: item.en,
-          choices: [for (final c in choices) c.en],
-          choiceMode: ChoiceMode.english,
-          picture: item.picture,
-        )
-        ..add(
-          kind: TryKind.hearPick,
-          itemId: item.id,
-          format: AttemptFormat.hear,
-          prompt: item.kana,
-          answer: item.en,
-          choices: [for (final c in choices) c.en],
-          // Pictures only when every choice has one, else English (D8).
-          choicePictures: allPictures ? pictures : const [],
-          choiceMode: allPictures ? ChoiceMode.picture : ChoiceMode.english,
-          picture: item.picture,
-        )
+  final tries = _Tries()
+    ..add(
+      kind: TryKind.newCard,
+      itemId: item.id,
+      format: null,
+      prompt: item.label,
+      answer: item.kana,
+      en: item.en,
+      picture: item.picture,
+      // With no picture, the card shows the word large (D8).
+      choiceMode: item.picture == null ? ChoiceMode.text : ChoiceMode.picture,
+    );
+  // A pick with one choice cannot be missed and would earn a free tick, so a word with no
+  // other choice on its sheet gets no pick the meaning and no hear and pick.
+  if (choices.length >= 2) {
+    tries
+      ..add(
+        kind: TryKind.pickMeaning,
+        itemId: item.id,
+        format: AttemptFormat.pick,
+        prompt: item.label,
+        answer: item.en,
+        choices: [for (final c in choices) c.en],
+        choiceMode: ChoiceMode.english,
+        picture: item.picture,
+      )
+      ..add(
+        kind: TryKind.hearPick,
+        itemId: item.id,
+        format: AttemptFormat.hear,
+        prompt: item.kana,
+        answer: item.en,
+        choices: [for (final c in choices) c.en],
+        // Pictures only when every choice has one, else English (D8).
+        choicePictures: allPictures ? pictures : const [],
+        choiceMode: allPictures ? ChoiceMode.picture : ChoiceMode.english,
+        picture: item.picture,
+      );
+  }
+  return (tries
         ..add(
           kind: TryKind.sayIt,
           itemId: item.id,
