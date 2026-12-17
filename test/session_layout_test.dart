@@ -6,6 +6,7 @@
 // try's item and leaf. The test reads `kWideLayoutBreakpoint` and covers 1000 px and 1280 px.
 // Below the breakpoint, the panel is hidden and the tree button opens it as a sheet. Both the
 // lesson session (`LessonSessionScreen`) and daily practice (`SessionWidget`) use the layout.
+// A width change in the middle of a session moves the session and keeps its state.
 
 import 'dart:convert';
 import 'dart:io';
@@ -24,6 +25,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.d
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show kSecondsPerTry;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart'
+    show LessonSessionWidget;
 import 'package:habit_craft/quiet_room/progress_marks.dart' show FormatTickDots;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 import 'package:habit_craft/quiet_room/tree/session_layout.dart';
@@ -130,6 +133,63 @@ Future<JpStore> _pumpLesson(WidgetTester tester, double width) async {
   ));
   await tester.pumpAndSettle();
   return store;
+}
+
+/// Gives the surface a new [width] in the middle of a session, as a window resize does.
+Future<void> _resize(WidgetTester tester, double width) async {
+  tester.view.physicalSize = Size(width, 1600);
+  await tester.pumpAndSettle();
+}
+
+/// The key the lesson session gives the view of [t].
+Key _tryKey(LessonTry t) => ValueKey('lesson-try ${t.key} ${t.round.name}');
+
+/// A session stand-in. It counts how often its state is created and disposed, so a test
+/// can tell a moved session from a rebuilt one without reading the layout.
+class _CountedSession extends StatefulWidget {
+  const _CountedSession(this.log);
+  final List<String> log;
+  @override
+  State<_CountedSession> createState() => _CountedSessionState();
+}
+
+class _CountedSessionState extends State<_CountedSession> {
+  @override
+  void initState() {
+    super.initState();
+    widget.log.add('init');
+  }
+
+  @override
+  void dispose() {
+    widget.log.add('dispose');
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox(key: ValueKey('counted-session'), height: 200);
+}
+
+/// A probe that holds typed text in its own state, as an answer field does.
+class _TypingProbe extends StatefulWidget {
+  const _TypingProbe();
+  @override
+  State<_TypingProbe> createState() => _TypingProbeState();
+}
+
+class _TypingProbeState extends State<_TypingProbe> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      TextField(key: const ValueKey('typing-probe'), controller: _text);
 }
 
 Future<void> _tap(WidgetTester tester, Key key) async {
@@ -330,8 +390,139 @@ void main() {
     expect(find.byKey(const ValueKey('tree-button')), findsOneWidget);
   });
 
+  // A resize, a rotation or split screen moves the width over the breakpoint in the middle
+  // of a session. The session must stay where it is: same try, same state object.
+  for (final (from, to) in [(1280.0, 400.0), (400.0, 1280.0)]) {
+    testWidgets(
+        'a lesson keeps its try when the width goes from $from px to $to px and back',
+        (tester) async {
+      expect(isWideLayout(from), isNot(isWideLayout(to)));
+      final store = await _pumpLesson(tester, from);
+      final session = tester.state(find.byType(LessonSessionWidget));
+
+      // Answer the pick: the lesson now stands on its answered pick try, not its new card.
+      await _tap(tester, const ValueKey('lesson-next'));
+      await _tap(tester, const ValueKey('choice cat'));
+      expect(find.byKey(_tryKey(_pickCat)), findsOneWidget);
+
+      for (final width in [to, from]) {
+        await _resize(tester, width);
+        expect(find.byKey(const ValueKey('tree-button')),
+            isWideLayout(width) ? findsNothing : findsOneWidget,
+            reason: 'the layout changed arm at $width px');
+        expect(find.byKey(_tryKey(_pickCat)), findsOneWidget,
+            reason: 'the answered pick try at $width px');
+        expect(find.byKey(_tryKey(_newCard)), findsNothing,
+            reason: 'the lesson did not restart at $width px');
+        expect(tester.state(find.byType(LessonSessionWidget)), same(session),
+            reason: 'the session state moved at $width px');
+      }
+
+      // The answer was scored once, and the lesson goes on to the try after it.
+      final state = await tester.runAsync(() => store.mastery('w1'));
+      expect(itemGrowthOf('w1', state, _cat.formats).leaves.first.have, 1);
+      await _tap(tester, const ValueKey('lesson-next'));
+      expect(find.byKey(_tryKey(_pickDog)), findsOneWidget);
+    });
+  }
+
+  testWidgets(
+      'the layout moves the session between its arms: beside the panel, under the button '
+      'in a bounded height, under the button in an unbounded height',
+      (tester) async {
+    await _size(tester, 1280);
+    final log = <String>[];
+    final panel = TreePanelController(const TreePanelData());
+    addTearDown(panel.dispose);
+    late StateSetter setHost;
+    var bounded = true;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(builder: (context, setState) {
+          setHost = setState;
+          return OverflowBox(
+            alignment: Alignment.topCenter,
+            maxHeight: bounded ? 800 : double.infinity,
+            child: SessionLayout(panel: panel, session: _CountedSession(log)),
+          );
+        }),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(log, ['init']);
+
+    Future<void> go(double width, {required bool isBounded}) async {
+      setHost(() => bounded = isBounded);
+      await _resize(tester, width);
+      final wide = find.byKey(const ValueKey('session-layout-wide'));
+      final narrow = find.byKey(const ValueKey('session-layout-narrow'));
+      expect(wide, isWideLayout(width) ? findsOneWidget : findsNothing);
+      expect(narrow, isWideLayout(width) ? findsNothing : findsOneWidget);
+      final session = find.byKey(const ValueKey('counted-session'));
+      expect(session, findsOneWidget);
+      // The arm in use: only a bounded phone layout gives the session an Expanded.
+      expect(find.ancestor(of: session, matching: find.byType(Expanded)),
+          !isWideLayout(width) && isBounded ? findsOneWidget : findsNothing);
+      expect(log, ['init'],
+          reason: 'the session at $width px, bounded: $isBounded');
+    }
+
+    // Each arm, entered from each other arm.
+    await go(400, isBounded: true);
+    await go(400, isBounded: false);
+    await go(1280, isBounded: false);
+    await go(400, isBounded: false);
+    await go(400, isBounded: true);
+    await go(1280, isBounded: true);
+    await go(kWideLayoutBreakpoint - 1, isBounded: true);
+    await go(kWideLayoutBreakpoint, isBounded: true);
+
+    await tester.pumpWidget(const SizedBox());
+    expect(log, ['init', 'dispose']);
+  });
+
   group('daily practice', () {
     final words = _catalog.ofKind(ItemKind.word);
+
+    for (final (from, to) in [(1280.0, 400.0), (400.0, 1280.0)]) {
+      testWidgets(
+          'a practice card keeps its typed answer when the width goes from $from px to '
+          '$to px and back', (tester) async {
+        await _size(tester, from);
+        final plan = _plan([words[0]]);
+        final store = JpStoreMemory();
+        await store
+            .putDay(DayRecord(day: _today, plan: plan.encode(), position: 0));
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: SessionWidget(
+              plan: plan,
+              store: store,
+              clock: FixedClock(_at(_today)),
+              catalog: _catalog,
+              probeBuilder: (context, r) => const _TypingProbe(),
+            ),
+          ),
+        ));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump();
+        }
+        final field = find.byKey(const ValueKey('typing-probe'));
+        await tester.enterText(field, 'ねこ');
+        final card = tester.state(find.byType(_TypingProbe));
+
+        for (final width in [to, from]) {
+          await _resize(tester, width);
+          expect(find.byKey(const ValueKey('tree-button')),
+              isWideLayout(width) ? findsNothing : findsOneWidget,
+              reason: 'the layout changed arm at $width px');
+          expect(tester.widget<TextField>(field).controller!.text, 'ねこ',
+              reason: 'the typed answer at $width px');
+          expect(tester.state(find.byType(_TypingProbe)), same(card),
+              reason: 'the card state moved at $width px');
+        }
+      });
+    }
 
     for (final width in [1000.0, 1280.0]) {
       testWidgets(

@@ -6,6 +6,7 @@
 //   ([kSessionPhoneWidth]) with the live tree panel (tree_panel_widget.dart) beside it.
 // * Below it, a tree button over the session opens the same panel as a sheet. The sheet
 //   listens to the same controller, so it updates after each answer too.
+// * The session keeps its state when the width crosses the breakpoint.
 //
 // The width is the space the layout is given. A host that caps its body (QrStudyScaffold's
 // reading column) passes `maxWidth: double.infinity`, so a wide screen reaches the layout.
@@ -72,15 +73,30 @@ Future<void> showTreePanelSheet(
 
 /// A session with its live tree panel: beside it on a wide screen, behind the tree button
 /// on a phone.
-class SessionLayout extends StatelessWidget {
+///
+/// The session keeps its state when the layout changes arm (a window resize, a rotation,
+/// split screen): [_SessionLayoutState._sessionKey] moves its element to the new parent.
+class SessionLayout extends StatefulWidget {
   const SessionLayout({super.key, required this.session, required this.panel});
 
   final Widget session;
   final ValueListenable<TreePanelData> panel;
 
   @override
+  State<SessionLayout> createState() => _SessionLayoutState();
+}
+
+class _SessionLayoutState extends State<SessionLayout> {
+  /// Each arm of [build] gives the session a different parent. Without this key, Flutter
+  /// unmounts the session on an arm change, so a lesson restarts and a card loses its
+  /// typed answer.
+  final GlobalKey _sessionKey = GlobalKey(debugLabel: 'session-layout session');
+
+  @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, c) {
+          final panel = widget.panel;
+          final session = KeyedSubtree(key: _sessionKey, child: widget.session);
           final width = c.maxWidth.isFinite
               ? c.maxWidth
               : MediaQuery.sizeOf(context).width;
