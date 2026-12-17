@@ -2,6 +2,7 @@
 name: a-prereq-gate-that-reads-an-excluded-item-as-taken-lets-a-grammar-point-skip-its-conjugation-idea
 description: "Hypothesis: the recent-lesson filter may exclude lesson-free foundation items, so a grammar point enters New without its prerequisite idea."
 metadata:
+  promoted: dev/2026-12-16-lessons-and-learning-tree@phase-1
   type: project
   keywords: [newIntakeOrder, mayBeNew, prereqs, taken set, foundation items, conjugation idea, exclusion set, rule 10, practiceable, untouched Practice, plan_builder.dart]
   provenance: agent-unverified
@@ -21,8 +22,10 @@ Gotcha pattern: an exclusion set that also feeds a prerequisite check changes th
 
 Open ruling at land: either exempt foundation items from the filter and name the exception in rule 10 of `docs/learning-and-mastery-pathways.md`, or keep it strict and say foundation items are never New.
 
-Related open rulings from the same phase, undecided at land:
-- A first-run lesson answer on an already-scheduled item (Waiting or Mastered) still reschedules it as a full review, though it never counts as a check.
-- `learningTreeOf` without `formatsOf` takes leaf formats from the lesson's own tries, so a word shows no write leaf.
+Related open rulings from phase 1, status at phase 2:
+- Settled in phase 2 (Task 18): a first-run lesson answer on an item past Learning (Waiting, Mastered, or a cached Shaky read as Mastered) no longer reschedules it as a full review. `isPastLearning` in `lib/components/pages/quiet_room_mastery/jp_store.dart` decides it and matches `masteryAfter`.
+- Settled in phase 2 (Task 21): `formatsOf` in `learningTreeOf` is required, with no fallback to the lesson's own tries.
+
+Phase 2 status of the main ruling: the operator ruled on 2026-12-17 to exempt foundation items from the recent-lesson New filter. Task 22 built it (`mayBeNew` pass-through plus pathways rule 10 text), but its gate failed and it did not land. See [[a-rule-change-task-fails-the-land-gate-on-a-test-a-parallel-sibling-task-added-that-pins-the-old-rule]]. At the phase 2 tip `mayBeNew` is `newScope == null || newScope.contains(id)`, so the hypothesis above is still live, now with every app caller passing `lessons`. Verify before acting: Grep `mayBeNew` in `plan_builder.dart`.
 
 Grounding: landed tip not readable (cwd on branch exp/extraction-lab, refinery worktree reaped). Facts come from audit findings pinned at 9f90a2a, 6adb71b and 7610d93. Not re-read at the tip. Verify before acting: Grep `mayBeNew` and `prereqs.every` in `plan_builder.dart`.

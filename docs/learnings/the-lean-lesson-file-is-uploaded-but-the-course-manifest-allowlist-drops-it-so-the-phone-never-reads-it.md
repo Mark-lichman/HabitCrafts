@@ -1,10 +1,11 @@
 ---
 name: the-lean-lesson-file-is-uploaded-but-the-course-manifest-allowlist-drops-it-so-the-phone-never-reads-it
-description: "course_upload.py sends jp_lessons_lean.json, but CourseManifest.fromJson keeps only two file names, so the lean branch is dormant on a device."
+description: "Resolved in phase 2, Task 19 lets the course source cache and serve jp_lessons_lean.json, and drops a stale lean record."
 metadata:
+  promoted: dev/2026-12-16-lessons-and-learning-tree@phase-1
   type: project
   keywords: [jp_lessons_lean.json, kCourseLeanFile, CourseManifest.fromJson, allowlist, loadLessonSheets, course_upload.py, AccountCourseSource, dormant path, plan 2, lean records]
-  provenance: agent-unverified
+  provenance: code-verified
   slug: the-lean-lesson-file-is-uploaded-but-the-course-manifest-allowlist-drops-it-so-the-phone-never-reads-it
   phase: 1
   tags: [plan-mismatch, course-material, cascading-impact, lessons-and-learning-tree]
@@ -23,4 +24,8 @@ No plan 1 task owns `course_source.dart`. The audit rated it Minor and asked the
 
 Rule: a task that adds a new uploaded file must name the task that lets the device cache serve it. Until then, docs say the app reads it "once the course source keeps it".
 
-Grounding: landed tip not readable (cwd was on branch exp/extraction-lab, refinery worktree reaped). Facts come from audit findings pinned at 890b7bc and ae52421 in the phase 1 log. Verify before acting: Grep `kCourseLeanFile` in `lib/quiet_room/course_source.dart`.
+Resolved in phase 2 (Task 19, landed tip 5933caa). `lib/quiet_room/course_source.dart` now names `kCourseLeanFile` in its file list, and `readFile` throws `CourseUnavailable` for a course with no lean file. When a manifest drops the lean file, `_load` removes the cached lean record from the index. The offline-start branch (`holdsFilesOf`) also requires that lean presence matches the manifest, so a stale lean copy is not served. Verify still present before acting: Grep `kCourseLeanFile` in that file. The diff to `holdsFilesOf` came from an audit Minor that was absorbed.
+
+Pattern that stays: a cache that serves an optional file must handle the manifest dropping it on every path, including the offline-start one, not only the download path.
+
+Original phase 1 grounding: landed tip not readable (cwd was on branch exp/extraction-lab, refinery worktree reaped). Facts come from audit findings pinned at 890b7bc and ae52421 in the phase 1 log. Verify before acting: Grep `kCourseLeanFile` in `lib/quiet_room/course_source.dart`.

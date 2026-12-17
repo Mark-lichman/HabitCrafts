@@ -1,10 +1,11 @@
 ---
 name: a-new-optional-parameter-that-turns-a-rule-on-needs-a-task-that-passes-it-at-every-app-caller
-description: "The recent-lesson New filter in buildPlan runs only when lessons is passed, and no plan task passes it."
+description: "Resolved in phase 2, every app caller of buildPlan now passes lessons, though three callers have no test that fails if it is dropped."
 metadata:
+  promoted: dev/2026-12-16-lessons-and-learning-tree@phase-1
   type: project
   keywords: [buildPlan, lessons parameter, recent-lesson filter, rule 10, relaunch.dart, tonight_card.dart, wiring gap, optional parameter, End state 4, unit-only pass, Task 13, Task 14]
-  provenance: agent-unverified
+  provenance: code-verified
   slug: a-new-optional-parameter-that-turns-a-rule-on-needs-a-task-that-passes-it-at-every-app-caller
   phase: 1
   tags: [plan-mismatch, wiring, cascading-impact, lessons-and-learning-tree]
@@ -22,6 +23,12 @@ Three audit seats raised it. The plan slices for Task 13 (tonight_card.dart, hom
 Side effects to expect once wired: a brand-new learner has no studied mark and no lesson answer, so New is empty on day one and the home lesson card is the entry path. If only one caller is wired, the Tonight preview and the stored day plan disagree on New.
 
 Rule: when a task adds an optional parameter whose absence keeps the old behavior, the plan must name the task that passes it at each app caller. The End state check should drive a caller, not only the function.
+
+Resolved in phase 2 (Task 20, landed tip 5933caa). `onLaunch` in `relaunch.dart` passes `settings.lessons`. The callers in `tonight_card.dart`, `review_page.dart` and `welcome_back_widget.dart` pass lessons, and so does the Japanese home widget. Verify still present before acting: Grep `lessons:` and `launchLessons` in those files.
+
+Cost of the wiring: a new learner with no lesson answer now gets no New, so the first-course fallback no longer holds in the app. The seed-confirm copy, `docs/japanese-lessons.md` and `test/seed_confirm_test.dart` still promise the fallback. The operator was asked whether to reword them now or after the home lesson card (Task 13).
+
+Test gap, rated Minor: only the Tonight launch has a case that fails when `lessons` is dropped. The Japanese home, `QuietRoomReviewPage` and the Welcome back fallback have none, and `launch_lessons_test.dart` injects lessons into `onLaunch` directly, so it never reaches the widgets. Confirm whether the three cases landed before relying on them.
 
 Related: [[seven-widgets-default-the-goal-source-to-empty-and-no-planned-task-passes-the-store-to-them]].
 
