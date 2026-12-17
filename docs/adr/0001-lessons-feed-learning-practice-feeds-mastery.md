@@ -39,7 +39,7 @@ Two questions follow. Does a lesson answer count toward the rule? If so, toward 
 - A learner can repeat a lesson freely for comfort. A repeat cannot inflate ticks.
 - Older builds keep the new sources and the side event as unknown and opaque. They do not count
   lesson answers until they update.
-- The fold gains two sources and one side event. Each store, sync path and export must keep them.
+- The record gains two sources and one side event. Each store, sync path and export must keep them.
 - Reversing this later means a fold change and a new rule version, because events already carry
   the lesson sources.
 - A learner who only does lessons never reaches Mastered. Daily practice is required for that, by
