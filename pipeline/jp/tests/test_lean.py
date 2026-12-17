@@ -384,8 +384,9 @@ def _course_folder_names(text: str) -> tuple[set[str], set[str]]:
 
 
 def test_the_lesson_doc_names_every_file_the_upload_sends():
-    # The doc's course folder list and its data-file table read their names from the
-    # upload's own tuples, so a file the upload sends cannot drop out of the doc.
+    # The test reads the file names from the upload's own tuples and checks that the doc's
+    # course folder list and its data-file table each name them, so a file the upload sends
+    # cannot drop out of the doc.
     rows, listed = _course_folder_names(LESSON_DOC.read_text(encoding="utf-8"))
     sent = {*course_upload.COURSE_FILES, *course_upload.OPTIONAL_FILES,
             f"{course_upload.PICTURES}/"}

@@ -30,7 +30,8 @@
 //   * "no production probe yet" where the item has no production probe (A8), and "one question
 //     kind only" where its scored probes share one template (PIN-15), from [itemNotesOf];
 //   * the attempt history, newest first: date, grade (a wrong reads Missed, ASK-9), hint level,
-//     probe, and whether the answer counted: a tick, a right surprise check, or Mastered;
+//     probe (a lesson answer reads in a lesson or lesson repeat), and whether the answer
+//     counted: a tick, a right surprise check, or Mastered;
 //   * the "Discuss with Mari" toggle (discuss_list_widget.dart, PIN-6), which sets or clears
 //     the item's Discuss mark and writes nothing else;
 //   * Practice now, a one-item [PracticeSessionWidget].
