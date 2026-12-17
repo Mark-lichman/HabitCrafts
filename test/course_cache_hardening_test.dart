@@ -2,7 +2,8 @@
 // #297 and #302).
 //
 // A manifest key becomes a path in the device cache, so [CourseManifest.fromJson] keeps a
-// file key only when it names one of the two course files, and a picture key only when it
+// file key only when it names a course file (the lean file is covered in
+// course_lean_file_test.dart), and a picture key only when it
 // is a plain `.webp` name. A shown picture and the background prefetch can ask for the same
 // path at once, so [AccountCourseSource] keeps one download in flight per path: one
 // download, one cache write, never two writers on one `.part` file.
