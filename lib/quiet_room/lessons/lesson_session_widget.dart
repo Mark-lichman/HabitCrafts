@@ -397,6 +397,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
+    final current = _current;
     final Widget body;
     if (_startFailed) {
       body = _centered(Text(kLessonNotStarted,
@@ -405,8 +406,13 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       body = _centered(const CircularProgressIndicator());
     } else if (_done) {
       body = widget.onFinished != null ? const SizedBox.shrink() : _end(t);
+    } else if (current == null) {
+      // The run is past its last try and the end is not set yet: a first run is
+      // still writing lesson_done, and a frame can build before that write ends.
+      body = _centered(
+          const CircularProgressIndicator(key: ValueKey('lesson-finishing')));
     } else {
-      body = _tryView(t, _current!);
+      body = _tryView(t, current);
     }
     return SafeArea(
       child: Align(

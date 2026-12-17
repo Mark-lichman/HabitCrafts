@@ -6,6 +6,7 @@
 // Pictures show their word after an answer, and each voice carries its role label. A first
 // run logs `Source.lesson` and writes `lesson_done`; a repeat logs `Source.lessonRepeat`.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_tries.dart';
 import 'package:habit_craft/quiet_room/lessons/rule_card.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
 
 import 'course_fixture.dart';
 import 'course_fixture_io.dart' as disk;
@@ -245,6 +247,44 @@ Future<void> _tap(WidgetTester tester, Key key) async {
 Future<void> _next(WidgetTester tester) =>
     _tap(tester, const ValueKey('lesson-next'));
 
+/// Taps, then builds one frame only. A wait that turns forever never settles.
+Future<void> _tapOnce(WidgetTester tester, Key key) async {
+  await tester.ensureVisible(find.byKey(key));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(key));
+  await tester.pump();
+}
+
+const Key _finishing = ValueKey('lesson-finishing');
+
+/// The wait for the lesson_done write is on screen, and no part of a try is.
+void _expectWaiting(WidgetTester tester) {
+  expect(find.byKey(_finishing), findsOneWidget);
+  expect(find.byKey(const ValueKey('lesson-progress')), findsNothing);
+  expect(find.byKey(const ValueKey('lesson-next')), findsNothing);
+  expect(find.byKey(const ValueKey('lesson-end')), findsNothing);
+}
+
+/// A store whose lesson_done write stays open until the test ends it.
+class _HeldDoneStore extends JpStoreMemory {
+  _HeldDoneStore() : super(clock: () => _now);
+
+  final Completer<void> gate = Completer<void>();
+  int writes = 0;
+
+  /// Marks the lesson done at once, as an earlier run did.
+  Future<JpEvent> seedDone(String lessonId) =>
+      super.markLessonDone(lessonId, atUtc: _now);
+
+  @override
+  Future<JpEvent> markLessonDone(String lessonId,
+      {required DateTime atUtc}) async {
+    writes++;
+    await gate.future;
+    return super.markLessonDone(lessonId, atUtc: atUtc);
+  }
+}
+
 /// Answers the try on screen, right or wrong.
 Future<void> _answer(WidgetTester tester, LessonTry t,
     {bool right = true}) async {
@@ -341,6 +381,152 @@ void main() {
       expect(run.finished!.answers.map((a) => a.lessonTry.key),
           [_pickMeaning.key]);
       expect(run.answered.single.gain.grew, isTrue);
+    });
+  });
+
+  // A real store write spans frames. Each test here holds the lesson_done write open
+  // and builds frames before it ends.
+  group('the end of a first run while lesson_done is still being written', () {
+    testWidgets('waits with no try on screen, then shows the end',
+        (tester) async {
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+
+      await _tapOnce(tester, const ValueKey('lesson-next'));
+      expect(tester.takeException(), isNull);
+      expect(store.writes, 1);
+      _expectWaiting(tester);
+      // A later frame of the same wait builds the same way.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      _expectWaiting(tester);
+      expect(await _doneEvents(store), isEmpty);
+
+      store.gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_finishing), findsNothing);
+      expect(find.byKey(const ValueKey('lesson-end')), findsOneWidget);
+      expect(find.text('Lesson done'), findsOneWidget);
+      expect(find.text(kLessonEndNotSaved), findsNothing);
+      expect(await store.lessonsDone(), {lesson.id});
+    });
+
+    testWidgets('a write that fails after the wait ends the run as not saved',
+        (tester) async {
+      final reasons = <String>[];
+      debugCrashRecorderOverride = (error, stack,
+              {required reason, required fatal}) async =>
+          reasons.add(reason);
+      addTearDown(() => debugCrashRecorderOverride = null);
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+
+      await _tapOnce(tester, const ValueKey('lesson-next'));
+      expect(tester.takeException(), isNull);
+      _expectWaiting(tester);
+
+      store.gate.completeError(StateError('the disk is full'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_finishing), findsNothing);
+      expect(find.byKey(const ValueKey('lesson-end')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('lesson-end-not-saved')), findsOneWidget);
+      expect(reasons, ['while marking ${lesson.id} done']);
+      expect(await _doneEvents(store), isEmpty);
+    });
+
+    testWidgets('a host that owns the end gets the run only after the write',
+        (tester) async {
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      final run = await _pump(tester, lesson, store: store, ownEnd: false);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+
+      await _tapOnce(tester, const ValueKey('lesson-next'));
+      expect(tester.takeException(), isNull);
+      _expectWaiting(tester);
+      expect(run.finished, isNull);
+
+      store.gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_finishing), findsNothing);
+      expect(run.finished!.doneSaved, isTrue);
+    });
+
+    testWidgets('the misses round starts on a try, and waits only at its end',
+        (tester) async {
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning, right: false);
+
+      // The last first-round try ends with a miss, so a try comes back: no wait yet.
+      await _tapOnce(tester, const ValueKey('lesson-next'));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_finishing), findsNothing);
+      expect(find.byKey(const ValueKey('misses-round')), findsOneWidget);
+      expect(store.writes, 0);
+
+      await _answer(tester, _pickMeaning);
+      await _tapOnce(tester, const ValueKey('lesson-next'));
+      expect(tester.takeException(), isNull);
+      expect(store.writes, 1);
+      _expectWaiting(tester);
+
+      store.gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('lesson-end')), findsOneWidget);
+    });
+
+    testWidgets('a lesson with no try builds the wait, not a missing try',
+        (tester) async {
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const []);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: LessonSessionWidget(
+            lesson: lesson,
+            sheet: _sheet(lesson),
+            store: store,
+            lookup: _lookup,
+            clock: FixedClock(_now),
+            sessionId: 'test',
+          ),
+        ),
+      ));
+      // The repeat read ends, and no try is there to show.
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_finishing), findsOneWidget);
+      expect(find.byKey(const ValueKey('lesson-progress')), findsNothing);
+    });
+
+    testWidgets('a repeat writes nothing, so it ends with no wait',
+        (tester) async {
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await store.seedDone(lesson.id);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+
+      await _tapOnce(tester, const ValueKey('lesson-next'));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_finishing), findsNothing);
+      expect(find.text('Repeat done'), findsOneWidget);
+      expect(store.writes, 0);
     });
   });
 
