@@ -21,6 +21,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_web.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -245,6 +246,140 @@ void main() {
         expect(
             srsAfter(scheduler, s1, att(1, g, Source.lessonRepeat), const {}),
             s1);
+      }
+    });
+
+    // Operator ruling 2026-12-17 (phase 1 Checkpoint, Task 18): on an item past Learning, a
+    // lesson answer follows the early-practice rule, so a lesson never spends the surprise
+    // check's schedule. Only a wrong moves the due day.
+    test('past Learning, only a wrong lesson answer moves the schedule', () {
+      const scheduler = FsrsScheduler();
+      final learnt = learnInLessons();
+      SrsState? state;
+      for (final a in learnt) {
+        state = srsAfter(scheduler, state, a, const {});
+      }
+      final waitingSrs = state!;
+      final due = waitingSrs.dueDay;
+
+      // Waiting or Mastered: a right lesson answer on the due day leaves the schedule alone.
+      for (final g in [Grade.clear, Grade.hinted]) {
+        expect(
+            srsAfter(scheduler, waitingSrs,
+                att(due, g, Source.lesson, due: true), const {},
+                pastLearning: true),
+            waitingSrs);
+      }
+      // A wrong one is a real Again, and the item is due the next day.
+      final missed = srsAfter(scheduler, waitingSrs,
+          att(due, Grade.wrong, Source.lesson, due: true), const {},
+          pastLearning: true)!;
+      expect(missed.dueDay, due + 1);
+      expect(
+          missed,
+          srsAfter(scheduler, waitingSrs, att(due, Grade.wrong, Source.early),
+              const {}),
+          reason: 'the same rule as an early wrong');
+
+      // New or Learning: a lesson answer schedules as a review does.
+      final asLesson = srsAfter(scheduler, waitingSrs,
+          att(due, Grade.clear, Source.lesson, due: true), const {})!;
+      final asReview = srsAfter(scheduler, waitingSrs,
+          att(due, Grade.clear, Source.review, due: true), const {})!;
+      expect(asLesson, asReview);
+      expect(asLesson, isNot(waitingSrs));
+    });
+
+    test('the replay reads the state before each answer', () {
+      const scheduler = FsrsScheduler();
+      ItemDefLike? lookup(String id) => id == word.id ? word : null;
+      final learnt = learnInLessons();
+      final base = replayLog(StudyLog(attempts: learnt), lookup, scheduler);
+      expect(base.mastery[word.id]!.status, MasteryStatus.waiting);
+      final waitingSrs = base.srs[word.id]!;
+      final due = waitingSrs.dueDay;
+
+      // A right lesson answer on the due Waiting item: the due day stays.
+      final right = replayLog(
+          StudyLog(attempts: [
+            ...learnt,
+            att(due, Grade.clear, Source.lesson, due: true),
+          ]),
+          lookup,
+          scheduler);
+      expect(right.srs[word.id], waitingSrs);
+      expect(right.mastery[word.id]!.checks, 0);
+
+      // A wrong one moves the due day to the next day.
+      final wrong = replayLog(
+          StudyLog(attempts: [
+            ...learnt,
+            att(due, Grade.wrong, Source.lesson, due: true),
+          ]),
+          lookup,
+          scheduler);
+      expect(wrong.srs[word.id]!.dueDay, due + 1);
+
+      // The answer that ends Learning still schedules: the state before it is Learning.
+      final partial = replayLog(
+          StudyLog(attempts: learnt.sublist(0, learnt.length - 1)),
+          lookup,
+          scheduler);
+      expect(partial.mastery[word.id]!.status, MasteryStatus.learning);
+      expect(waitingSrs, isNot(partial.srs[word.id]),
+          reason: 'a Learning item still schedules');
+
+      // A Mastered item keeps its due day on a right lesson answer too.
+      var day = base.mastery[word.id]!.leftLearningOn!;
+      final mastered = [...learnt];
+      for (final w in kCheckWindows) {
+        day += w.min;
+        mastered.add(att(day, Grade.clear, Source.review, due: true));
+      }
+      final m = replayLog(StudyLog(attempts: mastered), lookup, scheduler);
+      expect(m.mastery[word.id]!.status, MasteryStatus.mastered);
+      final mRight = replayLog(
+          StudyLog(attempts: [
+            ...mastered,
+            att(m.srs[word.id]!.dueDay, Grade.clear, Source.lesson, due: true),
+          ]),
+          lookup,
+          scheduler);
+      expect(mRight.srs[word.id], m.srs[word.id]);
+    });
+
+    test('the store keeps a due Waiting item\'s day on a right lesson answer',
+        () async {
+      const scheduler = FsrsScheduler();
+      for (final entry in stores.entries) {
+        for (final g in [Grade.clear, Grade.wrong]) {
+          final store = await entry.value();
+          try {
+            for (final a in learnInLessons()) {
+              await store.recordAnswer(a, item: word, scheduler: scheduler);
+            }
+            expect(
+                (await store.mastery(word.id))!.status, MasteryStatus.waiting,
+                reason: entry.key);
+            final before = (await store.srs(word.id))!;
+            final out = await store.recordAnswer(
+                att(before.dueDay, g, Source.lesson, due: true),
+                item: word,
+                scheduler: scheduler);
+            if (g == Grade.clear) {
+              expect(out.srs, before, reason: entry.key);
+            } else {
+              expect(out.srs!.dueDay, before.dueDay + 1, reason: entry.key);
+            }
+            expect(await store.srs(word.id), out.srs, reason: entry.key);
+            // The live writer and the replay agree.
+            final rebuilt = await store.rebuild(
+                (id) => id == word.id ? word : null, scheduler);
+            expect(rebuilt.srs[word.id], out.srs, reason: entry.key);
+          } finally {
+            await store.close();
+          }
+        }
       }
     });
 
