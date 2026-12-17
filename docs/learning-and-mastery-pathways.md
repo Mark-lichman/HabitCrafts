@@ -16,11 +16,15 @@ its number. It never restates the value, so the doc cannot drift from the app.
 | New items in one practice, new to the learner a day | `kNewPerLesson`, `kTeachPerDay` | `plan_builder.dart` |
 | Practice size, time target and ceiling | `kLessonSize`, `kTargetSeconds`, `kCeilingSeconds` | `plan_builder.dart` |
 | Places for studied words no goal uses | `kStudiedWordPlaces` | `plan_builder.dart` |
+| Shortest and longest small goal, in days | `kSmallGoalMinDays`, `kSmallGoalMaxDays` | `lib/quiet_room/goals/goal_checks.dart` |
+| Recommended small goals shown at most | `kMaxRecommendations` | `lib/quiet_room/goals/goal_setup_widget.dart` |
 | Lesson time target | `kLessonTargetMinutes` (plan 2026-12-16, Task 4) | `lib/quiet_room/lessons/lesson_builder.dart` |
 | Days a lesson stays a source of new items | `kRecentLessonDays` (plan 2026-12-16, Task 7) | `lib/quiet_room/lessons/daily_choosing.dart` |
 | Width where the tree panel sits beside the session | `kWideLayoutBreakpoint` (plan 2026-12-16, Task 9) | `lib/quiet_room/tree/session_layout.dart` |
 
-The last three constants arrive with plan `docs/plans/2026-12-16-lessons-and-learning-tree.md`.
+`kLessonSize` and `kNewPerLesson` keep their older names but size daily practice, not a lesson.
+
+The constants `kLessonTargetMinutes`, `kRecentLessonDays` and `kWideLayoutBreakpoint` arrive with plan `docs/plans/2026-12-16-lessons-and-learning-tree.md`.
 The lessons, the learning tree and the layout are in `docs/design/lessons-and-learning-tree.md`.
 
 Source of record for review and comments: the Claude Doc "HabitCrafts Learning and Mastery
@@ -250,12 +254,12 @@ it is done through a short self-assessment. The app records no conversations.
 
 ### Setting a small goal
 
-1. The app shows 2 to 4 recommended small goals tied to the big goal, plus "Write my own".
+1. The app shows a few recommended small goals, up to `kMaxRecommendations`, tied to the big goal, plus "Write my own".
 2. The learner edits a recommended goal in a few fields: topic, person, condition. A self-made
    goal gets the can-do pattern and an example.
 3. The goal reads "I can [action] about [topic] with [person], [condition]." Its words and grammar
    sit under it as tools.
-4. A small goal runs 2 to 6 weeks and shows the big goal it serves.
+4. A small goal runs between `kSmallGoalMinDays` and `kSmallGoalMaxDays` days and shows the big goal it serves.
 5. The learner picks a key phrase: the line they plan to say. The celebration quotes it.
 6. An if-then plan is optional: "When Takako-san asks about lunch, I will…"
 7. The learner writes 3 success questions at creation (below).
@@ -439,7 +443,7 @@ summaries, not full texts. "Unverified" marks a source the agents could not conf
 | Short goals under a big goal | [Bandura and Schunk 1981](https://uploads-ssl.webflow.com/59faaf5b01b9500001e95457/5bc552d85141987915dab842_Bandura%20&%20Schunk,%201981.pdf) | Near goals built more skill and interest than a distant goal alone. One study, children. | Medium |
 | Specific goals | [Locke and Latham 2002](<https://goal-lab.psych.umn.edu/orgpsych/2020/readings/5.%20Motivation/Locke%20&%20Latham%20(2002).pdf>) | Specific, hard goals with feedback beat "do your best". | Strong |
 | If-then plan | [Gollwitzer and Sheeran 2006](https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes) | If-then plans add d = 0.65 to goal attainment. | Strong |
-| 2 to 4 recommended goals | [Patall, Cooper and Robinson 2008](https://selfdeterminationtheory.org/wp-content/uploads/2019/10/2008_PatallCooperRobinson_PsychBulletin.pdf) | Choice raises motivation, most with up to about 4 options. No trial compares templates with self-made goals. | Medium |
+| A few recommended goals (`kMaxRecommendations`) | [Patall, Cooper and Robinson 2008](https://selfdeterminationtheory.org/wp-content/uploads/2019/10/2008_PatallCooperRobinson_PsychBulletin.pdf) | Choice raises motivation, most with up to about 4 options. No trial compares templates with self-made goals. | Medium |
 | Success questions about real events | [Butler 2023](https://www.cambridge.org/core/journals/language-teaching/article/selfassessment-in-second-language-learning/00D73BD54F6227D484297EEAB8F51BC0) | Specific descriptors tied to the learner's experience make self-assessment more accurate. Beginners rate themselves too high. | Medium |
 | Self-assessment limits | Li and Zhang 2021, Language Testing | Self-ratings correlate r = .47 with test scores across 67 studies. | Strong |
 | One-tap answers | [Eisele et al. 2022](https://research.tilburguniversity.edu/en/publications/the-effects-of-sampling-frequency-and-questionnaire-length-on-per-) | Longer surveys raise burden and lower data quality. | Medium |
