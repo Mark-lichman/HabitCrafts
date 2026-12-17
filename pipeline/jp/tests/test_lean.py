@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -28,6 +29,7 @@ from ruby import kana_of, plain_of  # noqa: E402
 
 COURSE = Path(__file__).parent / "fixtures" / "course"
 LEAN = COURSE / lean.LEAN_FILE
+LESSON_DOC = JP.parents[1] / "docs" / "japanese-lessons.md"
 
 
 @pytest.fixture
@@ -333,6 +335,36 @@ def test_a_lean_item_whose_picture_is_missing_stops_the_upload(course, doc):
     with pytest.raises(course_upload.CourseRefused, match="L03_ame.webp"):
         course_upload.upload(course, "alice", accounts)
     assert accounts.log == []
+
+
+def _course_folder_names(text: str) -> tuple[set[str], set[str]]:
+    """The names in docs/japanese-lessons.md's data-file table rows, and the names in its
+    sentence that lists the course folder (`JP_COURSE_DIR` names: ...)."""
+    rows = set(re.findall(r"^\| `([^`]+)` \|", text, flags=re.M))
+    flat = " ".join(text.split())
+    listed = re.search(r"that `JP_COURSE_DIR` names: (.*?)\. Only", flat)
+    return rows, set(re.findall(r"`([^`]+)`", listed.group(1))) if listed else set()
+
+
+def test_the_lesson_doc_names_every_file_the_upload_sends():
+    # The doc's course folder list and its data-file table read their names from the
+    # upload's own tuples, so a file the upload sends cannot drop out of the doc.
+    rows, listed = _course_folder_names(LESSON_DOC.read_text(encoding="utf-8"))
+    sent = {*course_upload.COURSE_FILES, *course_upload.OPTIONAL_FILES,
+            f"{course_upload.PICTURES}/"}
+    assert sent - rows == set(), "the data-file table lacks a row for a file the upload sends"
+    assert sent - listed == set(), "the course folder list lacks a file the upload sends"
+
+
+def test_the_doc_scan_catches_a_dropped_file():
+    # The scan above must be able to fail: a doc without the lean row or its list entry is
+    # caught on each site alone.
+    text = LESSON_DOC.read_text(encoding="utf-8")
+    no_row = "\n".join(line for line in text.splitlines()
+                       if not line.startswith(f"| `{lean.LEAN_FILE}` |"))
+    assert lean.LEAN_FILE not in _course_folder_names(no_row)[0]
+    no_list = " ".join(text.split()).replace(f", when it has one, `{lean.LEAN_FILE}`", "")
+    assert lean.LEAN_FILE not in _course_folder_names(no_list)[1]
 
 
 def test_a_file_that_is_not_json_is_refused(tmp_path):
