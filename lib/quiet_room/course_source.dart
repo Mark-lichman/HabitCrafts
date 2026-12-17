@@ -513,7 +513,13 @@ class AccountCourseSource implements CourseSource, CourseChanges {
       // A course without the lean file drops the record of one from an earlier upload.
       if (!manifest.files.containsKey(kCourseLeanFile) &&
           synced.have.remove(kCourseLeanFile) != null) {
-        await synced.saveIndex();
+        try {
+          await synced.saveIndex();
+        } catch (e, s) {
+          // The removal above stands for this session, so a failed write never closes a
+          // course whose files are all cached.
+          reportCaught(e, s, reason: 'course lean index drop');
+        }
       }
     }
 
@@ -724,8 +730,12 @@ class _Synced {
   /// download still in flight writes neither the cache nor the index.
   bool superseded = false;
 
-  /// True when the cache holds every course file of [m] at [m]'s hash.
+  /// True when the cache holds every course file of [m] at [m]'s hash, and holds the lean
+  /// file only when [m] names one. A cached lean file that [m] drops fails the check, so the
+  /// source loads the course again and that load removes the lean record.
   bool holdsFilesOf(CourseManifest m) =>
+      have.containsKey(kCourseLeanFile) ==
+          m.files.containsKey(kCourseLeanFile) &&
       m.files.entries.every((e) => have[e.key] == e.value);
 
   /// The tail of the index writes, so two writes never interleave.

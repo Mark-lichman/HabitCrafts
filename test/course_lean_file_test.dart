@@ -7,6 +7,7 @@
 // lessons then come from the words and grammar files. The name check on every manifest key
 // stays.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -51,6 +52,61 @@ class _Account implements CourseRemote {
     final text = files[path];
     if (text == null) throw StateError('no $path on the account');
     return _b(text);
+  }
+}
+
+/// An account that starts offline: its manifest read fails until [online] is set, and its
+/// watch delivers each manifest a test adds to [watch].
+class _OfflineAccount implements CourseRemote {
+  _OfflineAccount(this.files);
+
+  final Map<String, String> files;
+  final StreamController<CourseManifest?> watch =
+      StreamController<CourseManifest?>.broadcast();
+
+  /// The manifest the read returns once online.
+  Map<String, Object?>? online;
+
+  @override
+  Future<CourseManifest?> manifest() async {
+    final m = online;
+    if (m == null) throw StateError('offline: manifest');
+    return CourseManifest.fromJson(m);
+  }
+
+  @override
+  Stream<CourseManifest?> manifests() => watch.stream;
+
+  @override
+  Future<Uint8List> download(String path) async {
+    final text = files[path];
+    if (text == null) throw StateError('no $path on the account');
+    return _b(text);
+  }
+}
+
+/// A cache whose every write fails while [full] is set, as on a full disk.
+class _FullDiskCache implements CourseCache {
+  _FullDiskCache(this.inner);
+
+  final MemoryCourseCache inner;
+  bool full = false;
+
+  final List<String> refused = [];
+
+  @override
+  bool get keepsOffline => inner.keepsOffline;
+
+  @override
+  Future<Uint8List?> read(String path) => inner.read(path);
+
+  @override
+  Future<void> write(String path, Uint8List bytes) async {
+    if (full) {
+      refused.add(path);
+      throw StateError('disk full: $path');
+    }
+    await inner.write(path, bytes);
   }
 }
 
@@ -197,6 +253,113 @@ void main() {
       expect(account.downloads, contains(kCourseLeanFile));
       expect(sheets.map((s) => s.id), contains('L06'));
       expect(reasons, ['course lean file download']);
+    });
+
+    test(
+        'a failed index write that drops the lean record still opens the '
+        'course', () async {
+      final inner = MemoryCourseCache(keepsOffline: true);
+      await _sheets(_source(
+          _Account(_manifest(withLean: true),
+              _files(kTestCourseDir, withLean: true)),
+          inner));
+      final cache = _FullDiskCache(inner)..full = true;
+      final source = AccountCourseSource(
+        uid: () => 'alice',
+        remote: (_) => _Account(_manifest(), _files(kTestCourseDir)),
+        cache: (_) async => cache,
+      );
+      final reasons = <String>[];
+      debugIsWebOverride = false;
+      debugCrashRecorderOverride =
+          (error, stack, {required String reason, required bool fatal}) async {
+        reasons.add(reason);
+      };
+      addTearDown(() {
+        debugIsWebOverride = null;
+        debugCrashRecorderOverride = null;
+      });
+
+      final sheets = await _sheets(source);
+
+      expect(cache.refused, isNotEmpty);
+      expect(reasons, ['course lean index drop']);
+      expect(sheets.map((s) => s.id), contains('L06'));
+      expect(
+          source.readFile(kCourseLeanFile), throwsA(isA<CourseUnavailable>()));
+    });
+  });
+
+  group('an offline start, then a manifest from the watch', () {
+    /// Fills a cache from an online load of [first], then opens it offline. Returns the
+    /// offline source, its account and each [CourseChanges.changes] emission from then on.
+    Future<
+            ({
+              AccountCourseSource source,
+              _OfflineAccount account,
+              List<void> changes
+            })>
+        offlineOver(Map<String, Object?> first,
+            {required bool withLean}) async {
+      final cache = MemoryCourseCache(keepsOffline: true);
+      await _sheets(_source(
+          _Account(first, _files(kTestCourseDir, withLean: withLean)), cache));
+      final account = _OfflineAccount(_files(kTestCourseDir));
+      addTearDown(account.watch.close);
+      final source = AccountCourseSource(
+        uid: () => 'alice',
+        remote: (_) => account,
+        cache: (_) async => cache,
+      );
+      // The offline load starts the watch.
+      await source.readFile(kCourseLessonsFile);
+      final changes = <void>[];
+      final sub = source.changes.listen(changes.add);
+      addTearDown(sub.cancel);
+      return (source: source, account: account, changes: changes);
+    }
+
+    test(
+        'a manifest that drops the cached lean file reloads, and the old lean '
+        'copy is not served', () async {
+      final r = await offlineOver(_manifest(withLean: true), withLean: true);
+      // Offline, the cached lean copy stands in.
+      expect(await r.source.readFile(kCourseLeanFile),
+          disk.readText(kLeanFixturePath));
+
+      // The newest upload keeps the words and grammar hashes and drops the lean file.
+      r.account.online = _manifest();
+      r.account.watch.add(CourseManifest.fromJson(_manifest()));
+      await pumpEventQueue();
+
+      expect(r.changes, hasLength(1));
+      await expectLater(r.source.readFile(kCourseLeanFile),
+          throwsA(isA<CourseUnavailable>()));
+      expect((await _sheets(r.source)).map((s) => s.id), contains('L06'));
+    });
+
+    test('a manifest that keeps the cached lean file keeps the offline sync',
+        () async {
+      final r = await offlineOver(_manifest(withLean: true), withLean: true);
+
+      r.account.watch.add(CourseManifest.fromJson(_manifest(withLean: true)));
+      await pumpEventQueue();
+
+      expect(r.changes, isEmpty);
+      expect(await r.source.readFile(kCourseLeanFile),
+          disk.readText(kLeanFixturePath));
+    });
+
+    test('a manifest with no lean file over a cache with none keeps the sync',
+        () async {
+      final r = await offlineOver(_manifest(), withLean: false);
+
+      r.account.watch.add(CourseManifest.fromJson(_manifest()));
+      await pumpEventQueue();
+
+      expect(r.changes, isEmpty);
+      await expectLater(r.source.readFile(kCourseLeanFile),
+          throwsA(isA<CourseUnavailable>()));
     });
   });
 }
