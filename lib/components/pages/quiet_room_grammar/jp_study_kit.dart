@@ -130,13 +130,18 @@ class QrStudyScaffold extends StatelessWidget {
       {super.key,
       required this.child,
       this.showBack = true,
-      this.fromCard = false});
+      this.fromCard = false,
+      this.maxWidth = QuietRoomMetrics.readMax});
 
   final Widget child;
   final bool showBack;
 
   /// A practice card opened the screen: show the [BackToPracticeBar].
   final bool fromCard;
+
+  /// The content's widest width. A session passes `double.infinity`, so its layout can set
+  /// the tree panel beside it on a wide screen (lib/quiet_room/tree/session_layout.dart).
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -161,8 +166,7 @@ class QrStudyScaffold extends StatelessWidget {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints:
-                const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: fromCard
                 ? Column(children: [
                     const BackToPracticeBar(),
