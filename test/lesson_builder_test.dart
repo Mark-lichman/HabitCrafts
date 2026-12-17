@@ -27,6 +27,44 @@ import 'course_fixture_io.dart' as disk;
               as Map<String, Object?>),
     );
 
+/// The test course's grammar file with the choose questions of point mari.L26.1 edited
+/// to the option shapes in [_thinOptions], keyed by prompt. A hand-edited course file:
+/// no fixture has these shapes.
+JpGrammarDoc _thinChooseGrammar() {
+  final raw = json.decode(disk.readText('$kTestCourseDir/$kCourseGrammarFile'))
+      as Map<String, Object?>;
+  final lesson = (raw['grammar']! as List)
+      .cast<Map<String, Object?>>()
+      .firstWhere((l) => l['lesson'] == 26);
+  final point = (lesson['points']! as List)
+      .cast<Map<String, Object?>>()
+      .firstWhere((p) => p['id'] == 'mari.L26.1');
+  final practice = (point['practice']! as List).cast<Map<String, Object?>>();
+  final choose = practice.firstWhere((q) => q['kind'] == 'choose');
+  practice
+    ..removeWhere((q) => q['kind'] == 'choose')
+    ..addAll([
+      for (final e in _thinOptions.entries)
+        {
+          for (final f in choose.entries)
+            if (f.key != 'options' && f.key != 'prompt') f.key: f.value,
+          'prompt': e.key,
+          if (e.value != null) 'options': e.value,
+        },
+    ]);
+  return JpGrammarDoc.fromJson(raw);
+}
+
+/// Choose questions by prompt, each with its options value; null means no options key.
+const Map<String, Object?> _thinOptions = {
+  'one ＿＿': ['のむ'],
+  'none ＿＿': <String>[],
+  'one string ＿＿': ['のむ', 7],
+  'no key ＿＿': null,
+  'not a list ＿＿': 'のむ',
+  'two ＿＿': ['のむ', 'のみます'],
+};
+
 LeanDoc _leanFixture() => LeanDoc.fromJson(
     json.decode(disk.readText(kLeanFixturePath)) as Map<String, Object?>);
 
@@ -468,15 +506,46 @@ void main() {
       final (words, grammar) = _testCourse();
       final all = [
         ...buildCourseSheets(words, grammar),
+        ...buildCourseSheets(words, _thinChooseGrammar()),
         ...buildLeanSheets(_leanFixture()),
         sheet,
       ].expand(_allTries);
       for (final t in all.where((t) =>
+          t.format == AttemptFormat.pick ||
           t.kind == TryKind.pickMeaning ||
           t.kind == TryKind.hearPick ||
           (t.kind == TryKind.rolePlay && t.speaker == 'staff'))) {
         expect(t.choices.length, greaterThanOrEqualTo(2), reason: t.key);
       }
+    });
+  });
+
+  group('a course choose question with fewer than two options', () {
+    late List<LessonTry> fills;
+
+    setUp(() {
+      final (words, _) = _testCourse();
+      final s = buildCourseSheets(words, _thinChooseGrammar())
+          .firstWhere((s) => s.number == 26);
+      fills = _allTries(s)
+          .where((t) => t.itemId == 'mari.L26.1' && t.kind == TryKind.fillKey)
+          .toList();
+    });
+
+    test('gets no pick, and a two-option question keeps its pick', () {
+      final picks = fills.where((t) => t.format == AttemptFormat.pick);
+      // Spelled out here, not read from the builder: only the two-option prompt picks.
+      expect(picks.map((t) => t.prompt), ['two ＿＿']);
+      expect(picks.single.choices, ['のむ', 'のみます']);
+    });
+
+    test('gets no typed try either, so it is left out', () {
+      final prompts = fills.map((t) => t.prompt).toSet();
+      for (final thin in _thinOptions.keys.where((p) => p != 'two ＿＿')) {
+        expect(prompts, isNot(contains(thin)), reason: thin);
+      }
+      expect(fills.where((t) => t.format == AttemptFormat.write), isNotEmpty,
+          reason: 'the fill question stays a typed try');
     });
   });
 

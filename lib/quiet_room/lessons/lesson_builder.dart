@@ -432,7 +432,11 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
           answer: _explainOf(raw, p.id));
     for (final q in p.practice) {
       final options = q.raw['options'];
-      final choose = q.kind == 'choose' && options is List;
+      final opts = options is List
+          ? options.whereType<String>().toList()
+          : const <String>[];
+      // A choose question with fewer than two choices cannot be missed, so it is left out.
+      final choose = q.kind == 'choose' && opts.length >= 2;
       if (q.kind != 'fill' && !choose) continue;
       tries.add(
         kind: TryKind.fillKey,
@@ -442,7 +446,7 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
         answer: q.answer,
         accepted: q.accepted,
         en: q.raw['en'] is String ? q.raw['en']! as String : '',
-        choices: choose ? options.whereType<String>().toList() : const [],
+        choices: choose ? opts : const [],
       );
     }
     for (final e in p.examples) {
