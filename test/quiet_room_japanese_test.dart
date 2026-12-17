@@ -40,6 +40,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
+    show QuietRoomReviewPage;
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
@@ -669,6 +671,53 @@ void main() {
       expect(find.byType(SessionWidget), findsOneWidget);
       final plan = DayPlan.decode((await store.day(day0))!.plan);
       expect(find.text(sectionPosition(plan, 0)), findsOneWidget);
+    });
+  });
+
+  // Each app caller of onLaunch passes the course lessons, so the stored plan takes New by
+  // one rule whichever screen builds it first. With nothing studied and no lesson taken, a
+  // caller that drops the lessons stores New from the old rule, and its case fails.
+  group('every onLaunch caller passes the lessons (#453)', () {
+    /// A seed with no studied lesson and no stored day plan.
+    Future<JpStoreMemory> noLessonStore() async {
+      final store = JpStoreMemory();
+      await seedFromLessons(day0, store, catalog,
+          nowUtc: at(day0).toUtc(),
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      expect(await store.day(day0), isNull);
+      return store;
+    }
+
+    Future<void> expectNoNew(JpStore store) async {
+      final plan = DayPlan.decode((await store.day(day0))!.plan);
+      expect(plan.section(PlanSection.newItems), isEmpty);
+    }
+
+    testWidgets('the Japanese home stores a plan with no New', (tester) async {
+      final store = await noLessonStore();
+      await pumpHub(tester, store);
+      await expectNoNew(store);
+    });
+
+    testWidgets('the review page stores a plan with no New', (tester) async {
+      final store = await noLessonStore();
+      await pumpStudyScreen(
+          tester,
+          QuietRoomReviewPage(
+              store: store, catalog: catalog, clock: FixedClock(at(day0))));
+      await settle(tester);
+      await expectNoNew(store);
+    });
+
+    testWidgets('Welcome back with no launch stores a plan with no New',
+        (tester) async {
+      final store = await noLessonStore();
+      await pumpStudyScreen(
+          tester,
+          WelcomeBackWidget(
+              store: store, catalog: catalog, clock: FixedClock(at(day0))));
+      await settle(tester);
+      await expectNoNew(store);
     });
   });
 
