@@ -119,6 +119,43 @@ def test_a_tile_reads_a_printed_closing_wa_and_e_but_never_one_in_braces():
     assert tile_romaji("母{はは}が") == ["hahaga"]
 
 
+def _phrase(kana: str, kind: str = "phrase") -> dict:
+    return {"kind": kind, "surface": kana, "kana": kana, "en": f"en {kana}"}
+
+
+@pytest.mark.parametrize("kana", ["○○をください。", "○○はどこですか？", "○○を ください"])
+def test_a_phrase_frame_with_its_slot_and_sentence_marks_passes_the_check(doc, kana):
+    # Ruling (a), 2026-12-17: the slot mark ○ and the marks 。 and ？ upload as printed.
+    doc["sheets"][0]["items"].append(_phrase(kana))
+    assert lean.errors(doc) == []
+    built = lean.build(doc)["sheets"][0]["items"][-1]
+    assert built["kana"] == kana
+    assert built["romaji"].startswith("○○")
+
+
+@pytest.mark.parametrize("kana", ["○○", "。", "○？", "○○を猫", "○○をkudasai", "○○を!"])
+def test_the_item_kana_check_keeps_every_other_rule(doc, kana):
+    # Only the three marks join the kana set: marks alone, a kanji, Latin or another mark
+    # still fail.
+    doc["sheets"][0]["items"].append(_phrase(kana))
+    assert any("'kana' is not kana" in e for e in lean.errors(doc)), kana
+
+
+def test_a_phrase_reads_a_closing_wa_and_e_and_a_word_reads_as_written(doc):
+    # Ruling (b), 2026-12-17: a phrase reads a closing は or へ as wa or e, as a tile does.
+    doc["sheets"][0]["items"] += [_phrase("こんにちは"), _phrase("こんばんは。"),
+                                  _phrase("うちへ"), _phrase("はは", kind="vocabulary"),
+                                  _phrase("わたしは", kind="vocabulary")]
+    romaji = {i["kana"]: (i["kind"], i["romaji"])
+              for i in lean.build(doc)["sheets"][0]["items"]}
+    assert romaji["こんにちは"] == ("phrase", "konnichiwa")
+    assert romaji["こんばんは。"] == ("phrase", "konbanwa.")
+    assert romaji["うちへ"] == ("phrase", "uchie")
+    # A word ending in は still reads ha.
+    assert romaji["はは"] == ("vocabulary", "haha")
+    assert romaji["わたしは"] == ("vocabulary", "watashiha")
+
+
 def test_speakers_stay_on_their_lines(doc):
     built = lean.build(doc)
     assert _example(built, "なにを 飲{の}みますか。")["speaker"] == "staff"
@@ -347,8 +384,9 @@ def _course_folder_names(text: str) -> tuple[set[str], set[str]]:
 
 
 def test_the_lesson_doc_names_every_file_the_upload_sends():
-    # The doc's course folder list and its data-file table read their names from the
-    # upload's own tuples, so a file the upload sends cannot drop out of the doc.
+    # The test reads the file names from the upload's own tuples and checks that the doc's
+    # course folder list and its data-file table each name them, so a file the upload sends
+    # cannot drop out of the doc.
     rows, listed = _course_folder_names(LESSON_DOC.read_text(encoding="utf-8"))
     sent = {*course_upload.COURSE_FILES, *course_upload.OPTIONAL_FILES,
             f"{course_upload.PICTURES}/"}

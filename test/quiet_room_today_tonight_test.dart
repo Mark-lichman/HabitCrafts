@@ -42,6 +42,8 @@ import 'package:habit_craft/quiet_room/course_source.dart'
     show CourseUnavailable;
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets;
 
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart';
@@ -116,7 +118,8 @@ GoalSnapshot goalOver(List<String> itemIds, {required String canDo}) =>
       ),
     ]);
 
-Attempt answer(ItemDef item, int day, Grade grade, {ProbeDef? probe}) {
+Attempt answer(ItemDef item, int day, Grade grade,
+    {ProbeDef? probe, Source source = Source.review}) {
   final p = probe ?? item.scoredProbes.first;
   return Attempt(
     itemId: item.id,
@@ -130,13 +133,34 @@ Attempt answer(ItemDef item, int day, Grade grade, {ProbeDef? probe}) {
     rating: fsrsRatingFor(grade),
     hintLevel: 0,
     wasDue: true,
-    source: Source.review,
+    source: source,
     sessionId: 'test',
   );
 }
 
 Future<void> record(JpStore store, Attempt a) => store.recordAnswer(a,
     item: catalog.byId(a.itemId), scheduler: const FsrsScheduler());
+
+/// A right lesson answer on day0 on the first scored item of the course's first lesson that
+/// holds two or more. It adds that lesson, so daily practice may take its other items as New
+/// (daily_choosing.dart; plan 2026-12-16, Task 20). With nothing studied and no lesson taken,
+/// New waits. Returns the item ids of the lesson.
+Future<Set<String>> takeFirstLesson(JpStore store) async {
+  final sheets = await courseLessonSheets();
+  List<ItemDef> scored(Iterable<String> ids) => [
+        for (final id in ids)
+          if (catalog.byId(id)?.scoredProbes.isNotEmpty ?? false)
+            catalog.byId(id)!
+      ];
+  final lesson = [
+    for (final s in sheets)
+      for (final l in s.lessons)
+        if (scored(l.items.map((i) => i.id)).length >= 2) l
+  ].first;
+  final item = scored(lesson.items.map((i) => i.id)).first;
+  await record(store, answer(item, day0, Grade.clear, source: Source.lesson));
+  return {for (final i in lesson.items) i.id};
+}
 
 /// Lets the store's futures and the course loads finish.
 Future<void> settle(WidgetTester tester) async {
@@ -315,12 +339,13 @@ void main() {
     });
 
     testWidgets(
-        'after a reset with nothing studied, Extra practice opens the first '
-        "lessons' items, each taught (#322)", (tester) async {
+        'after a reset with nothing studied and one lesson taken, Extra practice '
+        "opens that lesson's items, each taught (#322, #453)", (tester) async {
       final store = JpStoreMemory();
       await seedFromLessons(day0, store, catalog,
           nowUtc: at(day0).toUtc(),
           lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      final lesson = await takeFirstLesson(store);
       final launch = await onLaunch(at(day0), store, catalog);
       await store.putDay(launch.record!.copyWith(completed: true));
       await pumpToday(tester, store);
@@ -335,6 +360,24 @@ void main() {
       final fresh = plan.section(PlanSection.newItems);
       expect(fresh, isNotEmpty);
       expect(fresh.every((e) => e.teach), isTrue);
+      // Extra practice takes New by the daily rule: only from the lesson taken.
+      expect(fresh.every((e) => lesson.contains(e.itemId)), isTrue,
+          reason: '$fresh');
+    });
+
+    testWidgets(
+        'after a reset with nothing studied and no lesson taken, Today offers '
+        'no New and is never done (#453)', (tester) async {
+      final store = JpStoreMemory();
+      await seedFromLessons(day0, store, catalog,
+          nowUtc: at(day0).toUtc(),
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      await pumpToday(tester, store);
+
+      expect(find.text(kDoneCloseApp), findsNothing);
+      final plan = DayPlan.decode((await store.day(day0))!.plan);
+      expect(plan.section(PlanSection.newItems), isEmpty);
+      expect((await store.day(day0))!.completed, isFalse);
     });
 
     testWidgets(
@@ -371,12 +414,14 @@ void main() {
     });
 
     testWidgets(
-        'after a reset with nothing studied, Today offers the first lesson, not '
-        'the done screen (#322)', (tester) async {
+        'after a reset with nothing studied and one lesson taken, Today offers '
+        "that lesson's items, not the done screen (#322, #453)",
+        (tester) async {
       final store = JpStoreMemory();
       await seedFromLessons(day0, store, catalog,
           nowUtc: at(day0).toUtc(),
           lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      final lesson = await takeFirstLesson(store);
       await pumpToday(tester, store);
 
       expect(find.text(kDoneCloseApp), findsNothing);
@@ -384,7 +429,11 @@ void main() {
       expect(find.descendant(of: lessonCard, matching: find.text('Start')),
           findsOneWidget);
       final plan = (await onLaunch(at(day0), store, catalog)).plan!;
-      expect(plan.section(PlanSection.newItems).every((e) => e.teach), isTrue);
+      final fresh = plan.section(PlanSection.newItems);
+      expect(fresh, isNotEmpty);
+      expect(fresh.every((e) => e.teach), isTrue);
+      expect(fresh.every((e) => lesson.contains(e.itemId)), isTrue,
+          reason: '$fresh');
       expect(find.text(todaySectionsLine(plan)), findsOneWidget);
     });
 
@@ -392,11 +441,13 @@ void main() {
         'a finished day whose stored plan held nothing is built again and is '
         'never done (#322)', (tester) async {
       // An older build stored an empty plan for a learner with nothing studied, and the
-      // empty session marked it finished.
+      // empty session marked it finished. The learner has since taken a lesson, so the
+      // plan built again holds its items.
       final store = JpStoreMemory();
       await seedFromLessons(day0, store, catalog,
           nowUtc: at(day0).toUtc(),
           lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      await takeFirstLesson(store);
       final empty = DayPlan(
           day: day0,
           builtAtUtc: at(day0).toUtc(),

@@ -158,6 +158,14 @@
 //     `catchUpOffer` holds and the session reached the ceiling or finished the plan (PIN-12);
 //   * 4 more new: the plan's stretch, only when `stretchOffer` holds, every entry (re-asks
 //     included) is answered, and the ceiling leaves room for it (PIN-6).
+//
+// The live tree panel (plan 2026-12-16-lessons-and-learning-tree, Task 9, D12, PIN-12): the
+// session sits in a `SessionLayout` (lib/quiet_room/tree/session_layout.dart), beside the
+// panel at `kWideLayoutBreakpoint` and wider, else under a tree button that opens it as a
+// sheet. The panel lists the plan's items with their stage and leaves (learning_tree.dart),
+// marks the card on screen and the format [nextProbe] picks for it as "now", and shows the
+// newest gains. Each saved answer grows its item from the state the store wrote. Practice
+// spans many lessons, so its panel shows no lesson pill.
 
 import 'dart:async';
 
@@ -171,6 +179,9 @@ import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
     show SkillBranch, goalTreeOf, mainGoalOf;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/learning_tree.dart' show itemGrowthOf;
+import '/quiet_room/tree/session_layout.dart' show SessionLayout;
+import '/quiet_room/tree/tree_panel_widget.dart';
 import '/quiet_room/word_gloss.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
@@ -934,12 +945,26 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// The end card's goal line, Words, waiting count and level-up line, read at each end.
   SessionMoments _moments = SessionMoments.none;
 
+  /// The live tree panel's data (Task 9): the plan's items, seeds until `_loadTree` reads
+  /// their states.
+  late final TreePanelController _tree = TreePanelController(TreePanelData(
+    items: [
+      for (final id in {for (final e in widget.plan.entries) e.itemId})
+        if (widget.catalog.byId(id) case final item?) _panelItem(item, null),
+    ],
+  ));
+
+  TreePanelItem _panelItem(ItemDef item, MasteryState? state) => TreePanelItem(
+      label: itemHeading(item),
+      growth: itemGrowthOf(item.id, state, item.formats));
+
   @override
   void dispose() {
     // Only a service this session built is its to free; its dispose cancels a check still
     // running and releases the recorder.
     final own = _ownPronunciation;
     if (own != null) unawaited(own.dispose());
+    _tree.dispose();
     super.dispose();
   }
 
@@ -972,8 +997,37 @@ class _SessionWidgetState extends State<SessionWidget> {
     _teachBuilder = widget.teachBuilder ??
         standardTeachBuilder(grammar: grammar ?? const {}, speak: widget.speak);
     await _loadDayTally();
+    await _loadTree();
     if (!mounted) return;
     await _next();
+  }
+
+  /// Grows the panel's items from the states in the store. A read that fails is reported and
+  /// leaves them as seeds: the panel only draws, so the session goes on.
+  Future<void> _loadTree() async {
+    try {
+      final mastery = await widget.store.allMastery();
+      if (!mounted) return;
+      _tree.grow({
+        for (final i in _tree.value.items)
+          if (widget.catalog.byId(i.itemId) case final item?)
+            i.itemId: itemGrowthOf(item.id, mastery[item.id], item.formats),
+      });
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while reading the tree panel states');
+    }
+  }
+
+  /// The format of the card [nextProbe] picks for [item], for the panel's "now" leaf. Null
+  /// when it picks none.
+  AttemptFormat? _nowFormat(ItemDef item, MasteryState state, int answered) {
+    try {
+      return nextProbe(item, state, answered,
+              rotate: _entry.reask, formats: _entry.formats)
+          .format;
+    } on StateError {
+      return null;
+    }
   }
 
   /// Whether the entry can be asked: the catalog knows the item and it has a scored probe.
@@ -1093,6 +1147,10 @@ class _SessionWidgetState extends State<SessionWidget> {
     final teach = _entry.teach && !_entry.reask && !_taught.contains(item.id);
     // The service serves every card, so a Skip here must not offer the last card's WAV.
     _pronunciation?.forgetRecording();
+    // An entry One more or Catch up added joins the panel.
+    _tree
+      ..addItem(_panelItem(item, state))
+      ..setNow(item.id, _nowFormat(item, state, answered));
     setState(() {
       _state = state;
       _answered = answered;
@@ -1189,6 +1247,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     final grade = d.grade;
     // A spoken answer on a say card (not a typed fallback, which goes on its twin).
     final spoken = formatOfTemplate(d.template) == AttemptFormat.say;
+    _growTree(item, before, outcome?.mastery);
     if (retry && outcome != null) return _askAgain(attempt);
     final line = _numbers.line(_plan, _index);
     var next = _plan;
@@ -1241,6 +1300,18 @@ class _SessionWidgetState extends State<SessionWidget> {
       _heldLine = hold ? line : null;
       _phase = hold ? _Phase.held : _Phase.verdict;
     });
+  }
+
+  /// Grows [item] on the panel from the state the store wrote, [after], and adds the gain
+  /// when the answer moved one. Nothing grows when the write failed.
+  void _growTree(ItemDef item, MasteryState before, MasteryState? after) {
+    if (after == null || !mounted) return;
+    _tree.grow({item.id: itemGrowthOf(item.id, after, item.formats)});
+    final progress = answerProgressOf(before, after);
+    if (progress != null) {
+      _tree
+          .addGain(TreePanelGain(label: itemHeading(item), progress: progress));
+    }
   }
 
   /// After a first wrong [a] that was saved (Learning rule 5): the item's return goes to the
@@ -1427,14 +1498,17 @@ class _SessionWidgetState extends State<SessionWidget> {
     return ColoredBox(
       color: t.canvas,
       child: SafeArea(
-        child: Align(
-          alignment: asking ? Alignment.topCenter : Alignment.center,
-          child: ConstrainedBox(
-            constraints:
-                const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(QuietRoomMetrics.space16),
-              child: body,
+        child: SessionLayout(
+          panel: _tree,
+          session: Align(
+            alignment: asking ? Alignment.topCenter : Alignment.center,
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(QuietRoomMetrics.space16),
+                child: body,
+              ),
             ),
           ),
         ),

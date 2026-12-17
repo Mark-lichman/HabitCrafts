@@ -112,7 +112,8 @@ Mari. If she says no, take her samples out of `samples/jp/` and their rows out o
 
 1. **Make the sample's folder.** Use a folder outside every git checkout, one per sample,
    such as `~/habitcrafts-samples/verb-pairs`. It holds `jp_lessons.json`,
-   `jp_grammar.json` and `img/`, the same shape as the course folder in step 2 above.
+   `jp_grammar.json`, `img/` and, when it has one, `jp_lessons_lean.json`, the same shape
+   as the course folder in step 2 above.
    The upload refuses a folder that lacks a course file or a picture a word names.
 2. **Pick the sample id.** It names the Storage folder, so use lowercase letters, digits,
    `-` and `_` only, up to 64 characters, such as `verb-pairs`. An upload with an id already

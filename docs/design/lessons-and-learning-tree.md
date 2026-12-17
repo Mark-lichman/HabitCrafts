@@ -156,7 +156,8 @@ The Play board pairs a phone-width session with the live tree panel.
 
 The panel shows the sheet's lesson pill, the session's items with their stage track and leaves, a
 "now" mark on the current try's item and leaf, and the newest gains. It updates after each answer.
-Both the lesson session and daily practice use this layout.
+Both the lesson session and daily practice use this layout. Daily practice spans many lessons, so
+its panel shows no lesson pill.
 
 ## The lesson end
 

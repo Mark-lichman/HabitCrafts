@@ -500,6 +500,86 @@ void main() {
     });
   });
 
+  // A lesson answer logs its try key as the probe id, which no probe of the item has (late
+  // fix 8:2). The expected texts are literals, so a reworded constant cannot pass by
+  // matching itself.
+  group('historyProbeLabel (lesson answers)', () {
+    const tryKey = 'pickMeaning:w1:0';
+
+    Attempt lessonAnswer(ItemDef item, int day, Source source) {
+      final a = answer(item, day, Grade.clear, source: source);
+      return Attempt(
+        itemId: a.itemId,
+        probeId: tryKey,
+        template: a.template,
+        production: a.production,
+        selfGraded: a.selfGraded,
+        atUtc: a.atUtc,
+        localDay: a.localDay,
+        grade: a.grade,
+        rating: a.rating,
+        hintLevel: a.hintLevel,
+        wasDue: a.wasDue,
+        source: a.source,
+        sessionId: a.sessionId,
+      );
+    }
+
+    test('a first-run lesson answer reads in a lesson, never its try key', () {
+      final word = firstOf(ItemKind.word);
+      expect(historyProbeLabel(word, lessonAnswer(word, today, Source.lesson)),
+          'in a lesson');
+    });
+
+    test('a repeated lesson answer reads lesson repeat, never its try key', () {
+      final word = firstOf(ItemKind.word);
+      expect(
+          historyProbeLabel(
+              word, lessonAnswer(word, today, Source.lessonRepeat)),
+          'lesson repeat');
+    });
+
+    test('the answer of every other source keeps the name of its probe', () {
+      final word = firstOf(ItemKind.word);
+      final typed = word.scoredProbes.firstWhere((p) => p.template == 'typed');
+      final others = {
+        Source.review,
+        Source.keepSharp,
+        Source.early,
+        Source.sayIt,
+        Source.unknown,
+      };
+      expect(others, {
+        for (final s in Source.values)
+          if (s != Source.lesson && s != Source.lessonRepeat) s
+      });
+      for (final s in others) {
+        expect(
+            historyProbeLabel(word,
+                answer(word, today, Grade.clear, probe: typed, source: s)),
+            'Type the reading',
+            reason: s.name);
+      }
+    });
+
+    testWidgets(
+        'the item page shows a lesson answer and a repeat with no raw try key',
+        (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      await record(store, lessonAnswer(word, today - 3, Source.lesson));
+      await record(store, lessonAnswer(word, today - 2, Source.lessonRepeat));
+      await pumpItem(tester, store, word);
+
+      expect(showsPart('Right · in a lesson'), isTrue);
+      expect(showsPart('Right · lesson repeat'), isTrue);
+      expect(find.textContaining(tryKey), findsNothing);
+      expect(find.textContaining('pickMeaning'), findsNothing);
+      // The first run earns its tick and the repeat changes nothing (PIN-3).
+      expect(find.textContaining('not counted'), findsOneWidget);
+    });
+  });
+
   // The two notes stay live code for an item with no production probe or one template, which
   // no course kind is (plan 2026-11-06, Task 6), so a synthetic item shows each one.
   group('itemNotesOf (A8, PIN-15)', () {

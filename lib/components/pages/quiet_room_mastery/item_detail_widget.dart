@@ -30,7 +30,8 @@
 //   * "no production probe yet" where the item has no production probe (A8), and "one question
 //     kind only" where its scored probes share one template (PIN-15), from [itemNotesOf];
 //   * the attempt history, newest first: date, grade (a wrong reads Missed, ASK-9), hint level,
-//     probe, and whether the answer counted: a tick, a right surprise check, or Mastered;
+//     probe (a lesson answer reads in a lesson or lesson repeat), and whether the answer
+//     counted: a tick, a right surprise check, or Mastered;
 //   * the "Discuss with Mari" toggle (discuss_list_widget.dart, PIN-6), which sets or clears
 //     the item's Discuss mark and writes nothing else;
 //   * Practice now, a one-item [PracticeSessionWidget].
@@ -292,6 +293,26 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
     history: rows.reversed.toList(),
   );
 }
+
+/// What a history row shows for an answer of a lesson's first run (`Source.lesson`).
+const String kHistoryInALesson = 'in a lesson';
+
+/// What a history row shows for an answer of a repeated lesson (`Source.lessonRepeat`).
+const String kHistoryLessonRepeat = 'lesson repeat';
+
+/// What a history row names as the place of the answer [a] on [item]. A lesson answer logs
+/// its try key as the probe id (`pickMeaning:w1:0`), which no probe of the item has, so the
+/// row names the lesson run. Every other source names its probe with [probeLabel].
+String historyProbeLabel(ItemDef item, Attempt a) => switch (a.source) {
+      Source.lesson => kHistoryInALesson,
+      Source.lessonRepeat => kHistoryLessonRepeat,
+      Source.review ||
+      Source.keepSharp ||
+      Source.early ||
+      Source.sayIt ||
+      Source.unknown =>
+        probeLabel(item, a.probeId),
+    };
 
 /// The learner-facing name of a probe: the question kind for a word; for another kind its
 /// text, prefixed 'Say: ' on a say card or 'Choose: ' on a particle's choose card, and
@@ -718,7 +739,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       if (a.lookedAtLesson) 'looked at the sheet',
       if (a.source == Source.early) 'early',
       if (a.source == Source.sayIt) 'say it',
-      probeLabel(item, a.probeId),
+      historyProbeLabel(item, a),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),

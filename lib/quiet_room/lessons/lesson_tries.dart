@@ -1,0 +1,228 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// The decisions of a lesson session, kept out of the widget so a plain test reaches them
+// (plan 2026-12-16-lessons-and-learning-tree, Task 8, D3, D7, D9, D17, PIN-3, PIN-7).
+//
+// * The template each try logs, so the fold reads the try's own format ([templateOf]).
+// * The source of an answer: a first run logs `Source.lesson`, a repeat `Source.lessonRepeat`
+//   ([lessonSourceOf]). The fold credits the first and ignores the second (attempt.dart).
+// * The order the screen shows choices and tiles in. It is fixed per try, so the same try
+//   always reads the same way, and it never touches the fold.
+// * Whether an answer is right ([isRightAnswer]) and the text of the right answer.
+// * The gain line of the answer sheet ([LessonGain]): what the answer moved, read off the fold
+//   (`answerProgressOf`), or why it moved nothing.
+// * The role label each voice carries (D17).
+//
+// A say try is self-graded: the learner says the line aloud, reveals it, and taps Got it or
+// Missed it, as the existing word cards do. The reveal is the design of a self-graded card, so
+// it is not help. This plan scores no speech in a lesson.
+
+import '../../components/pages/quiet_room_mastery/attempt.dart';
+import '../../components/pages/quiet_room_mastery/mastery_rule.dart'
+    show AnswerProgress;
+import 'lesson_model.dart';
+
+/// The template an answer to [t] logs, or null for a try with no answer. Its format is the
+/// try's own format, so the fold credits the format the try asked.
+String? templateOf(LessonTry t) {
+  final format = t.format;
+  if (format == null) return null;
+  return switch (format) {
+    AttemptFormat.pick => t.kind == TryKind.pickCell
+        ? AttemptTemplate.cell.name
+        : AttemptTemplate.choose.name,
+    AttemptFormat.hear => AttemptTemplate.hear.name,
+    // The scored say card, never the Say-it track (`say`), which counts for nothing.
+    AttemptFormat.say => AttemptTemplate.sayCard.name,
+    AttemptFormat.write => t.kind == TryKind.buildTiles
+        ? AttemptTemplate.typed.name
+        : AttemptTemplate.fill.name,
+  };
+}
+
+/// Whether the learner grades [t] themselves: a say try, which this plan does not score.
+bool isSelfGraded(LessonTry t) => t.format == AttemptFormat.say;
+
+/// Whether [t] asks the learner to produce the answer: build, fill or say.
+bool isProduction(LessonTry t) =>
+    t.format == AttemptFormat.write || t.format == AttemptFormat.say;
+
+/// The source a lesson answer logs: [Source.lessonRepeat] in a repeat, else [Source.lesson].
+Source lessonSourceOf({required bool repeat}) =>
+    repeat ? Source.lessonRepeat : Source.lesson;
+
+/// Whether [t] is answered by picking one of its choices.
+bool isChoiceTry(LessonTry t) => t.answerable && t.choices.isNotEmpty;
+
+/// A small hash of [text] that is the same on every run and every platform.
+int _stableHash(String text) {
+  var h = 17;
+  for (final c in text.codeUnits) {
+    h = (h * 31 + c) & 0x3fffffff;
+  }
+  return h;
+}
+
+/// The order the screen shows [t]'s choices in, as indices into `t.choices`. The builder
+/// lists the right answer first, so the screen turns the list by a step fixed per try.
+List<int> choiceOrder(LessonTry t) {
+  final n = t.choices.length;
+  if (n == 0) return const [];
+  final step = _stableHash(t.key) % n;
+  return [for (var i = 0; i < n; i++) (i + step) % n];
+}
+
+/// The order the screen shows [t]'s tiles in, as indices into `t.tiles`. Fixed per try, and
+/// never the sentence order when the sentence has two or more tiles.
+List<int> tileOrder(LessonTry t) {
+  final n = t.tiles.length;
+  final order = [for (var i = 0; i < n; i++) i]..sort((a, b) {
+      final byHash = _stableHash('${t.key}/$a/${t.tiles[a]}')
+          .compareTo(_stableHash('${t.key}/$b/${t.tiles[b]}'));
+      return byHash != 0 ? byHash : a.compareTo(b);
+    });
+  final inOrder = [for (var i = 0; i < n; i++) i];
+  if (n >= 2 && _sameList(order, inOrder)) {
+    return [...order.skip(1), order.first];
+  }
+  return order;
+}
+
+bool _sameList(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+final RegExp _ignored = RegExp(r'[\s。、？！?!.,＿_]');
+
+/// [text] with spaces, end marks and blanks dropped, so a typed answer compares by its
+/// letters alone.
+String _bare(String text) => text.replaceAll(_ignored, '');
+
+/// Whether [given] answers [t]: the right answer or one the course accepts. A typed answer
+/// compares without spaces and end marks. A pick compares the choice exactly.
+bool isRightAnswer(LessonTry t, String given) {
+  if (isChoiceTry(t)) return given == t.answer;
+  final bare = _bare(given);
+  if (bare.isEmpty) return false;
+  return bare == _bare(t.answer) || t.accepted.any((a) => _bare(a) == bare);
+}
+
+/// The blank a fill-the-key prompt shows in place of the key (lesson_builder.dart).
+const String kKeyBlank = '＿＿';
+
+/// The right answer of [t] as the answer sheet shows it: the word with its meaning, the
+/// sentence with its key filled in, or the built sentence.
+String rightAnswerText(LessonTry t) => switch (t.kind) {
+      TryKind.pickMeaning || TryKind.hearPick => '${t.prompt} · ${t.answer}',
+      TryKind.rolePlay =>
+        t.speaker == 'you' ? t.prompt : '${t.prompt} · ${t.answer}',
+      TryKind.fillKey => t.prompt.contains(kKeyBlank)
+          ? t.prompt.replaceFirst(kKeyBlank, t.answer)
+          : t.answer,
+      TryKind.sayIt => t.en.isEmpty ? t.answer : '${t.answer} · ${t.en}',
+      TryKind.buildTiles ||
+      TryKind.pickCell ||
+      TryKind.newCard ||
+      TryKind.ruleCard =>
+        t.answer,
+    };
+
+/// The role label of a voice (D17): the speaker of a role-play line, else the narrator.
+String roleLabel(String? speaker) => switch (speaker) {
+      'staff' => 'Staff',
+      'you' => 'You',
+      _ => 'Narrator',
+    };
+
+/// The text a try's voice says: the line, word or sentence in Japanese.
+String voiceTextOf(LessonTry t) => switch (t.kind) {
+      TryKind.rolePlay => t.speaker == 'you' ? t.answer : t.prompt,
+      // The hear try's prompt is the word in hiragana. A new card and a say try keep it as
+      // the answer.
+      TryKind.hearPick || TryKind.pickMeaning => t.prompt,
+      TryKind.newCard || TryKind.sayIt => t.answer,
+      TryKind.buildTiles => t.answer,
+      TryKind.fillKey => t.prompt.contains(kKeyBlank)
+          ? t.prompt.replaceFirst(kKeyBlank, t.answer)
+          : t.answer,
+      TryKind.pickCell || TryKind.ruleCard => '',
+    };
+
+/// The lines of the answer sheet when an answer moved nothing.
+const String kRepeatGrowsNothing = 'A repeat grows nothing.';
+const String kRuleCardNoTick =
+    'You opened the rule card, so this try earns no tick.';
+const String kMissComesBack = 'It comes back in the misses round.';
+const String kMissNoTick = 'No tick this time.';
+const String kNoNewTick = 'No new tick this time.';
+
+/// What one lesson answer grew, for the answer sheet: the fold's step ([progress]), or the
+/// line that says why nothing grew ([line]). Exactly one is set.
+class LessonGain {
+  const LessonGain.grew(AnswerProgress this.progress) : line = null;
+  const LessonGain.none(String this.line) : progress = null;
+
+  final AnswerProgress? progress;
+  final String? line;
+
+  bool get grew => progress != null;
+
+  @override
+  String toString() => grew ? 'LessonGain($progress)' : 'LessonGain("$line")';
+}
+
+/// The gain of one answer. [progress] is what the fold moved (`answerProgressOf` over the
+/// item's states before and after). [repeat] marks a repeat, [ruleOpened] a try whose rule
+/// card was opened before the answer, and [round] the try's round. Pure.
+LessonGain lessonGainOf({
+  required AnswerProgress? progress,
+  required bool right,
+  required bool repeat,
+  required bool ruleOpened,
+  required TryRound round,
+}) {
+  if (repeat) return const LessonGain.none(kRepeatGrowsNothing);
+  if (progress != null) return LessonGain.grew(progress);
+  if (ruleOpened) return const LessonGain.none(kRuleCardNoTick);
+  if (!right) {
+    return LessonGain.none(
+        round == TryRound.first ? kMissComesBack : kMissNoTick);
+  }
+  return const LessonGain.none(kNoNewTick);
+}
+
+/// The tick an answer earned for an item the catalog does not know, from the item's credits
+/// in [format] before and after the answer (`formatCredits`): the fold leaves such an item's
+/// state alone, so its credits are read off the log by the same rule. Null when nothing grew.
+AnswerProgress? creditProgress(AttemptFormat format, int before, int after) {
+  final need = kFormatCreditsNeeded[format]!;
+  if (after <= before || before >= need) return null;
+  return AnswerProgress.tick(format, after < need ? after : need);
+}
+
+/// The picture files a lesson's words show, mapped to the word: the word large and its
+/// meaning label a picture after an answer (D9). [items] are the lesson's items and, when the
+/// caller has it, the rest of its sheet's.
+Map<String, LessonItem> picturesOf(Iterable<LessonItem> items) => {
+      for (final i in items)
+        if (i.picture != null) i.picture!: i,
+    };
+
+/// The rule cards of [lesson], in lesson order: the tries of kind [TryKind.ruleCard].
+List<LessonTry> ruleCardsOf(Lesson lesson) => [
+      for (final t in lesson.tries)
+        if (t.kind == TryKind.ruleCard) t
+    ];
+
+/// The rule cards of [lesson] with [itemId]'s own first, so the card a try needs is on top.
+List<LessonTry> ruleCardsFor(Lesson lesson, String itemId) {
+  final all = ruleCardsOf(lesson);
+  return [
+    ...all.where((t) => t.itemId == itemId),
+    ...all.where((t) => t.itemId != itemId),
+  ];
+}

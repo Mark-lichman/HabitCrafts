@@ -5,6 +5,8 @@
 //
 // - Storage holds the files: `users/{uid}/course/jp_lessons.json`,
 //   `users/{uid}/course/jp_grammar.json` and each picture at `users/{uid}/course/img/<file>`.
+//   A course may also hold the optional lean file `users/{uid}/course/jp_lessons_lean.json`
+//   (plan 2026-12-16-lessons-and-learning-tree, Task 19). A manifest without it still loads.
 // - Firestore holds the manifest, `users/{uid}/jp_course/manifest`: a content hash per file
 //   and per picture. pipeline/jp/publish.py writes the files first and the manifest last.
 //
@@ -32,10 +34,15 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import 'lessons/lesson_model.dart' show kCourseLeanFile;
 import 'materials.dart';
 import 'report_caught.dart';
 
-/// The two course files the app reads.
+export 'lessons/lesson_model.dart' show kCourseLeanFile;
+
+/// The two course files every course has. An account's own course may also hold the
+/// optional lean file, [kCourseLeanFile] (plan 2026-12-16-lessons-and-learning-tree,
+/// Task 19).
 const String kCourseLessonsFile = 'jp_lessons.json';
 const String kCourseGrammarFile = 'jp_grammar.json';
 
@@ -46,7 +53,8 @@ abstract class CourseSource {
   /// drops its parsed files when it changes, so a second account never sees the first one's.
   Object? get owner;
 
-  /// The text of the course file [name] ([kCourseLessonsFile] or [kCourseGrammarFile]).
+  /// The text of the course file [name] ([kCourseLessonsFile], [kCourseGrammarFile] or
+  /// [kCourseLeanFile]). A course with no lean file throws [CourseUnavailable] for it.
   Future<String> readFile(String name);
 
   /// The picture file [file], such as `L30_02.webp`.
@@ -129,13 +137,19 @@ class CourseManifest {
   /// Reads the Firestore document's fields, or a sample's manifest file. Unknown keys are
   /// ignored. A missing or malformed map reads as empty. Each key becomes a path in the
   /// device cache, so a key [isCourseFileName] refuses is skipped and reported. Of the
-  /// rest, a file key is kept only when it is [kCourseLessonsFile] or [kCourseGrammarFile],
-  /// and a picture key only when it is a plain `.webp` name ([isPlainPictureName]).
+  /// rest, a file key is kept only when it is in [courseFiles], and a picture key only when
+  /// it is a plain `.webp` name ([isPlainPictureName]).
   factory CourseManifest.fromJson(Map<String, Object?> json) => CourseManifest(
-        files: _hashes(json['files'], 'files',
-            (k) => k == kCourseLessonsFile || k == kCourseGrammarFile),
+        files: _hashes(json['files'], 'files', courseFiles.contains),
         pictures: _hashes(json['pictures'], 'pictures', isPlainPictureName),
       );
+
+  /// The file keys a manifest may name: the two course files and the optional lean file.
+  static const Set<String> courseFiles = {
+    kCourseLessonsFile,
+    kCourseGrammarFile,
+    kCourseLeanFile,
+  };
 
   /// Course file name to its hash.
   final Map<String, String> files;
@@ -303,6 +317,11 @@ class AccountCourseSource implements CourseSource, CourseChanges {
   @override
   Future<String> readFile(String name) async {
     final synced = await _sync();
+    // The lean file is served only while the loaded course has one, so a lean file cached
+    // from an older upload never stands in for a course that dropped it.
+    if (name == kCourseLeanFile && !synced.have.containsKey(kCourseLeanFile)) {
+      throw const CourseUnavailable('this course has no $kCourseLeanFile');
+    }
     final bytes = await synced.cache.read(name);
     if (bytes == null) {
       throw CourseUnavailable('$name is not on this account or on this device');
@@ -483,9 +502,23 @@ class AccountCourseSource implements CourseSource, CourseChanges {
         }
         try {
           await synced.fetch(e.key, e.value);
-        } catch (_) {
+        } catch (e2, s) {
           // A copy from an earlier load still opens the course.
-          if (await cache.read(e.key) == null) rethrow;
+          if (await cache.read(e.key) != null) continue;
+          // The lean file is optional: without it the lessons come from the course files.
+          if (e.key != kCourseLeanFile) rethrow;
+          reportCaught(e2, s, reason: 'course lean file download');
+        }
+      }
+      // A course without the lean file drops the record of one from an earlier upload.
+      if (!manifest.files.containsKey(kCourseLeanFile) &&
+          synced.have.remove(kCourseLeanFile) != null) {
+        try {
+          await synced.saveIndex();
+        } catch (e, s) {
+          // The removal above stands for this session, so a failed write never closes a
+          // course whose files are all cached.
+          reportCaught(e, s, reason: 'course lean index drop');
         }
       }
     }
@@ -575,10 +608,11 @@ class AccountCourseSource implements CourseSource, CourseChanges {
     await cache.write(
         kCourseGrammarFile, Uint8List.fromList(utf8.encode(joined.grammar)));
     // The joined files match no course manifest, so a course uploaded later downloads its
-    // own files again.
+    // own files again. Materials have no lean file, so a cached one is no longer served.
     synced.have
       ..remove(kCourseLessonsFile)
-      ..remove(kCourseGrammarFile);
+      ..remove(kCourseGrammarFile)
+      ..remove(kCourseLeanFile);
     await synced.saveIndex();
     synced.materials = remote;
     synced.samplePictures = pictures;
@@ -696,8 +730,12 @@ class _Synced {
   /// download still in flight writes neither the cache nor the index.
   bool superseded = false;
 
-  /// True when the cache holds every course file of [m] at [m]'s hash.
+  /// True when the cache holds every course file of [m] at [m]'s hash, and holds the lean
+  /// file only when [m] names one. A cached lean file that [m] drops fails the check, so the
+  /// source loads the course again and that load removes the lean record.
   bool holdsFilesOf(CourseManifest m) =>
+      have.containsKey(kCourseLeanFile) ==
+          m.files.containsKey(kCourseLeanFile) &&
       m.files.entries.every((e) => have[e.key] == e.value);
 
   /// The tail of the index writes, so two writes never interleave.
