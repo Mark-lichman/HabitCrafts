@@ -12,8 +12,9 @@
 //
 // It only draws. [TreePanelController] holds what it draws, and [LiveTreePanel] (below)
 // rebuilds the panel when the controller changes, so the panel updates after each
-// answer. The session layout (session_layout.dart) only places it. Every stage and leaf comes from the tree model
-// (learning_tree.dart), which reads the fold. The panel holds no rule of its own.
+// answer. The session layout (session_layout.dart) only places it. Every stage and leaf
+// comes from the tree model (learning_tree.dart), which reads the fold. The panel holds
+// no rule of its own.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';

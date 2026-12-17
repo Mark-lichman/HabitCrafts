@@ -13,6 +13,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:habit_craft/components/pages/quiet_room_grammar/jp_study_kit.dart'
+    show QrStudyScaffold;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -21,7 +24,16 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart'
+    show Launch, LaunchDecision;
+import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
+    show QuietRoomReviewPage;
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
+    show seedFromLessons;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show openExtraPractice;
+import 'package:habit_craft/flutter_flow/quiet_room.dart' show QuietRoomMetrics;
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show kSecondsPerTry;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
@@ -211,6 +223,18 @@ int _leafTicks(WidgetTester tester, String itemId, AttemptFormat format) {
       .ticks;
 }
 
+/// Expects the wide arm: the tree panel on screen, no tree button, and the panel's left
+/// edge at or right of the session column's right edge.
+void _expectPanelBeside(WidgetTester tester) {
+  final panel = find.byKey(const ValueKey('tree-panel'));
+  final column = find.byKey(const ValueKey('session-column'));
+  expect(panel, findsOneWidget);
+  expect(column, findsOneWidget);
+  expect(find.byKey(const ValueKey('tree-button')), findsNothing);
+  expect(tester.getTopLeft(panel).dx,
+      greaterThanOrEqualTo(tester.getTopRight(column).dx));
+}
+
 double _pillFill(WidgetTester tester) => tester
     .widget<LinearProgressIndicator>(
         find.byKey(const ValueKey('tree-panel-pill-fill')))
@@ -290,6 +314,22 @@ Future<JpStoreMemory> _pumpPractice(
   return store;
 }
 
+/// A store whose first-launch seed ran today, so a launch resumes or plans, not seeds.
+Future<JpStoreMemory> _seededStore() async {
+  SharedPreferences.setMockInitialValues({});
+  final store = JpStoreMemory();
+  await seedFromLessons(_today, store, _catalog, nowUtc: _at(_today).toUtc());
+  return store;
+}
+
+/// Lets the store's futures and the course loads finish.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+}
+
 void main() {
   setUpAll(holdHttpRequests);
 
@@ -312,13 +352,10 @@ void main() {
       final store = await _pumpLesson(tester, width);
 
       // Beside, not under: the panel starts right of the session column.
+      _expectPanelBeside(tester);
       final panel = find.byKey(const ValueKey('tree-panel'));
       final column = find.byKey(const ValueKey('session-column'));
-      expect(panel, findsOneWidget);
-      expect(find.byKey(const ValueKey('tree-button')), findsNothing);
       expect(tester.getSize(column).width, kSessionPhoneWidth);
-      expect(tester.getTopLeft(panel).dx,
-          greaterThanOrEqualTo(tester.getTopRight(column).dx));
       expect(tester.getSize(panel).width, lessThanOrEqualTo(kTreePanelWidth));
 
       // The pill, the items as seeds, the new card's item marked now with no leaf.
@@ -530,14 +567,7 @@ void main() {
           'after each answer', (tester) async {
         final plan = _plan([words[0], words[1]]);
         final store = await _pumpPractice(tester, width, plan);
-        final panel = find.byKey(const ValueKey('tree-panel'));
-        expect(panel, findsOneWidget);
-        expect(find.byKey(const ValueKey('tree-button')), findsNothing);
-        expect(
-            tester.getTopLeft(panel).dx,
-            greaterThanOrEqualTo(tester
-                .getTopRight(find.byKey(const ValueKey('session-column')))
-                .dx));
+        _expectPanelBeside(tester);
         // Practice spans many lessons, so it shows no lesson pill.
         expect(find.byKey(const ValueKey('tree-panel-pill')), findsNothing);
         for (final w in [words[0], words[1]]) {
@@ -582,6 +612,72 @@ void main() {
       expect(find.byKey(const ValueKey('tree-panel')), findsOneWidget);
       expect(find.byKey(ValueKey('tree-item ${words[0].id}')), findsOneWidget);
       expect(find.byKey(ValueKey('tree-now ${words[0].id}')), findsOneWidget);
+    });
+
+    // The app hosts practice inside QrStudyScaffold, whose content is capped at the
+    // reading width unless the host lifts the cap. These cases pump the app's hosts, not a
+    // bare Scaffold, so a host that drops its override fails here.
+    testWidgets('at 1280 px the Review page lets the panel sit beside practice',
+        (tester) async {
+      await _size(tester, 1280);
+      final store = await _seededStore();
+      await store.putDay(DayRecord(
+          day: _today,
+          plan: _plan([words[0], words[1]]).encode(),
+          position: 0));
+      await tester.pumpWidget(MaterialApp(
+        home: QuietRoomReviewPage(
+            store: store, catalog: _catalog, clock: FixedClock(_at(_today))),
+      ));
+      await _settle(tester);
+      expect(find.byType(SessionWidget), findsOneWidget);
+      _expectPanelBeside(tester);
+    });
+
+    testWidgets('at 1280 px Extra practice lets the panel sit beside practice',
+        (tester) async {
+      await _size(tester, 1280);
+      final store = await _seededStore();
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              key: const ValueKey('open-extra'),
+              onPressed: () => openExtraPractice(context,
+                  launch:
+                      const Launch(decision: LaunchDecision.done, day: _today),
+                  store: store,
+                  catalog: _catalog,
+                  clock: FixedClock(_at(_today))),
+              child: const Text('Extra practice'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.byKey(const ValueKey('open-extra')));
+      await _settle(tester);
+      expect(find.byType(SessionWidget), findsOneWidget);
+      _expectPanelBeside(tester);
+    });
+
+    testWidgets(
+        'at 1280 px QrStudyScaffold with its default width keeps the phone arm',
+        (tester) async {
+      await _size(tester, 1280);
+      final panel = TreePanelController(const TreePanelData());
+      addTearDown(panel.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: QrStudyScaffold(
+          child:
+              SessionLayout(panel: panel, session: const SizedBox(height: 200)),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(QuietRoomMetrics.readMax, lessThan(kWideLayoutBreakpoint));
+      expect(
+          find.byKey(const ValueKey('session-layout-narrow')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-panel')), findsNothing);
+      expect(find.byKey(const ValueKey('tree-button')), findsOneWidget);
     });
   });
 
