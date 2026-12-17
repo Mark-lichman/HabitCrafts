@@ -17,6 +17,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart'
+    show SrsState;
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart';
@@ -282,6 +284,21 @@ class _HeldDoneStore extends JpStoreMemory {
     writes++;
     await gate.future;
     return super.markLessonDone(lessonId, atUtc: atUtc);
+  }
+}
+
+/// A store whose srs() read stays open until the test ends it.
+class _HeldSrsStore extends JpStoreMemory {
+  _HeldSrsStore() : super(clock: () => _now);
+
+  final Completer<void> gate = Completer<void>();
+  bool held = false;
+
+  @override
+  Future<SrsState?> srs(String itemId) async {
+    held = true;
+    await gate.future;
+    return super.srs(itemId);
   }
 }
 
@@ -598,6 +615,9 @@ void main() {
       final first = (await run.store.attempts()).single;
       expect(first.lookedAtLesson, isTrue);
       expect(creditOf(first), AnswerCredit.none);
+      // A right answer after the look logs hinted, so the schedule rates it Hard.
+      expect(first.grade, Grade.hinted);
+      expect(first.rating, kRatingHard);
       expect((await run.store.mastery('w1'))!.ticks(AttemptFormat.pick), 0);
 
       // The next try starts clean: no rule opened, so its right answer ticks.
@@ -625,7 +645,37 @@ void main() {
       await _tap(tester, const ValueKey('rule-card-close'));
       await _answer(tester, _pickMeaning, right: false);
       expect(_gainLine(tester), kRuleCardNoTick);
-      expect(creditOf((await run.store.attempts()).single), AnswerCredit.none);
+      final a = (await run.store.attempts()).single;
+      expect(creditOf(a), AnswerCredit.none);
+      // A wrong answer stays wrong after the look, as in afterLessonReview.
+      expect(a.grade, Grade.wrong);
+    });
+
+    testWidgets('opened while the answer is written leaves the tick alone',
+        (tester) async {
+      final store = _HeldSrsStore();
+      final run = await _pump(tester, _lesson(const [_pickMeaning, _rule]),
+          store: store);
+      await _tapOnce(tester, const ValueKey('choice cat'));
+      expect(store.held, isTrue);
+
+      // The answer is given and its write waits on srs(): the rule card cannot void it.
+      await tester.tap(find.byKey(const ValueKey('lesson-rule-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('rule-card-sheet')), findsOneWidget);
+      expect(find.text(kRuleCardVoidsTick), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('rule-card-close')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      store.gate.complete();
+      await tester.pumpAndSettle();
+      final a = (await run.store.attempts()).single;
+      expect(a.lookedAtLesson, isFalse);
+      expect(a.grade, Grade.clear);
+      expect(creditOf(a), AnswerCredit.earned);
+      expect(_progressGain(tester), '+1 toward Learning · Pick');
     });
 
     testWidgets('shows in its own place among the tries', (tester) async {
@@ -851,6 +901,32 @@ void main() {
       await _answer(tester, _fillKey, right: false);
       expect(find.byKey(const ValueKey('answer-wrong')), findsOneWidget);
       expect(find.text('The answer: ねこがいます。'), findsOneWidget);
+    });
+
+    testWidgets('fill the key logs nothing for an empty field', (tester) async {
+      final run = await _pump(tester, _lesson(const [_fillKey, _pickMeaning]));
+      // Check on an empty field, then Enter on a field of spaces.
+      await _tap(tester, const ValueKey('check-answer'));
+      expect(find.text('Type an answer first.'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('typed-answer')), '  ');
+      await tester.pump();
+      expect(find.text('Type an answer first.'), findsNothing);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Type an answer first.'), findsOneWidget);
+
+      expect(await run.store.attempts(), isEmpty);
+      expect(run.answered, isEmpty);
+      expect(find.byKey(const ValueKey('answer-sheet')), findsNothing);
+      expect(find.byKey(const ValueKey('answer-wrong')), findsNothing);
+
+      // A real answer clears the line and logs as usual.
+      await tester.enterText(find.byKey(const ValueKey('typed-answer')), 'が');
+      await tester.pump();
+      expect(find.text('Type an answer first.'), findsNothing);
+      await _tap(tester, const ValueKey('check-answer'));
+      expect(find.byKey(const ValueKey('answer-right')), findsOneWidget);
+      expect((await run.store.attempts()).single.grade, Grade.clear);
     });
 
     testWidgets('a lesson of the made-up course starts on its first try',

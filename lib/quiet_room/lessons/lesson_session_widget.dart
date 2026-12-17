@@ -11,7 +11,10 @@
 //   (lesson_tries.dart, [LessonGain]).
 // * The rule card is one tap away on every try (rule_card.dart). Opening it before an answer
 //   voids that try's tick: the answer logs as help (`Attempt.lookedAtLesson`), which earns
-//   nothing and is never a miss.
+//   nothing and is never a miss. A right answer after it logs hinted, as
+//   `afterLessonReview` writes a look at the sheet. A rule opened while an answer is
+//   being written changes nothing.
+// * Check on an empty fill-the-key field logs nothing and asks for an answer.
 // * A wrong answer returns once in the misses round at the end (`withMissesRound`).
 // * After an answer, each picture shows its word and meaning, so look-alike pictures teach
 //   the difference (D9).
@@ -70,6 +73,10 @@ const String kMissesRound = 'Misses round';
 
 /// The line of the try before the misses round starts.
 const String kMissesRoundStarts = 'Now the ones you missed, once more.';
+
+/// The line under an empty fill-the-key field after Check. The typed probes show the same
+/// words (probe_widgets.dart).
+const String kTypeAnswerFirst = 'Type an answer first.';
 
 /// The line of a lesson whose start could not be read.
 const String kLessonNotStarted = 'This lesson could not start.';
@@ -198,6 +205,9 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   bool _lost = false;
   String? _voiceError;
 
+  /// Whether Check was tapped on an empty fill-the-key field.
+  bool _empty = false;
+
   bool _done = false;
   bool _doneSaved = false;
 
@@ -238,9 +248,21 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   Future<void> _answer(String given) =>
       _record(isRightAnswer(_current!, given), given: given);
 
+  /// Checks the typed answer. An empty field logs nothing: a mis-tap is not a miss.
+  Future<void> _checkTyped() async {
+    if (_typed.text.trim().isEmpty) {
+      setState(() => _empty = true);
+      return;
+    }
+    await _answer(_typed.text);
+  }
+
   Future<void> _record(bool right, {String? given}) async {
     final t = _current;
     if (t == null || _saving || _answered != null || _repeat == null) return;
+    // Read once before the first await: a rule opened during the write must not void
+    // the tick this answer already earned.
+    final ruleOpened = _ruleOpened;
     setState(() {
       _saving = true;
       _picked = given;
@@ -250,7 +272,9 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     final store = widget.store;
     final at = widget.clock.now();
     final day = localDay(at);
-    final grade = right ? Grade.clear : Grade.wrong;
+    // A right answer after the rule card is hinted, as afterLessonReview writes it.
+    final grade =
+        right ? (ruleOpened ? Grade.hinted : Grade.clear) : Grade.wrong;
     final item = widget.lookup(t.itemId);
     Attempt? logged;
     AnswerProgress? progress;
@@ -282,7 +306,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
           wasDue: due != null && due <= day,
           source: lessonSourceOf(repeat: repeat),
           sessionId: _sessionId,
-          lookedAtLesson: _ruleOpened,
+          lookedAtLesson: ruleOpened,
         ),
         item: item,
         scheduler: widget.scheduler,
@@ -308,7 +332,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
         progress: progress,
         right: right,
         repeat: repeat,
-        ruleOpened: _ruleOpened,
+        ruleOpened: ruleOpened,
         round: t.round,
       ),
     );
@@ -340,6 +364,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       _answered = null;
       _lost = false;
       _voiceError = null;
+      _empty = false;
       _typed.clear();
     });
     if (_index < _run.length) {
@@ -378,8 +403,9 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   Future<void> _openRule() async {
     final t = _current;
     if (t == null) return;
-    // Only an open try loses its tick: the answer is still to come.
-    final voids = t.answerable && _answered == null;
+    // Only an open try loses its tick: the answer is still to come. An answer being
+    // written is already given.
+    final voids = t.answerable && _answered == null && !_saving;
     if (voids) setState(() => _ruleOpened = true);
     await showRuleCards(context, ruleCardsFor(widget.lesson, t.itemId),
         voids: voids);
@@ -762,13 +788,23 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
             enabled: _answered == null && !_saving,
             decoration:
                 const InputDecoration(hintText: 'Type the missing part'),
-            onSubmitted: (v) => _answer(v),
+            onChanged: (_) {
+              if (_empty) setState(() => _empty = false);
+            },
+            onSubmitted: (_) => _checkTyped(),
           ),
+          if (_empty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(kTypeAnswerFirst,
+                  key: const ValueKey('typed-empty'),
+                  style: qrText(t, size: 13, color: t.inkMuted)),
+            ),
           const SizedBox(height: 8),
           if (_answered == null)
             FilledButton(
               key: const ValueKey('check-answer'),
-              onPressed: _saving ? null : () => _answer(_typed.text),
+              onPressed: _saving ? null : _checkTyped,
               child: const Text('Check'),
             ),
         ],
