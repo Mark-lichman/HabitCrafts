@@ -152,6 +152,12 @@ void main() {
             atUtc: at(7),
             kind: JpEventKind.studied,
             body: {'lessonKind': 'words', 'lesson': 12, 'on': true}),
+        JpEvent(
+            eventId: newEventId(),
+            deviceId: 'web',
+            atUtc: at(8),
+            kind: JpEventKind.lessonDone,
+            body: {'lessonId': 'sheet-1.lesson-1'}),
       ];
       expect(events.map((e) => e.kind).toSet(), JpEventKind.known.toSet());
       for (final e in events) {
@@ -175,7 +181,8 @@ void main() {
         'discuss',
         'speak_score',
         'last_lesson',
-        'studied'
+        'studied',
+        'lesson_done'
       ]);
       expect(JpEventKind.values.toSet().difference(JpEventKind.known.toSet()),
           {JpEventKind.unknown});

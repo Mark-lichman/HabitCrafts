@@ -153,7 +153,7 @@ void main() {
         item: item,
         scheduler: const FsrsScheduler());
     expect((await store.mastery(item.id))?.status, MasteryStatus.learning);
-    expect(kMasteryRuleVersion, 'learning-mastery-2',
+    expect(kMasteryRuleVersion, 'learning-mastery-3',
         reason: 'the rule in mastery_rule.dart stays as it is');
   });
 }

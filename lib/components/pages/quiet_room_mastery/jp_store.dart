@@ -37,6 +37,8 @@
 // The schedule rule per answer (`srsAfter`), the one place the store reads a grade:
 //   * unscored, the Say-it track, and a grade, source or template a later build writes
 //     (`Attempt.hasUnknownValue`, plan 2026-11-30, D3): no change (D4, D17);
+//   * an answer in a repeated lesson (`Source.lessonRepeat`, plan 2026-12-16, PIN-3): no
+//     change. A lesson's first-run answer (`Source.lesson`) schedules as any other answer;
 //   * early practice (PIN-14, D23): a clear, a hinted or a self answer changes nothing; a wrong
 //     counts as a real Again and the item is due tomorrow;
 //   * anything else: the scheduler's first or review, then `nextDue` spreads the due day over
@@ -628,6 +630,8 @@ SrsState? srsAfter(Scheduler scheduler, SrsState? state, Attempt attempt,
   if (attempt.hasUnknownValue) return state;
   if (rating == null || attempt.grade == Grade.unscored) return state;
   if (attempt.source == Source.sayIt) return state;
+  // An answer in a repeated lesson changes nothing (plan 2026-12-16, PIN-3).
+  if (attempt.source == Source.lessonRepeat) return state;
   final day = attempt.localDay;
   if (attempt.source == Source.early) {
     // Only an early wrong counts: a real Again, and the item is due tomorrow.
@@ -980,6 +984,16 @@ abstract class JpStore {
   /// The last grammar lesson opened, by the latest event time; null before the first.
   Future<String?> lastLesson() async =>
       resolveLastLesson(await eventsOfKind(JpEventKind.lastLesson));
+
+  /// Records that the first run of the lesson [lessonId] ended: its last try was answered
+  /// (plan 2026-12-16, Task 5, D4, PIN-4). A later run of it is a repeat on every device.
+  Future<JpEvent> markLessonDone(String lessonId, {required DateTime atUtc}) =>
+      appendLocalEvent(JpEventKind.lessonDone, {'lessonId': lessonId},
+          atUtc: atUtc);
+
+  /// The ids of every lesson whose first run ended, on any device ([resolveLessonsDone]).
+  Future<Set<String>> lessonsDone() async =>
+      resolveLessonsDone(await eventsOfKind(JpEventKind.lessonDone));
 
   /// Every event this store has not pushed yet, of every kind, oldest first by
   /// [compareEvents].
