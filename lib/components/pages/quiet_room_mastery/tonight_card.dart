@@ -330,6 +330,8 @@ Future<String?> openExtraPractice(
   if (!context.mounted) return null;
   await Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => QrStudyScaffold(
+      // SessionLayout sets its own widths: on a wide screen the tree panel sits beside it.
+      maxWidth: double.infinity,
       child: SessionWidget(
           plan: plan, store: store, clock: clock, catalog: catalog),
     ),

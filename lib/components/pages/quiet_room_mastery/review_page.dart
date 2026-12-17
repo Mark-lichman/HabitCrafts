@@ -183,6 +183,8 @@ class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
       );
     }
     return QrStudyScaffold(
+      // SessionLayout sets its own widths: on a wide screen the tree panel sits beside it.
+      maxWidth: double.infinity,
       child: SessionWidget(
         plan: launch.plan!,
         store: _store!,
