@@ -203,7 +203,7 @@ Home shows daily practice beside one lesson suggestion: the oldest unfinished le
 
 | Part | What it is | Share of the items | Source |
 | --- | --- | --- | --- |
-| New | Items the learner has not practiced. One not on a sheet opens with a teach card. | About 20%, at most `kNewPerLesson` | The goal's open small goals, nearest due date first. With no goal, the studied lessons in lesson order. With no goal and nothing studied, the first lessons of the course (rule 8). Rule 10 limits New to recent unfinished lessons |
+| New | Items the learner has not practiced. One not on a sheet opens with a teach card. | About 20%, at most `kNewPerLesson` | The goal's open small goals, nearest due date first. With no goal, the studied lessons in lesson order. With no goal and nothing studied, the first lessons of the course (rule 8). Rule 10 filters all three sources: lesson items, goal items and the rule 8 fallback count as New only while they come from unfinished lessons of the recent window |
 | Practice | Items in Learning | About 50% | Goal items from sheets, then goal items a lesson taught, plus `kStudiedWordPlaces` places for studied words no goal uses |
 | Keep | Surprise checks, and Mastered items resurfacing as occasional surprises | About 30% | What the schedule picks for today |
 
@@ -238,12 +238,16 @@ Home shows daily practice beside one lesson suggestion: the oldest unfinished le
    learner, or one after a reset), New takes words and grammar from the first lessons of the
    course, a word then a grammar point in turn, lowest lesson first. None is on a sheet, so each
    opens with a teach card, and the caps of rule 5 hold. Once a lesson is marked studied or a
-   goal supplies items, New comes from them again (operator ruling 2026-12-06, #322).
+   goal supplies items, New comes from them again (operator ruling 2026-12-06, #322). Rule 10
+   still filters this fallback. A first-course item is New only while it comes from an
+   unfinished lesson of the recent window.
 9. **Never done with nothing to do.** A day whose practice held nothing is never shown as done. If
    the course is empty, or did not load, the practice card says so.
-10. **New only from recent lessons.** New items come only from unfinished lessons added in the
-    recent window (`kRecentLessonDays`, plan 2026-12-16, Task 7). The numbers of rules 1 and 5
-    and Learning rule 9 stay.
+10. **New only from recent lessons.** Every source of New items passes this filter: lesson items,
+    goal items and the first-course fallback of rule 8. An item counts as New only while it comes
+    from an unfinished lesson added in the recent window (`kRecentLessonDays`, plan 2026-12-16,
+    Task 7). A goal item or a first-course item outside that window waits (operator ruling
+    2026-12-16). The numbers of rules 1 and 5 and Learning rule 9 stay.
 
 **Known gap.** Goals with aggressive dates should allow the learner to focus more on new material,
 as a tradeoff against practice and mastery. The shares above are fixed for now. A later version
