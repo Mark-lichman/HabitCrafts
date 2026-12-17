@@ -698,7 +698,8 @@ List<AttemptFormat>? formatsAfterUnscoredSay(ItemDef item, QueueEntry entry) {
 /// local days with no session since the last one; two or more pauses New (D9). [lessons] is
 /// the course cut into lessons (lesson_builder.dart): given, New and the untouched items of
 /// Practice come only from the unfinished lessons added in the recent window
-/// ([LessonStanding.newItemScope]). Null keeps the New sources unfiltered.
+/// ([LessonStanding.newItemScope]), apart from the lesson-free foundation items, which pass.
+/// Null keeps the New sources unfiltered.
 Future<DayPlan> buildPlan({
   int? day,
   PlanBudget budget = PlanBudget.standard,
@@ -726,7 +727,9 @@ Future<DayPlan> buildPlan({
   bool askable(String id) => items[id]?.scoredProbes.isNotEmpty ?? false;
 
   // The items that may be new today: those of the unfinished lessons added in the recent
-  // window (D10). Null, with no lesson cut, lets every item through.
+  // window (D10). Null, with no lesson cut, lets every item through. A foundation item
+  // (`ItemDef.isFoundation`) sits on no lesson, so the filter lets it through too, and a
+  // grammar point still opens after its conjugation ideas (operator ruling 2026-12-17).
   final Set<String>? newScope = lessons == null
       ? null
       : LessonStanding.fromRecord(
@@ -735,7 +738,10 @@ Future<DayPlan> buildPlan({
           attempts: attempts,
           done: await store.lessonsDone(),
         ).newItemScope(today);
-  bool mayBeNew(String id) => newScope == null || newScope.contains(id);
+  bool mayBeNew(String id) =>
+      newScope == null ||
+      newScope.contains(id) ||
+      (items[id]?.isFoundation ?? false);
 
   // The day's new items so far: each item's first answer, and whether it was on a sheet. A
   // later build's grade, source or template (D3) moves nothing, so it is no first answer.

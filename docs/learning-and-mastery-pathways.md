@@ -248,7 +248,11 @@ Home shows daily practice beside one lesson suggestion: the oldest unfinished le
     from an unfinished lesson added in the recent window (`kRecentLessonDays`, plan 2026-12-16,
     Task 7). A lesson is added on the day its sheet was marked studied or on the day of its first
     lesson answer, whichever is earlier. A goal item or a first-course item outside that window
-    waits (operator ruling 2026-12-16). The numbers of rules 1 and 5 and Learning rule 9 stay.
+    waits (operator ruling 2026-12-16). Foundation items (conjugation ideas, verb pairs and
+    table rows) sit on no lesson, so the filter lets them through, and a grammar point still
+    opens after its conjugation ideas (operator ruling 2026-12-17). A learner with no lesson
+    answer and no studied sheet still gets no New from a lesson. The numbers of rules 1 and 5
+    and Learning rule 9 stay.
 
 **Known gap.** Goals with aggressive dates should allow the learner to focus more on new material,
 as a tradeoff against practice and mastery. The shares above are fixed for now. A later version
