@@ -135,8 +135,9 @@ class _WelcomeBackWidgetState extends State<WelcomeBackWidget> {
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
-      final launch =
-          widget.launch ?? await onLaunch(widget.clock.now(), store, catalog);
+      final launch = widget.launch ??
+          await onLaunch(widget.clock.now(), store, catalog,
+              LaunchSettings(lessons: await launchLessons()));
       if (launch.plan == null) {
         throw StateError('no plan for today (${launch.decision.name})');
       }

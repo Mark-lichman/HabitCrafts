@@ -42,6 +42,7 @@ import '/quiet_room/course_source.dart'
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
@@ -302,7 +303,8 @@ String readyLine(String canDo) => 'Ready: $canDo';
 /// on a session over [context], and completes when the session closes, with null. When the
 /// plan is empty nothing opens, and it returns the line that says why
 /// ([extraPracticeEmptyLine]). The plan is never stored: the day's record keeps the daily
-/// lesson.
+/// lesson. [lessons] is the course cut into lessons ([launchLessons]), the same the launch
+/// built the day's plan with, so both take New by one rule (plan 2026-12-16, Task 20, #453).
 Future<String?> openExtraPractice(
   BuildContext context, {
   required Launch launch,
@@ -310,6 +312,7 @@ Future<String?> openExtraPractice(
   required ItemCatalog catalog,
   GoalSnapshot goals = GoalSnapshot.empty,
   Clock clock = const SystemClock(),
+  List<LessonSheet>? lessons,
 }) async {
   final plan = await buildPlan(
     day: launch.day,
@@ -319,6 +322,7 @@ Future<String?> openExtraPractice(
     goals: goals,
     extra: true,
     clock: clock,
+    lessons: lessons,
   );
   if (plan.entries.isEmpty) {
     return extraPracticeEmptyLine(plan, courseEmpty: courseIsEmpty(catalog));
@@ -571,6 +575,9 @@ class TonightPanelState extends State<TonightPanel>
   Object? _error;
   LessonMoved? _moved;
   GoalSnapshot _goals = GoalSnapshot.empty;
+
+  /// The lessons the launch built the day's plan with; extra practice uses them too.
+  List<LessonSheet>? _lessons;
   bool _extraBusy = false;
   String? _extraNote;
 
@@ -607,8 +614,9 @@ class TonightPanelState extends State<TonightPanel>
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
       final goals = await _loadGoals();
+      final lessons = await launchLessons();
       final launch = await onLaunch(widget.clock.now(), store, catalog,
-          LaunchSettings(goals: _Loaded(goals)));
+          LaunchSettings(goals: _Loaded(goals), lessons: lessons));
       final moved = launch.decision == LaunchDecision.firstLaunch
           ? null
           : lessonMovedOf(await store.attempts(), catalog.byId, launch.day,
@@ -618,6 +626,7 @@ class TonightPanelState extends State<TonightPanel>
           _launch = launch;
           _moved = moved;
           _goals = goals;
+          _lessons = lessons;
           _extraNote = null;
           _error = null;
         });
@@ -665,7 +674,8 @@ class TonightPanelState extends State<TonightPanel>
           store: store,
           catalog: catalog,
           goals: _goals,
-          clock: widget.clock);
+          clock: widget.clock,
+          lessons: _lessons);
       if (!mounted) return;
       if (note != null) {
         setState(() => _extraNote = note);

@@ -20,6 +20,11 @@
 // goals when signed out (goal_source.dart). A source that fails to load is reported, and the
 // lesson is built with no goals, so a goal load never stops the day's lesson.
 //
+// It reads the course's lessons through `LaunchSettings.lessons` (plan 2026-12-16, Task 20,
+// #453): each app caller loads them with `launchLessons`, so the stored plan takes New only
+// from recent unfinished lessons, the same rule extra practice uses. Null, the default a
+// test keeps, leaves New unfiltered.
+//
 // "The last session" is the latest local day whose `DayRecord` shows an answer (position above
 // 0, or completed), and the days missed are the local days strictly between it and today
 // (`localDay`, D15). A plan that was built but never answered is no session day (operator
@@ -37,6 +42,8 @@
 // seeded by this build, writes none.
 
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show courseLessonSheets;
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/report_caught.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -56,6 +63,7 @@ class LaunchSettings {
     this.budget = PlanBudget.standard,
     this.scheduler = const FsrsScheduler(),
     this.goals = const SharedGoalSource(),
+    this.lessons,
   });
 
   final PlanBudget budget;
@@ -63,6 +71,24 @@ class LaunchSettings {
 
   /// The goals the daily lesson draws New and Practice from (D14).
   final GoalSource goals;
+
+  /// The course cut into lessons ([launchLessons]). Given, today's plan takes New only from
+  /// the unfinished lessons added in the recent window, as extra practice does (plan
+  /// 2026-12-16, Task 20, #453). Null keeps the New sources unfiltered.
+  final List<LessonSheet>? lessons;
+}
+
+/// The signed-in account's course cut into lessons, for [LaunchSettings.lessons], read through
+/// [load]; or null when it fails to load. The failure is reported (S4), and the plan is built
+/// with no lesson filter, so a course load never stops the day's plan.
+Future<List<LessonSheet>?> launchLessons(
+    [Future<List<LessonSheet>> Function() load = courseLessonSheets]) async {
+  try {
+    return await load();
+  } on Object catch (e, s) {
+    reportCaught(e, s, reason: 'while loading the lessons for daily practice');
+    return null;
+  }
 }
 
 /// The launch's decision and what the first screen needs.
@@ -147,6 +173,7 @@ Future<Launch> onLaunch(
     goals: await _goals(settings.goals),
     clock: FixedClock(now),
     scheduler: settings.scheduler,
+    lessons: settings.lessons,
   );
   final completed = !emptyStored && (record?.completed ?? false);
   final written =
