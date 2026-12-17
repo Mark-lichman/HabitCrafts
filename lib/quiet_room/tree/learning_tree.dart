@@ -251,29 +251,23 @@ class LearningTree {
 /// [lessonsDone] holds the ids of the lessons whose first run has ended
 /// (`resolveLessonsDone`). [smallGoals] give the skill pills and the gaps.
 /// [smallGoals] holds the goals to show (the caller leaves out paused and dropped goals), and
-/// each one with no item on any sheet becomes a gap. [formatsOf] names an
-/// item's formats, as the item catalog does; when it is absent or returns null, the item's
-/// formats are those of its answerable tries across [sheets]. Pure.
+/// each one with no item on any sheet becomes a gap.
+///
+/// [formatsOf] names an item's formats as the item catalog does, such as
+/// `(id) => catalog.byId(id)?.formats` (operator ruling 2026-12-17). The fold's Learning exit
+/// asks for the same formats, so each item has one leaf per format it has. An item the
+/// callback returns null for has no format and grows no leaf. Pure.
 LearningTree learningTreeOf({
   required Iterable<LessonSheet> sheets,
   required Map<String, MasteryState> mastery,
+  required Set<AttemptFormat>? Function(String itemId) formatsOf,
   Set<String> lessonsDone = const {},
   Iterable<SmallGoal> smallGoals = const [],
-  Set<AttemptFormat>? Function(String itemId)? formatsOf,
 }) {
   final sheetList = sheets.toList();
-  final tryFormats = <String, Set<AttemptFormat>>{};
-  for (final s in sheetList) {
-    for (final l in s.lessons) {
-      for (final t in l.tries) {
-        final f = t.format;
-        if (f != null) (tryFormats[t.itemId] ??= {}).add(f);
-      }
-    }
-  }
   final items = <String, ItemGrowth>{};
-  ItemGrowth growth(String id) => items[id] ??= itemGrowthOf(
-      id, mastery[id], formatsOf?.call(id) ?? tryFormats[id] ?? const {});
+  ItemGrowth growth(String id) =>
+      items[id] ??= itemGrowthOf(id, mastery[id], formatsOf(id) ?? const {});
 
   final branches = [
     for (final s in sheetList)
