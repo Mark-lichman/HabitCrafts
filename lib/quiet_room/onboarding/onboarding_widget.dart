@@ -289,7 +289,7 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
           const SizedBox(height: QuietRoomMetrics.space16),
           Text(
             'A few short steps set up your study: what you will study, where '
-            'you are starting, and a first goal. Then your first lesson.',
+            'you are starting, and a first goal. Then your first practice.',
             style: qrText(t, size: 16),
           ),
           const SizedBox(height: QuietRoomMetrics.space32),
