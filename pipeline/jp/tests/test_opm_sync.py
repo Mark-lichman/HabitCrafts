@@ -816,6 +816,18 @@ def test_sheet_opm_states_the_plan_rulings(sheet_drawio_text):
             assert any(word in v for v in drawn), f"the drawn {ruling} box omits {word}"
 
 
+def test_sheet_opm_planning_node_states_rule_10(sheet_drawio_text):
+    """The SD Planning node states rule 10 (operator ruling 2026-12-17): a brand-new learner
+    gets no New until a first lesson answer, and the home lesson card is the way in."""
+    planning = [v for v in _cell_values(_sheet_pages(sheet_drawio_text)["SD"])
+                if v.startswith("<b>Planning</b>")]
+    assert len(planning) == 1, "SD draws one Planning node"
+    label = planning[0].lower()
+    assert "any items" not in label, "the Planning node keeps the retired any-items claim"
+    assert "no new until a first lesson answer" in label
+    assert "home lesson card" in label
+
+
 def test_sheet_opm_labels_name_their_plan(sheet_drawio_text):
     md = SHEET_OPL.read_text(encoding="utf-8")
     assert _bare_plan_labels(_one_line(md)) == [], "a PIN or D label in the sheet OPM names no plan"

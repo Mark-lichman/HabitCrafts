@@ -117,7 +117,7 @@ node('CMG', S.det, 380, 900, 300, 80, 'Catalog Merging', 'Course + Learner Items
 node('CRS', S.obj, 720, 900, 300, 70, 'Course', 'uploaded by the course pipeline|(optional: a new account has none)');
 node('CAT', S.obj, 1080, 900, 470, 70, 'Lesson Catalog', 'every item the account can study|grouped by sheet, for the starter tree and Library');
 node('STB', S.detZ, 380, 1040, 300, 80, 'Starter Tree Building', 'the sheet&#39;s items become the first skill|opm-goals SD1');
-node('PLN', S.det, 720, 1040, 300, 80, 'Planning', 'the first lesson draws from any items|lesson extraction SD5 (#322)');
+node('PLN', S.det, 720, 1040, 300, 80, 'Planning', 'no New until a first lesson answer:|the home lesson card is the way in|lesson extraction SD5 (#322)');
 
 edge('agent', 'LRN', 'CAP', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('instr', 'SHEET', 'CAP', { exit: [1, 0.3], entry: [0.1, 0.8], pts: [[340, 227], [340, 136]] });
