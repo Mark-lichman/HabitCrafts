@@ -17,6 +17,15 @@
 // and hear and pick shows English choices (D8). No match pairs and no odd one out (PIN-7).
 // The misses round is added at run time ([withMissesRound]).
 //
+// No try gives its answer away (Task 25, D18 to D20), by the rules `lean.py` keeps:
+// * two words of a sheet with the same kana and the same surface are one item, its meanings
+//   joined; with two surfaces they stay two, each marked [LessonItem.sameKana] so every list
+//   labels it with its meaning ([LessonItem.listLabel]);
+// * a fill-the-key try is typed, so it offers no endings of other patterns; `lean.warnings`
+//   names a key that is a fixed tail of every example;
+// * a `staff` line's wrong meanings come from sentences that share a word with it first,
+//   then the rest of the sheet.
+//
 // The course gives the lean records when it has them (`jp_lessons_lean.json`), else the
 // existing words and grammar files: [loadLessonSheets]. The build is pure: the same
 // records always give the same lessons, with no clock and no random source.
@@ -134,13 +143,68 @@ List<LessonTry> withMissesRound(
 
 /// A word of a sheet, with the forms an example may spell it with.
 class _Word {
-  const _Word(this.item, this.kind, this.forms);
+  const _Word(this.item, this.kind, this.forms, this.surface);
 
   final LessonItem item;
 
   /// The lean kind, or `word` for the existing course files. Choices prefer the same kind.
   final String kind;
   final List<String> forms;
+
+  /// The word as the sheet prints it: the lean surface, or the course word's kanji forms
+  /// (its kana when it has none). Two words merge only when it is the same (D18).
+  final String surface;
+
+  /// This word with [item]'s meaning set to [en] and its same-kana flag to [sameKana].
+  _Word copyWith({String? en, bool? sameKana}) => _Word(
+      LessonItem(
+        id: item.id,
+        kind: item.kind,
+        label: item.label,
+        kana: item.kana,
+        en: en ?? item.en,
+        picture: item.picture,
+        sameKana: sameKana ?? item.sameKana,
+      ),
+      kind,
+      forms,
+      surface);
+}
+
+/// What joins the meanings of two merged words (`lean.MEANING_JOIN`, D18).
+const String kMeaningJoin = '; ';
+
+/// The same-kana rule of [words] (D18), as `lean._merged` keeps it: a word with the kana and
+/// the surface of an earlier word joins it, its meaning added once with [kMeaningJoin]. A
+/// word whose kana another word still shares is marked [LessonItem.sameKana].
+List<_Word> _sameKanaRule(List<_Word> words) {
+  final out = <_Word>[];
+  final first = <(String, String), int>{};
+  for (final w in words) {
+    final kana = w.item.kana;
+    final at = kana.isEmpty ? null : first[(kana, w.surface)];
+    if (at == null) {
+      if (kana.isNotEmpty) first[(kana, w.surface)] = out.length;
+      out.add(w);
+      continue;
+    }
+    final en = out[at].item.en;
+    if (w.item.en.isEmpty || en.split(kMeaningJoin).contains(w.item.en)) {
+      continue;
+    }
+    out[at] = out[at]
+        .copyWith(en: en.isEmpty ? w.item.en : '$en$kMeaningJoin${w.item.en}');
+  }
+  final counts = <String, int>{};
+  for (final w in out) {
+    counts.update(w.item.kana, (n) => n + 1, ifAbsent: () => 1);
+  }
+  return [
+    for (final w in out)
+      w.item.kana.isNotEmpty && counts[w.item.kana]! > 1
+          ? w.copyWith(sameKana: true)
+          : w,
+  ];
 }
 
 /// A pattern, sentence or table of a sheet: its item, its tries, and the texts whose words
@@ -211,7 +275,7 @@ int? _numberOf(String sheetId) {
 }
 
 _Sheet _fromLean(LeanSheet s) {
-  final words = [
+  final words = _sameKanaRule([
     for (final i in s.items)
       _Word(
         LessonItem(
@@ -224,8 +288,11 @@ _Sheet _fromLean(LeanSheet s) {
         ),
         i.kind,
         [i.surface, i.kana],
+        i.surface,
       ),
-  ];
+  ]);
+  final sentenceWords = [for (final e in s.examples) _sentenceWords(e, words)];
+  List<String> meanings(int k) => _meaningChoices(s.examples, sentenceWords, k);
   final extras = <_Extra>[];
   final attached = <int>{};
   for (final (k, p) in s.patterns.indexed) {
@@ -249,7 +316,7 @@ _Sheet _fromLean(LeanSheet s) {
           prompt: _blankKey(e, p.key),
           answer: p.key,
           en: e.en);
-      _exampleTry(tries, id, e, s.examples);
+      _exampleTry(tries, id, e, meanings(n));
     }
     extras.add(_Extra(
         LessonItem(id: id, kind: LessonItemKind.pattern, label: p.pattern),
@@ -260,7 +327,7 @@ _Sheet _fromLean(LeanSheet s) {
     if (attached.contains(n)) continue;
     final id = '${s.id}.e$n';
     final tries = _Tries();
-    _exampleTry(tries, id, e, s.examples);
+    _exampleTry(tries, id, e, meanings(n));
     extras.add(_Extra(
         LessonItem(
             id: id,
@@ -299,17 +366,57 @@ String _blankKey(LeanExample e, String key) {
   return e.plain.replaceFirst(key, _blank);
 }
 
+/// A kanji run of a sentence: one word two sentences can share (D20), as `lean._KANJI_RUN`.
+final RegExp _kanjiRun = RegExp(r'[々㐀-䶿一-鿿]+');
+
+/// The words of [e] that another sentence can share: each word of the sheet whose usable
+/// form it holds, and each of its kanji runs. As `lean._sentence_words` reads them.
+Set<String> _sentenceWords(LeanExample e, List<_Word> words) {
+  final texts = [
+    e.plain.replaceAll(RegExp(r'\s+'), ''),
+    e.kana.replaceAll(RegExp(r'\s+'), ''),
+  ];
+  return {
+    for (final m in _kanjiRun.allMatches(texts.first)) 'kanji:${m[0]}',
+    for (final (n, w) in words.indexed)
+      if ([w.item.label, w.item.kana]
+          .where(_usable)
+          .any((f) => texts.any((t) => t.contains(f))))
+        'item:$n',
+  };
+}
+
+/// The meanings a staff line [k] offers: its own, then up to [kWordChoices] - 1 others of
+/// the sheet, those of sentences that share a word with it first ([words]), then the rest,
+/// each group in sheet order (D20). No meaning twice. As `lean._meaning_choices` picks them.
+List<String> _meaningChoices(
+    List<LeanExample> examples, List<Set<String>> words, int k) {
+  bool shares(int n) => words[n].intersection(words[k]).isNotEmpty;
+  final others = [
+    for (var n = 0; n < examples.length; n++)
+      if (n != k) n
+  ];
+  final picked = [examples[k].en];
+  for (final n in [
+    ...others.where(shares),
+    ...others.where((n) => !shares(n))
+  ]) {
+    if (picked.length == kWordChoices) break;
+    if (!picked.contains(examples[n].en)) picked.add(examples[n].en);
+  }
+  return picked;
+}
+
 /// A lean example's try: role-play for a line with a speaker, else build with tiles when it
-/// has two or more phrases. A `staff` line with fewer than two meanings to pick from gets no
-/// try, as a pick that cannot be missed would earn a free tick.
+/// has two or more phrases. A `staff` line picks its meaning from [meanings]
+/// ([_meaningChoices]); with fewer than two to pick from it gets no try, as a pick that
+/// cannot be missed would earn a free tick.
 void _exampleTry(
-    _Tries tries, String id, LeanExample e, List<LeanExample> all) {
+    _Tries tries, String id, LeanExample e, List<String> meanings) {
   final speaker = e.speaker;
   if (speaker != null) {
     final you = speaker == 'you';
-    final choices = you
-        ? const <String>[]
-        : _distinct([e.en, ...all.map((o) => o.en)], kWordChoices);
+    final choices = you ? const <String>[] : meanings;
     if (!you && choices.length < 2) return;
     tries.add(
       kind: TryKind.rolePlay,
@@ -406,7 +513,7 @@ String _explainOf(Map<String, Object?> raw, String id) {
 _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
     Map<String, Object?> raw) {
   final id = 'L${number.toString().padLeft(2, '0')}';
-  final words = [
+  final words = _sameKanaRule([
     for (final w in lesson?.items ?? const <JpWord>[])
       _Word(
         LessonItem(
@@ -419,8 +526,9 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
         ),
         'word',
         [w.kana, ...w.kanji],
+        w.kanji.isEmpty ? w.kana : w.kanji.join('・'),
       ),
-  ];
+  ]);
   final extras = <_Extra>[];
   for (final p in grammar?.points ?? const <GrammarPoint>[]) {
     final tries = _Tries()
@@ -473,19 +581,10 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
 // ---------------------------------------------------------------------------
 // Tries of a word
 
-/// Up to [n] of [texts], each once, in order.
-List<String> _distinct(Iterable<String> texts, int n) {
-  final out = <String>[];
-  for (final t in texts) {
-    if (out.length == n) break;
-    if (!out.contains(t)) out.add(t);
-  }
-  return out;
-}
-
 /// The words a pick or hear try of word [k] offers: the word, then up to [kWordChoices] - 1
 /// others of the same sheet, the same kind first, each group in sheet order from the word
-/// on. No two share a reading or a meaning. As `lean._choices` picks them.
+/// on. No two share a reading or a meaning, so a same-kana word is never a wrong choice
+/// (D18). As `lean._choices` picks them.
 List<LessonItem> _choiceWords(List<_Word> words, int k) {
   final word = words[k];
   final ring = [...words.skip(k + 1), ...words.take(k)];

@@ -11,7 +11,7 @@
 // `JpStoreMemory`; the session walks the entries in order and records every answer through
 // `JpStore.recordAnswer` (the Learning and Mastery fold); a wrong is re-asked through
 // `DayPlan.afterWrong`; the day's `DayRecord` is stored finished. A run may take one extra
-// practice after the lesson each day (`buildPlan(extra: true)`).
+// practice after the daily practice each day (`buildPlan(extra: true)`).
 //
 // The card asked: an entry that names formats (a New pick, a surprise check, extra practice)
 // asks a probe in one of them; any other entry asks a format the item still needs and has not
@@ -105,7 +105,7 @@ class SimDay {
   int firstAnswered = 0;
   int firstAnsweredOffSheets = 0;
 
-  /// The day's cap of new items the lesson was built under.
+  /// The day's cap of new items the practice was built under.
   int newCap = 0;
   int answers = 0;
   bool returnMode = false;

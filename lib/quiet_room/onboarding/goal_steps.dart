@@ -64,7 +64,7 @@ const String kOnboardingStepHabit = 'habit';
 /// The step after the habit: the starter tree.
 const String kOnboardingStepTree = 'tree';
 
-/// The step after the tree: the first lesson (Task 16).
+/// The step after the tree: the first practice (Task 16).
 const String kOnboardingStepFirstDay = 'firstDay';
 
 /// The north star's goal id.

@@ -283,10 +283,12 @@ class LessonEndWidget extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(r.item.label,
+                // A same-kana word carries its meaning in its label (D18), so its meaning
+                // line would say it twice.
+                Text(r.item.listLabel,
                     style: qrText(t,
                         size: 17, weight: FontWeight.w600, color: t.inkStrong)),
-                if (r.item.en.isNotEmpty)
+                if (r.item.en.isNotEmpty && !r.item.sameKana)
                   Text(r.item.en,
                       style: qrText(t, size: 13, color: t.inkMuted)),
                 const SizedBox(height: 2),

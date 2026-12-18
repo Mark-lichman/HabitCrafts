@@ -1,8 +1,8 @@
 // Widget tests for the Japanese home, which is Tonight (plan 2026-11-02, Task 27, D20; plan
 // 2026-11-30, Task 11, End state 15): the launch it resolves before it builds (the seed
-// confirmation on a first launch, the lesson card on today, resume and done), the launch it
-// resolves again when a warm app meets a new local day, the card count and its parts read from
-// a memory store, the done state ("Done. Close the app.", what the lesson moved on the goal,
+// confirmation on a first launch, the daily practice card on today, resume and done), the launch
+// it resolves again when a warm app meets a new local day, the card count and its parts read
+// from a memory store, the done state ("Done. Close the app.", what the practice moved on the goal,
 // and the Extra practice card), all drawn by the Tonight card it shares with the signed-in
 // Today (tonight_card.dart, Task 25; quiet_room_today_tonight_test.dart), the mastered count,
 // the kept rate and the study nights line (no session dots, D6), the core skills (Task 12:
@@ -530,7 +530,7 @@ void main() {
     });
 
     testWidgets(
-        'a finished day shows "Done. Close the app.", what the lesson moved, and the '
+        'a finished day shows "Done. Close the app.", what the practice moved, and the '
         'Extra practice card; no Start', (tester) async {
       await pumpHub(tester, await doneStore());
 
@@ -555,7 +555,7 @@ void main() {
     });
 
     testWidgets(
-        'the lesson card and the Extra practice card are the shared Tonight card '
+        'the daily practice card and the Extra practice card are the shared Tonight card '
         '(Task 25)', (tester) async {
       await pumpHub(tester, await doneStore());
       final tonight = find.byType(TonightCard);
@@ -634,7 +634,7 @@ void main() {
     });
 
     testWidgets(
-        'with a stored goal, the done card says what the lesson moved on it',
+        'with a stored goal, the done card says what the practice moved on it',
         (tester) async {
       final store = JpStoreMemory();
       final item = catalog.ofKind(ItemKind.word).first;
@@ -997,14 +997,14 @@ void main() {
     });
 
     testWidgets(
-        'the habit line counts study nights from finished lessons, and no session '
+        'the habit line counts study nights from finished practices, and no session '
         'dots show (D6)', (tester) async {
       final store = JpStoreMemory();
       await seedFromLessons(day0 - 40, store, catalog,
           nowUtc: at(day0 - 40).toUtc());
       final plan = jsonEncode(emptyPlan().toJson());
-      // Finished lessons 38 days ago (past any 14-day window), 3 days ago and yesterday; a
-      // lesson left under way 2 days ago is no study night.
+      // Finished practices 38 days ago (past any 14-day window), 3 days ago and yesterday; a
+      // practice left under way 2 days ago is no study night.
       await store
           .putDay(DayRecord(day: day0 - 38, plan: plan, completed: true));
       await store.putDay(DayRecord(day: day0 - 3, plan: plan, completed: true));
@@ -1027,7 +1027,7 @@ void main() {
           findsNothing,
           reason: 'no dots');
 
-      // Today's lesson finished makes one more night.
+      // Today's practice finished makes one more night.
       final launch = await onLaunch(at(day0), store, catalog);
       await store.putDay(launch.record!.copyWith(completed: true));
       expect((await loadHomeRecord(store, catalog.byId, day0)).studyNights, 4);
@@ -1530,7 +1530,7 @@ void main() {
     });
   });
 
-  group('lessonMovedOf (what the lesson moved on the goal)', () {
+  group('lessonMovedOf (what the practice moved on the goal)', () {
     Attempt pick(int day, String id, {Grade grade = Grade.clear}) => Attempt(
           itemId: id,
           probeId: 'p',

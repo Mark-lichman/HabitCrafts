@@ -794,7 +794,7 @@ void main() {
 
       final link = find.text('Study record');
       expect(link, findsOneWidget);
-      // At the bottom: below the lesson card and the study nights line.
+      // At the bottom: below the daily practice card and the study nights line.
       expect(
           tester.getTopLeft(link).dy,
           greaterThan(

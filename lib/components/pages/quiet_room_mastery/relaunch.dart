@@ -15,10 +15,10 @@
 //     Welcome back screen. Relaunched the same day before its first answer, it shows Welcome
 //     back again.
 //
-// The lesson reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):
+// The practice reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):
 // by default the shared source, which reads the signed-in learner's goal store and holds no
 // goals when signed out (goal_source.dart). A source that fails to load is reported, and the
-// lesson is built with no goals, so a goal load never stops the day's lesson.
+// practice is built with no goals, so a goal load never stops the day's practice.
 //
 // It reads the course's lessons through `LaunchSettings.lessons` (plan 2026-12-16, Task 20,
 // #453): each app caller loads them with `launchLessons`, so the stored plan takes New only
@@ -195,7 +195,7 @@ Future<Launch> onLaunch(
 }
 
 /// The learner's goals from [source], or none when it fails to load. The failure is reported
-/// (S4), and the lesson still builds from the studied lessons.
+/// (S4), and the practice still builds from the studied lessons.
 Future<GoalSnapshot> _goals(GoalSource source) async {
   try {
     return await source.load();

@@ -18,7 +18,8 @@ words file keeps its `image` paths, whose file name the app reads.
 
 The upload refuses a folder that lacks either course file, or a word whose picture is not
 in img/: the app would show a blank card. A lean file is optional, as an older course has
-none, but one that fails lean.errors() is refused before any write.
+none, but one that fails lean.errors() is refused before any write. What lean.warnings()
+names is printed, and the upload goes on.
 Run it through publish.py (`--upload <uid>`) or on its own:
 python course_upload.py <uid> [--bucket <bucket>]. The steps Mark runs are in
 docs/runbooks/course-material-upload.md.
@@ -92,6 +93,9 @@ def course_paths(course_dir: Path) -> dict[str, Path]:
         if bad:
             raise CourseRefused(f"{course_dir}: {lean.LEAN_FILE} is not valid lean records: "
                                 f"{bad[:5]}{' ...' if len(bad) > 5 else ''}")
+        # A warning names a try that may give its answer away; it never stops the upload.
+        for warning in lean.warnings(records):
+            print(f"{lean.LEAN_FILE}: warning: {warning}")
         named += [i for s in records["sheets"] for i in s.get("items", [])]
     lacking = sorted({
         f"{PICTURES}/{Path(w['image']).name}" for w in named if w.get("image")

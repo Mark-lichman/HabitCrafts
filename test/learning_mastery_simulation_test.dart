@@ -5,7 +5,8 @@
 // `buildPlan`, the Learning and Mastery fold and the surprise check scheduler, with a memory
 // store and an injected clock. The runs: the default studied lessons with no goal (A), the
 // same with a break on days 10 to 13 (B), a goal of words off the sheets with one extra
-// practice after every lesson (C), and run A's lessons with a learner who is always right (D).
+// practice after every daily practice (C), and run A's lessons with a learner who is always
+// right (D).
 // The test prints each run's summary and a 5-day table.
 //
 // What it pins: an item with a write, say or hear format leaves Learning no sooner than 2
@@ -131,8 +132,8 @@ void main() {
     }
   });
 
-  test('the lesson holds 10 items once the pools hold them', () {
-    // Day 0 has nothing in Learning: its lesson is the day's cap of new items.
+  test('the practice holds 10 items once the pools hold them', () {
+    // Day 0 has nothing in Learning: its practice is the day's cap of new items.
     expect(plain.days.first.lessonItems, kNewPerDay, reason: plain.summary());
     for (final d in plain.days.skip(1)) {
       expect(d.lessonItems, kLessonSize, reason: 'day ${d.day}');
@@ -150,7 +151,7 @@ void main() {
     for (final d in withGoal.days) {
       expect(d.teach, lessThanOrEqualTo(kTeachPerDay), reason: 'day ${d.day}');
     }
-    // Surprise checks reach the Keep part of the lesson within the 30 days.
+    // Surprise checks reach the Keep part of the practice within the 30 days.
     expect(all().any((r) => r.days.any((d) => d.checks > 0)), isTrue);
   });
 

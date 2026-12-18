@@ -24,16 +24,28 @@ file, `jp_lessons_lean.json`, holds one record per sheet:
   page prints. `marked` lists the body cells the page marks, as [row, column].
 
 Code builds, from these records: tiles from an example's spaces, hiragana from its braces
-(ruby.kana_of), romaji, word choices from the same sheet, and a table try per marked cell
-that has another choice.
+(ruby.kana_of), romaji, word choices from the same sheet, a staff line's meaning choices,
+and a table try per marked cell that has another choice.
 An unknown kind or field passes through untouched, so a later contract stays opaque here.
 The build is pure: the same records always give the same tries.
+
+No try gives its answer away (plan 2026-12-16-lessons-and-learning-tree, Task 25, D18 to
+D20). lib/quiet_room/lessons/lesson_builder.dart keeps the same rules:
+- Two items of a sheet with the same kana and the same surface are one item: the first in
+  sheet order, its meanings joined with "; " (D18). With two surfaces they stay two, and a
+  word's choices never hold another word of its kana.
+- warnings() names a pattern whose key is the fixed tail of every example that holds it: the
+  blank would test a fixed phrase, not the part the rule changes (D19). A warning never
+  refuses the records.
+- A staff line's wrong meanings come from sentences that share a word with it first, then
+  the rest of the sheet, each group in sheet order (D20).
 """
 
 from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 
 from common import is_kana
@@ -55,9 +67,16 @@ _PARTICLE_END = {"は": "wa", "へ": "e"}
 _ITEM_MARKS = "○。？"
 # The item kind whose closing は or へ is the particle, as a tile's is (ruling (b), 2026-12-17).
 PHRASE = "phrase"
+# What joins the meanings of two merged items (D18).
+MEANING_JOIN = "; "
+# The marks a sentence may end with, set aside when its tail is read (as the app's builder).
+_END_MARKS = "。、？！"
+# A kanji run of a sentence: one word that two sentences can share (D20). The same class as
+# the app's builder.
+_KANJI_RUN = re.compile(r"[々㐀-䶿一-鿿]+")
 
-__all__ = ["CHOICES", "HAS_KANJI", "LEAN_FILE", "LeanRefused", "SPEAKERS", "build", "errors",
-           "load", "romaji_of"]
+__all__ = ["CHOICES", "HAS_KANJI", "LEAN_FILE", "LeanRefused", "MEANING_JOIN", "SPEAKERS",
+           "build", "errors", "load", "romaji_of", "warnings"]
 
 
 class LeanRefused(Exception):
@@ -188,6 +207,36 @@ def errors(doc: dict) -> list[str]:
     return errs
 
 
+def _fixed_tail(sentence: str, key: str) -> bool:
+    """True if [key] is the whole last phrase or phrases of [sentence] (end marks aside): it
+    ends the sentence and starts where a phrase starts."""
+    body = sentence.rstrip(_END_MARKS)
+    if not key or not body.endswith(key):
+        return False
+    before = body[:-len(key)]
+    return not before or before[-1].isspace()
+
+
+def warnings(doc: dict) -> list[str]:
+    """What in the valid lean records [doc] would make a try give its answer away. A
+    warning never refuses the records: the upload prints it and goes on.
+
+    A pattern whose key is the fixed tail of every example that holds it is named: its blank
+    would fall on a phrase every example ends with, such as いいです after ほうが, and not
+    on the part the rule changes (D19)."""
+    found = []
+    for sheet in doc.get("sheets", []):
+        printed = [plain_of(e["text"]) for e in sheet.get("examples", [])]
+        for k, pattern in enumerate(sheet.get("patterns", [])):
+            key = pattern["key"]
+            holding = [p for p in printed if key in p]
+            if holding and all(_fixed_tail(p, key) for p in holding):
+                found.append(f"sheet {sheet['id']} pattern {k}: key {key!r} is the fixed tail "
+                             "of every example, so its blank tests a fixed phrase; key the "
+                             "part the rule changes")
+    return found
+
+
 # ───────────── building ─────────────
 
 def romaji_of(kana: str, tile: bool = False) -> str:
@@ -254,6 +303,63 @@ def _choices(items: list[dict], k: int) -> list[dict]:
     return [_choice(p) for p in picked]
 
 
+def _merged(items: list[dict]) -> list[dict]:
+    """[items] with each run of one kana and one surface as one item: the first in sheet
+    order, its meanings joined with MEANING_JOIN, each meaning once (D18)."""
+    out: list[dict] = []
+    first: dict[tuple[str, str], dict] = {}
+    for item in items:
+        same = first.get((item["kana"], item["surface"]))
+        if same is None:
+            item = dict(item)
+            first[(item["kana"], item["surface"])] = item
+            out.append(item)
+        elif item["en"] not in same["en"].split(MEANING_JOIN):
+            same["en"] = same["en"] + MEANING_JOIN + item["en"]
+    return out
+
+
+def _usable(form: str) -> bool:
+    """True if [form] names a word in a text: two or more characters, or a kanji. A single
+    kana would match almost any sentence. As the app's builder reads it."""
+    return len(form) >= 2 or bool(_KANJI_RUN.search(form))
+
+
+def _sentence_words(example: dict, items: list[dict]) -> set[str]:
+    """The words of [example] that another sentence can share: each item of the sheet whose
+    surface or kana it holds, and each of its kanji runs."""
+    texts = (_squash(plain_of(example["text"])), _squash(kana_of(example["text"])))
+    words = {f"kanji:{run}" for run in _KANJI_RUN.findall(texts[0])}
+    for n, item in enumerate(items):
+        forms = [f for f in (item["surface"], item["kana"]) if _usable(f)]
+        if any(f in t for f in forms for t in texts):
+            words.add(f"item:{n}")
+    return words
+
+
+def _meaning_choices(examples: list[dict], items: list[dict], k: int) -> list[str]:
+    """The meanings a staff line [k] offers: its own, then up to CHOICES - 1 others of the
+    sheet, those of sentences that share a word with it first, then the rest, each group in
+    sheet order (D20). No meaning twice. The app orders them on screen."""
+    words = [_sentence_words(e, items) for e in examples]
+    others = [n for n in range(len(examples)) if n != k]
+    picked = [examples[k]["en"]]
+    for n in ([n for n in others if words[n] & words[k]]
+              + [n for n in others if not words[n] & words[k]]):
+        if len(picked) == CHOICES:
+            break
+        if examples[n]["en"] not in picked:
+            picked.append(examples[n]["en"])
+    return picked
+
+
+def _examples(examples: list[dict], items: list[dict]) -> list[dict]:
+    """The built examples: each with its tiles, and a staff line with its meaning choices."""
+    return [{**_example(e), "choices": _meaning_choices(examples, items, k)}
+            if e.get("speaker") == "staff" else _example(e)
+            for k, e in enumerate(examples)]
+
+
 def _table_tries(tables: list[dict]) -> list[dict]:
     """One try per marked cell: its row and column labels as the prompt, the marked cell as
     the answer, and the unmarked cells of its row, then of its column, as the other choices.
@@ -280,20 +386,20 @@ def _table_tries(tables: list[dict]) -> list[dict]:
 
 def build(doc: dict) -> dict:
     """What a lesson's tries need, built from the lean records [doc]. Refuses records that
-    fail errors(). Every sheet keeps its fields, and gains built items, examples and
-    `tableTries`."""
+    fail errors(). Every sheet keeps its fields, and gains built items (same-kana,
+    same-surface items merged), examples and `tableTries`."""
     found = errors(doc)
     if found:
         raise LeanRefused("; ".join(found[:5]) + (" ..." if len(found) > 5 else ""))
     doc = copy.deepcopy(doc)
     sheets = []
     for sheet in doc["sheets"]:
-        items = sheet.get("items", [])
+        items = _merged(sheet.get("items", []))
         sheets.append({
             **sheet,
             "items": [{**item, "romaji": romaji_of(item["kana"], tile=item["kind"] == PHRASE),
                        "choices": _choices(items, k)} for k, item in enumerate(items)],
-            "examples": [_example(e) for e in sheet.get("examples", [])],
+            "examples": _examples(sheet.get("examples", []), items),
             "patterns": sheet.get("patterns", []),
             "tables": sheet.get("tables", []),
             "tableTries": _table_tries(sheet.get("tables", [])),

@@ -1,8 +1,8 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The core skill counts (plan 2026-11-30, Task 12, End state 15; spec
-// docs/learning-and-mastery-pathways.md, "Points"). Tonight shows them under the lesson card
-// (quiet_room_japanese_widget.dart) as quiet text ([CoreSkillsPanel]). The quest log, All goals,
+// docs/learning-and-mastery-pathways.md, "Points"). Tonight shows them under the daily practice
+// card (quiet_room_japanese_widget.dart) as quiet text ([CoreSkillsPanel]). The quest log, All goals,
 // draws them as bars with Kanji and a "Next: …" line per skill ([CoreSkillBars], design update
 // plan 2026-12-06, Task 7, board MTQuestLog). The bars read the counts and add no counting rule.
 //

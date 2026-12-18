@@ -1,11 +1,11 @@
-// The first lesson step, the dots and done (plan 2026-12-11-onboarding, Task 16, End state 5,
-// #321, #328). The first lesson step explains the dots in one card: one dot is one right answer
-// without help, one per format a day, and Learning ends when all fill. Start opens today's
-// lesson. When it closes, Done marks the onboarding document done and opens Today. The item
+// The first practice step, the dots and done (plan 2026-12-11-onboarding, Task 16, End state
+// 5, #321, #328). The first practice step explains the dots in one card: one dot is one right
+// answer without help, one per format a day, and Learning ends when all fill. Start opens today's
+// practice. When it closes, Done marks the onboarding document done and opens Today. The item
 // page shows an "i" beside the dots line with the same text (#321). Today's first-run line says
 // the pace (#328).
 //
-// Firestore is fake_cloud_firestore. The lesson and Today are fakes of the step's seams.
+// Firestore is fake_cloud_firestore. The practice and Today are fakes of the step's seams.
 
 import 'dart:convert';
 import 'dart:io';
@@ -44,7 +44,7 @@ import 'jp_screen_harness.dart' show holdHttpRequests;
 class _NoMaterials implements MaterialsRemote {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('the first lesson step adds no material');
+      throw UnimplementedError('the first practice step adds no material');
 }
 
 /// An onboarding store whose save fails while [fail] is set.
@@ -70,7 +70,7 @@ class _Harness {
   Future<Map<String, dynamic>?> doc() async =>
       (await firestore.doc('users/u1/jp_profile/onboarding').get()).data();
 
-  /// Today's lesson: a route with Close, as the Review session is.
+  /// Today's practice: a route with Close, as the Review session is.
   Future<void> openLesson(BuildContext context) async {
     lessonsOpened++;
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -159,7 +159,7 @@ void main() {
   });
 
   testWidgets(
-      'the first lesson step explains the dots in one card and says the pace, '
+      'the first practice step explains the dots in one card and says the pace, '
       'in plain words', (tester) async {
     final h = _Harness();
     await h.store.save(_atFirstDay);
@@ -174,14 +174,16 @@ void main() {
     }
     expect(find.text(kTodayPaceLine), findsOneWidget);
     expect(find.text(kFirstDayStartLabel), findsOneWidget);
+    expect(kFirstDayStartLabel, "Start today's practice",
+        reason: 'the daily practice is never called a lesson');
     expect(find.text(kFirstDayDoneLabel), findsNothing,
-        reason: 'Done waits for the lesson');
+        reason: 'Done waits for the practice');
     final text = _screenText(tester);
     expect(_notPlain.hasMatch(text), isFalse, reason: text);
   });
 
   testWidgets(
-      'Start opens today\'s lesson, and Done marks the document done and opens '
+      'Start opens today\'s practice, and Done marks the document done and opens '
       'Today', (tester) async {
     final h = _Harness();
     await h.store.save(_atFirstDay);
@@ -191,10 +193,13 @@ void main() {
     expect(h.lessonsOpened, 1);
     expect(find.text('close lesson'), findsOneWidget);
     expect((await h.doc())!['done'], isFalse,
-        reason: 'opening the lesson does not end onboarding');
+        reason: 'opening the practice does not end onboarding');
 
     await _tap(tester, find.text('close lesson'));
     expect(find.text(kFirstDayDoneLabel), findsOneWidget);
+    expect(find.text(kFirstDayAfterLine), findsOneWidget);
+    expect(kFirstDayAfterLine,
+        'Your study is set up. Today shows your practice each day.');
     expect(h.todayOpened, 0);
 
     await _tap(tester, find.text(kFirstDayDoneLabel));
@@ -232,7 +237,8 @@ void main() {
     expect((await h.doc())!['done'], isTrue);
   });
 
-  testWidgets('a lesson that fails to open still offers Done', (tester) async {
+  testWidgets('a practice that fails to open still offers Done',
+      (tester) async {
     final capture = CaughtCapture();
     final h = _Harness();
     await h.store.save(_atFirstDay);
@@ -259,7 +265,7 @@ void main() {
     expect(h.todayOpened, 1);
   });
 
-  testWidgets('Back on the first lesson step goes to the tree step',
+  testWidgets('Back on the first practice step goes to the tree step',
       (tester) async {
     final h = _Harness();
     await h.store.save(_atFirstDay);
@@ -270,7 +276,7 @@ void main() {
     expect((await h.doc())!['done'], isFalse);
   });
 
-  testWidgets('a restart on the first lesson step opens it again',
+  testWidgets('a restart on the first practice step opens it again',
       (tester) async {
     final h = _Harness();
     await h.store.save(_atFirstDay);

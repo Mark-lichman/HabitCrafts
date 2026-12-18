@@ -3,18 +3,18 @@
 // The Tonight card (plan 2026-11-30, Task 11, End state 15; Task 25): the one card both
 // entries to the daily practice show.
 //   * the Japanese home (quiet_room_japanese_widget.dart), at its named route, shows it as its
-//     lesson card. Signed out, the app opens on the login instead (Task 29), because the course
-//     loads from the account;
+//     daily practice card. Signed out, the app opens on the login instead (Task 29), because the
+//     course loads from the account;
 //   * the signed-in Today (quiet_room_today_widget.dart) shows it as its Daily practice card,
 //     through [TonightPanel]. Signed in, nav.dart serves Today at `/` and `/homePage`, not the
 //     Japanese home, so without it a signed-in learner never saw the card count, the done
 //     state or Extra practice.
 //
 // The card holds:
-//   * the lesson card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
+//   * the practice card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
 //     practice, 3 surprise checks", [todaySectionsLine]; one part names the count once, "4
 //     cards: 2 new items to learn"), and Start or Resume. No minutes.
-//     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the lesson moved
+//     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the practice moved
 //     on the goal ([lessonMovedOf]). A day whose plan held nothing is never done (#322): the
 //     card says the course is empty ([kTonightCourseEmpty]) or that nothing is due
 //     ([kNothingDueToday]). Before the first seed, the card says the pace
@@ -29,8 +29,8 @@
 //     a small garden count: the course's items by stage ([gardenCountOf]). A tap on the card
 //     opens that lesson's session ([openLessonSession], the lesson session route). "Choose
 //     another" lists the other unfinished lessons, oldest first, and a tap opens one. With no
-//     sheet, or every lesson finished, the card says so and opens Your tree. The lesson card is
-//     the way in to New: daily practice takes New from the lessons the learner added, and
+//     sheet, or every lesson finished, the card says so and opens Your tree. The home lesson
+//     card is the way in to New: daily practice takes New from the lessons the learner added, and
 //     foundation items, which sit on no lesson, pass the filter, so a learner with no lesson
 //     answer and no studied lesson gets New from a first lesson here.
 //
@@ -79,35 +79,35 @@ import 'relaunch.dart';
 import 'review_page.dart' show QrLoudButton, openReviewSession;
 import 'session_widget.dart' show SessionWidget;
 
-/// The reason a failed launch of the lesson card is reported with.
+/// The reason a failed launch of the practice card is reported with.
 const kLaunchFailureReason = "resolving today's launch";
 
-/// The lesson card's label on the Japanese home.
+/// The practice card's label on the Japanese home.
 const String kTonightLabel = 'TONIGHT';
 
-/// The lesson card's line when the course cannot load (plan 2026-11-30, Task 29, #306). The
+/// The practice card's line when the course cannot load (plan 2026-11-30, Task 29, #306). The
 /// card says it in plain words, never the [CourseUnavailable] type name.
 const String kTonightCourseUnavailable = "Could not load today's plan: your "
     'course did not load. Check that you are signed in and online, then open the app again.';
 
-/// The lesson card's title on a finished day (plan 2026-11-30, Task 11).
+/// The practice card's title on a finished day (plan 2026-11-30, Task 11).
 const String kDoneCloseApp = 'Done. Close the app.';
 
-/// The lesson card's line on a day whose plan holds nothing. Such a day is never shown done
+/// The practice card's line on a day whose plan holds nothing. Such a day is never shown done
 /// (#322): there was nothing to finish.
 const String kNothingDueToday = 'Nothing is due today.';
 
-/// The lesson card's line when the course loaded but holds nothing to ask (#322).
+/// The practice card's line when the course loaded but holds nothing to ask (#322).
 const String kTonightCourseEmpty =
-    'Your course has no lessons to study yet, so there is no lesson today.';
+    'Your course has no lessons to study yet, so there is no practice today.';
 
 /// The pace of the daily practice (onboarding plan 2026-12-11, Task 16, #328): the new items it
-/// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more. The first lesson
+/// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more. The first practice
 /// step of onboarding shows it too (onboarding/first_day_step.dart).
 const String kTodayPaceLine =
     '$kTeachPerDay new items a day. Mark a lesson Studied to add its words.';
 
-/// The lesson card's line before the first seed, Today's first-run line: the pace
+/// The practice card's line before the first seed, Today's first-run line: the pace
 /// ([kTodayPaceLine]). Start opens the seed confirmation. Only [TonightPanel] shows it: the
 /// Japanese home opens the seed confirmation in its place.
 const String kTonightFirstLaunch = kTodayPaceLine;
@@ -163,7 +163,7 @@ String extraPracticeErrorLine(Object error) => error is CourseNoMaterial
 /// "1 card" or "N cards".
 String _cards(int n) => n == 1 ? '1 card' : '$n cards';
 
-/// The lesson card's hero line: one card count, then its parts in session order, "12 cards:
+/// The practice card's hero line: one card count, then its parts in session order, "12 cards:
 /// 2 new (4 cards), 5 practice, 3 surprise checks" (plan 2026-11-30, Task 11, End state 15).
 /// A new item not on a studied lesson opens with a teach card, then a pick, so it is two
 /// cards; the new part names its cards when they differ from its items. Keep is named
@@ -209,7 +209,7 @@ int cardsOf(Iterable<QueueEntry> entries) =>
 String answeredLine(DayPlan plan, int position) =>
     '${cardsOf(plan.entries.take(position))} of ${cardsOf(plan.entries)} answered';
 
-/// What the day's lesson moved, for the done card (plan 2026-11-30, Task 11; Daily practice
+/// What the practice moved, for the done card (plan 2026-11-30, Task 11; Daily practice
 /// rule 6): items that left Learning, surprise checks passed, items Mastered, and small goals
 /// that became ready. Counts no date: a check passed is news only once it is answered.
 class LessonMoved {
@@ -500,7 +500,7 @@ Future<String?> openExtraPractice(
   return null;
 }
 
-/// The Tonight card: the lesson card, on a finished day the Extra practice card under it, and
+/// The Tonight card: the practice card, on a finished day the Extra practice card under it, and
 /// last the home lesson card ([homeLesson]), whose taps call [onOpenLesson] and [onOpenTree].
 /// It only draws; the screen that shows it resolves the launch (see the file comment).
 class TonightCard extends StatelessWidget {
@@ -523,17 +523,17 @@ class TonightCard extends StatelessWidget {
   });
 
   /// The home lesson card's lessons and garden count. Null with [homeLessonFailed] false
-  /// shows no lesson card: the lessons are still being read.
+  /// shows no home lesson card: the lessons are still being read.
   final HomeLesson? homeLesson;
 
-  /// The lessons did not load: the lesson card says so.
+  /// The lessons did not load: the home lesson card says so.
   final bool homeLessonFailed;
 
-  /// Opens a lesson's session: a tap on the lesson card, or a lesson chosen under "Choose
+  /// Opens a lesson's session: a tap on the home lesson card, or a lesson chosen under "Choose
   /// another".
   final ValueChanged<Lesson>? onOpenLesson;
 
-  /// Opens Your tree: a tap on the lesson card when no lesson is left to suggest.
+  /// Opens Your tree: a tap on the home lesson card when no lesson is left to suggest.
   final VoidCallback? onOpenTree;
 
   /// Today's launch. Null while it resolves, or when it failed ([error]).
@@ -560,7 +560,7 @@ class TonightCard extends StatelessWidget {
   /// The course loaded but holds nothing to ask ([courseIsEmpty]): an empty plan says so.
   final bool courseEmpty;
 
-  /// The small label on top of the lesson card.
+  /// The small label on top of the practice card.
   final String label;
 
   /// A title under [label], or none.
@@ -714,8 +714,8 @@ class TonightCard extends StatelessWidget {
         (launch!.plan?.entries.isNotEmpty ?? false);
   }
 
-  /// The lesson card (Task 20; plan 2026-11-30, Task 11): the card count and its parts and
-  /// Start or Resume, or the done state with what the lesson moved.
+  /// The practice card (Task 20; plan 2026-11-30, Task 11): the card count and its parts and
+  /// Start or Resume, or the done state with what the practice moved.
   Widget _lessonCard(QuietRoomTokens t) {
     final launch = this.launch;
     final head = [
@@ -738,7 +738,7 @@ class TonightCard extends StatelessWidget {
         );
     if (launch == null && error == null) {
       return card([
-        Text("Loading tonight's lesson.",
+        Text("Loading tonight's practice.",
             style: qrText(t, size: 13, color: t.inkMuted)),
       ]);
     }
@@ -805,7 +805,7 @@ class TonightCard extends StatelessWidget {
   }
 
   /// The Extra practice card, on a finished day only (Daily practice rule 7). Its Start is the
-  /// one loud object then: the lesson card has none.
+  /// one loud object then: the practice card has none.
   Widget _extraCard(QuietRoomTokens t) => QrCard(
         key: const ValueKey('extra-card'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -836,7 +836,7 @@ class _Loaded extends GoalSource {
 
 /// The [TonightCard] for a screen with no other use for the launch: the signed-in Today. It
 /// resolves today's launch (`onLaunch`, which writes only today's `DayRecord`), reads what
-/// the lesson moved, opens the Review session for Start and the extra practice for its card,
+/// the practice moved, opens the Review session for Start and the extra practice for its card,
 /// and reads both again when they close. A warm app resumed on a later local day resolves the
 /// launch again, so the card never keeps yesterday's done state. A screen that pushes another
 /// screen that writes attempts calls [TonightPanelState.refresh] when that screen returns.
@@ -859,7 +859,7 @@ class TonightPanel extends StatefulWidget {
   final Clock clock;
 
   /// The learner's goals: the daily practice and the extra practice draw from them, and the done
-  /// card says what the lesson moved on them. The default reads the signed-in learner's goals.
+  /// card says what the practice moved on them. The default reads the signed-in learner's goals.
   final GoalSource goals;
 
   /// The card's label and title ([TonightCard.label], [TonightCard.title]).
@@ -951,7 +951,7 @@ class TonightPanelState extends State<TonightPanel>
     }
   }
 
-  /// Resolves the launch and reads what the lesson moved again, as after Start. The quiet
+  /// Resolves the launch and reads what the practice moved again, as after Start. The quiet
   /// links on Today call it when a drill, the Discuss list or the Study record returns.
   Future<void> refresh() => _resolve();
 

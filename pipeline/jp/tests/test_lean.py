@@ -302,6 +302,116 @@ def test_a_marked_empty_cell_is_refused(doc):
     assert any("empty" in e for e in lean.errors(doc))
 
 
+# No try gives its answer away (plan 2026-12-16-lessons-and-learning-tree, Task 25, D18 to
+# D20, End state 17). The made-up course gains a same-kana pair that merges, a same-kana
+# pair that stays two, a pattern keyed on its fixed tail, and a staff line about a hospital.
+# test/lesson_try_fairness_test.dart adds the same records and pins the same results.
+
+FAIR_ITEMS = [
+    {"id": "L02_shippai", "kind": "vocabulary", "surface": "失敗します", "kana": "しっぱいします",
+     "en": "to fail"},
+    {"id": "L02_shippai2", "kind": "vocabulary", "surface": "失敗します", "kana": "しっぱいします",
+     "en": "to fail an exam"},
+    {"id": "L02_miru", "kind": "vocabulary", "surface": "見ます", "kana": "みます", "en": "to see"},
+    {"id": "L02_shin", "kind": "vocabulary", "surface": "診ます", "kana": "みます",
+     "en": "to examine"},
+]
+FAIR_PATTERN = {"pattern": "Vた ほうが いいです", "explain": "Gives advice.", "key": "いいです"}
+FAIR_EXAMPLES = [
+    {"text": "早{はや}く 寝{ね}た ほうが いいです。", "en": "You should go to bed early."},
+    {"text": "病院{びょういん}へ 行{い}った ほうが いいです。", "en": "You should go to the hospital."},
+    {"text": "病院{びょういん}は どこですか。", "en": "Where is the hospital?", "speaker": "staff"},
+]
+
+
+def _fair(doc: dict) -> dict:
+    """The made-up course with the Task 25 records added to its sheet L02."""
+    doc = copy.deepcopy(doc)
+    sheet = doc["sheets"][0]
+    sheet["items"] += copy.deepcopy(FAIR_ITEMS)
+    sheet["patterns"].append(copy.deepcopy(FAIR_PATTERN))
+    sheet["examples"] += copy.deepcopy(FAIR_EXAMPLES)
+    return doc
+
+
+def test_the_added_records_are_valid_lean_records(doc):
+    assert lean.errors(_fair(doc)) == []
+
+
+def test_two_items_with_one_kana_and_one_surface_merge_into_one_with_both_meanings(doc):
+    # D18: しっぱいします "to fail" and しっぱいします "to fail an exam" showed as two
+    # identical rows. They are one item, first in sheet order, its meanings joined.
+    items = _sheet(lean.build(_fair(doc)), "L02")["items"]
+    merged = [i for i in items if i["kana"] == "しっぱいします"]
+    assert len(merged) == 1
+    assert merged[0]["id"] == "L02_shippai"
+    assert merged[0]["en"] == "to fail; to fail an exam"
+    assert merged[0]["choices"][0] == {"id": "L02_shippai", "kana": "しっぱいします",
+                                       "en": "to fail; to fail an exam"}
+    assert "L02_shippai2" not in {i["id"] for i in items}
+
+
+def test_two_items_with_one_kana_and_two_surfaces_stay_two_and_never_choose_each_other(doc):
+    items = {i["id"]: i for i in _sheet(lean.build(_fair(doc)), "L02")["items"]}
+    assert items["L02_miru"]["en"] == "to see"
+    assert items["L02_shin"]["en"] == "to examine"
+    for a, b in (("L02_miru", "L02_shin"), ("L02_shin", "L02_miru")):
+        assert b not in {c["id"] for c in items[a]["choices"]}
+
+
+def test_the_made_up_course_has_no_warning(doc):
+    # を and んです sit inside a phrase that changes: no fixed tail.
+    assert lean.warnings(doc) == []
+
+
+def test_a_key_that_is_the_fixed_tail_of_every_example_is_warned(doc):
+    # D19: the blank fell on いいです, which every example ends with, so the try tested a
+    # fixed phrase, not the rule.
+    found = lean.warnings(_fair(doc))
+    assert len(found) == 1, found
+    assert "sheet L02 pattern 2" in found[0]
+    assert "'いいです'" in found[0]
+    assert "fixed tail" in found[0]
+    # A warning never refuses the records.
+    assert lean.errors(_fair(doc)) == []
+    lean.build(_fair(doc))
+
+
+@pytest.mark.parametrize("key, warned", [
+    ("ほうが いいです", True),    # the whole fixed tail, two phrases
+    ("いいです", True),
+    ("た ほうが いいです", False),  # starts inside a phrase that changes
+    ("です", False),               # ends a phrase, but starts inside it
+])
+def test_the_fixed_tail_check_reads_whole_phrases(doc, key, warned):
+    fair = _fair(doc)
+    fair["sheets"][0]["patterns"][2]["key"] = key
+    assert bool(lean.warnings(fair)) == warned, key
+
+
+def test_a_key_that_ends_only_some_examples_is_not_warned(doc):
+    fair = _fair(doc)
+    fair["sheets"][0]["examples"].append(
+        {"text": "いいです ね。", "en": "That is nice, isn't it."})
+    assert lean.warnings(fair) == []
+
+
+def test_a_staff_lines_wrong_meanings_share_its_words_first(doc):
+    # D20: "You should go to the hospital" was the only choice about a hospital. The staff
+    # line takes its wrong meanings from sentences that share a word with it first, then the
+    # rest of the sheet in sheet order.
+    built = lean.build(_fair(doc))
+    assert _example(built, "病院{びょういん}は どこですか。")["choices"] == [
+        "Where is the hospital?", "You should go to the hospital.", "I drink water.",
+        "I like dogs."]
+    # 飲みます is shared with the first example, so it leads; the rest follow in sheet order.
+    assert _example(built, "なにを 飲{の}みますか。")["choices"] == [
+        "What will you drink?", "I drink water.", "I like dogs.", "Water, please."]
+    # Only a staff line picks a meaning, so only it carries choices.
+    assert "choices" not in _example(built, "水{みず}を ください。")
+    assert "choices" not in _example(built, "水{みず}を 飲{の}みます。")
+
+
 # The upload: course_upload.py publishes the lean file per account, beside the course files.
 
 
@@ -355,6 +465,15 @@ def test_broken_lean_records_stop_the_upload_before_any_write(course, doc):
     with pytest.raises(course_upload.CourseRefused, match="no reading"):
         course_upload.upload(course, "alice", accounts)
     assert accounts.log == []
+
+
+def test_a_lean_warning_is_printed_and_the_upload_still_runs(course, doc, capsys):
+    (course / lean.LEAN_FILE).write_text(json.dumps(_fair(doc), ensure_ascii=False),
+                                         encoding="utf-8")
+    accounts = FakeAccounts()
+    course_upload.upload(course, "alice", accounts)
+    assert "fixed tail" in capsys.readouterr().out
+    assert accounts.log[-1] == "manifest alice"
 
 
 def test_a_lean_file_that_is_not_json_stops_the_upload(course):
