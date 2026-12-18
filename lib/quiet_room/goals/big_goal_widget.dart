@@ -1012,7 +1012,7 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (var n = kMinPracticeDaysPerWeek; n <= kMaxPracticeDaysPerWeek; n++)
           QrChoice(
-            key: ValueKey('big-lessons-$n'),
+            key: ValueKey('big-practice-days-$n'),
             label: '$n',
             selected: d.practiceDaysPerWeek == n,
             onSelected: () =>

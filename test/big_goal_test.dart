@@ -501,7 +501,7 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('big-free')));
       await fillFreeText(tester);
       await type(tester, 'big-target', '300');
-      await tap(tester, find.byKey(const ValueKey('big-lessons-1')));
+      await tap(tester, find.byKey(const ValueKey('big-practice-days-1')));
       String c4() => tester
           .widget<Text>(find.descendant(
               of: find.byKey(const ValueKey('big-check-C4')),
@@ -511,7 +511,7 @@ void main() {
       // An ask never stops the save.
       expect(enabled(tester, 'big-save'), isTrue);
 
-      await tap(tester, find.byKey(const ValueKey('big-lessons-7')));
+      await tap(tester, find.byKey(const ValueKey('big-practice-days-7')));
       // 26 weeks at 7 practice days and 2 a day hold 364. At 1 day they hold 52.
       expect(c4(), startsWith('Pace: Pass.'));
     });
@@ -579,7 +579,7 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('big-free')));
       await fillFreeText(tester);
       await type(tester, 'big-target', '120');
-      await tap(tester, find.byKey(const ValueKey('big-lessons-3')));
+      await tap(tester, find.byKey(const ValueKey('big-practice-days-3')));
       await tap(tester, find.byKey(const ValueKey('big-save')));
       expect(saved.single.practiceDaysPerWeek, 3);
       expect(saved.single.sizeEstimate, 120);
@@ -611,7 +611,7 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('big-free')));
       await fillFreeText(tester);
       await type(tester, 'big-target', '250');
-      await tap(tester, find.byKey(const ValueKey('big-lessons-6')));
+      await tap(tester, find.byKey(const ValueKey('big-practice-days-6')));
       await tap(tester, find.byKey(const ValueKey('big-save')));
 
       final stored = await tester
@@ -706,16 +706,17 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('big-free')));
       bool chosen(String key) =>
           tester.widget<QrChoice>(find.byKey(ValueKey(key))).selected;
-      expect(chosen('big-lessons-$kDefaultPracticeDaysPerWeek'), isTrue);
-      expect(chosen('big-lessons-2'), isFalse);
+      expect(chosen('big-practice-days-$kDefaultPracticeDaysPerWeek'), isTrue);
+      expect(chosen('big-practice-days-2'), isFalse);
       expect(chosen('big-due-26'), isFalse);
-      await tap(tester, find.byKey(const ValueKey('big-lessons-2')));
+      await tap(tester, find.byKey(const ValueKey('big-practice-days-2')));
       await tap(tester, find.byKey(const ValueKey('big-due-26')));
-      expect(chosen('big-lessons-2'), isTrue);
-      expect(chosen('big-lessons-$kDefaultPracticeDaysPerWeek'), isFalse);
+      expect(chosen('big-practice-days-2'), isTrue);
+      expect(chosen('big-practice-days-$kDefaultPracticeDaysPerWeek'), isFalse);
       expect(chosen('big-due-26'), isTrue);
       expect(
-          tester.getSemantics(find.byKey(const ValueKey('big-lessons-2'))),
+          tester
+              .getSemantics(find.byKey(const ValueKey('big-practice-days-2'))),
           matchesSemantics(
               label: '2',
               isButton: true,
@@ -725,7 +726,10 @@ void main() {
               hasEnabledState: true,
               isEnabled: true));
       // A chip is a full-size tap target.
-      expect(tester.getSize(find.byKey(const ValueKey('big-lessons-2'))).height,
+      expect(
+          tester
+              .getSize(find.byKey(const ValueKey('big-practice-days-2')))
+              .height,
           greaterThanOrEqualTo(QuietRoomMetrics.targetMin));
     });
 
@@ -741,13 +745,13 @@ void main() {
       await tester.pump();
       await tap(tester, find.byKey(const ValueKey('big-free')));
       final t = QuietRoomTokens.of(
-          tester.element(find.byKey(const ValueKey('big-lessons-2'))));
+          tester.element(find.byKey(const ValueKey('big-practice-days-2'))));
       BoxDecoration fill(String key) => tester
           .widget<Ink>(find.descendant(
               of: find.byKey(ValueKey(key)), matching: find.byType(Ink)))
           .decoration! as BoxDecoration;
-      final on = fill('big-lessons-$kDefaultPracticeDaysPerWeek');
-      final off = fill('big-lessons-2');
+      final on = fill('big-practice-days-$kDefaultPracticeDaysPerWeek');
+      final off = fill('big-practice-days-2');
       expect(on.color, t.surfaceTinted);
       expect(off.color, t.surface);
       for (final d in [on, off]) {
