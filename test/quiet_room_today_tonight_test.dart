@@ -1,7 +1,7 @@
 // Tests for the Tonight card on the signed-in Today screen (plan 2026-11-30, Task 25). Signed
 // in, nav.dart serves QuietRoomTodayWidget at `/` and `/homePage`, not the Japanese home, so the
 // Daily practice card on Today must carry the same Tonight card: one card count and its parts,
-// Start or Resume, "Done. Close the app." with what the lesson moved, and the Extra practice
+// Start or Resume, "Done. Close the app." with what the practice moved, and the Extra practice
 // card. A quiet link's screen that returns makes the card read the record again, as on the
 // Japanese home. Both screens build the one shared widget (tonight_card.dart), and the group
 // 'one shared card on both screens' pins that the two show the same card for the same store.
@@ -311,7 +311,7 @@ void main() {
     });
 
     testWidgets(
-        'a finished day shows "Done. Close the app.", what the lesson moved, and the '
+        'a finished day shows "Done. Close the app.", what the practice moved, and the '
         'Extra practice card; no Start', (tester) async {
       await pumpToday(tester, await doneStore());
 
@@ -496,7 +496,7 @@ void main() {
     });
 
     testWidgets(
-        'with a stored goal, the done card says what the lesson moved on it',
+        'with a stored goal, the done card says what the practice moved on it',
         (tester) async {
       final store = JpStoreMemory();
       final item = catalog.ofKind(ItemKind.word).first;
@@ -515,7 +515,7 @@ void main() {
 
       // The other word left Learning too, but it is on no goal.
       expect(find.text('On your goal: 1 left Learning'), findsOneWidget);
-      // The MAIN QUEST card shows the same ready line, so look inside the lesson card.
+      // The MAIN QUEST card shows the same ready line, so look inside the daily practice card.
       expect(
           find.descendant(
               of: lessonCard, matching: find.text(readyLine('I can say hi.'))),

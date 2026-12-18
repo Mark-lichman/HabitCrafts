@@ -36,7 +36,7 @@
 //   * two or more days were missed (return mode, the Welcome back plan, D9);
 //   * Keep and Practice already pass the target, about 15 minutes ([kTargetSeconds]);
 //   * the day's cap of new items is spent: [kNewPerDay], or [kNewPerDayFinished] when the
-//     previous day's lesson was answered to its end. The cap counts every item first answered
+//     previous day's practice was answered to its end. The cap counts every item first answered
 //     today, extra practice included, and at most [kTeachPerDay] of them may be new to the
 //     learner (not on a studied lesson).
 //
@@ -88,7 +88,7 @@ const int kLessonSize = 10;
 /// The most New items in one lesson.
 const int kNewPerLesson = 2;
 
-/// New items a day, and the cap when the previous day's lesson was answered to its end
+/// New items a day, and the cap when the previous day's practice was answered to its end
 /// (Learning rule 9). Both kinds of new count: new to the learner and new to Learning.
 const int kNewPerDay = 8;
 const int kNewPerDayFinished = 12;
@@ -349,7 +349,7 @@ class QueueEntry {
 const double _kLegacyGateFactor = 1.5;
 const int _kLegacyRepairSlotSeconds = 90;
 
-/// One local day's lesson, or one extra practice.
+/// One local day's practice, or one extra practice.
 class DayPlan {
   const DayPlan({
     required this.day,

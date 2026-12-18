@@ -19,7 +19,7 @@
 // The DAILY PRACTICE card ([DailyPracticeCard]) is the Japanese home's Tonight card (TonightPanel,
 // tonight_card.dart, plan 2026-11-30, Task 25): one card count and its parts with Start or
 // Resume, which opens the Japanese Review session (`openReviewSession`, plan 2026-11-02, Task
-// 27, D20); on a finished day "Done. Close the app." with what the lesson moved, and the Extra
+// 27, D20); on a finished day "Done. Close the app." with what the practice moved, and the Extra
 // practice card. Signed in, nav.dart serves this screen, not the Japanese home, so the card is
 // the signed-in learner's only view of daily practice. It never opens a fixed vocabulary
 // lesson. Under it the same panel shows the home lesson card, as the Japanese home does (plan
@@ -400,7 +400,7 @@ class _MainQuestCardState extends State<MainQuestCard> {
 /// The DAILY PRACTICE card: the Tonight card the Japanese home shows (tonight_card.dart, Task
 /// 25), under its own label and title. One card count and its parts with Start or Resume,
 /// which opens today's Japanese Review session; on a finished day "Done. Close the app." with
-/// what the lesson moved, and the Extra practice card.
+/// what the practice moved, and the Extra practice card.
 class DailyPracticeCard extends StatelessWidget {
   const DailyPracticeCard({
     super.key,

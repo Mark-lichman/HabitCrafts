@@ -5,11 +5,12 @@
 // the study record and the learner's goals (goal_source.dart).
 //
 // The home is Tonight (plan 2026-11-02, Task 27, D20; plan 2026-11-30, Task 11, End state 15).
-// Quiet Room: one loud object, and on Tonight it is the lesson card. The screen holds:
+// Quiet Room: one loud object, and on Tonight it is the daily practice card. The screen holds:
 //   * the Tonight card ([TonightCard], tonight_card.dart, Task 25), shared with the signed-in
-//     Today: the lesson card with one card count, then its parts ("12 cards: 2 new (4 cards),
-//     5 practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume, no minutes.
-//     On a finished day: "Done. Close the app." ([kDoneCloseApp]) with what the lesson moved
+//     Today: the daily practice card with one card count, then its parts ("12 cards: 2 new
+//     (4 cards), 5 practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume, no
+//     minutes.
+//     On a finished day: "Done. Close the app." ([kDoneCloseApp]) with what the practice moved
 //     on the goal ([lessonMovedOf]), and the Extra practice card ([openExtraPractice]). Under
 //     them, the home lesson card (plan 2026-12-16-lessons-and-learning-tree, Task 13): the
 //     oldest unfinished lesson ([readHomeLesson]), its garden count and Choose another. A tap
@@ -174,7 +175,7 @@ String studyNightsLine(int n) => switch (n) {
       _ => '$n study nights',
     };
 
-/// What Tonight shows around the lesson card, read from the store.
+/// What Tonight shows around the daily practice card, read from the store.
 class HomeRecord {
   const HomeRecord(
       {required this.mastered,
@@ -269,7 +270,7 @@ class QuietRoomJapaneseWidget extends StatefulWidget {
   final Clock clock;
 
   /// The learner's goals: the daily practice and the extra practice draw from them, and the done
-  /// card says what the lesson moved on them. The default reads the signed-in learner's goal
+  /// card says what the practice moved on them. The default reads the signed-in learner's goal
   /// store, and none when signed out (D14).
   final GoalSource goals;
 

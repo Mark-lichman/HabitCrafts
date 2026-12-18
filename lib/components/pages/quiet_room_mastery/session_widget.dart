@@ -176,9 +176,9 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart'
     show PointKind, SkillStatus, pointsAcrossGoals;
 import '/quiet_room/goals/goal_source.dart';
-import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/goals/goal_tree_widget.dart'
     show SkillBranch, goalTreeOf, mainGoalOf;
+import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/tree/learning_tree.dart' show itemGrowthOf;
 import '/quiet_room/tree/session_layout.dart' show SessionLayout;

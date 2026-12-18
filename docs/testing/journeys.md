@@ -318,7 +318,7 @@ the studied-word places and the break threshold in `plan_builder.dart`, the cred
 (`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec
 is `docs/learning-and-mastery-pathways.md`.
 
-**Steps:** launch → the Japanese home → the hero's Start → the lesson: teach cards, then practice,
+**Steps:** launch → the Japanese home → the hero's Start → the practice: teach cards, then practice,
 then surprise checks → the done card → back to the home.
 
 **Assertions:**
@@ -330,7 +330,7 @@ then surprise checks → the done card → back to the home.
    of the same item.
 3. Practice follows: goal items from studied lessons, then taught goal items, plus up to
    `kStudiedWordPlaces` studied words that no goal uses, each labeled with its lesson.
-4. Surprise checks close the lesson, at most `kChecksPerDay`. They look like any card with a
+4. Surprise checks close the practice, at most `kChecksPerDay`. They look like any card with a
    small label. No check date shows anywhere.
 5. A right answer without help earns one credit in its format, at most once per format a day.
    Hint, "Look at lesson N" and reveal earn nothing and are not a miss. A wrong answer gets one
@@ -339,7 +339,7 @@ then surprise checks → the done card → back to the home.
 7. The end card leads with the goal line, then shows "Words +N today", the count waiting for a
    surprise check, the items mastered today, one level-up line when a core skill crossed a level,
    and the day's counts. Back on the home, the done
-   card says "Done. Close the app." (`kDoneCloseApp`) and what the lesson moved on the goal
+   card says "Done. Close the app." (`kDoneCloseApp`) and what the practice moved on the goal
    (`movedLine` in `tonight_card.dart`), and no check date shows.
 8. A launch after `kReturnModeDaysMissed` or more missed days opens Welcome back with New paused.
 

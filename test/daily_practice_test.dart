@@ -729,7 +729,7 @@ void main() {
     });
 
     test(
-        'the cap is 12 when the previous day\'s lesson was answered to its end',
+        'the cap is 12 when the previous day\'s practice was answered to its end',
         () async {
       final store = JpStoreMemory();
       await study(store, {studiedLesson});

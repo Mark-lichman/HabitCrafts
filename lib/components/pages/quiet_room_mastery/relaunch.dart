@@ -18,7 +18,7 @@
 // The lesson reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):
 // by default the shared source, which reads the signed-in learner's goal store and holds no
 // goals when signed out (goal_source.dart). A source that fails to load is reported, and the
-// lesson is built with no goals, so a goal load never stops the day's lesson.
+// practice is built with no goals, so a goal load never stops the day's practice.
 //
 // It reads the course's lessons through `LaunchSettings.lessons` (plan 2026-12-16, Task 20,
 // #453): each app caller loads them with `launchLessons`, so the stored plan takes New only

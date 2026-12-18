@@ -3,7 +3,7 @@
 // What the dots mean (plan 2026-12-11-onboarding, Task 16, #321). The item page and the cards
 // show a row of tick dots per format (progress_marks.dart, `FormatTickRow`), and a new learner
 // could not tell what they meant. One text explains them, in two places:
-//   * [ProgressDotsInfoCard]: the card on the first lesson step of onboarding
+//   * [ProgressDotsInfoCard]: the card on the first practice step of onboarding
 //     (onboarding/first_day_step.dart), with an example row of dots;
 //   * [ProgressDotsInfoButton]: the "i" beside the dots line on the item page
 //     (item_detail_widget.dart). A tap opens the same text in a dialog.

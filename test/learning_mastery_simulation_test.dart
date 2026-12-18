@@ -131,8 +131,8 @@ void main() {
     }
   });
 
-  test('the lesson holds 10 items once the pools hold them', () {
-    // Day 0 has nothing in Learning: its lesson is the day's cap of new items.
+  test('the practice holds 10 items once the pools hold them', () {
+    // Day 0 has nothing in Learning: its practice is the day's cap of new items.
     expect(plain.days.first.lessonItems, kNewPerDay, reason: plain.summary());
     for (final d in plain.days.skip(1)) {
       expect(d.lessonItems, kLessonSize, reason: 'day ${d.day}');

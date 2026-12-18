@@ -3,8 +3,8 @@
 // The Tonight card (plan 2026-11-30, Task 11, End state 15; Task 25): the one card both
 // entries to the daily practice show.
 //   * the Japanese home (quiet_room_japanese_widget.dart), at its named route, shows it as its
-//     lesson card. Signed out, the app opens on the login instead (Task 29), because the course
-//     loads from the account;
+//     daily practice card. Signed out, the app opens on the login instead (Task 29), because the
+//     course loads from the account;
 //   * the signed-in Today (quiet_room_today_widget.dart) shows it as its Daily practice card,
 //     through [TonightPanel]. Signed in, nav.dart serves Today at `/` and `/homePage`, not the
 //     Japanese home, so without it a signed-in learner never saw the card count, the done
