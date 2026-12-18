@@ -1,6 +1,6 @@
 // The Welcome back screen (Task 20, D9, PIN-9; plan 2026-11-30, Task 6, End state 5). A store
 // seeded and answered on day0, then launched after a break: the hub opens on Welcome back with
-// the days away, the items in today's lesson, New paused for today, the items now Shaky with the
+// the days away, the items in today's practice, New paused for today, the items now Shaky with the
 // regain rule, and one loud Start. The Welcome back plan keeps its rule (2 or more missed days,
 // New paused) and has no warm-up wording. The screen resets no item, Start opens the session,
 // and Not now shows the hub.
@@ -111,7 +111,7 @@ void main() {
 
   testWidgets(
       'after two or more missed days the hub opens on Welcome back with the days '
-      'away, the lesson size, New paused and the Shaky badges, and no warm-up',
+      'away, the practice size, New paused and the Shaky badges, and no warm-up',
       (tester) async {
     final store = await awayStore();
     await pumpHub(tester, store, back);
@@ -127,7 +127,7 @@ void main() {
     expect(
         find.text(welcomeBackLessonLine(plan.entries.length)), findsOneWidget);
     expect(welcomeBackLessonLine(plan.entries.length),
-        "Today's lesson has ${plan.entries.length} items.");
+        "Today's practice has ${plan.entries.length} items.");
     expect(find.text(kWelcomeBackNewPaused), findsOneWidget);
     expect(find.text(kWelcomeBackNothingReset), findsOneWidget);
     // The old return plan's wording is gone: no warm-up, no backlog, no minutes.

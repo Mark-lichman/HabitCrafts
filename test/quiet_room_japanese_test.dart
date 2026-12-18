@@ -1027,7 +1027,7 @@ void main() {
           findsNothing,
           reason: 'no dots');
 
-      // Today's lesson finished makes one more night.
+      // Today's practice finished makes one more night.
       final launch = await onLaunch(at(day0), store, catalog);
       await store.putDay(launch.record!.copyWith(completed: true));
       expect((await loadHomeRecord(store, catalog.byId, day0)).studyNights, 4);

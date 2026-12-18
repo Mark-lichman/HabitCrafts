@@ -738,7 +738,7 @@ class TonightCard extends StatelessWidget {
         );
     if (launch == null && error == null) {
       return card([
-        Text("Loading tonight's lesson.",
+        Text("Loading tonight's practice.",
             style: qrText(t, size: 13, color: t.inkMuted)),
       ]);
     }
