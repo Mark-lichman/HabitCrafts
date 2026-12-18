@@ -187,6 +187,23 @@ void main() {
     expect((await h.doc())!['done'], isFalse);
   });
 
+  testWidgets(
+      'the welcome previews the first practice step, and never calls it a lesson',
+      (tester) async {
+    final h = _Harness();
+    await _pump(tester, h.widget());
+
+    final welcome = find.descendant(
+        of: find.byKey(const ValueKey('onboarding-welcome')),
+        matching: find.byType(Text));
+    final text = [
+      for (final t in tester.widgetList<Text>(welcome))
+        t.data ?? t.textSpan?.toPlainText() ?? '',
+    ].join('\n');
+    expect(text, contains('Then your first practice.'), reason: text);
+    expect(text.toLowerCase(), isNot(contains('lesson')), reason: text);
+  });
+
   testWidgets('the material step offers the three choices in the D2 order',
       (tester) async {
     final h = _Harness();
