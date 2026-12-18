@@ -15,7 +15,8 @@
 //
 // A say try is self-graded: the learner says the line aloud, reveals it, and taps Got it or
 // Missed it, as the existing word cards do. The reveal is the design of a self-graded card, so
-// it is not help. This plan scores no speech in a lesson.
+// it is not help. This plan scores no speech in a lesson, so Got it logs `Grade.self`, as the
+// say card does, and earns no Say tick.
 
 import '../../components/pages/quiet_room_mastery/attempt.dart';
 import '../../components/pages/quiet_room_mastery/mastery_rule.dart'

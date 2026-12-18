@@ -19,12 +19,15 @@
 // * After an answer, each picture shows its word and meaning, so look-alike pictures teach
 //   the difference (D9).
 // * Each voice carries its role label (D17), and plays through the existing speech path.
+// * A say try and a You role-play line are self-graded: Got it logs `Grade.self`, as the say
+//   card does, so it earns no Say tick. This plan scores no speech in a lesson.
 // * A first run logs every answer as `Source.lesson`, and its end writes the `lesson_done`
 //   event (PIN-4). A lesson some device already finished is a repeat: its answers log as
 //   `Source.lessonRepeat`, which changes nothing, and it writes no second `lesson_done`.
 //
-// The first run ends when the learner taps Finish past the run's last answer, the misses
-// round included. That tap writes lesson_done.
+// The first run ends when its last try is answered, the misses round included (pathways rule
+// 4, D4). That answer writes lesson_done, so a learner who leaves from its answer sheet has
+// finished. Finish then waits for that write and writes no second event.
 //
 // A write that fails is reported (S4) and the sheet says the answer was not saved
 // (`kAnswerNotSaved`). The tree panel (Task 9) and the lesson end (Task 10) read the run
@@ -177,7 +180,9 @@ class LessonSessionWidget extends StatefulWidget {
   /// Called after each answer reaches the record or fails to.
   final ValueChanged<LessonAnswered>? onAnswered;
 
-  /// Called once the run's last try is answered. Null shows the session's own end line.
+  /// Called once, when the learner taps Finish past the run's last answer and the
+  /// lesson_done write has ended. A learner who leaves before Finish gets no call, though
+  /// the lesson is already done. Null shows the session's own end line.
   final ValueChanged<LessonRun>? onFinished;
 
   @override
@@ -219,6 +224,9 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
 
   bool _done = false;
   bool _doneSaved = false;
+
+  /// The lesson_done write of a first run, once started. Null until then.
+  Future<bool>? _doneWrite;
 
   @override
   void initState() {
@@ -281,9 +289,15 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     final store = widget.store;
     final at = widget.clock.now();
     final day = localDay(at);
-    // A right answer after the rule card is hinted, as afterLessonReview writes it.
-    final grade =
-        right ? (ruleOpened ? Grade.hinted : Grade.clear) : Grade.wrong;
+    final selfGraded = isSelfGraded(t);
+    // Got it on a say try is the learner's own word, as on the say card: self, which earns
+    // no tick, since no speech is scored in a lesson. A right answer after the rule card is
+    // hinted, as afterLessonReview writes it.
+    final grade = !right
+        ? Grade.wrong
+        : selfGraded
+            ? Grade.self
+            : (ruleOpened ? Grade.hinted : Grade.clear);
     final item = widget.lookup(t.itemId);
     Attempt? logged;
     AnswerProgress? progress;
@@ -298,7 +312,6 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                   t.itemId, await store.attempts(itemId: t.itemId))[format] ??
               0
           : 0;
-      final selfGraded = isSelfGraded(t);
       final outcome = await store.recordAnswer(
         Attempt(
           itemId: t.itemId,
@@ -347,6 +360,10 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     );
     if (!right && t.round == TryRound.first) _missed.add(t);
     _answers.add(answered);
+    // The run's last answer, the misses round included, ends a first run: lesson_done is
+    // written now, so a learner who leaves from this answer sheet has still finished. The
+    // write runs on when the session is gone, and Finish waits for it.
+    if (!repeat && _isLastTry) _doneWrite ??= _writeDone();
     widget.onAnswered?.call(answered);
     if (!mounted) return;
     setState(() {
@@ -383,17 +400,31 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     await _finish();
   }
 
+  /// Whether the try on screen is the run's last: past it comes no try and no misses round.
+  bool get _isLastTry =>
+      _index == _run.length - 1 && (_missesAdded || _missed.isEmpty);
+
+  /// Writes lesson_done once. True when it reached the record. It never touches the widget,
+  /// so it ends the same way after the session is gone.
+  Future<bool> _writeDone() async {
+    try {
+      await widget.store
+          .markLessonDone(widget.lesson.id, atUtc: widget.clock.now().toUtc());
+      return true;
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while marking ${widget.lesson.id} done');
+      return false;
+    }
+  }
+
+  /// Ends the run after Finish. A first run waits for the lesson_done write its last
+  /// answer started, and writes no second one. A run whose last try takes no answer, or a
+  /// lesson with no try, writes it here.
   Future<void> _finish() async {
     var saved = false;
     if (_repeat == false) {
       setState(() => _saving = true);
-      try {
-        await widget.store.markLessonDone(widget.lesson.id,
-            atUtc: widget.clock.now().toUtc());
-        saved = true;
-      } catch (e, s) {
-        reportCaught(e, s, reason: 'while marking ${widget.lesson.id} done');
-      }
+      saved = await (_doneWrite ??= _writeDone());
     }
     if (!mounted) return;
     setState(() {
@@ -442,8 +473,8 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     } else if (_done) {
       body = widget.onFinished != null ? const SizedBox.shrink() : _end(t);
     } else if (current == null) {
-      // The run is past its last try and the end is not set yet: a first run is
-      // still writing lesson_done, and a frame can build before that write ends.
+      // The run is past its last try and the end is not set yet: Finish waits for a first
+      // run's lesson_done write, and a frame can build before that write ends.
       body = _centered(
           const CircularProgressIndicator(key: ValueKey('lesson-finishing')));
     } else {
