@@ -3,10 +3,10 @@ name: ci-runs-dart-format-check-that-no-worker-gate-runs
 description: CI fails on unformatted Dart but the worker gate never runs dart format, so every task drifted
 metadata:
   type: project
-  keywords: [dart format, set-exit-if-changed, analyze-and-test, CI red, formatting drift, worker gate, End state 15, 80 columns, phase close sweep]
+  keywords: [dart format, set-exit-if-changed, analyze-and-test, CI red, formatting drift, worker gate, End state 15, End state 13, 80 columns, phase close sweep, phaseClose, test name split-argument form]
   provenance: code-verified
   slug: ci-runs-dart-format-check-that-no-worker-gate-runs
-  phase: 2
+  phase: 7
   tags: [ci, gate, recurring, jp-sync]
   created: 2026-11-19
 ---
@@ -43,8 +43,15 @@ Two new `testWidgets('long name', ...)` calls were 81 and 84 columns wide.
 The repo's formatted form for an overflowing name is the split-argument form: name on its own line, then `(tester) async {`.
 The landed tip has both calls in that split form, so the fix landed and the auditor never ran the formatter either.
 
+Recurred in phase 7 of plan lessons-and-learning-tree, on the doc-pin test that seed-1 added to `test/daily_practice_test.dart` (lines 1241 to 1248).
+The `test('test plan row 6 names the practice, ...', () {` line is about 90 columns, and the `expect(row, contains('New pauses once the practice ...'));` line is 83.
+The seed-4 audit (Minor, `phaseClose`, absorb) raised it, because seed-4 edited the same file and a stand-alone format commit was the fix. The worker's "dart format makes no change" claim was made before the sibling merged.
+At landed tip dcc751f both lines are still unwrapped, so the phase landed with the likely CI red. A Grep for code lines of 81 or more columns in that file finds only the line 1241 test name, so the rest of the file is formatted at 80 columns. No one ran the formatter, so the red is inferred and not confirmed.
+Rule: when a phase has several seeds on one test file, put one `dart format` commit after the last merge. See [[a-task-edit-to-a-file-a-sibling-task-owns-conflicts-at-pin-transfer]] for the rebase risk.
+Grounding: read in the `_refinery22` worktree on `integration/lessons-and-learning-tree/phase-7`, branch ref equal to the landed tip (rung 2).
+
 Rule: run `dart format --output=none --set-exit-if-changed .` before every commit, and add it to the worker gate list.
 A phase-close sweep should format the whole tree once as its own commit.
 Beware a stand-alone format commit on a file a sibling task also edits: see [[a-task-edit-to-a-file-a-sibling-task-owns-conflicts-at-pin-transfer]].
 
-Verify still present before acting: `dart format` step in `.github/workflows/ci.yml` (line 41) @ phase 2 (tip 77441d6).
+Verify still present before acting: `dart format` step in `.github/workflows/ci.yml` (line 41) @ phase 7 (tip dcc751f). Verify the long test name at `test/daily_practice_test.dart` line 1241 before acting.
