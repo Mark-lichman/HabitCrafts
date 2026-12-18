@@ -104,7 +104,13 @@ void main() {
       expect(find.text(DailyLessonCard.label), findsOneWidget);
       expect(find.text(DailyLessonCard.title), findsOneWidget);
       expect(find.text('Start'), findsOneWidget);
-      expect(find.textContaining('課'), findsNothing);
+      // The practice card names no fixed lesson. The one lesson home suggests sits on its
+      // own card under it (plan 2026-12-16-lessons-and-learning-tree, Task 13).
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('today-card')),
+              matching: find.textContaining('課')),
+          findsNothing);
     });
 
     testWidgets('pushes the session route, not the word-card screen',

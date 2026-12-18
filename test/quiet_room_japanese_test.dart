@@ -908,8 +908,16 @@ void main() {
               (w) => w is ListView && w.scrollDirection == Axis.horizontal),
           findsNothing,
           reason: 'no horizontal strip');
-      expect(find.textContaining(RegExp(r'第\d+課')), findsNothing,
-          reason: 'no lesson number on the home');
+      // No lesson number on the home, but for the one lesson its lesson card suggests (plan
+      // 2026-12-16-lessons-and-learning-tree, Task 13): no strip of numbers.
+      final number = find.textContaining(RegExp(r'第\d+課'));
+      final lessonCard = find.byKey(const ValueKey('home-lesson-card'));
+      expect(
+          find.descendant(of: lessonCard, matching: number).evaluate().length,
+          number.evaluate().length,
+          reason: 'no lesson number on the home outside the lesson card');
+      expect(number.evaluate().length, lessThanOrEqualTo(1),
+          reason: 'the lesson card names one lesson');
       for (final gone in [
         'START HERE',
         'CONTINUE',
