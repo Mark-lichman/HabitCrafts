@@ -38,7 +38,7 @@ const String kFirstDayDoneLabel = 'Done';
 const String kFirstDayAfterLine =
     'Your study is set up. Today shows your practice each day.';
 
-/// The reason a lesson that failed to open carries to the crash reporter.
+/// The reason a practice that failed to open carries to the crash reporter.
 const String kFirstDayOpenFailedReason = 'onboarding: first lesson open failed';
 
 /// Opens today's practice over [context], and completes when it closes.
@@ -99,7 +99,7 @@ class FirstDayStep extends StatefulWidget {
 }
 
 class _FirstDayStepState extends State<FirstDayStep> {
-  /// The lesson was opened and has closed.
+  /// The practice was opened and has closed.
   bool _opened = false;
   bool _busy = false;
 
@@ -109,7 +109,7 @@ class _FirstDayStepState extends State<FirstDayStep> {
     try {
       await widget.openLesson(context);
     } catch (e, s) {
-      // A lesson that does not open never traps the learner: Done still shows.
+      // A practice that does not open never traps the learner: Done still shows.
       reportCaught(e, s, reason: kFirstDayOpenFailedReason);
     }
     if (mounted) {
