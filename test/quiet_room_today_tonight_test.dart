@@ -45,8 +45,11 @@ import 'package:habit_craft/quiet_room/course_source.dart'
     show CourseUnavailable;
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/lessons/daily_choosing.dart'
+    show readLessonStanding;
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart' show Lesson;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
 
 import 'caught_capture.dart';
@@ -164,6 +167,26 @@ Future<Set<String>> takeFirstLesson(JpStore store) async {
   final item = scored(lesson.items.map((i) => i.id)).first;
   await record(store, answer(item, day0, Grade.clear, source: Source.lesson));
   return {for (final i in lesson.items) i.id};
+}
+
+/// A right lesson answer on day0 on a scored item of the second unfinished lesson in sheet
+/// order, read before the answer. The item is one the first unfinished lesson does not hold,
+/// so the answer adds the second lesson alone. Plain sheet order would still name the first
+/// lesson, and the added-day order names the second. Returns (first, second).
+Future<(Lesson, Lesson)> takeSecondLesson(JpStore store) async {
+  final sheets = await courseLessonSheets();
+  final before = (await readLessonStanding(store, sheets)).unfinished;
+  final first = before[0];
+  final second = before[1];
+  final firstIds = {for (final i in first.items) i.id};
+  final item = [
+    for (final i in second.items)
+      if (!firstIds.contains(i.id) &&
+          (catalog.byId(i.id)?.scoredProbes.isNotEmpty ?? false))
+        catalog.byId(i.id)!
+  ].first;
+  await record(store, answer(item, day0, Grade.clear, source: Source.lesson));
+  return (first, second);
 }
 
 /// Lets the store's futures and the course loads finish.
@@ -717,19 +740,21 @@ void main() {
       await seedFromLessons(day0, store, catalog,
           nowUtc: at(day0).toUtc(),
           lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
-      // Read in the test's own zone, as takeFirstLesson reads the course: a course load
+      // Read in the test's own zone, as takeSecondLesson reads the course: a course load
       // cached here never completes under runAsync.
-      final taken = await takeFirstLesson(store);
+      final (first, second) = await takeSecondLesson(store);
       final home = (await readHomeLesson(
           store, await courseLessonSheets(), catalog.byId))!;
-      expect(taken, containsAll(home.lesson!.items.map((i) => i.id)));
+      expect(home.lesson!.id, second.id,
+          reason:
+              'the lesson taken today comes before the first lesson in sheet order');
+      expect(home.titleOf(first), isNot(home.titleOf(second)));
       await pumpToday(tester, store);
 
-      expect(
-          find.descendant(
-              of: homeLessonCard,
-              matching: find.text(home.titleOf(home.lesson!))),
-          findsOneWidget);
+      Finder inCard(String text) =>
+          find.descendant(of: homeLessonCard, matching: find.text(text));
+      expect(inCard(home.titleOf(second)), findsOneWidget);
+      expect(inCard(home.titleOf(first)), findsNothing);
     });
 
     testWidgets('lessons that did not load: the lesson card says so',
