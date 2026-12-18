@@ -199,8 +199,8 @@ class HomeRecord {
 
 /// Reads [HomeRecord] for [today] from [store], with [goals] for what moved. Writes nothing.
 ///
-/// The study nights walk the local days from the first seed or answer to [today]: no lesson
-/// predates both.
+/// The study nights walk the local days from the first seed or answer to [today]: no practice
+/// day predates both.
 Future<HomeRecord> loadHomeRecord(JpStore store, ItemLookup lookup, int today,
     {GoalSnapshot goals = GoalSnapshot.empty}) async {
   final mastery = await store.allMastery();
