@@ -25,9 +25,11 @@
 //   event (PIN-4). A lesson some device already finished is a repeat: its answers log as
 //   `Source.lessonRepeat`, which changes nothing, and it writes no second `lesson_done`.
 //
-// The first run ends when its last try is answered, the misses round included (pathways rule
-// 4, D4). That answer writes lesson_done, so a learner who leaves from its answer sheet has
-// finished. Finish then waits for that write and writes no second event.
+// The first run ends when its last answerable try is answered, the misses round included
+// (pathways rule 4, D4). That answer writes lesson_done, so a learner who leaves from its
+// answer sheet, or from a rule card that follows it, has finished (operator ruling
+// 2026-12-18). Finish then waits for that write and writes no second event. A run with no
+// answerable try writes lesson_done on the Finish tap.
 //
 // A write that fails is reported (S4) and the sheet says the answer was not saved
 // (`kAnswerNotSaved`). The tree panel (Task 9) and the lesson end (Task 10) read the run
@@ -180,9 +182,10 @@ class LessonSessionWidget extends StatefulWidget {
   /// Called after each answer reaches the record or fails to.
   final ValueChanged<LessonAnswered>? onAnswered;
 
-  /// Called once, when the learner taps Finish past the run's last answer and the
+  /// Called once, when the learner taps Finish past the run's last try and the
   /// lesson_done write has ended. A learner who leaves before Finish gets no call, though
-  /// the lesson is already done. Null shows the session's own end line.
+  /// the lesson is already done once its last answerable try is answered. Null shows the
+  /// session's own end line.
   final ValueChanged<LessonRun>? onFinished;
 
   @override
@@ -361,8 +364,9 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     if (!right && t.round == TryRound.first) _missed.add(t);
     _answers.add(answered);
     // The run's last answer, the misses round included, ends a first run: lesson_done is
-    // written now, so a learner who leaves from this answer sheet has still finished. The
-    // write runs on when the session is gone, and Finish waits for it.
+    // written now, so a learner who leaves from this answer sheet, or from a rule card
+    // after it, has still finished. The write runs on when the session is gone, and Finish
+    // waits for it.
     if (!repeat && _isLastTry) _doneWrite ??= _writeDone();
     widget.onAnswered?.call(answered);
     if (!mounted) return;
@@ -400,8 +404,15 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     await _finish();
   }
 
-  /// Whether the try on screen is the run's last: past it comes no try and no misses round.
+  /// Whether the try on screen is the run's last answerable try: past it comes no
+  /// answerable try and no misses round. Only rule cards or new cards may follow it.
   bool get _isLastTry =>
+      !_run.skip(_index + 1).any((t) => t.answerable) &&
+      (_missesAdded || _missed.isEmpty);
+
+  /// Whether the try on screen is the run's last: past it comes no try and no misses round.
+  /// Its button reads Finish.
+  bool get _isLastIndex =>
       _index == _run.length - 1 && (_missesAdded || _missed.isEmpty);
 
   /// Writes lesson_done once. True when it reached the record. It never calls setState or
@@ -418,8 +429,8 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   }
 
   /// Ends the run after Finish. A first run waits for the lesson_done write its last
-  /// answer started, and writes no second one. A run whose last try takes no answer
-  /// writes it here.
+  /// answer started, and writes no second one. A run with no answerable try writes it
+  /// here.
   Future<void> _finish() async {
     var saved = false;
     if (_repeat == false) {
@@ -576,7 +587,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
             FilledButton(
               key: const ValueKey('lesson-next'),
               onPressed: _saving ? null : _next,
-              child: Text(_isLastTry ? 'Finish' : 'Next'),
+              child: Text(_isLastIndex ? 'Finish' : 'Next'),
             ),
         ],
       ),
