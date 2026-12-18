@@ -22,4 +22,6 @@ Home now shows a lesson card beside daily practice, so a learner can read "lesso
 Also still named lesson, outside the grep: `kLessonSize`, `LessonMoved` and the `_lesson` key in `quiet_room_today_widget.dart`. A later plan can rename them.
 Rule: when a rename gives a word a new meaning, grep the bare word in learner copy as well as the old compound. Related: [[the-pathways-doc-heading-is-now-daily-practice-while-plan-builder-comments-still-cite-daily-lesson-rule-numbers-until-task-14]].
 
+Superseded in part in phase 6 (agent-unverified, from audit pins): Task 28 reworded the four strings and the three learner strings above, so this state is history. See [[the-four-first-day-and-empty-course-strings-now-say-practice-in-code-while-the-worker-report-says-they-were-left]].
+
 Grounding: read on the `_refinery` worktree of this run, branch ref `045e9b0`, the source tree of the landed tip `e2ca5a0` (rung 2). Verify still present before acting: Grep `today's lesson` (case-insensitive) under `lib`.
