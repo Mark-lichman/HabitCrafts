@@ -10,7 +10,7 @@ constants, never their values.
 | Blossom | The tree stage of a Mastered item. |
 | Bud | The tree stage of an item that left Learning and waits for its surprise checks. |
 | Daily practice | The day's mix of new items, practice on items in Learning, and surprise checks. It is the Mastery path. Its old name was "daily lesson", which this glossary keeps only as history. |
-| First run | A learner's first pass through a lesson. Its answers earn Learning ticks. It ends when the last try is answered, and a `lesson_done` side event records it. |
+| First run | A learner's first pass through a lesson. Its answers earn Learning ticks. It ends when the last answerable try is answered, and a `lesson_done` side event records it. |
 | Lean contract | The small record shape the extraction model returns for a sheet: items, examples, patterns and tables. Code builds tiles, hiragana, romaji and choices from it. |
 | Learning tree | The tree that shows each item's stage, each lesson's fill and each sheet's branch. It grows with every answer. |
 | Leaf | The tree stage of an item in Learning. The item has one leaf per format. |
