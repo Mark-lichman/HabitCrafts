@@ -21,7 +21,8 @@
 // (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13, D14). It took the place of the
 // Sheets tab and of the course lesson rows the Lessons tab held. A lesson pill opens that
 // lesson's session. An account with no material sees the empty tree with Add a sheet. The
-// search box does not filter the tree.
+// search box hides while Your tree is open (operator ruling 2026-12-18, Task 27). The
+// Lessons and Resources tabs keep it, and its text comes back with it and still filters.
 //
 // The Lessons tab holds the vocabulary card, a Lessons link to the lesson path
 // (`LessonsPathWidget`, by its route name; onboarding plan 2026-12-11, Task 22, issue #424),
@@ -75,12 +76,17 @@ const ValueKey<String> kLibraryLessonsLinkKey =
 const String kLibraryLessonsLinkTitle = 'Lessons';
 const String kLibraryLessonsLinkLine = 'Every lesson in your course, in order';
 
+/// The key of the Lessons tab chip.
+const ValueKey<String> kLibraryLessonsTabKey = ValueKey('library-tab-lessons');
+
 /// The key of the Your tree tab chip.
 const ValueKey<String> kLibraryTreeTabKey = ValueKey('library-tab-tree');
 
 class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   int _tab = 0; // 0 lessons, 1 resources, 2 Your tree
   String _query = '';
+  // The search box is not built while Your tree is open, so its text lives here.
+  final TextEditingController _searchText = TextEditingController();
   JpLessonsDoc? _jp;
 
   @override
@@ -94,6 +100,7 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   @override
   void dispose() {
     LessonCatalog.changes.removeListener(_courseChanged);
+    _searchText.dispose();
     super.dispose();
   }
 
@@ -162,10 +169,14 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _search(t),
-                  const SizedBox(height: 14),
+                  // Your tree has no search: the box hides there (operator ruling
+                  // 2026-12-18, Task 27).
+                  if (_tab != 2) ...[
+                    _search(t),
+                    const SizedBox(height: 14),
+                  ],
                   Row(children: [
-                    _tabChip(t, 'Lessons', 0),
+                    _tabChip(t, 'Lessons', 0, key: kLibraryLessonsTabKey),
                     const SizedBox(width: 8),
                     _tabChip(t, 'Resources', 1),
                     const SizedBox(width: 8),
@@ -190,6 +201,7 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   }
 
   Widget _search(QuietRoomTokens t) => TextField(
+        controller: _searchText,
         onChanged: (v) => setState(() => _query = v.trim()),
         style: GoogleFonts.schibstedGrotesk(fontSize: 15, color: t.ink),
         cursorColor: t.brand600,
