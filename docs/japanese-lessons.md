@@ -9,6 +9,24 @@ path you pass to `s04` and `s05`.
 Companion: `docs/standards.md` says how code here is written. `docs/opm-lesson-extraction.md`
 models the pipeline stage by stage. This file says how the lesson data got here.
 
+## What is new
+
+- **Short lessons from your own sheets:** the app cuts each sheet into short lessons, in sheet
+  order, and never splits a pattern across two lessons. A missing picture becomes a text try.
+- **The lesson session:** a lesson runs its tries, shows the rule card, then a round of the
+  misses, and each answer shows what it gained. A first-run answer can earn a tick, a repeat
+  earns nothing, and a lesson answer never counts as a surprise check.
+- **The tree grows as you answer:** on a wide screen the tree panel sits beside the session and
+  updates after each answer. On a phone the tree button opens it.
+- **Your tree in the Library:** one branch per sheet with its lessons as pills, a dashed gap for
+  a goal with no sheet, and Add a sheet when there are none. A lesson pill opens that lesson.
+- **Home pairs practice with one lesson:** under the daily practice card, one lesson card offers
+  the oldest unfinished lesson. The daily practice takes its new items from recent unfinished
+  lessons.
+- **Fairer tries:** no try gives its answer away. Items with the same kana merge or show their
+  meaning, a fill-the-key blank sits on the part the rule changes, and a sentence's wrong
+  meanings share its words first.
+
 ## Where the counts are
 
 🚨 **This doc restates no count that a data file defines** (plan 2026-10-24, PIN-13). Word counts,
