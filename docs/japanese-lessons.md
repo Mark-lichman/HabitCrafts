@@ -484,11 +484,13 @@ only when the pools run short. The session shows its three parts in this order
   `daily_choosing.dart`). A lesson is added when its sheet is ticked studied or when the
   learner answers it in a lesson session. A learner with no studied lesson and no lesson answer
   gets no New until a first lesson: the lesson card on home opens it (operator ruling
-  2026-12-17). Foundation items sit on no lesson, so the filter lets them through. The
-  first-course fallback (`firstLessonsIntake`, #322) runs only for a caller that passes no
-  lessons. An item not on a studied lesson opens with a **teach card**, then a pick of the same item. The teach card shows the item, its
-  picture, meaning, audio, a Speak button that never grades, and for a pattern its grammar
-  point. It writes nothing, so it earns nothing and is never a miss.
+  2026-12-17). Foundation items sit on no lesson, so the filter lets them through. With lessons
+  passed, the first-course fallback (`firstLessonsIntake`, #322) offers only the items of a
+  lesson the learner added, so it offers none until a first lesson. A caller that passes no
+  lessons gets the course's first lessons. An item not on a studied lesson opens with a **teach
+  card**, then a pick of the same item. The teach card shows the item, its picture, meaning,
+  audio, a Speak button that never grades, and for a pattern its grammar point. It writes
+  nothing, so it earns nothing and is never a miss.
 - **Practice**: items in Learning. Goal items from studied lessons first, then goal items a
   lesson taught, with `kStudiedWordPlaces` places kept for studied words no goal uses, latest
   lesson first.
@@ -549,8 +551,9 @@ lesson's particle stays out with that lesson.
 **Clear all seeds nothing.** When no lesson is ticked, the seed writes nothing, not even the
 foundation items, and it stores no studied lesson. New items then start with the lesson card on
 home: once the learner answers a lesson, daily practice takes that lesson's other items as
-New, each opened with a teach card, under the day's teach cap (`kTeachPerDay`). A foundation item counts as met once any lesson is ticked, so the foundation
-items arrive only after that, or through a goal that uses them.
+New, each opened with a teach card, under the day's teach cap (`kTeachPerDay`). A foundation
+item counts as met once any lesson is ticked, so the foundation items arrive only after that, or
+through a goal that uses them.
 
 The ticked lessons are stored as `studied` events, one per lesson change, and the studied set is
 the latest event per lesson, so the last write wins on every device (`studied.dart`). A Studied
