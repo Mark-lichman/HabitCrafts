@@ -312,11 +312,11 @@ default runs from `kSeedFirstWordLesson` to `kSeedLastWordLesson` for words and 
 `kSeedFirstGrammarLesson` to `kSeedLastGrammarLesson` for grammar, in `seed.dart`). A goal with
 open small goals.
 
-The numbers below live in code, not here: the lesson size, the new items per lesson and per day,
-the studied-word places and the break threshold in `plan_builder.dart`, the credits per format in
-`attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery_rule.dart`
-(`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec
-is `docs/learning-and-mastery-pathways.md`.
+The numbers below live in code, not here: the daily practice size, the new items per practice and
+per day, the studied-word places and the break threshold in `plan_builder.dart`, the credits per
+format in `attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery_rule.dart`
+(`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec is
+`docs/learning-and-mastery-pathways.md`.
 
 **Steps:** launch → the Japanese home → the hero's Start → the cards: teach cards, then practice,
 then surprise checks → the done card → back to the home.
