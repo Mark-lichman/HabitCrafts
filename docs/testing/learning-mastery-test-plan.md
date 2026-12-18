@@ -104,7 +104,7 @@ Run once, before Phase 1 merges, against the emulators.
 Only after the PR's CI is all green. About 20 minutes.
 
 1. Open Japanese. The home shows one card count, no dots.
-2. Start the lesson. A new word opens with a teach card and a picture.
+2. Start the daily practice. A new word opens with a teach card and a picture.
 3. On a say card, say the word. Azure scores it. On the practice screen, say 頭が痛いんです. It counts as right.
 4. Say nothing on a say card. It shows unscored, not wrong.
 5. On a write card, use the Japanese keyboard. A katakana answer for a hiragana word counts.
