@@ -123,7 +123,7 @@ Plan 1 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 
 ## Build order (for /war)
 
-Phase 0 (docs) → Phase 1 (pure core) → Phase 2 (session) → Phase 3 (tree screens, home, Library) → Phase 4 (rename) → Phase 6 (fair tries) → Phase 5 (ship). Phase 6 runs before Phase 5 so the release stays last (Mark, 2026-12-18).
+Phase 0 (docs) → Phase 1 (pure core) → Phase 2 (session) → Phase 3 (tree screens, home, Library) → Phase 4 (rename) → Phase 6 (fair tries) → Phase 5 (ship). Phase 6 runs before Phase 5 so the release stays last (Mark, 2026-12-17).
 
 ## Phase 0 — Docs and the OPM
 
