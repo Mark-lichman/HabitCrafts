@@ -2,6 +2,7 @@
 name: task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer
 description: A task with zero commits escalates as empty-unmatched at pin transfer, though the audit approves it
 metadata:
+  promoted: dev/2026-12-09-starter-tree@phase-2
   type: project
   keywords: [pin transfer, empty-unmatched, already merged, zero commit task, seed-1, no-op task, held:escalation, docs/japanese-lessons.md, JpStoreWeb, plan staleness, seed-10, seed-11, PLAN-DEFECT]
   provenance: code-verified
@@ -41,5 +42,7 @@ Rule: before dispatching a fix task, grep the named defect at the current base.
 If it is gone, drop the task from the plan.
 If an empty task does land in a run, the operator closes it by hand.
 A seed list written from a survey goes stale between the survey and the dispatch. Re-check each seed against the base that the run starts from.
+
+Fourth recurrence, phase 3 of plan lessons-and-learning-tree: late-fix tasks p3-latefix-2 and p3-latefix-3 had branch tips equal to the integration tip, because p3-latefix-1 had already fixed the same docs. The audits said resolved, the verdict was `late-fix:at-tip`, and nothing escalated. Their slices named wording that differed from what shipped (J15 title 'sheets' not 'lessons', test plan step 8). A guard test in `test/library_tree_test.dart` pinned the shipped step 8 text, so the audits kept it. Several late-fix slices drawn from one audit list overlap, so group them or check the base before dispatch.
 
 Verify still present before acting: `JpStoreWeb` sentence in `docs/japanese-lessons.md` (line 224) @ phase 3 (read on the integration tip 6273976, refinery worktree). The `counted` expression above was read on the phase 1 refinery worktree at tip 51e2c2e.
