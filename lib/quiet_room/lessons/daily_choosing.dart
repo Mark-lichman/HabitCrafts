@@ -6,8 +6,10 @@
 // Two choices read the same standing of the lessons:
 // * daily practice takes new items only from unfinished lessons added in the recent window,
 //   [kRecentLessonDays] (PIN-10). Every source of New passes this filter: the studied
-//   lessons, the goal items and the first-course fallback. plan_builder.dart applies it
-//   through [LessonStanding.newItemScope]. Its daily numbers stay as they were;
+//   lessons, the goal items and the first-course fallback. A foundation item
+//   (`ItemDef.isFoundation`) sits on no lesson, so the filter lets it through (operator
+//   ruling 2026-12-17). plan_builder.dart applies it through [LessonStanding.newItemScope].
+//   Its daily numbers stay as they were;
 // * home shows one lesson: the oldest unfinished lesson ([LessonStanding.oldestUnfinished]).
 //   The rest follow it, oldest first, for "Choose another" ([LessonStanding.unfinished]).
 //
