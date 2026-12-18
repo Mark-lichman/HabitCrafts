@@ -404,8 +404,8 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   bool get _isLastTry =>
       _index == _run.length - 1 && (_missesAdded || _missed.isEmpty);
 
-  /// Writes lesson_done once. True when it reached the record. It never touches the widget,
-  /// so it ends the same way after the session is gone.
+  /// Writes lesson_done once. True when it reached the record. It never calls setState or
+  /// reads context, so it ends the same way after the session is gone.
   Future<bool> _writeDone() async {
     try {
       await widget.store
@@ -418,8 +418,8 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   }
 
   /// Ends the run after Finish. A first run waits for the lesson_done write its last
-  /// answer started, and writes no second one. A run whose last try takes no answer, or a
-  /// lesson with no try, writes it here.
+  /// answer started, and writes no second one. A run whose last try takes no answer
+  /// writes it here.
   Future<void> _finish() async {
     var saved = false;
     if (_repeat == false) {
@@ -576,10 +576,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
             FilledButton(
               key: const ValueKey('lesson-next'),
               onPressed: _saving ? null : _next,
-              child: Text(
-                  _index + 1 >= _run.length && (_missesAdded || _missed.isEmpty)
-                      ? 'Finish'
-                      : 'Next'),
+              child: Text(_isLastTry ? 'Finish' : 'Next'),
             ),
         ],
       ),

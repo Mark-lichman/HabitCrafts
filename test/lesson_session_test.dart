@@ -448,6 +448,48 @@ void main() {
     });
 
     testWidgets(
+        'a learner who leaves while lesson_done is still being written still finishes',
+        (tester) async {
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+      expect(store.writes, 1);
+
+      // Leave while the write is open: it ends after the session is gone.
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      expect(await _doneEvents(store), isEmpty);
+      store.gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(store.writes, 1);
+      expect(await store.lessonsDone(), {lesson.id});
+    });
+
+    testWidgets('a write that fails after the learner leaves is reported once',
+        (tester) async {
+      final reasons = <String>[];
+      debugCrashRecorderOverride = (error, stack,
+              {required reason, required fatal}) async =>
+          reasons.add(reason);
+      addTearDown(() => debugCrashRecorderOverride = null);
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      store.gate.completeError(StateError('the disk is full'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(store.writes, 1);
+      expect(reasons, ['while marking ${lesson.id} done']);
+      expect(await _doneEvents(store), isEmpty);
+    });
+
+    testWidgets(
         'a miss on the last try does not finish before the misses round',
         (tester) async {
       final lesson = _lesson(const [_newCard, _pickMeaning]);
