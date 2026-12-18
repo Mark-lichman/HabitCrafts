@@ -923,6 +923,49 @@ void main() {
       expectInside(tester, find.byKey(ValueKey('tree-item ${id(1)}')), list,
           'the first row');
     });
+
+    // A sheet can list one word twice, so a lesson can carry two rows with one item id.
+    // The panel must draw both rows with no duplicate-key error, with or without a now row.
+    for (final now in [id(1), null]) {
+      testWidgets('two rows with one item id draw with now = $now',
+          (tester) async {
+        await _size(tester, 400);
+        final growth = ItemGrowth(
+          itemId: id(1),
+          stage: ItemStage.seed,
+          leaves: const [
+            TreeLeaf(format: AttemptFormat.pick, have: 0, need: 3),
+          ],
+          petals: 0,
+        );
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: kTreePanelWidth,
+                height: 500,
+                child: TreePanelWidget(
+                  data: TreePanelData(
+                    items: [
+                      TreePanelItem(label: 'item 1', growth: growth),
+                      TreePanelItem(label: 'item 1 again', growth: growth),
+                    ],
+                    nowItemId: now,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(ValueKey('tree-item ${id(1)}')), findsNWidgets(2));
+        expect(find.byKey(ValueKey('tree-now ${id(1)}')),
+            now == null ? findsNothing : findsOneWidget,
+            reason: 'only the first row with the current id is the now row');
+      });
+    }
   });
 
   test('the panel keeps the newest gains first, at most kTreePanelGains', () {

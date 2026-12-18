@@ -307,20 +307,25 @@ class _TreePanelWidgetState extends State<TreePanelWidget> {
           ),
       const SizedBox(height: QuietRoomMetrics.space12),
     ];
+    // A lesson can list one item id twice, so rows key by position, and only the first row
+    // with the current id takes the now marker and the one GlobalKey.
+    var placed = false;
     final rows = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final i in data.items)
-          KeyedSubtree(
-            key: i.itemId == data.nowItemId
-                ? _nowRow
-                : ValueKey('tree-row ${i.itemId}'),
-            child: _ItemRow(
-              item: i,
-              now: i.itemId == data.nowItemId,
-              nowFormat: i.itemId == data.nowItemId ? data.nowFormat : null,
-            ),
-          ),
+        for (final (n, i) in data.items.indexed)
+          () {
+            final now = !placed && i.itemId == data.nowItemId;
+            if (now) placed = true;
+            return KeyedSubtree(
+              key: now ? _nowRow : ValueKey('tree-row $n'),
+              child: _ItemRow(
+                item: i,
+                now: now,
+                nowFormat: now ? data.nowFormat : null,
+              ),
+            );
+          }(),
       ],
     );
     const pad = QuietRoomMetrics.space16;
