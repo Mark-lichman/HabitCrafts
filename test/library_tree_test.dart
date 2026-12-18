@@ -22,7 +22,7 @@ import 'package:habit_craft/backend/backend.dart'
 import 'package:habit_craft/components/pages/quiet_room_library/quiet_room_library_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart'
-    show JpEventKind;
+    show JpEvent, JpEventKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
@@ -41,6 +41,7 @@ import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'caught_capture.dart';
 import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests, pumpStudyScreen;
 
@@ -126,6 +127,53 @@ class NoMaterialSource implements CourseSource {
   @override
   ImageProvider picture(String file) => TestCoursePicture(file);
 }
+
+/// A course source whose every file fails for a reason other than missing material.
+class BrokenCourseSource implements CourseSource {
+  const BrokenCourseSource();
+
+  @override
+  Object? get owner => 'broken';
+
+  @override
+  Future<String> readFile(String name) =>
+      Future<String>.error(StateError('course read failed'));
+
+  @override
+  ImageProvider picture(String file) => TestCoursePicture(file);
+}
+
+/// The reason the Library reports a vocabulary card that failed to load. Read from the
+/// report, so a reworded reason fails here, not silently.
+const String vocabularyCardReason =
+    'library: could not load the vocabulary card';
+
+/// A memory store whose next studied read waits for [gate], so a test can finish a later
+/// read first.
+class GatedStudiedStore extends JpStoreMemory {
+  Completer<void>? gate;
+
+  @override
+  Future<List<JpEvent>> eventsOfKind(JpEventKind kind) async {
+    final wait = gate;
+    if (kind == JpEventKind.studied && wait != null) {
+      gate = null;
+      await wait.future;
+    }
+    return super.eventsOfKind(kind);
+  }
+}
+
+/// Hosts one unkeyed [SheetStudiedSwitch], so a new [lesson] reuses its State.
+Widget hostSwitch(int lesson, JpStore store) => MaterialApp(
+      home: Scaffold(
+        body: SheetStudiedSwitch(
+            lesson: lesson,
+            store: store,
+            catalog: catalog,
+            goals: const EmptyGoalSource()),
+      ),
+    );
 
 /// The made-up course that the test can replace with a new upload: [upload] swaps the
 /// served files and emits on [changes], as the account source does for a new manifest.
@@ -349,6 +397,7 @@ void main() {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    final caught = CaughtCapture();
     await tester.pumpWidget(MaterialApp(home: library()));
     await settle(tester);
     await openTree(tester);
@@ -357,6 +406,123 @@ void main() {
     expect(find.text(kAddASheet), findsOneWidget);
     expect(find.text(kTreeNotLoaded), findsNothing);
     expect(find.text('Could not open the sheets.'), findsNothing);
+    expect(
+        caught.stop().where((r) => r.reason == vocabularyCardReason), isEmpty,
+        reason: 'no material is a state of the account, not a crash record');
+  });
+
+  testWidgets('a vocabulary card that fails for another reason is reported',
+      (tester) async {
+    LessonCatalog.useSourceForTest(const BrokenCourseSource());
+    addTearDown(
+        () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
+    SharedPreferences.setMockInitialValues(const {});
+    debugSetSharedJpStore(JpStoreMemory());
+    addTearDown(() => debugSetSharedJpStore(null));
+    final caught = CaughtCapture();
+    await tester.pumpWidget(MaterialApp(home: library()));
+    await settle(tester);
+
+    expect(find.text(JapaneseLibraryCard.title), findsNothing);
+    final card =
+        caught.stop().where((r) => r.reason == vocabularyCardReason).toList();
+    expect(card, hasLength(1));
+    expect(card.single.error, isA<StateError>());
+  });
+
+  testWidgets(
+      'a reused sheet switch writes the sheet whose preview was confirmed, '
+      'and shows the new sheet', (tester) async {
+    final store = JpStoreMemory();
+    // 第2課 is studied and 第30課 is not, so each sheet shows its own state.
+    await tester.runAsync(() => setStudied(store, StudiedKind.words, 2, true));
+    var lesson = 30;
+    late StateSetter setHost;
+    await tester.pumpWidget(StatefulBuilder(builder: (context, set) {
+      setHost = set;
+      return hostSwitch(lesson, store);
+    }));
+    await settle(tester);
+    expect(tester.widget<Switch>(find.byKey(sheetStudiedSwitchKey(30))).value,
+        isFalse);
+
+    await tester.tap(find.byKey(sheetStudiedSwitchKey(30)));
+    await settle(tester);
+    final before = (await tester.runAsync(() => studiedLessons(store)))!;
+    expect(tester.widget<Text>(find.byKey(kStudiedPreviewKey)).data,
+        expectedNotice(before, 30, true));
+
+    // The host shows 第2課 while the confirm for 第30課 is open.
+    setHost(() => lesson = 2);
+    await settle(tester);
+    await tester.tap(find.byKey(kStudiedConfirmKey));
+    await settle(tester);
+
+    final after = (await tester.runAsync(() => studiedLessons(store)))!;
+    expect(after.wordLessons, {2, 30},
+        reason: 'the write names the confirmed sheet, 第30課');
+    expect(after.grammarLessons, {30});
+    expect(tester.widget<Switch>(find.byKey(sheetStudiedSwitchKey(2))).value,
+        isTrue,
+        reason: 'the reused switch reads 第2課 afresh');
+    expect(find.byKey(sheetStudiedNoticeKey(2)), findsNothing,
+        reason: 'the notice of 第30課 does not land on 第2課');
+  });
+
+  testWidgets(
+      'a reused sheet switch shows no confirm for the sheet it left mid-preview',
+      (tester) async {
+    final store = GatedStudiedStore();
+    var lesson = 30;
+    late StateSetter setHost;
+    await tester.pumpWidget(StatefulBuilder(builder: (context, set) {
+      setHost = set;
+      return hostSwitch(lesson, store);
+    }));
+    await settle(tester);
+
+    // The preview read of 第30課 waits while the host moves to 第2課.
+    final gate = Completer<void>();
+    store.gate = gate;
+    await tester.tap(find.byKey(sheetStudiedSwitchKey(30)));
+    await tester.pump();
+    setHost(() => lesson = 2);
+    await settle(tester);
+    gate.complete();
+    await settle(tester);
+
+    expect(find.byKey(kStudiedPreviewKey), findsNothing,
+        reason: 'no confirm for 第30課 opens over the switch of 第2課');
+    expect(
+        (await tester.runAsync(() => store.eventsOfKind(JpEventKind.studied)))!,
+        isEmpty);
+    expect(tester.widget<Switch>(find.byKey(sheetStudiedSwitchKey(2))).value,
+        isFalse);
+  });
+
+  testWidgets('a reused sheet switch drops a read of the sheet it left',
+      (tester) async {
+    final store = GatedStudiedStore();
+    await tester.runAsync(() => setStudied(store, StudiedKind.words, 2, true));
+    final gate = Completer<void>();
+    store.gate = gate;
+    var lesson = 30;
+    late StateSetter setHost;
+    await tester.pumpWidget(StatefulBuilder(builder: (context, set) {
+      setHost = set;
+      return hostSwitch(lesson, store);
+    }));
+    // The read of 第30課 waits. The host moves to 第2課, whose read completes first.
+    setHost(() => lesson = 2);
+    await settle(tester);
+    expect(tester.widget<Switch>(find.byKey(sheetStudiedSwitchKey(2))).value,
+        isTrue);
+
+    gate.complete();
+    await settle(tester);
+    expect(tester.widget<Switch>(find.byKey(sheetStudiedSwitchKey(2))).value,
+        isTrue,
+        reason: 'the late read of 第30課 (off) does not land on 第2課');
   });
 
   test(

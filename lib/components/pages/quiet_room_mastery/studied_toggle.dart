@@ -579,17 +579,33 @@ class _SheetStudiedSwitchState extends State<SheetStudiedSwitch> {
     _read();
   }
 
+  /// A State reused for another sheet reads that sheet afresh, as [StudiedLessonToggle] does.
+  @override
+  void didUpdateWidget(SheetStudiedSwitch old) {
+    super.didUpdateWidget(old);
+    if (old.lesson != widget.lesson ||
+        old.store != widget.store ||
+        old.catalog != widget.catalog) {
+      _catalog = null;
+      _kinds = const [];
+      _on = null;
+      _notice = null;
+      _read();
+    }
+  }
+
   Future<JpStore> _store() async => widget.store ?? await sharedJpStore();
 
   Future<void> _read() async {
+    // The sheet this read is for. A result for a sheet the switch no longer shows is dropped.
+    final lesson = widget.lesson;
     try {
       final catalog = widget.catalog ?? await ItemCatalog.load();
-      final kinds = sheetStudiedKinds(catalog, widget.lesson);
+      final kinds = sheetStudiedKinds(catalog, lesson);
       final on = kinds.isEmpty
           ? null
-          : sheetStudied(
-              await studiedLessons(await _store()), widget.lesson, kinds);
-      if (!mounted) return;
+          : sheetStudied(await studiedLessons(await _store()), lesson, kinds);
+      if (!mounted || lesson != widget.lesson) return;
       setState(() {
         _catalog = catalog;
         _kinds = kinds;
@@ -605,12 +621,14 @@ class _SheetStudiedSwitchState extends State<SheetStudiedSwitch> {
     final catalog = _catalog;
     if (_busy || catalog == null) return;
     setState(() => _busy = true);
+    // The sheet this change previews and saves. The learner confirms this sheet's preview,
+    // so the write names it too, and the result lands only if the switch still shows it.
+    final lesson = widget.lesson;
     try {
       final store = await _store();
-      final preview = await previewSheetStudied(
-          store, catalog, widget.lesson, on,
+      final preview = await previewSheetStudied(store, catalog, lesson, on,
           goals: widget.goals);
-      if (!mounted) return;
+      if (!mounted || lesson != widget.lesson) return;
       if (!await confirmSheetStudied(
           context, on, studiedPreviewLine(preview))) {
         return;
@@ -618,7 +636,7 @@ class _SheetStudiedSwitchState extends State<SheetStudiedSwitch> {
       String notice;
       var saved = false;
       try {
-        final move = await changeSheetStudied(store, catalog, widget.lesson, on,
+        final move = await changeSheetStudied(store, catalog, lesson, on,
             goals: widget.goals);
         notice = studiedMoveNotice(move);
         saved = true;
@@ -626,7 +644,7 @@ class _SheetStudiedSwitchState extends State<SheetStudiedSwitch> {
         reportCaught(e, s, reason: 'while saving a studied change of a sheet');
         notice = kStudiedNotSaved;
       }
-      if (!mounted) return;
+      if (!mounted || lesson != widget.lesson) return;
       setState(() {
         if (saved) _on = on;
         _notice = notice;

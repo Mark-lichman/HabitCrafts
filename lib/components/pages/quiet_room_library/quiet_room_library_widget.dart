@@ -44,6 +44,7 @@ import '/components/pages/quiet_room_mastery/lessons_path_widget.dart'
     show LessonsPathWidget;
 import '/components/pages/quiet_room_mastery/review_page.dart'
     show openReviewSession;
+import '/quiet_room/course_source.dart' show CourseNoMaterial;
 import '/quiet_room/lesson_catalog.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
@@ -109,6 +110,8 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
       if (mounted) {
         setState(() => _jp = doc);
       }
+    } on CourseNoMaterial {
+      // quiet: no material is a state of the account, not a fault; the card stays absent
     } catch (e, s) {
       // One absent card, not a broken screen. The failure is still reported (S4).
       reportCaught(e, s, reason: 'library: could not load the vocabulary card');
