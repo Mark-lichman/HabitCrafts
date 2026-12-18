@@ -9,8 +9,8 @@
 //   * level: where the learner is starting, asked in plain words (D4). The answer is saved as
 //     the document's `level`;
 //   * any later step: the builder [OnboardingWidget.laterSteps] holds for it (the north star,
-//     goal, habit, tree and first lesson steps of Tasks 15 and 16). A step with no builder shows
-//     a holding line.
+//     goal, habit, tree and first practice steps of Tasks 15 and 16). A step with no builder
+//     shows a holding line.
 // Each move saves the next step to the document before it shows, so a restart, or another
 // device on the account, opens the step the learner was on. A failed save keeps the step on
 // screen and says why. On a wide web window the steps sit in one centered column no wider than
@@ -289,7 +289,7 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
           const SizedBox(height: QuietRoomMetrics.space16),
           Text(
             'A few short steps set up your study: what you will study, where '
-            'you are starting, and a first goal. Then your first lesson.',
+            'you are starting, and a first goal. Then your first practice.',
             style: qrText(t, size: 16),
           ),
           const SizedBox(height: QuietRoomMetrics.space32),

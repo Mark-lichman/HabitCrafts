@@ -1,14 +1,14 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The first lesson step, the last step of onboarding (plan 2026-12-11-onboarding, Task 16, End
+// The first practice step, the last step of onboarding (plan 2026-12-11-onboarding, Task 16, End
 // state 5, #321, #328). It follows the tree step (goal_steps.dart) and shows:
 //   * what the dots mean, in one card (progress_dots_info.dart): one dot is one right answer
 //     without help, each format fills at most one dot a day, and Learning ends when all fill;
 //   * the pace, the same line as Today's first-run line ([kTodayPaceLine], tonight_card.dart);
-//   * "Start today's lesson", which opens today's lesson ([openReviewSession]), as Start on
-//     Today does. A first launch there shows the seed confirmation, and the say card asks for
-//     the mic at its first use, as before.
-// When the lesson closes, the step offers Done. Done saves `done: true` to the onboarding
+//   * "Start today's practice", which opens today's practice ([openReviewSession]), as Start
+//     on Today does. A first launch there shows the seed confirmation, and the say card asks
+//     for the mic at its first use, as before.
+// When the practice closes, the step offers Done. Done saves `done: true` to the onboarding
 // document (onboarding_state.dart), then opens Today. The start gate then finds the account
 // onboarded. A failed save keeps the step on screen, and the onboarding screen says why.
 
@@ -29,19 +29,19 @@ import 'goal_steps.dart'
 import 'onboarding_state.dart';
 import 'onboarding_widget.dart';
 
-const String kFirstDayTitle = 'Your first lesson';
-const String kFirstDayStartLabel = "Start today's lesson";
-const String kFirstDayAgainLabel = 'Open the lesson again';
+const String kFirstDayTitle = 'Your first practice';
+const String kFirstDayStartLabel = "Start today's practice";
+const String kFirstDayAgainLabel = 'Open the practice again';
 const String kFirstDayDoneLabel = 'Done';
 
-/// Shown after the lesson closes, over Done.
+/// Shown after the practice closes, over Done.
 const String kFirstDayAfterLine =
-    'Your study is set up. Today shows your lesson each day.';
+    'Your study is set up. Today shows your practice each day.';
 
-/// The reason a lesson that failed to open carries to the crash reporter.
+/// The reason a practice that failed to open carries to the crash reporter.
 const String kFirstDayOpenFailedReason = 'onboarding: first lesson open failed';
 
-/// Opens today's lesson over [context], and completes when it closes.
+/// Opens today's practice over [context], and completes when it closes.
 typedef OpenFirstLesson = Future<void> Function(BuildContext context);
 
 /// Opens Today, after onboarding is done.
@@ -52,7 +52,7 @@ Future<void> _openReview(BuildContext context) => openReviewSession(context);
 /// Today is the start screen at `/`, behind the start gate.
 void _goToday(BuildContext context) => GoRouter.of(context).go('/');
 
-/// [state] marked done, on the first lesson step.
+/// [state] marked done, on the first practice step.
 OnboardingState onboardingDone(OnboardingState state) => OnboardingState(
       step: kOnboardingStepFirstDay,
       material: state.material,
@@ -61,7 +61,7 @@ OnboardingState onboardingDone(OnboardingState state) => OnboardingState(
       done: true,
     );
 
-/// The first lesson step by step name, for [OnboardingWidget.laterSteps].
+/// The first practice step by step name, for [OnboardingWidget.laterSteps].
 Map<String, OnboardingStepBuilder> onboardingFirstDaySteps({
   OpenFirstLesson openLesson = _openReview,
   OpenToday openToday = _goToday,
@@ -76,7 +76,7 @@ Map<String, OnboardingStepBuilder> onboardingFirstDaySteps({
           ),
     };
 
-/// The first lesson step: the dots, the pace, today's lesson, and Done.
+/// The first practice step: the dots, the pace, today's practice, and Done.
 class FirstDayStep extends StatefulWidget {
   const FirstDayStep({
     super.key,
@@ -99,7 +99,7 @@ class FirstDayStep extends StatefulWidget {
 }
 
 class _FirstDayStepState extends State<FirstDayStep> {
-  /// The lesson was opened and has closed.
+  /// The practice was opened and has closed.
   bool _opened = false;
   bool _busy = false;
 
@@ -109,7 +109,7 @@ class _FirstDayStepState extends State<FirstDayStep> {
     try {
       await widget.openLesson(context);
     } catch (e, s) {
-      // A lesson that does not open never traps the learner: Done still shows.
+      // A practice that does not open never traps the learner: Done still shows.
       reportCaught(e, s, reason: kFirstDayOpenFailedReason);
     }
     if (mounted) {

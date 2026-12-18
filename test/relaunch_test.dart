@@ -189,7 +189,7 @@ void main() {
   });
 
   test(
-      "the next day: today's lesson, no day missed, yesterday's wrong back in "
+      "the next day: today's practice, no day missed, yesterday's wrong back in "
       'Practice', () async {
     final store = await launchedStore();
     final first = DayPlan.decode((await store.day(day0))!.plan);
