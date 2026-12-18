@@ -152,6 +152,15 @@ class _SessionLayoutState extends State<SessionLayout> {
       );
 }
 
+/// The panel's label of [lesson]'s item [itemId]: its list label, so a same-kana word shows
+/// its meaning (D18), or [itemId] for an item the lesson does not hold.
+String lessonItemLabel(Lesson lesson, String itemId) =>
+    [
+      for (final i in lesson.items)
+        if (i.id == itemId) i.listLabel
+    ].firstOrNull ??
+    itemId;
+
 /// The panel data of [lesson] before its states are read: every item a seed, with one empty
 /// leaf per format [lookup] names.
 TreePanelData lessonPanelData(Lesson lesson,
@@ -162,7 +171,7 @@ TreePanelData lessonPanelData(Lesson lesson,
       items: [
         for (final i in lesson.items)
           TreePanelItem(
-            label: i.label,
+            label: i.listLabel,
             growth: itemGrowthOf(i.id, null, lookup(i.id)?.formats ?? const {}),
           ),
       ],
@@ -261,11 +270,8 @@ class _LessonSessionScreenState extends State<LessonSessionScreen> {
     }
     final progress = a.gain.progress;
     if (progress != null && mounted) {
-      final label = [
-        for (final i in widget.lesson.items)
-          if (i.id == id) i.label
-      ].firstOrNull;
-      _tree.addGain(TreePanelGain(label: label ?? id, progress: progress));
+      _tree.addGain(TreePanelGain(
+          label: lessonItemLabel(widget.lesson, id), progress: progress));
     }
   }
 
