@@ -121,6 +121,8 @@ void main() {
         reason: 'a finished lesson gives no New');
     expect(newIds(plan).intersection(scoredIn(old.lessons)), isEmpty,
         reason: 'a lesson added before the window gives no New');
+    expect(newIds(plan).difference(lessonNewIds(plan)), isNotEmpty,
+        reason: 'foundation items pass the filter');
 
     // The stored plan is the one built: a resume reads the same New.
     final stored = DayPlan.decode((await store.day(today))!.plan);

@@ -159,8 +159,9 @@ class LessonStanding {
               l
       ];
 
-  /// The ids of the items daily practice may take as new on [today]: the items of the
-  /// recent unfinished lessons.
+  /// The ids of the lesson items daily practice may take as new on [today]: the items of the
+  /// recent unfinished lessons. Foundation items sit on no lesson and pass in plan_builder.dart
+  /// (mayBeNew), so they are not in this set.
   Set<String> newItemScope(int today) => {
         for (final l in recentUnfinished(today))
           for (final i in l.items) i.id
