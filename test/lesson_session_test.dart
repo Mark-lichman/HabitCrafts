@@ -4,7 +4,8 @@
 // A lesson session runs its tries, voids the tick after the rule card, runs a misses round,
 // and shows each gain. The answer sheet shows right or wrong, the right answer and the gain.
 // Pictures show their word after an answer, and each voice carries its role label. A first
-// run logs `Source.lesson` and writes `lesson_done`; a repeat logs `Source.lessonRepeat`.
+// run logs `Source.lesson` and writes `lesson_done` at its last answer; a repeat logs
+// `Source.lessonRepeat`. Got it on a say try logs `Grade.self`, which earns no tick.
 
 import 'dart:async';
 import 'dart:convert';
@@ -376,9 +377,19 @@ void main() {
         'hear',
         'cell',
       ]);
-      expect(attempts.every((a) => a.grade == Grade.clear), isTrue);
+      // Got it on the say try is self-graded; every checked try is clear.
+      expect(attempts.map((a) => a.grade), [
+        Grade.clear,
+        Grade.clear,
+        Grade.clear,
+        Grade.clear,
+        Grade.self,
+        Grade.clear,
+        Grade.clear,
+      ]);
       expect(attempts.every((a) => a.sessionId == 'test'), isTrue);
-      // The first run's end writes lesson_done once, naming the lesson.
+      // The first run's last answer writes lesson_done once, naming the lesson, and the
+      // Finish tap writes no second one.
       final done = await _doneEvents(run.store);
       expect(done, hasLength(1));
       expect(done.single.body['lessonId'], lesson.id);
@@ -398,6 +409,97 @@ void main() {
       expect(run.finished!.answers.map((a) => a.lessonTry.key),
           [_pickMeaning.key]);
       expect(run.answered.single.gain.grew, isTrue);
+    });
+
+    testWidgets('the last answer finishes the lesson, and Finish adds nothing',
+        (tester) async {
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      final run = await _pump(tester, lesson);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+
+      // The answer sheet of the last try is on screen, and Finish is not tapped yet.
+      expect(find.text('Finish'), findsOneWidget);
+      expect(await run.store.lessonsDone(), {lesson.id});
+      expect(await _doneEvents(run.store), hasLength(1));
+
+      await _next(tester);
+      expect(find.byKey(const ValueKey('lesson-end')), findsOneWidget);
+      expect(find.text(kLessonEndNotSaved), findsNothing);
+      expect(await _doneEvents(run.store), hasLength(1));
+    });
+
+    testWidgets(
+        'a learner who leaves from the last answer sheet still finishes',
+        (tester) async {
+      final store = JpStoreMemory(clock: () => _now);
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+      expect(find.byKey(const ValueKey('answer-sheet')), findsOneWidget);
+
+      // Leave without Finish: the session goes away.
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(await store.lessonsDone(), {lesson.id});
+      expect(await _doneEvents(store), hasLength(1));
+    });
+
+    testWidgets(
+        'a learner who leaves while lesson_done is still being written still finishes',
+        (tester) async {
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+      expect(store.writes, 1);
+
+      // Leave while the write is open: it ends after the session is gone.
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      expect(await _doneEvents(store), isEmpty);
+      store.gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(store.writes, 1);
+      expect(await store.lessonsDone(), {lesson.id});
+    });
+
+    testWidgets('a write that fails after the learner leaves is reported once',
+        (tester) async {
+      final reasons = <String>[];
+      debugCrashRecorderOverride = (error, stack,
+              {required reason, required fatal}) async =>
+          reasons.add(reason);
+      addTearDown(() => debugCrashRecorderOverride = null);
+      final store = _HeldDoneStore();
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      store.gate.completeError(StateError('the disk is full'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(store.writes, 1);
+      expect(reasons, ['while marking ${lesson.id} done']);
+      expect(await _doneEvents(store), isEmpty);
+    });
+
+    testWidgets(
+        'a miss on the last try does not finish before the misses round',
+        (tester) async {
+      final lesson = _lesson(const [_newCard, _pickMeaning]);
+      final run = await _pump(tester, lesson);
+      await _next(tester);
+      await _answer(tester, _pickMeaning, right: false);
+      expect(await _doneEvents(run.store), isEmpty);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+      expect(await run.store.lessonsDone(), {lesson.id});
     });
   });
 
@@ -845,7 +947,9 @@ void main() {
       final a = (await run.store.attempts()).single;
       expect(a.template, 'sayCard');
       expect(a.selfGraded, isTrue);
-      expect(creditOf(a), AnswerCredit.earned);
+      // Got it is the learner's own word: no speech is scored, so it earns no tick.
+      expect(a.grade, Grade.self);
+      expect(creditOf(a), AnswerCredit.none);
     });
 
     testWidgets('a word plays with the narrator label', (tester) async {
@@ -881,10 +985,26 @@ void main() {
       await _tap(tester, const ValueKey('show-answer'));
       expect(find.byKey(const ValueKey('revealed-answer')), findsOneWidget);
       await _tap(tester, const ValueKey('got-it'));
-      expect(_progressGain(tester), '+1 toward Learning · Say');
+      expect(find.byKey(const ValueKey('answer-right')), findsOneWidget);
       final a = (await run.store.attempts()).single;
       expect(a.revealed, isTrue);
       expect(a.usedHelp, isFalse);
+      expect(a.grade, Grade.self);
+    });
+
+    testWidgets('a say try answered Got it earns no Say tick', (tester) async {
+      final run = await _pump(tester, _lesson(const [_sayIt]));
+      await _answer(tester, _sayIt);
+      expect(find.byKey(const ValueKey('progress-gain')), findsNothing);
+      expect(_gainLine(tester), kNoNewTick);
+      expect(run.answered.single.gain.grew, isFalse);
+      final a = (await run.store.attempts()).single;
+      expect(a.grade, Grade.self);
+      expect(creditOf(a), AnswerCredit.none);
+      expect(formatCredits('w1', await run.store.attempts())[AttemptFormat.say],
+          isNull);
+      final mastery = await run.store.mastery('w1');
+      expect(mastery?.ticks(AttemptFormat.say) ?? 0, 0);
     });
 
     testWidgets('build with tiles checks the order the tiles were placed in',
