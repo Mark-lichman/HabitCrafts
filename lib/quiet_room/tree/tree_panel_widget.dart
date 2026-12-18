@@ -217,10 +217,11 @@ class TreePanelController extends ValueNotifier<TreePanelData> {
 /// The live tree panel over [data].
 ///
 /// In a bounded height, the heading, the pill and the newest gains stay put, and the item
-/// list under them scrolls. The header takes at most [kTreePanelHeaderShare] of the height
-/// and scrolls on its own past that. On each try and each answer the list scrolls the "now" row into
-/// view, so a plan with dozens of items keeps the row and the gains in view.
-/// In an unbounded height the panel draws everything at full height and scrolls nothing.
+/// list under them scrolls. The header takes at most [kTreePanelHeaderShare] of the
+/// height and scrolls on its own past that. On each try and each answer the list scrolls
+/// the "now" row into view, so a plan with dozens of items keeps the row and the gains in
+/// view. In an unbounded height the panel draws everything at full height and scrolls
+/// nothing.
 class TreePanelWidget extends StatefulWidget {
   const TreePanelWidget({super.key, required this.data});
 
