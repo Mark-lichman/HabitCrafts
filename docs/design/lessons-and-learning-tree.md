@@ -66,8 +66,8 @@ The ADR `docs/adr/0001-lessons-feed-learning-practice-feeds-mastery.md` records 
 Daily practice is the Mastery path. It adds new items only from unfinished lessons added in the
 recent window, `kRecentLessonDays` in `lib/quiet_room/lessons/daily_choosing.dart` (Task 7).
 Foundation items (conjugation ideas, verb pairs and table rows) sit on no lesson, so they pass
-this filter (operator ruling 2026-12-17). The daily counts in `plan_builder.dart` stay. The daily new-item count is encouragement, not a cap on
-lessons.
+this filter (operator ruling 2026-12-17). The daily counts in `plan_builder.dart` stay. The daily
+new-item count is encouragement, not a cap on lessons.
 
 Home shows two cards (board LTHome):
 
