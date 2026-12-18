@@ -197,7 +197,7 @@ void expectPartOrder(DayPlan p) {
 }
 
 void main() {
-  test('the practice numbers:10 items, 2 new, 8 or 12 a day, 3 checks', () {
+  test('the practice numbers: 10 items, 2 new, 8 or 12 a day, 3 checks', () {
     expect(kLessonSize, 10);
     expect(kNewPerLesson, 2);
     expect(kNewPerDay, 8);
@@ -370,7 +370,7 @@ void main() {
       final store = JpStoreMemory();
       await study(store, {studiedLesson});
       final met = metItems(catalog.items, await studiedLessons(store));
-      // A learning word off the sheets stays out while studied items fill the lesson.
+      // A learning word off the sheets stays out while studied items fill the practice.
       for (final w in wordsOf(studiedLesson).take(9)) {
         await learning(store, w);
       }
