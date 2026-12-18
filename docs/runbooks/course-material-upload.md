@@ -148,6 +148,10 @@ client can write it. No rules deploy is needed for a sample.
 - **"jp_lessons_lean.json is not valid lean records", "is not JSON" or "is not a JSON
   object" on that file**: the lean file in the course folder is broken. The upload stops
   before any write. Fix the file, then upload again.
+- **"jp_lessons_lean.json: warning: ... key ... is the fixed tail of every example"**: the
+  upload goes on, but that pattern's fill-the-key blank falls on a phrase every example
+  ends with, so it tests a fixed phrase, not the rule. Set the pattern's `key` to the part
+  the rule changes, such as the た form before ほうが いいです, then upload again.
 - **`publish.py` stops with "No such file" for a bundle, a draft or a `.json` input**:
   `JP_COURSE_INPUT_DIR` is unset or the input folder is incomplete. Set it, and copy the
   missing files as the step "Name the folder for the pipeline" says.

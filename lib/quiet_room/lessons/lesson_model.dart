@@ -326,6 +326,7 @@ class LessonItem {
     this.kana = '',
     this.en = '',
     this.picture,
+    this.sameKana = false,
   });
 
   /// The id the study record keys it by.
@@ -339,6 +340,15 @@ class LessonItem {
 
   /// The picture file name, or null for an item with none.
   final String? picture;
+
+  /// True for a word whose kana another word of its sheet shares (D18). The builder has
+  /// merged a word with the same kana and the same surface already, so the two differ in
+  /// surface and meaning.
+  final bool sameKana;
+
+  /// The item's label in a list: [label], with its meaning in brackets when [sameKana], so
+  /// two words with one kana never show as two identical rows (D18).
+  String get listLabel => sameKana && en.isNotEmpty ? '$label ($en)' : label;
 }
 
 /// The tries of a lesson (D7). No match pairs, no odd one out (PIN-7).
