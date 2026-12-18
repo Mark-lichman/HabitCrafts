@@ -180,6 +180,7 @@ void main() {
         'StudiedLessonToggle':
             const StudiedLessonToggle(kind: StudiedKind.words, lesson: 2).goals,
         'StudiedSheetsList': const StudiedSheetsList().goals,
+        'SheetStudiedSwitch': const SheetStudiedSwitch(lesson: 2).goals,
         'LessonPageWidget': const LessonPageWidget(lesson: 2).goals,
         'QuietRoomGrammarWidget': const QuietRoomGrammarWidget().goals,
       };
@@ -212,6 +213,41 @@ void main() {
       expect([for (final i in m.goalItems) i.id]..sort(), [...goalIds]..sort());
       expect(studiedMoveNotice(m),
           startsWith('3 goal words and ${moving.length - 3} other words move'));
+    });
+
+    test(
+        'a sheet preview and a sheet change with no source passed name the '
+        'signed-in user\'s goal items', () async {
+      final store = JpStoreMemory();
+      final before = await studiedLessons(store);
+      final after =
+          withSheetStudied(before, 2, sheetStudiedKinds(course, 2), true);
+      final held = metItems(course.items, before);
+      final met = metItems(course.items, after);
+      final moving = [
+        for (final i in course.items)
+          if (met.contains(i.id) && !held.contains(i.id)) i.id
+      ];
+      expect(moving.length, greaterThan(3));
+      final goalIds = moving.take(3).toList()..sort();
+      final goals = GoalStore(firestore: db, uid: 'learner-1');
+      await goals.saveBigGoal(_big('coffee'));
+      await goals.saveSmallGoal(_small('coffee', goalIds));
+
+      final signedOut = await previewSheetStudied(store, course, 2, true);
+      expect(signedOut.goalItems, isEmpty);
+
+      signIn('learner-1');
+      final preview = await previewSheetStudied(store, course, 2, true);
+      expect([for (final i in preview.goalItems) i.id]..sort(), goalIds);
+      final unchanged = await studiedLessons(store);
+      expect(unchanged.wordLessons, before.wordLessons,
+          reason: 'a preview writes nothing');
+      expect(unchanged.grammarLessons, before.grammarLessons,
+          reason: 'a preview writes nothing');
+
+      final change = await changeSheetStudied(store, course, 2, true);
+      expect([for (final i in change.goalItems) i.id]..sort(), goalIds);
     });
 
     test('the daily lesson with default settings draws New from stored goals',
