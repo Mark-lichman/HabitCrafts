@@ -176,6 +176,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart'
     show PointKind, SkillStatus, pointsAcrossGoals;
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/goals/goal_tree_widget.dart'
     show SkillBranch, goalTreeOf, mainGoalOf;
 import '/quiet_room/report_caught.dart';
@@ -937,13 +938,30 @@ class _SessionWidgetState extends State<SessionWidget> {
   // The day's counts.
   final Map<Grade, int> _counts = {};
 
-  /// The items mastered today, by id, and their titles in the order found. Two items may
-  /// share a title (a word listed twice, PIN-16), so the end card lists each item.
+  /// The items mastered today, by id, and their labels ([_listLabel]) in the order found.
+  /// Two items may share a label (a word listed twice, PIN-16), so the end card lists each
+  /// item.
   final Set<String> _masteredIds = {};
   final List<String> _masteredToday = [];
 
   /// The end card's goal line, Words, waiting count and level-up line, read at each end.
   SessionMoments _moments = SessionMoments.none;
+
+  /// The kana that two or more words of this session share (PIN-18). It reads the plan's
+  /// entries and the entries One more and Catch up can add, so a word is labeled the same
+  /// before and after its partner joins.
+  late final Set<String> _sameKana = sameKanaOf([
+    for (final id in {
+      for (final e in widget.plan.entries) e.itemId,
+      for (final e in widget.plan.stretchEntries) e.itemId,
+      for (final e in widget.plan.catchUpEntries) e.itemId,
+    })
+      if (widget.catalog.byId(id) case final item?) item,
+  ]);
+
+  /// [item]'s label in a list of this session's items: its heading, with its meaning when
+  /// another word of the session has its kana ([itemListLabel]).
+  String _listLabel(ItemDef item) => itemListLabel(item, sameKana: _sameKana);
 
   /// The live tree panel's data (Task 9): the plan's items, seeds until `_loadTree` reads
   /// their states.
@@ -955,7 +973,7 @@ class _SessionWidgetState extends State<SessionWidget> {
   ));
 
   TreePanelItem _panelItem(ItemDef item, MasteryState? state) => TreePanelItem(
-      label: itemHeading(item),
+      label: _listLabel(item),
       growth: itemGrowthOf(item.id, state, item.formats));
 
   @override
@@ -1114,7 +1132,7 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   /// Lists [item] on the end card once, by id.
   void _noteMastered(ItemDef item) {
-    if (_masteredIds.add(item.id)) _masteredToday.add(itemHeading(item));
+    if (_masteredIds.add(item.id)) _masteredToday.add(_listLabel(item));
   }
 
   /// Shows the entry at [_index], the soft stop, or the end.
@@ -1309,8 +1327,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     _tree.grow({item.id: itemGrowthOf(item.id, after, item.formats)});
     final progress = answerProgressOf(before, after);
     if (progress != null) {
-      _tree
-          .addGain(TreePanelGain(label: itemHeading(item), progress: progress));
+      _tree.addGain(TreePanelGain(label: _listLabel(item), progress: progress));
     }
   }
 

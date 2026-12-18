@@ -253,27 +253,30 @@ const int _today = 300;
 
 DateTime _at(int day) => dayStart(day).add(const Duration(hours: 6));
 
-DayPlan _plan(List<ItemDef> items) => DayPlan(
+QueueEntry _entryOf(ItemDef i) => QueueEntry(
+    itemId: i.id,
+    kind: i.kind,
+    section: PlanSection.practice,
+    costSeconds: 10,
+    wasDue: true,
+    lesson: i.lesson);
+
+/// A plan of [items], with [stretch] as the entries One more can add and [catchUp] as the
+/// entries Catch up can add.
+DayPlan _plan(List<ItemDef> items,
+        {List<ItemDef> stretch = const [], List<ItemDef> catchUp = const []}) =>
+    DayPlan(
       day: _today,
       builtAtUtc: _at(_today).toUtc(),
-      entries: [
-        for (final i in items)
-          QueueEntry(
-              itemId: i.id,
-              kind: i.kind,
-              section: PlanSection.practice,
-              costSeconds: 10,
-              wasDue: true,
-              lesson: i.lesson),
-      ],
+      entries: [for (final i in items) _entryOf(i)],
       daysMissed: 0,
       targetSeconds: kTargetSeconds,
       ceilingSeconds: kCeilingSeconds,
       newSkip: NewSkip.none,
-      stretchOffer: false,
-      stretchEntries: const [],
-      catchUpOffer: false,
-      catchUpEntries: const [],
+      stretchOffer: stretch.isNotEmpty,
+      stretchEntries: [for (final i in stretch) _entryOf(i)],
+      catchUpOffer: catchUp.isNotEmpty,
+      catchUpEntries: [for (final i in catchUp) _entryOf(i)],
     );
 
 /// A probe that shows its item and hands on a clear on its first scored probe.
@@ -293,9 +296,10 @@ Widget _clearProbe(BuildContext context, SessionProbeRequest r) {
 }
 
 Future<JpStoreMemory> _pumpPractice(
-    WidgetTester tester, double width, DayPlan plan) async {
+    WidgetTester tester, double width, DayPlan plan,
+    {JpStoreMemory? seeded}) async {
   await _size(tester, width);
-  final store = JpStoreMemory();
+  final store = seeded ?? JpStoreMemory();
   await store.putDay(DayRecord(day: _today, plan: plan.encode(), position: 0));
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
@@ -612,6 +616,111 @@ void main() {
       expect(find.byKey(const ValueKey('tree-panel')), findsOneWidget);
       expect(find.byKey(ValueKey('tree-item ${words[0].id}')), findsOneWidget);
       expect(find.byKey(ValueKey('tree-now ${words[0].id}')), findsOneWidget);
+    });
+
+    group('two words with one kana (PIN-18)', () {
+      // The test course reads 橋 "bridge" (L32_06) and 箸 "chopsticks" (L33_06) both as
+      // はし. The labels below are written out, not built with the app's label helper.
+      final bridge = _catalog.byId('L32_06')!;
+      final chopsticks = _catalog.byId('L33_06')!;
+      // A word whose kana no other word of the plan has.
+      final lone = words.firstWhere((w) => w.title != bridge.title);
+
+      String rowLabel(WidgetTester tester, ItemDef item) {
+        final texts = tester.widgetList<Text>(find.descendant(
+            of: find.byKey(ValueKey('tree-item ${item.id}')),
+            matching: find.byType(Text)));
+        return texts.first.data!;
+      }
+
+      Future<void> clear(WidgetTester tester, ItemDef item) async {
+        await tester.tap(find.byKey(ValueKey('clear ${item.id}')));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump();
+        }
+      }
+
+      testWidgets(
+          'the panel labels each with its meaning, in its row and in its gain line',
+          (tester) async {
+        expect(bridge.title, 'はし');
+        expect(chopsticks.title, 'はし');
+        await _pumpPractice(tester, 1280, _plan([bridge, chopsticks, lone]));
+        expect(rowLabel(tester, bridge), 'はし (bridge)');
+        expect(rowLabel(tester, chopsticks), 'はし (chopsticks)');
+        // A word with no partner keeps its plain kana.
+        expect(rowLabel(tester, lone), lone.title);
+
+        String gain() => tester
+            .widget<Text>(find.byKey(const ValueKey('tree-gain 0')))
+            .data!;
+        await clear(tester, bridge);
+        expect(gain(), startsWith('はし (bridge) · '));
+        await tester.tap(find.text('Next'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump();
+        }
+        await clear(tester, chopsticks);
+        expect(gain(), startsWith('はし (chopsticks) · '));
+        // The row a card rejoins the panel with keeps its label.
+        expect(rowLabel(tester, bridge), 'はし (bridge)');
+        expect(rowLabel(tester, chopsticks), 'はし (chopsticks)');
+        await tester.tap(find.text('Next'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump();
+        }
+        await clear(tester, lone);
+        expect(gain(), startsWith('${lone.title} · '));
+      });
+
+      testWidgets('one of the pair alone keeps its plain kana', (tester) async {
+        await _pumpPractice(tester, 1280, _plan([bridge, lone]));
+        expect(rowLabel(tester, bridge), 'はし');
+        await clear(tester, bridge);
+        expect(
+            tester.widget<Text>(find.byKey(const ValueKey('tree-gain 0'))).data,
+            startsWith('はし · '));
+      });
+
+      for (final (name, plan) in [
+        ('One more', _plan([bridge], stretch: [chopsticks])),
+        ('Catch up', _plan([bridge], catchUp: [chopsticks])),
+      ]) {
+        testWidgets(
+            'a word whose partner $name can add is labeled with its meaning '
+            'from the start', (tester) async {
+          await _pumpPractice(tester, 1280, plan);
+          expect(rowLabel(tester, bridge), 'はし (bridge)');
+        });
+      }
+
+      testWidgets('the end card lists each Mastered one with its meaning',
+          (tester) async {
+        // Each is Waiting with two right checks, so today's due answer is its last check.
+        final store = JpStoreMemory();
+        for (final w in [bridge, chopsticks]) {
+          await store.putMastery(MasteryState(
+            itemId: w.id,
+            status: MasteryStatus.waiting,
+            leftLearningOn: _today - 19,
+            checks: 2,
+            checkFrom: _today - 12,
+            lastScoredDay: _today - 12,
+          ));
+        }
+        await _pumpPractice(tester, 400, _plan([bridge, chopsticks]),
+            seeded: store);
+        for (final w in [bridge, chopsticks]) {
+          await clear(tester, w);
+          await tester.tap(find.text('Next'));
+          for (var i = 0; i < 6; i++) {
+            await tester.pump();
+          }
+        }
+        expect(find.text('Mastered today'), findsOneWidget);
+        expect(find.text('はし (bridge)'), findsOneWidget);
+        expect(find.text('はし (chopsticks)'), findsOneWidget);
+      });
     });
 
     // The app hosts practice inside QrStudyScaffold, whose content is capped at the
