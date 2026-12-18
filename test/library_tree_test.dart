@@ -280,6 +280,46 @@ void main() {
     expect(find.text(kTreeNotLoaded), findsNothing);
   });
 
+  testWidgets(
+      'the search box hides on Your tree and comes back with its text on Lessons',
+      (tester) async {
+    await preloadCourse(tester);
+    final weeks = [week('w1', 'Week 1: Hello'), week('w2', 'Week 2: Food')];
+    // The Lessons tab listens again after Your tree, so each listen gets the rows.
+    await pumpStudyScreen(
+        tester,
+        QuietRoomLibraryWidget(
+          lessons: Stream<List<LessonsRecord>>.multi((c) {
+            c.add(weeks);
+            c.close();
+          }),
+          articles: Stream<List<ArticlesRecord>>.value(const []),
+        ));
+    await settle(tester);
+
+    expect(find.byType(TextField), findsOneWidget,
+        reason: 'the Lessons tab shows the search box');
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await settle(tester);
+    expect(find.text('Week 2: Food'), findsNothing);
+
+    await openTree(tester);
+    expect(find.byType(YourTree), findsOneWidget);
+    expect(find.byType(TextField), findsNothing,
+        reason: 'the Your tree tab has no search box');
+
+    await tester.tap(find.byKey(kLibraryLessonsTabKey));
+    await settle(tester);
+    expect(find.byType(TextField), findsOneWidget,
+        reason: 'the Lessons tab shows the search box again');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'Hello',
+        reason: 'the box keeps its old text');
+    expect(find.text('Week 1: Hello'), findsOneWidget);
+    expect(find.text('Week 2: Food'), findsNothing,
+        reason: 'the old text still filters the Lessons tab');
+  });
+
   testWidgets('the Lessons tab keeps the Week rows and drops the course rows',
       (tester) async {
     await preloadCourse(tester);
