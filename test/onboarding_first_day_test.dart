@@ -159,7 +159,7 @@ void main() {
   });
 
   testWidgets(
-      'the first lesson step explains the dots in one card and says the pace, '
+      'the first practice step explains the dots in one card and says the pace, '
       'in plain words', (tester) async {
     final h = _Harness();
     await h.store.save(_atFirstDay);
@@ -177,7 +177,7 @@ void main() {
     expect(kFirstDayStartLabel, "Start today's practice",
         reason: 'the daily practice is never called a lesson');
     expect(find.text(kFirstDayDoneLabel), findsNothing,
-        reason: 'Done waits for the lesson');
+        reason: 'Done waits for the practice');
     final text = _screenText(tester);
     expect(_notPlain.hasMatch(text), isFalse, reason: text);
   });
@@ -193,7 +193,7 @@ void main() {
     expect(h.lessonsOpened, 1);
     expect(find.text('close lesson'), findsOneWidget);
     expect((await h.doc())!['done'], isFalse,
-        reason: 'opening the lesson does not end onboarding');
+        reason: 'opening the practice does not end onboarding');
 
     await _tap(tester, find.text('close lesson'));
     expect(find.text(kFirstDayDoneLabel), findsOneWidget);
@@ -237,7 +237,8 @@ void main() {
     expect((await h.doc())!['done'], isTrue);
   });
 
-  testWidgets('a lesson that fails to open still offers Done', (tester) async {
+  testWidgets('a practice that fails to open still offers Done',
+      (tester) async {
     final capture = CaughtCapture();
     final h = _Harness();
     await h.store.save(_atFirstDay);
@@ -264,7 +265,7 @@ void main() {
     expect(h.todayOpened, 1);
   });
 
-  testWidgets('Back on the first lesson step goes to the tree step',
+  testWidgets('Back on the first practice step goes to the tree step',
       (tester) async {
     final h = _Harness();
     await h.store.save(_atFirstDay);
@@ -275,7 +276,7 @@ void main() {
     expect((await h.doc())!['done'], isFalse);
   });
 
-  testWidgets('a restart on the first lesson step opens it again',
+  testWidgets('a restart on the first practice step opens it again',
       (tester) async {
     final h = _Harness();
     await h.store.save(_atFirstDay);
