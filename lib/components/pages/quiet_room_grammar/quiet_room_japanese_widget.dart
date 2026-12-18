@@ -19,7 +19,7 @@
 //     (milestone_reminder.dart, plan 2026-11-30, Task 17), the same ones the signed-in Today
 //     shows;
 //   * the mastered count, the kept rate over the last [kKeptRateDays] days, and the habit line:
-//     the study nights, counted from finished lessons. No session dots (D6): they worked like
+//     the study nights, counted from finished practices. No session dots (D6): they worked like
 //     a streak;
 //   * the core skills (core_skills.dart, plan 2026-11-30, Task 12): Words and Grammar as
 //     Mastered and studied out of everything on the sheets, and Listening and Conversation at
@@ -395,7 +395,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   }
 
   /// The learner's goals, or none when they fail to load. The failure is reported (S4), and
-  /// Tonight still shows the lesson.
+  /// Tonight still shows the daily practice.
   Future<GoalSnapshot> _loadGoals() async {
     try {
       return await widget.goals.load();
@@ -406,7 +406,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   }
 
   /// The core skills, or null when they fail to load. The failure is reported (S4), and
-  /// Tonight still shows the lesson.
+  /// Tonight still shows the daily practice.
   Future<CoreSkills?> _loadSkills(
       JpStore store, ItemCatalog catalog, GoalSnapshot goals) async {
     try {

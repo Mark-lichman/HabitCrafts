@@ -85,7 +85,7 @@ const Map<ItemKind, int> kCostSeconds = {
 /// The items in one daily practice (Daily practice rule 1).
 const int kLessonSize = 10;
 
-/// The most New items in one lesson.
+/// The most New items in one daily practice.
 const int kNewPerLesson = 2;
 
 /// New items a day, and the cap when the previous day's practice was answered to its end
@@ -108,7 +108,7 @@ const int kReturnModeDaysMissed = 2;
 /// Level-0 items (particles, forms, pairs, table rows) first in the intake order.
 const int kFoundationNewPerDay = 2;
 
-/// The numbers one lesson is built with. Tests and the simulator pass smaller ones.
+/// The numbers one daily practice is built with. Tests and the simulator pass smaller ones.
 class PlanBudget {
   const PlanBudget({
     this.targetSeconds = kTargetSeconds,
@@ -171,7 +171,7 @@ enum NewSkip {
   String get legacyName => this == capReached ? targetSpent.name : name;
 }
 
-/// One row of the lesson: one item, asked once (unless re-asked or requeued).
+/// One row of the practice: one item, asked once (unless re-asked or requeued).
 class QueueEntry {
   const QueueEntry({
     required this.itemId,
@@ -204,7 +204,7 @@ class QueueEntry {
   /// pick. The teach card earns nothing.
   final bool teach;
 
-  /// The item had no answer when the lesson was built: it counts toward the day's new cap.
+  /// The item had no answer when the practice was built: it counts toward the day's new cap.
   final bool fresh;
 
   /// A surprise check. Never shown as one, and never with a date.

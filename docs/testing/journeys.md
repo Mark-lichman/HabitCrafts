@@ -318,7 +318,7 @@ the studied-word places and the break threshold in `plan_builder.dart`, the cred
 (`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec
 is `docs/learning-and-mastery-pathways.md`.
 
-**Steps:** launch → the Japanese home → the hero's Start → the practice: teach cards, then practice,
+**Steps:** launch → the Japanese home → the hero's Start → teach cards, then practice items,
 then surprise checks → the done card → back to the home.
 
 **Assertions:**

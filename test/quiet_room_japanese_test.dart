@@ -997,14 +997,14 @@ void main() {
     });
 
     testWidgets(
-        'the habit line counts study nights from finished lessons, and no session '
+        'the habit line counts study nights from finished practices, and no session '
         'dots show (D6)', (tester) async {
       final store = JpStoreMemory();
       await seedFromLessons(day0 - 40, store, catalog,
           nowUtc: at(day0 - 40).toUtc());
       final plan = jsonEncode(emptyPlan().toJson());
-      // Finished lessons 38 days ago (past any 14-day window), 3 days ago and yesterday; a
-      // lesson left under way 2 days ago is no study night.
+      // Finished practices 38 days ago (past any 14-day window), 3 days ago and yesterday; a
+      // practice left under way 2 days ago is no study night.
       await store
           .putDay(DayRecord(day: day0 - 38, plan: plan, completed: true));
       await store.putDay(DayRecord(day: day0 - 3, plan: plan, completed: true));
