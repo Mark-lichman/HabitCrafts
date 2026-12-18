@@ -2,8 +2,9 @@
 name: a-goal-save-replaces-the-whole-document-so-an-older-build-drops-fields-a-later-build-adds
 description: Goal store saves replace the document, so only enum values round-trip and unknown keys are lost
 metadata:
+  promoted: dev/2026-12-09-starter-tree@phase-2
   type: project
-  keywords: [goal store, GoalStore, saveBigGoal, saveSmallGoal, set merge, SetOptions merge, unknown field, forward compatibility, round trip, jp_goals, older build]
+  keywords: [goal store, GoalStore, saveBigGoal, saveSmallGoal, set merge, SetOptions merge, unknown field, forward compatibility, round trip, jp_goals, older build, field rename, practiceDaysPerWeek, lessonsPerWeek, migrate_practice_days]
   provenance: code-verified
   slug: a-goal-save-replaces-the-whole-document-so-an-older-build-drops-fields-a-later-build-adds
   phase: 4
@@ -26,3 +27,8 @@ Phase 2 added two such keys to `BigGoal` in `lib/quiet_room/goals/goal_model.dar
 Ruled by the operator (Mark, 2026-12-10): an older build that saves a paced goal and drops the pace fields is accepted as is.
 
 Verify still present before acting: Grep `.set(` in `lib/quiet_room/goals/goal_store.dart` and confirm no `SetOptions` @ phase 4. Read on the `_refinery` worktree (HEAD `fad19b2`, same tree as the landed tip, rung 2).
+
+Lessons-and-learning-tree phase 4 recurrence (landed tip `e2ca5a0`, read at its source tree `045e9b0`, rung 2): Task 14 renamed the stored pace field `lessonsPerWeek` to `practiceDaysPerWeek`. `BigGoal.fromMap` reads no fallback from the old key. `BigGoal.toMap` never writes `lessonsPerWeek`. The operator ruled on 2026-12-18 to migrate only the operator account, with the one-off `tool/migrate_practice_days.mjs`.
+- The full-replace save makes the rename order-sensitive in both directions. An older build that saves a goal drops the new key. A new build that saves a goal before the script runs drops the old key, so the script then finds nothing to copy.
+- The rename audit caught the second direction on round 3, after the first round only warned about the older build. The doc paragraph "The goal pace field" in `docs/japanese-lessons.md` now says: take the new build, run the script, then save any goal.
+- Lesson: when a plan renames a stored field with no read fallback, write the operator procedure for both orders of build and script. Verify still present before acting: Grep `practiceDaysPerWeek` in `lib/quiet_room/goals/goal_model.dart`.
