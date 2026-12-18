@@ -536,4 +536,57 @@ void main() {
     expect(move.isEmpty, isTrue);
     expect(await store.eventsOfKind(JpEventKind.studied), hasLength(2));
   });
+
+  // The manual test docs must send the tester to a screen the Library still has. The Sheets
+  // tab is gone (PIN-13), and a sheet change waits for a confirm (PIN-14). The names come
+  // from the widgets' own constants, so a renamed tab or button fails here.
+  group('the manual test docs follow the Library', () {
+    final journeys = File('docs/testing/journeys.md').readAsStringSync();
+    final plan =
+        File('docs/testing/learning-mastery-test-plan.md').readAsStringSync();
+
+    /// The text of the journey whose heading starts with `## [id] `, up to the next rule.
+    String journey(String id) {
+      final start = journeys.indexOf('## $id ');
+      expect(start, isNot(-1), reason: 'journeys.md has a $id heading');
+      final end = journeys.indexOf('\n---', start);
+      return journeys.substring(start, end == -1 ? journeys.length : end);
+    }
+
+    /// The numbered step of the phone run that names the Studied change.
+    String phoneStep() => plan.split('\n').singleWhere((l) =>
+        RegExp(r'^\d+\. ').hasMatch(l) && l.contains('Unmark a studied'));
+
+    test('no step names the removed Sheets tab', () {
+      final tab = RegExp(r'\bSheets\b');
+      for (final doc in {'journeys.md': journeys, 'test plan': plan}.entries) {
+        final hits = [
+          for (final l in doc.value.split('\n'))
+            if (tab.hasMatch(l)) l,
+        ];
+        expect(hits, isEmpty, reason: '${doc.key} names a Sheets screen');
+      }
+    });
+
+    test('J15 goes through Your tree, the preview line and Confirm', () {
+      final j15 = journey('J15');
+      final steps =
+          j15.split('\n').singleWhere((l) => l.startsWith('**Steps:**'));
+      expect(steps, contains('Library → $kYourTreeTitle → a sheet'));
+      expect(steps, contains('$kStudiedLabel switch'));
+      expect(steps, contains('preview line → $kStudiedConfirm'));
+      expect(j15, contains('Nothing is written until $kStudiedConfirm'));
+      expect(j15, contains(kStudiedCancel));
+    });
+
+    test('J18 opens Your tree and a lesson', () {
+      expect(journey('J18'), contains('$kYourTreeTitle and a lesson'));
+    });
+
+    test('the phone run opens Your tree and confirms the change', () {
+      final step = phoneStep();
+      expect(step, contains('Open $kYourTreeTitle in the Library.'));
+      expect(step, contains('$kStudiedConfirm the change.'));
+    });
+  });
 }
