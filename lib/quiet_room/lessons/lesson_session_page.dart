@@ -66,7 +66,10 @@ const String kLessonNotOpened = 'Could not open the lesson:';
   return null;
 }
 
-/// Opens the session of lesson [lessonId], and completes when it closes.
+/// Opens the session of lesson [lessonId]. The future completes when the session is popped.
+/// Under the router, a session left by See your tree with no tree marker (or no tree beneath)
+/// is replaced by a go, so its future never completes. Only a caller that passes [fromTree]
+/// may await it and reread.
 ///
 /// Under the app's router it pushes the lesson session route, so the web address names the
 /// lesson. With no router, as in a widget test, it pushes [LessonSessionPage] with what the
