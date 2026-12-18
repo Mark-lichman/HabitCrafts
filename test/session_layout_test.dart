@@ -849,6 +849,80 @@ void main() {
       expect(find.byType(BottomSheet), findsOneWidget);
       expectBothInView(tester);
     });
+
+    /// The long lesson's panel data with the pill, three gains and [now] as the current row.
+    TreePanelData longPanel(String now) =>
+        lessonPanelData(longLesson, lookup: lookup).copyWith(
+          nowItemId: now,
+          gains: [
+            for (var n = 1; n <= kTreePanelGains; n++)
+              TreePanelGain(
+                  label: 'item $n', progress: AnswerProgress.check(n)),
+          ],
+        );
+
+    // A landscape phone gives the sheet little height, and a large text scale grows the
+    // header past it. The header must yield, not overflow or push the list out of view.
+    for (final scale in [1.0, 1.5]) {
+      testWidgets(
+          'on a short sheet at a ${scale}x text scale the header yields to the list',
+          (tester) async {
+        tester.view.physicalSize = const Size(400, 360);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final panel = TreePanelController(longPanel(id(count)));
+        addTearDown(panel.dispose);
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: SessionLayout(
+                panel: panel, session: const SizedBox(height: 100)),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('tree-button')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        final list = tester.getRect(find.byKey(const ValueKey('tree-items')));
+        expectInside(tester, find.byKey(ValueKey('tree-item ${id(count)}')),
+            list, 'the current row');
+      });
+    }
+
+    // A misses round can return to an item far above the current row, so the list must
+    // scroll back up to it too.
+    testWidgets(
+        'the list scrolls back up when the current row moves to the top',
+        (tester) async {
+      await _size(tester, 400);
+      final panel = TreePanelController(longPanel(id(count)));
+      addTearDown(panel.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+                width: kTreePanelWidth,
+                height: 500,
+                child: LiveTreePanel(panel: panel)),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      var list = tester.getRect(find.byKey(const ValueKey('tree-items')));
+      expectInside(tester, find.byKey(ValueKey('tree-item ${id(count)}')), list,
+          'the last row');
+      expect(tester.getRect(find.byKey(ValueKey('tree-item ${id(1)}'))).top,
+          lessThan(list.top),
+          reason: 'the first row starts scrolled out above the list');
+      panel.setNow(id(1), null);
+      await tester.pumpAndSettle();
+      list = tester.getRect(find.byKey(const ValueKey('tree-items')));
+      expectInside(tester, find.byKey(ValueKey('tree-item ${id(1)}')), list,
+          'the first row');
+    });
   });
 
   test('the panel keeps the newest gains first, at most kTreePanelGains', () {

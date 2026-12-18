@@ -13,7 +13,8 @@
 //
 // A plan can hold dozens of items (operator ruling (a), 2026-12-17). So the newest gains sit
 // above the item list and stay put, and in a bounded height the list scrolls on its own and
-// brings the "now" row into view on each try.
+// brings the "now" row into view on each try. On a short screen the header scrolls on its own
+// past [kTreePanelHeaderShare] of the height, so the list keeps the rest.
 //
 // It only draws. [TreePanelController] holds what it draws, and [LiveTreePanel] (below)
 // rebuilds the panel when the controller changes, so the panel updates after each
@@ -53,6 +54,9 @@ const String kNowMark = 'now';
 
 /// The gains the panel keeps, newest first.
 const int kTreePanelGains = 3;
+
+/// The most of a bounded panel's height its header takes, so the item list keeps the rest.
+const double kTreePanelHeaderShare = 0.5;
 
 /// The learner-facing name of each stage (D6, GLOSSARY.md).
 const Map<ItemStage, String> kStageNames = {
@@ -213,7 +217,8 @@ class TreePanelController extends ValueNotifier<TreePanelData> {
 /// The live tree panel over [data].
 ///
 /// In a bounded height, the heading, the pill and the newest gains stay put, and the item
-/// list under them scrolls. On each try and each answer the list scrolls the "now" row into
+/// list under them scrolls. The header takes at most [kTreePanelHeaderShare] of the height
+/// and scrolls on its own past that. On each try and each answer the list scrolls the "now" row into
 /// view, so a plan with dozens of items keeps the row and the gains in view.
 /// In an unbounded height the panel draws everything at full height and scrolls nothing.
 class TreePanelWidget extends StatefulWidget {
@@ -339,15 +344,23 @@ class _TreePanelWidgetState extends State<TreePanelWidget> {
             ),
           );
         }
+        // The header takes at most [kTreePanelHeaderShare] of the height and scrolls on its
+        // own past that, so a short sheet or a large text scale keeps room for the list and
+        // never overflows.
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(pad, pad, pad, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: top,
+            ConstrainedBox(
+              key: const ValueKey('tree-header'),
+              constraints: BoxConstraints(
+                  maxHeight: c.maxHeight * kTreePanelHeaderShare),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(pad, pad, pad, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: top,
+                ),
               ),
             ),
             Flexible(
