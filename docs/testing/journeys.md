@@ -302,7 +302,7 @@ regulation.
 
 ---
 
-## J13 — Daily Japanese lesson
+## J13 — Daily practice
 
 **Actor:** signed-in learner on the phone or the web · **Status:** UNVERIFIED (rewritten 2026-11-30
 for `docs/plans/2026-11-30-learning-mastery-build.md`)
@@ -312,13 +312,13 @@ default runs from `kSeedFirstWordLesson` to `kSeedLastWordLesson` for words and 
 `kSeedFirstGrammarLesson` to `kSeedLastGrammarLesson` for grammar, in `seed.dart`). A goal with
 open small goals.
 
-The numbers below live in code, not here: the lesson size, the new items per lesson and per day,
-the studied-word places and the break threshold in `plan_builder.dart`, the credits per format in
-`attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery_rule.dart`
-(`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec
-is `docs/learning-and-mastery-pathways.md`.
+The numbers below live in code, not here: the daily practice size, the new items per practice and
+per day, the studied-word places and the break threshold in `plan_builder.dart`, the credits per
+format in `attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery_rule.dart`
+(`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec is
+`docs/learning-and-mastery-pathways.md`.
 
-**Steps:** launch → the Japanese home → the hero's Start → teach cards, then practice items,
+**Steps:** launch → the Japanese home → the hero's Start → the cards: teach cards, then practice,
 then surprise checks → the done card → back to the home.
 
 **Assertions:**
@@ -367,7 +367,7 @@ the home.
 2. It has new and practice cards, never a surprise check.
 3. Each card trains a format the item has not earned today. Right answers earn credit.
 4. New items in extra practice count toward the day's cap of new items (`kNewPerDay`, or
-   `kNewPerDayFinished` when the previous lesson was finished, in `plan_builder.dart`).
+   `kNewPerDayFinished` when the previous day's practice was finished, in `plan_builder.dart`).
 5. When every format is earned today, the card says nothing is left to practice
    (`kExtraPracticeEmpty`).
 
@@ -380,7 +380,7 @@ the home.
 **Actor:** signed-in learner · **Status:** UNVERIFIED
 
 **Steps:** Library → Your tree → a sheet → Studied switch → read the preview line → Confirm →
-the next lesson.
+the next daily practice.
 
 **Assertions:**
 1. Every sheet on Your tree shows one Studied switch, for its word list and its grammar
@@ -389,7 +389,7 @@ the next lesson.
    example "3 goal words move from new to practice".
 3. Nothing is written until Confirm. Cancel leaves the switch and the study record as they were.
 4. After Confirm, the notice under the switch says what moved.
-5. The next lesson treats items on an unmarked sheet as new, with a teach card first.
+5. The next daily practice treats items on an unmarked sheet as new, with a teach card first.
 6. Words and Grammar on the goal show Mastered and studied, out of everything on the sheets.
    Marking a sheet changes studied, never Mastered.
 7. A change on one device shows on the other after sync. The later change wins.
