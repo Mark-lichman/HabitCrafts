@@ -4,8 +4,9 @@
 //
 // `onLaunch` builds and stores today's plan with the lessons `LaunchSettings.lessons` holds,
 // so the stored plan takes New only from unfinished lessons added in the recent window, the
-// same rule as extra practice. A test injects the lessons, so no case loads the course.
-// Without lessons the New sources stay unfiltered, as the older relaunch cases expect.
+// same rule as extra practice. A foundation item sits on no lesson, so the filter lets it
+// through (operator ruling 2026-12-17). A test injects the lessons, so no case loads the
+// course. Without lessons the New sources stay unfiltered, as the older relaunch cases expect.
 
 import 'dart:convert';
 import 'dart:io';
@@ -56,6 +57,13 @@ Set<String> newIds(DayPlan p) => {
         if (e.section == PlanSection.newItems || e.fresh) e.itemId
     };
 
+/// [newIds] without the foundation items: the New that a lesson scopes. A foundation item sits
+/// on no lesson, so the recent-lesson filter lets it through (operator ruling 2026-12-17).
+Set<String> lessonNewIds(DayPlan p) => {
+      for (final id in newIds(p))
+        if (!(catalog.byId(id)?.isFoundation ?? false)) id
+    };
+
 /// The first word sheet of the test course, outside [skip], with at least [lessons] lessons
 /// that each hold 3 or more scored items.
 LessonSheet wordSheet({int lessons = 1, Set<int> skip = const {}}) =>
@@ -94,8 +102,9 @@ void main() {
     old = wordSheet(skip: {recent.number!});
   });
 
-  test('a launch with lessons takes New only from recent unfinished lessons',
-      () async {
+  test(
+      'a launch with lessons takes lesson New only from recent unfinished '
+      'lessons, and foundation New passes', () async {
     final store = await storeWith(recent, old);
     final launch = await onLaunch(atDay(today), store, catalog,
         LaunchSettings(goals: const EmptyGoalSource(), lessons: sheets));
@@ -103,10 +112,11 @@ void main() {
 
     final allowed = scoredIn(recent.lessons.skip(1));
     final plan = launch.plan!;
-    expect(newIds(plan), isNotEmpty, reason: '${plan.entries}');
-    expect(allowed.containsAll(newIds(plan)), isTrue,
-        reason: 'New outside the recent unfinished lessons: '
-            '${newIds(plan).difference(allowed)}');
+    expect(lessonNewIds(plan), isNotEmpty, reason: '${plan.entries}');
+    // Outside the recent unfinished lessons, only a foundation item may be New.
+    expect(allowed.containsAll(lessonNewIds(plan)), isTrue,
+        reason: 'lesson New outside the recent unfinished lessons: '
+            '${lessonNewIds(plan).difference(allowed)}');
     expect(newIds(plan).intersection(scoredIn([recent.lessons.first])), isEmpty,
         reason: 'a finished lesson gives no New');
     expect(newIds(plan).intersection(scoredIn(old.lessons)), isEmpty,
@@ -122,7 +132,7 @@ void main() {
     final launch = await onLaunch(atDay(today), store, catalog,
         const LaunchSettings(goals: EmptyGoalSource()));
     final allowed = scoredIn(recent.lessons.skip(1));
-    expect(newIds(launch.plan!).difference(allowed), isNotEmpty,
+    expect(lessonNewIds(launch.plan!).difference(allowed), isNotEmpty,
         reason: 'unfiltered, a finished or old lesson still gives New');
   });
 
