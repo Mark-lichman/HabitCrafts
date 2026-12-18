@@ -1,5 +1,5 @@
-// The daily practice builder (plan 2026-11-30, Task 6, End states 5 and 6). Every case builds a
-// lesson from a memory store, the test course catalog and an injected clock, and states one rule:
+// The daily practice builder (plan 2026-11-30, Task 6, End states 5 and 6). Every case builds a day's
+// practice from a memory store, the test course catalog and an injected clock, and states one rule:
 // 10 items, fewer only when the pools run short; at most 2 New; the order New, Practice, Keep;
 // at most 3 surprise checks; Keep first when space is short; 2 places for studied words no
 // goal uses, latest lesson first; New from the goal's open small goals, nearest due date first,
@@ -197,7 +197,7 @@ void expectPartOrder(DayPlan p) {
 }
 
 void main() {
-  test('the lesson numbers: 10 items, 2 new, 8 or 12 a day, 3 checks', () {
+  test('the practice numbers: 10 items, 2 new, 8 or 12 a day, 3 checks', () {
     expect(kLessonSize, 10);
     expect(kNewPerLesson, 2);
     expect(kNewPerDay, 8);
@@ -370,7 +370,7 @@ void main() {
       final store = JpStoreMemory();
       await study(store, {studiedLesson});
       final met = metItems(catalog.items, await studiedLessons(store));
-      // A learning word off the sheets stays out while studied items fill the lesson.
+      // A learning word off the sheets stays out while studied items fill the practice.
       for (final w in wordsOf(studiedLesson).take(9)) {
         await learning(store, w);
       }
@@ -1169,7 +1169,7 @@ void main() {
       expect(p.section(PlanSection.practice), isEmpty);
     });
 
-    test('building a lesson writes nothing to the record', () async {
+    test('building a practice writes nothing to the record', () async {
       final store = JpStoreMemory();
       await study(store, {studiedLesson});
       await answer(store, wordsOf(studiedLesson).first, today - 1);
@@ -1234,5 +1234,16 @@ void main() {
         }
       }
     });
+  });
+
+  // Test plan row 6 names the New pause. The trigger is the daily practice passing
+  // kTargetSeconds, not a lesson's length, because a lesson is a sheet cut of its own.
+  test('test plan row 6 names the practice, not the lesson, as the New pause trigger', () {
+    final row = File('docs/testing/learning-mastery-test-plan.md')
+        .readAsLinesSync()
+        .singleWhere((l) => l.startsWith('| 6 | '));
+    expect(kTargetSeconds, 15 * 60);
+    expect(row, contains('New pauses once the practice passes about 15 minutes.'));
+    expect(row, isNot(contains('lesson passes about')));
   });
 }
