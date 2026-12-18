@@ -474,7 +474,7 @@ class PlanSection(str, Enum):
 
 
 class DayPlan(BaseModel):
-    """One day's daily lesson (plan_builder.dart): 10 items, at most 2 new, parts new, practice and keep."""
+    """One day's daily practice (plan_builder.dart): 10 items, at most 2 new, parts new, practice and keep."""
 
     day: int
     sections: dict[PlanSection, list[str]] = Field(description="Item ids in order, per section.")

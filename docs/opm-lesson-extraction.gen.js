@@ -497,7 +497,7 @@ proc('SEED', 'Seeding', S.det, 590, 210, 320, 75, 'Seeding', 'once per store|tic
 node('SEV', S.obj, 590, 320, 320, 60, 'Seed Event', 'item ' + dot + 'due day|not an answer: no attempt, no clear|(plan 2026-11-02, PIN-7)');
 node('REC', S.store, 980, 300, 300, 110, 'Study Record', 'SQLite: append-only attempt log|seeds ' + dot + 'srs ' + dot + 'mastery ' + dot + 'days|export and import');
 
-proc('PLANP', 'Planning', S.det, 590, 425, 320, 80, 'Planning', 'target 15 min ' + dot + 'ceiling 20 min|daily lesson: 10 items, at most 2 new|a particle arrives with its lesson');
+proc('PLANP', 'Planning', S.det, 590, 425, 320, 80, 'Planning', 'target 15 min ' + dot + 'ceiling 20 min|daily practice: 10 items, at most 2 new|a particle arrives with its lesson');
 node('PLAN', S.objTop, 540, 545, 420, 105, 'Day Plan', 'one entry per item, each item once');
 node('PL1', S.state, 575, 605, 100, 30, 'new', '');
 node('PL2', S.state, 700, 605, 100, 30, 'practice', '');

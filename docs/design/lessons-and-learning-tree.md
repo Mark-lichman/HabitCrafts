@@ -56,8 +56,8 @@ A lesson teaches new items and feeds Learning, never Mastery:
   (`kFormatCreditsNeeded`, once per format per day, right with no help).
 - A repeat earns nothing. It changes no tick and no check.
 - No lesson answer counts as a surprise check.
-- A lesson's first run ends when its last try is answered. The `lesson_done` side event records
-  it, so every device agrees which runs were first runs (D4).
+- A lesson's first run ends when its last answerable try is answered. The `lesson_done` side
+  event records it, so every device agrees which runs were first runs (D4).
 
 The ADR `docs/adr/0001-lessons-feed-learning-practice-feeds-mastery.md` records why.
 

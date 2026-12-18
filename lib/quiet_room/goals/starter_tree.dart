@@ -33,8 +33,8 @@
 // [kKanjiItemsGate] (#377).
 //
 // The skills run one after another from today, in the order of the list. A skill's span is
-// the days its new items need at the pace ([spanFor]: lessons a week times the items the daily
-// lesson teaches, [kTeachPerDay]), 2 to 6 weeks. A skill that runs past the big goal's due
+// the days its new items need at the pace ([spanFor]: practice days a week times the items daily
+// practice teaches, [kTeachPerDay]), 2 to 6 weeks. A skill that runs past the big goal's due
 // day ends on it if 2 weeks remain, and is left out if not, with every skill gated on it. The
 // kanji skill waits beside the chain, so it takes no days from it. [proposeStarterTree] also
 // counts the skills the due day left out, and gives the due day that keeps them all, so the
@@ -192,22 +192,22 @@ class StarterProposal {
   final int? dueDayForAll;
 }
 
-/// The days a skill with [fresh] new items needs at [lessonsPerWeek] daily lessons a week of
-/// [dailyNew] new items each, 2 to 6 weeks.
+/// The days a skill with [fresh] new items needs at [practiceDaysPerWeek] practice days a week
+/// of [dailyNew] new items each, 2 to 6 weeks.
 int spanFor({
   required int fresh,
-  required int lessonsPerWeek,
+  required int practiceDaysPerWeek,
   required int dailyNew,
 }) {
-  final perWeek = lessonsPerWeek * dailyNew;
+  final perWeek = practiceDaysPerWeek * dailyNew;
   final days =
       perWeek <= 0 ? kSmallGoalMaxDays : (fresh * 7 + perWeek - 1) ~/ perWeek;
   return days.clamp(kSmallGoalMinDays, kSmallGoalMaxDays);
 }
 
 /// The starter tree for [big] from [template], over [catalog], seen on [today], at
-/// [lessonsPerWeek] daily lessons a week (read as 1 to 7) of [dailyNew] new items each. The
-/// default is what the daily lesson teaches ([kTeachPerDay]), not the daily new limit.
+/// [practiceDaysPerWeek] practice days a week (read as 1 to 7) of [dailyNew] new items each.
+/// The default is what daily practice teaches ([kTeachPerDay]), not the daily new limit.
 /// [leftLearning] says whether an item has left Learning. [openSkills] are the goal's open
 /// skills, active and not done, locked or not (the caller picks them). A proposed skill with
 /// tools, all of them in open skills, is left out, and a later skill gated on it gates on the
@@ -220,7 +220,7 @@ List<StarterSkill> starterTree({
   required StarterTemplate template,
   required ItemCatalog catalog,
   required int today,
-  required int lessonsPerWeek,
+  required int practiceDaysPerWeek,
   required bool Function(String itemId) leftLearning,
   int dailyNew = kTeachPerDay,
   List<SmallGoal> openSkills = const [],
@@ -230,7 +230,7 @@ List<StarterSkill> starterTree({
       template: template,
       catalog: catalog,
       today: today,
-      lessonsPerWeek: lessonsPerWeek,
+      practiceDaysPerWeek: practiceDaysPerWeek,
       leftLearning: leftLearning,
       dailyNew: dailyNew,
       openSkills: openSkills,
@@ -246,7 +246,7 @@ StarterProposal proposeStarterTree({
   required StarterTemplate template,
   required ItemCatalog catalog,
   required int today,
-  required int lessonsPerWeek,
+  required int practiceDaysPerWeek,
   required bool Function(String itemId) leftLearning,
   int dailyNew = kTeachPerDay,
   List<SmallGoal> openSkills = const [],
@@ -280,8 +280,8 @@ StarterProposal proposeStarterTree({
         specs,
         today: today,
         dueDay: dueDay,
-        lessonsPerWeek:
-            lessonsPerWeek.clamp(kMinLessonsPerWeek, kMaxLessonsPerWeek),
+        practiceDaysPerWeek: practiceDaysPerWeek.clamp(
+            kMinPracticeDaysPerWeek, kMaxPracticeDaysPerWeek),
         dailyNew: dailyNew,
         leftLearning: leftLearning,
         catalog: catalog,
@@ -630,7 +630,7 @@ Set<CoreSkill> _toolRoots(List<String> toolIds, ItemCatalog catalog) => {
   List<_Spec> specs, {
   required int today,
   required int dueDay,
-  required int lessonsPerWeek,
+  required int practiceDaysPerWeek,
   required int dailyNew,
   required bool Function(String) leftLearning,
   required ItemCatalog catalog,
@@ -656,7 +656,9 @@ Set<CoreSkill> _toolRoots(List<String> toolIds, ItemCatalog catalog) => {
     final fresh = s.toolIds.toSet().where((id) => !leftLearning(id)).length;
     var end = start +
         spanFor(
-            fresh: fresh, lessonsPerWeek: lessonsPerWeek, dailyNew: dailyNew);
+            fresh: fresh,
+            practiceDaysPerWeek: practiceDaysPerWeek,
+            dailyNew: dailyNew);
     if (end > dueDay) {
       if (dueDay - start < kSmallGoalMinDays) {
         leftOut++;

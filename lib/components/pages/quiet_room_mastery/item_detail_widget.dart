@@ -16,7 +16,7 @@
 //     while the item waits for a surprise check (`MasteryState.waitsForCheck`) the check
 //     circles and [kNextCheckLine]; once Mastered with all its checks, "You know <word> for
 //     good." The page shows no date and no countdown: no next review day, no check day. An
-//     item with no schedule and no seed says it is not in the daily lesson yet
+//     item with no schedule and no seed says it is not in the daily practice yet
 //     ([kNotQueuedLine]);
 //   * the item's tree from seed to blossom ([ItemTreeWidget], plan
 //     2026-12-16-lessons-and-learning-tree, Task 11), drawn from the tree model over the
@@ -129,7 +129,7 @@ const String kOneTemplateLine =
 /// lesson's first answer adds it, and so does marking its sheet studied. A foundation item
 /// arrives once any lesson is ticked, or through a goal that uses it.
 const String kNotQueuedLine =
-    'Not in your daily lesson yet. It joins once you start its lesson or mark '
+    'Not in your daily practice yet. It joins once you start its lesson or mark '
     'it studied.';
 
 /// The line under the check circles while the item waits for a surprise check. No day.
@@ -198,7 +198,7 @@ class ItemDetail {
   final MasteryState state;
 
   /// The FSRS due day, else the seeded due day; null for neither. The page never shows it:
-  /// it only tells whether the item is in the daily lesson yet.
+  /// it only tells whether the item is in the daily practice yet.
   final int? dueDay;
 
   /// The ids of the scored probes with a clear answer. The page no longer shows it (the

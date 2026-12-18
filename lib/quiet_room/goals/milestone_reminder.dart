@@ -7,7 +7,7 @@
 //
 // The reminder is a card in the app, not a phone notification: the plan leaves the push
 // mechanism to the implementer, and a card works the same on the phone, on the web and offline.
-// The two screens that open the daily lesson show it over the Tonight card: the Japanese home
+// The two screens that open the daily practice show it over the Tonight card: the Japanese home
 // (quiet_room_japanese_widget.dart) and the signed-in Today (through `TonightPanel`,
 // tonight_card.dart). Both already hold the learner's goals, so [milestoneRemindersOf] reads the
 // same snapshot and loads nothing.

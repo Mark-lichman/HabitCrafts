@@ -231,7 +231,7 @@ OPL sentences:
    **mastered** until it earns the rule from real answers.
 3. **Planning** requires **Study Record**, consumes **Seed Event**, **Study Attempt**, **SRS State**,
    and **Mastery State**, and yields **Day Plan**. The plan aims at 15 minutes and stops at 20.
-   It is the daily lesson: 10 items, at most 2 new.
+   It is daily practice: 10 items, at most 2 new.
 4. **Day Plan** can be **new**, **practice**, or **keep**, one part per entry.
 5. **Answering** requires **Learner** as its agent, consumes **Day Plan**, and yields **Typed Answer**,
    **Spoken Answer**, and **Hint Use**. Answer Checking (SD4) judges a typed answer, and

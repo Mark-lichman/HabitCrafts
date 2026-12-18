@@ -82,7 +82,7 @@ function bigGoal(extra = {}) {
     startDay: 300,
     dueDay: 450,
     checkInWeekday: 7,
-    ifThen: { cue: 'I feel tired', action: 'do the daily lesson' },
+    ifThen: { cue: 'I feel tired', action: 'do the daily practice' },
     status: 'active',
     ...extra,
   };

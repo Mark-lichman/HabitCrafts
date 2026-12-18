@@ -1,7 +1,7 @@
 // Tests for the ready line on Today's MAIN QUEST card (plan 2026-12-06 design update, Task 18).
 //
 // A can-do is a full sentence ("I can order food."), so the card reads "Ready: <can-do>", the
-// same line the Daily lesson card's done card shows ([readyLine], tonight_card.dart). It never
+// same line the Daily practice card's done card shows ([readyLine], tonight_card.dart). It never
 // appends "is ready" to the sentence.
 
 import 'package:flutter/material.dart';

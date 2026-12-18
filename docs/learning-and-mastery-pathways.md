@@ -82,8 +82,9 @@ shows the screens.
 2. **Lessons feed Learning.** A lesson teaches new items. A first-run lesson answer earns Learning
    ticks by the same rule as daily practice (Learning rules 2 and 3).
 3. **Never a check.** A lesson answer never counts as a surprise check, right or wrong.
-4. **First run and repeat.** A lesson's first run ends when its last try is answered. A side event
-   records it, so every device agrees. A repeat of a lesson changes no tick and no check.
+4. **First run and repeat.** A lesson's first run ends when its last answerable try is answered.
+   A side event records it, so every device agrees. A repeat of a lesson changes no tick and no
+   check.
 5. **The rule card.** The lesson's rule card is one tap away. Opening it during a try voids that
    try's tick.
 6. **The misses round.** Wrong answers return at the end of the lesson. A misses-round answer that

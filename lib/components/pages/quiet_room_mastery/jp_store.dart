@@ -1004,8 +1004,9 @@ abstract class JpStore {
   Future<String?> lastLesson() async =>
       resolveLastLesson(await eventsOfKind(JpEventKind.lastLesson));
 
-  /// Records that the first run of the lesson [lessonId] ended: its last try was answered
-  /// (plan 2026-12-16, Task 5, D4, PIN-4). A later run of it is a repeat on every device.
+  /// Records that the first run of the lesson [lessonId] ended: its last answerable try was
+  /// answered (plan 2026-12-16, Task 5, D4, PIN-4). A later run of it is a repeat on every
+  /// device.
   Future<JpEvent> markLessonDone(String lessonId, {required DateTime atUtc}) =>
       appendLocalEvent(JpEventKind.lessonDone, {'lessonId': lessonId},
           atUtc: atUtc);

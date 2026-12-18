@@ -73,7 +73,7 @@ BigGoal bigGoal() => BigGoal(
       dueDay: today + 400,
       checkInWeekday: DateTime.sunday,
       ifThen: const IfThen(cue: 'it is Sunday', action: 'check in'),
-      lessonsPerWeek: 5,
+      practiceDaysPerWeek: 5,
       sizeEstimate: 100,
     );
 

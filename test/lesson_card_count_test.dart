@@ -1,4 +1,4 @@
-// Tests for the Daily lesson card's parts line (plan 2026-12-06, Task 14, End state 10; #323):
+// Tests for the Daily practice card's parts line (plan 2026-12-06, Task 14, End state 10; #323):
 // a lesson that holds one part shows its card count once ("4 cards: 2 new items to learn",
 // never "4 cards: 2 new (4 cards)"), and a lesson with several parts keeps the full form
 // ("12 cards: 2 new (4 cards), 5 practice, 3 surprise checks").

@@ -61,7 +61,7 @@ BigGoal goal(
       checkInWeekday: DateTime.sunday,
       ifThen: const IfThen(cue: 'it is Sunday', action: 'check in'),
       status: status,
-      lessonsPerWeek: 5,
+      practiceDaysPerWeek: 5,
       sizeEstimate: 100,
     );
 
@@ -71,7 +71,7 @@ List<StarterSkill> everyday() => starterTree(
       template: StarterTemplate.everydayTalk,
       catalog: catalog,
       today: today,
-      lessonsPerWeek: 5,
+      practiceDaysPerWeek: 5,
       leftLearning: (_) => false,
     );
 
@@ -193,7 +193,7 @@ void main() {
             template: StarterTemplate.everydayTalk,
             catalog: catalog,
             today: today,
-            lessonsPerWeek: 5,
+            practiceDaysPerWeek: 5,
             leftLearning: (_) => false,
             removed: removed,
           );
@@ -317,7 +317,7 @@ void main() {
         template: StarterTemplate.everydayTalk,
         catalog: catalog,
         today: today,
-        lessonsPerWeek: 5,
+        practiceDaysPerWeek: 5,
         leftLearning: (_) => false,
         openSkills: openSkillsOfGoal(goal(), [old]),
       );
@@ -342,7 +342,7 @@ void main() {
         template: StarterTemplate.readABook,
         catalog: catalog,
         today: today,
-        lessonsPerWeek: 5,
+        practiceDaysPerWeek: 5,
         leftLearning: (_) => false,
       );
       final goals = starterSmallGoals(tree,
@@ -966,7 +966,7 @@ void main() {
         template: StarterTemplate.readABook,
         catalog: catalog,
         today: today,
-        lessonsPerWeek: 5,
+        practiceDaysPerWeek: 5,
         leftLearning: (_) => false,
       );
       final kanji = starterSmallGoals(
