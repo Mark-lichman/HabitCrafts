@@ -5,6 +5,9 @@
 // card. A quiet link's screen that returns makes the card read the record again, as on the
 // Japanese home. Both screens build the one shared widget (tonight_card.dart), and the group
 // 'one shared card on both screens' pins that the two show the same card for the same store.
+// Under the practice card both homes show one lesson card (plan
+// 2026-12-16-lessons-and-learning-tree, Task 13, End state 9): the oldest unfinished lesson,
+// the garden count by stage and Choose another. test/lesson_launch_test.dart covers its tap.
 //
 // Today reads no habits (plan 2026-12-06 design update, Task 1, PIN-2). Each test hands the
 // screen a memory store, the test course, a fixed clock and a goal source of its own.
@@ -44,6 +47,7 @@ import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
 
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart';
@@ -205,9 +209,10 @@ Future<void> pumpHome(WidgetTester tester, JpStore store) async {
 
 final Finder lessonCard = find.byKey(const ValueKey('today-card'));
 final Finder extraCard = find.byKey(const ValueKey('extra-card'));
+final Finder homeLessonCard = find.byKey(const ValueKey('home-lesson-card'));
 
-/// The texts of the Tonight card (the lesson card, then the Extra practice card when it
-/// shows), without the heading each screen gives it.
+/// The texts of the Tonight card (the practice card, the Extra practice card when it shows,
+/// then the home lesson card), without the heading each screen gives the practice card.
 List<String?> tonightTexts(WidgetTester tester) {
   const headings = {
     kTonightLabel,
@@ -215,7 +220,7 @@ List<String?> tonightTexts(WidgetTester tester) {
     DailyLessonCard.title,
   };
   return [
-    for (final card in [lessonCard, extraCard])
+    for (final card in [lessonCard, extraCard, homeLessonCard])
       for (final t in tester.widgetList<Text>(
           find.descendant(of: card, matching: find.byType(Text))))
         if (!headings.contains(t.data)) t.data,
@@ -654,8 +659,111 @@ void main() {
         await pumpToday(tester, store);
         expect(find.byType(TonightCard), findsOneWidget);
         expect(tonightTexts(tester), home);
+        expect(homeLessonCard, findsOneWidget,
+            reason: 'both homes show the same pair');
       });
     }
+  });
+
+  // Home pairs daily practice with one lesson (plan 2026-12-16-lessons-and-learning-tree,
+  // Task 13, D11, PIN-11). The lesson card names the oldest unfinished lesson, its items and
+  // the garden count by stage, with Choose another while another lesson is unfinished.
+  group('home shows daily practice and one lesson card (End state 9)', () {
+    /// The home lesson the card should show for [store], read as the screens read it.
+    Future<HomeLesson> expected(WidgetTester tester, JpStore store) async =>
+        (await tester.runAsync(() async =>
+            readHomeLesson(store, await courseLessonSheets(), catalog.byId)))!;
+
+    for (final (name, pump) in [
+      ('the signed-in Today', pumpToday),
+      ('the Japanese home', pumpHome),
+    ]) {
+      testWidgets(
+          '$name: the practice card, then one lesson card with the oldest unfinished '
+          'lesson, the garden count and Choose another', (tester) async {
+        final store = await seededStore();
+        final home = await expected(tester, store);
+        final lesson = home.lesson!;
+        await pump(tester, store);
+
+        expect(lessonCard, findsOneWidget);
+        expect(homeLessonCard, findsOneWidget);
+        expect(tester.getRect(lessonCard).bottom,
+            lessThan(tester.getRect(homeLessonCard).top),
+            reason: 'the lesson card sits under the practice card');
+        Finder inCard(Finder f) =>
+            find.descendant(of: homeLessonCard, matching: f);
+        expect(inCard(find.text(kHomeLessonLabel)), findsOneWidget);
+        expect(inCard(find.text(home.titleOf(lesson))), findsOneWidget);
+        expect(inCard(find.text(homeLessonItemsLine(lesson))), findsOneWidget);
+        expect(inCard(find.text('Start')), findsNothing,
+            reason: 'the practice card holds the one loud Start');
+        // The garden count: one count per stage, the course's items by stage.
+        for (final s in ItemStage.values) {
+          final count = tester.widget<Text>(
+              inCard(find.byKey(ValueKey('home-garden ${s.name}'))));
+          expect(count.data, '${home.garden[s]}', reason: s.name);
+        }
+        expect(home.garden[ItemStage.seed], greaterThan(0));
+        expect(home.others, isNotEmpty);
+        expect(inCard(find.text(kChooseAnother)), findsOneWidget);
+      });
+    }
+
+    testWidgets(
+        'the suggestion is the oldest unfinished lesson: a lesson taken today comes '
+        'before the lessons never added', (tester) async {
+      final store = JpStoreMemory();
+      await seedFromLessons(day0, store, catalog,
+          nowUtc: at(day0).toUtc(),
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      // Read in the test's own zone, as takeFirstLesson reads the course: a course load
+      // cached here never completes under runAsync.
+      final taken = await takeFirstLesson(store);
+      final home = (await readHomeLesson(
+          store, await courseLessonSheets(), catalog.byId))!;
+      expect(taken, containsAll(home.lesson!.items.map((i) => i.id)));
+      await pumpToday(tester, store);
+
+      expect(
+          find.descendant(
+              of: homeLessonCard,
+              matching: find.text(home.titleOf(home.lesson!))),
+          findsOneWidget);
+    });
+
+    testWidgets('lessons that did not load: the lesson card says so',
+        (tester) async {
+      await pumpStudyScreen(
+          tester,
+          TonightCard(
+              launch: null,
+              error: StateError('x'),
+              homeLessonFailed: true,
+              onOpenLesson: (_) {}));
+      expect(
+          find.descendant(
+              of: homeLessonCard, matching: find.text(kHomeLessonNotLoaded)),
+          findsOneWidget);
+    });
+
+    testWidgets('a course with no sheet: the card says to add one',
+        (tester) async {
+      await pumpStudyScreen(
+          tester,
+          TonightCard(
+              launch: null,
+              homeLesson: HomeLesson(
+                  sheets: const [],
+                  unfinished: const [],
+                  garden: {for (final s in ItemStage.values) s: 0}),
+              onOpenLesson: (_) {}));
+      expect(
+          find.descendant(
+              of: homeLessonCard, matching: find.text(kHomeLessonNoSheet)),
+          findsOneWidget);
+      expect(find.text(kChooseAnother), findsNothing);
+    });
   });
   group('a day with nothing to give is never done (#322)', () {
     DayPlan emptyPlan({NewSkip newSkip = NewSkip.none, bool extra = false}) =>
