@@ -11,8 +11,8 @@
 // sign-out and sign-in, also when the catalog serves its parsed files; an account switch stops
 // the old watch; a new upload stops the old sync's picture prefetch, and its downloads in
 // flight write neither the cache nor the index; a new upload, or a newer manifest after an
-// offline load, gives each picture a new image cache key; and the Library card, the Library
-// Sheets list and the item page reload on the change with no restart, and the item page shows
+// offline load, gives each picture a new image cache key; and the Library card, the Sheets
+// list widget and the item page reload on the change with no restart, and the item page shows
 // an error when the upload drops its item.
 
 import 'dart:async';

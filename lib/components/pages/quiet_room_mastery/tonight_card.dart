@@ -30,8 +30,9 @@
 //     opens that lesson's session ([openLessonSession], the lesson session route). "Choose
 //     another" lists the other unfinished lessons, oldest first, and a tap opens one. With no
 //     sheet, or every lesson finished, the card says so and opens Your tree. The lesson card is
-//     the way in to New: daily practice takes New only from a lesson the learner added, so a
-//     learner with no lesson answer and no studied lesson gets New from a first lesson here.
+//     the way in to New: daily practice takes New from the lessons the learner added, and
+//     foundation items, which sit on no lesson, pass the filter, so a learner with no lesson
+//     answer and no studied lesson gets New from a first lesson here.
 //
 // [TonightCard] only draws: the screen that shows it resolves the launch and hands it the
 // launch, what moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice,

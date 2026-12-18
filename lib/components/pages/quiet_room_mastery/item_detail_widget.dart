@@ -125,8 +125,9 @@ const String kOneTemplateLine =
 /// takes new items only from the unfinished lessons added in the recent window
 /// (daily_choosing.dart, plan 2026-12-16-lessons-and-learning-tree, D10), whether a goal
 /// uses the item or not. A foundation item sits on no lesson and passes that filter
-/// (operator ruling 2026-12-17). The home lesson card is the way in: a lesson's first answer adds
-/// it, and so does marking its sheet studied.
+/// (operator ruling 2026-12-17). The home lesson card is the way in for a lesson item: a
+/// lesson's first answer adds it, and so does marking its sheet studied. A foundation item
+/// arrives once any lesson is ticked, or through a goal that uses it.
 const String kNotQueuedLine =
     'Not in your daily lesson yet. It joins once you start its lesson or mark '
     'it studied.';
