@@ -1,11 +1,11 @@
-// The first lesson step, the dots and done (plan 2026-12-11-onboarding, Task 16, End state 5,
-// #321, #328). The first lesson step explains the dots in one card: one dot is one right answer
-// without help, one per format a day, and Learning ends when all fill. Start opens today's
+// The first practice step, the dots and done (plan 2026-12-11-onboarding, Task 16, End state
+// 5, #321, #328). The first practice step explains the dots in one card: one dot is one right
+// answer without help, one per format a day, and Learning ends when all fill. Start opens today's
 // practice. When it closes, Done marks the onboarding document done and opens Today. The item
 // page shows an "i" beside the dots line with the same text (#321). Today's first-run line says
 // the pace (#328).
 //
-// Firestore is fake_cloud_firestore. The lesson and Today are fakes of the step's seams.
+// Firestore is fake_cloud_firestore. The practice and Today are fakes of the step's seams.
 
 import 'dart:convert';
 import 'dart:io';
@@ -44,7 +44,7 @@ import 'jp_screen_harness.dart' show holdHttpRequests;
 class _NoMaterials implements MaterialsRemote {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('the first lesson step adds no material');
+      throw UnimplementedError('the first practice step adds no material');
 }
 
 /// An onboarding store whose save fails while [fail] is set.
