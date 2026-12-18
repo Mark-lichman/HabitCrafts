@@ -375,21 +375,27 @@ the home.
 
 ---
 
-## J15 — Studied lessons on Sheets
+## J15 — Studied sheets on Your tree
 
 **Actor:** signed-in learner · **Status:** UNVERIFIED
 
-**Steps:** Sheets → a word list or grammar lesson → Studied toggle → the next lesson.
+**Steps:** Library → Your tree → a sheet → Studied switch → read the preview line → Confirm →
+the next lesson.
 
 **Assertions:**
-1. Every word list and grammar lesson shows a Studied toggle.
-2. A toggle says what it moved, for example "3 goal words move from new to practice".
-3. The next lesson treats items in an unmarked lesson as new, with a teach card first.
-4. Words and Grammar on the goal show Mastered and studied, out of everything on the sheets.
-   Marking a lesson changes studied, never Mastered.
-5. A change on one device shows on the other after sync. The later change wins.
+1. Every sheet on Your tree shows one Studied switch, for its word list and its grammar
+   together.
+2. A tap on the switch opens a confirm. Its preview line says what the change moves, for
+   example "3 goal words move from new to practice".
+3. Nothing is written until Confirm. Cancel leaves the switch and the study record as they were.
+4. After Confirm, the notice under the switch says what moved.
+5. The next lesson treats items on an unmarked sheet as new, with a teach card first.
+6. Words and Grammar on the goal show Mastered and studied, out of everything on the sheets.
+   Marking a sheet changes studied, never Mastered.
+7. A change on one device shows on the other after sync. The later change wins.
 
-**Covered by:** `test/studied_test.dart`, `test/core_skills_test.dart`.
+**Covered by:** `test/library_tree_test.dart`, `test/studied_test.dart`,
+`test/core_skills_test.dart`.
 
 ---
 
@@ -445,7 +451,7 @@ How much English → one feeling word → the celebration → the tree.
 **Actor:** signed-in learner on the phone · **Status:** UNVERIFIED
 
 **Steps:** first launch on a network → the course loads → airplane mode → close and reopen →
-Sheets and a lesson.
+Your tree and a lesson.
 
 **Assertions:**
 1. An account's own course loads from the account, not from the app bundle.

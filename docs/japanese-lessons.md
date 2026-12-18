@@ -106,11 +106,16 @@ their own routes in `nav.dart`, so a deep link or a refresh lands on the same pa
 signed-in Today screen's daily lesson card is the Japanese home's Tonight card (`TonightCard`
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
 session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
-practice card. `test/quiet_room_today_tonight_test.dart` holds that. The Library's Japanese
-vocabulary card opens the Review session. The Library's Lessons tab links to the lesson path
-and lists the course's lessons, and a row there or on its Sheets tab opens that lesson's page
-(`test/library_lessons_open_test.dart`). The signed-in Today screen carries the same quiet
-links as the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
+practice card. Under it both homes show one lesson card: the oldest unfinished lesson, a small
+garden count of the course's items by stage, and Choose another for the other unfinished
+lessons. A tap opens that lesson's session (`/quietRoomLessonSession`).
+`test/quiet_room_today_tonight_test.dart` holds that, and `test/lesson_launch_test.dart` holds
+the tap. The Library's Japanese vocabulary card opens the Review session. The Library's
+Lessons tab links to the lesson path and keeps the Week rows. Its Your tree tab shows each
+sheet with its lessons and its Studied switch, which asks for a confirm after a line of what
+moves, and a lesson pill opens that lesson's session (`test/library_lessons_open_test.dart`,
+`test/library_tree_test.dart`). The signed-in Today screen carries the same quiet links as
+the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
 `nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
 `test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
 Today card reads the record again, as the Japanese home does.
@@ -474,12 +479,19 @@ only when the pools run short. The session shows its three parts in this order
 
 - **New**: at most `kNewPerLesson` items the learner has not practiced. With a goal, they come
   from the goal's open small goals, nearest due date first. With no goal, they come from the
-  studied lessons in lesson order (`metItems` in `studied.dart`). With no goal and no studied
-  lesson, they come from the first lessons of the course (`firstLessonsIntake`, #322): a word
-  then a grammar point in turn, lowest lesson first. An item not on a studied lesson
-  opens with a **teach card**, then a pick of the same item. The teach card shows the item, its
-  picture, meaning, audio, a Speak button that never grades, and for a pattern its grammar
-  point. It writes nothing, so it earns nothing and is never a miss.
+  studied lessons in lesson order (`metItems` in `studied.dart`). Every app caller passes the
+  course cut into lessons (`launchLessons` in `relaunch.dart`), so every source of New takes
+  only the items of unfinished lessons added in the recent window (`kRecentLessonDays` in
+  `daily_choosing.dart`). A lesson is added when its sheet is ticked studied or when the
+  learner answers it in a lesson session. A learner with no studied lesson and no lesson answer
+  gets no New until a first lesson: the lesson card on home opens it (operator ruling
+  2026-12-17). Foundation items sit on no lesson, so the filter lets them through. With lessons
+  passed, the first-course fallback (`firstLessonsIntake`, #322) offers only the items of a
+  lesson the learner added, so it offers none until a first lesson. A caller that passes no
+  lessons gets the course's first lessons. An item not on a studied lesson opens with a **teach
+  card**, then a pick of the same item. The teach card shows the item, its picture, meaning,
+  audio, a Speak button that never grades, and for a pattern its grammar point. It writes
+  nothing, so it earns nothing and is never a miss.
 - **Practice**: items in Learning. Goal items from studied lessons first, then goal items a
   lesson taught, with `kStudiedWordPlaces` places kept for studied words no goal uses, latest
   lesson first.
@@ -528,8 +540,8 @@ ticks extend to the last grammar lesson opened when it is past `kSeedLastGrammar
 (`defaultSeedLessons` in `seed_confirm_widget.dart`); it never unticks one. Any lesson can
 be unticked: while another lesson is ticked, its items stay New and out of the daily lesson
 until the lesson is ticked or a goal uses them. With no goal, the daily lesson draws New from
-the studied lessons (`metItems` in `studied.dart`), or, when no lesson is studied, from the
-course's first lessons.
+the studied lessons (`metItems` in `studied.dart`). When no lesson is studied, New waits for a
+first lesson, which the lesson card on home opens (operator ruling 2026-12-17).
 
 `seedFromLessons` gives every word and grammar point of the ticked lessons, every particle a
 ticked grammar lesson teaches (its first `taught_in` lesson), and every foundation item
@@ -538,10 +550,11 @@ lesson names), a due day spread over `kSeedSpreadDays` days in lesson order. An 
 lesson's particle stays out with that lesson.
 
 **Clear all seeds nothing.** When no lesson is ticked, the seed writes nothing, not even the
-foundation items, and it stores no studied lesson. With no goal, the daily lesson then teaches
-the course's first lessons, each item opened with a teach card, under the day's teach cap
-(`kTeachPerDay`). A foundation item counts as met once any lesson is ticked, so the foundation
-items arrive only after that, or through a goal that uses them.
+foundation items, and it stores no studied lesson. New items then start with the lesson card on
+home: once the learner answers a lesson, daily practice takes that lesson's other items as
+New, each opened with a teach card, under the day's teach cap (`kTeachPerDay`). A foundation
+item counts as met once any lesson is ticked, so the foundation items arrive only after that, or
+through a goal that uses them.
 
 The ticked lessons are stored as `studied` events, one per lesson change, and the studied set is
 the latest event per lesson, so the last write wins on every device (`studied.dart`). A Studied

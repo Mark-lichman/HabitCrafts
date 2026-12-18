@@ -20,4 +20,4 @@ constants, never their values.
 | Repeat | Any run of a lesson after its first run. It changes no tick and no check. |
 | Seed | The tree stage of an item the learner has not met. |
 | Tick | One right answer without help in one format, counted at most once a day. `kFormatCreditsNeeded` sets how many each format needs. |
-| Your tree | The Library screen with one branch per sheet and its lessons as pills. It replaces the Sheets tab and the course rows of the Lessons tab. |
+| Your tree | The name of two views of the same tree. One is the Library screen with one branch per sheet and its lessons as pills. It replaces the Sheets tab and the course rows of the Lessons tab. The other is the live tree panel of a lesson or practice session, with its Newest gains and the session's items. The panel sits beside the session on a wide screen, and the Your tree button opens it on a phone. |

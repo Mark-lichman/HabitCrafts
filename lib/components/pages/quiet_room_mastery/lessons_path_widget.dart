@@ -69,7 +69,7 @@ Map<int, String> lessonTitlesOf(Map<String, dynamic> grammar) {
 /// The lessons the course has, in order: each lesson of [wordLessons] (the lessons with a word
 /// or a grammar point), each lesson of the grammar file [grammar], and each lesson the course
 /// names with no usable sheet ([missingLessons], `JpLessonsDoc.missingLessons`). The lesson
-/// path and the Library's Lessons tab both list these. Pure.
+/// path lists these. Pure.
 List<int> courseLessonNumbers({
   required Iterable<int> wordLessons,
   required Map<String, dynamic> grammar,

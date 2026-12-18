@@ -203,7 +203,7 @@ Home shows daily practice beside one lesson suggestion: the oldest unfinished le
 
 | Part | What it is | Share of the items | Source |
 | --- | --- | --- | --- |
-| New | Items the learner has not practiced. One not on a sheet opens with a teach card. | About 20%, at most `kNewPerLesson` | The goal's open small goals, nearest due date first. With no goal, the studied lessons in lesson order. With no goal and nothing studied, the first lessons of the course (rule 8). Rule 10 filters all three sources: lesson items, goal items and the rule 8 fallback count as New only while they come from unfinished lessons of the recent window |
+| New | Items the learner has not practiced. One not on a sheet opens with a teach card. | About 20%, at most `kNewPerLesson` | The goal's open small goals, nearest due date first. With no goal, the studied lessons in lesson order. With no goal and nothing studied, the first lessons of the course (rule 8). Rule 10 filters all three sources: lesson items, goal items and the rule 8 fallback count as New only while they come from unfinished lessons of the recent window. Foundation items sit on no lesson and pass the filter (rule 10) |
 | Practice | Items in Learning | About 50% | Goal items from sheets, then goal items a lesson taught, plus `kStudiedWordPlaces` places for studied words no goal uses |
 | Keep | Surprise checks, and Mastered items resurfacing as occasional surprises | About 30% | What the schedule picks for today |
 
@@ -248,7 +248,11 @@ Home shows daily practice beside one lesson suggestion: the oldest unfinished le
     from an unfinished lesson added in the recent window (`kRecentLessonDays`, plan 2026-12-16,
     Task 7). A lesson is added on the day its sheet was marked studied or on the day of its first
     lesson answer, whichever is earlier. A goal item or a first-course item outside that window
-    waits (operator ruling 2026-12-16). The numbers of rules 1 and 5 and Learning rule 9 stay.
+    waits (operator ruling 2026-12-16). Foundation items (conjugation ideas, verb pairs and
+    table rows) sit on no lesson, so the filter lets them through, and a grammar point still
+    opens after its conjugation ideas (operator ruling 2026-12-17). A learner with no lesson
+    answer and no studied sheet still gets no New from a lesson. The numbers of rules 1 and 5
+    and Learning rule 9 stay.
 
 **Known gap.** Goals with aggressive dates should allow the learner to focus more on new material,
 as a tradeoff against practice and mastery. The shares above are fixed for now. A later version

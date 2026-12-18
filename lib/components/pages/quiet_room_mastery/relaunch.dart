@@ -22,7 +22,8 @@
 //
 // It reads the course's lessons through `LaunchSettings.lessons` (plan 2026-12-16, Task 20,
 // #453): each app caller loads them with `launchLessons`, so the stored plan takes New only
-// from recent unfinished lessons, the same rule extra practice uses. Null, the default a
+// from recent unfinished lessons, the same rule extra practice uses, apart from the
+// lesson-free foundation items, which pass (operator ruling 2026-12-17). Null, the default a
 // test keeps, leaves New unfiltered.
 //
 // "The last session" is the latest local day whose `DayRecord` shows an answer (position above
@@ -73,8 +74,9 @@ class LaunchSettings {
   final GoalSource goals;
 
   /// The course cut into lessons ([launchLessons]). Given, today's plan takes New only from
-  /// the unfinished lessons added in the recent window, as extra practice does (plan
-  /// 2026-12-16, Task 20, #453). Null keeps the New sources unfiltered.
+  /// the unfinished lessons added in the recent window, as extra practice does. A foundation
+  /// item sits on no lesson and passes the filter (operator ruling 2026-12-17). (Plan
+  /// 2026-12-16, Task 20, #453.) Null keeps the New sources unfiltered.
   final List<LessonSheet>? lessons;
 }
 

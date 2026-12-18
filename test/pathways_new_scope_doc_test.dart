@@ -68,6 +68,17 @@ void main() {
     expect(row, contains('rule 8'));
   });
 
+  test('rule 10 and the New row let foundation items through', () {
+    // Operator ruling 2026-12-17: foundation items sit on no lesson, so mayBeNew in
+    // plan_builder.dart passes them. The doc must keep saying so in both places.
+    final rule10 = _rule(10);
+    expect(rule10, contains('Foundation items'));
+    expect(rule10, contains('sit on no lesson'));
+    final row = _newRow();
+    expect(row, contains('Foundation items'));
+    expect(row, contains('sit on no lesson'));
+  });
+
   test('rules 8 and 10 and the New row restate no window length', () {
     final days = RegExp(r'\b\d+\s+days?\b');
     for (final text in [_rule(8), _rule(10), _newRow()]) {

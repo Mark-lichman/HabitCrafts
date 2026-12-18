@@ -110,7 +110,7 @@ Only after the PR's CI is all green. About 20 minutes.
 5. On a write card, use the Japanese keyboard. A katakana answer for a hiragana word counts.
 6. Tap Hint, then "Look at lesson N", then come back. The card is the same, no tick.
 7. Finish. Open Extra practice. It has no surprise checks.
-8. Open Sheets. Unmark a studied lesson. The notice says what moved.
+8. Open Your tree in the Library. Unmark a studied sheet. Confirm the change. The notice says what moved.
 9. Open the goal. The tree shows the crown, the branches and the roots.
 10. Turn on airplane mode, close and reopen. Pictures and lessons still load.
 

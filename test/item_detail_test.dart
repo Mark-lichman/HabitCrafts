@@ -50,6 +50,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/quiet_room/progress_marks.dart'
     show CheckCircles, FormatTickDots, StateChip;
+import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart';
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
 
 import 'flutter_test_config.dart' show SilentAnswerChime;
 import 'jp_screen_harness.dart'
@@ -731,18 +733,53 @@ void main() {
       await pumpItem(tester, store, word);
       expect(shows('New'), isTrue);
       expect(showsNoTicks(), isTrue);
-      // The literal, not the constant: the screen must name the two ways in (a studied
-      // lesson, a goal), so a reworded constant cannot pass by matching itself.
+      // The literal, not the constant: the screen must name the two ways in (starting the
+      // item's lesson, marking it studied), so a reworded constant cannot pass by matching
+      // itself. A goal alone is no way in: daily practice takes new items only from the
+      // unfinished lessons of the recent window (plan 2026-12-16, D10).
       expect(
-          shows('Not in your daily lesson yet. It joins once its lesson is '
-              'studied or a goal uses it.'),
+          shows('Not in your daily lesson yet. It joins once you start its '
+              'lesson or mark it studied.'),
           isTrue);
+      expect(find.textContaining('a goal uses it'), findsNothing);
       expect(shows(kNotQueuedLine), isTrue);
       // The old rule: an item arriving on its own with the daily new items.
       for (final stale in ['It arrives', 'daily new items', 'daily intake']) {
         expect(find.textContaining(stale), findsNothing, reason: stale);
       }
       expect(shows(kNoAnswersLine), isTrue);
+    });
+
+    testWidgets(
+        "the item page shows the item's tree from seed to blossom, its own stage marked "
+        '(plan 2026-12-16-lessons-and-learning-tree, Task 11)', (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      await pumpItem(tester, store, word);
+      expect(shows(kItemTreeHeading), isTrue);
+      final tree = find.byType(ItemTreeWidget);
+      expect(tree, findsOneWidget);
+      expect(tester.widget<ItemTreeWidget>(tree).growth.stage, ItemStage.seed);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('item-tree-stage seed')),
+              matching: find.byKey(const ValueKey('item-tree-now'))),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-stage blossom')),
+          findsOneWidget);
+      // The path draws the tick dots, so the tree draws none of its own.
+      expect(tester.widget<ItemTreeWidget>(tree).leafDots, isFalse);
+      expect(find.descendant(of: tree, matching: find.byType(FormatTickDots)),
+          findsNothing);
+      // One leaf per format the item has.
+      expect(
+          tester
+              .widget<ItemTreeWidget>(tree)
+              .growth
+              .leaves
+              .map((l) => l.format)
+              .toSet(),
+          word.formats);
     });
 
     testWidgets(

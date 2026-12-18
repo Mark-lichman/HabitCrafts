@@ -217,7 +217,7 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
           Text(
               'Untick a lesson you have not studied. Its items stay out of your '
               'daily lesson until you tick the lesson or a goal uses them. With no '
-              "lesson ticked, the daily lesson teaches the course's first lessons.",
+              'lesson ticked, new items start with the lesson card on home.',
               style: qrText(t, color: t.inkMuted)),
           const SizedBox(height: 20),
           _group(t, 'Vocabulary lessons', 'word', _wordLessons, _words),

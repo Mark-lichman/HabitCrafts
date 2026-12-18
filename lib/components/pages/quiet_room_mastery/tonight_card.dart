@@ -22,10 +22,21 @@
 //   * on a finished day, the Extra practice card: a session on an extra plan
 //     (`buildPlan(extra: true)`, [openExtraPractice]), New and Practice only, in the formats
 //     not earned today. It writes its answers and leaves the day's record to the daily lesson
-//     (session_widget.dart). A tap that opens nothing says why ([extraPracticeEmptyLine]).
+//     (session_widget.dart). A tap that opens nothing says why ([extraPracticeEmptyLine]);
+//   * last, the home lesson card (plan 2026-12-16-lessons-and-learning-tree, Task 13, D11,
+//     PIN-11, End states 9 and 15): one lesson beside the daily practice. It names the oldest
+//     unfinished lesson ([LessonStanding.oldestUnfinished], daily_choosing.dart), its items and
+//     a small garden count: the course's items by stage ([gardenCountOf]). A tap on the card
+//     opens that lesson's session ([openLessonSession], the lesson session route). "Choose
+//     another" lists the other unfinished lessons, oldest first, and a tap opens one. With no
+//     sheet, or every lesson finished, the card says so and opens Your tree. The lesson card is
+//     the way in to New: daily practice takes New from the lessons the learner added, and
+//     foundation items, which sit on no lesson, pass the filter, so a learner with no lesson
+//     answer and no studied lesson gets New from a first lesson here.
 //
 // [TonightCard] only draws: the screen that shows it resolves the launch and hands it the
-// launch, what moved and the two taps. The Japanese home resolves its own launch, because the
+// launch, what moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice,
+// `onOpenLesson` and `onOpenTree`. The Japanese home resolves its own launch, because the
 // seed confirmation and Welcome back replace the whole home. [TonightPanel] resolves the launch
 // for a screen that has no other use for it, and opens the Review session for Start, which
 // shows the seed confirmation itself on a first launch.
@@ -34,7 +45,10 @@
 // milestone_reminder.dart): the key phrase the day before a milestone, "Did it happen?" on the
 // day. The Japanese home shows the same reminders over its own card.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/course_source.dart'
@@ -42,8 +56,17 @@ import '/quiet_room/course_source.dart'
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
-import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
+import '/quiet_room/lessons/daily_choosing.dart'
+    show LessonStanding, readLessonStanding;
+import '/quiet_room/lessons/lesson_end_widget.dart' show stageIcon, stageName;
+import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
+import '/quiet_room/lessons/lesson_session_page.dart' show openLessonSession;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/learning_tree.dart'
+    show ItemStage, LearningTree, learningTreeOf;
+import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
+import '/quiet_room/tree/your_tree_widget.dart'
+    show YourTreeWidget, sheetBranchTitle;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
 import 'item_catalog.dart';
@@ -299,6 +322,144 @@ String movedLine(LessonMoved m) {
 /// the same line for its first ready skill.
 String readyLine(String canDo) => 'Ready: $canDo';
 
+/// The home lesson card's label.
+const String kHomeLessonLabel = 'LESSON';
+
+/// The home lesson card's button that lists the other unfinished lessons.
+const String kChooseAnother = 'Choose another';
+
+/// The title of the list [kChooseAnother] opens.
+const String kChooseALesson = 'Choose a lesson';
+
+/// The home lesson card's line over the garden count.
+const String kYourGarden = 'Your garden';
+
+/// The home lesson card's line when the course's lessons did not load (reported).
+const String kHomeLessonNotLoaded =
+    'Could not load your lessons. Check that you are signed in and online, then open the '
+    'app again.';
+
+/// The home lesson card's line when the course holds no sheet. A tap opens Your tree, which
+/// offers Add a sheet.
+const String kHomeLessonNoSheet =
+    'No lessons yet. Add a sheet on Your tree to grow your first lesson.';
+
+/// The home lesson card's line when every lesson has had its first run. A tap opens Your tree.
+const String kHomeLessonAllDone =
+    'Every lesson has had its first run. Daily practice keeps them growing.';
+
+/// "1 item" or "N items": the items [lesson] teaches.
+String homeLessonItemsLine(Lesson lesson) =>
+    lesson.items.length == 1 ? '1 item' : '${lesson.items.length} items';
+
+/// The garden count: how many of [tree]'s items sit at each stage. An item on two lessons
+/// counts once. Every stage has an entry, zero when no item sits there.
+Map<ItemStage, int> gardenCountOf(LearningTree tree) {
+  final seen = <String>{};
+  final count = {for (final s in ItemStage.values) s: 0};
+  for (final b in tree.branches) {
+    for (final p in b.pills) {
+      for (final i in p.items) {
+        if (seen.add(i.itemId)) count[i.stage] = count[i.stage]! + 1;
+      }
+    }
+  }
+  return count;
+}
+
+/// What the home lesson card shows: the unfinished lessons, oldest first, and the garden
+/// count. Pure: it holds what [homeLessonOf] read.
+class HomeLesson {
+  const HomeLesson({
+    required this.sheets,
+    required this.unfinished,
+    required this.garden,
+  });
+
+  /// The course's sheets, each cut into lessons. The session opens on them.
+  final List<LessonSheet> sheets;
+
+  /// Every unfinished lesson, oldest first ([LessonStanding.unfinished]).
+  final List<Lesson> unfinished;
+
+  /// The course's items by stage ([gardenCountOf]).
+  final Map<ItemStage, int> garden;
+
+  /// The card's lesson: the oldest unfinished lesson (PIN-11), or null when none is left.
+  Lesson? get lesson => unfinished.isEmpty ? null : unfinished.first;
+
+  /// The lessons "Choose another" lists: every unfinished lesson but [lesson], oldest first.
+  List<Lesson> get others => unfinished.skip(1).toList();
+
+  /// The course holds no lesson.
+  bool get noSheet => sheets.every((s) => s.lessons.isEmpty);
+
+  /// [lesson]'s title: its sheet's branch title and its number, as its pill reads.
+  String titleOf(Lesson lesson) {
+    for (final s in sheets) {
+      if (s.id == lesson.sheetId) {
+        return lessonPillLabel(lesson, sheetTitle: sheetBranchTitle(s));
+      }
+    }
+    return lessonPillLabel(lesson);
+  }
+}
+
+/// The home lesson of [standing] over the fold's item states [mastery]. [formatsOf] names an
+/// item's formats as the catalog does. Pure.
+HomeLesson homeLessonOf({
+  required LessonStanding standing,
+  required Map<String, MasteryState> mastery,
+  required Set<AttemptFormat>? Function(String itemId) formatsOf,
+}) =>
+    HomeLesson(
+      sheets: standing.sheets,
+      unfinished: standing.unfinished,
+      garden: gardenCountOf(learningTreeOf(
+        sheets: standing.sheets,
+        mastery: mastery,
+        formatsOf: formatsOf,
+        lessonsDone: standing.done,
+      )),
+    );
+
+/// Reads the home lesson of [sheets] from [store], or null when [sheets] is null (their load
+/// failed and was reported, [launchLessons]) or the read fails. A failed read is reported
+/// (S4), and the card says the lessons did not load.
+Future<HomeLesson?> readHomeLesson(
+    JpStore store, List<LessonSheet>? sheets, ItemLookup lookup) async {
+  if (sheets == null) return null;
+  try {
+    return homeLessonOf(
+      standing: await readLessonStanding(store, sheets),
+      mastery: await store.allMastery(),
+      formatsOf: (id) => lookup(id)?.formats,
+    );
+  } catch (e, s) {
+    reportCaught(e, s, reason: 'while reading the lesson for home');
+    return null;
+  }
+}
+
+/// Opens Your tree from the home lesson card: its route under the app's router, else the
+/// screen itself over [context] with what the home holds. Completes when it closes.
+Future<void> openYourTreeFromHome(
+  BuildContext context, {
+  JpStore? store,
+  List<LessonSheet>? sheets,
+  ItemLookup? lookup,
+  Clock clock = const SystemClock(),
+}) async {
+  if (GoRouter.maybeOf(context) != null) {
+    await context.pushNamed<void>(YourTreeWidget.routeName);
+    return;
+  }
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => YourTreeWidget(
+        store: store, sheets: sheets, lookup: lookup, clock: clock),
+  ));
+}
+
 /// Builds an extra practice for [launch]'s day (plan_builder.dart, `extra: true`) and opens it
 /// on a session over [context], and completes when the session closes, with null. When the
 /// plan is empty nothing opens, and it returns the line that says why
@@ -339,7 +500,8 @@ Future<String?> openExtraPractice(
   return null;
 }
 
-/// The Tonight card: the lesson card, and on a finished day the Extra practice card under it.
+/// The Tonight card: the lesson card, on a finished day the Extra practice card under it, and
+/// last the home lesson card ([homeLesson]), whose taps call [onOpenLesson] and [onOpenTree].
 /// It only draws; the screen that shows it resolves the launch (see the file comment).
 class TonightCard extends StatelessWidget {
   const TonightCard({
@@ -354,7 +516,25 @@ class TonightCard extends StatelessWidget {
     this.courseEmpty = false,
     this.label = kTonightLabel,
     this.title,
+    this.homeLesson,
+    this.homeLessonFailed = false,
+    this.onOpenLesson,
+    this.onOpenTree,
   });
+
+  /// The home lesson card's lessons and garden count. Null with [homeLessonFailed] false
+  /// shows no lesson card: the lessons are still being read.
+  final HomeLesson? homeLesson;
+
+  /// The lessons did not load: the lesson card says so.
+  final bool homeLessonFailed;
+
+  /// Opens a lesson's session: a tap on the lesson card, or a lesson chosen under "Choose
+  /// another".
+  final ValueChanged<Lesson>? onOpenLesson;
+
+  /// Opens Your tree: a tap on the lesson card when no lesson is left to suggest.
+  final VoidCallback? onOpenTree;
 
   /// Today's launch. Null while it resolves, or when it failed ([error]).
   final Launch? launch;
@@ -399,9 +579,131 @@ class TonightCard extends StatelessWidget {
             const SizedBox(height: 12),
             _extraCard(t),
           ],
+          if (homeLesson != null || homeLessonFailed) ...[
+            const SizedBox(height: 12),
+            _homeLessonCard(context, t),
+          ],
         ],
       ),
     );
+  }
+
+  /// The home lesson card (Task 13, PIN-11): the oldest unfinished lesson, its items, the
+  /// garden count, and Choose another. The whole card is the tap target, so it adds no loud
+  /// object beside the practice card's Start.
+  Widget _homeLessonCard(BuildContext context, QuietRoomTokens t) {
+    final home = homeLesson;
+    final lesson = home?.lesson;
+    final others = home?.others ?? const <Lesson>[];
+    final VoidCallback? onTap = home == null
+        ? null
+        : lesson == null
+            ? onOpenTree
+            : (onOpenLesson == null ? null : () => onOpenLesson!(lesson));
+    return QrCard(
+      key: const ValueKey('home-lesson-card'),
+      onTap: onTap,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text(kHomeLessonLabel,
+                style: qrText(t,
+                        size: 11, weight: FontWeight.w600, color: t.sage700)
+                    .copyWith(letterSpacing: 11 * 0.08)),
+          ),
+          if (onTap != null)
+            Icon(Icons.chevron_right, size: 22, color: t.inkMuted),
+        ]),
+        const SizedBox(height: 4),
+        if (home == null)
+          Text(kHomeLessonNotLoaded, style: qrText(t, color: t.clay600))
+        else if (lesson == null)
+          Text(home.noSheet ? kHomeLessonNoSheet : kHomeLessonAllDone,
+              key: const ValueKey('home-lesson-none'),
+              style: qrText(t, size: 13.5, color: t.inkMuted))
+        else ...[
+          Text(home.titleOf(lesson),
+              key: const ValueKey('home-lesson-title'),
+              style: qrText(t,
+                  size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
+          const SizedBox(height: 2),
+          Text(homeLessonItemsLine(lesson),
+              style: qrText(t, size: 13, color: t.inkMuted)),
+        ],
+        if (home != null && !home.noSheet) ...[
+          const SizedBox(height: 10),
+          Text(kYourGarden, style: qrText(t, size: 12, color: t.inkMuted)),
+          const SizedBox(height: 4),
+          _garden(t, home.garden),
+        ],
+        if (others.isNotEmpty && onOpenLesson != null) ...[
+          const SizedBox(height: 6),
+          TextButton(
+            key: const ValueKey('home-lesson-choose'),
+            onPressed: () => unawaited(_chooseAnother(context, home!)),
+            child: Text(kChooseAnother,
+                style: qrText(t,
+                    size: 13, weight: FontWeight.w600, color: t.sage700)),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  /// The garden count: one icon and count per stage, seed to blossom.
+  Widget _garden(QuietRoomTokens t, Map<ItemStage, int> garden) => Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        children: [
+          for (final s in ItemStage.values)
+            Semantics(
+              label: '${stageName(s)}: ${garden[s] ?? 0}',
+              excludeSemantics: true,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(stageIcon(s),
+                    size: 16,
+                    color: s == ItemStage.seed ? t.inkSubtle : t.sage600),
+                const SizedBox(width: 3),
+                Text('${garden[s] ?? 0}',
+                    key: ValueKey('home-garden ${s.name}'),
+                    style: qrText(t, size: 13, color: t.ink)),
+              ]),
+            ),
+        ],
+      );
+
+  /// "Choose another": the other unfinished lessons, oldest first. A tap opens that lesson.
+  Future<void> _chooseAnother(BuildContext context, HomeLesson home) async {
+    final picked = await showModalBottomSheet<Lesson>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) {
+        final t = QuietRoomTokens.of(sheet);
+        return SafeArea(
+          child: ListView(
+            key: const ValueKey('home-lesson-others'),
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            children: [
+              Text(kChooseALesson, style: qrTitle(t, size: 20)),
+              const SizedBox(height: 8),
+              for (final l in home.others)
+                ListTile(
+                  key: ValueKey('home-lesson-other ${l.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(home.titleOf(l),
+                      style: qrText(t,
+                          size: 15, weight: FontWeight.w600, color: t.ink)),
+                  subtitle: Text(homeLessonItemsLine(l),
+                      style: qrText(t, size: 13, color: t.inkMuted)),
+                  onTap: () => Navigator.of(sheet).pop(l),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked != null) onOpenLesson?.call(picked);
   }
 
   /// A finished day with a plan that held something. A day whose plan held nothing is never
@@ -583,6 +885,12 @@ class TonightPanelState extends State<TonightPanel>
   bool _extraBusy = false;
   String? _extraNote;
 
+  /// The home lesson card's lessons, or null when they did not load ([_homeLessonRead]).
+  HomeLesson? _home;
+
+  /// The home lesson was read, so a null [_home] means it failed.
+  bool _homeLessonRead = false;
+
   /// Only the latest resolution lands.
   int _run = 0;
 
@@ -623,12 +931,15 @@ class TonightPanelState extends State<TonightPanel>
           ? null
           : lessonMovedOf(await store.attempts(), catalog.byId, launch.day,
               goals: goals);
+      final home = await readHomeLesson(store, lessons, catalog.byId);
       if (mounted && run == _run) {
         setState(() {
           _launch = launch;
           _moved = moved;
           _goals = goals;
           _lessons = lessons;
+          _home = home;
+          _homeLessonRead = true;
           _extraNote = null;
           _error = null;
         });
@@ -693,6 +1004,27 @@ class TonightPanelState extends State<TonightPanel>
     }
   }
 
+  /// Opens [lesson]'s session from the home lesson card, then reads the card again: the
+  /// lesson's answers move the garden, and a finished first run moves the suggestion on.
+  Future<void> _openLesson(Lesson lesson) async {
+    await openLessonSession(context, lesson.id,
+        store: _store,
+        sheets: _home?.sheets,
+        lookup: _catalog?.byId,
+        clock: widget.clock);
+    if (mounted) await _resolve();
+  }
+
+  /// Opens Your tree from the home lesson card, then reads the card again.
+  Future<void> _openTree() async {
+    await openYourTreeFromHome(context,
+        store: _store,
+        sheets: _home?.sheets,
+        lookup: _catalog?.byId,
+        clock: widget.clock);
+    if (mounted) await _resolve();
+  }
+
   /// Opens a milestone reminder's "I did it", then reads the goals again.
   Future<void> _afterReminder() async {
     if (mounted) await _resolve();
@@ -711,6 +1043,10 @@ class TonightPanelState extends State<TonightPanel>
       courseEmpty: _catalog != null && courseIsEmpty(_catalog!),
       label: widget.label,
       title: widget.title,
+      homeLesson: _home,
+      homeLessonFailed: _homeLessonRead && _home == null,
+      onOpenLesson: (l) => unawaited(_openLesson(l)),
+      onOpenTree: () => unawaited(_openTree()),
     );
     // The milestone reminders (Task 17) sit over the card, from the goals already loaded.
     final reminders =

@@ -64,9 +64,10 @@ The ADR `docs/adr/0001-lessons-feed-learning-practice-feeds-mastery.md` records 
 ## Daily practice and the home pair (D10, D11)
 
 Daily practice is the Mastery path. It adds new items only from unfinished lessons added in the
-recent window, `kRecentLessonDays` in `lib/quiet_room/lessons/daily_choosing.dart` (Task 7). The
-daily counts in `plan_builder.dart` stay. The daily new-item count is encouragement, not a cap on
-lessons.
+recent window, `kRecentLessonDays` in `lib/quiet_room/lessons/daily_choosing.dart` (Task 7).
+Foundation items (conjugation ideas, verb pairs and table rows) sit on no lesson, so they pass
+this filter (operator ruling 2026-12-17). The daily counts in `plan_builder.dart` stay. The daily
+new-item count is encouragement, not a cap on lessons.
 
 Home shows two cards (board LTHome):
 
@@ -154,8 +155,9 @@ The Play board pairs a phone-width session with the live tree panel.
   `lib/quiet_room/tree/session_layout.dart` (Task 9).
 - **Phones.** Below the breakpoint, a tree button opens the same panel as a sheet.
 
-The panel shows the sheet's lesson pill, the session's items with their stage track and leaves, a
-"now" mark on the current try's item and leaf, and the newest gains. It updates after each answer.
+The panel shows the sheet's lesson pill, the newest gains, then the session's items with their
+stage track and leaves, with a "now" mark on the current try's item and leaf. The item list
+scrolls on its own and keeps the "now" row in view. It updates after each answer.
 Both the lesson session and daily practice use this layout. Daily practice spans many lessons, so
 its panel shows no lesson pill.
 

@@ -32,6 +32,9 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_wid
 import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show kV2MigrationFlag;
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _read(String path) =>
@@ -41,6 +44,11 @@ final grammarDoc = _read('test/fixtures/course/jp_grammar.json');
 final catalog = ItemCatalog.fromDocs(
     grammarDoc, _read('test/fixtures/course/jp_lessons.json'));
 const scheduler = FsrsScheduler();
+
+/// The test course cut into lessons, as the app cuts it.
+final List<LessonSheet> courseSheets = buildCourseSheets(
+    JpLessonsDoc.fromJson(_read('test/fixtures/course/jp_lessons.json')),
+    JpGrammarDoc.fromJson(grammarDoc));
 
 /// An SRS state an answer leaves on an item.
 const SrsState _known = SrsState(
@@ -397,9 +405,63 @@ void main() {
   });
 
   test(
-      'Clear all with no goal on a store with an item in Learning teaches the first '
-      'lessons as New, and Practice still takes that item (seed.dart, isEmpty; #322)',
-      () async {
+      'Clear all with no goal, as the app builds the day with the course lessons passed: '
+      'New waits for a first lesson, and Practice still takes an item in Learning '
+      '(seed.dart, isEmpty; operator ruling 2026-12-17)', () async {
+    final store = JpStoreMemory();
+    final word = catalog.ofKind(ItemKind.word).first;
+    await store.putMastery(
+        MasteryState(itemId: word.id, status: MasteryStatus.learning));
+    const none = SeedLessons(wordLessons: {}, grammarLessons: {});
+    expect(none.isEmpty, isTrue);
+    await seedDefault(store, lessons: none);
+    expect(await store.seeds(), isEmpty);
+    final plan = await buildPlan(
+        day: day,
+        store: store,
+        catalog: catalog,
+        clock: FixedClock(dayStart(day).add(const Duration(hours: 6))),
+        lessons: courseSheets);
+    // No New item sits on a lesson: the store holds no studied tick and no lesson answer.
+    final onALesson = [
+      for (final e in plan.section(PlanSection.newItems))
+        if (catalog.byId(e.itemId)!.lesson != null) e.itemId
+    ];
+    expect(onALesson, isEmpty);
+    expect([for (final e in plan.section(PlanSection.practice)) e.itemId],
+        contains(word.id));
+  });
+
+  test(
+      'the isEmpty comment in seed.dart names the lesson card on home, and not the '
+      'first-course fallback', () {
+    // A Windows checkout ends each line with CR LF, so the line ends are folded first.
+    final source = File('lib/components/pages/quiet_room_mastery/seed.dart')
+        .readAsStringSync()
+        .replaceAll('\r\n', '\n');
+    final getter = source.indexOf('bool get isEmpty');
+    expect(getter, isNonNegative, reason: 'the isEmpty getter');
+    final start = source.lastIndexOf('\n\n', getter);
+    expect(start, isNonNegative, reason: 'the blank line over the comment');
+    final comment =
+        source.substring(start, getter).replaceAll(RegExp(r'\s*///\s*'), ' ');
+    expect(comment, contains('nothing is seeded'));
+    expect(comment, contains('a first lesson from the lesson card on home'));
+    // The whole file: the header states the same rule.
+    final folded = source.replaceAll(RegExp(r'\s*//+\s*'), ' ');
+    for (final stale in [
+      "course's first lessons",
+      'firstLessonsIntake',
+      'ticked on the sheets',
+    ]) {
+      expect(folded, isNot(contains(stale)), reason: stale);
+    }
+  });
+
+  test(
+      'Clear all with no goal, for a caller that passes no lessons, on a store with an item '
+      'in Learning teaches the first lessons as New, and Practice still takes that item '
+      '(firstLessonsIntake, #322)', () async {
     final store = JpStoreMemory();
     final word = catalog.ofKind(ItemKind.word).first;
     await store.putMastery(
