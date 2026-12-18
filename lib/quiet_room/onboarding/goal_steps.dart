@@ -116,7 +116,7 @@ const List<(int, String)> kFirstGoalDueWeeks = [
   (12, 'In 3 months'),
 ];
 
-/// The study days a week the goal step offers.
+/// The practice days a week the goal step offers.
 const List<int> kOnboardingPaces = [3, 5, 7];
 
 /// What each shape builds, in plain words (D4).
@@ -568,7 +568,7 @@ class _FirstGoalStepState extends _GoalStepState<FirstGoalStep> {
               ),
           ],
         ),
-        label(t, 'How many days a week will you study?'),
+        label(t, 'How many days a week will you practice?'),
         Wrap(
           spacing: QuietRoomMetrics.space8,
           runSpacing: QuietRoomMetrics.space8,
