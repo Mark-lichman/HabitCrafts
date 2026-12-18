@@ -26,8 +26,8 @@
 // (`TopicIndex.load` plus the attempt log) and reads it again when the learner comes back from
 // the review, an item page or the grammar screen.
 //
-// [openLessonPage] opens the page as a plain route. The lesson path (Task 26), the Library's
-// Lessons tab and the Sheets list reach it through [openLessonPageRoute]: by its route name
+// [openLessonPage] opens the page as a plain route. The lesson path (Task 26) and the Sheets
+// list reach it through [openLessonPageRoute]: by its route name
 // under the app's router (`nav.dart`), else through [openLessonPage].
 //
 // A practice card's "Review the lesson" on a particle that a Mari lesson teaches opens this
@@ -263,8 +263,8 @@ LessonPage lessonPageOf(int lesson, TopicIndex index,
 
 /// Opens the page of [lesson] and completes when it closes: by route name under the app's
 /// router when no [store] was injected, else as a plain page ([openLessonPage]) over the same
-/// store. The lesson path, the Library's Lessons tab and the Sheets list open a lesson this way
-/// (onboarding plan 2026-12-11, Task 22).
+/// store. The lesson path and the Sheets list open a lesson this way (onboarding plan
+/// 2026-12-11, Task 22).
 Future<void> openLessonPageRoute(BuildContext context, int lesson,
     {JpStore? store,
     ItemCatalog? catalog,

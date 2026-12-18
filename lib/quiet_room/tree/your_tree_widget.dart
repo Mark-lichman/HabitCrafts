@@ -11,7 +11,11 @@
 //   as pills, oldest at the bottom. A pill fills by its items' Learning ticks (D5,
 //   [LessonPill]), and a tap opens that lesson's session ([openLessonSession]);
 // * with no sheet, Add a sheet. Reading a learner's own sheet is plan 2's work, so until then
-//   it opens the next-update sheet (material_step.dart, [showNextUpdateSheet]).
+//   it opens the next-update sheet (material_step.dart, [showNextUpdateSheet]). An account
+//   with no course and no material sees this empty tree, not an error (Task 12, #426
+//   finding 4);
+// * each branch with a course lesson number carries that sheet's Studied switch, with a
+//   preview line and a confirm (Task 12, D14, `SheetStudiedSwitch` in studied_toggle.dart).
 //
 // Every fill and state comes from the tree model (learning_tree.dart), which reads the fold.
 // The screen holds no rule of its own.
@@ -34,7 +38,10 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
 import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
+import '/components/pages/quiet_room_mastery/studied_toggle.dart'
+    show SheetStudiedSwitch;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/course_source.dart' show CourseNoMaterial;
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
@@ -98,9 +105,14 @@ class YourTreeView extends StatelessWidget {
     required this.onOpenLesson,
     required this.onAddSheet,
     this.goal,
+    this.sheetControls,
   });
 
   final LearningTree tree;
+
+  /// The controls a sheet's branch shows under its title, such as its Studied switch, or
+  /// null for none. Null shows none on any branch.
+  final Widget? Function(LessonSheet sheet)? sheetControls;
 
   /// The goal the blossom names; null shows [kYourTreeTitle] alone.
   final BigGoal? goal;
@@ -130,7 +142,10 @@ class YourTreeView extends StatelessWidget {
         ],
         // The newest sheet sits nearest the blossom, so the first sheet is the trunk's base.
         for (final b in tree.branches.reversed)
-          _BranchCard(branch: b, onOpenLesson: onOpenLesson),
+          _BranchCard(
+              branch: b,
+              onOpenLesson: onOpenLesson,
+              controls: sheetControls?.call(b.sheet)),
       ],
     );
   }
@@ -149,10 +164,14 @@ class YourTreeView extends StatelessWidget {
 
 /// One sheet's branch: its title and its lessons as pills, oldest at the bottom.
 class _BranchCard extends StatelessWidget {
-  const _BranchCard({required this.branch, required this.onOpenLesson});
+  const _BranchCard(
+      {required this.branch, required this.onOpenLesson, this.controls});
 
   final SheetBranch branch;
   final ValueChanged<Lesson> onOpenLesson;
+
+  /// Shown under the sheet's title, such as its Studied switch.
+  final Widget? controls;
 
   @override
   Widget build(BuildContext context) {
@@ -177,6 +196,7 @@ class _BranchCard extends StatelessWidget {
                 style: qrText(t,
                     size: 15, weight: FontWeight.w600, color: t.inkStrong)),
           ),
+          if (controls != null) controls!,
         ],
       ),
     );
@@ -343,9 +363,12 @@ class _YourTreeState extends State<YourTree> {
     final load = ++_loads;
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
-      final sheets = _sheets ??= widget.sheets ?? await courseLessonSheets();
-      final lookup =
-          _lookup ??= widget.lookup ?? (await ItemCatalog.load()).byId;
+      final sheets = _sheets ??= widget.sheets ?? await _courseSheets();
+      // With no sheet there is no item to look up, and an account with no material has no
+      // catalog to load.
+      final lookup = sheets.isEmpty
+          ? (String _) => null
+          : (_lookup ??= widget.lookup ?? (await ItemCatalog.load()).byId);
       final goals = await _goals();
       final tree = learningTreeOf(
         sheets: sheets,
@@ -364,6 +387,18 @@ class _YourTreeState extends State<YourTree> {
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading Your tree');
       if (mounted && load == _loads) setState(() => _error = e);
+    }
+  }
+
+  /// The course's sheets. An account with no course and no material has none, so it sees
+  /// the empty tree with Add a sheet, not an error (Task 12, #426 finding 4). Any other
+  /// failure still shows as the tree not loading.
+  Future<List<LessonSheet>> _courseSheets() async {
+    try {
+      return await courseLessonSheets();
+    } on CourseNoMaterial {
+      // quiet: no material is a state of the account, not a fault; the empty tree says it
+      return const [];
     }
   }
 
@@ -402,6 +437,20 @@ class _YourTreeState extends State<YourTree> {
       goal: _goal,
       onOpenLesson: (l) => unawaited(_open(l)),
       onAddSheet: () => unawaited(_addSheet()),
+      sheetControls: _studiedSwitch,
+    );
+  }
+
+  /// The Studied switch of [sheet] (Task 12, D14), or none when the sheet has no course
+  /// lesson number, which the studied set is keyed by.
+  Widget? _studiedSwitch(LessonSheet sheet) {
+    final n = sheet.number;
+    if (n == null) return null;
+    return SheetStudiedSwitch(
+      key: ValueKey('tree-studied ${sheet.id}'),
+      lesson: n,
+      store: _store,
+      goals: widget.goals ?? const SharedGoalSource(),
     );
   }
 }

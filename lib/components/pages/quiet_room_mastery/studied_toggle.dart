@@ -3,8 +3,8 @@
 // The Studied toggle on the sheets (plan 2026-11-30, Task 13, D10, End state 14).
 //
 // Each word list and each grammar lesson has a Studied toggle. A change writes one `studied`
-// event (studied.dart `setStudied`), so it syncs and the next daily lesson reads it: an item on
-// a studied lesson is met, and the lesson takes it straight to practice. An item on no studied
+// event (studied.dart `setStudied`), so it syncs and the next daily practice reads it: an item on
+// a studied lesson is met, and it goes straight to practice with no teach card. An item on no studied
 // lesson is new, and opens with a teach card.
 //
 // The toggle says what it moved ([studiedMove], [studiedMoveNotice]): the untouched items whose
@@ -14,10 +14,17 @@
 // move either.
 //
 // [StudiedLessonToggle] is the toggle of one lesson: the lesson page, the grammar screen and the
-// Sheets list ([StudiedSheetsList], on the Library's Sheets tab) show it. A Sheets row opens
-// its lesson's page on a tap outside the switch (onboarding plan 2026-12-11, Task 22). The goal items come
-// from the shared goal source by default (`SharedGoalSource`, goal_source.dart): the signed-in
-// learner's goal store, or no goals when signed out.
+// Sheets list ([StudiedSheetsList]) show it. A Sheets row opens its lesson's page on a tap
+// outside the switch (onboarding plan 2026-12-11, Task 22). The Library no longer shows the
+// Sheets list: Your tree took the Sheets tab's place (plan 2026-12-16-lessons-and-learning-tree,
+// Task 12, D13).
+//
+// [SheetStudiedSwitch] is the switch of one sheet on Your tree (Task 12, D14, PIN-14): a
+// course lesson's word list and grammar together. A tap shows a one-line preview of what moves
+// ([previewSheetStudied]) and a confirm, and only Confirm writes ([changeSheetStudied]).
+//
+// The goal items come from the shared goal source by default (`SharedGoalSource`,
+// goal_source.dart): the signed-in learner's goal store, or no goals when signed out.
 
 import 'package:flutter/material.dart';
 
@@ -363,6 +370,306 @@ class _StudiedLessonToggleState extends State<StudiedLessonToggle> {
                     'studied-notice-${widget.kind.wire}-${widget.lesson}'),
                 style: qrText(t, size: 13, color: t.inkMuted)),
           ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The Studied switch of one sheet on Your tree (plan 2026-12-16-lessons-and-learning-tree,
+// Task 12, D14, PIN-14)
+
+/// The title of the confirm when a sheet's switch turns on.
+const String kSheetStudiedOnTitle = 'Mark this sheet studied?';
+
+/// The title of the confirm when a sheet's switch turns off.
+const String kSheetStudiedOffTitle = 'Mark this sheet not studied?';
+
+/// The confirm's buttons.
+const String kStudiedConfirm = 'Confirm';
+const String kStudiedCancel = 'Cancel';
+
+/// The preview line when the read of what a change would move failed.
+const String kStudiedPreviewUnknown = 'Could not read what this change moves.';
+
+/// The key of the Studied switch of the sheet of course lesson [lesson]: `studied-sheet-30`.
+ValueKey<String> sheetStudiedSwitchKey(int lesson) =>
+    ValueKey('studied-sheet-$lesson');
+
+/// The key of the notice under the sheet switch of [lesson] after a change.
+ValueKey<String> sheetStudiedNoticeKey(int lesson) =>
+    ValueKey('studied-sheet-notice-$lesson');
+
+/// The keys of the confirm's preview line and its two buttons.
+const ValueKey<String> kStudiedPreviewKey = ValueKey('studied-preview');
+const ValueKey<String> kStudiedConfirmKey = ValueKey('studied-confirm');
+const ValueKey<String> kStudiedCancelKey = ValueKey('studied-cancel');
+
+/// The kinds the sheet of course lesson [lesson] holds in [catalog], words before grammar:
+/// its word list, its grammar lesson, or both. Empty when no item of [catalog] is on it.
+/// Pure.
+List<StudiedKind> sheetStudiedKinds(ItemCatalog catalog, int lesson) {
+  final held = {
+    for (final s in studiedSheetsOf(catalog))
+      if (s.lesson == lesson) s.kind
+  };
+  return [
+    for (final k in StudiedKind.values)
+      if (held.contains(k)) k
+  ];
+}
+
+Set<int> _lessonsOf(SeedLessons set, StudiedKind kind) =>
+    kind == StudiedKind.words ? set.wordLessons : set.grammarLessons;
+
+/// True when [set] holds [lesson] for every kind in [kinds]. False for no kinds. Pure.
+bool sheetStudied(SeedLessons set, int lesson, List<StudiedKind> kinds) =>
+    kinds.isNotEmpty && kinds.every((k) => _lessonsOf(set, k).contains(lesson));
+
+/// [set] with [lesson] of every kind in [kinds] marked studied ([on]) or not. Every other
+/// lesson stays as [set] holds it. Pure.
+SeedLessons withSheetStudied(
+    SeedLessons set, int lesson, List<StudiedKind> kinds, bool on) {
+  Set<int> moved(Set<int> held) =>
+      on ? {...held, lesson} : ({...held}..remove(lesson));
+  return SeedLessons(
+    wordLessons: kinds.contains(StudiedKind.words)
+        ? moved(set.wordLessons)
+        : set.wordLessons,
+    grammarLessons: kinds.contains(StudiedKind.grammar)
+        ? moved(set.grammarLessons)
+        : set.grammarLessons,
+  );
+}
+
+/// What the studied set going from [before] to [after] moves in [store], goal items first.
+Future<StudiedMove> _moveIn(JpStore store, ItemCatalog catalog,
+    SeedLessons before, SeedLessons after, GoalSource goals) async {
+  final mastery = await store.allMastery();
+  return studiedMove(
+    items: catalog.items,
+    before: before,
+    after: after,
+    statuses: {for (final e in mastery.entries) e.key: e.value.status},
+    goalIds: await _goalIds(goals),
+  );
+}
+
+/// What marking the sheet of [lesson] studied ([on]) or not would move, with nothing
+/// written. An empty move takes its direction from [on]. A failed read is reported and
+/// gives an unknown move ([StudiedMove.known] false).
+Future<StudiedMove> previewSheetStudied(
+  JpStore store,
+  ItemCatalog catalog,
+  int lesson,
+  bool on, {
+  GoalSource goals = const SharedGoalSource(),
+}) async {
+  try {
+    final before = await studiedLessons(store);
+    final after = withSheetStudied(
+        before, lesson, sheetStudiedKinds(catalog, lesson), on);
+    final move = await _moveIn(store, catalog, before, after, goals);
+    return move.isEmpty ? StudiedMove(toPractice: on) : move;
+  } on Object catch (e, s) {
+    reportCaught(e, s,
+        reason: 'while reading what a studied change would move');
+    return StudiedMove(toPractice: on, known: false);
+  }
+}
+
+/// The confirm's preview line of [m]: the notice the change would show, or
+/// [kStudiedPreviewUnknown] when the move is unknown. Pure.
+String studiedPreviewLine(StudiedMove m) =>
+    m.known ? studiedMoveNotice(m) : kStudiedPreviewUnknown;
+
+/// Marks the sheet of [lesson] studied ([on]) or not in [store], and returns what moved. It
+/// writes one `studied` event for each kind of the sheet whose state differs, and touches
+/// no other lesson. A sheet already in that state writes nothing and moves nothing. A read
+/// after the writes that fails is reported and returns an unknown move, as [changeStudied]
+/// does.
+Future<StudiedMove> changeSheetStudied(
+  JpStore store,
+  ItemCatalog catalog,
+  int lesson,
+  bool on, {
+  GoalSource goals = const SharedGoalSource(),
+}) async {
+  final before = await studiedLessons(store);
+  final writes = [
+    for (final k in sheetStudiedKinds(catalog, lesson))
+      if (_lessonsOf(before, k).contains(lesson) != on) k
+  ];
+  if (writes.isEmpty) return StudiedMove(toPractice: on);
+  for (final k in writes) {
+    await setStudied(store, k, lesson, on);
+  }
+  try {
+    final after = await studiedLessons(store);
+    final move = await _moveIn(store, catalog, before, after, goals);
+    return move.isEmpty ? StudiedMove(toPractice: on) : move;
+  } on Object catch (e, s) {
+    reportCaught(e, s,
+        reason: 'while reading what a saved studied change moved');
+    return StudiedMove(toPractice: on, known: false);
+  }
+}
+
+/// Asks whether to make a sheet change: [on] picks the title, [preview] is the line of what
+/// moves. True means Confirm.
+Future<bool> confirmSheetStudied(
+        BuildContext context, bool on, String preview) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(on ? kSheetStudiedOnTitle : kSheetStudiedOffTitle),
+        content: Text(preview, key: kStudiedPreviewKey),
+        actions: [
+          TextButton(
+              key: kStudiedCancelKey,
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text(kStudiedCancel)),
+          TextButton(
+              key: kStudiedConfirmKey,
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text(kStudiedConfirm)),
+        ],
+      ),
+    ) ??
+    false;
+
+/// The Studied switch of one sheet on Your tree: course lesson [lesson], its word list and
+/// its grammar together. A tap shows the preview line and a confirm ([confirmSheetStudied]),
+/// and only Confirm writes ([changeSheetStudied]). After a change it shows what moved. A
+/// sheet with no item in the catalog shows nothing, and so does a failed read (reported).
+class SheetStudiedSwitch extends StatefulWidget {
+  const SheetStudiedSwitch({
+    super.key,
+    required this.lesson,
+    this.store,
+    this.catalog,
+    this.goals = const SharedGoalSource(),
+  });
+
+  final int lesson;
+
+  /// Null uses the app's one shared store (`sharedJpStore`).
+  final JpStore? store;
+
+  /// Null loads the catalog (`ItemCatalog.load`).
+  final ItemCatalog? catalog;
+
+  /// The goals whose items the preview names as goal items.
+  final GoalSource goals;
+
+  @override
+  State<SheetStudiedSwitch> createState() => _SheetStudiedSwitchState();
+}
+
+class _SheetStudiedSwitchState extends State<SheetStudiedSwitch> {
+  ItemCatalog? _catalog;
+  List<StudiedKind> _kinds = const [];
+  bool? _on;
+  bool _busy = false;
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  Future<JpStore> _store() async => widget.store ?? await sharedJpStore();
+
+  Future<void> _read() async {
+    try {
+      final catalog = widget.catalog ?? await ItemCatalog.load();
+      final kinds = sheetStudiedKinds(catalog, widget.lesson);
+      final on = kinds.isEmpty
+          ? null
+          : sheetStudied(
+              await studiedLessons(await _store()), widget.lesson, kinds);
+      if (!mounted) return;
+      setState(() {
+        _catalog = catalog;
+        _kinds = kinds;
+        _on = on;
+      });
+    } catch (e, s) {
+      // The switch stays hidden: a read that failed must not show a wrong state.
+      reportCaught(e, s, reason: 'while reading the studied state of a sheet');
+    }
+  }
+
+  Future<void> _change(bool on) async {
+    final catalog = _catalog;
+    if (_busy || catalog == null) return;
+    setState(() => _busy = true);
+    try {
+      final store = await _store();
+      final preview = await previewSheetStudied(
+          store, catalog, widget.lesson, on,
+          goals: widget.goals);
+      if (!mounted) return;
+      if (!await confirmSheetStudied(
+          context, on, studiedPreviewLine(preview))) {
+        return;
+      }
+      String notice;
+      var saved = false;
+      try {
+        final move = await changeSheetStudied(store, catalog, widget.lesson, on,
+            goals: widget.goals);
+        notice = studiedMoveNotice(move);
+        saved = true;
+      } catch (e, s) {
+        reportCaught(e, s, reason: 'while saving a studied change of a sheet');
+        notice = kStudiedNotSaved;
+      }
+      if (!mounted) return;
+      setState(() {
+        if (saved) _on = on;
+        _notice = notice;
+      });
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while changing the studied state of a sheet');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = _on;
+    if (on == null || _kinds.isEmpty) return const SizedBox.shrink();
+    final t = QuietRoomTokens.of(context);
+    final notice = _notice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(children: [
+          Expanded(
+            child: Text(kStudiedLabel,
+                style: qrText(t, size: 13, color: t.inkMuted)),
+          ),
+          SizedBox(
+            height: QuietRoomMetrics.targetMin,
+            child: Semantics(
+              label: '$kStudiedLabel ${lessonLabel(widget.lesson)}',
+              child: Switch(
+                key: sheetStudiedSwitchKey(widget.lesson),
+                value: on,
+                activeThumbColor: t.brand600,
+                onChanged: _busy ? null : _change,
+              ),
+            ),
+          ),
+        ]),
+        if (notice != null)
+          Text(notice,
+              key: sheetStudiedNoticeKey(widget.lesson),
+              style: qrText(t, size: 13, color: t.inkMuted)),
       ],
     );
   }
