@@ -1,4 +1,4 @@
-// The 30-day simulation of the daily lesson (plan 2026-11-30, Task 6, End state 7; replaces the
+// The 30-day simulation of the daily practice (plan 2026-11-30, Task 6, End state 7; replaces the
 // 120-day simulation of the old plan builder, S9). A synthetic learner
 // (test/support/synthetic_learner.dart: 80% right without help, 10% hinted, 10% wrong) answers
 // the test course's items through their real probes, through `seedFromLessons`,

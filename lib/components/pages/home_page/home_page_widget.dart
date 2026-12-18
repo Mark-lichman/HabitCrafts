@@ -739,7 +739,7 @@ class _HomePageWidgetState extends State<HomePageWidget>
                                                                       0.0,
                                                                       0.0),
                                                           child: Text(
-                                                            'Daily Lesson',
+                                                            'Daily Practice',
                                                             style: FlutterFlowTheme
                                                                     .of(context)
                                                                 .bodyMedium

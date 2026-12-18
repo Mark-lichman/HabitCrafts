@@ -1,6 +1,6 @@
 // Tests for the Tonight card on the signed-in Today screen (plan 2026-11-30, Task 25). Signed
 // in, nav.dart serves QuietRoomTodayWidget at `/` and `/homePage`, not the Japanese home, so the
-// Daily lesson card on Today must carry the same Tonight card: one card count and its parts,
+// Daily practice card on Today must carry the same Tonight card: one card count and its parts,
 // Start or Resume, "Done. Close the app." with what the lesson moved, and the Extra practice
 // card. A quiet link's screen that returns makes the card read the record again, as on the
 // Japanese home. Both screens build the one shared widget (tonight_card.dart), and the group
@@ -239,8 +239,8 @@ final Finder homeLessonCard = find.byKey(const ValueKey('home-lesson-card'));
 List<String?> tonightTexts(WidgetTester tester) {
   const headings = {
     kTonightLabel,
-    DailyLessonCard.label,
-    DailyLessonCard.title,
+    DailyPracticeCard.label,
+    DailyPracticeCard.title,
   };
   return [
     for (final card in [lessonCard, extraCard, homeLessonCard])
@@ -270,14 +270,14 @@ int cardParts(String line) {
 void main() {
   setUpAll(holdHttpRequests);
 
-  group('the Daily lesson card on a signed-in Today', () {
+  group('the Daily practice card on a signed-in Today', () {
     testWidgets(
         'builds the shared Tonight card: one card count, then its parts, and Start; '
         'no minutes', (tester) async {
       final store = await seededStore();
       await pumpToday(tester, store);
 
-      final daily = find.byType(DailyLessonCard);
+      final daily = find.byType(DailyPracticeCard);
       expect(find.descendant(of: daily, matching: find.byType(TonightCard)),
           findsOneWidget);
       final plan = DayPlan.decode((await store.day(day0))!.plan);
@@ -339,7 +339,7 @@ void main() {
 
     testWidgets(
         'Extra practice opens a session on an extra plan, and the day keeps its '
-        'finished daily lesson', (tester) async {
+        'finished daily practice', (tester) async {
       final store = await doneStore();
       final before = (await store.day(day0))!;
       await pumpToday(tester, store);
@@ -356,7 +356,8 @@ void main() {
       expect(plan.section(PlanSection.keep), isEmpty,
           reason: 'extra practice has no surprise checks');
       final after = (await store.day(day0))!;
-      expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+      expect(after.plan, before.plan,
+          reason: "the daily practice's plan stays");
       expect(after.completed, isTrue);
       expect(after.position, before.position);
 
@@ -591,13 +592,13 @@ void main() {
           reason: 'no habits to wait on');
     });
 
-    // The Daily lesson card reads the same goals as the MAIN QUEST card, so while they load
-    // neither card has an answer yet, and Today still shows the Daily lesson card's heading.
-    testWidgets('while the goals load, the Daily lesson card still shows',
+    // The Daily practice card reads the same goals as the MAIN QUEST card, so while they load
+    // neither card has an answer yet, and Today still shows the Daily practice card's heading.
+    testWidgets('while the goals load, the Daily practice card still shows',
         (tester) async {
       await pumpToday(tester, await seededStore(), goals: _PendingGoals());
       expect(find.byKey(const ValueKey('quest-card')), findsNothing);
-      expect(find.text(DailyLessonCard.title), findsOneWidget);
+      expect(find.text(DailyPracticeCard.title), findsOneWidget);
     });
   });
 

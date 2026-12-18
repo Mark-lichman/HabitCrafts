@@ -1,5 +1,5 @@
 // Tests for the goal store (plan 2026-11-30, Task 14, D7): goals save to and load from
-// users/{uid}/jp_goals, and the store is the GoalSource the daily lesson reads. Runs on a fake
+// users/{uid}/jp_goals, and the store is the GoalSource the daily practice reads. Runs on a fake
 // Firestore. The owner-only rules are tested on the emulator in
 // firebase/rules-tests/goals_rules.test.js.
 
@@ -21,7 +21,7 @@ BigGoal _big({String id = 'coffee', GoalStatus status = GoalStatus.active}) =>
       checkInWeekday: DateTime.sunday,
       ifThen: const IfThen(
           cue: 'I feel too tired to study',
-          action: 'do the daily lesson before dinner'),
+          action: 'do the daily practice before dinner'),
       status: status,
     );
 
@@ -88,7 +88,7 @@ void main() {
     expect(snap.bigGoals.single.status, GoalStatus.paused);
   });
 
-  test('the daily lesson reads open small goals and goal items from it',
+  test('the daily practice reads open small goals and goal items from it',
       () async {
     await store.saveBigGoal(_big());
     await store

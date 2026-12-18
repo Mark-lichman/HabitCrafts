@@ -1,0 +1,99 @@
+// One-off operator script (plan 2026-12-16, Task 14, operator ruling 2026-12-17): renames the
+// big goal pace field `lessonsPerWeek` to `practiceDaysPerWeek` in one account's goals at
+// users/{uid}/jp_goals. The app reads no fallback from the old key, so a goal the script has not
+// moved shows no pace.
+//
+// Run it only after the phone runs the build with the rename: an older build saves the whole
+// goal document and drops `practiceDaysPerWeek` (docs/japanese-lessons.md, "Goals").
+//
+// Usage, from the repo root:
+//   npm install --prefix firebase/custom_cloud_functions --no-save   (once, for firebase-admin)
+//   gcloud auth application-default login                            (once)
+//   node tool/migrate_practice_days.mjs <uid>            dry run: prints each change, writes nothing
+//   node tool/migrate_practice_days.mjs <uid> --apply    writes each printed change
+//   --project <id> picks another Firebase project (default tiny-habits-jf61nl).
+//
+// It reads and writes only users/<uid>/jp_goals. The transform is the pure `migrateGoal`,
+// tested in tool/migrate_practice_days.test.mjs.
+
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const OLD_KEY = 'lessonsPerWeek';
+const NEW_KEY = 'practiceDaysPerWeek';
+const DEFAULT_PROJECT = 'tiny-habits-jf61nl';
+
+/// The goal document after the rename, or null when it holds no old key. A goal that already
+/// holds the new key keeps that value: a build with the rename wrote it, so it is the newer one.
+/// The input is never changed.
+export function migrateGoal(data) {
+  if (!Object.prototype.hasOwnProperty.call(data, OLD_KEY)) return null;
+  const next = { ...data };
+  if (!Object.prototype.hasOwnProperty.call(next, NEW_KEY)) next[NEW_KEY] = next[OLD_KEY];
+  delete next[OLD_KEY];
+  return next;
+}
+
+/// The one line the script prints for a goal it changes.
+export function describeChange(id, before, after) {
+  const old = JSON.stringify(before[OLD_KEY]);
+  const now = JSON.stringify(after[NEW_KEY]);
+  return `${id}: ${OLD_KEY}=${old} -> ${NEW_KEY}=${now}`;
+}
+
+/// The collection the script reads and writes for [uid].
+export function goalsPath(uid) {
+  return `users/${uid}/jp_goals`;
+}
+
+/// Reads the command line: one uid, `--apply` to write, `--project <id>`. Throws on anything else.
+export function parseArgs(argv) {
+  const out = { uid: null, apply: false, project: DEFAULT_PROJECT };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--apply') {
+      out.apply = true;
+    } else if (a === '--project') {
+      out.project = argv[++i];
+      if (!out.project) throw new Error('--project needs an id');
+    } else if (a.startsWith('--')) {
+      throw new Error(`unknown option ${a}`);
+    } else if (out.uid !== null) {
+      throw new Error('give one uid only');
+    } else {
+      out.uid = a;
+    }
+  }
+  if (!out.uid || out.uid.includes('/')) {
+    throw new Error('usage: node tool/migrate_practice_days.mjs <uid> [--apply] [--project <id>]');
+  }
+  return out;
+}
+
+async function main(argv) {
+  const { uid, apply, project } = parseArgs(argv);
+  const require = createRequire(new URL('../firebase/custom_cloud_functions/package.json', import.meta.url));
+  const admin = require('firebase-admin');
+  admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: project });
+  const db = admin.firestore();
+
+  const snap = await db.collection(goalsPath(uid)).get();
+  let changed = 0;
+  for (const doc of snap.docs) {
+    const before = doc.data();
+    const after = migrateGoal(before);
+    if (after === null) continue;
+    changed++;
+    console.log(describeChange(doc.id, before, after));
+    if (apply) await doc.ref.set(after);
+  }
+  const verb = apply ? 'wrote' : 'would write (dry run, add --apply to write)';
+  console.log(`${goalsPath(uid)}: ${snap.size} goals, ${verb} ${changed}.`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main(process.argv.slice(2)).catch((e) => {
+    console.error(e.message ?? e);
+    process.exit(1);
+  });
+}

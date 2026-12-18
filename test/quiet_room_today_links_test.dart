@@ -80,7 +80,7 @@ void main() {
   testWidgets('a signed-in Today shows a Study record link that opens it',
       (tester) async {
     final pushed = await pumpToday(tester);
-    expect(find.text(DailyLessonCard.title), findsOneWidget);
+    expect(find.text(DailyPracticeCard.title), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Study record'), findsOneWidget);
 
     await tapLink(tester, 'Study record');
@@ -107,10 +107,10 @@ void main() {
     });
   }
 
-  testWidgets('the quiet links sit under the Daily lesson card',
+  testWidgets('the quiet links sit under the Daily practice card',
       (tester) async {
     await pumpToday(tester);
-    final card = tester.getRect(find.byType(DailyLessonCard));
+    final card = tester.getRect(find.byType(DailyPracticeCard));
     final record =
         tester.getRect(find.widgetWithText(TextButton, 'Study record'));
     expect(record.top, greaterThan(card.bottom));
@@ -148,24 +148,24 @@ void main() {
     expect(pushed, ['quietRoomStudyRecord']);
   });
 
-  // The Daily lesson card must not wait on the goals either: offline the goal load may
+  // The Daily practice card must not wait on the goals either: offline the goal load may
   // never answer, and the review session must still open from Today.
   testWidgets(
-      'a signed-in Today shows the Daily lesson card while the goals load',
+      'a signed-in Today shows the Daily practice card while the goals load',
       (tester) async {
     await pumpToday(tester, goals: PendingGoals());
     expect(find.byKey(const ValueKey('quest-card')), findsNothing);
-    expect(find.text(DailyLessonCard.title), findsOneWidget);
-    expect(find.byType(DailyLessonCard), findsOneWidget);
+    expect(find.text(DailyPracticeCard.title), findsOneWidget);
+    expect(find.byType(DailyPracticeCard), findsOneWidget);
   });
 
   testWidgets(
-      'a signed-in Today shows the Daily lesson card when the goals fail',
+      'a signed-in Today shows the Daily practice card when the goals fail',
       (tester) async {
     await pumpToday(tester, goals: const FailingGoals());
     expect(find.text('Your goals did not load.'), findsOneWidget);
-    expect(find.text(DailyLessonCard.title), findsOneWidget);
-    expect(find.byType(DailyLessonCard), findsOneWidget);
+    expect(find.text(DailyPracticeCard.title), findsOneWidget);
+    expect(find.byType(DailyPracticeCard), findsOneWidget);
   });
 
   // The habit card, "Add a habit" and the 14-day dots are retired (PIN-2): Today reads no

@@ -1,11 +1,11 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The Tonight card (plan 2026-11-30, Task 11, End state 15; Task 25): the one card both
-// entries to the daily lesson show.
+// entries to the daily practice show.
 //   * the Japanese home (quiet_room_japanese_widget.dart), at its named route, shows it as its
 //     lesson card. Signed out, the app opens on the login instead (Task 29), because the course
 //     loads from the account;
-//   * the signed-in Today (quiet_room_today_widget.dart) shows it as its Daily lesson card,
+//   * the signed-in Today (quiet_room_today_widget.dart) shows it as its Daily practice card,
 //     through [TonightPanel]. Signed in, nav.dart serves Today at `/` and `/homePage`, not the
 //     Japanese home, so without it a signed-in learner never saw the card count, the done
 //     state or Extra practice.
@@ -21,7 +21,7 @@
 //     ([kTodayPaceLine], onboarding plan 2026-12-11, Task 16, #328);
 //   * on a finished day, the Extra practice card: a session on an extra plan
 //     (`buildPlan(extra: true)`, [openExtraPractice]), New and Practice only, in the formats
-//     not earned today. It writes its answers and leaves the day's record to the daily lesson
+//     not earned today. It writes its answers and leaves the day's record to the daily practice
 //     (session_widget.dart). A tap that opens nothing says why ([extraPracticeEmptyLine]);
 //   * last, the home lesson card (plan 2026-12-16-lessons-and-learning-tree, Task 13, D11,
 //     PIN-11, End states 9 and 15): one lesson beside the daily practice. It names the oldest
@@ -101,7 +101,7 @@ const String kNothingDueToday = 'Nothing is due today.';
 const String kTonightCourseEmpty =
     'Your course has no lessons to study yet, so there is no lesson today.';
 
-/// The pace of the daily lesson (onboarding plan 2026-12-11, Task 16, #328): the new items it
+/// The pace of the daily practice (onboarding plan 2026-12-11, Task 16, #328): the new items it
 /// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more. The first lesson
 /// step of onboarding shows it too (onboarding/first_day_step.dart).
 const String kTodayPaceLine =
@@ -112,7 +112,7 @@ const String kTodayPaceLine =
 /// Japanese home opens the seed confirmation in its place.
 const String kTonightFirstLaunch = kTodayPaceLine;
 
-/// The Extra practice card (plan 2026-11-30, Task 11; Daily lesson rule 7).
+/// The Extra practice card (plan 2026-11-30, Task 11; Daily practice rule 7).
 const String kExtraPractice = 'Extra practice';
 const String kExtraPracticeAbout =
     'Only the formats you have not earned today. No surprise checks.';
@@ -168,7 +168,7 @@ String _cards(int n) => n == 1 ? '1 card' : '$n cards';
 /// A new item not on a studied lesson opens with a teach card, then a pick, so it is two
 /// cards; the new part names its cards when they differ from its items. Keep is named
 /// surprise checks: its Mastered items resurface as surprises too. The parts add up to the
-/// count. A stored stretch from before the daily lesson adds nothing: it is no card of the
+/// count. A stored stretch from before the daily practice adds nothing: it is no card of the
 /// plan. Empty when the plan holds nothing.
 ///
 /// A plan that holds one part names the card count once (plan 2026-12-06, Task 14, #323):
@@ -209,7 +209,7 @@ int cardsOf(Iterable<QueueEntry> entries) =>
 String answeredLine(DayPlan plan, int position) =>
     '${cardsOf(plan.entries.take(position))} of ${cardsOf(plan.entries)} answered';
 
-/// What the day's lesson moved, for the done card (plan 2026-11-30, Task 11; Daily lesson
+/// What the day's lesson moved, for the done card (plan 2026-11-30, Task 11; Daily practice
 /// rule 6): items that left Learning, surprise checks passed, items Mastered, and small goals
 /// that became ready. Counts no date: a check passed is news only once it is answered.
 class LessonMoved {
@@ -463,8 +463,8 @@ Future<void> openYourTreeFromHome(
 /// Builds an extra practice for [launch]'s day (plan_builder.dart, `extra: true`) and opens it
 /// on a session over [context], and completes when the session closes, with null. When the
 /// plan is empty nothing opens, and it returns the line that says why
-/// ([extraPracticeEmptyLine]). The plan is never stored: the day's record keeps the daily
-/// lesson. [lessons] is the course cut into lessons ([launchLessons]), the same the launch
+/// ([extraPracticeEmptyLine]). The plan is never stored: the day's record keeps daily
+/// practice. [lessons] is the course cut into lessons ([launchLessons]), the same the launch
 /// built the day's plan with, so both take New by one rule (plan 2026-12-16, Task 20, #453).
 Future<String?> openExtraPractice(
   BuildContext context, {
@@ -804,7 +804,7 @@ class TonightCard extends StatelessWidget {
     ]);
   }
 
-  /// The Extra practice card, on a finished day only (Daily lesson rule 7). Its Start is the
+  /// The Extra practice card, on a finished day only (Daily practice rule 7). Its Start is the
   /// one loud object then: the lesson card has none.
   Widget _extraCard(QuietRoomTokens t) => QrCard(
         key: const ValueKey('extra-card'),
@@ -858,7 +858,7 @@ class TonightPanel extends StatefulWidget {
   final ItemCatalog? catalog;
   final Clock clock;
 
-  /// The learner's goals: the daily lesson and the extra practice draw from them, and the done
+  /// The learner's goals: the daily practice and the extra practice draw from them, and the done
   /// card says what the lesson moved on them. The default reads the signed-in learner's goals.
   final GoalSource goals;
 

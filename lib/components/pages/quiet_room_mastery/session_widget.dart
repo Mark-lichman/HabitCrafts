@@ -1,7 +1,7 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The Review session (plan 2026-11-02, Task 18). [SessionWidget] walks one local day's
-// [DayPlan] one entry per screen, under a line naming the part of the daily lesson and the
+// [DayPlan] one entry per screen, under a line naming the part of the daily practice and the
 // position in it ("Practice · 3 of 5", plan 2026-11-30, Task 6). The number is the card's
 // ([SectionNumbers], #390): a card takes the next number of its part the first time it shows
 // and keeps it when it comes back, and the total counts the part's different items, so a
@@ -127,7 +127,7 @@
 // makes the day a session day for the days missed (ASK-5). The end marks the record completed.
 // An extra practice (`DayPlan.extra`, opened from the home's Extra practice card, plan
 // 2026-11-30, Task 11) writes its answers but no `DayRecord`: the day's record keeps the
-// daily lesson, its position and its completion.
+// daily practice, its position and its completion.
 //
 // A resume carries the budget on, never restarts it (PIN-5): the running estimate is rebuilt
 // from the stored plan's entries before the position plus each entry skipped once, which
@@ -221,7 +221,7 @@ const String kReviewSessionPrefix = 'review-';
 const String kMasteredLine =
     'Three surprise checks over time. It still comes back to keep it sharp.';
 
-/// The learner-facing name of a part of the daily lesson (plan 2026-11-30, Task 6). Keep
+/// The learner-facing name of a part of the daily practice (plan 2026-11-30, Task 6). Keep
 /// holds the surprise checks, but its name never says so: a check is a surprise.
 String sectionLabel(PlanSection s) => switch (s) {
       PlanSection.newItems => 'New',
@@ -1346,7 +1346,7 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   Future<void> _saveDay(int position, {bool completed = false}) async {
     _completed = _completed || completed;
-    // An extra practice is no daily lesson: the day's record keeps the lesson it holds.
+    // Extra practice is not daily practice: the day's record keeps the plan it holds.
     if (_plan.extra) return;
     try {
       await widget.store.putDay(DayRecord(

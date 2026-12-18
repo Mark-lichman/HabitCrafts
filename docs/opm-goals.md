@@ -41,7 +41,7 @@ course upload script), an orange ellipse is the learner.
 OPL sentences:
 
 1. **Learner** handles **Big Goal Setting**, which yields **Big Goal**: the why, the end state
-   with its due day, the check-in weekday, an if-then, and an optional pace (lessons a week and
+   with its due day, the check-in weekday, an if-then, and an optional pace (practice days a week and
    a size estimate). An older big goal with no pace still reads.
 2. **Big Goal** can be active, paused, dropped or complete.
 3. **Starter Tree Building** requires **Big Goal**, **Course**, **Study Record** and the

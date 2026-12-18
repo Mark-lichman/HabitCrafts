@@ -121,7 +121,7 @@ const int today = 300;
 /// 10:00 local on [day].
 DateTime at(int day) => dayStart(day).add(const Duration(hours: 6));
 
-/// The entries of a stretch offer in a hand-built plan ("4 more new"). The daily lesson
+/// The entries of a stretch offer in a hand-built plan ("4 more new"). The daily practice
 /// makes no stretch (plan 2026-11-30, Task 6); a stored plan from before it can hold one.
 const int kStretchSize = 4;
 
@@ -324,7 +324,7 @@ void main() {
     expect(h.shows('Done for today'), isTrue);
 
     final after = (await store.day(today))!;
-    expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+    expect(after.plan, before.plan, reason: "the daily practice's plan stays");
     expect(after.position, 1);
     expect(after.completed, isTrue);
     expect([for (final a in await store.attempts()) a.itemId],

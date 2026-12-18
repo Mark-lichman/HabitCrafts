@@ -1,5 +1,5 @@
 // Tests for the signed-in shell's two Japanese cards (plan 2026-11-02, Task 27, D20, End
-// state 14): the Today screen's DAILY LESSON card and the Library's Japanese vocabulary card
+// state 14): the Today screen's DAILY PRACTICE card and the Library's Japanese vocabulary card
 // open the Review session, not the word-card screen on a fixed lesson.
 //
 // Both screens read Firestore, which a widget test cannot open, so each card is pumped on its
@@ -52,7 +52,7 @@ Future<Widget> seededCard(WidgetTester tester) async {
   final store = JpStoreMemory();
   await tester.runAsync(
       () => seedFromLessons(day0, store, catalog, nowUtc: now.toUtc()));
-  return DailyLessonCard(
+  return DailyPracticeCard(
       store: store, catalog: catalog, clock: FixedClock(now));
 }
 
@@ -98,11 +98,15 @@ void main() {
   // The card is the shared Tonight card (Task 25), so its Start opens the session. Each test
   // hands it a seeded memory store and the test course catalog, so Start shows.
   group('the signed-in Today card', () {
-    testWidgets('reads DAILY LESSON and names no fixed lesson', (tester) async {
+    testWidgets('reads DAILY PRACTICE and names no fixed lesson',
+        (tester) async {
       await pumpStudyScreen(tester, Scaffold(body: await seededCard(tester)));
       await settle(tester);
-      expect(find.text(DailyLessonCard.label), findsOneWidget);
-      expect(find.text(DailyLessonCard.title), findsOneWidget);
+      // A literal, not the constant alone: the card must say daily practice (PIN-15).
+      expect(DailyPracticeCard.label, 'DAILY PRACTICE');
+      expect(find.text('DAILY PRACTICE'), findsOneWidget);
+      expect(find.text(DailyPracticeCard.label), findsOneWidget);
+      expect(find.text(DailyPracticeCard.title), findsOneWidget);
       expect(find.text('Start'), findsOneWidget);
       // The practice card names no fixed lesson. The one lesson home suggests sits on its
       // own card under it (plan 2026-12-16-lessons-and-learning-tree, Task 13).
@@ -163,7 +167,7 @@ void main() {
       () {
     final today = File(todayFile).readAsStringSync();
     final library = File(libraryFile).readAsStringSync();
-    expect(today, contains('DailyLessonCard('));
+    expect(today, contains('DailyPracticeCard('));
     expect(library, contains('JapaneseLibraryCard('));
     for (final source in [today, library]) {
       expect(source, isNot(contains('QuietRoomLessonWidget')));

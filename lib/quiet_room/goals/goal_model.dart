@@ -5,7 +5,7 @@
 // (local_day.dart), so the model compares days the same way the study record does.
 //
 // - A big goal ([BigGoal]) holds the why, the end state with its due day, the weekly check-in
-//   day, a required if-then and a status, and an optional pace: lessons a week and a size
+//   day, a required if-then and a status, and an optional pace: days a week of practice and a size
 //   estimate (plan 2026-12-09 starter tree, Task 6). Pausing or dropping is a normal choice.
 //   A big goal may support another big goal ([BigGoal.supportsGoalId], plan 2026-12-11
 //   onboarding, Task 10, #394): the goal at the top of a chain of such links is a north star.
@@ -227,7 +227,7 @@ class BigGoal {
     required this.ifThen,
     this.status = GoalStatus.active,
     this.rawStatus,
-    this.lessonsPerWeek,
+    this.practiceDaysPerWeek,
     this.sizeEstimate,
     this.supportsGoalId,
   });
@@ -236,7 +236,7 @@ class BigGoal {
     final status = GoalStatus.fromWire(m['status']);
     final ifThen = _map(m['ifThen']);
     return BigGoal(
-      lessonsPerWeek: _intOrNull(m['lessonsPerWeek']),
+      practiceDaysPerWeek: _intOrNull(m['practiceDaysPerWeek']),
       sizeEstimate: _intOrNull(m['sizeEstimate']),
       supportsGoalId: _idOrNull(m['supportsGoalId']),
       id: _str(m['id']),
@@ -275,9 +275,11 @@ class BigGoal {
   /// The wire name of an unknown status, written back unchanged.
   final String? rawStatus;
 
-  /// The pace the learner set: daily lessons a week, or null when the goal has none (plan
-  /// 2026-12-09 starter tree, Task 6, O1). A goal an older build wrote has none.
-  final int? lessonsPerWeek;
+  /// The pace the learner set: days a week of practice, or null when the goal has none (plan
+  /// 2026-12-09 starter tree, Task 6, O1). A goal an older build wrote has none. The stored key
+  /// was `lessonsPerWeek` before plan 2026-12-16, Task 14, and is read with no fallback:
+  /// tool/migrate_practice_days.mjs moves a stored goal to the new key.
+  final int? practiceDaysPerWeek;
 
   /// About how many new words and grammar the learner expects the goal to take, or null.
   final int? sizeEstimate;
@@ -307,7 +309,7 @@ class BigGoal {
         ifThen: ifThen ?? this.ifThen,
         status: status ?? this.status,
         rawStatus: status == null ? rawStatus : null,
-        lessonsPerWeek: lessonsPerWeek,
+        practiceDaysPerWeek: practiceDaysPerWeek,
         sizeEstimate: sizeEstimate,
         supportsGoalId: identical(supportsGoalId, _unset)
             ? this.supportsGoalId
@@ -325,7 +327,8 @@ class BigGoal {
         'checkInWeekday': checkInWeekday,
         'ifThen': ifThen.toMap(),
         'status': rawStatus ?? status.name,
-        if (lessonsPerWeek != null) 'lessonsPerWeek': lessonsPerWeek,
+        if (practiceDaysPerWeek != null)
+          'practiceDaysPerWeek': practiceDaysPerWeek,
         if (sizeEstimate != null) 'sizeEstimate': sizeEstimate,
         if (supportsGoalId != null) 'supportsGoalId': supportsGoalId,
       };

@@ -15,7 +15,7 @@
 // this catalog lacks is not shown, and Confirm keeps it as it stands (`withHeldOutsideCatalog`,
 // seed.dart).
 //
-// Any lesson can be unticked: its items stay New and out of the daily lesson, and arrive only
+// Any lesson can be unticked: its items stay New and out of the daily practice, and arrive only
 // through a goal that uses them or once the lesson is ticked on the sheets (seed.dart). Beside
 // each section heading a toggle reads Select all, or Clear all once every lesson of that
 // section is ticked; the ticked count and Confirm follow it. Confirm with no lesson ticked is
@@ -216,7 +216,7 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
           const SizedBox(height: 6),
           Text(
               'Untick a lesson you have not studied. Its items stay out of your '
-              'daily lesson until you tick the lesson or a goal uses them. With no '
+              'daily practice until you tick the lesson or a goal uses them. With no '
               'lesson ticked, new items start with the lesson card on home.',
               style: qrText(t, color: t.inkMuted)),
           const SizedBox(height: 20),

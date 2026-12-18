@@ -1,5 +1,5 @@
-// The daily lesson builder (plan 2026-11-30, Task 6; docs/learning-and-mastery-pathways.md,
-// "Daily lesson"). `buildPlan` reads the study record and the learner's goals and returns one
+// The daily practice builder (plan 2026-11-30, Task 6; docs/learning-and-mastery-pathways.md,
+// "Daily practice"). `buildPlan` reads the study record and the learner's goals and returns one
 // local day's `DayPlan`: ordered `QueueEntry` rows in three parts. It writes nothing; the caller
 // serialises the plan into the day's `DayRecord` (jp_store.dart), so the record keeps the part
 // of each card ([DayRecordParts]).
@@ -82,7 +82,7 @@ const Map<ItemKind, int> kCostSeconds = {
   ItemKind.particle: 25,
 };
 
-/// The items in one daily lesson (Daily lesson rule 1).
+/// The items in one daily practice (Daily practice rule 1).
 const int kLessonSize = 10;
 
 /// The most New items in one lesson.
@@ -93,10 +93,10 @@ const int kNewPerLesson = 2;
 const int kNewPerDay = 8;
 const int kNewPerDayFinished = 12;
 
-/// The most items new to the learner (not on a studied lesson) a day (Daily lesson rule 5).
+/// The most items new to the learner (not on a studied lesson) a day (Daily practice rule 5).
 const int kTeachPerDay = 2;
 
-/// Practice places kept for studied words no goal uses (Daily lesson rule 4).
+/// Practice places kept for studied words no goal uses (Daily practice rule 4).
 const int kStudiedWordPlaces = 2;
 
 /// A Mastered item resurfaces about 1 day in this many.
@@ -131,13 +131,13 @@ class PlanBudget {
   int costOf(ItemKind kind) => costSeconds[kind] ?? 15;
 }
 
-/// The parts of the daily lesson, in display order. `newItems` because `new` is a keyword.
+/// The parts of the daily practice, in display order. `newItems` because `new` is a keyword.
 enum PlanSection {
   newItems,
   practice,
   keep;
 
-  /// The part named [name]. A plan stored before the daily lesson names the old sections:
+  /// The part named [name]. A plan stored before the daily practice names the old sections:
   /// `'keepSharp'` reads as Keep, `'newItems'` as New, and every other old section name as
   /// Practice. Any other name reads as Practice too, so a stored plan never throws.
   static PlanSection fromName(Object? name) => switch (name) {
@@ -383,7 +383,7 @@ class DayPlan {
   /// Extra practice: New and Practice only, no surprise check.
   final bool extra;
 
-  /// The old end card's offers. The daily lesson never makes one: extra practice replaces
+  /// The old end card's offers. The daily practice never makes one: extra practice replaces
   /// them (plan 2026-11-30, Task 11 shows it). Kept so a stored plan and the session still
   /// read them.
   final bool stretchOffer;
@@ -514,8 +514,8 @@ class DayPlan {
           QueueEntry.fromJson(Map<String, dynamic>.from(e as Map)),
       ];
 
-  /// Reads [toJson]'s form, `newSkipReason` before `newSkip`. A plan stored before the daily
-  /// lesson reads too: its sections read as parts, its old fields are ignored, and a missing
+  /// Reads [toJson]'s form, `newSkipReason` before `newSkip`. A plan stored before daily
+  /// practice reads too: its sections read as parts, its old fields are ignored, and a missing
   /// new field takes its default.
   factory DayPlan.fromJson(Map<String, dynamic> j) => DayPlan(
         day: j['day'] as int,
@@ -654,7 +654,7 @@ List<ItemDef> firstLessonsIntake(
   return out;
 }
 
-/// Whether [catalog] holds no item the daily lesson can ask: an empty course.
+/// Whether [catalog] holds no item the daily practice can ask: an empty course.
 bool courseIsEmpty(ItemCatalog catalog) =>
     !catalog.items.any((i) => i.scoredProbes.isNotEmpty);
 
@@ -696,7 +696,7 @@ List<AttemptFormat>? formatsAfterUnscoredSay(ItemDef item, QueueEntry entry) {
   return any.isEmpty ? null : any;
 }
 
-/// Builds [day]'s daily lesson from the record and [goals] (see the file comment), or with
+/// Builds [day]'s daily practice from the record and [goals] (see the file comment), or with
 /// [extra] an extra practice. [day] defaults to [clock]'s today. [daysMissed] is the number of
 /// local days with no session since the last one; two or more pauses New (D9). [lessons] is
 /// the course cut into lessons (lesson_builder.dart): given, New and the untouched items of

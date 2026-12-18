@@ -170,7 +170,7 @@ void main() {
   });
 
   testWidgets(
-      'the copy says an unticked lesson stays out of the daily lesson until it is ticked '
+      'the copy says an unticked lesson stays out of the daily practice until it is ticked '
       'or a goal uses it, and that with no tick the lesson card on home is the way in',
       (tester) async {
     // buildPlan draws New and untouched Practice items from met items (plan 2026-11-30,
@@ -181,7 +181,7 @@ void main() {
     expect(
         find.text(
             'Untick a lesson you have not studied. Its items stay out of your '
-            'daily lesson until you tick the lesson or a goal uses them. With no '
+            'daily practice until you tick the lesson or a goal uses them. With no '
             'lesson ticked, new items start with the lesson card on home.'),
         findsOneWidget);
     final shown = tester
@@ -212,7 +212,7 @@ void main() {
     expect(
         section,
         contains(
-            'its items stay New and out of the daily lesson until the lesson '
+            'its items stay New and out of the daily practice until the lesson '
             'is ticked or a goal uses them'));
     expect(section, contains('**Clear all seeds nothing.**'));
     // With no lesson ticked, New waits for a first lesson from the lesson card on home

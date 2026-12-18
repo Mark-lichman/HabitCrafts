@@ -161,7 +161,7 @@ class _Harness {
         dueDay: today + 12 * 7,
         checkInWeekday: DateTime.sunday,
         ifThen: ifThen,
-        lessonsPerWeek: 5,
+        practiceDaysPerWeek: 5,
         supportsGoalId: kOnboardingNorthStarId,
       );
 
@@ -341,7 +341,7 @@ void main() {
     expect(first.why, h.northStar().why,
         reason: 'the first goal serves the north star\'s reason');
     expect(first.dueDay, today + 12 * 7);
-    expect(first.lessonsPerWeek, 3);
+    expect(first.practiceDaysPerWeek, 3);
     expect(first.status, GoalStatus.active);
     expect((await h.doc())!['step'], kOnboardingStepHabit);
     expect(find.byKey(const ValueKey('onboarding-habit')), findsOneWidget);
@@ -386,7 +386,7 @@ void main() {
     final first = (await h.big(kOnboardingFirstGoalId))!;
     expect(first.supportsGoalId, kOnboardingNorthStarId,
         reason: 'the habit save keeps the link');
-    expect(first.lessonsPerWeek, 5, reason: 'and keeps the pace');
+    expect(first.practiceDaysPerWeek, 5, reason: 'and keeps the pace');
     expect((await h.doc())!['step'], kOnboardingStepTree);
   });
 
@@ -446,7 +446,7 @@ void main() {
       template: StarterTemplate.everydayTalk,
       catalog: catalog,
       today: today,
-      lessonsPerWeek: 5,
+      practiceDaysPerWeek: 5,
       leftLearning: (_) => false,
     );
     expect(skills, hasLength(4));
@@ -483,7 +483,7 @@ void main() {
       template: StarterTemplate.talkWithAPerson,
       catalog: catalog,
       today: today,
-      lessonsPerWeek: 5,
+      practiceDaysPerWeek: 5,
       leftLearning: (_) => false,
     );
     await h.goals.saveSmallGoals(starterSmallGoals(skills,
@@ -632,7 +632,7 @@ void main() {
             template: StarterTemplate.everydayTalk,
             catalog: catalog,
             today: today,
-            lessonsPerWeek: 5,
+            practiceDaysPerWeek: 5,
             leftLearning: (_) => false,
           ),
           big: first,

@@ -2,8 +2,8 @@
 // docs/learning-and-mastery-pathways.md, "Good goals"): a big goal is set by the guided path
 // (WOOP: Wish, Outcome, Obstacle, Plan) or by free text with the quality check. It has a why, an
 // end state with a due date, a required if-then and a weekly check-in day. Each check is pass,
-// ask or fail, never a score. C4 checks that the weeks and the lessons a week fit the target.
-// A goal can be paused or dropped at any time, as a normal choice.
+// ask or fail, never a score. C4 checks that the weeks and the days a week of practice fit the
+// target. A goal can be paused or dropped at any time, as a normal choice.
 //
 // The goals are made up (D4).
 
@@ -155,61 +155,77 @@ void main() {
   setUpAll(holdHttpRequests);
 
   group('the rule checks, pure', () {
-    test('C4 passes when the target fits the weeks and the lessons a week', () {
-      final c = checkBigStretch(
-          today: today, dueDay: today + 70, lessonsPerWeek: 5, target: 100);
-      expect(c.id, 'C4');
-      expect(c.outcome, CheckOutcome.pass);
-      // 10 weeks at 5 lessons a week and 2 new a day, the teach pace, hold 100.
-      expect(c.message,
-          '100 new fit in 10 weeks at 5 lessons a week, $kTeachPerDay a day.');
-    });
-
-    test('C4 asks when the target needs more than the weeks and lessons hold',
+    test(
+        'C4 passes when the target fits the weeks and the days a week of practice',
         () {
       final c = checkBigStretch(
-          today: today, dueDay: today + 70, lessonsPerWeek: 1, target: 100);
-      expect(c.outcome, CheckOutcome.ask);
-      expect(c.message, contains('100 new need more than 10 weeks'));
-      expect(c.message, contains('Fewer, a later due date, or more lessons'));
+          today: today,
+          dueDay: today + 70,
+          practiceDaysPerWeek: 5,
+          target: 100);
+      expect(c.id, 'C4');
+      expect(c.outcome, CheckOutcome.pass);
+      // 10 weeks at 5 days a week of practice and 2 new a day, the teach pace, hold 100.
+      expect(c.message,
+          '100 new fit in 10 weeks at 5 days a week of practice, $kTeachPerDay a day.');
     });
 
-    test('the weekly lessons change what fits', () {
-      CheckOutcome at(int lessons) => checkBigStretch(
+    test(
+        'C4 asks when the target needs more than the weeks and practice days hold',
+        () {
+      final c = checkBigStretch(
+          today: today,
+          dueDay: today + 70,
+          practiceDaysPerWeek: 1,
+          target: 100);
+      expect(c.outcome, CheckOutcome.ask);
+      expect(c.message, contains('100 new need more than 10 weeks'));
+      expect(
+          c.message,
+          contains(
+              'Fewer, a later due date, or more days a week of practice?'));
+    });
+
+    test('the practice days a week change what fits', () {
+      CheckOutcome at(int days) => checkBigStretch(
               today: today,
               dueDay: today + 28,
-              lessonsPerWeek: lessons,
+              practiceDaysPerWeek: days,
               target: 16)
           .outcome;
-      // 4 weeks at 2 a day: 2 lessons a week hold 16, 1 holds 8.
+      // 4 weeks at 2 a day: 2 days a week of practice hold 16, 1 holds 8.
       expect(at(2), CheckOutcome.pass);
       expect(at(1), CheckOutcome.ask);
     });
 
     // Plan 2026-12-09 starter tree, Task 16 (ruling #379): the big goal checks against what the
-    // daily lesson teaches, kTeachPerDay, as the starter tree does, not the daily new limit.
+    // daily practice teaches, kTeachPerDay, as the starter tree does, not the daily new limit.
     test('C4 counts the teach pace: a target that fits at 8 a day asks at 2',
         () {
-      // 10 weeks at 5 lessons a week hold 400 at 8 a day, 100 at 2 a day.
+      // 10 weeks at 5 days a week of practice hold 400 at 8 a day, 100 at 2 a day.
       final at8 = checkBigStretch(
           today: today,
           dueDay: today + 70,
-          lessonsPerWeek: 5,
+          practiceDaysPerWeek: 5,
           target: 200,
           dailyNew: kNewPerDay);
       expect(at8.outcome, CheckOutcome.pass);
       final c = checkBigStretch(
-          today: today, dueDay: today + 70, lessonsPerWeek: 5, target: 200);
+          today: today,
+          dueDay: today + 70,
+          practiceDaysPerWeek: 5,
+          target: 200);
       expect(c.outcome, CheckOutcome.ask);
       expect(
           c.message,
-          startsWith('200 new need more than 10 weeks at 5 lessons a week, '
+          startsWith(
+              '200 new need more than 10 weeks at 5 days a week of practice, '
               '$kTeachPerDay a day.'));
       final rules = bigGoalRuleChecks(
           endState: 'A coffee in Japanese.',
           today: today,
           dueDay: today + 70,
-          lessonsPerWeek: 5,
+          practiceDaysPerWeek: 5,
           target: 200,
           checkInWeekday: DateTime.sunday);
       expect(rules[1].id, 'C4');
@@ -218,19 +234,22 @@ void main() {
 
     test('C4 asks for the target when none is given', () {
       final c = checkBigStretch(
-          today: today, dueDay: today + 70, lessonsPerWeek: 5, target: null);
+          today: today,
+          dueDay: today + 70,
+          practiceDaysPerWeek: 5,
+          target: null);
       expect(c.outcome, CheckOutcome.ask);
       expect(
           c.message,
           contains(
-              '10 weeks at 5 lessons a week hold up to 100 new at 2 a day'));
+              '10 weeks at 5 days a week of practice hold up to 100 new at 2 a day'));
       expect(c.message,
           contains('About how many new words and grammar will it take?'));
     });
 
     test('C4 asks when the goal is too short to hold a small goal', () {
       final c = checkBigStretch(
-          today: today, dueDay: today + 7, lessonsPerWeek: 5, target: 10);
+          today: today, dueDay: today + 7, practiceDaysPerWeek: 5, target: 10);
       expect(c.outcome, CheckOutcome.ask);
       expect(c.message, contains('A small goal runs 2 to 6 weeks'));
     });
@@ -238,15 +257,15 @@ void main() {
     test('C4 fails with no due date, or a due date not after today', () {
       for (final due in [null, today, today - 3]) {
         final c = checkBigStretch(
-            today: today, dueDay: due, lessonsPerWeek: 5, target: 10);
+            today: today, dueDay: due, practiceDaysPerWeek: 5, target: 10);
         expect(c.outcome, CheckOutcome.fail, reason: 'due $due');
       }
     });
 
-    test('C5 is the weekly action: the daily lesson, some days a week', () {
+    test('C5 is the weekly action: daily practice, some days a week', () {
       expect(checkWeeklyAction(5).outcome, CheckOutcome.pass);
-      expect(checkWeeklyAction(5).message, 'The daily lesson, 5 days a week.');
-      expect(checkWeeklyAction(1).message, 'The daily lesson, 1 day a week.');
+      expect(checkWeeklyAction(5).message, 'Daily practice, 5 days a week.');
+      expect(checkWeeklyAction(1).message, 'Daily practice, 1 day a week.');
       expect(checkWeeklyAction(0).outcome, CheckOutcome.fail);
       expect(checkWeeklyAction(8).outcome, CheckOutcome.fail);
     });
@@ -264,7 +283,7 @@ void main() {
           endState: 'Never freeze up when Takako-san talks.',
           today: today,
           dueDay: today + 70,
-          lessonsPerWeek: 5,
+          practiceDaysPerWeek: 5,
           target: 10,
           checkInWeekday: DateTime.sunday);
       expect(checks.first.id, 'C2');
@@ -276,7 +295,7 @@ void main() {
           endState: 'A coffee in Japanese.',
           today: today,
           dueDay: today + 70,
-          lessonsPerWeek: 5,
+          practiceDaysPerWeek: 5,
           target: 10,
           checkInWeekday: DateTime.sunday);
       expect(checks.map((c) => c.id), ['C2', 'C4', 'C5', 'C7']);
@@ -462,7 +481,8 @@ void main() {
               matching: find.byType(Text)))
           .data!;
       expect(c4, startsWith('Pace: Pass.'));
-      expect(c4, contains('100 new fit in 26 weeks at 5 lessons a week'));
+      expect(
+          c4, contains('100 new fit in 26 weeks at 5 days a week of practice'));
       for (final id in ['C2', 'C5', 'C7']) {
         final text = tester
             .widget<Text>(find.descendant(
@@ -474,7 +494,8 @@ void main() {
       }
     });
 
-    testWidgets('C4 asks when the weeks and the weekly lessons do not fit',
+    testWidgets(
+        'C4 asks when the weeks and the practice days a week do not fit',
         (tester) async {
       await pumpScreen(tester, setup([]));
       await tap(tester, find.byKey(const ValueKey('big-free')));
@@ -491,7 +512,7 @@ void main() {
       expect(enabled(tester, 'big-save'), isTrue);
 
       await tap(tester, find.byKey(const ValueKey('big-lessons-7')));
-      // 26 weeks at 7 lessons and 2 a day hold 364. At 1 lesson they hold 52.
+      // 26 weeks at 7 practice days and 2 a day hold 364. At 1 day they hold 52.
       expect(c4(), startsWith('Pace: Pass.'));
     });
 
@@ -551,7 +572,7 @@ void main() {
 
   // Plan 2026-12-09 starter tree, Task 6 (O1, End states 4 and 6).
   group('the pace saved, in the Quiet Room style', () {
-    testWidgets('Save keeps the lessons a week and the size estimate',
+    testWidgets('Save keeps the days a week of practice and the size estimate',
         (tester) async {
       final saved = <BigGoal>[];
       await pumpScreen(tester, setup(saved));
@@ -560,18 +581,19 @@ void main() {
       await type(tester, 'big-target', '120');
       await tap(tester, find.byKey(const ValueKey('big-lessons-3')));
       await tap(tester, find.byKey(const ValueKey('big-save')));
-      expect(saved.single.lessonsPerWeek, 3);
+      expect(saved.single.practiceDaysPerWeek, 3);
       expect(saved.single.sizeEstimate, 120);
     });
 
-    testWidgets('with no estimate the goal saves its lessons a week only',
+    testWidgets(
+        'with no estimate the goal saves its days a week of practice only',
         (tester) async {
       final saved = <BigGoal>[];
       await pumpScreen(tester, setup(saved));
       await tap(tester, find.byKey(const ValueKey('big-free')));
       await fillFreeText(tester);
       await tap(tester, find.byKey(const ValueKey('big-save')));
-      expect(saved.single.lessonsPerWeek, kDefaultLessonsPerWeek);
+      expect(saved.single.practiceDaysPerWeek, kDefaultPracticeDaysPerWeek);
       expect(saved.single.sizeEstimate, isNull);
       expect(saved.single.toMap().containsKey('sizeEstimate'), isFalse);
     });
@@ -594,14 +616,14 @@ void main() {
 
       final stored = await tester
           .runAsync(() => GoalStore(firestore: db, uid: 'learner-1').load());
-      expect(stored!.bigGoals.single.lessonsPerWeek, 6);
+      expect(stored!.bigGoals.single.practiceDaysPerWeek, 6);
       expect(stored.bigGoals.single.sizeEstimate, 250);
     });
 
     testWidgets('a pause keeps the pace', (tester) async {
       final saved = <BigGoal>[];
       final paced = BigGoal.fromMap(
-          {...coffee().toMap(), 'lessonsPerWeek': 4, 'sizeEstimate': 300});
+          {...coffee().toMap(), 'practiceDaysPerWeek': 4, 'sizeEstimate': 300});
       await pumpScreen(
           tester,
           BigGoalWidget(
@@ -611,11 +633,13 @@ void main() {
             save: (g) async => saved.add(g),
           ));
       expect(find.byKey(const ValueKey('big-pace')), findsOneWidget);
-      expect(find.text('4 lessons a week, about 300 new words and grammar.'),
+      expect(
+          find.text(
+              '4 days a week of practice, about 300 new words and grammar.'),
           findsOneWidget);
       await tap(tester, find.byKey(const ValueKey('big-pause')));
       expect(saved.single.status, GoalStatus.paused);
-      expect(saved.single.lessonsPerWeek, 4);
+      expect(saved.single.practiceDaysPerWeek, 4);
       expect(saved.single.sizeEstimate, 300);
     });
 
@@ -682,13 +706,13 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('big-free')));
       bool chosen(String key) =>
           tester.widget<QrChoice>(find.byKey(ValueKey(key))).selected;
-      expect(chosen('big-lessons-$kDefaultLessonsPerWeek'), isTrue);
+      expect(chosen('big-lessons-$kDefaultPracticeDaysPerWeek'), isTrue);
       expect(chosen('big-lessons-2'), isFalse);
       expect(chosen('big-due-26'), isFalse);
       await tap(tester, find.byKey(const ValueKey('big-lessons-2')));
       await tap(tester, find.byKey(const ValueKey('big-due-26')));
       expect(chosen('big-lessons-2'), isTrue);
-      expect(chosen('big-lessons-$kDefaultLessonsPerWeek'), isFalse);
+      expect(chosen('big-lessons-$kDefaultPracticeDaysPerWeek'), isFalse);
       expect(chosen('big-due-26'), isTrue);
       expect(
           tester.getSemantics(find.byKey(const ValueKey('big-lessons-2'))),
@@ -722,7 +746,7 @@ void main() {
           .widget<Ink>(find.descendant(
               of: find.byKey(ValueKey(key)), matching: find.byType(Ink)))
           .decoration! as BoxDecoration;
-      final on = fill('big-lessons-$kDefaultLessonsPerWeek');
+      final on = fill('big-lessons-$kDefaultPracticeDaysPerWeek');
       final off = fill('big-lessons-2');
       expect(on.color, t.surfaceTinted);
       expect(off.color, t.surface);

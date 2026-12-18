@@ -726,7 +726,7 @@ void main() {
     });
 
     testWidgets(
-        'a New item with no schedule says what brings it into the daily lesson',
+        'a New item with no schedule says what brings it into the daily practice',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
@@ -738,7 +738,7 @@ void main() {
       // itself. A goal alone is no way in: daily practice takes new items only from the
       // unfinished lessons of the recent window (plan 2026-12-16, D10).
       expect(
-          shows('Not in your daily lesson yet. It joins once you start its '
+          shows('Not in your daily practice yet. It joins once you start its '
               'lesson or mark it studied.'),
           isTrue);
       expect(find.textContaining('a goal uses it'), findsNothing);
@@ -1002,7 +1002,7 @@ void main() {
       expect(shows(earlyCountsLine(srsBefore.dueDay)), isTrue);
       expect(
           shows(
-              'Right again. It counts when it comes up in your daily lesson.'),
+              'Right again. It counts when it comes up in your daily practice.'),
           isTrue);
       expect(
           find.textContaining(
