@@ -516,7 +516,7 @@ void main() {
     expect(find.textContaining('Made-up test course'), findsNothing);
   });
 
-  testWidgets('the Library Sheets list shows the new course with no restart',
+  testWidgets('the Sheets list widget shows the new course with no restart',
       (tester) async {
     LessonCatalog.useSourceForTest(
         _device(account, MemoryCourseCache(keepsOffline: true)));

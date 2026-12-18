@@ -124,7 +124,8 @@ const String kOneTemplateLine =
 /// The line of an item with no schedule and no seed. It promises no arrival: daily practice
 /// takes new items only from the unfinished lessons added in the recent window
 /// (daily_choosing.dart, plan 2026-12-16-lessons-and-learning-tree, D10), whether a goal
-/// uses the item or not. The home lesson card is the way in: a lesson's first answer adds
+/// uses the item or not. A foundation item sits on no lesson and passes that filter
+/// (operator ruling 2026-12-17). The home lesson card is the way in: a lesson's first answer adds
 /// it, and so does marking its sheet studied.
 const String kNotQueuedLine =
     'Not in your daily lesson yet. It joins once you start its lesson or mark '

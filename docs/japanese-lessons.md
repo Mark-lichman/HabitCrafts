@@ -110,12 +110,12 @@ practice card. Under it both homes show one lesson card: the oldest unfinished l
 garden count of the course's items by stage, and Choose another for the other unfinished
 lessons. A tap opens that lesson's session (`/quietRoomLessonSession`).
 `test/quiet_room_today_tonight_test.dart` holds that, and `test/lesson_launch_test.dart` holds
-the tap. The Library's Japanese
-vocabulary card opens the Review session. The Library's Lessons tab links to the lesson path
-and keeps the Week rows. Its Your tree tab shows each sheet with its lessons and its Studied
-switch, which asks for a confirm after a line of what moves, and a lesson pill opens that
-lesson's session (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). The signed-in Today screen carries the same quiet
-links as the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
+the tap. The Library's Japanese vocabulary card opens the Review session. The Library's
+Lessons tab links to the lesson path and keeps the Week rows. Its Your tree tab shows each
+sheet with its lessons and its Studied switch, which asks for a confirm after a line of what
+moves, and a lesson pill opens that lesson's session (`test/library_lessons_open_test.dart`,
+`test/library_tree_test.dart`). The signed-in Today screen carries the same quiet links as
+the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
 `nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
 `test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
 Today card reads the record again, as the Japanese home does.
