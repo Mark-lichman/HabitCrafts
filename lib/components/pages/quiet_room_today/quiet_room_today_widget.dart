@@ -22,7 +22,9 @@
 // 27, D20); on a finished day "Done. Close the app." with what the lesson moved, and the Extra
 // practice card. Signed in, nav.dart serves this screen, not the Japanese home, so the card is
 // the signed-in learner's only view of the daily lesson. It never opens a fixed vocabulary
-// lesson.
+// lesson. Under it the same panel shows the home lesson card, as the Japanese home does (plan
+// 2026-12-16-lessons-and-learning-tree, Task 13): the oldest unfinished lesson with its garden
+// count and Choose another, and a tap opens that lesson's session.
 //
 // Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
 // the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
