@@ -1,0 +1,556 @@
+// Your tree and the item's tree (plan 2026-12-16-lessons-and-learning-tree, Task 11,
+// End state 7).
+//
+// Your tree draws the goal blossom at the top, one branch per sheet with its lessons as
+// pills (oldest at the bottom), a dashed gap for a goal with no sheet, and Add a sheet when
+// the tree is empty, which opens the next-update sheet until plan 2. A lesson pill opens
+// that lesson's session: the lesson session route under the app's router, else the page
+// itself. The page runs the lesson, then shows What grew, whose See your tree opens Your
+// tree. The item's tree shows the five stages from seed to blossom, its own stage marked.
+//
+// Tick counts come from kFormatCreditsNeeded and check counts from kChecksToMaster, never
+// from literals: code owns every rule number.
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart'
+    show DashedBorderPainter;
+import 'package:habit_craft/quiet_room/lessons/lesson_end_widget.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart'
+    show LessonSessionWidget;
+import 'package:habit_craft/quiet_room/onboarding/material_step.dart';
+import 'package:habit_craft/quiet_room/report_caught.dart';
+import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart';
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
+import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
+
+const _pick = AttemptFormat.pick;
+const _hear = AttemptFormat.hear;
+
+class _Item implements ItemDefLike {
+  const _Item(this.id);
+  @override
+  final String id;
+  @override
+  ItemKind get kind => ItemKind.word;
+  @override
+  int get templateCount => 2;
+  @override
+  bool get hasProductionProbe => true;
+  @override
+  int get probeCount => 2;
+  @override
+  Set<ProbeMode> get modes => const {};
+  @override
+  Set<AttemptFormat> get formats => const {_pick};
+}
+
+/// Every item is a word with one format, pick.
+ItemDefLike? _lookup(String id) => _Item(id);
+
+LessonItem _word(String id, String label) =>
+    LessonItem(id: id, kind: LessonItemKind.word, label: label, kana: label);
+
+/// A lesson of [items], each with a new card only, so one tap of Next runs it.
+Lesson _lesson(String sheetId, int number, List<LessonItem> items) => Lesson(
+      sheetId: sheetId,
+      number: number,
+      items: items,
+      tries: [
+        for (final i in items)
+          LessonTry(
+              kind: TryKind.newCard,
+              itemId: i.id,
+              format: null,
+              prompt: i.label,
+              answer: i.label),
+      ],
+      minutes: 1,
+    );
+
+final List<LessonSheet> _sheets = [
+  LessonSheet(id: 'L01', number: 1, title: 'Greetings', lessons: [
+    _lesson('L01', 1, [_word('w1', 'おはよう')]),
+    _lesson('L01', 2, [_word('w2', 'こんばんは')]),
+  ]),
+  LessonSheet(id: 'L02', number: 2, title: 'Food', lessons: [
+    _lesson('L02', 1, [_word('w3', 'すし')]),
+  ]),
+];
+
+const _big = BigGoal(
+  id: 'big',
+  why: 'to meet friends',
+  endState: 'Order coffee in Japanese',
+  startDay: 0,
+  dueDay: 100,
+  checkInWeekday: DateTime.sunday,
+  ifThen: IfThen(cue: 'it is Sunday', action: 'check in'),
+);
+
+SmallGoal _skill(String id, String canDo, List<String> itemIds,
+        {GoalStatus status = GoalStatus.active}) =>
+    SmallGoal(
+      id: id,
+      bigGoalId: 'big',
+      canDo: canDo,
+      itemIds: itemIds,
+      startDay: 0,
+      endDay: 100,
+      milestoneDay: 90,
+      keyPhrase: '',
+      successQuestions: const [],
+      status: status,
+    );
+
+class _Goals extends GoalSource {
+  const _Goals(this.snapshot);
+  final GoalSnapshot snapshot;
+  @override
+  Future<GoalSnapshot> load() async => snapshot;
+}
+
+final _goals = _Goals(GoalSnapshot(bigGoals: const [
+  _big
+], smallGoals: [
+  _skill('k1', 'Greet the staff', ['w1']),
+  _skill('k2', 'Ask for the bill', ['x9']),
+  _skill('k3', 'Talk about the weather', ['x8'], status: GoalStatus.paused),
+]));
+
+final DateTime _now = DateTime.utc(2026, 3, 2, 12);
+
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+}
+
+Future<JpStoreMemory> _pumpTree(WidgetTester tester,
+    {List<LessonSheet>? sheets,
+    GoalSource? goals,
+    JpStoreMemory? store}) async {
+  _tall(tester);
+  final s = store ?? JpStoreMemory(clock: () => _now);
+  await tester.pumpWidget(MaterialApp(
+    home: Scaffold(
+      body: YourTree(
+        store: s,
+        sheets: sheets ?? _sheets,
+        lookup: _lookup,
+        goals: goals ?? _goals,
+        clock: FixedClock(_now),
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+  return s;
+}
+
+Finder _pill(String lessonId) =>
+    find.byKey(ValueKey('tree-lesson-pill $lessonId'));
+
+double _top(WidgetTester tester, Finder f) => tester.getTopLeft(f).dy;
+
+/// [n] Learning credits in pick, each on its own day.
+List<ClearRef> _pickCredits(int n) => [
+      for (var d = 0; d < n; d++)
+        ClearRef(
+            day: 100 + d,
+            template: 'choose',
+            production: false,
+            probeId: 'p$d'),
+    ];
+
+void main() {
+  group('Your tree (End state 7)', () {
+    testWidgets(
+        'shows one branch per sheet under the goal blossom, its lessons as pills, oldest '
+        'at the bottom', (tester) async {
+      await _pumpTree(tester);
+
+      expect(find.byKey(const ValueKey('tree-branch L01')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-branch L02')), findsOneWidget);
+      expect(find.byKey(const ValueKey('your-tree-empty')), findsNothing);
+      expect(find.text(kAddASheet), findsNothing);
+      for (final id in ['L01.1', 'L01.2', 'L02.1']) {
+        expect(_pill(id), findsOneWidget, reason: id);
+      }
+      // Each pill sits on its own sheet's branch.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('tree-branch L01')),
+              matching: _pill('L01.2')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('tree-branch L02')),
+              matching: _pill('L01.1')),
+          findsNothing);
+
+      // The blossom names the main goal and sits at the top.
+      final blossom = find.byKey(const ValueKey('tree-blossom'));
+      expect(find.descendant(of: blossom, matching: find.text(_big.endState)),
+          findsOneWidget);
+      expect(_top(tester, blossom), lessThan(_top(tester, _pill('L02.1'))));
+
+      // Oldest at the bottom: a sheet's first lesson below its second, and the first sheet
+      // below the second.
+      expect(
+          _top(tester, _pill('L01.2')), lessThan(_top(tester, _pill('L01.1'))));
+      expect(
+          _top(tester, _pill('L02.1')), lessThan(_top(tester, _pill('L01.2'))));
+      expect(find.text('Greetings'), findsOneWidget);
+      expect(find.text('Food'), findsOneWidget);
+    });
+
+    testWidgets('with no goal the blossom reads Your tree', (tester) async {
+      await _pumpTree(tester, goals: const EmptyGoalSource());
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('tree-blossom')),
+              matching: find.text(kYourTreeTitle)),
+          findsOneWidget);
+      expect(find.text(_big.endState), findsNothing);
+    });
+
+    testWidgets("a lesson pill fills by its items' Learning ticks (D5)",
+        (tester) async {
+      final store = JpStoreMemory(clock: () => _now);
+      await store.putMastery(MasteryState(
+          itemId: 'w1',
+          status: MasteryStatus.learning,
+          credits: _pickCredits(1)));
+      await _pumpTree(tester, store: store);
+
+      double fill(String id) => tester
+          .widget<LinearProgressIndicator>(
+              find.byKey(ValueKey('tree-pill-fill $id')))
+          .value!;
+      expect(fill('L01.1'), closeTo(1 / kFormatCreditsNeeded[_pick]!, 1e-9));
+      expect(fill('L01.2'), 0);
+      expect(fill('L02.1'), 0);
+    });
+
+    testWidgets(
+        'a goal with no sheet shows as a dashed gap, and a paused goal or one on a sheet '
+        'shows none', (tester) async {
+      await _pumpTree(tester);
+
+      final gap = find.byKey(const ValueKey('tree-gap k2'));
+      expect(gap, findsOneWidget);
+      expect(
+          tester.widget<CustomPaint>(gap).painter, isA<DashedBorderPainter>());
+      expect(find.descendant(of: gap, matching: find.text('Ask for the bill')),
+          findsOneWidget);
+      expect(find.descendant(of: gap, matching: find.text(kGapLine)),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-gap k1')), findsNothing);
+      expect(find.byKey(const ValueKey('tree-gap k3')), findsNothing);
+    });
+
+    testWidgets(
+        'an empty tree offers Add a sheet, which opens the next-update sheet with no '
+        'button that leads nowhere', (tester) async {
+      await _pumpTree(tester, sheets: const []);
+
+      expect(find.byKey(const ValueKey('your-tree-empty')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-branch L01')), findsNothing);
+      // The goal with an item still waits for a sheet, so it is a gap too.
+      expect(find.byKey(const ValueKey('tree-gap k1')), findsOneWidget);
+
+      await tester.tap(find.text(kAddASheet));
+      await tester.pumpAndSettle();
+      expect(find.text(kNextUpdateOnlyLine), findsOneWidget);
+      expect(find.text(kNextUpdateTrySample), findsNothing);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text(kNextUpdateOnlyLine), findsNothing);
+    });
+
+    testWidgets("a lesson pill opens that lesson's session", (tester) async {
+      await _pumpTree(tester);
+
+      await tester.tap(_pill('L01.2'));
+      await tester.pumpAndSettle();
+
+      expect(
+          tester
+              .widget<LessonSessionPage>(find.byType(LessonSessionPage))
+              .lessonId,
+          'L01.2');
+      final session =
+          tester.widget<LessonSessionWidget>(find.byType(LessonSessionWidget));
+      expect(session.lesson.id, 'L01.2');
+      expect(find.text('こんばんは'), findsWidgets);
+    });
+
+    testWidgets(
+        'under the router a lesson pill pushes the lesson session route with its id',
+        (tester) async {
+      _tall(tester);
+      final store = JpStoreMemory(clock: () => _now);
+      final router = GoRouter(routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Scaffold(
+            body: YourTree(
+                store: store,
+                sheets: _sheets,
+                lookup: _lookup,
+                goals: _goals,
+                clock: FixedClock(_now)),
+          ),
+        ),
+        GoRoute(
+          name: LessonSessionPage.routeName,
+          path: LessonSessionPage.routePath,
+          builder: (context, state) => Scaffold(
+              body: Text('session ${state.uri.queryParameters[kLessonParam]}')),
+        ),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      await tester.tap(_pill('L02.1'));
+      await tester.pumpAndSettle();
+      expect(find.text('session L02.1'), findsOneWidget);
+    });
+  });
+
+  group('The lesson session page', () {
+    Future<JpStore> pumpPage(WidgetTester tester, String lessonId,
+        {JpStore? store}) async {
+      _tall(tester);
+      final s = store ?? JpStoreMemory(clock: () => _now);
+      await tester.pumpWidget(MaterialApp(
+        home: LessonSessionPage(
+          lessonId: lessonId,
+          store: s,
+          sheets: _sheets,
+          lookup: _lookup,
+          clock: FixedClock(_now),
+          speak: (_) async => null,
+          picture: (context, file) => Text('[$file]'),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return s;
+    }
+
+    Future<void> finish(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('lesson-next')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'runs the lesson, shows What grew, and See your tree opens Your tree',
+        (tester) async {
+      final store = await pumpPage(tester, 'L01.1');
+      expect(
+          tester
+              .widget<LessonSessionWidget>(find.byType(LessonSessionWidget))
+              .lesson
+              .id,
+          'L01.1');
+
+      await finish(tester);
+      expect(find.text(kWhatGrew), findsOneWidget);
+      expect(find.byKey(const ValueKey('lesson-repeat-line')), findsNothing);
+      expect(await store.lessonsDone(), contains('L01.1'));
+
+      await tester.tap(find.byKey(const ValueKey('lesson-see-tree')));
+      await tester.pumpAndSettle();
+      expect(find.byType(YourTreeWidget), findsOneWidget);
+      expect(find.byType(LessonSessionPage), findsNothing);
+      expect(_pill('L01.1'), findsOneWidget);
+    });
+
+    testWidgets('Do it again runs the lesson as a repeat', (tester) async {
+      await pumpPage(tester, 'L01.1');
+      await finish(tester);
+      await tester.tap(find.byKey(const ValueKey('lesson-again')));
+      await tester.pumpAndSettle();
+      expect(find.byType(LessonSessionWidget), findsOneWidget);
+      expect(find.text(kWhatGrew), findsNothing);
+
+      await finish(tester);
+      expect(find.text(kWhatGrew), findsOneWidget);
+      expect(find.text(kRepeatEndLine), findsOneWidget);
+    });
+
+    testWidgets('a lesson the course does not hold says so, and is reported',
+        (tester) async {
+      final reasons = <String>[];
+      debugCrashRecorderOverride = (error, stack,
+              {required reason, required fatal}) async =>
+          reasons.add(reason);
+      addTearDown(() => debugCrashRecorderOverride = null);
+
+      await pumpPage(tester, 'L09.1');
+      expect(find.textContaining(kLessonNotOpened), findsOneWidget);
+      expect(find.textContaining('L09.1'), findsWidgets);
+      expect(find.byType(LessonSessionWidget), findsNothing);
+      expect(reasons, ['while opening the lesson session of L09.1']);
+    });
+
+    testWidgets(
+        'hosts the session at full width, so the tree panel sits beside it at the wide '
+        'breakpoint', (tester) async {
+      tester.view.physicalSize = const Size(1280, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: LessonSessionPage(
+          lessonId: 'L01.1',
+          store: JpStoreMemory(clock: () => _now),
+          sheets: _sheets,
+          lookup: _lookup,
+          clock: FixedClock(_now),
+          speak: (_) async => null,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('session-layout-wide')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-button')), findsNothing);
+    });
+  });
+
+  group('The routes', () {
+    test('nav.dart registers the Your tree and lesson session routes', () {
+      final nav = File('lib/flutter_flow/nav/nav.dart').readAsStringSync();
+      expect(nav, contains('name: YourTreeWidget.routeName'));
+      expect(nav, contains('path: YourTreeWidget.routePath'));
+      expect(nav, contains('name: LessonSessionPage.routeName'));
+      expect(nav, contains('path: LessonSessionPage.routePath'));
+      expect(nav, contains('params.getParam(kLessonParam, ParamType.String)'));
+      expect(YourTreeWidget.routePath, '/quietRoomYourTree');
+      expect(LessonSessionPage.routePath, '/quietRoomLessonSession');
+      expect(kLessonParam, 'lesson');
+    });
+
+    test('the nav.dart row of the adopted-files register names both routes',
+        () {
+      final row = File('docs/architecture/adopted-files.md')
+          .readAsLinesSync()
+          .firstWhere(
+              (l) => l.startsWith('| `lib/flutter_flow/nav/nav.dart` |'));
+      expect(row, contains('`/quietRoomYourTree`'));
+      expect(row, contains('`/quietRoomLessonSession`'));
+    });
+  });
+
+  group("The item's tree, seed to blossom", () {
+    Future<void> pumpItemTree(WidgetTester tester, MasteryState? state,
+        {Set<AttemptFormat> formats = const {_pick, _hear}}) async {
+      _tall(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ItemTreeWidget(growth: itemGrowthOf('w1', state, formats)),
+        ),
+      ));
+    }
+
+    Finder stage(ItemStage s) =>
+        find.byKey(ValueKey('item-tree-stage ${s.name}'));
+
+    Finder nowOn(ItemStage s) => find.descendant(
+        of: stage(s), matching: find.byKey(const ValueKey('item-tree-now')));
+
+    testWidgets(
+        'shows all five stages, blossom at the top and seed at the bottom',
+        (tester) async {
+      await pumpItemTree(tester, null);
+      const stages = ItemStage.values;
+      for (final s in stages) {
+        expect(stage(s), findsOneWidget, reason: s.name);
+      }
+      for (var i = 1; i < stages.length; i++) {
+        expect(_top(tester, stage(stages[i])),
+            lessThan(_top(tester, stage(stages[i - 1]))),
+            reason: '${stages[i].name} above ${stages[i - 1].name}');
+      }
+      // A Not met item is a seed: only the seed is reached and marked now.
+      expect(nowOn(ItemStage.seed), findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-now')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('item-tree-reached seed')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('item-tree-ahead leaves')), findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-ahead blossom')),
+          findsOneWidget);
+    });
+
+    testWidgets('an item in Learning marks its leaves, one leaf per format',
+        (tester) async {
+      await pumpItemTree(
+          tester,
+          MasteryState(
+              itemId: 'w1',
+              status: MasteryStatus.learning,
+              credits: _pickCredits(1)));
+      expect(nowOn(ItemStage.leaves), findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-leaf pick')), findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-leaf hear')), findsOneWidget);
+      final need = kFormatCreditsNeeded[_pick]! + kFormatCreditsNeeded[_hear]!;
+      expect(find.text('1 of $need ticks'), findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-reached leaves')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-ahead bud')), findsOneWidget);
+    });
+
+    testWidgets('a Mastered item reaches every stage and blooms',
+        (tester) async {
+      await pumpItemTree(
+          tester,
+          MasteryState(
+              itemId: 'w1',
+              status: MasteryStatus.mastered,
+              credits: _pickCredits(kFormatCreditsNeeded[_pick]!),
+              checks: kChecksToMaster),
+          formats: const {_pick});
+      expect(nowOn(ItemStage.blossom), findsOneWidget);
+      for (final s in ItemStage.values) {
+        expect(
+            find.byKey(ValueKey('item-tree-reached ${s.name}')), findsOneWidget,
+            reason: s.name);
+      }
+      // A Mastered item has no check count to show, as on the item page's path.
+      expect(find.text('Passed every surprise check'), findsOneWidget);
+      expect(find.textContaining('checks'), findsNothing);
+    });
+
+    testWidgets('an item between checks counts its petals', (tester) async {
+      await pumpItemTree(
+          tester,
+          MasteryState(
+              itemId: 'w1',
+              status: MasteryStatus.waiting,
+              credits: _pickCredits(kFormatCreditsNeeded[_pick]!),
+              leftLearningOn: 110,
+              checks: 1,
+              checkFrom: 110),
+          formats: const {_pick});
+      expect(nowOn(ItemStage.petals), findsOneWidget);
+      expect(
+          find.text('1 of $kChecksToMaster surprise checks'), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('item-tree-reached bud')), findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-ahead blossom')),
+          findsOneWidget);
+    });
+  });
+}

@@ -1,0 +1,249 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// The lesson session route (plan 2026-12-16-lessons-and-learning-tree, Task 11, D12,
+// End state 15). `/quietRoomLessonSession?lesson=<lesson id>` opens one lesson, such as
+// `L02.1`. A lesson pill on Your tree opens it, and so does the home lesson card (Task 13),
+// through [openLessonSession].
+//
+// The page reads the course's lessons itself (`courseLessonSheets`), so a link or a web
+// reload lands on the same lesson. A lesson id the course does not hold says so (S4).
+//
+// * The session runs in [LessonSessionScreen], which sets the live tree panel beside it at
+//   the wide breakpoint and behind the tree button below it (session_layout.dart). The page
+//   hosts it in QrStudyScaffold with `maxWidth: double.infinity`: the scaffold's reading
+//   column would cap the width, and the wide arm would never show.
+// * At the run's end the page shows What grew (lesson_end_widget.dart), with the lesson
+//   pill's fill before and after the run. Do it again starts a new run, which is a repeat
+//   once the first run has ended. See your tree opens Your tree (your_tree_widget.dart).
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '/components/pages/quiet_room_grammar/jp_study_kit.dart'
+    show QrStudyScaffold;
+import '/components/pages/quiet_room_mastery/item_catalog.dart';
+import '/components/pages/quiet_room_mastery/jp_store.dart';
+import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
+    show sharedJpStore;
+import '/components/pages/quiet_room_mastery/local_day.dart';
+import '/components/pages/quiet_room_mastery/probe_widgets.dart' show SpeakText;
+import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
+import '/quiet_room/report_caught.dart';
+import '../tree/learning_tree.dart' show LessonPill;
+import '../tree/session_layout.dart' show LessonSessionScreen;
+import '../tree/your_tree_widget.dart' show YourTreeWidget;
+import 'lesson_builder.dart' show courseLessonSheets;
+import 'lesson_end_widget.dart';
+import 'lesson_model.dart';
+import 'lesson_session_widget.dart' show LessonPictureBuilder, LessonRun;
+
+/// The route's query parameter that names the lesson.
+const String kLessonParam = 'lesson';
+
+/// The line before the reason when the lesson does not open.
+const String kLessonNotOpened = 'Could not open the lesson:';
+
+/// The lesson [id] in [sheets] with its sheet, or null when no sheet holds it.
+(Lesson, LessonSheet)? findLesson(Iterable<LessonSheet> sheets, String id) {
+  for (final s in sheets) {
+    for (final l in s.lessons) {
+      if (l.id == id) return (l, s);
+    }
+  }
+  return null;
+}
+
+/// Opens the session of lesson [lessonId], and completes when it closes.
+///
+/// Under the app's router it pushes the lesson session route, so the web address names the
+/// lesson. With no router, as in a widget test, it pushes [LessonSessionPage] with what the
+/// caller already holds.
+Future<void> openLessonSession(
+  BuildContext context,
+  String lessonId, {
+  JpStore? store,
+  List<LessonSheet>? sheets,
+  ItemLookup? lookup,
+  Clock clock = const SystemClock(),
+}) async {
+  if (GoRouter.maybeOf(context) != null) {
+    await context.pushNamed<void>(LessonSessionPage.routeName,
+        queryParameters: {kLessonParam: lessonId});
+    return;
+  }
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => LessonSessionPage(
+      lessonId: lessonId,
+      store: store,
+      sheets: sheets,
+      lookup: lookup,
+      clock: clock,
+    ),
+  ));
+}
+
+/// One lesson's session, then What grew. See the file comment.
+class LessonSessionPage extends StatefulWidget {
+  const LessonSessionPage({
+    super.key,
+    required this.lessonId,
+    this.store,
+    this.sheets,
+    this.lookup,
+    this.clock = const SystemClock(),
+    this.speak,
+    this.picture,
+  });
+
+  static String routeName = 'quietRoomLessonSession';
+  static String routePath = '/quietRoomLessonSession';
+
+  /// The lesson's id, such as `L02.1`.
+  final String lessonId;
+
+  /// Null uses the app's one shared store (`sharedJpStore`).
+  final JpStore? store;
+
+  /// Null reads the course's lessons (`courseLessonSheets`).
+  final List<LessonSheet>? sheets;
+
+  /// Null loads the shipped catalog.
+  final ItemLookup? lookup;
+  final Clock clock;
+
+  /// Passed on to the session. Null uses the session's own.
+  final SpeakText? speak;
+  final LessonPictureBuilder? picture;
+
+  @override
+  State<LessonSessionPage> createState() => _LessonSessionPageState();
+}
+
+class _LessonSessionPageState extends State<LessonSessionPage> {
+  JpStore? _store;
+  List<LessonSheet>? _sheets;
+  ItemLookup? _lookup;
+  Lesson? _lesson;
+  LessonSheet? _sheet;
+  Object? _error;
+
+  /// The lesson's pill before the run on screen; null until it is read, or when the read
+  /// failed.
+  LessonPill? _before;
+
+  /// The finished run and the pill after it, while What grew shows.
+  (LessonRun, LessonPill)? _end;
+
+  /// Bumped per run, so Do it again starts a fresh session.
+  int _runs = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final store = _store = widget.store ?? await sharedJpStore();
+      final sheets = _sheets = widget.sheets ?? await courseLessonSheets();
+      _lookup = widget.lookup ?? (await ItemCatalog.load()).byId;
+      final found = findLesson(sheets, widget.lessonId);
+      if (found == null) {
+        throw StateError('no lesson ${widget.lessonId} in your course');
+      }
+      final before = await _pillOf(store, found.$1);
+      if (!mounted) return;
+      setState(() {
+        _lesson = found.$1;
+        _sheet = found.$2;
+        _before = before;
+      });
+    } catch (e, s) {
+      reportCaught(e, s,
+          reason: 'while opening the lesson session of ${widget.lessonId}');
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// [lesson]'s pill now, or null when the store could not be read (reported).
+  Future<LessonPill?> _pillOf(JpStore store, Lesson lesson) async {
+    try {
+      final lookup = _lookup!;
+      return lessonPillOf(
+        lesson: lesson,
+        mastery: await store.allMastery(),
+        formatsOf: (id) => lookup(id)?.formats,
+        lessonsDone: await store.lessonsDone(),
+      );
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while reading the pill of ${lesson.id}');
+      return null;
+    }
+  }
+
+  /// Shows What grew. A store that cannot be read after the run (reported) shows the pill
+  /// as it was before the run, else as read with no state, so the end never stays blank.
+  Future<void> _onFinished(LessonRun run) async {
+    final lookup = _lookup!;
+    final after = await _pillOf(_store!, run.lesson) ??
+        _before ??
+        lessonPillOf(
+            lesson: run.lesson,
+            mastery: const {},
+            formatsOf: (id) => lookup(id)?.formats);
+    if (!mounted) return;
+    setState(() => _end = (run, after));
+  }
+
+  void _again() => setState(() {
+        _before = _end?.$2 ?? _before;
+        _end = null;
+        _runs++;
+      });
+
+  void _seeTree() {
+    if (GoRouter.maybeOf(context) != null) {
+      context.goNamed(YourTreeWidget.routeName);
+      return;
+    }
+    unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => YourTreeWidget(
+          store: _store, sheets: _sheets, lookup: _lookup, clock: widget.clock),
+    )));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lesson = _lesson;
+    final end = _end;
+    final Widget body;
+    if (lesson == null) {
+      body = qrLoadingOr(context, _error, kLessonNotOpened);
+    } else if (end != null) {
+      body = LessonEndWidget(
+        run: end.$1,
+        pill: end.$2,
+        pillBefore: _before,
+        onAgain: _again,
+        onSeeTree: _seeTree,
+      );
+    } else {
+      body = LessonSessionScreen(
+        key: ValueKey('lesson-run $_runs'),
+        lesson: lesson,
+        sheet: _sheet,
+        store: _store!,
+        lookup: _lookup!,
+        clock: widget.clock,
+        speak: widget.speak,
+        picture: widget.picture,
+        onFinished: (run) => unawaited(_onFinished(run)),
+      );
+    }
+    // The session layout needs the full width for its wide arm (session_layout.dart).
+    return QrStudyScaffold(maxWidth: double.infinity, child: body);
+  }
+}
