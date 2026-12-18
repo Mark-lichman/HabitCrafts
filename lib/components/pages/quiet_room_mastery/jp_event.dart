@@ -15,8 +15,8 @@
 //   last_lesson  the last grammar lesson opened: lessonId
 //   studied      one lesson marked studied or not (plan 2026-11-30, Task 5, D10): lessonKind
 //                (`words` or `grammar`), lesson (its number), on (true or false); studied.dart
-//   lesson_done  a lesson's first run ended, its last try answered (plan 2026-12-16, Task 5,
-//                D4, PIN-4): lessonId
+//   lesson_done  a lesson's first run ended, its last answerable try answered (plan
+//                2026-12-16, Task 5, D4, PIN-4): lessonId
 // Attempts and seeds are the replayed log. The other six never reach the replay: a note, a
 // Discuss mark, the last lesson and a studied lesson resolve to the event with the latest event
 // time, ties broken by the larger event id, so every device lands on the same value (last write
