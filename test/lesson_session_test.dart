@@ -4,7 +4,8 @@
 // A lesson session runs its tries, voids the tick after the rule card, runs a misses round,
 // and shows each gain. The answer sheet shows right or wrong, the right answer and the gain.
 // Pictures show their word after an answer, and each voice carries its role label. A first
-// run logs `Source.lesson` and writes `lesson_done` at its last answer; a repeat logs
+// run logs `Source.lesson` and writes `lesson_done` at its last answer, even when a rule card
+// follows it; a repeat logs
 // `Source.lessonRepeat`. Got it on a say try logs `Grade.self`, which earns no tick.
 
 import 'dart:async';
@@ -500,6 +501,71 @@ void main() {
       await _next(tester);
       await _answer(tester, _pickMeaning);
       expect(await run.store.lessonsDone(), {lesson.id});
+    });
+
+    // Operator ruling 2026-12-18 (Task 26): when only rule cards follow the last answerable
+    // try, that try's answer finishes the lesson.
+    testWidgets(
+        'a learner who leaves before a closing rule card still finishes',
+        (tester) async {
+      final store = JpStoreMemory(clock: () => _now);
+      final lesson = _lesson(const [_newCard, _pickMeaning, _rule]);
+      await _pump(tester, lesson, store: store);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+      expect(find.byKey(const ValueKey('answer-sheet')), findsOneWidget);
+      // The rule card still follows, so the button reads Next.
+      expect(find.text('Next'), findsOneWidget);
+
+      // Leave without Finish: the session goes away.
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(await store.lessonsDone(), {lesson.id});
+      expect(await _doneEvents(store), hasLength(1));
+    });
+
+    testWidgets('Finish after a closing rule card writes no second lesson_done',
+        (tester) async {
+      final lesson = _lesson(const [_newCard, _pickMeaning, _rule]);
+      final run = await _pump(tester, lesson);
+      await _next(tester);
+      await _answer(tester, _pickMeaning);
+      expect(await _doneEvents(run.store), hasLength(1));
+
+      await _next(tester);
+      expect(find.text('Finish'), findsOneWidget);
+      await _next(tester);
+      expect(find.byKey(const ValueKey('lesson-end')), findsOneWidget);
+      expect(find.text(kLessonEndNotSaved), findsNothing);
+      expect(await _doneEvents(run.store), hasLength(1));
+    });
+
+    testWidgets('a miss before a closing rule card waits for the misses round',
+        (tester) async {
+      final lesson = _lesson(const [_newCard, _pickMeaning, _rule]);
+      final run = await _pump(tester, lesson);
+      await _next(tester);
+      await _answer(tester, _pickMeaning, right: false);
+      expect(await _doneEvents(run.store), isEmpty);
+      await _next(tester);
+      expect(await _doneEvents(run.store), isEmpty);
+      await _next(tester);
+      expect(find.byKey(const ValueKey('misses-round')), findsOneWidget);
+      await _answer(tester, _pickMeaning);
+      expect(await _doneEvents(run.store), hasLength(1));
+    });
+
+    testWidgets('a run with no answerable try writes lesson_done on Finish',
+        (tester) async {
+      final lesson = _lesson(const [_newCard, _rule]);
+      final run = await _pump(tester, lesson);
+      await _next(tester);
+      expect(await _doneEvents(run.store), isEmpty);
+      expect(find.text('Finish'), findsOneWidget);
+      await _next(tester);
+      expect(find.byKey(const ValueKey('lesson-end')), findsOneWidget);
+      expect(await _doneEvents(run.store), hasLength(1));
     });
   });
 
