@@ -933,12 +933,15 @@ void main() {
       expect(find.textContaining('from new to practice.'), findsOneWidget);
     });
 
-    test('the Library has a Sheets tab with the Sheets list', () {
+    // Plan 2026-12-16-lessons-and-learning-tree, Task 12: Your tree took the Sheets tab's
+    // place, and each sheet's Studied switch sits on it (test/library_tree_test.dart).
+    test('the Library shows Your tree in place of the Sheets list', () {
       final library = File(
               'lib/components/pages/quiet_room_library/quiet_room_library_widget.dart')
           .readAsStringSync();
-      expect(library, contains("'Sheets'"));
-      expect(library, contains('StudiedSheetsList('));
+      expect(library, isNot(contains("'Sheets'")));
+      expect(library, isNot(contains('StudiedSheetsList(')));
+      expect(library, contains('YourTree('));
     });
   });
 

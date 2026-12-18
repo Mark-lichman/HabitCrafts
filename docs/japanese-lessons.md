@@ -108,8 +108,9 @@ in `tonight_card.dart`): the card count and its parts with Start or Resume into 
 session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
 practice card. `test/quiet_room_today_tonight_test.dart` holds that. The Library's Japanese
 vocabulary card opens the Review session. The Library's Lessons tab links to the lesson path
-and lists the course's lessons, and a row there or on its Sheets tab opens that lesson's page
-(`test/library_lessons_open_test.dart`). The signed-in Today screen carries the same quiet
+and keeps the Week rows. Its Your tree tab shows each sheet with its lessons and its Studied
+switch, which asks for a confirm after a line of what moves, and a lesson pill opens that
+lesson's session (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). The signed-in Today screen carries the same quiet
 links as the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
 `nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
 `test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
