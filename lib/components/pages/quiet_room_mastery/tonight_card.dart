@@ -34,7 +34,8 @@
 //     learner with no lesson answer and no studied lesson gets New from a first lesson here.
 //
 // [TonightCard] only draws: the screen that shows it resolves the launch and hands it the
-// launch, what moved and the two taps. The Japanese home resolves its own launch, because the
+// launch, what moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice,
+// `onOpenLesson` and `onOpenTree`. The Japanese home resolves its own launch, because the
 // seed confirmation and Welcome back replace the whole home. [TonightPanel] resolves the launch
 // for a screen that has no other use for it, and opens the Review session for Start, which
 // shows the seed confirmation itself on a first launch.
@@ -498,7 +499,8 @@ Future<String?> openExtraPractice(
   return null;
 }
 
-/// The Tonight card: the lesson card, and on a finished day the Extra practice card under it.
+/// The Tonight card: the lesson card, on a finished day the Extra practice card under it, and
+/// last the home lesson card ([homeLesson]), whose taps call [onOpenLesson] and [onOpenTree].
 /// It only draws; the screen that shows it resolves the launch (see the file comment).
 class TonightCard extends StatelessWidget {
   const TonightCard({

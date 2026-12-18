@@ -342,9 +342,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    // Behind a pushed screen the home waits: `_open`, `_openDiscuss` and `_openRecord` read
-    // Today again, and `_startSession` resolves the launch again, when that screen returns,
-    // after its answers are in.
+    // Behind a pushed screen the home waits: `_open`, `_openDiscuss`, `_openRecord`,
+    // `_openLesson` and `_openTree` read Today again, and `_startSession` resolves the launch
+    // again, when that screen returns, after its answers are in.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     _relaunchIfNewDay();
   }

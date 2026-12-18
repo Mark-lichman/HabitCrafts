@@ -32,6 +32,8 @@ import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart';
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart'
+    show ItemStage, stageOf;
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 import 'jp_screen_harness.dart';
@@ -321,6 +323,12 @@ void main() {
           for (final i in l.items) i.id
     };
     expect(home.garden.values.fold<int>(0, (a, b) => a + b), items.length);
+    expect(items, contains(first.id));
+    expect(home.garden[ItemStage.seed], items.length - 1,
+        reason: 'only the answered word left Seed');
+    final answered = stageOf(await store.mastery(first.id));
+    expect(answered, isNot(ItemStage.seed));
+    expect(home.garden[answered], greaterThanOrEqualTo(1));
     expect(home.lesson, isNotNull);
     expect(await readHomeLesson(store, null, catalog.byId), isNull,
         reason: 'lessons that did not load give no home lesson');

@@ -177,6 +177,7 @@ void main() {
         catalog,
         LaunchSettings(goals: const EmptyGoalSource(), lessons: lessons));
     final fresh = next.plan!.section(PlanSection.newItems);
+    expect(fresh.every((e) => e.teach), isTrue);
     expect(fresh, isNotEmpty, reason: 'the lesson taken feeds daily practice');
     expect(fresh.every((e) => ids.contains(e.itemId)), isTrue,
         reason: '$fresh');
