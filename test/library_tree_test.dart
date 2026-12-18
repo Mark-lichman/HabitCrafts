@@ -628,5 +628,36 @@ void main() {
       expect(step, contains('Open $kYourTreeTitle in the Library.'));
       expect(step, contains('$kStudiedConfirm the change.'));
     });
+
+    // A course lesson and the daily practice are two things (PIN-15). J13 to J15 name the
+    // daily practice as practice, so a tester checks the right trigger and the right session.
+    test('J13 to J15 call the daily practice practice, never a lesson', () {
+      // A Windows checkout may carry CRLF line ends.
+      String lf(String s) => s.replaceAll('\r\n', '\n');
+      expect(lf(journeys), contains('## J13 — Daily practice\n'));
+      final j14 = lf(journey('J14'));
+      expect(j14, contains("when the previous day's practice was finished"));
+      expect(j14, isNot(contains('previous lesson')));
+      final j15 = lf(journey('J15'));
+      expect(j15, contains('Confirm →\nthe next daily practice.'));
+      expect(j15, contains('5. The next daily practice treats'));
+      expect(j15, isNot(contains('next lesson')));
+      final j13 = lf(journey('J13'));
+      final steps = j13
+          .substring(j13.indexOf('**Steps:**'), j13.indexOf('**Assertions:**'))
+          .replaceAll('\n', ' ');
+      expect(
+          steps,
+          contains("the hero's Start → the cards: teach cards, then practice, "
+              'then surprise checks → the done card → back to the home.'));
+      for (final l in [
+        ...j13.split('\n'),
+        ...j14.split('\n'),
+        ...j15.split('\n')
+      ]) {
+        expect(l.length, lessThanOrEqualTo(100),
+            reason: 'over 100 columns: $l');
+      }
+    });
   });
 }
