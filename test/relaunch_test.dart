@@ -1,6 +1,6 @@
 // Relaunch (Task 15, D9, PIN-9; plan 2026-11-30, Task 6). Every case launches on a memory store
 // and the test course at an injected instant, and states one launch case: first launch,
-// first launch then the seed then today's daily lesson, the goals the lesson reads and a goal
+// first launch then the seed then today's daily practice, the goals the lesson reads and a goal
 // source that fails, resume and done on the same day, the next day, one missed day, two
 // or more missed days as Welcome back with the return plan and no item reset, Welcome back
 // again until the first answer, an unanswered return or plan that is no session day (ASK-5),
@@ -94,7 +94,7 @@ void main() {
 
   test(
       'first launch seeds, then plans: the launch after the seed is today with a '
-      'daily lesson from the studied lessons', () async {
+      'daily practice from the studied lessons', () async {
     final store = JpStoreMemory();
     await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
     final launch = await onLaunch(at(day0), store, catalog);
@@ -163,7 +163,7 @@ void main() {
     expect(reports, hasLength(1));
     expect(reports.single.library, kReportCaughtLibrary);
     expect(reports.single.context.toString(),
-        contains('while loading the goals for the daily lesson'));
+        contains('while loading the goals for the daily practice'));
   });
 
   test(

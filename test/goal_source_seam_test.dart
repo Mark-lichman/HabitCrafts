@@ -1,6 +1,6 @@
 // The shared goal source (plan 2026-11-30, Task 26): one default in goal_source.dart gives the
 // signed-in learner's goal store (Task 14), else no goals. Every reader that took
-// `EmptyGoalSource` as its default now takes `SharedGoalSource`, so the daily lesson draws
+// `EmptyGoalSource` as its default now takes `SharedGoalSource`, so the daily practice draws
 // from stored goals and the Studied notice names goal words. Runs on a fake Firestore with a
 // fake signed-in user.
 
@@ -169,13 +169,13 @@ void main() {
   });
 
   group('every reader defaults to the shared source', () {
-    test('the daily lesson, the Japanese home, Today and the Studied toggles',
+    test('the daily practice, the Japanese home, Today and the Studied toggles',
         () {
       final defaults = <String, GoalSource>{
         'LaunchSettings': const LaunchSettings().goals,
         'QuietRoomJapaneseWidget': const QuietRoomJapaneseWidget().goals,
         'QuietRoomTodayWidget': const QuietRoomTodayWidget().goals,
-        'DailyLessonCard': const DailyLessonCard().goals,
+        'DailyPracticeCard': const DailyPracticeCard().goals,
         'TonightPanel': const TonightPanel().goals,
         'StudiedLessonToggle':
             const StudiedLessonToggle(kind: StudiedKind.words, lesson: 2).goals,
@@ -250,7 +250,7 @@ void main() {
       expect([for (final i in change.goalItems) i.id]..sort(), goalIds);
     });
 
-    test('the daily lesson with default settings draws New from stored goals',
+    test('the daily practice with default settings draws New from stored goals',
         () async {
       final store = JpStoreMemory();
       await seedFromLessons(day0, store, course, nowUtc: at(day0).toUtc());
@@ -269,7 +269,8 @@ void main() {
       expect([for (final e in fresh) e.itemId], offSheets.take(2));
     });
 
-    test('signed out, the daily lesson with default settings has no goal items',
+    test(
+        'signed out, the daily practice with default settings has no goal items',
         () async {
       final store = JpStoreMemory();
       await seedFromLessons(day0, store, course, nowUtc: at(day0).toUtc());

@@ -1,5 +1,5 @@
 // Tests for the pure goal model (plan 2026-11-30, Task 23): big goals, small goals, the
-// self-assessment, skill status and gates, the goal source the daily lesson reads (D14), and
+// self-assessment, skill status and gates, the goal source daily practice reads (D14), and
 // the points rules.
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +20,7 @@ BigGoal _big({
       checkInWeekday: DateTime.sunday,
       ifThen: const IfThen(
           cue: 'I feel too tired to study',
-          action: 'do the daily lesson before dinner'),
+          action: 'do the daily practice before dinner'),
       status: status,
     );
 
@@ -65,7 +65,7 @@ void main() {
       expect(g.dueDay, 450);
       expect(g.checkInWeekday, DateTime.sunday);
       expect(g.ifThen.sentence,
-          'If I feel too tired to study, then I will do the daily lesson before dinner.');
+          'If I feel too tired to study, then I will do the daily practice before dinner.');
       expect(g.status, GoalStatus.active);
     });
 
@@ -95,11 +95,11 @@ void main() {
       final wire = _big().toMap()
         ..['ifThen'] = <Object?, Object?>{
           'cue': 'I feel too tired to study',
-          'action': 'do the daily lesson before dinner',
+          'action': 'do the daily practice before dinner',
         };
       final g = BigGoal.fromMap(wire);
       expect(g.ifThen.cue, 'I feel too tired to study');
-      expect(g.ifThen.action, 'do the daily lesson before dinner');
+      expect(g.ifThen.action, 'do the daily practice before dinner');
       expect(g.toMap(), _big().toMap());
     });
   });
@@ -108,13 +108,13 @@ void main() {
   group('BigGoal pace', () {
     BigGoal paced() => BigGoal.fromMap({
           ..._big().toMap(),
-          'lessonsPerWeek': 4,
+          'practiceDaysPerWeek': 4,
           'sizeEstimate': 300,
         });
 
     test('an older goal with neither field reads both as null', () {
       final g = BigGoal.fromMap(_big().toMap());
-      expect(g.lessonsPerWeek, isNull);
+      expect(g.practiceDaysPerWeek, isNull);
       expect(g.sizeEstimate, isNull);
     });
 
@@ -134,9 +134,9 @@ void main() {
 
     test('the pace round-trips through the wire map', () {
       final g = paced();
-      expect(g.lessonsPerWeek, 4);
+      expect(g.practiceDaysPerWeek, 4);
       expect(g.sizeEstimate, 300);
-      expect(g.toMap()['lessonsPerWeek'], 4);
+      expect(g.toMap()['practiceDaysPerWeek'], 4);
       expect(g.toMap()['sizeEstimate'], 300);
       expect(BigGoal.fromMap(g.toMap()).toMap(), g.toMap());
     });
@@ -146,7 +146,7 @@ void main() {
         () {
       final wire = paced().toMap();
       expect(wire.keys.toSet().difference(_big().toMap().keys.toSet()),
-          {'lessonsPerWeek', 'sizeEstimate'});
+          {'practiceDaysPerWeek', 'sizeEstimate'});
       final old = _big().toMap();
       for (final key in old.keys) {
         expect(wire[key], old[key], reason: key);
@@ -156,19 +156,29 @@ void main() {
     test('a pace value of the wrong type reads as null and never throws', () {
       final g = BigGoal.fromMap({
         ..._big().toMap(),
-        'lessonsPerWeek': 'five',
+        'practiceDaysPerWeek': 'five',
         'sizeEstimate': 2.5,
       });
-      expect(g.lessonsPerWeek, isNull);
+      expect(g.practiceDaysPerWeek, isNull);
       expect(g.sizeEstimate, isNull);
-      expect(g.toMap().containsKey('lessonsPerWeek'), isFalse);
+      expect(g.toMap().containsKey('practiceDaysPerWeek'), isFalse);
       expect(g.toMap().containsKey('sizeEstimate'), isFalse);
+    });
+
+    // Operator ruling 2026-12-17: the stored field was renamed, with no fallback read. The
+    // one-off tool/migrate_practice_days.mjs moves the operator's stored goals.
+    test('the old lessonsPerWeek key reads as no pace and is never written',
+        () {
+      final g = BigGoal.fromMap({..._big().toMap(), 'lessonsPerWeek': 4});
+      expect(g.practiceDaysPerWeek, isNull);
+      expect(g.toMap().containsKey('lessonsPerWeek'), isFalse);
+      expect(paced().toMap().containsKey('lessonsPerWeek'), isFalse);
     });
 
     test('a status change keeps the pace', () {
       final g = paced().copyWith(status: GoalStatus.paused);
       expect(g.status, GoalStatus.paused);
-      expect(g.lessonsPerWeek, 4);
+      expect(g.practiceDaysPerWeek, 4);
       expect(g.sizeEstimate, 300);
     });
 
@@ -181,10 +191,10 @@ void main() {
         dueDay: 2,
         checkInWeekday: DateTime.monday,
         ifThen: IfThen(cue: 'c', action: 'a'),
-        lessonsPerWeek: 6,
+        practiceDaysPerWeek: 6,
         sizeEstimate: 80,
       );
-      expect(g.toMap()['lessonsPerWeek'], 6);
+      expect(g.toMap()['practiceDaysPerWeek'], 6);
       expect(g.toMap()['sizeEstimate'], 80);
     });
   });

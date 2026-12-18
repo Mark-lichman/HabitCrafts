@@ -39,7 +39,7 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart'
     show MasteryState;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/big_goal_widget.dart' show QrChoice;
-import '/quiet_room/goals/goal_checks.dart' show kDefaultLessonsPerWeek;
+import '/quiet_room/goals/goal_checks.dart' show kDefaultPracticeDaysPerWeek;
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_setup_widget.dart' show dayLabel;
 import '/quiet_room/goals/goal_source.dart'
@@ -116,7 +116,7 @@ const List<(int, String)> kFirstGoalDueWeeks = [
   (12, 'In 3 months'),
 ];
 
-/// The study days a week the goal step offers.
+/// The practice days a week the goal step offers.
 const List<int> kOnboardingPaces = [3, 5, 7];
 
 /// What each shape builds, in plain words (D4).
@@ -499,7 +499,7 @@ class FirstGoalStep extends _GoalStep {
 class _FirstGoalStepState extends _GoalStepState<FirstGoalStep> {
   final _goal = TextEditingController();
   int? _dueDay;
-  int _pace = kDefaultLessonsPerWeek;
+  int _pace = kDefaultPracticeDaysPerWeek;
 
   @override
   void dispose() {
@@ -514,7 +514,7 @@ class _FirstGoalStepState extends _GoalStepState<FirstGoalStep> {
     if (first == null) return;
     _goal.text = first.endState;
     _dueDay = first.dueDay;
-    _pace = first.lessonsPerWeek ?? kDefaultLessonsPerWeek;
+    _pace = first.practiceDaysPerWeek ?? kDefaultPracticeDaysPerWeek;
   }
 
   bool get _ready => _goal.text.trim().isNotEmpty && _dueDay != null;
@@ -531,7 +531,7 @@ class _FirstGoalStepState extends _GoalStepState<FirstGoalStep> {
           ifThen: old?.ifThen ?? star.ifThen,
           status: old?.status ?? GoalStatus.active,
           rawStatus: old?.rawStatus,
-          lessonsPerWeek: _pace,
+          practiceDaysPerWeek: _pace,
           sizeEstimate: old?.sizeEstimate,
           supportsGoalId: star.id,
         );
@@ -568,7 +568,7 @@ class _FirstGoalStepState extends _GoalStepState<FirstGoalStep> {
               ),
           ],
         ),
-        label(t, 'How many days a week will you study?'),
+        label(t, 'How many days a week will you practice?'),
         Wrap(
           spacing: QuietRoomMetrics.space8,
           runSpacing: QuietRoomMetrics.space8,
@@ -717,7 +717,8 @@ class _TreeStepState extends _GoalStepState<TreeStep> {
               template: template,
               catalog: catalog,
               today: today,
-              lessonsPerWeek: first.lessonsPerWeek ?? kDefaultLessonsPerWeek,
+              practiceDaysPerWeek:
+                  first.practiceDaysPerWeek ?? kDefaultPracticeDaysPerWeek,
               leftLearning: (id) => leftLearning(_mastery[id]),
               openSkills: _open,
             );

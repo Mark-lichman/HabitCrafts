@@ -1,4 +1,4 @@
-// The daily lesson builder (plan 2026-11-30, Task 6, End states 5 and 6). Every case builds a
+// The daily practice builder (plan 2026-11-30, Task 6, End states 5 and 6). Every case builds a
 // lesson from a memory store, the test course catalog and an injected clock, and states one rule:
 // 10 items, fewer only when the pools run short; at most 2 New; the order New, Practice, Keep;
 // at most 3 surprise checks; Keep first when space is short; 2 places for studied words no
@@ -813,7 +813,7 @@ void main() {
       }
       final p2 = await lesson(store2, extra: true);
       expect(p2.entries.map((e) => e.itemId), isNot(contains(single.id)));
-      // The daily lesson itself does not narrow the formats.
+      // The daily practice itself does not narrow the formats.
       final daily = await lesson(store);
       expect(daily.entries.firstWhere((e) => e.itemId == word.id).formats,
           isEmpty);
@@ -1094,7 +1094,7 @@ void main() {
     });
 
     test(
-        'a plan stored before the daily lesson still reads, its sections as parts',
+        'a plan stored before the daily practice still reads, its sections as parts',
         () {
       final old = {
         'day': today,

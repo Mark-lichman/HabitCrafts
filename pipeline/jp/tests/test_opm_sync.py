@@ -508,8 +508,8 @@ def _dart_minutes(name: str) -> int:
     return int(m.group(1))
 
 
-def test_opm_sd5_day_plan_states_are_the_daily_lesson_parts(drawio_text):
-    # The Day Plan state boxes on SD5 are the parts of the daily lesson, in order. The oracle
+def test_opm_sd5_day_plan_states_are_the_daily_practice_parts(drawio_text):
+    # The Day Plan state boxes on SD5 are the parts of daily practice, in order. The oracle
     # is the Dart enum, so a retired section (repair, due, keep-sharp) cannot stay drawn.
     page = _diagram(drawio_text, "SD5")
     drawn = [re.sub(r"<[^>]+>", "", html.unescape(cell.get("value", "")))
@@ -518,7 +518,7 @@ def test_opm_sd5_day_plan_states_are_the_daily_lesson_parts(drawio_text):
     assert drawn == _plan_parts(), f"SD5 draws Day Plan states {drawn}"
 
 
-def test_opm_sd5_opl_names_the_daily_lesson_parts_and_caps():
+def test_opm_sd5_opl_names_the_daily_practice_parts_and_caps():
     sd5 = _opl_section(OPL.read_text(encoding="utf-8"), "SD5 — Studying")
     sentences = re.split(r"\n(?=\d+\. )", sd5)
     day_plan = next(s for s in sentences if re.match(r"\d+\. \*\*Day Plan\*\* can be", s))
@@ -656,7 +656,7 @@ def test_opm_rule_guards_can_fail():
         doc_like.replace(f"{n} surprise checks", f"{n} right surprise checks")) == []
 
 
-def test_opm_schema_mirror_names_the_daily_lesson_parts_and_caps():
+def test_opm_schema_mirror_names_the_daily_practice_parts_and_caps():
     # extraction_schemas.py is the typed mirror of the OPM objects. Its Day Plan must name the
     # parts the Dart enum holds, in order, and the caps plan_builder.dart sets. The oracle is
     # the Dart source, so a retired section cannot stay. plan_builder.dart still holds the minute

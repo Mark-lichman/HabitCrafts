@@ -223,7 +223,7 @@ void main() {
         seeded.length, defaultSet().length - words10.length - grammar27.length);
 
     // The intake helper orders them first, in lesson order: lesson 10's words, then 27's
-    // points. The daily lesson draws them only through a goal or a tick (seed_confirm_widget).
+    // points. The daily practice draws them only through a goal or a tick (seed_confirm_widget).
     final introduced = {...(await store.allSrs()).keys, ...seeded};
     final intake =
         newIntakeOrder(catalog, introduced, words10.length + grammar27.length);

@@ -8,13 +8,13 @@
 //     (the if-then's cue) and Plan (the if-then's action), one question per step;
 //   * free text: every field on one form.
 // Both end on the same form: the end state, the why, the due date, the if-then, the weekly
-// check-in day, the lessons a week and the new words and grammar the goal will take. Under it
-// the rule checks C2, C4, C5 and C7 (goal_checks.dart) each say pass, ask or fail, never a
-// score. C4 checks that the weeks to the due date and the lessons a week fit the target. The
-// weekly time is counted in lessons, never in minutes. The why, the end state, the due date and
-// the if-then are required, so Save stays off until they are filled; only a fail among the rule
-// checks also stops it. The AI checks (C1, C3, C6) run on save only when their flag is on
-// (D13). An AI fail stops that save only.
+// check-in day, the days a week of practice and the new words and grammar the goal will take.
+// Under it the rule checks C2, C4, C5 and C7 (goal_checks.dart) each say pass, ask or fail,
+// never a score. C4 checks that the weeks to the due date and the days a week of practice fit
+// the target. The weekly time is counted in practice days, never in minutes. The why, the end
+// state, the due date and the if-then are required, so Save stays off until they are filled;
+// only a fail among the rule checks also stops it. The AI checks (C1, C3, C6) run on save only
+// when their flag is on (D13). An AI fail stops that save only.
 //
 // "This supports…" (plan 2026-12-11 onboarding, Task 10, #394): when the account holds other
 // big goals, the form offers each one ([supportChoices], goal_model.dart), and the new goal saves
@@ -31,9 +31,9 @@
 // design update plan 2026-12-06, Task 12), never a gate.
 //
 // A save goes to the signed-in account's goal store (goal_store.dart), like the small goal
-// setup (goal_setup_widget.dart). The save keeps the lessons a week and the size estimate on the
-// big goal ([BigGoal.lessonsPerWeek], [BigGoal.sizeEstimate]; plan 2026-12-09 starter tree,
-// Task 6, O1), and the upkeep shows them when the goal has them.
+// setup (goal_setup_widget.dart). The save keeps the days a week of practice and the size
+// estimate on the big goal ([BigGoal.practiceDaysPerWeek], [BigGoal.sizeEstimate]; plan
+// 2026-12-09 starter tree, Task 6, O1), and the upkeep shows them when the goal has them.
 //
 // Quiet Room style (plan 2026-12-09, Task 6, End state 6): every button is a shared Quiet Room
 // control (quiet_room_controls.dart), "Pick a date" opens the Quiet Room day picker
@@ -218,8 +218,8 @@ class _EnglishTrendPainter extends CustomPainter {
           .any((d) => d);
 }
 
-/// One choice in a row of choices (a due date, a check-in day, lessons a week), drawn from the
-/// Quiet Room tokens. A chosen one fills with the tinted surface and a focus border, and a
+/// One choice in a row of choices (a due date, a check-in day, practice days a week), drawn
+/// from the Quiet Room tokens. A chosen one fills with the tinted surface and a focus border, and a
 /// screen reader hears it as selected. It is at least [QuietRoomMetrics.targetMin] tall.
 class QrChoice extends StatelessWidget {
   const QrChoice({
@@ -286,14 +286,13 @@ class QrChoice extends StatelessWidget {
   }
 }
 
-/// The pace line of the upkeep: lessons a week and the size estimate, either one alone, or
-/// null when [goal] has neither.
+/// The pace line of the upkeep: days a week of practice and the size estimate, either one
+/// alone, or null when [goal] has neither.
 String? paceLine(BigGoal goal) {
-  final lessons = goal.lessonsPerWeek;
+  final days = goal.practiceDaysPerWeek;
   final size = goal.sizeEstimate;
   final parts = [
-    if (lessons != null)
-      '$lessons ${lessons == 1 ? 'lesson' : 'lessons'} a week',
+    if (days != null) '$days ${days == 1 ? 'day' : 'days'} a week of practice',
     if (size != null) 'about $size new words and grammar',
   ];
   if (parts.isEmpty) return null;
@@ -340,7 +339,7 @@ class BigGoalDraft {
     this.checkInWeekday = DateTime.sunday,
     this.cue = '',
     this.action = '',
-    this.lessonsPerWeek = kDefaultLessonsPerWeek,
+    this.practiceDaysPerWeek = kDefaultPracticeDaysPerWeek,
     this.target,
     this.supportsGoalId,
   });
@@ -359,8 +358,8 @@ class BigGoalDraft {
   final String cue;
   final String action;
 
-  /// The weekly time, in lessons a week (C4, C5).
-  final int lessonsPerWeek;
+  /// The weekly time, in days a week of practice (C4, C5).
+  final int practiceDaysPerWeek;
 
   /// The new words and grammar the learner expects the goal to take (C4), or null.
   final int? target;
@@ -385,7 +384,7 @@ class BigGoalDraft {
     int? checkInWeekday,
     String? cue,
     String? action,
-    int? lessonsPerWeek,
+    int? practiceDaysPerWeek,
     Object? target = _keep,
     Object? supportsGoalId = _keep,
   }) =>
@@ -396,7 +395,7 @@ class BigGoalDraft {
         checkInWeekday: checkInWeekday ?? this.checkInWeekday,
         cue: cue ?? this.cue,
         action: action ?? this.action,
-        lessonsPerWeek: lessonsPerWeek ?? this.lessonsPerWeek,
+        practiceDaysPerWeek: practiceDaysPerWeek ?? this.practiceDaysPerWeek,
         target: identical(target, _keep) ? this.target : target as int?,
         supportsGoalId: identical(supportsGoalId, _keep)
             ? this.supportsGoalId
@@ -405,8 +404,8 @@ class BigGoalDraft {
 }
 
 /// The active big goal [draft] makes, with [id], set on [today]. The draft must be
-/// [BigGoalDraft.complete]. The goal keeps the draft's lessons a week, its target as the size
-/// estimate, and the goal it supports.
+/// [BigGoalDraft.complete]. The goal keeps the draft's days a week of practice, its target as
+/// the size estimate, and the goal it supports.
 BigGoal buildBigGoal(BigGoalDraft draft,
         {required String id, required int today}) =>
     BigGoal(
@@ -417,7 +416,7 @@ BigGoal buildBigGoal(BigGoalDraft draft,
       dueDay: draft.dueDay ?? today,
       checkInWeekday: draft.checkInWeekday,
       ifThen: IfThen(cue: draft.cue.trim(), action: draft.action.trim()),
-      lessonsPerWeek: draft.lessonsPerWeek,
+      practiceDaysPerWeek: draft.practiceDaysPerWeek,
       sizeEstimate: draft.target,
       supportsGoalId: draft.supportsGoalId,
     );
@@ -717,7 +716,7 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
         endState: d.endState,
         today: _today,
         dueDay: d.dueDay,
-        lessonsPerWeek: d.lessonsPerWeek,
+        practiceDaysPerWeek: d.practiceDaysPerWeek,
         target: d.target,
         checkInWeekday: d.checkInWeekday,
       );
@@ -1009,15 +1008,15 @@ class _BigGoalWidgetState extends State<BigGoalWidget> {
                 setState(() => _draft = d.copyWith(checkInWeekday: day)),
           ),
       ]),
-      _heading(t, 'Daily lessons a week'),
+      _heading(t, 'Days a week of practice'),
       Wrap(spacing: 6, runSpacing: 6, children: [
-        for (var n = kMinLessonsPerWeek; n <= kMaxLessonsPerWeek; n++)
+        for (var n = kMinPracticeDaysPerWeek; n <= kMaxPracticeDaysPerWeek; n++)
           QrChoice(
-            key: ValueKey('big-lessons-$n'),
+            key: ValueKey('big-practice-days-$n'),
             label: '$n',
-            selected: d.lessonsPerWeek == n,
+            selected: d.practiceDaysPerWeek == n,
             onSelected: () =>
-                setState(() => _draft = d.copyWith(lessonsPerWeek: n)),
+                setState(() => _draft = d.copyWith(practiceDaysPerWeek: n)),
           ),
       ]),
       _heading(t, 'New words and grammar it will take'),

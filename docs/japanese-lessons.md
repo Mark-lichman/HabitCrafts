@@ -103,7 +103,7 @@ The Japanese home is **Today**, with **Lessons** and **Topics** as its other two
 is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and each tab has a URL.
 The Lessons and Topics screens, the lesson page, the topic page and the item page also have
 their own routes in `nav.dart`, so a deep link or a refresh lands on the same page. The
-signed-in Today screen's daily lesson card is the Japanese home's Tonight card (`TonightCard`
+signed-in Today screen's daily practice card is the Japanese home's Tonight card (`TonightCard`
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
 session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
 practice card. Under it both homes show one lesson card: the oldest unfinished lesson, a small
@@ -288,7 +288,7 @@ exports the log as JSON Lines and imports it back (`study_export.dart`). An expo
 and the input for fitting the scheduler offline.
 
 A study day runs from `kDayStartHour` to `kDayStartHour` local time (`local_day.dart`), so a late
-session after midnight still belongs to the evening it started in. The store, the daily lesson,
+session after midnight still belongs to the evening it started in. The store, the daily practice,
 the per-format credit and the check days all use the one `localDay` function.
 
 ### The grades
@@ -326,14 +326,14 @@ screen, a topic page or the item page). It is recorded. Its wrong counts as a re
 item is due tomorrow, and a New item moves to Learning. It earns no credit and is never a
 surprise check.
 
-**A right answer** on the daily lesson's verdict card or the Practice now card (#319) reads
+**A right answer** on the daily practice's verdict card or the Practice now card (#319) reads
 "正解! Nice." under a check that pops in, with a light haptic tap and a soft chime
 (`right_answer.dart`, `assets/sounds/right_answer_chime.wav`); no confetti and no streak. The
 cards never say "Clear"; the stored grade is still `clear`. When the answer moved the item, a
 +1 line says how: `+1 toward Learning` with that format's tick dots, or `+1 toward Mastered` with
 the check count. The card reads it from the fold's state before and after the answer
 (`answerProgressOf` in `mastery_rule.dart`). A right early answer keeps the cheer and says it
-counts later, with no day (`Right again. It counts when it comes up in your daily lesson.`).
+counts later, with no day (`Right again. It counts when it comes up in your daily practice.`).
 No result card names a next review (#324): a learning item shows no dates. A right answer after
 a hint or a look at the sheet says plainly that it earns no tick.
 
@@ -470,10 +470,10 @@ wrong is Again, and unscored logs nothing. `Scheduler.nextDue` (`scheduler.dart`
 due day over the load of every other item, within `loadSpreadFraction` of the interval. The
 time-aware Leitner in `leitner.dart` shares the same `Scheduler` interface as a fallback.
 
-### The daily lesson
+### The daily practice
 
-`buildPlan` in `plan_builder.dart` builds one local day's **daily lesson**, and the file's
-header describes every part (spec, "Daily lesson"). The lesson holds `kLessonSize` items, fewer
+`buildPlan` in `plan_builder.dart` builds one local day's **daily practice**, and the file's
+header describes every part (spec, "Daily practice"). The lesson holds `kLessonSize` items, fewer
 only when the pools run short. The session shows its three parts in this order
 (`PlanSection`):
 
@@ -530,6 +530,17 @@ item has not earned a credit in today. Its new items count toward the same daily
 that opens nothing says why (`extraPracticeEmptyLine` in `tonight_card.dart`). A day whose plan
 held nothing is never shown done: the card says the course is empty, or that nothing is due.
 
+**The goal pace field.** A big goal stores its pace as `practiceDaysPerWeek` in
+`users/{uid}/jp_goals` (`BigGoal` in `goal_model.dart`). The field was `lessonsPerWeek` until
+the daily practice rename (plan 2026-12-16-lessons-and-learning-tree, Task 14), and the app reads
+no fallback from the old key, so a goal still holding only `lessonsPerWeek` shows no pace. The
+one-off `tool/migrate_practice_days.mjs <uid>` moves one account's goals: it prints each change
+as a dry run, and writes only with `--apply`. A goal save replaces the whole document, so a
+goal saved by a build older than this rename drops `practiceDaysPerWeek`. The phone must take
+the new build before the script runs, or its next goal save undoes the move. After the phone
+takes the new build, run the script before saving any goal: a save on the new build rewrites
+the goal without `lessonsPerWeek`, so the script finds no pace to move.
+
 ### The first-launch seed
 
 On a first launch the **seed confirmation** (`seed_confirm_widget.dart`) asks which lessons are
@@ -538,8 +549,8 @@ run from `kSeedFirstWordLesson` to `kSeedLastWordLesson` for words and from
 `kSeedFirstGrammarLesson` to `kSeedLastGrammarLesson` for grammar (`seed.dart`). The grammar
 ticks extend to the last grammar lesson opened when it is past `kSeedLastGrammarLesson`
 (`defaultSeedLessons` in `seed_confirm_widget.dart`); it never unticks one. Any lesson can
-be unticked: while another lesson is ticked, its items stay New and out of the daily lesson
-until the lesson is ticked or a goal uses them. With no goal, the daily lesson draws New from
+be unticked: while another lesson is ticked, its items stay New and out of the daily practice
+until the lesson is ticked or a goal uses them. With no goal, the daily practice draws New from
 the studied lessons (`metItems` in `studied.dart`). When no lesson is studied, New waits for a
 first lesson, which the lesson card on home opens (operator ruling 2026-12-17).
 
@@ -584,7 +595,7 @@ break threshold, `kReturnModeDaysMissed`, lives in `plan_builder.dart`.
 A day counts as a session day only when an answer was saved on it, so a Welcome back left
 unanswered keeps return mode on the next launch (`relaunch.dart`).
 
-The **return plan** is the daily lesson with New paused, for that day only. It keeps the lesson's
+The **return plan** is the daily practice with New paused, for that day only. It keeps the lesson's
 size, its Practice and its Keep.
 
 🚨 **Nothing at relaunch resets an item.** `onLaunch` writes only today's day record. A break
@@ -880,10 +891,10 @@ been the bug twice.
 - **Checks that need the phone:** run them after the release install.
   `docs/plans/2026-10-24-japanese-typing-kanji-speaking.md` and
   `docs/plans/2026-11-06-jp-tutor-loop.md` list them under Deferred validations.
-- **Tune the daily lesson against real use:** the screens above are the shipped shape, and what
+- **Tune the daily practice against real use:** the screens above are the shipped shape, and what
   waits is measurement. The per-kind answer estimates in `kCostSeconds` (`plan_builder.dart`)
   are guesses until the Study record page holds enough measured answer times to retune them by
-  hand. Whether a week of real daily lessons feels about the target length, brings new words each
+  hand. Whether a week of real daily practice feels about the target length, brings new words each
   day and never piles up surprise checks is read on the phone.
   `docs/plans/2026-11-30-learning-mastery-build.md` lists this check under Deferred validations.
 

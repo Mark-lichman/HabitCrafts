@@ -419,7 +419,7 @@ void main() {
       ]);
       expect(todaySectionsLine(plan),
           '12 cards: 2 new (4 cards), 5 practice, 3 surprise checks');
-      // A stored stretch from before the daily lesson adds no part: the count is the plan's.
+      // A stored stretch from before the daily practice adds no part: the count is the plan's.
       final stretched = DayPlan.fromJson({
         ...emptyPlan().toJson(),
         'entries': many(2, PlanSection.practice),
@@ -579,7 +579,7 @@ void main() {
 
     testWidgets(
         'Extra practice opens a session on an extra plan, and the day keeps its '
-        'finished daily lesson', (tester) async {
+        'finished daily practice', (tester) async {
       final store = await doneStore();
       final before = (await store.day(day0))!;
       await pumpHub(tester, store);
@@ -595,7 +595,8 @@ void main() {
       expect(plan.section(PlanSection.keep), isEmpty,
           reason: 'extra practice has no surprise checks');
       final after = (await store.day(day0))!;
-      expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+      expect(after.plan, before.plan,
+          reason: "the daily practice's plan stays");
       expect(after.completed, isTrue);
       expect(after.position, before.position);
 

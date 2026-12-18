@@ -31,8 +31,8 @@
 // …, kanji items" until a later build gives the course kanji items. An older build reads it the
 // same way.
 //
-// The pace is the big goal's lessons a week ([BigGoal.lessonsPerWeek], Task 6), or
-// [kDefaultLessonsPerWeek] for a goal saved before it. An item has left Learning as the quest
+// The pace is the big goal's days a week of practice ([BigGoal.practiceDaysPerWeek], Task 6), or
+// [kDefaultPracticeDaysPerWeek] for a goal saved before it. An item has left Learning as the quest
 // tree reads it ([leftLearning], goal_tree_widget.dart). On a goal that already has skills, the
 // tree leaves out each proposed skill whose tools all sit in the goal's open skills
 // ([openSkillsOfGoal], Tasks 10 and 14), so a second tree shows no repeat. A kept skill that waited
@@ -59,7 +59,7 @@ import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/progress_marks.dart' show MarkDot, MarkKind;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
-import 'goal_checks.dart' show kDefaultLessonsPerWeek;
+import 'goal_checks.dart' show kDefaultPracticeDaysPerWeek;
 import 'goal_model.dart';
 import 'goal_setup_widget.dart'
     show SmallGoalDraft, buildSmallGoal, dayLabel, draftSuccessQuestions;
@@ -452,7 +452,8 @@ class _StarterTreeWidgetState extends State<StarterTreeWidget> {
         template: template,
         catalog: catalog,
         today: widget.clock.today(),
-        lessonsPerWeek: big.lessonsPerWeek ?? kDefaultLessonsPerWeek,
+        practiceDaysPerWeek:
+            big.practiceDaysPerWeek ?? kDefaultPracticeDaysPerWeek,
         leftLearning: (id) => leftLearning(_mastery[id]),
         openSkills: _open,
         removed: _removed,

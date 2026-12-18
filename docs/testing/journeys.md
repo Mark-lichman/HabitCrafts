@@ -346,7 +346,7 @@ then surprise checks → the done card → back to the home.
 **Data:** the JP event log (`jp_events`), the day plan (`jp_days`), course material on the
 account.
 
-**Covered by:** `test/daily_lesson_test.dart`, `test/session_widget_test.dart`,
+**Covered by:** `test/daily_practice_test.dart`, `test/session_widget_test.dart`,
 `test/probe_widgets_test.dart`, `test/quiet_room_japanese_test.dart`,
 `test/speech_service_test.dart`, `test/welcome_back_test.dart`.
 
@@ -356,14 +356,14 @@ account.
 
 **Actor:** signed-in learner · **Status:** UNVERIFIED
 
-**Preconditions:** today's daily lesson is done.
+**Preconditions:** today's daily practice is done.
 
 **Steps:** the home → the Extra practice card → Start extra practice → the cards → the done card →
 the home.
 
 **Assertions:**
-1. The Extra practice card (`kExtraPractice` in `tonight_card.dart`) appears only after the daily
-   lesson.
+1. The Extra practice card (`kExtraPractice` in `tonight_card.dart`) appears only after daily
+   practice.
 2. It has new and practice cards, never a surprise check.
 3. Each card trains a format the item has not earned today. Right answers earn credit.
 4. New items in extra practice count toward the day's cap of new items (`kNewPerDay`, or
@@ -371,7 +371,7 @@ the home.
 5. When every format is earned today, the card says nothing is left to practice
    (`kExtraPracticeEmpty`).
 
-**Covered by:** `test/daily_lesson_test.dart`, `test/quiet_room_japanese_test.dart`.
+**Covered by:** `test/daily_practice_test.dart`, `test/quiet_room_japanese_test.dart`.
 
 ---
 
@@ -417,7 +417,7 @@ card → Save → the tree.
    milestone date are required. The if-then is one tap to skip.
 4. The pace line shows the math, and warns when open goals need more than the daily new limit.
 5. From "Have an exam?", the exam date becomes the end date.
-6. The new skill appears on the tree as growing, and its new items enter the next daily lesson.
+6. The new skill appears on the tree as growing, and its new items enter the next daily practice.
 
 **Covered by:** `test/goal_setup_test.dart`, `test/goal_tree_test.dart`.
 

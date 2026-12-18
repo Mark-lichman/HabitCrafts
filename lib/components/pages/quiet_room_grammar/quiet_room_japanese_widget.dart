@@ -189,7 +189,7 @@ class HomeRecord {
   /// The Discuss marks on the list (PIN-6).
   final int discuss;
 
-  /// The local days, up to today, whose daily lesson finished: the `DayRecord` is completed.
+  /// The local days, up to today, whose daily practice finished: the `DayRecord` is completed.
   final int studyNights;
 
   /// What today's answers moved ([lessonMovedOf]).
@@ -268,7 +268,7 @@ class QuietRoomJapaneseWidget extends StatefulWidget {
   final ItemCatalog? catalog;
   final Clock clock;
 
-  /// The learner's goals: the daily lesson and the extra practice draw from them, and the done
+  /// The learner's goals: the daily practice and the extra practice draw from them, and the done
   /// card says what the lesson moved on them. The default reads the signed-in learner's goal
   /// store, and none when signed out (D14).
   final GoalSource goals;
