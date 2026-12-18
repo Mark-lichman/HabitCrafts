@@ -27,7 +27,9 @@ Two questions follow. Does a lesson answer count toward the rule? If so, toward 
 - A repeat of a lesson earns nothing. It changes no tick and no check.
 - A lesson answer never counts as a surprise check.
 - Daily practice is the Mastery path. Its new items come only from unfinished lessons added in the
-  recent window (`kRecentLessonDays` in `daily_choosing.dart`).
+  recent window (`kRecentLessonDays` in `daily_choosing.dart`). Foundation items (conjugation
+  ideas, verb pairs and table rows) sit on no lesson, so they pass this filter, and a grammar
+  point still opens after its conjugation ideas (operator ruling 2026-12-17).
 - The fold tells the cases apart by source: `Source.lesson` for a first run, `Source.lessonRepeat`
   for a repeat. A `lesson_done` side event marks a first run as finished, so every device agrees.
 

@@ -16,14 +16,17 @@
 //     Given the course's lesson cut (`lessons`), every one of these sources passes one more
 //     filter: an item is new only while it is on an unfinished lesson added in the recent
 //     window (`kRecentLessonDays`, daily_choosing.dart; plan 2026-12-16, Task 7, D10). A goal
-//     item or a first-course item outside that window waits. A build with no lesson cut
-//     keeps the sources above unfiltered.
+//     item or a first-course item outside that window waits. A foundation item
+//     (`ItemDef.isFoundation`) sits on no lesson and passes the filter, so a grammar point
+//     still opens after its conjugation ideas (operator ruling 2026-12-17). A build with no
+//     lesson cut keeps the sources above unfiltered.
 //   * Practice: items in Learning. Goal items from studied lessons first, then goal items a
 //     lesson taught, with [kStudiedWordPlaces] places kept for studied words no goal uses,
 //     latest lesson first. When goal items run short, studied items fill the rest, then any
 //     other item in Learning. An untouched item on a studied lesson is new to Learning: it may
 //     fill a place too, it counts toward the day's cap of new items, and it pauses with New.
-//     With the lesson cut, it must also pass the recent-lesson filter New passes.
+//     With the lesson cut, it must also pass the recent-lesson filter New passes, which a
+//     foundation item passes too.
 //   * Keep: today's surprise checks, at most [kChecksPerDay] (check_scheduler.dart), and about
 //     1 day in [kResurfaceEvery] one Mastered item that FSRS says is due ([resurfacesByFsrs]).
 //
@@ -698,7 +701,8 @@ List<AttemptFormat>? formatsAfterUnscoredSay(ItemDef item, QueueEntry entry) {
 /// local days with no session since the last one; two or more pauses New (D9). [lessons] is
 /// the course cut into lessons (lesson_builder.dart): given, New and the untouched items of
 /// Practice come only from the unfinished lessons added in the recent window
-/// ([LessonStanding.newItemScope]). Null keeps the New sources unfiltered.
+/// ([LessonStanding.newItemScope]), apart from the lesson-free foundation items, which pass.
+/// Null keeps the New sources unfiltered.
 Future<DayPlan> buildPlan({
   int? day,
   PlanBudget budget = PlanBudget.standard,
@@ -726,7 +730,9 @@ Future<DayPlan> buildPlan({
   bool askable(String id) => items[id]?.scoredProbes.isNotEmpty ?? false;
 
   // The items that may be new today: those of the unfinished lessons added in the recent
-  // window (D10). Null, with no lesson cut, lets every item through.
+  // window (D10). Null, with no lesson cut, lets every item through. A foundation item
+  // (`ItemDef.isFoundation`) sits on no lesson, so the filter lets it through too, and a
+  // grammar point still opens after its conjugation ideas (operator ruling 2026-12-17).
   final Set<String>? newScope = lessons == null
       ? null
       : LessonStanding.fromRecord(
@@ -735,7 +741,10 @@ Future<DayPlan> buildPlan({
           attempts: attempts,
           done: await store.lessonsDone(),
         ).newItemScope(today);
-  bool mayBeNew(String id) => newScope == null || newScope.contains(id);
+  bool mayBeNew(String id) =>
+      newScope == null ||
+      newScope.contains(id) ||
+      (items[id]?.isFoundation ?? false);
 
   // The day's new items so far: each item's first answer, and whether it was on a sheet. A
   // later build's grade, source or template (D3) moves nothing, so it is no first answer.
