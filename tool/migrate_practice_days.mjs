@@ -5,7 +5,9 @@
 //
 // Run it only after the phone runs the build with the rename: an older build saves the whole
 // goal document and drops `practiceDaysPerWeek` (docs/japanese-lessons.md, paragraph
-// "The goal pace field" under "The daily practice").
+// "The goal pace field" under "The daily practice"). After the phone takes that build, run it
+// before saving any goal: a save on the new build rewrites the goal without `lessonsPerWeek`,
+// so the script finds no pace to move.
 //
 // Usage, from the repo root:
 //   npm install --prefix firebase/custom_cloud_functions --no-save   (once, for firebase-admin)

@@ -537,7 +537,9 @@ no fallback from the old key, so a goal still holding only `lessonsPerWeek` show
 one-off `tool/migrate_practice_days.mjs <uid>` moves one account's goals: it prints each change
 as a dry run, and writes only with `--apply`. A goal save replaces the whole document, so a
 goal saved by a build older than this rename drops `practiceDaysPerWeek`. The phone must take
-the new build before the script runs, or its next goal save undoes the move.
+the new build before the script runs, or its next goal save undoes the move. After the phone
+takes the new build, run the script before saving any goal: a save on the new build rewrites
+the goal without `lessonsPerWeek`, so the script finds no pace to move.
 
 ### The first-launch seed
 
