@@ -5,10 +5,10 @@
 //   * what the dots mean, in one card (progress_dots_info.dart): one dot is one right answer
 //     without help, each format fills at most one dot a day, and Learning ends when all fill;
 //   * the pace, the same line as Today's first-run line ([kTodayPaceLine], tonight_card.dart);
-//   * "Start today's lesson", which opens today's lesson ([openReviewSession]), as Start on
-//     Today does. A first launch there shows the seed confirmation, and the say card asks for
-//     the mic at its first use, as before.
-// When the lesson closes, the step offers Done. Done saves `done: true` to the onboarding
+//   * "Start today's practice", which opens today's practice ([openReviewSession]), as Start
+//     on Today does. A first launch there shows the seed confirmation, and the say card asks
+//     for the mic at its first use, as before.
+// When the practice closes, the step offers Done. Done saves `done: true` to the onboarding
 // document (onboarding_state.dart), then opens Today. The start gate then finds the account
 // onboarded. A failed save keeps the step on screen, and the onboarding screen says why.
 
@@ -30,18 +30,18 @@ import 'onboarding_state.dart';
 import 'onboarding_widget.dart';
 
 const String kFirstDayTitle = 'Your first lesson';
-const String kFirstDayStartLabel = "Start today's lesson";
+const String kFirstDayStartLabel = "Start today's practice";
 const String kFirstDayAgainLabel = 'Open the lesson again';
 const String kFirstDayDoneLabel = 'Done';
 
-/// Shown after the lesson closes, over Done.
+/// Shown after the practice closes, over Done.
 const String kFirstDayAfterLine =
-    'Your study is set up. Today shows your lesson each day.';
+    'Your study is set up. Today shows your practice each day.';
 
 /// The reason a lesson that failed to open carries to the crash reporter.
 const String kFirstDayOpenFailedReason = 'onboarding: first lesson open failed';
 
-/// Opens today's lesson over [context], and completes when it closes.
+/// Opens today's practice over [context], and completes when it closes.
 typedef OpenFirstLesson = Future<void> Function(BuildContext context);
 
 /// Opens Today, after onboarding is done.
@@ -76,7 +76,7 @@ Map<String, OnboardingStepBuilder> onboardingFirstDaySteps({
           ),
     };
 
-/// The first lesson step: the dots, the pace, today's lesson, and Done.
+/// The first lesson step: the dots, the pace, today's practice, and Done.
 class FirstDayStep extends StatefulWidget {
   const FirstDayStep({
     super.key,

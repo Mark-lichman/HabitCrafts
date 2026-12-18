@@ -105,7 +105,7 @@ The Lessons and Topics screens, the lesson page, the topic page and the item pag
 their own routes in `nav.dart`, so a deep link or a refresh lands on the same page. The
 signed-in Today screen's daily practice card is the Japanese home's Tonight card (`TonightCard`
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
-session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
+session, and on a finished day "Done. Close the app." with what the practice moved and the Extra
 practice card. Under it both homes show one lesson card: the oldest unfinished lesson, a small
 garden count of the course's items by stage, and Choose another for the other unfinished
 lessons. A tap opens that lesson's session (`/quietRoomLessonSession`).
@@ -125,7 +125,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 
 | Screen | File | What it does |
 | --- | --- | --- |
-| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the lesson card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the lesson moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
+| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the daily practice card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the practice moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
 | Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path over the lessons the course really has (`courseLessonNumbers`, no fixed range): one row per grammar lesson (第26課 and up) with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before 第26課, starter lessons under their starter label: a lesson with a word sheet shows its words and counts, and one the course names without a sheet says it has no word sheet. A row opens the lesson page |
 | Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and no date (only an item not yet queued says so), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
 | Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
@@ -133,7 +133,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as the FFItemPath board draws it: its state chip; in Learning the tick dots per format and "One tick a day per format, only when you answer without help. N to go."; while it waits for a surprise check the check circles and "The next comes on a day you do not know."; once Mastered "You know (the word) for good." It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Say-it counts on a grammar point, its attempt history newest first, the Discuss with Mari toggle, and Practice now. On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
 | Review session | `quiet_room_mastery/review_page.dart`, `session_widget.dart` | the day's review queue, one item per screen, then the end card (see "The study record and the daily review"). Every unanswered card shows Review the lesson, and every card shows the Discuss with Mari toggle |
 | Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Today's quiet links: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
-| Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items in today's lesson, New paused, and Start |
+| Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items in today's practice, New paused, and Start |
 | Seed confirmation | `quiet_room_mastery/seed_confirm_widget.dart` | on a first launch: one tick per lesson already studied, then Confirm |
 | Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, shown only while it is not waiting for a surprise check (never a check date), the coming days' load, answer times and session lengths; rebuild, export and import |
 | Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a lesson page's Read the whole lesson and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. "Speak this lesson" opens the grammar speaking drill |
@@ -442,7 +442,7 @@ no grade and no schedule. The store keeps the marks beside the log (`DiscussMark
 
 ### Which card comes next
 
-`nextProbe` in `session_widget.dart` picks the card a Review session asks of an item. A lesson
+`nextProbe` in `session_widget.dart` picks the card a Review session asks of an item. A practice
 entry names the formats it may ask: a New entry's pick, a surprise check's format, or extra
 practice's formats not earned today. Within those formats:
 
@@ -473,7 +473,7 @@ time-aware Leitner in `leitner.dart` shares the same `Scheduler` interface as a 
 ### The daily practice
 
 `buildPlan` in `plan_builder.dart` builds one local day's **daily practice**, and the file's
-header describes every part (spec, "Daily practice"). The lesson holds `kLessonSize` items, fewer
+header describes every part (spec, "Daily practice"). The practice holds `kLessonSize` items, fewer
 only when the pools run short. The session shows its three parts in this order
 (`PlanSection`):
 
@@ -501,13 +501,13 @@ only when the pools run short. The session shows its three parts in this order
 
 New pauses when `kReturnModeDaysMissed` or more days were missed (see Relaunch), when Keep and
 Practice already pass the target, `kTargetSeconds`, or when the day's cap of new items is
-spent. The cap is `kNewPerDay`, or `kNewPerDayFinished` when the previous day's lesson was
+spent. The cap is `kNewPerDay`, or `kNewPerDayFinished` when the previous day's practice was
 answered to its end, and at most `kTeachPerDay` of them may be new to the learner. Every item
 first answered today counts toward the cap, extra practice included. The per-kind answer
-estimates in `kCostSeconds` price the lesson, and the Study record page shows the measured
+estimates in `kCostSeconds` price the practice, and the Study record page shows the measured
 median answer time per kind, which is how the estimates get retuned by hand.
 
-The **Review session** (`session_widget.dart`) walks the lesson one item per screen under a line
+The **Review session** (`session_widget.dart`) walks the practice one item per screen under a line
 such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
 with a hint and no credit, or Mastered. Clear shows no review date (#324).
 A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
@@ -517,14 +517,14 @@ A right second try earns nothing. After the second try, or when the answer was
 already on screen (Not yet, Missed it), the item returns at the end of its part, at most
 `kMaxReturns` times a session. At the target the **soft stop** offers Stop and Keep going. The
 session never runs past the ceiling, `kCeilingSeconds`: what is left stays due and the next
-lesson picks it up. A relaunch resumes where the session stopped, with its budget carried on.
+practice picks it up. A relaunch resumes where the session stopped, with its budget carried on.
 
 The end card leads with the goal line, then Words +N today, the count waiting for a surprise
 check, the items mastered today and one level-up line when a core skill crossed a level, then the
 day's counts, with no session dots. **One more** (`kOneMoreBlock` more, in `session_widget.dart`)
 runs only on a tap, and only while the
 next item fits inside the ceiling. On a finished day the home shows "Done. Close the app." with
-what the lesson moved on the goal, and the **Extra practice** card: `buildPlan(extra: true)`
+what the practice moved on the goal, and the **Extra practice** card: `buildPlan(extra: true)`
 builds New and Practice only, never a surprise check, and each card asks only the formats the
 item has not earned a credit in today. Its new items count toward the same daily cap. A tap
 that opens nothing says why (`extraPracticeEmptyLine` in `tonight_card.dart`). A day whose plan
@@ -569,7 +569,7 @@ through a goal that uses them.
 
 The ticked lessons are stored as `studied` events, one per lesson change, and the studied set is
 the latest event per lesson, so the last write wins on every device (`studied.dart`). A Studied
-toggle on the sheets changes the set later, and the next lesson reads it.
+toggle on the sheets changes the set later, and the next practice reads it.
 
 🚨 **A seed is not an answer.** Each seeded item gets one seed event: an item id and a due day.
 The seed event writes no attempt, no schedule and no credit, so a seeded item starts with no
@@ -595,7 +595,7 @@ break threshold, `kReturnModeDaysMissed`, lives in `plan_builder.dart`.
 A day counts as a session day only when an answer was saved on it, so a Welcome back left
 unanswered keeps return mode on the next launch (`relaunch.dart`).
 
-The **return plan** is the daily practice with New paused, for that day only. It keeps the lesson's
+The **return plan** is the daily practice with New paused, for that day only. It keeps the practice's
 size, its Practice and its Keep.
 
 🚨 **Nothing at relaunch resets an item.** `onLaunch` writes only today's day record. A break

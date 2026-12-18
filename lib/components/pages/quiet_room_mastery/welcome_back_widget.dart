@@ -38,7 +38,7 @@ class WelcomeBackSummary {
   /// Local days with no session since the last one.
   final int daysAway;
 
-  /// The items in today's lesson.
+  /// The items in today's practice.
   final int items;
 
   /// The Welcome back plan holds no New entries.
@@ -64,10 +64,10 @@ Future<WelcomeBackSummary> welcomeBackSummary(
   );
 }
 
-/// The line under the days away: the size of today's lesson.
+/// The line under the days away: the size of today's practice.
 String welcomeBackLessonLine(int items) => items == 0
     ? 'Nothing to practice today.'
-    : "Today's lesson has ${_plural(items, 'item')}.";
+    : "Today's practice has ${_plural(items, 'item')}.";
 
 /// The line when New is paused: only for today, never until a backlog clears.
 const String kWelcomeBackNewPaused =

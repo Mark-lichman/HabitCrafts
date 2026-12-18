@@ -1,7 +1,7 @@
 // The first lesson step, the dots and done (plan 2026-12-11-onboarding, Task 16, End state 5,
 // #321, #328). The first lesson step explains the dots in one card: one dot is one right answer
 // without help, one per format a day, and Learning ends when all fill. Start opens today's
-// lesson. When it closes, Done marks the onboarding document done and opens Today. The item
+// practice. When it closes, Done marks the onboarding document done and opens Today. The item
 // page shows an "i" beside the dots line with the same text (#321). Today's first-run line says
 // the pace (#328).
 //
@@ -70,7 +70,7 @@ class _Harness {
   Future<Map<String, dynamic>?> doc() async =>
       (await firestore.doc('users/u1/jp_profile/onboarding').get()).data();
 
-  /// Today's lesson: a route with Close, as the Review session is.
+  /// Today's practice: a route with Close, as the Review session is.
   Future<void> openLesson(BuildContext context) async {
     lessonsOpened++;
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -174,6 +174,8 @@ void main() {
     }
     expect(find.text(kTodayPaceLine), findsOneWidget);
     expect(find.text(kFirstDayStartLabel), findsOneWidget);
+    expect(kFirstDayStartLabel, "Start today's practice",
+        reason: 'the daily practice is never called a lesson');
     expect(find.text(kFirstDayDoneLabel), findsNothing,
         reason: 'Done waits for the lesson');
     final text = _screenText(tester);
@@ -181,7 +183,7 @@ void main() {
   });
 
   testWidgets(
-      'Start opens today\'s lesson, and Done marks the document done and opens '
+      'Start opens today\'s practice, and Done marks the document done and opens '
       'Today', (tester) async {
     final h = _Harness();
     await h.store.save(_atFirstDay);
@@ -195,6 +197,9 @@ void main() {
 
     await _tap(tester, find.text('close lesson'));
     expect(find.text(kFirstDayDoneLabel), findsOneWidget);
+    expect(find.text(kFirstDayAfterLine), findsOneWidget);
+    expect(kFirstDayAfterLine,
+        'Your study is set up. Today shows your practice each day.');
     expect(h.todayOpened, 0);
 
     await _tap(tester, find.text(kFirstDayDoneLabel));
