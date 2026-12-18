@@ -1,6 +1,6 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The first lesson step, the last step of onboarding (plan 2026-12-11-onboarding, Task 16, End
+// The first practice step, the last step of onboarding (plan 2026-12-11-onboarding, Task 16, End
 // state 5, #321, #328). It follows the tree step (goal_steps.dart) and shows:
 //   * what the dots mean, in one card (progress_dots_info.dart): one dot is one right answer
 //     without help, each format fills at most one dot a day, and Learning ends when all fill;
@@ -29,9 +29,9 @@ import 'goal_steps.dart'
 import 'onboarding_state.dart';
 import 'onboarding_widget.dart';
 
-const String kFirstDayTitle = 'Your first lesson';
+const String kFirstDayTitle = 'Your first practice';
 const String kFirstDayStartLabel = "Start today's practice";
-const String kFirstDayAgainLabel = 'Open the lesson again';
+const String kFirstDayAgainLabel = 'Open the practice again';
 const String kFirstDayDoneLabel = 'Done';
 
 /// Shown after the practice closes, over Done.
@@ -52,7 +52,7 @@ Future<void> _openReview(BuildContext context) => openReviewSession(context);
 /// Today is the start screen at `/`, behind the start gate.
 void _goToday(BuildContext context) => GoRouter.of(context).go('/');
 
-/// [state] marked done, on the first lesson step.
+/// [state] marked done, on the first practice step.
 OnboardingState onboardingDone(OnboardingState state) => OnboardingState(
       step: kOnboardingStepFirstDay,
       material: state.material,
@@ -61,7 +61,7 @@ OnboardingState onboardingDone(OnboardingState state) => OnboardingState(
       done: true,
     );
 
-/// The first lesson step by step name, for [OnboardingWidget.laterSteps].
+/// The first practice step by step name, for [OnboardingWidget.laterSteps].
 Map<String, OnboardingStepBuilder> onboardingFirstDaySteps({
   OpenFirstLesson openLesson = _openReview,
   OpenToday openToday = _goToday,
@@ -76,7 +76,7 @@ Map<String, OnboardingStepBuilder> onboardingFirstDaySteps({
           ),
     };
 
-/// The first lesson step: the dots, the pace, today's practice, and Done.
+/// The first practice step: the dots, the pace, today's practice, and Done.
 class FirstDayStep extends StatefulWidget {
   const FirstDayStep({
     super.key,

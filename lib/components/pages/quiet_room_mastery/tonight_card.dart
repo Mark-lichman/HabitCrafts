@@ -99,7 +99,7 @@ const String kNothingDueToday = 'Nothing is due today.';
 
 /// The lesson card's line when the course loaded but holds nothing to ask (#322).
 const String kTonightCourseEmpty =
-    'Your course has no lessons to study yet, so there is no lesson today.';
+    'Your course has no lessons to study yet, so there is no practice today.';
 
 /// The pace of the daily practice (onboarding plan 2026-12-11, Task 16, #328): the new items it
 /// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more. The first lesson
