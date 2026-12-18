@@ -5,8 +5,11 @@
 // Lessons tab keeps the vocabulary card, the lesson path link and the Week rows. Each sheet
 // on Your tree carries its Studied switch, and a change shows a one-line preview of what
 // moves and waits for a confirm before it writes (PIN-14). An account with no material
-// sees the empty tree with Add a sheet, not an error (#426 finding 4).
+// sees the empty tree with Add a sheet, not an error (#426 finding 4). A new course upload
+// seen while the Library is open reloads Your tree, which the Library keys by
+// LessonCatalog.changes.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -124,8 +127,84 @@ class NoMaterialSource implements CourseSource {
   ImageProvider picture(String file) => TestCoursePicture(file);
 }
 
+/// The made-up course that the test can replace with a new upload: [upload] swaps the
+/// served files and emits on [changes], as the account source does for a new manifest.
+class UploadingCourseSource implements CourseSource, CourseChanges {
+  CourseSource _served = const FixtureCourseSource();
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  void upload(CourseSource next) {
+    _served = next;
+    _changes.add(null);
+  }
+
+  Future<void> close() => _changes.close();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  void watch() {}
+
+  @override
+  Object? get owner => 'uploading';
+
+  @override
+  Future<String> readFile(String name) => _served.readFile(name);
+
+  @override
+  ImageProvider picture(String file) => _served.picture(file);
+}
+
+/// The made-up words file without lesson [n], so its word-only sheet drops out.
+String wordsWithout(int n) => json.encode({
+      ...lessons,
+      'lessons': [
+        for (final l in lessons['lessons'] as List)
+          if ((l as Map)['lesson'] != n) l
+      ],
+    });
+
 void main() {
   setUpAll(holdHttpRequests);
+
+  testWidgets('Your tree on the Library reloads when a new course upload lands',
+      (tester) async {
+    final source = UploadingCourseSource();
+    // The catalog listens to the source in the zone that sets it. Outside the fake async
+    // zone, the read the upload starts completes for preloadCourse below.
+    await tester.runAsync(() async => LessonCatalog.useSourceForTest(source));
+    addTearDown(() {
+      LessonCatalog.useSourceForTest(const FixtureCourseSource());
+      source.close();
+    });
+    await preloadCourse(tester);
+    await pumpStudyScreen(tester, library());
+    await settle(tester);
+    await openTree(tester);
+
+    // 第2課 is a word-only sheet, so the upload without its words drops its branch.
+    const dropped = ValueKey('tree-branch L02');
+    expect(find.byKey(dropped), findsOneWidget);
+    expect(find.byKey(const ValueKey('tree-branch L30')), findsOneWidget);
+
+    await tester.runAsync(() async {
+      source.upload(
+          FixtureCourseSource(files: {kCourseLessonsFile: wordsWithout(2)}));
+      await Future<void>.delayed(Duration.zero);
+    });
+    await preloadCourse(tester);
+    await settle(tester);
+
+    expect(find.byKey(dropped), findsNothing,
+        reason: 'Your tree reads the new upload with no restart');
+    final sheets = (await tester.runAsync(courseLessonSheets))!;
+    expect(sheets.map((s) => s.id), isNot(contains('L02')));
+    for (final s in sheets) {
+      expect(find.byKey(ValueKey('tree-branch ${s.id}')), findsOneWidget,
+          reason: 'the branch of ${s.id} follows the new course');
+    }
+  });
 
   testWidgets('Library shows Your tree in place of the Sheets tab',
       (tester) async {

@@ -7,8 +7,8 @@
 // and the Lessons tab's course rows. The cases: the Library's Lessons link opens the lesson
 // path by its route name; a lesson pill on the Library's Your tree opens that lesson's session;
 // the Library has no course row and no Sheets tab left; and on the Sheets list, which the
-// Library no longer shows, a row opens its lesson's page and the Studied switch keeps its own
-// tap.
+// Library no longer shows, a row opens its lesson's page (hosted alone and under the app
+// router) and the Studied switch keeps its own tap.
 
 import 'dart:convert';
 import 'dart:io';
@@ -141,6 +141,28 @@ void main() {
       expect(find.textContaining('第$l課'), findsNothing, reason: '第$l課');
     }
     expect(find.byType(LessonPageWidget), findsNothing);
+  });
+
+  testWidgets('a Sheets row opens its lesson page', (tester) async {
+    await preloadCourse(tester);
+    final store = JpStoreMemory();
+    await pumpStudyScreen(tester,
+        Scaffold(body: StudiedSheetsList(store: store, catalog: catalog)));
+    await settle(tester);
+
+    final title = find.text('第2課 words');
+    expect(title, findsOneWidget);
+    await tester.tap(title);
+    await settle(tester);
+    expect(lessonPage(2), findsOneWidget);
+
+    Navigator.of(tester.element(lessonPage(2))).pop();
+    await settle(tester);
+    final grammarRow = find.byKey(sheetOpenKey(StudiedKind.grammar, 26));
+    await tester.ensureVisible(grammarRow);
+    await tester.tap(grammarRow);
+    await settle(tester);
+    expect(lessonPage(26), findsOneWidget);
   });
 
   testWidgets('the Studied switch keeps its own tap and opens no page',
