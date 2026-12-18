@@ -19,8 +19,9 @@
 // It reads and writes only users/<uid>/jp_goals. The transform is the pure `migrateGoal`,
 // tested in tool/migrate_practice_days.test.mjs.
 
+import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 const OLD_KEY = 'lessonsPerWeek';
 const NEW_KEY = 'practiceDaysPerWeek';
@@ -94,7 +95,20 @@ async function main(argv) {
   console.log(`${goalsPath(uid)}: ${snap.size} goals, ${verb} ${changed}.`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+/// Whether [entryPath] (process.argv[1]) names the module at [moduleUrl]. Node builds
+/// import.meta.url from the entry's realpath, but argv[1] is only resolved, so a path through
+/// a junction or symlink differs as a raw string. The check compares realpath URLs instead.
+/// A missing or unreadable path is not the entry.
+export function isEntryScript(entryPath, moduleUrl) {
+  if (!entryPath) return false;
+  try {
+    return pathToFileURL(realpathSync(entryPath)).href === moduleUrl;
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryScript(process.argv[1], import.meta.url)) {
   main(process.argv.slice(2)).catch((e) => {
     console.error(e.message ?? e);
     process.exit(1);
