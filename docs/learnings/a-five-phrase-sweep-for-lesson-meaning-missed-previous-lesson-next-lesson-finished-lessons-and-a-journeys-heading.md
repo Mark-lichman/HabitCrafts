@@ -3,8 +3,8 @@ name: a-five-phrase-sweep-for-lesson-meaning-missed-previous-lesson-next-lesson-
 description: "Task 28 and the polish task swept lesson wording by fixed phrases, and the end state grep could not see the sites they missed."
 metadata:
   type: project
-  keywords: [daily practice rename, lesson meaning, sweep, fixed phrases, previous lesson, next lesson, finished lessons, journeys.md J13, Daily Japanese lesson, NO-DAILY-LESSON, phase close polish, comment lag, test title]
-  provenance: agent-unverified
+  keywords: [daily practice rename, lesson meaning, sweep, fixed phrases, previous lesson, next lesson, finished lessons, journeys.md J13, Daily Japanese lesson, NO-DAILY-LESSON, phase close polish, comment lag, test title, wrapped header line, learning-mastery-test-plan row 6, OPM Planning node, daily_practice_test]
+  provenance: code-verified
   slug: a-five-phrase-sweep-for-lesson-meaning-missed-previous-lesson-next-lesson-finished-lessons-and-a-journeys-heading
   phase: 6
   tags: [docs, rename, sweep, cascading-impact, lessons-and-learning-tree]
@@ -23,4 +23,14 @@ Their `phaseClose` flags did not stop the phase landing, so treat these as likel
 
 Why it repeats: each sweep greps phrases it already knows. A word with a new meaning needs a grep of the bare word across `lib`, `test`, `docs/testing` and comments, then a triage of each hit. Keep these as code names: `kLessonSize`, `kNewPerLesson`, `lessonMovedOf`, the `lessonCard` finder and course-lesson phrases such as "studied lesson".
 
-Grounding: the landed tip 130eb83 was not readable. Rung 1 failed, because the cwd HEAD was `exp/extraction-lab`. Rung 2 failed, because the `_refinery22` entry matched the tip but its worktree was reaped. This comes from audit rationale at pins a979b66, f769fda and 895c3fa. Verify still present before acting: Grep `previous lesson` and `Daily Japanese lesson` in `docs/testing/journeys.md`.
+Phase 5 recurrence (landed tip e07071f): the phase 5 polish task (`p5-polish`) fixed the `relaunch_test.dart` comment and the plan builder comments, and its audits still found siblings. The "lesson draws" line is gone at the integration tip. These sites were still live there:
+- `docs/testing/learning-mastery-test-plan.md` row 6 says "New pauses once the lesson passes about 15 minutes". The rule belongs to the daily practice. The first polish audit (pin 571fa75) marked it a behavior-class absorb, and the second polish audit (pin 33784b8) did not list it, so it landed unfixed. A tester can read it as a course lesson length rule.
+- `test/daily_practice_test.dart` lines 1 and 2: the header says "Every case builds a" and then, on the next line, "lesson from a memory store". A one-line grep cannot see a phrase that wraps. The test titles at lines 200 ("the lesson numbers") and 1172 ("building a lesson writes nothing to the record") also name the practice a lesson. Keep the `lesson(store)` helper and `kLessonSize` as code names.
+- `docs/testing/journeys.md` J13 preconditions still say "the lesson size, the new items per lesson". Two seats noted it and left it on purpose, because it names the kept constants `kLessonSize` and `kNewPerLesson`.
+- The OPM Planning node in `docs/opm-sheet-extraction.gen.js` (line 120) says "the first lesson draws from any items". It is stale against the 2026-12-17 ruling that a new learner gets no New until a first lesson answer. The audit raised it as an `ask` with two forks: reword to "practice" and keep the #322 fallback claim, or restate rule 10. A word swap alone keeps a false claim. A fix must regenerate `docs/opm-sheet-extraction.drawio` (End state 12).
+
+Why the polish sweeps still missed: a sweep of the exact phrases the last audit named cannot reach the next phrase. Triage every hit of the bare word `lesson` in the files the audit already named, then read the wrapped lines of file headers.
+
+Phase 5 grounding: read in the `_refinery22` worktree on `integration/lessons-and-learning-tree/phase-5` (tip 33784b8, the non-base parent of landed tip e07071f), rung 2 by branch. Verify still present before acting: Grep `once the lesson passes about 15` in `docs/testing/learning-mastery-test-plan.md`.
+
+Earlier grounding (phase 6 note): the landed tip 130eb83 was not readable. Rung 1 failed, because the cwd HEAD was `exp/extraction-lab`. Rung 2 failed, because the `_refinery22` entry matched the tip but its worktree was reaped. This comes from audit rationale at pins a979b66, f769fda and 895c3fa. Verify still present before acting: Grep `previous lesson` and `Daily Japanese lesson` in `docs/testing/journeys.md`.
