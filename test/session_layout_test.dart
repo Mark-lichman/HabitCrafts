@@ -730,6 +730,127 @@ void main() {
     });
   }
 
+  // Operator ruling (a), 2026-12-17: a plan with dozens of items keeps Newest gains and the
+  // current item row in view. Newest gains sits above the item list, and the list scrolls the
+  // current row into view on each try.
+  group('a long plan', () {
+    const count = 30;
+    String id(int n) => 'w$n';
+    final items = [
+      for (var n = 1; n <= count; n++)
+        LessonItem(
+            id: id(n),
+            kind: LessonItemKind.word,
+            label: 'item $n',
+            kana: 'item $n',
+            en: 'en $n'),
+    ];
+    // A new card for each item but the last, then a pick on the last one.
+    final tries = [
+      for (var n = 1; n < count; n++)
+        LessonTry(
+            kind: TryKind.newCard,
+            itemId: id(n),
+            format: null,
+            prompt: 'item $n',
+            answer: 'item $n',
+            en: 'en $n'),
+      LessonTry(
+          kind: TryKind.pickMeaning,
+          itemId: id(count),
+          format: AttemptFormat.pick,
+          prompt: 'item $count',
+          answer: 'en $count',
+          choices: ['en $count', 'en 1'],
+          choiceMode: ChoiceMode.english),
+    ];
+    final longLesson = Lesson(
+        sheetId: 'L02',
+        number: 1,
+        items: items,
+        tries: tries,
+        minutes: tries.length * kSecondsPerTry / 60);
+    ItemDefLike? lookup(String i) =>
+        _Item(i, const {AttemptFormat.pick, AttemptFormat.hear});
+
+    Future<void> pumpLong(WidgetTester tester, double width) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: LessonSessionScreen(
+            lesson: longLesson,
+            store: JpStoreMemory(clock: () => _now),
+            lookup: lookup,
+            clock: FixedClock(_now),
+            sessionId: 'long-plan-test',
+            speak: (_) async => null,
+            picture: (context, file) => Text('[$file]'),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    /// Advances the lesson to its last try and answers it right.
+    Future<void> walkToTheEnd(WidgetTester tester) async {
+      for (var n = 1; n < count; n++) {
+        await _tap(tester, const ValueKey('lesson-next'));
+      }
+      await _tap(tester, const ValueKey('choice en $count'));
+    }
+
+    /// Expects [f] wholly inside [area] and on screen.
+    void expectInside(WidgetTester tester, Finder f, Rect area, String what) {
+      final r = tester.getRect(f);
+      final screen = Offset.zero &
+          (tester.view.physicalSize / tester.view.devicePixelRatio);
+      expect(r.top, greaterThanOrEqualTo(area.top - 0.5), reason: what);
+      expect(r.bottom, lessThanOrEqualTo(area.bottom + 0.5), reason: what);
+      expect(r.bottom, lessThanOrEqualTo(screen.bottom + 0.5), reason: what);
+    }
+
+    /// Expects the current row inside the item list's viewport, and Newest gains with the
+    /// newest gain inside the panel, above the list.
+    void expectBothInView(WidgetTester tester) {
+      expect(find.byKey(ValueKey('tree-now ${id(count)}')), findsOneWidget);
+      final panel = tester.getRect(find.byKey(const ValueKey('tree-panel')));
+      final list = tester.getRect(find.byKey(const ValueKey('tree-items')));
+      expect(list.height, lessThan(count * 40.0),
+          reason: 'the list is shorter than its rows, so it must scroll');
+      expectInside(tester, find.byKey(ValueKey('tree-item ${id(count)}')), list,
+          'the current row');
+      final heading = find.descendant(
+          of: find.byKey(const ValueKey('tree-panel')),
+          matching: find.text(kNewestGains));
+      expectInside(tester, heading, panel, 'Newest gains');
+      expectInside(tester, find.byKey(const ValueKey('tree-gain 0')), panel,
+          'the newest gain');
+      expect(tester.getRect(heading).bottom, lessThanOrEqualTo(list.top),
+          reason: 'Newest gains sits above the item list');
+    }
+
+    testWidgets(
+        'at 1280 px the panel keeps the current row and Newest gains in view far down '
+        'the list', (tester) async {
+      await pumpLong(tester, 1280);
+      _expectPanelBeside(tester);
+      await walkToTheEnd(tester);
+      expectBothInView(tester);
+    });
+
+    testWidgets(
+        'on a phone the sheet opens with the current row and Newest gains in view',
+        (tester) async {
+      await pumpLong(tester, 400);
+      await walkToTheEnd(tester);
+      await _tap(tester, const ValueKey('tree-button'));
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expectBothInView(tester);
+    });
+  });
+
   test('the panel keeps the newest gains first, at most kTreePanelGains', () {
     final c = TreePanelController(const TreePanelData());
     for (var i = 1; i <= kTreePanelGains + 1; i++) {
