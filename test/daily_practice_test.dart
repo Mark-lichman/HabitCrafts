@@ -1235,4 +1235,15 @@ void main() {
       }
     });
   });
+
+  // Test plan row 6 names the New pause. The trigger is the daily practice passing
+  // kTargetSeconds, not a lesson's length, because a lesson is a sheet cut of its own.
+  test('test plan row 6 names the practice, not the lesson, as the New pause trigger', () {
+    final row = File('docs/testing/learning-mastery-test-plan.md')
+        .readAsLinesSync()
+        .singleWhere((l) => l.startsWith('| 6 | '));
+    expect(kTargetSeconds, 15 * 60);
+    expect(row, contains('New pauses once the practice passes about 15 minutes.'));
+    expect(row, isNot(contains('lesson passes about')));
+  });
 }
