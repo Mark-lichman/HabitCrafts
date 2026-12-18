@@ -50,7 +50,7 @@ import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
 import '/quiet_room/goals/starter_tree_widget.dart';
 import '/quiet_room/lessons/lesson_session_page.dart'
-    show LessonSessionPage, kLessonParam;
+    show LessonSessionPage, kLessonFromParam, kLessonParam, lessonFromTree;
 import '/quiet_room/tree/your_tree_widget.dart' show YourTreeWidget;
 import '/quiet_room/onboarding/first_day_step.dart'
     show onboardingFirstDaySteps;
@@ -339,6 +339,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           path: LessonSessionPage.routePath,
           builder: (context, params) => LessonSessionPage(
             lessonId: params.getParam(kLessonParam, ParamType.String) ?? '',
+            fromTree: lessonFromTree(
+                params.getParam(kLessonFromParam, ParamType.String)),
           ),
         ),
         // The signed-in devices list (plan 2026-11-19, Task 7), from the profile page. It reads

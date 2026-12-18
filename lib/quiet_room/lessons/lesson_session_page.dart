@@ -14,7 +14,9 @@
 //   column would cap the width, and the wide arm would never show.
 // * At the run's end the page shows What grew (lesson_end_widget.dart), with the lesson
 //   pill's fill before and after the run. Do it again starts a new run, which is a repeat
-//   once the first run has ended. See your tree opens Your tree (your_tree_widget.dart).
+//   once the first run has ended. See your tree shows Your tree (your_tree_widget.dart),
+//   see `_seeTree`: a session that a lesson pill opened (`from=tree`) pops back to that
+//   tree, and the tree then rereads the record. Any other session opens the Your tree route.
 
 import 'dart:async';
 
@@ -42,6 +44,15 @@ import 'lesson_session_widget.dart' show LessonPictureBuilder, LessonRun;
 /// The route's query parameter that names the lesson.
 const String kLessonParam = 'lesson';
 
+/// The route's query parameter that names the screen that opened the session.
+const String kLessonFromParam = 'from';
+
+/// [kLessonFromParam]'s value when a lesson pill on Your tree opened the session.
+const String kLessonFromTree = 'tree';
+
+/// Whether [from], the route's [kLessonFromParam] value, names Your tree.
+bool lessonFromTree(String? from) => from == kLessonFromTree;
+
 /// The line before the reason when the lesson does not open.
 const String kLessonNotOpened = 'Could not open the lesson:';
 
@@ -60,22 +71,30 @@ const String kLessonNotOpened = 'Could not open the lesson:';
 /// Under the app's router it pushes the lesson session route, so the web address names the
 /// lesson. With no router, as in a widget test, it pushes [LessonSessionPage] with what the
 /// caller already holds.
+///
+/// Your tree passes [fromTree], so See your tree pops back to it and this future completes
+/// (see [LessonSessionPage.fromTree]).
 Future<void> openLessonSession(
   BuildContext context,
   String lessonId, {
+  bool fromTree = false,
   JpStore? store,
   List<LessonSheet>? sheets,
   ItemLookup? lookup,
   Clock clock = const SystemClock(),
 }) async {
   if (GoRouter.maybeOf(context) != null) {
-    await context.pushNamed<void>(LessonSessionPage.routeName,
-        queryParameters: {kLessonParam: lessonId});
+    await context
+        .pushNamed<void>(LessonSessionPage.routeName, queryParameters: {
+      kLessonParam: lessonId,
+      if (fromTree) kLessonFromParam: kLessonFromTree,
+    });
     return;
   }
   await Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => LessonSessionPage(
       lessonId: lessonId,
+      fromTree: fromTree,
       store: store,
       sheets: sheets,
       lookup: lookup,
@@ -89,6 +108,7 @@ class LessonSessionPage extends StatefulWidget {
   const LessonSessionPage({
     super.key,
     required this.lessonId,
+    this.fromTree = false,
     this.store,
     this.sheets,
     this.lookup,
@@ -102,6 +122,13 @@ class LessonSessionPage extends StatefulWidget {
 
   /// The lesson's id, such as `L02.1`.
   final String lessonId;
+
+  /// Whether a lesson pill on Your tree opened this session, so that tree waits beneath it.
+  /// See your tree then pops back to it. The pop completes the push that
+  /// [openLessonSession] awaits, and Your tree rereads the record. The router completes a
+  /// push only on a pop: a `go` to the Your tree route would keep the old tree's State with
+  /// the fill from before the lesson.
+  final bool fromTree;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
@@ -204,12 +231,25 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         _runs++;
       });
 
+  /// See your tree. A session opened from Your tree pops back to it
+  /// ([LessonSessionPage.fromTree]). With no tree beneath, as after a web reload or from
+  /// another caller, it opens Your tree, which reads the record as it starts.
   void _seeTree() {
-    if (GoRouter.maybeOf(context) != null) {
-      context.goNamed(YourTreeWidget.routeName);
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (widget.fromTree && router.canPop()) {
+        router.pop();
+      } else {
+        context.goNamed(YourTreeWidget.routeName);
+      }
       return;
     }
-    unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+    final navigator = Navigator.of(context);
+    if (widget.fromTree && navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+    unawaited(navigator.pushReplacement(MaterialPageRoute<void>(
       builder: (_) => YourTreeWidget(
           store: _store, sheets: _sheets, lookup: _lookup, clock: widget.clock),
     )));

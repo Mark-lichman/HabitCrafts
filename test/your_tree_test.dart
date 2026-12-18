@@ -5,12 +5,15 @@
 // pills (oldest at the bottom), a dashed gap for a goal with no sheet, and Add a sheet when
 // the tree is empty, which opens the next-update sheet until plan 2. A lesson pill opens
 // that lesson's session: the lesson session route under the app's router, else the page
-// itself. The page runs the lesson, then shows What grew, whose See your tree opens Your
-// tree. The item's tree shows the five stages from seed to blossom, its own stage marked.
+// itself. The page runs the lesson, then shows What grew, whose See your tree shows Your
+// tree with the run's growth: it pops back to the tree whose pill opened the session, and
+// opens the Your tree route for any other session. The item's tree shows the five stages
+// from seed to blossom, its own stage marked.
 //
 // Tick counts come from kFormatCreditsNeeded and check counts from kChecksToMaster, never
 // from literals: code owns every rule number.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -174,6 +177,102 @@ List<ClearRef> _pickCredits(int n) => [
             probeId: 'p$d'),
     ];
 
+/// The graded lesson's id: the one lesson of [_gradedSheets].
+const _gradedId = 'L03.1';
+
+/// A sheet whose one lesson asks one graded pick of `g1`, so a right answer earns a Learning
+/// tick and the lesson's pill fills.
+final List<LessonSheet> _gradedSheets = [
+  LessonSheet(id: 'L03', number: 3, title: 'Animals', lessons: [
+    Lesson(
+      sheetId: 'L03',
+      number: 1,
+      items: [_word('g1', 'ねこ')],
+      tries: const [
+        LessonTry(
+          kind: TryKind.pickMeaning,
+          itemId: 'g1',
+          format: _pick,
+          prompt: 'ねこ',
+          answer: 'cat',
+          choices: ['cat', 'dog'],
+          choiceMode: ChoiceMode.english,
+        ),
+      ],
+      minutes: 1,
+    ),
+  ]),
+];
+
+/// The tick fill the [_gradedId] pill on screen draws.
+double _gradedFill(WidgetTester tester) => tester
+    .widget<LinearProgressIndicator>(
+        find.byKey(const ValueKey('tree-pill-fill $_gradedId')))
+    .value!;
+
+/// The fill of the [_gradedId] pill after one right pick: one tick of the ticks pick needs.
+final double _oneTickFill = 1 / kFormatCreditsNeeded[_pick]!;
+
+/// Answers the graded lesson's pick right and ends the run, so What grew shows.
+Future<void> _runGradedLesson(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('choice cat')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('lesson-next')));
+  await tester.pumpAndSettle();
+  expect(find.text(kWhatGrew), findsOneWidget);
+}
+
+Future<void> _tapSeeTree(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('lesson-see-tree')));
+  await tester.pumpAndSettle();
+}
+
+const _homePath = '/';
+const _homeText = 'home screen';
+
+/// A router with a home screen and the Your tree and lesson session routes over [store] and [_gradedSheets].
+/// The session route reads its query as nav.dart does: [kLessonParam] and
+/// [lessonFromTree] of [kLessonFromParam].
+GoRouter _gradedRouter(JpStore store, String initialLocation) {
+  final router = GoRouter(initialLocation: initialLocation, routes: [
+    // A screen that is not Your tree, such as Today with its lesson card.
+    GoRoute(
+      path: _homePath,
+      builder: (context, state) => const Scaffold(body: Text(_homeText)),
+    ),
+    GoRoute(
+      name: YourTreeWidget.routeName,
+      path: YourTreeWidget.routePath,
+      builder: (context, state) => YourTreeWidget(
+          store: store,
+          sheets: _gradedSheets,
+          lookup: _lookup,
+          goals: _goals,
+          clock: FixedClock(_now)),
+    ),
+    GoRoute(
+      name: LessonSessionPage.routeName,
+      path: LessonSessionPage.routePath,
+      builder: (context, state) => LessonSessionPage(
+        lessonId: state.uri.queryParameters[kLessonParam] ?? '',
+        fromTree: lessonFromTree(state.uri.queryParameters[kLessonFromParam]),
+        store: store,
+        sheets: _gradedSheets,
+        lookup: _lookup,
+        clock: FixedClock(_now),
+        speak: (_) async => null,
+        picture: (context, file) => Text('[$file]'),
+      ),
+    ),
+  ]);
+  addTearDown(router.dispose);
+  return router;
+}
+
+/// The router's base location: what `go` sets. A pushed route does not change it.
+String _location(GoRouter router) =>
+    router.routerDelegate.currentConfiguration.uri.toString();
+
 void main() {
   group('Your tree (End state 7)', () {
     testWidgets(
@@ -331,6 +430,192 @@ void main() {
     });
   });
 
+  // See your tree must show the tree with the run's growth. The router completes a pushed
+  // route only on a pop, so a session opened from Your tree pops back to it, and the tree
+  // rereads the record. Each test names one arm of `_seeTree` (lesson_session_page.dart).
+  group('See your tree after a lesson', () {
+    testWidgets(
+        'under the router, a session opened from a pill pops back to Your tree, and the '
+        'pill shows the new tick fill', (tester) async {
+      _tall(tester);
+      final store = JpStoreMemory(clock: () => _now);
+      final router = _gradedRouter(store, YourTreeWidget.routePath);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(_gradedFill(tester), 0);
+      final treeState = tester.state(find.byType(YourTree));
+
+      await tester.tap(_pill(_gradedId));
+      await tester.pumpAndSettle();
+      final page =
+          tester.widget<LessonSessionPage>(find.byType(LessonSessionPage));
+      expect(page.lessonId, _gradedId);
+      expect(page.fromTree, isTrue);
+      // The pushed route's own address: the base location stays the tree's.
+      expect(
+          GoRouterState.of(tester.element(find.byType(LessonSessionPage)))
+              .uri
+              .toString(),
+          '${LessonSessionPage.routePath}'
+          '?$kLessonParam=$_gradedId&$kLessonFromParam=$kLessonFromTree');
+
+      await _runGradedLesson(tester);
+      await _tapSeeTree(tester);
+
+      expect(find.byType(LessonSessionPage), findsNothing);
+      expect(_location(router), YourTreeWidget.routePath);
+      // The same tree as before the lesson, reread: the push it awaited has completed.
+      expect(tester.state(find.byType(YourTree)), same(treeState));
+      expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+      expect(router.canPop(), isFalse);
+    });
+
+    testWidgets(
+        'under the router, a session marked from the tree with no tree beneath opens the '
+        'Your tree route (a web reload)', (tester) async {
+      _tall(tester);
+      final store = JpStoreMemory(clock: () => _now);
+      final router = _gradedRouter(
+          store,
+          '${LessonSessionPage.routePath}'
+          '?$kLessonParam=$_gradedId&$kLessonFromParam=$kLessonFromTree');
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<LessonSessionPage>(find.byType(LessonSessionPage))
+              .fromTree,
+          isTrue);
+
+      await _runGradedLesson(tester);
+      await _tapSeeTree(tester);
+
+      expect(find.byType(LessonSessionPage), findsNothing);
+      expect(_location(router), YourTreeWidget.routePath);
+      expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+    });
+
+    testWidgets(
+        'under the router, a session with no tree marker opens the Your tree route and '
+        'does not pop to the screen beneath', (tester) async {
+      _tall(tester);
+      final store = JpStoreMemory(clock: () => _now);
+      final router = _gradedRouter(store, _homePath);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      // Another caller, such as the home lesson card: openLessonSession with no marker.
+      unawaited(
+          openLessonSession(tester.element(find.text(_homeText)), _gradedId));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<LessonSessionPage>(find.byType(LessonSessionPage))
+              .fromTree,
+          isFalse);
+      expect(router.canPop(), isTrue);
+
+      await _runGradedLesson(tester);
+      await _tapSeeTree(tester);
+
+      // A go, not a pop: Your tree shows, not the home screen beneath the session.
+      expect(find.byType(LessonSessionPage), findsNothing);
+      expect(find.text(_homeText), findsNothing);
+      expect(find.byType(YourTreeWidget), findsOneWidget);
+      expect(_location(router), YourTreeWidget.routePath);
+      expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+    });
+
+    testWidgets(
+        'with no router, a session opened from a pill pops back to the same tree, and the '
+        'pill shows the new tick fill', (tester) async {
+      await _pumpTree(tester, sheets: _gradedSheets);
+      expect(_gradedFill(tester), 0);
+      final treeState = tester.state(find.byType(YourTree));
+
+      await tester.tap(_pill(_gradedId));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<LessonSessionPage>(find.byType(LessonSessionPage))
+              .fromTree,
+          isTrue);
+
+      await _runGradedLesson(tester);
+      await _tapSeeTree(tester);
+
+      expect(find.byType(LessonSessionPage), findsNothing);
+      // A pop to the host's tree: no Your tree route is pushed over it.
+      expect(find.byType(YourTreeWidget), findsNothing);
+      expect(tester.state(find.byType(YourTree)), same(treeState));
+      expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+    });
+
+    testWidgets(
+        'with no router, a session marked from the tree with nothing beneath opens Your '
+        'tree in its place', (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: LessonSessionPage(
+          lessonId: _gradedId,
+          fromTree: true,
+          store: JpStoreMemory(clock: () => _now),
+          sheets: _gradedSheets,
+          lookup: _lookup,
+          clock: FixedClock(_now),
+          speak: (_) async => null,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await _runGradedLesson(tester);
+      await _tapSeeTree(tester);
+
+      expect(find.byType(LessonSessionPage), findsNothing);
+      expect(find.byType(YourTreeWidget), findsOneWidget);
+      expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+    });
+
+    testWidgets(
+        'with no router, a session with no tree marker opens Your tree in its place and '
+        'does not pop to the screen beneath', (tester) async {
+      _tall(tester);
+      final store = JpStoreMemory(clock: () => _now);
+      await tester
+          .pumpWidget(const MaterialApp(home: Scaffold(body: Text(_homeText))));
+
+      unawaited(openLessonSession(
+          tester.element(find.text(_homeText)), _gradedId,
+          store: store,
+          sheets: _gradedSheets,
+          lookup: _lookup,
+          clock: FixedClock(_now)));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<LessonSessionPage>(find.byType(LessonSessionPage))
+              .fromTree,
+          isFalse);
+
+      await _runGradedLesson(tester);
+      await _tapSeeTree(tester);
+
+      expect(find.byType(LessonSessionPage), findsNothing);
+      expect(find.text(_homeText), findsNothing);
+      expect(find.byType(YourTreeWidget), findsOneWidget);
+      expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+    });
+
+    test('only the tree value of the from parameter marks a session', () {
+      expect(lessonFromTree(kLessonFromTree), isTrue);
+      expect(lessonFromTree(null), isFalse);
+      expect(lessonFromTree(''), isFalse);
+      expect(lessonFromTree('home'), isFalse);
+      expect(kLessonFromParam, 'from');
+      expect(kLessonFromTree, 'tree');
+    });
+  });
+
   group('The lesson session page', () {
     Future<JpStore> pumpPage(WidgetTester tester, String lessonId,
         {JpStore? store}) async {
@@ -437,6 +722,10 @@ void main() {
       expect(nav, contains('name: LessonSessionPage.routeName'));
       expect(nav, contains('path: LessonSessionPage.routePath'));
       expect(nav, contains('params.getParam(kLessonParam, ParamType.String)'));
+      expect(
+          nav.replaceAll(RegExp(r'\s+'), ''),
+          contains('fromTree:lessonFromTree('
+              'params.getParam(kLessonFromParam,ParamType.String))'));
       expect(YourTreeWidget.routePath, '/quietRoomYourTree');
       expect(LessonSessionPage.routePath, '/quietRoomLessonSession');
       expect(kLessonParam, 'lesson');
@@ -450,6 +739,7 @@ void main() {
               (l) => l.startsWith('| `lib/flutter_flow/nav/nav.dart` |'));
       expect(row, contains('`/quietRoomYourTree`'));
       expect(row, contains('`/quietRoomLessonSession`'));
+      expect(row, contains('`$kLessonFromParam=$kLessonFromTree`'));
     });
   });
 

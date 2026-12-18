@@ -19,7 +19,8 @@
 // [YourTreeView] only draws. [YourTree] reads the course's lessons, the study record and the
 // goals, and draws the view: Library hosts it (Task 12). [YourTreeWidget] is the route,
 // `/quietRoomYourTree`. A return from a lesson rereads the record, so the pill shows its new
-// fill.
+// fill. The return is a pop: the session's back control, or its See your tree, which pops
+// because the pill opened the session with `fromTree` (lesson_session_page.dart).
 
 import 'dart:async';
 
@@ -378,7 +379,11 @@ class _YourTreeState extends State<YourTree> {
 
   Future<void> _open(Lesson lesson) async {
     await openLessonSession(context, lesson.id,
-        store: _store, sheets: _sheets, lookup: _lookup, clock: widget.clock);
+        fromTree: true,
+        store: _store,
+        sheets: _sheets,
+        lookup: _lookup,
+        clock: widget.clock);
     if (mounted) await _load();
   }
 
