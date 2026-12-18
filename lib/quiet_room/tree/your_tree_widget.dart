@@ -1,0 +1,438 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// Your tree (plan 2026-12-16-lessons-and-learning-tree, Task 11, D5, D13, End state 7),
+// from the LTSheets board (docs/design/lessons-and-learning-tree.md). The tree grows upward:
+// * the goal blossom at the top: the main goal's end state (`mainGoalOf`), or the title alone
+//   with no goal;
+// * a dashed gap for each small goal with no sheet: no item of it is on any sheet's lessons
+//   (the OPM, SD5). Goal linking is plan 2's work, so a gap only says the goal waits for a
+//   sheet;
+// * one branch per sheet, the newest sheet nearest the blossom. Each branch holds its lessons
+//   as pills, oldest at the bottom. A pill fills by its items' Learning ticks (D5,
+//   [LessonPill]), and a tap opens that lesson's session ([openLessonSession]);
+// * with no sheet, Add a sheet. Reading a learner's own sheet is plan 2's work, so until then
+//   it opens the next-update sheet (material_step.dart, [showNextUpdateSheet]).
+//
+// Every fill and state comes from the tree model (learning_tree.dart), which reads the fold.
+// The screen holds no rule of its own.
+//
+// [YourTreeView] only draws. [YourTree] reads the course's lessons, the study record and the
+// goals, and draws the view: Library hosts it (Task 12). [YourTreeWidget] is the route,
+// `/quietRoomYourTree`. A return from a lesson rereads the record, so the pill shows its new
+// fill. The return is a pop: the session's back control, or its See your tree, which pops
+// because the pill opened the session with `fromTree` (lesson_session_page.dart).
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '/components/pages/quiet_room_grammar/jp_study_kit.dart'
+    show QrStudyScaffold, qrText;
+import '/components/pages/quiet_room_mastery/item_catalog.dart';
+import '/components/pages/quiet_room_mastery/jp_store.dart';
+import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
+    show sharedJpStore;
+import '/components/pages/quiet_room_mastery/local_day.dart';
+import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
+import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/goals/goal_model.dart';
+import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/goals/goal_tree_widget.dart'
+    show DashedBorderPainter, mainGoalOf;
+import '/quiet_room/lesson_label.dart';
+import '/quiet_room/onboarding/material_step.dart' show showNextUpdateSheet;
+import '/quiet_room/quiet_room_controls.dart';
+import '/quiet_room/report_caught.dart';
+import '../lessons/lesson_builder.dart' show courseLessonSheets;
+import '../lessons/lesson_end_widget.dart' show pillTicksLine;
+import '../lessons/lesson_model.dart';
+import '../lessons/lesson_session_page.dart' show openLessonSession;
+import 'learning_tree.dart';
+import 'tree_panel_widget.dart' show kStageIcons;
+
+/// The screen's title, and the blossom's words with no goal.
+const String kYourTreeTitle = 'Your tree';
+
+/// The button on an empty tree.
+const String kAddASheet = 'Add a sheet';
+
+/// The line on an empty tree, over [kAddASheet].
+const String kEmptyTreeLine =
+    'Your tree grows from your study sheets. Add one to start it.';
+
+/// The line on a gap: a goal with no sheet.
+const String kGapLine = 'No sheet for this goal yet.';
+
+/// The line before the reason when the tree does not load.
+const String kTreeNotLoaded = 'Could not load your tree:';
+
+/// The title of [sheet]'s branch: its title, else its lesson label, else its id.
+String sheetBranchTitle(LessonSheet sheet) {
+  if (sheet.title.isNotEmpty) return sheet.title;
+  final n = sheet.number;
+  return n == null ? sheet.id : lessonLabel(n);
+}
+
+/// The small goals Your tree shows: the active ones of active big goals. A paused, dropped
+/// or done goal shows no pill and no gap. A locked goal still shows, as its gap waits too.
+List<SmallGoal> treeGoalsOf(GoalSnapshot goals) {
+  final activeBig = {
+    for (final b in goals.bigGoals)
+      if (b.status == GoalStatus.active) b.id
+  };
+  return [
+    for (final s in goals.smallGoals)
+      if (s.status == GoalStatus.active &&
+          !s.isDone &&
+          activeBig.contains(s.bigGoalId))
+        s
+  ];
+}
+
+/// Draws [tree]: the goal blossom, the gaps, the branches and their pills. See the file
+/// comment.
+class YourTreeView extends StatelessWidget {
+  const YourTreeView({
+    super.key,
+    required this.tree,
+    required this.onOpenLesson,
+    required this.onAddSheet,
+    this.goal,
+  });
+
+  final LearningTree tree;
+
+  /// The goal the blossom names; null shows [kYourTreeTitle] alone.
+  final BigGoal? goal;
+
+  /// Opens a lesson's session: a tap on its pill.
+  final ValueChanged<Lesson> onOpenLesson;
+
+  /// Add a sheet, on an empty tree.
+  final VoidCallback onAddSheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return ListView(
+      key: const ValueKey('your-tree'),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      children: [
+        _blossom(t),
+        const SizedBox(height: QuietRoomMetrics.space16),
+        for (final g in tree.gaps) _GapRow(gap: g),
+        if (tree.isEmpty) ...[
+          Text(kEmptyTreeLine,
+              key: const ValueKey('your-tree-empty'),
+              style: qrText(t, size: 15, color: t.ink)),
+          const SizedBox(height: QuietRoomMetrics.space16),
+          QrPrimaryButton(label: kAddASheet, onPressed: onAddSheet),
+        ],
+        // The newest sheet sits nearest the blossom, so the first sheet is the trunk's base.
+        for (final b in tree.branches.reversed)
+          _BranchCard(branch: b, onOpenLesson: onOpenLesson),
+      ],
+    );
+  }
+
+  Widget _blossom(QuietRoomTokens t) => Column(
+        key: const ValueKey('tree-blossom'),
+        children: [
+          Icon(kStageIcons[ItemStage.blossom], size: 40, color: t.sage600),
+          const SizedBox(height: 4),
+          QrHeading(goal?.endState ?? kYourTreeTitle, size: 22),
+          if (goal != null)
+            Text(kYourTreeTitle, style: qrText(t, size: 13, color: t.inkMuted)),
+        ],
+      );
+}
+
+/// One sheet's branch: its title and its lessons as pills, oldest at the bottom.
+class _BranchCard extends StatelessWidget {
+  const _BranchCard({required this.branch, required this.onOpenLesson});
+
+  final SheetBranch branch;
+  final ValueChanged<Lesson> onOpenLesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    final sheet = branch.sheet;
+    return Container(
+      key: ValueKey('tree-branch ${sheet.id}'),
+      margin: const EdgeInsets.only(bottom: QuietRoomMetrics.space16),
+      padding: const EdgeInsets.only(left: 12),
+      decoration: BoxDecoration(
+        border: Border(left: BorderSide(color: t.sage300, width: 3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final p in branch.pills.reversed)
+            _LessonPillTile(pill: p, onTap: () => onOpenLesson(p.lesson)),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(sheetBranchTitle(sheet),
+                key: ValueKey('tree-branch-title ${sheet.id}'),
+                style: qrText(t,
+                    size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One lesson pill: its number, its tick fill and its state.
+class _LessonPillTile extends StatelessWidget {
+  const _LessonPillTile({required this.pill, required this.onTap});
+
+  final LessonPill pill;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    final lesson = pill.lesson;
+    final label = 'Lesson ${lesson.number}';
+    final done = pill.status == SkillStatus.done;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: QuietRoomMetrics.space8),
+      child: Material(
+        color: done ? t.sage100 : t.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: t.border),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: InkWell(
+          key: ValueKey('tree-lesson-pill ${lesson.id}'),
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text(label,
+                          style: qrText(t,
+                              size: 14,
+                              weight: FontWeight.w600,
+                              color: t.inkStrong)),
+                    ),
+                    if (pill.status == SkillStatus.done ||
+                        pill.status == SkillStatus.ready)
+                      Icon(Icons.check_circle,
+                          key: ValueKey('tree-pill-done ${lesson.id}'),
+                          size: 18,
+                          color: t.sage600),
+                  ]),
+                  const SizedBox(height: 6),
+                  Semantics(
+                    label: '$label: ${pillTicksLine(pill)}',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        key: ValueKey('tree-pill-fill ${lesson.id}'),
+                        value: pill.fill.clamp(0.0, 1.0),
+                        minHeight: 6,
+                        color: t.sage600,
+                        backgroundColor: t.canvasSunken,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(pillTicksLine(pill),
+                      style: qrText(t, size: 12, color: t.inkMuted)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A goal with no sheet: a dashed outline with its can-do.
+class _GapRow extends StatelessWidget {
+  const _GapRow({required this.gap});
+
+  final GoalGap gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: QuietRoomMetrics.space16),
+      child: CustomPaint(
+        key: ValueKey('tree-gap ${gap.skill.id}'),
+        painter: DashedBorderPainter(color: t.inkSubtle, radius: 20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(gap.skill.canDo,
+                  style: qrText(t,
+                      size: 14, weight: FontWeight.w600, color: t.ink)),
+              Text(kGapLine, style: qrText(t, size: 12.5, color: t.inkMuted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Your tree with what it reads: the course's lessons, the study record and the goals. A
+/// failed goal read is reported and shows no blossom goal and no gap.
+class YourTree extends StatefulWidget {
+  const YourTree({
+    super.key,
+    this.store,
+    this.sheets,
+    this.lookup,
+    this.goals,
+    this.clock = const SystemClock(),
+    this.onAddSheet,
+  });
+
+  /// Null uses the app's one shared store (`sharedJpStore`).
+  final JpStore? store;
+
+  /// Null reads the course's lessons (`courseLessonSheets`).
+  final List<LessonSheet>? sheets;
+
+  /// Null loads the shipped catalog.
+  final ItemLookup? lookup;
+
+  /// Null reads the app's goal source ([sharedGoalSource]).
+  final GoalSource? goals;
+  final Clock clock;
+
+  /// Null opens the next-update sheet.
+  final VoidCallback? onAddSheet;
+
+  @override
+  State<YourTree> createState() => _YourTreeState();
+}
+
+class _YourTreeState extends State<YourTree> {
+  JpStore? _store;
+  List<LessonSheet>? _sheets;
+  ItemLookup? _lookup;
+  LearningTree? _tree;
+  BigGoal? _goal;
+  Object? _error;
+
+  /// Bumped per load, so an older load never draws over a newer one.
+  int _loads = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final load = ++_loads;
+    try {
+      final store = _store ??= widget.store ?? await sharedJpStore();
+      final sheets = _sheets ??= widget.sheets ?? await courseLessonSheets();
+      final lookup =
+          _lookup ??= widget.lookup ?? (await ItemCatalog.load()).byId;
+      final goals = await _goals();
+      final tree = learningTreeOf(
+        sheets: sheets,
+        mastery: await store.allMastery(),
+        formatsOf: (id) => lookup(id)?.formats,
+        lessonsDone: await store.lessonsDone(),
+        smallGoals: treeGoalsOf(goals),
+      );
+      if (mounted && load == _loads) {
+        setState(() {
+          _tree = tree;
+          _goal = mainGoalOf(goals.bigGoals);
+          _error = null;
+        });
+      }
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading Your tree');
+      if (mounted && load == _loads) setState(() => _error = e);
+    }
+  }
+
+  /// The goals, or none when they fail to load (reported).
+  Future<GoalSnapshot> _goals() async {
+    try {
+      return await (widget.goals ?? sharedGoalSource()).load();
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the goals of Your tree');
+      return GoalSnapshot.empty;
+    }
+  }
+
+  Future<void> _open(Lesson lesson) async {
+    await openLessonSession(context, lesson.id,
+        fromTree: true,
+        store: _store,
+        sheets: _sheets,
+        lookup: _lookup,
+        clock: widget.clock);
+    if (mounted) await _load();
+  }
+
+  Future<void> _addSheet() async {
+    final add = widget.onAddSheet;
+    if (add != null) return add();
+    await showNextUpdateSheet(context, offerSample: false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tree = _tree;
+    if (tree == null) return qrLoadingOr(context, _error, kTreeNotLoaded);
+    return YourTreeView(
+      tree: tree,
+      goal: _goal,
+      onOpenLesson: (l) => unawaited(_open(l)),
+      onAddSheet: () => unawaited(_addSheet()),
+    );
+  }
+}
+
+/// The Your tree route, `/quietRoomYourTree`.
+class YourTreeWidget extends StatelessWidget {
+  const YourTreeWidget({
+    super.key,
+    this.store,
+    this.sheets,
+    this.lookup,
+    this.goals,
+    this.clock = const SystemClock(),
+  });
+
+  static String routeName = 'quietRoomYourTree';
+  static String routePath = '/quietRoomYourTree';
+
+  final JpStore? store;
+  final List<LessonSheet>? sheets;
+  final ItemLookup? lookup;
+  final GoalSource? goals;
+  final Clock clock;
+
+  @override
+  Widget build(BuildContext context) => QrStudyScaffold(
+        child: YourTree(
+            store: store,
+            sheets: sheets,
+            lookup: lookup,
+            goals: goals,
+            clock: clock),
+      );
+}

@@ -258,14 +258,7 @@ class _MaterialStepState extends State<MaterialStep> {
 
   Future<void> _addSheet() async {
     if (kSheetUploadReady) return;
-    final trySample = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: QuietRoomTokens.of(context).surfaceRaised,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-              top: Radius.circular(QuietRoomMetrics.radiusLg))),
-      builder: (sheet) => const _NextUpdateSheet(),
-    );
+    final trySample = await showNextUpdateSheet(context);
     if (trySample == true && mounted) _openSamples();
   }
 
@@ -422,10 +415,32 @@ class _MaterialStepState extends State<MaterialStep> {
   }
 }
 
+/// Opens the next-update sheet (D3). It completes true when the learner asks for the samples.
+///
+/// With [offerSample] false, as on Your tree (plan 2026-12-16-lessons-and-learning-tree,
+/// Task 11), which has no sample list to open, the sheet shows [kNextUpdateOnlyLine] and
+/// Close only, so it offers no button that leads nowhere.
+Future<bool?> showNextUpdateSheet(BuildContext context,
+        {bool offerSample = true}) =>
+    showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: QuietRoomTokens.of(context).surfaceRaised,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+              top: Radius.circular(QuietRoomMetrics.radiusLg))),
+      builder: (sheet) => _NextUpdateSheet(offerSample: offerSample),
+    );
+
+/// The next-update line where the sheet offers no sample.
+const String kNextUpdateOnlyLine =
+    'Reading your own sheets comes in the next update.';
+
 /// D3: the sheet that says a learner's own sheet comes in the next update. Pops true when the
 /// learner asks for the samples.
 class _NextUpdateSheet extends StatelessWidget {
-  const _NextUpdateSheet();
+  const _NextUpdateSheet({required this.offerSample});
+
+  final bool offerSample;
 
   @override
   Widget build(BuildContext context) {
@@ -443,13 +458,16 @@ class _NextUpdateSheet extends StatelessWidget {
               children: [
                 const QrHeading('Your study sheet', size: 22),
                 const SizedBox(height: QuietRoomMetrics.space12),
-                Text(kNextUpdateLine, style: qrText(t, size: 15)),
+                Text(offerSample ? kNextUpdateLine : kNextUpdateOnlyLine,
+                    style: qrText(t, size: 15)),
                 const SizedBox(height: QuietRoomMetrics.space24),
-                QrPrimaryButton(
-                  label: kNextUpdateTrySample,
-                  onPressed: () => Navigator.of(context).pop(true),
-                ),
-                const SizedBox(height: QuietRoomMetrics.space8),
+                if (offerSample) ...[
+                  QrPrimaryButton(
+                    label: kNextUpdateTrySample,
+                    onPressed: () => Navigator.of(context).pop(true),
+                  ),
+                  const SizedBox(height: QuietRoomMetrics.space8),
+                ],
                 Align(
                   alignment: Alignment.centerLeft,
                   child: QrQuietLink(
