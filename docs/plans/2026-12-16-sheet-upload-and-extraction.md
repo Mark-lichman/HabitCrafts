@@ -191,3 +191,4 @@ Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Ph
 
 - Which image model, and its cap. Mark decides before Phase 4.
 - Whether Mari's sheets stay as samples for a store release.
+- Plan 1 D19 and D20 (proposed 2026-12-17) ask the extraction for two things: a pattern key on the part the rule changes, and contrast meanings per example (the same words with the pattern changed). Whether the lean contract grows a field for contrast meanings is open.
