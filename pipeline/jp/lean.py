@@ -5,7 +5,8 @@ plan 2026-12-16-sheet-upload-and-extraction, Task 15, D13, PIN-13).
 This docstring is the one place the contract's fields and their values are written down. The
 OPM (docs/opm-sheet-extraction.md) points here and repeats none of them.
 
-The model copies what the page prints and invents nothing. It writes no tiles, no choices and
+The model copies what the page prints and invents nothing, except a picture-only cue, which
+the model writes and marks `from: picture` for review (D17). It writes no tiles, no choices and
 no flag per table cell (docs/opm-sheet-extraction.md, "Extraction test, 2026-12-16"). A lean
 file, `jp_lessons_lean.json`, holds one record per sheet. A field marked ? is optional, and
 every v2 field is optional, so a v1 record stays valid:
@@ -30,8 +31,9 @@ every v2 field is optional, so a v1 record stays valid:
   - `class` is a verb or adjective class: `u-verb`, `ru-verb`, `irregular`, `i-adj` or
     `na-adj`.
   - A `kanji` item lists its readings in `on` and `kun`, each a list of kana, and its `kana`
-    holds one of them (katakana and hiragana compare as one). `strokes` is its stroke count,
-    a whole number of 1 or more.
+    holds one of them (katakana and hiragana compare as one). A kanji with no `on` and no
+    `kun` skips that reading check and stays valid. `strokes` is its stroke count, a whole
+    number of 1 or more.
   - `variants` lists the sound changes of a counter or word in kana, such as ぽん and ぼん.
   - `parent` is the surface of the kanji or counter the item belongs to.
   - `picture` is where the sheet prints the item's picture: {"page": n, "box": [left, top,
@@ -41,13 +43,15 @@ every v2 field is optional, so a v1 record stays valid:
   by its reading in braces, as ruby.py writes it: `水{みず}を 飲{の}みます。`. The speaker is
   `staff` or `you` when the page shows a question and its reply. `from` reads as an item's.
   A correction is an example whose `text` is the corrected sentence and whose `wrong` is the
-  sentence the page marks wrong, written the same way. `why` is the page's reason.
+  sentence the page marks wrong, written the same way. The `wrong` sentence must differ from
+  `text` (spaces and braces aside). `why` is the page's reason.
 - A pattern carries its key: the particle or ending it teaches. `keys` lists the alternatives
   beside `key`, such as で beside て.
 - A table carries its cells, row by row. The first `labelRows` rows and the first `labelCols`
-  columns are the labels the page prints, each 1 when not given. A cell may hold a reading in
-  braces after its kanji, as an example does. `marked` lists the body cells the page marks, as
-  [row, column], or [row, column, reason] when the page says why.
+  columns are the labels the page prints, each 1 when not given. Each is a whole number from 1
+  that leaves at least one body row and one body column. A cell may hold a reading in braces
+  after its kanji, as an example does. `marked` lists the body cells the page marks, as
+  [row, column], or [row, column, reason] when the page says why. A reason is non-empty text.
 
 Code builds, from these records: tiles from an example's spaces, hiragana from its braces
 (ruby.kana_of), romaji, word choices from the same sheet, a staff line's meaning choices,
@@ -61,9 +65,9 @@ D20). lib/quiet_room/lessons/lesson_builder.dart keeps the same rules:
 - Two items of a sheet with the same kana and the same surface are one item: the first in
   sheet order, its meanings joined with "; " (D18). With two surfaces they stay two, and a
   word's choices never hold another word of its kana.
-- warnings() names a pattern whose key is the fixed tail of every example that holds it: the
-  blank would test a fixed phrase, not the part the rule changes (D19). A warning never
-  refuses the records.
+- warnings() names a pattern whose key or one of its keys is the fixed tail of every example
+  that holds it: the blank would test a fixed phrase, not the part the rule changes (D19). A
+  warning never refuses the records.
 - A staff line's wrong meanings come from sentences that share a word with it first, then
   the rest of the sheet, each group in sheet order (D20).
 - A table try takes its wrong choices from the marked cell's own column only, so a cell of
@@ -385,19 +389,20 @@ def warnings(doc: dict) -> list[str]:
     """What in the valid lean records [doc] would make a try give its answer away. A
     warning never refuses the records: the upload prints it and goes on.
 
-    A pattern whose key is the fixed tail of every example that holds it is named: its blank
-    would fall on a phrase every example ends with, such as いいです after ほうが, and not
-    on the part the rule changes (D19)."""
+    A pattern whose key or one of its `keys` is the fixed tail of every example that holds it
+    is named, with that key: its blank would fall on a phrase every example ends with, such
+    as いいです after ほうが, and not on the part the rule changes (D19). The builders blank
+    any of a pattern's keys, so each is read."""
     found = []
     for sheet in doc.get("sheets", []):
         printed = [plain_of(e["text"]) for e in sheet.get("examples", [])]
         for k, pattern in enumerate(sheet.get("patterns", [])):
-            key = pattern["key"]
-            holding = [p for p in printed if key in p]
-            if holding and all(_fixed_tail(p, key) for p in holding):
-                found.append(f"sheet {sheet['id']} pattern {k}: key {key!r} is the fixed tail "
-                             "of every example, so its blank tests a fixed phrase; key the "
-                             "part the rule changes")
+            for key in [pattern["key"], *pattern.get("keys", [])]:
+                holding = [p for p in printed if key in p]
+                if holding and all(_fixed_tail(p, key) for p in holding):
+                    found.append(f"sheet {sheet['id']} pattern {k}: key {key!r} is the fixed "
+                                 "tail of every example, so its blank tests a fixed phrase; "
+                                 "key the part the rule changes")
     return found
 
 

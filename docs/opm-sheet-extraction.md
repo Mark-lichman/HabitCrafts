@@ -83,10 +83,11 @@ stage (the asynchrony rule of opm-lesson-extraction).
 - **Romaji Converting** runs only when the script is romaji. It affects **Canonical Page**.
 - **Item Mining** requires **Canonical Page**, **Extraction Spec** and **LLM Engine**, and yields
   **Raw Items**. The sheet's shape picks the prompt. It uses the lean contract (see the extraction
-  test below): it copies what the page prints and invents nothing.
+  test below): it copies what the page prints and invents nothing, except a picture-only cue,
+  which it writes and marks for review (D17).
 - **Raw Items** are the lean records of the sheet. The module docstring of `pipeline/jp/lean.py`
   defines their fields and the values each may take, and it is the only place that lists them.
-  This page names none, so the two never drift apart.
+  This bullet names none, so the two never drift apart.
 - **Item Typing** consumes **Raw Items**, requires **Item Taxonomy**, and yields **Typed Items**.
 - **Validating** (no model) requires **Typed Items**, **Course + Learner Items** and **Conjugation
   Engine**, and yields **Validation Result** (pass, fix or drop per item, with the reason).
@@ -131,7 +132,8 @@ All in our own code. No AI model runs here.
   item and example, with a slow copy. It retries from the job.
 - **Try Building** runs on the device at lesson start. It requires **Lessons**, **Audio Files** and
   **Conjugation Engine**, and yields **Tries**: a new card, pick, hear and pick, build with tiles,
-  fill the key, say, pick the marked cell, and a rule card for each pattern. Tiles are the
+  fill the key, say, pick the marked cell, pick the reading (a kanji picks its reading in place
+  of say) and pick the correction, and a rule card for each pattern. Tiles are the
   example split at its spaces, kana come from the braces, romaji from the kana, and choices from
   the same lesson's items and the key's particle set.
 - **Try Building** uses the sheet's own picture for an item when the sheet has one. With none,
