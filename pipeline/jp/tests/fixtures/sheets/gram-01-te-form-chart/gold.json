@@ -1,0 +1,66 @@
+{
+  "id": "gram-01-te-form-chart",
+  "title": "て-form chart: verb groups at a glance",
+  "items": [
+    {"kind": "verb", "surface": "会う", "kana": "あう", "en": "to meet"},
+    {"kind": "verb", "surface": "待つ", "kana": "まつ", "en": "to wait"},
+    {"kind": "verb", "surface": "帰る", "kana": "かえる", "en": "to go home"},
+    {"kind": "verb", "surface": "飲む", "kana": "のむ", "en": "to drink"},
+    {"kind": "verb", "surface": "遊ぶ", "kana": "あそぶ", "en": "to play"},
+    {"kind": "verb", "surface": "死ぬ", "kana": "しぬ", "en": "to die"},
+    {"kind": "verb", "surface": "書く", "kana": "かく", "en": "to write"},
+    {"kind": "verb", "surface": "行く", "kana": "いく", "en": "to go"},
+    {"kind": "verb", "surface": "泳ぐ", "kana": "およぐ", "en": "to swim"},
+    {"kind": "verb", "surface": "話す", "kana": "はなす", "en": "to speak"},
+    {"kind": "verb", "surface": "食べる", "kana": "たべる", "en": "to eat"},
+    {"kind": "verb", "surface": "見る", "kana": "みる", "en": "to see, to watch"},
+    {"kind": "verb", "surface": "起きる", "kana": "おきる", "en": "to get up"},
+    {"kind": "verb", "surface": "する", "kana": "する", "en": "to do"},
+    {"kind": "verb", "surface": "来る", "kana": "くる", "en": "to come"},
+    {"kind": "verb", "surface": "入る", "kana": "はいる", "en": "to enter"},
+    {"kind": "verb", "surface": "走る", "kana": "はしる", "en": "to run"},
+    {"kind": "verb", "surface": "知る", "kana": "しる", "en": "to know"}
+  ],
+  "examples": [
+    {"text": "ちょっと 待{ま}って ください。", "en": "Please wait a moment."},
+    {"text": "手{て}を 洗{あら}って、 ご飯{はん}を 食{た}べます。", "en": "I wash my hands and eat."},
+    {"text": "駅{えき}まで 歩{ある}いて 行{い}きます。", "en": "I walk to the station."},
+    {"text": "公園{こうえん}へ 行{い}って、 テニスを しました。", "en": "I went to the park and played tennis."},
+    {"text": "日本語{にほんご}で 話{はな}して ください。", "en": "Please speak in Japanese."}
+  ],
+  "patterns": [
+    {"pattern": "う・つ・る → って", "explain": "A u-verb (Group 1) that ends in う, つ or る changes that kana to って.", "key": "って"},
+    {"pattern": "む・ぶ・ぬ → んで", "explain": "A u-verb that ends in む, ぶ or ぬ changes that kana to んで.", "key": "んで"},
+    {"pattern": "く → いて", "explain": "A u-verb that ends in く changes く to いて.", "key": "いて"},
+    {"pattern": "行く → 行って", "explain": "Exception: 行く ends in く but its て-form is 行って, not 行いて.", "key": "行って"},
+    {"pattern": "ぐ → いで", "explain": "A u-verb that ends in ぐ changes ぐ to いで.", "key": "いで"},
+    {"pattern": "す → して", "explain": "A u-verb that ends in す changes す to して.", "key": "して"},
+    {"pattern": "drop る, add て", "explain": "A ru-verb (Group 2) drops its る and adds て.", "key": "て"},
+    {"pattern": "する → して, 来る → 来て", "explain": "The two irregular verbs (Group 3) must be memorized: する becomes して, 来る (くる) becomes 来て (きて).", "key": "来て"},
+    {"pattern": "る but Group 1", "explain": "帰る, 入る, 走る and 知る end in る but are u-verbs, so they take って, not て.", "key": "って"}
+  ],
+  "tables": [
+    {
+      "title": "て-form chart",
+      "cells": [
+        ["Group", "Ending", "Rule", "Dictionary form", "て-form", "Meaning"],
+        ["U-verbs (Group 1)", "う", "う・つ・る → って", "会う", "会って", "to meet"],
+        ["U-verbs (Group 1)", "つ", "う・つ・る → って", "待つ", "待って", "to wait"],
+        ["U-verbs (Group 1)", "る", "う・つ・る → って", "帰る *", "帰って", "to go home"],
+        ["U-verbs (Group 1)", "む", "む・ぶ・ぬ → んで", "飲む", "飲んで", "to drink"],
+        ["U-verbs (Group 1)", "ぶ", "む・ぶ・ぬ → んで", "遊ぶ", "遊んで", "to play"],
+        ["U-verbs (Group 1)", "ぬ", "む・ぶ・ぬ → んで", "死ぬ", "死んで", "to die"],
+        ["U-verbs (Group 1)", "く", "く → いて", "書く", "書いて", "to write"],
+        ["U-verbs (Group 1)", "く", "★ exception 行く → 行って", "行く", "行って", "to go"],
+        ["U-verbs (Group 1)", "ぐ", "ぐ → いで", "泳ぐ", "泳いで", "to swim"],
+        ["U-verbs (Group 1)", "す", "す → して", "話す", "話して", "to speak"],
+        ["Ru-verbs (Group 2)", "る", "drop る, add て", "食べる", "食べて", "to eat"],
+        ["Ru-verbs (Group 2)", "る", "drop る, add て", "見る", "見て", "to see, to watch"],
+        ["Ru-verbs (Group 2)", "る", "drop る, add て", "起きる", "起きて", "to get up"],
+        ["Irregular (Group 3)", "—", "memorize these two", "する", "して", "to do"],
+        ["Irregular (Group 3)", "—", "memorize these two", "来る", "来て", "to come"]
+      ],
+      "marked": [[8, 3], [8, 4]]
+    }
+  ]
+}

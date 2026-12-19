@@ -55,6 +55,9 @@ The repo under test was a clean clone of `origin/main` at `23b256b` (plan 1 land
 - The Progress page shows Core skills and Study record, titled Progress, with no goal list supersedes "the Progress page title follows the open decision on #491" — D14 — operator-ratified (2026-12-18)
 - "Studied" counts items past Seed supersedes the open decision on #488 — D15 — operator-ratified (2026-12-18)
 - Task 8 bumps to the next patch above `pubspec.yaml`, with a build number above versionCode 70, supersedes "the next free patch above the live base" — Task 8 — AI-declared
+- Contract v2 (optional fields for romaji and picture origin, verb class, kanji readings, corrections, pattern alternatives, table label columns, notes) supersedes "the lean contract stays as plan 1 D16 landed it" — D13 — operator-ratified (2026-12-18, after the sheet test set)
+- Picture-only cues keep A3's rule, marked `from: picture` for review, supersedes "the model copies what the page prints and invents nothing" for picture-only cues — D17 — operator-ratified (2026-12-18)
+- Upload ships only when the committed eval report meets the bar — D19 — operator-ratified (2026-12-18); bar values AI-declared until Mark confirms them
 
 ## Residual risk
 - The Python check in Task 2 and End state 3 needs the pipeline test dependencies installed in the gate shell. Not patched.

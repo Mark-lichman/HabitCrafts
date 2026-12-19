@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>whiteboard</title>
+<style>
+html, body { margin: 0; padding: 0; width: 1240px; height: 1754px; overflow: hidden; background: #3b3a36; }
+@page { size: 1240px 1754px; margin: 0; }
+.scene { position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 20%, #6b665c 0%, #3b3a36 70%); }
+.board {
+  position: absolute; left: 70px; top: 170px; width: 1120px; height: 1380px;
+  background: linear-gradient(115deg, #fbfbf8 0%, #f1f1ec 35%, #dcdcd4 75%, #c9c9c0 100%);
+  border: 18px solid #b9bcc0; border-radius: 6px;
+  box-shadow: 0 25px 60px rgba(0,0,0,.6), inset 0 0 80px rgba(0,0,0,.12);
+  transform: rotate(-3.2deg) skewX(-1.5deg);
+  filter: contrast(0.92) saturate(0.85);
+}
+.glare { position: absolute; left: 160px; top: 80px; width: 420px; height: 300px;
+  background: radial-gradient(ellipse, rgba(255,255,255,.75) 0%, rgba(255,255,255,0) 70%); }
+.shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,0) 55%, rgba(40,40,30,.18) 100%); }
+.ghost { position: absolute; color: rgba(120,120,120,.18); font-family: "UD Digi Kyokasho N-R"; font-size: 46px; }
+.hw { font-family: "UD Digi Kyokasho N-R", "Yu Gothic", sans-serif; color: #1a2a7a; position: absolute; }
+.ro { font-family: "Ink Free", "Segoe Print", sans-serif; color: #1a2a7a; position: absolute; }
+.red { color: #b3211e; }
+.green { color: #1f6b34; }
+.tray { position: absolute; left: 0; right: 0; bottom: -40px; height: 26px; background: #8f9296; }
+.marker { position: absolute; bottom: -36px; width: 120px; height: 18px; border-radius: 9px; }
+</style></head><body>
+<div class="scene">
+<div class="board">
+  <div class="ghost" style="left:640px; top:980px;">たべます のみます</div>
+  <div class="ghost" style="left:80px; top:1220px; transform:rotate(2deg)">にほんご</div>
+
+  <div class="hw" style="left:60px; top:40px; font-size:40px;">12/11 (木)</div>
+  <div class="hw red" style="left:330px; top:30px; font-size:66px; text-decoration: underline;">すき・きらい</div>
+  <div class="ro" style="left:780px; top:58px; font-size:34px;">likes / dislikes</div>
+
+  <div class="hw" style="left:60px; top:160px; font-size:44px; line-height:1.55;">
+    ・ねこ　<span class="ro" style="position:static;font-size:30px">cat</span><br>
+    ・いぬ　<span class="ro" style="position:static;font-size:30px">dog</span><br>
+    ・すし　<span class="ro" style="position:static;font-size:30px">sushi</span><br>
+    ・おんがく　<span class="ro" style="position:static;font-size:30px">music</span><br>
+    ・やさい　<span class="ro" style="position:static;font-size:30px">vegetables</span>
+  </div>
+  <div class="hw" style="left:520px; top:200px; font-size:40px;">
+    <span style="text-decoration: line-through; text-decoration-thickness: 4px;">すぽーつ</span>
+    → スポーツ
+  </div>
+  <div class="ro" style="left:560px; top:262px; font-size:28px;">sports (katakana!)</div>
+
+  <div class="hw" style="left:90px; top:520px; width:900px; height:170px; border:5px solid #1f6b34; border-radius: 14px; padding: 18px 24px; transform: rotate(0.6deg)">
+    <div class="green" style="font-size:52px;">[ N ] が すきです</div>
+    <div class="green" style="font-size:46px; margin-top:14px;">[ N ] が すきじゃないです</div>
+  </div>
+  <div class="ro red" style="left:800px; top:430px; font-size:40px; transform:rotate(-8deg)">が!! not を</div>
+
+  <div class="hw" style="left:60px; top:780px; font-size:44px; line-height:1.7;">
+    ① わたしは ねこが すきです。<br>
+    ② アンナさんは やさいが すきじゃないです。
+  </div>
+
+  <div class="ro" style="left:60px; top:960px; font-size:38px; line-height:1.6;">
+    Q: Nani ga suki desu ka?  = What do you like?<br>
+    daisuki desu = I love it ♡<br>
+    amari suki ja nai desu = not really
+  </div>
+
+  <svg style="position:absolute; left:900px; top:1150px" width="120" height="120" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="48" fill="none" stroke="#1a2a7a" stroke-width="5"/>
+    <circle cx="43" cy="48" r="5" fill="#1a2a7a"/><circle cx="77" cy="48" r="5" fill="#1a2a7a"/>
+    <path d="M38 74 Q60 96 82 74" fill="none" stroke="#1a2a7a" stroke-width="5"/>
+  </svg>
+  <div class="ro" style="left:60px; top:1220px; font-size:32px;">HW: write 3 sentences ~ga suki desu</div>
+
+  <div class="glare"></div>
+  <div class="shade"></div>
+  <div class="tray"></div>
+  <div class="marker" style="left:200px; background:#1a2a7a"></div>
+  <div class="marker" style="left:360px; background:#b3211e"></div>
+</div>
+</div>
+</body></html>

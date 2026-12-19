@@ -1,0 +1,210 @@
+{
+  "id": "jlpt-01-n5-kanji",
+  "title": "JLPT N5 漢字 Study Sheet, Set 3",
+  "items": [
+    {
+      "kind": "kanji",
+      "surface": "日",
+      "kana": "ニチ・ジツ／ひ・か",
+      "en": "sun; day"
+    },
+    {
+      "kind": "word",
+      "surface": "毎日",
+      "kana": "まいにち",
+      "en": "every day"
+    },
+    {
+      "kind": "word",
+      "surface": "日曜日",
+      "kana": "にちようび",
+      "en": "Sunday"
+    },
+    {
+      "kind": "word",
+      "surface": "三日",
+      "kana": "みっか",
+      "en": "the 3rd (of the month); three days"
+    },
+    {
+      "kind": "kanji",
+      "surface": "月",
+      "kana": "ゲツ・ガツ／つき",
+      "en": "moon; month"
+    },
+    {
+      "kind": "word",
+      "surface": "月曜日",
+      "kana": "げつようび",
+      "en": "Monday"
+    },
+    {
+      "kind": "word",
+      "surface": "四月",
+      "kana": "しがつ",
+      "en": "April"
+    },
+    {
+      "kind": "word",
+      "surface": "毎月",
+      "kana": "まいつき",
+      "en": "every month"
+    },
+    {
+      "kind": "kanji",
+      "surface": "水",
+      "kana": "スイ／みず",
+      "en": "water"
+    },
+    {
+      "kind": "word",
+      "surface": "水",
+      "kana": "みず",
+      "en": "water"
+    },
+    {
+      "kind": "word",
+      "surface": "水曜日",
+      "kana": "すいようび",
+      "en": "Wednesday"
+    },
+    {
+      "kind": "kanji",
+      "surface": "山",
+      "kana": "サン／やま",
+      "en": "mountain"
+    },
+    {
+      "kind": "word",
+      "surface": "山",
+      "kana": "やま",
+      "en": "mountain"
+    },
+    {
+      "kind": "word",
+      "surface": "富士山",
+      "kana": "ふじさん",
+      "en": "Mount Fuji"
+    },
+    {
+      "kind": "kanji",
+      "surface": "学",
+      "kana": "ガク／まな(ぶ)",
+      "en": "study; learning"
+    },
+    {
+      "kind": "word",
+      "surface": "学生",
+      "kana": "がくせい",
+      "en": "student"
+    },
+    {
+      "kind": "word",
+      "surface": "大学",
+      "kana": "だいがく",
+      "en": "university"
+    },
+    {
+      "kind": "word",
+      "surface": "学校",
+      "kana": "がっこう",
+      "en": "school"
+    },
+    {
+      "kind": "kanji",
+      "surface": "食",
+      "kana": "ショク／た(べる)",
+      "en": "eat; food"
+    },
+    {
+      "kind": "word",
+      "surface": "食べる",
+      "kana": "たべる",
+      "en": "to eat"
+    },
+    {
+      "kind": "word",
+      "surface": "食堂",
+      "kana": "しょくどう",
+      "en": "cafeteria; dining hall"
+    },
+    {
+      "kind": "word",
+      "surface": "食べ物",
+      "kana": "たべもの",
+      "en": "food"
+    },
+    {
+      "kind": "kanji",
+      "surface": "見",
+      "kana": "ケン／み(る)・み(せる)",
+      "en": "see; look"
+    },
+    {
+      "kind": "word",
+      "surface": "見る",
+      "kana": "みる",
+      "en": "to see; to watch"
+    },
+    {
+      "kind": "word",
+      "surface": "見せる",
+      "kana": "みせる",
+      "en": "to show"
+    },
+    {
+      "kind": "word",
+      "surface": "花見",
+      "kana": "はなみ",
+      "en": "cherry-blossom viewing"
+    },
+    {
+      "kind": "kanji",
+      "surface": "行",
+      "kana": "コウ・ギョウ／い(く)・おこな(う)",
+      "en": "go; carry out"
+    },
+    {
+      "kind": "word",
+      "surface": "行く",
+      "kana": "いく",
+      "en": "to go"
+    },
+    {
+      "kind": "word",
+      "surface": "銀行",
+      "kana": "ぎんこう",
+      "en": "bank"
+    },
+    {
+      "kind": "word",
+      "surface": "旅行",
+      "kana": "りょこう",
+      "en": "trip; travel"
+    }
+  ],
+  "examples": [
+    {
+      "text": "毎日{まいにち} 水{みず}を 飲{の}みます。",
+      "en": "I drink water every day."
+    },
+    {
+      "text": "日曜日{にちようび}に 山{やま}へ 行{い}きます。",
+      "en": "I go to the mountains on Sunday."
+    },
+    {
+      "text": "大学{だいがく}の 食堂{しょくどう}で 昼{ひる}ごはんを 食{た}べます。",
+      "en": "I eat lunch in the university cafeteria."
+    },
+    {
+      "text": "四月{しがつ}に 花見{はなみ}を します。",
+      "en": "We go cherry-blossom viewing in April."
+    },
+    {
+      "text": "友{とも}だちと 旅行{りょこう}に 行{い}きました。",
+      "en": "I went on a trip with a friend."
+    }
+  ],
+  "patterns": [],
+  "tables": []
+}

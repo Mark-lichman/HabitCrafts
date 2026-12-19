@@ -15,9 +15,12 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 - `lib/quiet_room/onboarding/material_step.dart` (`kSheetUploadReady`) and `test/quest_log_test.dart` at `23b256b` · read
 - Red team 2026-12-18 of this plan (`docs/red-team/2026-12-18-sheet-upload-and-extraction.md`) · read
 - Phone test of plan 1, build 1.9.0-lessons (versionCode 70), 2026-12-18, and issues #425, #484 to #494 · read
+- The sheet test set, `pipeline/jp/tests/fixtures/sheets/` (12 original sheets with lean answer keys, written 2026-12-18 by four research agents) and each sheet's `notes.md` · read
+- `pipeline/jp/lab/program.py` (the A3 prompt and the `JudgePage` judge) at `d7d4e3b` · read
 
 **Trials run**
-- None — no fork qualified beyond plan 1's TRIAL-1, which this plan reuses.
+- TRIAL-2 · settled · 2026-12-18 · All 12 answer keys pass `lean.errors()` and `lean.warnings()` at `origin/main` `23b256b`. `lean.build()` on `gram-01-te-form-chart` gives the 行って table try the choices "★ exception 行く → 行って" and "to go", drawn from label and meaning columns of the same row, so the try gives its answer away. On `jlpt-01-n5-kanji` it gives the kanji 日 the romaji "nichi・jitsu／hi・ka", because one `kana` field holds every reading.
+- Plan 1's TRIAL-1 is reused for the contract's cost and table results.
 
 ## Context — the gap / problem
 
@@ -32,6 +35,9 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 - A sheet with no pictures gets text tries in plan 1. When the sheet itself has a picture, the extraction crops it, and the server counts the cost (user, 2026-12-18, red team). Generated pictures are deferred.
 - Voices by role (staff, you, man or woman voice) render once per line and cache (user, 2026-12-16, Round 3).
 - The plan 1 phone test found six bugs, three design gaps against the canvas and the leftover Week rows. Mark asked to fix them in this plan (user, 2026-12-18 · verified: issues #425, #484 to #494).
+- The A3 prompt and its judge were tuned and scored on Minna slides only. The prompt names Minna no Nihongo and writes words and grammar, not lean records (verified: `pipeline/jp/lab/program.py` at `d7d4e3b`).
+- Twelve sheets in other formats show the lean contract cannot hold corrections, romaji-only text, picture-only cues, kanji on and kun readings, counter sound changes, verb class, tip boxes, or tables with more than one label column (verified: the test set's `notes.md` files, TRIAL-2).
+- Mark ruled to grow the contract in this plan, keep A3's picture rule, commit the test set, and gate upload on an eval bar (user, 2026-12-18).
 
 ## Pivotal constraints
 
@@ -47,7 +53,7 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 | # | Decision | Resolution | Source | Landing class |
 |---|----------|------------|--------|---------------|
 | D1 | Extraction contract | The lean contract from plan 1 (D16), run by a cloud function. Code builds every try. | (user) 2026-12-16, after TRIAL-1 | PIN-1→guardrail ‡ |
-| D2 | Model | The function reads the model from `config.js` and the prompt from `prompt.md`, both in `firebase/sheet_functions`, ported from the lab's A3 winner at `d7d4e3b`. The lab branch stays unmerged. The plan names no model id. | [assumed: the lab picks — if wrong: re-run the lab before Phase 1] · (operator-ratified 2026-12-18, red team) | PIN-2→slice (T2) |
+| D2 | Model and prompt | The function reads the model from `config.js` (Task 2) and the prompt from `prompt.md` (Task 16), both in `firebase/sheet_functions`. Task 16 writes the prompt from the lab's A3 rules at `d7d4e3b`, with Minna named nowhere, for the contract as Task 15 lands it, and tunes it until the eval bar passes. The lab branch stays unmerged. The plan names no model id. | (operator-ratified 2026-12-18, red team) · (user) 2026-12-18, test set | PIN-2→slice (T2, T16) |
 | D3 | Review before use | The learner sees the found items and the lesson cut before Looks right. Nothing joins practice before that. | OPM SD Sheet Adding | PIN-3→end-state |
 | D4 | Goal linking | After Looks right, offer the learner's goals. The chosen goal ids sit on the sheet's material document. A goal with no linked sheet stays a gap on Your tree. | (user) 2026-12-16 · (verified: goal full-replace lesson) | PIN-4→end-state |
 | D5 | Sheet pictures | When the sheet has a picture for an item, the extraction crops it and caches it per item under the sheet. Always on. Each crop adds to the usage count. No picture generation in this plan. | (operator-ratified 2026-12-18, red team) | PIN-5→slice (T7) |
@@ -58,7 +64,10 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 | D11 | Plan 1 fit and finish | Fix the phone test's issues in their own phase before ship: #425, #484 to #494. Home, Your tree and the item page follow boards LTHome, LTSheets and LTItem. | (user) 2026-12-18 | PIN-11→slice (T9 to T14) |
 | D10 | One validator, two languages | The Node function validates with a port of plan 1's `lean.py` rules. One shared case file binds them, and both test suites run it. | drift-guard rule 5 | PIN-10→guardrail |
 | D12 | Onboarding upload | "Add your study sheet" in onboarding opens the same upload flow. Task 3 sets `kSheetUploadReady` to true. | (operator-ratified 2026-12-18, red team) | PIN-12→slice (T3) |
-| D13 | Contract frozen | Task 2 targets the lean contract as plan 1 D16 landed it. A contrast-meanings field is a follow-up plan. | (operator-ratified 2026-12-18, red team) | PIN-13→guardrail |
+| D13 | Contract v2 | Task 15 grows the lean contract with optional fields, so every v1 record stays valid. Item: `from` (`page`, the default, or `romaji` or `picture`: where its Japanese came from), `class` (`u-verb`, `ru-verb`, `irregular`, `i-adj`, `na-adj`), `on` and `kun` (reading lists for a `kanji` item, whose `kana` holds one reading), `strokes`, `variants` (sound changes such as ぽん and ぼん) and `parent` (the kanji or counter it belongs to). Item kana also allows △, ！ and 、. Example: `from`, and `wrong` with `why` (a corrected sentence). Pattern: `keys`, the alternatives beside `key` (て and で). Table: `labelCols` and `labelRows` (default 1), a reason as an optional third element of a `marked` entry, and readings in braces inside cells. Sheet: `notes`, the tip boxes. Builders: a table try takes its choices from the marked cell's own column only, a `kanji` item gets a meaning pick and a reading pick and no say try, and a correction gets a pick between the right and the wrong sentence. A contrast-meanings field stays a follow-up plan. | (user) 2026-12-18, test set, superseding the red team's freeze · TRIAL-2 | PIN-13→slice (T15), guardrail |
+| D17 | Picture-only cues | A3's rule holds: for a picture with no Japanese, the model writes the Japanese the picture cues at the sheet's level, with `from: picture`. The review screen marks every `picture` and `romaji` item for the learner to check before Looks right. | (user) 2026-12-18 | PIN-17→slice (T4, T16) |
+| D18 | The test set | The 12 sheets and their answer keys sit in `pipeline/jp/tests/fixtures/sheets/`. Task 16 moves the keys to contract v2. Mark's own sheets stay out of git. | (user) 2026-12-18 | PIN-18→slice (T16) |
+| D19 | Eval and release bar | Task 16 scores an extraction against the answer keys and runs a judge from a different vendor than the extractor. The judge names no course, grades lean records, and knows these rules: a blank, a struck wrong sentence, a heading and a homework line are not content. A faithful kana for printed romaji is right. A `picture` item is right if the picture cues it at the sheet's level. Upload ships when the committed eval report meets the bar: item recall 0.85, item precision 0.90, judge wrong at most 0.05, marked cells 0.90. | (user) 2026-12-18 · bar values [assumed: Lead's proposal — if wrong: Mark sets them at approval] | PIN-19→end-state |
 | D14 | Progress tab (#491) | The Progress page is titled Progress and shows Core skills and Study record. The goal list leaves it, because the Goals tab shows the goals. | (operator-ratified 2026-12-18, red team) | PIN-14→slice (T14) |
 | D15 | What studied counts (#488) | "Studied" counts items past Seed, met in a lesson or practice, by the same rule the garden uses. | (operator-ratified 2026-12-18, red team) | PIN-15→slice (T14) |
 | D16 | Function tests | Logic files take their clients as parameters. Tests pass fakes and import no npm package, as `speech_functions` does, so CI's function test job needs no install. | (operator-ratified 2026-12-18, red team) | PIN-16→slice (T2) |
@@ -67,7 +76,7 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 
 | ID | Assumption | Basis | Blast radius if wrong | Check |
 |----|-----------|-------|----------------------|-------|
-| A1 | The lean contract holds on sheets unlike the 8 test pages | TRIAL-1, 8 pages | more review edits per sheet | backstop row 1 |
+| A1 | Contract v2 holds what the 12 test sheets teach, and real sheets add no new shape | TRIAL-1, TRIAL-2, the test set's notes | more review edits per sheet | End state 14 and backstop row 1 |
 | A2 | Azure neural voices fit the free tier at early use | round 2 voices note | voice cost | backstop row 2 |
 | A3 | The model finds and crops the sheet's pictures with usable bounds | TRIAL-1 found pictures on the test pages | text tries instead of pictures | End state 7 and backstop row 3 |
 | A4 | The live Storage ruleset still matches `firebase/storage.rules` | lesson `live-storage-ruleset-d3a07e98...` | a deploy changes live rules by surprise | backstop row 4 |
@@ -79,6 +88,8 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 - Sharing sheets between accounts.
 - Generated pictures for items the sheet has no picture for (D5).
 - A contrast-meanings field in the lean contract (D13).
+- Exercises and their accepted answers as records. An answer-key sentence enters as an example.
+- Tries built from `notes`, `variants`, `parent` and `strokes`. The fields are stored and shown on the review screen.
 
 ## New domain terms · Recommended ADRs
 
@@ -90,11 +101,11 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 - **Purpose:** a learner adds their own sheet in the app, sees it become lessons on Your tree, and can link it to a goal.
 - **Method:** upload to the account's own Storage path; a cloud function extracts with the lean contract and validates; the learner reviews and confirms; plan 1's lesson building cuts the lessons; the learner links the sheet to a goal; voices render once after Looks right, and the sheet's own pictures are cropped, and both cache.
 - **Mechanism latitude:** the function trigger, the job's status fields, the review screen's layout, the voice file format and the crop method are implementer's choice. Substituting any of these mechanisms while the End states and binding guardrails hold is not a plan deviation and warrants no issue.
-- **Binding guardrails:** the lean contract is the only extraction output (PIN-1) · the two validators agree on every shared case (PIN-10) · no key in the app · owner-only paths · a per-account extraction cap and a usage count that only the server writes · the contract as plan 1 landed it (PIN-13) · nothing joins practice before Looks right.
+- **Binding guardrails:** the lean contract is the only extraction output (PIN-1) · the two validators agree on every shared case (PIN-10) · no key in the app · owner-only paths · a per-account extraction cap and a usage count that only the server writes · the contract as Task 15 lands it (PIN-13) · nothing joins practice before Looks right.
 - **End state:**
   1. Only the owner reads or writes an uploaded sheet and its material document. No client writes the usage count. A deleted account leaves none of them · check: `npm --prefix firebase/rules-tests test`.
   2. The extraction function returns valid lean records for the fixture pages, rejects malformed output and stops at the cap · check: `node --test firebase/sheet_functions/extract.test.js`.
-  3. The Node and Python validators agree on every shared case · check: `node --test firebase/sheet_functions/lean.test.js && python -m pytest pipeline/jp/tests/test_lean_cases.py -q`.
+  3. The Node and Python validators agree on every shared case · check: `node --test firebase/sheet_functions/lean.test.js && pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean_cases.py -q`.
   4. Nothing from a new sheet reaches practice before Looks right (PIN-3) · check: `/c/src/flutter/bin/flutter test test/sheet_review_test.dart`.
   5. After Looks right, the goal offer stores the link on the sheet, and Your tree shows the sheet under that goal with no gap (PIN-4) · check: `/c/src/flutter/bin/flutter test test/goal_linking_test.dart`.
   6. Each example line has a cached role voice and a slow copy · check: `node --test firebase/sheet_functions/voices.test.js`.
@@ -104,6 +115,8 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
   10. Home, Your tree and the item page carry every board element the Task 11, 13 and 14 slices list · check: `/c/src/flutter/bin/flutter test test/item_page_board_test.dart test/tree_board_test.dart test/home_board_test.dart`.
   11. The three screens look like boards LTHome, LTSheets and LTItem (drawing, spacing and color) · HARD at audit_sha: a seat compares screenshots with the boards, because no committed test decides visual likeness.
   12. Onboarding's "Add your study sheet" opens the upload (PIN-12) · check: `/c/src/flutter/bin/flutter test test/sheet_upload_test.dart`.
+  13. Contract v2 validates in both languages, and both builders take a table try's choices from its column only, give a `kanji` item no say try, and give a correction a pick (PIN-13) · check: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean.py -q && /c/src/flutter/bin/flutter test test/lesson_builder_test.dart test/lean_fixture_test.dart`.
+  14. The committed eval report on the 12 test sheets meets the bar (PIN-19) · check: `pipeline/.venv/Scripts/python pipeline/jp/sheet_eval.py check pipeline/jp/tests/fixtures/sheets/eval_report.json`.
 
 ## Build order (for /war)
 
@@ -121,13 +134,31 @@ Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Ph
 - target repo: superproject
 
 ### Task 2: The extraction function and the shared cases
-- Files: `firebase/sheet_functions/package.json`, `firebase/sheet_functions/index.js`, `firebase/sheet_functions/config.js`, `firebase/sheet_functions/prompt.md`, `firebase/sheet_functions/extract.js`, `firebase/sheet_functions/extract.test.js`, `firebase/sheet_functions/lean.js`, `firebase/sheet_functions/lean.test.js`, `firebase/sheet_functions/fixtures/`, `pipeline/jp/tests/fixtures/lean_cases.json`, `pipeline/jp/tests/test_lean_cases.py`, `firebase/firebase.json`, `.github/workflows/ci.yml`
-- Plan slice: a new codebase (PIN-9). On a finished upload under `users/{uid}/sheets/`, read the pages, call the model named in `config.js` with `prompt.md` and the lean contract as plan 1 landed it (PIN-2, PIN-13), validate with `lean.js`, and write the results. Copy `prompt.md` from the lab's A3 winner at `d7d4e3b` (`git show d7d4e3b:pipeline/jp/lab/...`). Count usage and stop at the cap from `config.js`. Port `lean.py`'s rules, with the helpers they call, to `lean.js`, and bind them with `lean_cases.json`, which both test suites read (PIN-10). Logic files take their Firestore, Storage and model clients as parameters, and tests pass fakes and import no npm package (PIN-16). Add the codebase to `firebase/firebase.json`, the CI install loop, and the CI function tests step as `node --test firebase/sheet_functions/*.test.js`. `index.js` loads an explicit list of trigger modules, never `*.test.js`.
+- Files: `firebase/sheet_functions/package.json`, `firebase/sheet_functions/index.js`, `firebase/sheet_functions/config.js`, `firebase/sheet_functions/extract.js`, `firebase/sheet_functions/extract.test.js`, `firebase/sheet_functions/lean.js`, `firebase/sheet_functions/lean.test.js`, `firebase/sheet_functions/fixtures/`, `pipeline/jp/tests/fixtures/lean_cases.json`, `pipeline/jp/tests/test_lean_cases.py`, `firebase/firebase.json`, `.github/workflows/ci.yml`
+- Plan slice: a new codebase (PIN-9). On a finished upload under `users/{uid}/sheets/`, read the pages, call the model named in `config.js` with `prompt.md` and the lean contract as Task 15 lands it (PIN-2, PIN-13), validate with `lean.js`, and write the results. `prompt.md` belongs to Task 16: `extract.js` reads it by path, and tests pass a fake prompt. Count usage and stop at the cap from `config.js`. Port `lean.py`'s v2 rules, with the helpers they call, to `lean.js`, and bind them with `lean_cases.json`, which both test suites read (PIN-10). Logic files take their Firestore, Storage and model clients as parameters, and tests pass fakes and import no npm package (PIN-16). Add the codebase to `firebase/firebase.json`, the CI install loop, and the CI function tests step as `node --test firebase/sheet_functions/*.test.js`. `index.js` loads an explicit list of trigger modules, never `*.test.js`.
   The contract the app tasks read: the records sit at `users/{uid}/sheets/{id}/lean.json`. The material's `status` field moves through `extracting`, `review`, `failed` (server-written) and `ready` (written by the app at Looks right). Goal links sit in the material's `goalIds` list.
-- Done when: `node --test firebase/sheet_functions/*.test.js && python -m pytest pipeline/jp/tests/test_lean_cases.py -q`
+- Done when: `node --test firebase/sheet_functions/*.test.js && pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean_cases.py -q`
+- requiresTest: true
+- requiresPackaging: false
+- deps: [15]
+- target repo: superproject
+
+### Task 15: Contract v2
+- Files: `pipeline/jp/lean.py`, `pipeline/jp/tests/test_lean.py`, `lib/quiet_room/lessons/lesson_model.dart`, `lib/quiet_room/lessons/lesson_builder.dart`, `test/lesson_builder_test.dart`, `test/lean_fixture_test.dart`, `docs/opm-sheet-extraction.md`
+- Plan slice: add the D13 fields to the contract, all optional, so every v1 record stays valid (PIN-13). `errors()` checks each new field's type and values, and allows △, ！ and 、 in item kana. Both builders take a table try's choices from the marked cell's own column, skipping `labelRows` and `labelCols`, and compare cells without their braces. A `kanji` item gets a meaning pick and a pick among its `on` and `kun` readings, and no say try. An example with `wrong` gets a pick between its text and its wrong sentence. Each new try uses the existing pick shape, so the lesson session renders it unchanged. Test on the made-up course with a three-label-column table, a kanji item and a correction added. Update the contract section of the OPM doc.
+- Done when: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean.py -q && /c/src/flutter/bin/flutter test test/lesson_builder_test.dart test/lean_fixture_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
+- target repo: superproject
+
+### Task 16: The prompt, the judge and the eval
+- Files: `firebase/sheet_functions/prompt.md`, `pipeline/jp/sheet_eval.py`, `pipeline/jp/tests/test_sheet_eval.py`, `pipeline/jp/tests/fixtures/sheets/`
+- Plan slice: write `prompt.md` from the lab's A3 rules at `d7d4e3b` for contract v2, naming no course, and keep A3's picture rule with `from: picture` (PIN-2, PIN-17). Move the 12 answer keys to v2: `from`, `class`, `on` and `kun`, `wrong` and `why`, `labelCols`, `notes` where each sheet shows them (PIN-18). `sheet_eval.py` scores an extraction against a key: item recall and precision by kana and surface, examples by text, patterns by key, and marked cells. Its judge runs on a vendor other than the extractor's and follows the D19 rules. `run` calls the model in `config.js` with `prompt.md` on every sheet, judges each result, and writes `eval_report.json`, with a spend cap. `check` reads a report and fails below the bar (PIN-19). Tests score recorded outputs offline. The key comes from `OPENROUTER_API_KEY` or the local secrets file, never the repo. Tune `prompt.md` until `check` passes, and commit the report.
+- Done when: `pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_sheet_eval.py -q && pipeline/.venv/Scripts/python pipeline/jp/sheet_eval.py check pipeline/jp/tests/fixtures/sheets/eval_report.json`
+- requiresTest: true
+- requiresPackaging: false
+- deps: [2]
 - target repo: superproject
 
 ## Phase 2 — Upload and review in the app
@@ -143,7 +174,7 @@ Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Ph
 
 ### Task 4: Review and Looks right
 - Files: `lib/quiet_room/sheets/sheet_review_widget.dart`, `lib/quiet_room/tree/your_tree_widget.dart`, `lib/quiet_room/course_source_firebase.dart`, `test/sheet_review_test.dart`
-- Plan slice: show the found items and the lesson cut, let the learner fix or remove an item, then Looks right marks the sheet ready. The course source reads a ready sheet's lean records into plan 1's lesson building. Add a sheet on Your tree opens the upload in place of the next-update sheet (PIN-7).
+- Plan slice: show the found items and the lesson cut, let the learner fix or remove an item, then Looks right marks the sheet ready. The course source reads a ready sheet's lean records into plan 1's lesson building. Add a sheet on Your tree opens the upload in place of the next-update sheet (PIN-7). The review screen marks each `picture` and `romaji` item and example for the learner to check, and shows corrections and `notes` (PIN-17).
 - Done when: `/c/src/flutter/bin/flutter test test/sheet_review_test.dart`
 - requiresTest: true
 - requiresPackaging: false
@@ -259,6 +290,10 @@ Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Ph
 
 - Task 4 edits `your_tree_widget.dart` and Task 5 edits `learning_tree.dart`. Plan 1 creates both and lands first.
 - Task 2 edits `.github/workflows/ci.yml` and `firebase/firebase.json`. No other task in this plan touches them.
+- Phase 1 runs in three waves: Tasks 1 and 15, then Task 2 (it ports Task 15's rules), then Task 16 (it reads Task 2's `config.js`). Task 16 owns `prompt.md`, so Task 2 never edits it.
+- Task 15 edits `lesson_builder.dart` and `lesson_model.dart`, which plan 1 created. No other task in this plan edits them.
+- D13 first froze the contract (red team, 2026-12-18). Mark grew it the same day, after the test set showed the gaps. D17 keeps A3's picture rule, against the contract's "invents nothing", because every `picture` item reaches the review screen first.
+- Task 16's live eval run calls paid models from the worker's machine, with a spend cap.
 - Phase 5 edits files that Phase 2 and 3 tasks also edit (`your_tree_widget.dart` in Tasks 4 and 13, `learning_tree.dart` in Tasks 5 and 14). The phase edge keeps them apart.
 - Task 11 owns the format order constant. Tasks 12 and 13 read it, so they carry `deps: [11]`.
 - Tasks 2, 6 and 7 share the `firebase/sheet_functions` codebase but touch disjoint files. `index.js` belongs to Task 2. Tasks 6 and 7 export triggers from their own files. Task 2's `index.js` lists `voices.js` and `pictures.js` by name and loads each only if the file exists, so Tasks 6 and 7 need no edit to it.
@@ -269,4 +304,5 @@ Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Ph
 ## Open decisions
 
 - Whether Mari's sheets stay as samples for a store release.
-- Plan 1 D19 and D20 (proposed 2026-12-17) ask the extraction for two things: a pattern key on the part the rule changes, and contrast meanings per example (the same words with the pattern changed). Resolved by D13 on 2026-12-18: the contract stays frozen, and a contrast field is a follow-up plan.
+- Plan 1 D19 and D20 (proposed 2026-12-17) ask the extraction for two things: a pattern key on the part the rule changes, and contrast meanings per example (the same words with the pattern changed). D13 (2026-12-18) adds `keys` for the first. A contrast field stays a follow-up plan.
+- The eval bar values in D19 are the Lead's proposal until Mark confirms them.

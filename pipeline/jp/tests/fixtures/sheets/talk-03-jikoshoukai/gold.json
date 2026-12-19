@@ -1,0 +1,38 @@
+{
+  "id": "talk-03-jikoshoukai",
+  "title": "じこしょうかい Self-introduction worksheet",
+  "items": [
+    {"kind": "word", "surface": "じこしょうかい", "kana": "じこしょうかい", "en": "self-introduction"},
+    {"kind": "word", "surface": "趣味", "kana": "しゅみ", "en": "hobby; hobbies"},
+    {"kind": "word", "surface": "仕事", "kana": "しごと", "en": "job; work"},
+    {"kind": "word", "surface": "料理", "kana": "りょうり", "en": "cooking"},
+    {"kind": "word", "surface": "読書", "kana": "どくしょ", "en": "reading"},
+    {"kind": "word", "surface": "音楽", "kana": "おんがく", "en": "music"},
+    {"kind": "word", "surface": "旅行", "kana": "りょこう", "en": "travel"},
+    {"kind": "word", "surface": "山登り", "kana": "やまのぼり", "en": "hiking"},
+    {"kind": "word", "surface": "スポーツ", "kana": "スポーツ", "en": "sports"},
+    {"kind": "word", "surface": "会社員", "kana": "かいしゃいん", "en": "office worker"},
+    {"kind": "word", "surface": "学生", "kana": "がくせい", "en": "student"},
+    {"kind": "word", "surface": "先生", "kana": "せんせい", "en": "teacher"},
+    {"kind": "word", "surface": "看護師", "kana": "かんごし", "en": "nurse"},
+    {"kind": "word", "surface": "エンジニア", "kana": "エンジニア", "en": "engineer"},
+    {"kind": "phrase", "surface": "はじめまして。", "kana": "はじめまして。", "en": "Nice to meet you."},
+    {"kind": "phrase", "surface": "どうぞ よろしく お願いします。", "kana": "どうぞよろしくおねがいします。", "en": "Pleased to meet you. (lit. Please treat me well.)"}
+  ],
+  "examples": [
+    {"text": "はじめまして。 エマ・ハリスです。", "en": "Nice to meet you. I'm Emma Harris."},
+    {"text": "カナダから 来{き}ました。", "en": "I came from Canada."},
+    {"text": "トロントに 住{す}んでいます。", "en": "I live in Toronto."},
+    {"text": "仕事{しごと}は 看護師{かんごし}です。", "en": "My job is nurse."},
+    {"text": "趣味{しゅみ}は 料理{りょうり}と 山登{やまのぼ}りです。", "en": "My hobbies are cooking and hiking."},
+    {"text": "いま、 日本語{にほんご}を 勉強{べんきょう}しています。", "en": "Now I am studying Japanese."},
+    {"text": "どうぞ よろしく お願{ねが}いします。", "en": "Pleased to meet you. (lit. Please treat me well.)"}
+  ],
+  "patterns": [
+    {"pattern": "○○から 来ました", "explain": "から marks where you come from: I came from X.", "key": "から"},
+    {"pattern": "○○に 住んでいます", "explain": "に marks the place where you live: I live in X.", "key": "に"},
+    {"pattern": "趣味は ○○です", "explain": "は marks the topic: My hobby is X. Join two hobbies with と.", "key": "は"},
+    {"pattern": "○○を 勉強しています", "explain": "を marks what you study: I am studying X.", "key": "を"}
+  ],
+  "tables": []
+}

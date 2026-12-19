@@ -1,0 +1,98 @@
+{
+  "id": "jlpt-03-n4-flashcards",
+  "title": "N4 単語カード Vocabulary cards — Set 7",
+  "items": [
+    {
+      "kind": "word",
+      "surface": "橋",
+      "kana": "はし",
+      "en": "bridge"
+    },
+    {
+      "kind": "word",
+      "surface": "箸",
+      "kana": "はし",
+      "en": "chopsticks"
+    },
+    {
+      "kind": "word",
+      "surface": "紙",
+      "kana": "かみ",
+      "en": "paper"
+    },
+    {
+      "kind": "word",
+      "surface": "髪",
+      "kana": "かみ",
+      "en": "hair"
+    },
+    {
+      "kind": "word",
+      "surface": "急ぐ",
+      "kana": "いそぐ",
+      "en": "to hurry"
+    },
+    {
+      "kind": "word",
+      "surface": "集める",
+      "kana": "あつめる",
+      "en": "to collect, to gather"
+    },
+    {
+      "kind": "word",
+      "surface": "届ける",
+      "kana": "とどける",
+      "en": "to deliver"
+    },
+    {
+      "kind": "word",
+      "surface": "準備",
+      "kana": "じゅんび",
+      "en": "preparation"
+    },
+    {
+      "kind": "word",
+      "surface": "アルバイト",
+      "kana": "アルバイト",
+      "en": "part-time job"
+    },
+    {
+      "kind": "word",
+      "surface": "スーツケース",
+      "kana": "スーツケース",
+      "en": "suitcase"
+    },
+    {
+      "kind": "word",
+      "surface": "ガソリン",
+      "kana": "ガソリン",
+      "en": "gasoline, petrol"
+    },
+    {
+      "kind": "word",
+      "surface": "パソコン",
+      "kana": "パソコン",
+      "en": "personal computer"
+    }
+  ],
+  "examples": [
+    {
+      "text": "橋{はし}を わたります。",
+      "en": "I cross the bridge."
+    },
+    {
+      "text": "箸{はし}で 食{た}べます。",
+      "en": "I eat with chopsticks."
+    },
+    {
+      "text": "紙{かみ}に 名前{なまえ}を 書{か}いて ください。",
+      "en": "Please write your name on the paper."
+    },
+    {
+      "text": "髪{かみ}を 切{き}りました。",
+      "en": "I had my hair cut."
+    }
+  ],
+  "patterns": [],
+  "tables": []
+}

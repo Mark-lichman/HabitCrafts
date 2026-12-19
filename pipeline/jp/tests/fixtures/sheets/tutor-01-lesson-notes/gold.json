@@ -1,0 +1,28 @@
+{
+  "id": "tutor-01-lesson-notes",
+  "title": "Lesson Notes: What did you do last weekend? (lesson #7)",
+  "items": [
+    {"kind": "word", "surface": "週末", "kana": "しゅうまつ", "en": "weekend"},
+    {"kind": "word", "surface": "映画館", "kana": "えいがかん", "en": "movie theater"},
+    {"kind": "word", "surface": "一緒に", "kana": "いっしょに", "en": "together"},
+    {"kind": "word", "surface": "晩ご飯", "kana": "ばんごはん", "en": "dinner"},
+    {"kind": "word", "surface": "疲れる", "kana": "つかれる", "en": "to get tired"},
+    {"kind": "word", "surface": "混む", "kana": "こむ", "en": "to get crowded"},
+    {"kind": "word", "surface": "ゆっくり", "kana": "ゆっくり", "en": "slowly; relaxing, taking it easy"},
+    {"kind": "word", "surface": "楽しい", "kana": "たのしい", "en": "fun, enjoyable"},
+    {"kind": "word", "surface": "すごく", "kana": "すごく", "en": "really, very (casual)"}
+  ],
+  "examples": [
+    {"text": "週末{しゅうまつ}に 友達{ともだち}と 映画館{えいがかん}へ 行{い}きました。", "en": "On the weekend I went to the movie theater with a friend."},
+    {"text": "映画{えいが}は とても 楽{たの}しかったです。", "en": "The movie was very fun."},
+    {"text": "映画館{えいがかん}は 混{こ}んでいました。", "en": "The movie theater was crowded."},
+    {"text": "晩{ばん}ご飯{はん}を 食{た}べました。", "en": "I ate dinner."},
+    {"text": "日曜日{にちようび}は 疲{つか}れたから、 家{いえ}で ゆっくりしました。", "en": "I was tired on Sunday, so I took it easy at home."},
+    {"text": "今度{こんど}、 一緒{いっしょ}に 映画{えいが}を 見{み}ませんか。", "en": "Would you like to see a movie together next time?"}
+  ],
+  "patterns": [
+    {"pattern": "〜い → 〜かったです", "explain": "い-adjective past: drop い and add かったです. 楽しい → 楽しかったです (was fun), 寒い → 寒かったです (was cold). Exception: いい → よかったです.", "key": "かった"},
+    {"pattern": "〜ませんか", "explain": "Inviting someone: Won't you ~? / Shall we ~?", "key": "ませんか"}
+  ],
+  "tables": []
+}

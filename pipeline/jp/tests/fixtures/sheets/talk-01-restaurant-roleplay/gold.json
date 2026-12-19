@@ -1,0 +1,69 @@
+{
+  "id": "talk-01-restaurant-roleplay",
+  "title": "Role-play: At the restaurant",
+  "items": [
+    {"kind": "word", "surface": "店員", "kana": "てんいん", "en": "staff; shop clerk"},
+    {"kind": "word", "surface": "お客さん", "kana": "おきゃくさん", "en": "customer"},
+    {"kind": "word", "surface": "ラーメン", "kana": "ラーメン", "en": "ramen"},
+    {"kind": "word", "surface": "カレーライス", "kana": "カレーライス", "en": "curry rice"},
+    {"kind": "word", "surface": "うどん", "kana": "うどん", "en": "udon noodles"},
+    {"kind": "word", "surface": "焼き鳥", "kana": "やきとり", "en": "grilled chicken"},
+    {"kind": "word", "surface": "おにぎり", "kana": "おにぎり", "en": "rice ball"},
+    {"kind": "word", "surface": "お茶", "kana": "おちゃ", "en": "green tea"},
+    {"kind": "word", "surface": "コーヒー", "kana": "コーヒー", "en": "coffee"},
+    {"kind": "word", "surface": "ジュース", "kana": "ジュース", "en": "juice"},
+    {"kind": "word", "surface": "お食事", "kana": "おしょくじ", "en": "food; meal"},
+    {"kind": "word", "surface": "お飲み物", "kana": "おのみもの", "en": "drinks"},
+    {"kind": "phrase", "surface": "○○をください。", "kana": "○○をください。", "en": "X, please."},
+    {"kind": "phrase", "surface": "○○はありますか。", "kana": "○○はありますか。", "en": "Do you have X?"},
+    {"kind": "phrase", "surface": "○○を△つください。", "kana": "○○を○つください。", "en": "N of X, please."},
+    {"kind": "phrase", "surface": "すみません。", "kana": "すみません。", "en": "Excuse me. (to call staff)"},
+    {"kind": "phrase", "surface": "おすすめは何ですか。", "kana": "おすすめはなんですか。", "en": "What do you recommend?"},
+    {"kind": "phrase", "surface": "お会計お願いします。", "kana": "おかいけいおねがいします。", "en": "The bill, please."},
+    {"kind": "phrase", "surface": "ごちそうさまでした。", "kana": "ごちそうさまでした。", "en": "Thank you for the meal."},
+    {"kind": "phrase", "surface": "いらっしゃいませ", "kana": "いらっしゃいませ", "en": "welcome"},
+    {"kind": "phrase", "surface": "何名様ですか", "kana": "なんめいさまですか", "en": "how many?"},
+    {"kind": "phrase", "surface": "少々お待ちください", "kana": "しょうしょうおまちください", "en": "one moment"},
+    {"kind": "counter", "surface": "一つ", "kana": "ひとつ", "en": "1 thing"},
+    {"kind": "counter", "surface": "二つ", "kana": "ふたつ", "en": "2 things"},
+    {"kind": "counter", "surface": "三つ", "kana": "みっつ", "en": "3 things"},
+    {"kind": "counter", "surface": "一人", "kana": "ひとり", "en": "1 person"},
+    {"kind": "counter", "surface": "二人", "kana": "ふたり", "en": "2 people"}
+  ],
+  "examples": [
+    {"text": "いらっしゃいませ。 何名様{なんめいさま}ですか。", "en": "Welcome. How many people?", "speaker": "staff"},
+    {"text": "二人{ふたり}です。", "en": "Two.", "speaker": "you"},
+    {"text": "こちらへ どうぞ。", "en": "This way, please.", "speaker": "staff"},
+    {"text": "ご注文{ちゅうもん}は お決{き}まりですか。", "en": "Are you ready to order?", "speaker": "staff"},
+    {"text": "すみません、 天{てん}ぷらうどんは ありますか。", "en": "Excuse me, do you have tempura udon?", "speaker": "you"},
+    {"text": "申{もう}し訳{わけ}ありません。 天{てん}ぷらうどんは ありません。", "en": "I'm sorry. We don't have tempura udon.", "speaker": "staff"},
+    {"text": "じゃあ、 カレーライスと ラーメンを ください。", "en": "Then curry rice and ramen, please.", "speaker": "you"},
+    {"text": "それから、 お茶{ちゃ}を 二{ふた}つ ください。", "en": "And two green teas, please.", "speaker": "you"},
+    {"text": "カレーライスと ラーメンと、 お茶{ちゃ}を 二{ふた}つですね。 少々{しょうしょう} お待{ま}ちください。", "en": "Curry rice, ramen and two teas. One moment, please.", "speaker": "staff"},
+    {"text": "すみません、 お会計{かいけい} お願{ねが}いします。", "en": "Excuse me, the bill, please.", "speaker": "you"},
+    {"text": "はい、 2,100円{えん}です。", "en": "Yes, that's 2,100 yen.", "speaker": "staff"},
+    {"text": "ごちそうさまでした。", "en": "Thank you for the meal.", "speaker": "you"},
+    {"text": "ありがとうございました。", "en": "Thank you very much.", "speaker": "staff"},
+    {"text": "ラーメンと、 コーヒーを 二{ふた}つ ください。", "en": "Ramen and two coffees, please."},
+    {"text": "1,500円{えん}です。", "en": "It's 1,500 yen."},
+    {"text": "焼{や}き鳥{とり}は ありますか。", "en": "Do you have grilled chicken?"}
+  ],
+  "patterns": [
+    {"pattern": "○○を ください。", "explain": "Ask for something: X, please.", "key": "を"},
+    {"pattern": "○○は ありますか。", "explain": "Ask if the restaurant has X.", "key": "は"},
+    {"pattern": "○○を △つ ください。", "explain": "Order a number of X with the counter つ (ひとつ, ふたつ, みっつ).", "key": "つ"}
+  ],
+  "tables": [
+    {"title": "メニュー MENU", "cells": [
+      ["メニュー", "ねだん"],
+      ["ラーメン", "800円"],
+      ["カレーライス", "900円"],
+      ["うどん", "600円"],
+      ["焼き鳥", "500円"],
+      ["おにぎり", "200円"],
+      ["お茶", "200円"],
+      ["コーヒー", "350円"],
+      ["ジュース", "300円"]
+    ], "marked": []}
+  ]
+}

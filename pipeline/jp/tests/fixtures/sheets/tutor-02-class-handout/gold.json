@@ -1,0 +1,49 @@
+{
+  "id": "tutor-02-class-handout",
+  "title": "第6課 教室で (In the Classroom): Te-form / 〜てください",
+  "items": [
+    {"kind": "word", "surface": "窓", "kana": "まど", "en": "window"},
+    {"kind": "word", "surface": "ドア", "kana": "ドア", "en": "door"},
+    {"kind": "word", "surface": "電気", "kana": "でんき", "en": "light; electricity"},
+    {"kind": "word", "surface": "教科書", "kana": "きょうかしょ", "en": "textbook"},
+    {"kind": "word", "surface": "宿題", "kana": "しゅくだい", "en": "homework"},
+    {"kind": "word", "surface": "名前", "kana": "なまえ", "en": "name"},
+    {"kind": "word", "surface": "ゆっくり", "kana": "ゆっくり", "en": "slowly"},
+    {"kind": "phrase", "surface": "もう一度", "kana": "もういちど", "en": "one more time"},
+    {"kind": "phrase", "surface": "すみません", "kana": "すみません", "en": "excuse me; I'm sorry"},
+    {"kind": "word", "surface": "開ける", "kana": "あける", "en": "to open (something)"},
+    {"kind": "word", "surface": "閉める", "kana": "しめる", "en": "to close (something)"},
+    {"kind": "word", "surface": "つける", "kana": "つける", "en": "to turn on"},
+    {"kind": "word", "surface": "消す", "kana": "けす", "en": "to turn off; to erase"},
+    {"kind": "word", "surface": "見せる", "kana": "みせる", "en": "to show"},
+    {"kind": "word", "surface": "書く", "kana": "かく", "en": "to write"},
+    {"kind": "word", "surface": "待つ", "kana": "まつ", "en": "to wait"},
+    {"kind": "word", "surface": "座る", "kana": "すわる", "en": "to sit down"},
+    {"kind": "word", "surface": "急ぐ", "kana": "いそぐ", "en": "to hurry"}
+  ],
+  "examples": [
+    {"text": "窓{まど}を 開{あ}けてください。", "en": "Please open the window."},
+    {"text": "すみません、 ちょっと 待{ま}ってください。", "en": "Excuse me, please wait a moment."},
+    {"text": "ゆっくり 話{はな}してください。", "en": "Please speak slowly."},
+    {"text": "急{いそ}いでください。", "en": "Please hurry."},
+    {"text": "電気{でんき}を 消{け}してください。", "en": "Please turn off the light."}
+  ],
+  "patterns": [
+    {"pattern": "Verb (te-form) ＋ ください", "explain": "To ask someone politely to do something, put the verb in the te-form and add ください.", "key": "てください"}
+  ],
+  "tables": [
+    {"title": "How to make the te-form",
+     "cells": [
+       ["Verb type", "Dictionary form ends in", "te-form ending", "Example"],
+       ["ru-verbs", "る", "て", "開ける → 開けて"],
+       ["u-verbs", "う・つ・る", "って", "待つ → 待って"],
+       ["u-verbs", "む・ぶ・ぬ", "んで", "読む → 読んで"],
+       ["u-verbs", "く", "いて", "書く → 書いて"],
+       ["u-verbs", "ぐ", "いで", "急ぐ → 急いで"],
+       ["u-verbs", "す", "して", "消す → 消して"],
+       ["exception", "行く", "って", "行く → 行って"],
+       ["irregular", "する ・ くる", "して ・ きて", "する → して"]
+     ],
+     "marked": [[7, 2]]}
+  ]
+}

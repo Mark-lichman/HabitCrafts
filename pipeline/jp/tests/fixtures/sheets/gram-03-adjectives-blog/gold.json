@@ -1,0 +1,63 @@
+{
+  "id": "gram-03-adjectives-blog",
+  "title": "i-Adjectives vs na-Adjectives: the one rule that ends the mix-ups",
+  "items": [
+    {"kind": "i-adjective", "surface": "高い", "kana": "たかい", "en": "expensive, tall"},
+    {"kind": "i-adjective", "surface": "おいしい", "kana": "おいしい", "en": "tasty"},
+    {"kind": "i-adjective", "surface": "いい", "kana": "いい", "en": "good"},
+    {"kind": "na-adjective", "surface": "静か", "kana": "しずか", "en": "quiet"},
+    {"kind": "na-adjective", "surface": "きれい", "kana": "きれい", "en": "pretty, clean"},
+    {"kind": "na-adjective", "surface": "元気", "kana": "げんき", "en": "healthy, lively"},
+    {"kind": "na-adjective", "surface": "きらい", "kana": "きらい", "en": "disliked"},
+    {"kind": "word", "surface": "町", "kana": "まち", "en": "town"},
+    {"kind": "i-adjective", "surface": "小さい", "kana": "ちいさい", "en": "small"},
+    {"kind": "i-adjective", "surface": "古い", "kana": "ふるい", "en": "old"},
+    {"kind": "word", "surface": "パン屋", "kana": "パンや", "en": "bakery"},
+    {"kind": "i-adjective", "surface": "安い", "kana": "やすい", "en": "cheap"},
+    {"kind": "word", "surface": "天気", "kana": "てんき", "en": "weather"},
+    {"kind": "na-adjective", "surface": "にぎやか", "kana": "にぎやか", "en": "lively"},
+    {"kind": "na-adjective", "surface": "大好き", "kana": "だいすき", "en": "love, really like"}
+  ],
+  "examples": [
+    {"text": "古{ふる}い パン屋{や}", "en": "an old bakery"},
+    {"text": "静{しず}かな 町{まち}", "en": "a quiet town"},
+    {"text": "わたしの 町{まち}は 小{ちい}さいですが、 とても 静{しず}かです。", "en": "My town is small, but it is very quiet."},
+    {"text": "駅{えき}の 前{まえ}に 古{ふる}い パン屋{や}が あります。", "en": "In front of the station there is an old bakery."},
+    {"text": "そこの パンは 安{やす}くて、 おいしいです。", "en": "The bread there is cheap and tasty."},
+    {"text": "きのうは 天気{てんき}が よかったです。", "en": "Yesterday the weather was good."},
+    {"text": "でも、 公園{こうえん}は にぎやかじゃ ありませんでした。", "en": "But the park was not lively."},
+    {"text": "わたしは この 静{しず}かな 町{まち}が 大好{だいす}きです。", "en": "I love this quiet town."}
+  ],
+  "patterns": [
+    {"pattern": "i-adj: い → くない(です)", "explain": "To make an i-adjective negative, swap its last い for くない; add です to stay polite.", "key": "くない"},
+    {"pattern": "i-adj: い → かった(です)", "explain": "For the past of an i-adjective, swap its last い for かった.", "key": "かった"},
+    {"pattern": "i-adj: い → くなかった(です)", "explain": "For the past negative of an i-adjective, swap its last い for くなかった.", "key": "くなかった"},
+    {"pattern": "いい → よくない, よかった", "explain": "いい (good) borrows its forms from よい: よくないです, よかったです, よくなかったです, never いくない.", "key": "よかった"},
+    {"pattern": "na-adj + じゃ ありません", "explain": "A na-adjective never changes; for the negative, です becomes じゃ ありません.", "key": "じゃ ありません"},
+    {"pattern": "na-adj + でした", "explain": "For the past of a na-adjective, です becomes でした (past negative: じゃ ありませんでした).", "key": "でした"},
+    {"pattern": "na-adj + な + noun", "explain": "The な of a na-adjective shows up only before a noun: 静かな町, a quiet town.", "key": "な"},
+    {"pattern": "i-adj + noun", "explain": "An i-adjective goes straight in front of a noun, with no change: 古いパン屋, an old bakery.", "key": "い"}
+  ],
+  "tables": [
+    {
+      "title": "い-adjectives",
+      "cells": [
+        ["Adjective", "Present", "Negative", "Past", "Past negative"],
+        ["高い (expensive)", "高いです", "高くないです", "高かったです", "高くなかったです"],
+        ["おいしい (tasty)", "おいしいです", "おいしくないです", "おいしかったです", "おいしくなかったです"],
+        ["いい (good)", "いいです", "よくないです", "よかったです", "よくなかったです"]
+      ],
+      "marked": [[3, 2], [3, 3], [3, 4]]
+    },
+    {
+      "title": "な-adjectives",
+      "cells": [
+        ["Adjective", "Present", "Negative", "Past", "Past negative"],
+        ["静か (quiet)", "静かです", "静かじゃ ありません", "静かでした", "静かじゃ ありませんでした"],
+        ["きれい (pretty, clean) ⚠", "きれいです", "きれいじゃ ありません", "きれいでした", "きれいじゃ ありませんでした"],
+        ["元気 (healthy)", "元気です", "元気じゃ ありません", "元気でした", "元気じゃ ありませんでした"]
+      ],
+      "marked": []
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "tutor-03-whiteboard-photo",
+  "title": "すき・きらい (likes / dislikes)",
+  "items": [
+    {"kind": "word", "surface": "すき", "kana": "すき", "en": "like"},
+    {"kind": "word", "surface": "きらい", "kana": "きらい", "en": "dislike"},
+    {"kind": "word", "surface": "ねこ", "kana": "ねこ", "en": "cat"},
+    {"kind": "word", "surface": "いぬ", "kana": "いぬ", "en": "dog"},
+    {"kind": "word", "surface": "すし", "kana": "すし", "en": "sushi"},
+    {"kind": "word", "surface": "おんがく", "kana": "おんがく", "en": "music"},
+    {"kind": "word", "surface": "やさい", "kana": "やさい", "en": "vegetables"},
+    {"kind": "word", "surface": "スポーツ", "kana": "スポーツ", "en": "sports"},
+    {"kind": "phrase", "surface": "だいすきです", "kana": "だいすきです", "en": "I love it"},
+    {"kind": "phrase", "surface": "あまりすきじゃないです", "kana": "あまりすきじゃないです", "en": "not really (I don't like it much)"}
+  ],
+  "examples": [
+    {"text": "わたしは ねこが すきです。", "en": "I like cats."},
+    {"text": "アンナさんは やさいが すきじゃないです。", "en": "Anna doesn't like vegetables."},
+    {"text": "なにが すきですか？", "en": "What do you like?"}
+  ],
+  "patterns": [
+    {"pattern": "[N] が すきです", "explain": "I like N. The thing liked takes が, not を.", "key": "が"},
+    {"pattern": "[N] が すきじゃないです", "explain": "I don't like N.", "key": "じゃない"}
+  ],
+  "tables": []
+}
