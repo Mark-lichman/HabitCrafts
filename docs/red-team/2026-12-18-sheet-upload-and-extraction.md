@@ -1,6 +1,6 @@
 # Red Team — sheet upload and extraction (2026-12-18)
-**Verdict:** ADJUDICATED — every blocker is patched in the plan and adjudicated, none re-verified by a probe re-run.
-**Rounds:** 1
+**Verdict:** ADJUDICATED — round 2 (after the sheet test set and contract v2): every blocker is patched in the plan and adjudicated, none re-verified by a probe re-run.
+**Rounds:** 2
 
 ## Attack surface
 Spine: claims-vs-reality, executable-proof, coverage-vs-source, consistency-placeholders, dependency-feasibility, intent-vs-plan. Bespoke: anchor-check, file-disjointness, issue-coverage, done-when-runnable. Executed in sandbox: executable-proof, done-when-runnable.
@@ -48,6 +48,39 @@ The repo under test was a clean clone of `origin/main` at `23b256b` (plan 1 land
 - End state 10 → a checklist command plus a judged look check → End states 10 and 11.
 - Function tests → stubs, no install → D16, Task 2.
 
+## Round 2 (2026-12-18, after contract v2 and the sheet test set)
+
+**Attack surface:** 12 probes on a sandbox clone of `origin/main` `23b256b` with the plan branch overlaid: the six spine lenses, plus anchor-check, file-disjointness, contract-v2-coverage, eval-bar-soundness (analyzed), and trial-replay and done-when-runnable (executed). 12 of 12 on target, none dropped.
+
+**Executed proof:** TRIAL-2 replayed. All 12 keys pass `lean.errors()` once wrapped as `{"sheets": [key]}`. The 行って choices and the 日 romaji reproduce. The escape guard caught four `__pycache__` files a probe wrote, and they were removed. The guard then passed.
+
+**Findings:** 1 Critical, 17 Major and 21 Minor. In brief:
+- Critical: tuning `prompt.md` on all 12 sheets, then grading on the same 12, lets the bar pass by overfitting.
+- Major: tests that pin the next-update sheet (`test/onboarding_flow_test.dart`, `test/your_tree_test.dart`) sat in no task.
+- Major: no field held a picture's place on the page for Task 7.
+- Major: the OPM page cap was missing.
+- Major: the new tries do not fit the meaning pick.
+- Major: `lesson_model.dart` did not parse the new fields, and marked cells could not carry a reason.
+- Major: the eval's match key, empty keys, pooling, vendor check, report staleness and who runs it live were all undefined.
+- Major: no end state covered lessons appearing on Your tree.
+
+**Resolutions applied (grill decisions, Mark, 2026-12-18):**
+- Hold out four sheets, one per family, and grade the bar on them.
+- Add an item `picture` field with `{page, box}`.
+- Keep the 4-page cap.
+- Add the try kinds `pickReading` and `pickCorrection`.
+- The worker runs the live eval with a $10 cap.
+- A table try's prompt joins every label column.
+- The owner changes status only from review to ready.
+- Point the OPM doc at `lean.py` and restate no field there.
+
+All other findings were patched without a ruling: test files added to Tasks 3 and 4, Task 15's model parsing, the eval definitions, the report hashes, end states 15 and 16, and the Minor wording fixes.
+
+**Residual risk (round 2):**
+- The live eval spends real money, and a miss on the held-out sheets escalates the task.
+- The issue join was verified from the main session, not the sandbox.
+- Task 15 edits files that Tasks 6 and 9 own in later phases.
+
 ## Adjudications
 - Pictures: crop the sheet's own pictures, always on, cost counted, no generation supersedes "Generated pictures, optional, monthly cap, off until Mark sets the cap" — D5 — operator-ratified (2026-12-18)
 - Voices render after Looks right supersedes "rendered once per line at upload" — D6 — operator-ratified (2026-12-18)
@@ -58,6 +91,13 @@ The repo under test was a clean clone of `origin/main` at `23b256b` (plan 1 land
 - Contract v2 (optional fields for romaji and picture origin, verb class, kanji readings, corrections, pattern alternatives, table label columns, notes) supersedes "the lean contract stays as plan 1 D16 landed it" — D13 — operator-ratified (2026-12-18, after the sheet test set)
 - Picture-only cues keep A3's rule, marked `from: picture` for review, supersedes "the model copies what the page prints and invents nothing" for picture-only cues — D17 — operator-ratified (2026-12-18)
 - Upload ships only when the committed eval report meets the bar — D19 — operator-ratified (2026-12-18), bar values included
+- The bar is graded on four held-out sheets, the worker runs the live eval with a $10 cap, supersedes "Tune `prompt.md` until `check` passes" on all 12 — D19 — operator-ratified (2026-12-18, red team round 2)
+- An item `picture` field holds the picture's page and box, supersedes "crop each picture the extraction found" with no field — D13 and D5 — operator-ratified (2026-12-18, red team round 2)
+- The OPM's 4-page cap holds in Tasks 2 and 3 — operator-ratified (2026-12-18, red team round 2)
+- Try kinds `pickReading` and `pickCorrection` supersede "each new try uses the existing pick shape" — D13 — operator-ratified (2026-12-18, red team round 2)
+- A table try's prompt joins every label column of its row — D13 — operator-ratified (2026-12-18, red team round 2)
+- The owner changes a sheet material's status only from review to ready — Task 1 — operator-ratified (2026-12-18, red team round 2)
+- The OPM doc points at `lean.py` for the contract fields — Task 15 — operator-ratified (2026-12-18, red team round 2)
 
 ## Residual risk
 - The Python check in Task 2 and End state 3 needs the pipeline test dependencies installed in the gate shell. Not patched.
