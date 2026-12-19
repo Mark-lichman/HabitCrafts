@@ -8,6 +8,14 @@
 // jp_goals, jp_materials and jp_profile. The app's Delete Account deletes the
 // Auth user only, so this trigger is the one path that deletes the data
 // (plan 2026-12-11 Task 2, A5, #385).
+//
+// An uploaded study sheet leaves three things: its files in Storage under
+// users/{uid}/sheets/{id}/, its `sheet` material in jp_materials and the
+// usage count in jp_usage (plan 2026-12-16-sheet-upload-and-extraction,
+// Task 1, D8, End state 1). The sheet test uploads the files to the Storage
+// emulator, deletes the account, then polls Firestore and Storage apart until
+// each is empty. The trigger's admin SDK deletes from the emulator's default
+// bucket, `<project>.appspot.com`, so the test reads and writes that bucket.
 'use strict';
 
 const { test, before, after } = require('node:test');
@@ -36,6 +44,14 @@ const AUTH_ADMIN = `http://${AUTH_HOST}/identitytoolkit.googleapis.com/v1/projec
 /** The trigger starts a Node worker on first use, so allow it some time. */
 const CASCADE_TIMEOUT_MS = 60000;
 
+/**
+ * The bucket `admin.storage().bucket()` names inside the Functions emulator:
+ * its admin config for a demo project sets `storageBucket` to
+ * `<project>.appspot.com`. The rules-unit-testing default, `gs://<project>`,
+ * is a different bucket, so the sheet test names this one.
+ */
+const DEFAULT_BUCKET = `gs://${process.env.STORAGE_BUCKET_URL || `${PROJECT_ID}.appspot.com`}`;
+
 let env;
 
 before(async () => {
@@ -43,6 +59,9 @@ before(async () => {
     projectId: PROJECT_ID,
     firestore: {
       rules: fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8'),
+    },
+    storage: {
+      rules: fs.readFileSync(path.join(__dirname, '..', 'storage.rules'), 'utf8'),
     },
   });
 });
@@ -197,6 +216,76 @@ test('deleting the Auth user empties jp_events, jp_days, devices, jp_goals, jp_m
     await exists(`deleted_accounts/${uid}`),
     true,
     'the cleanup leaves a deleted_accounts marker',
+  );
+});
+
+/** Every file under users/{uid}/sheets/ in the default bucket, read past the rules. */
+async function sheetFiles(uid) {
+  const names = [];
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const walk = async (ref) => {
+      const page = await ref.listAll();
+      names.push(...page.items.map((item) => item.fullPath));
+      for (const prefix of page.prefixes) await walk(prefix);
+    };
+    await walk(ctx.storage(DEFAULT_BUCKET).ref(`users/${uid}/sheets`));
+  });
+  return names;
+}
+
+async function sheetFirestoreState(uid) {
+  return {
+    profile: await exists(`users/${uid}`),
+    jp_materials: await countDocs(uid, 'jp_materials'),
+    jp_usage: await countDocs(uid, 'jp_usage'),
+  };
+}
+
+test('deleting the Auth user removes the uploaded sheet files, the sheet material and the usage count (D8, End state 1)', async () => {
+  const uid = `sheet-cascade-${randomUUID()}`;
+  await createAuthUser(uid);
+  await asAdmin((db) => setDoc(doc(db, 'users', uid), { uid, display_name: 'Learner' }));
+
+  // The owner uploads a sheet and adds its material, as the app does.
+  const learner = env.authenticatedContext(uid, { firebase: { sign_in_provider: 'password' } });
+  const bucket = learner.storage(DEFAULT_BUCKET);
+  await assertSucceeds(bucket.ref(`users/${uid}/sheets/s1/page-1.pdf`).putString('%PDF'));
+  await assertSucceeds(bucket.ref(`users/${uid}/sheets/s1/page-2.jpg`).putString('jpg'));
+  await assertSucceeds(
+    setDoc(doc(learner.firestore(), 'users', uid, 'jp_materials', 's1'), {
+      kind: 'sheet',
+      addedAt: 1,
+    }),
+  );
+  // What the extraction function writes past the rules: the results and the count.
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.storage(DEFAULT_BUCKET).ref(`users/${uid}/sheets/s1/lean.json`).putString('{}');
+  });
+  await asAdmin((db) => setDoc(doc(db, 'users', uid, 'jp_usage', '2026-12'), { extractions: 1 }));
+
+  assert.deepEqual((await sheetFiles(uid)).sort(), [
+    `users/${uid}/sheets/s1/lean.json`,
+    `users/${uid}/sheets/s1/page-1.pdf`,
+    `users/${uid}/sheets/s1/page-2.jpg`,
+  ]);
+  assert.deepEqual(await sheetFirestoreState(uid), {
+    profile: true,
+    jp_materials: 1,
+    jp_usage: 1,
+  });
+
+  await deleteAuthUser(uid);
+
+  await waitFor(
+    async () => {
+      const s = await sheetFirestoreState(uid);
+      return !s.profile && s.jp_materials === 0 && s.jp_usage === 0;
+    },
+    async () => JSON.stringify(await sheetFirestoreState(uid)),
+  );
+  await waitFor(
+    async () => (await sheetFiles(uid)).length === 0,
+    async () => JSON.stringify({ storage: await sheetFiles(uid) }),
   );
 });
 
