@@ -10,12 +10,16 @@
 //   them is never cut, even when it runs past the target;
 // * the last lesson of a sheet may run short, and stands.
 //
-// Each word gets a new card, pick the meaning, hear and pick, and say it. Each pattern gets
-// its rule card, then fill the key and build with tiles (or role-play, for a line with a
-// speaker) per example. A pick try with fewer than two choices is left out. Each marked
-// table cell gets pick the marked cell. With no picture, the new card shows the word large
-// and hear and pick shows English choices (D8). No match pairs and no odd one out (PIN-7).
-// The misses round is added at run time ([withMissesRound]).
+// Each word gets a new card, pick the meaning, hear and pick, and say it. A `kanji` item
+// gets pick the reading among its on and kun readings in place of say it (contract v2, plan
+// 2026-12-16-sheet-upload-and-extraction, Task 15, D13). Each pattern gets its rule card,
+// then fill the key and build with tiles (or role-play, for a line with a speaker) per
+// example; an example joins a pattern when it holds the pattern's key or one of its `keys`.
+// A correction also gets pick the correction, between its right and its wrong sentence. A
+// pick try with fewer than two choices is left out. Each marked table cell gets pick the
+// marked cell. With no picture, the new card shows the word large and hear and pick shows
+// English choices (D8). No match pairs and no odd one out (PIN-7). The misses round is added
+// at run time ([withMissesRound]).
 //
 // No try gives its answer away (Task 25, D18 to D20), by the rules `lean.py` keeps:
 // * two words of a sheet with the same kana and the same surface are one item, its meanings
@@ -24,7 +28,10 @@
 // * a fill-the-key try is typed, so it offers no endings of other patterns; `lean.warnings`
 //   names a key that is a fixed tail of every example;
 // * a `staff` line's wrong meanings come from sentences that share a word with it first,
-//   then the rest of the sheet.
+//   then the rest of the sheet;
+// * a table try's wrong choices come from the marked cell's own column only, and its prompt
+//   joins every label cell of its row and column (D13, TRIAL-2);
+// * a `kanji` item never merges with an item of another kind (D13).
 //
 // The course gives the lean records when it has them (`jp_lessons_lean.json`), else the
 // existing words and grammar files: [loadLessonSheets]. The build is pure: the same
@@ -143,7 +150,8 @@ List<LessonTry> withMissesRound(
 
 /// A word of a sheet, with the forms an example may spell it with.
 class _Word {
-  const _Word(this.item, this.kind, this.forms, this.surface);
+  const _Word(this.item, this.kind, this.forms, this.surface,
+      {this.readings = const []});
 
   final LessonItem item;
 
@@ -154,6 +162,11 @@ class _Word {
   /// The word as the sheet prints it: the lean surface, or the course word's kanji forms
   /// (its kana when it has none). Two words merge only when it is the same (D18).
   final String surface;
+
+  /// A `kanji` item's on, then kun readings, as printed (v2). Empty for any other word.
+  final List<String> readings;
+
+  bool get isKanji => kind == kLeanKanjiKind;
 
   /// This word with [item]'s meaning set to [en] and its same-kana flag to [sameKana].
   _Word copyWith({String? en, bool? sameKana}) => _Word(
@@ -168,7 +181,8 @@ class _Word {
       ),
       kind,
       forms,
-      surface);
+      surface,
+      readings: readings);
 }
 
 /// What joins the meanings of two merged words (`lean.MEANING_JOIN`, D18).
@@ -176,15 +190,17 @@ const String kMeaningJoin = '; ';
 
 /// The same-kana rule of [words] (D18), as `lean._merged` keeps it: a word with the kana and
 /// the surface of an earlier word joins it, its meaning added once with [kMeaningJoin]. A
-/// word whose kana another word still shares is marked [LessonItem.sameKana].
+/// `kanji` item joins only a `kanji` item (D13). A word whose kana another word still shares
+/// is marked [LessonItem.sameKana].
 List<_Word> _sameKanaRule(List<_Word> words) {
   final out = <_Word>[];
-  final first = <(String, String), int>{};
+  final first = <(String, String, bool), int>{};
   for (final w in words) {
     final kana = w.item.kana;
-    final at = kana.isEmpty ? null : first[(kana, w.surface)];
+    final key = (kana, w.surface, w.isKanji);
+    final at = kana.isEmpty ? null : first[key];
     if (at == null) {
-      if (kana.isNotEmpty) first[(kana, w.surface)] = out.length;
+      if (kana.isNotEmpty) first[key] = out.length;
       out.add(w);
       continue;
     }
@@ -289,6 +305,7 @@ _Sheet _fromLean(LeanSheet s) {
         i.kind,
         [i.surface, i.kana],
         i.surface,
+        readings: i.isKanji ? [...i.on, ...i.kun] : const [],
       ),
   ]);
   final sentenceWords = [for (final e in s.examples) _sentenceWords(e, words)];
@@ -306,15 +323,17 @@ _Sheet _fromLean(LeanSheet s) {
           answer: p.explain);
     final texts = <String>[];
     for (final (n, e) in s.examples.indexed) {
-      if (attached.contains(n) || !e.plain.contains(p.key)) continue;
+      if (attached.contains(n)) continue;
+      final key = _keyOf(e, p.allKeys);
+      if (key == null) continue;
       attached.add(n);
       texts.addAll([e.plain, e.kana]);
       tries.add(
           kind: TryKind.fillKey,
           itemId: id,
           format: AttemptFormat.write,
-          prompt: _blankKey(e, p.key),
-          answer: p.key,
+          prompt: _blankKey(e, key),
+          answer: key,
           en: e.en);
       _exampleTry(tries, id, e, meanings(n));
     }
@@ -348,6 +367,21 @@ _Sheet _fromLean(LeanSheet s) {
 }
 
 final RegExp _endMarks = RegExp(r'[。、？！]+$');
+
+/// The key of [keys] that [e] holds, or null when it holds none: the first that ends a
+/// phrase (end marks aside), else the first the sentence holds. With one key this is that key
+/// whenever the sentence holds it.
+String? _keyOf(LeanExample e, List<String> keys) {
+  for (final key in keys) {
+    if (e.tiles.any((t) => t.replaceFirst(_endMarks, '').endsWith(key))) {
+      return key;
+    }
+  }
+  for (final key in keys) {
+    if (e.plain.contains(key)) return key;
+  }
+  return null;
+}
 
 /// The fill-the-key prompt of [e]: the first phrase that ends with [key] (end marks aside)
 /// gets its ending blanked, so a key that also sits inside an earlier word is not the one
@@ -407,12 +441,36 @@ List<String> _meaningChoices(
   return picked;
 }
 
-/// A lean example's try: role-play for a line with a speaker, else build with tiles when it
-/// has two or more phrases. A `staff` line picks its meaning from [meanings]
-/// ([_meaningChoices]); with fewer than two to pick from it gets no try, as a pick that
-/// cannot be missed would earn a free tick.
+/// A lean example's tries: [_lineTry], then pick the correction for a correction.
 void _exampleTry(
     _Tries tries, String id, LeanExample e, List<String> meanings) {
+  _lineTry(tries, id, e, meanings);
+  _correctionTry(tries, id, e);
+}
+
+/// A correction's try (v2, D13): its meaning as the prompt, and its right sentence and its
+/// wrong one as the choices, the right one first, both as printed. The page's reason rides
+/// in `en`. A wrong sentence that prints the same as the right one gets no try: the pipeline
+/// refuses it, so only a hand-edited file reaches this.
+void _correctionTry(_Tries tries, String id, LeanExample e) {
+  final wrong = e.wrongPlain;
+  if (wrong == null || wrong.trim().isEmpty || wrong == e.plain) return;
+  tries.add(
+    kind: TryKind.pickCorrection,
+    itemId: id,
+    format: AttemptFormat.pick,
+    prompt: e.en,
+    answer: e.plain,
+    en: e.why ?? '',
+    choices: [e.plain, wrong],
+  );
+}
+
+/// A lean example's line try: role-play for a line with a speaker, else build with tiles
+/// when it has two or more phrases. A `staff` line picks its meaning from [meanings]
+/// ([_meaningChoices]); with fewer than two to pick from it gets no try, as a pick that
+/// cannot be missed would earn a free tick.
+void _lineTry(_Tries tries, String id, LeanExample e, List<String> meanings) {
   final speaker = e.speaker;
   if (speaker != null) {
     final you = speaker == 'you';
@@ -444,18 +502,29 @@ void _exampleTry(
       tiles: tiles);
 }
 
-/// One try per marked cell: its row and column labels as the prompt, the marked cell as the
-/// answer, and the unmarked cells of its row, then of its column, as the other choices. A
-/// cell with no other choice gets no try, as in `lean._table_tries`. A marked cell outside
-/// its row or past the label row, or a blank marked cell, gets no try: the pipeline refuses
-/// both, so only a hand-edited file reaches this.
+/// What joins the label cells of a table try's prompt.
+const String kTableLabelJoin = ' · ';
+
+/// One try per marked cell: every label cell of its row, then of its column, joined with
+/// [kTableLabelJoin] as the prompt, the marked cell as the answer, and the unmarked body
+/// cells of its own column as the other choices (D13, TRIAL-2). Cells read without their
+/// braces, and two cells that print the same are one choice. A cell with no other choice
+/// gets no try, as in `lean._table_tries`. A marked cell on a label, outside its row or past
+/// the first row's width, or a blank marked cell, gets no try: the pipeline refuses each, so
+/// only a hand-edited file reaches this.
 List<LessonTry> _tableTries(String id, LeanTable t) {
-  final cells = t.cells;
+  final cells = [
+    for (final row in t.cells) [for (final c in row) plainOf(c)]
+  ];
+  final rows = t.labelRows;
+  final cols = t.labelCols;
   final marked = t.marked.toSet();
   final tries = _Tries();
+  String? cell(int i, int j) =>
+      i < cells.length && j < cells[i].length ? cells[i][j] : null;
   for (final (r, c) in t.marked) {
-    if (r <= 0 ||
-        c <= 0 ||
+    if (r < rows ||
+        c < cols ||
         r >= cells.length ||
         c >= cells[r].length ||
         c >= cells[0].length ||
@@ -464,25 +533,25 @@ List<LessonTry> _tableTries(String id, LeanTable t) {
     }
     final answer = cells[r][c];
     final choices = [answer];
-    final body = [
-      for (var j = 1; j < cells[r].length; j++) (r, j),
-      for (var i = 1; i < cells.length; i++) (i, c),
-    ];
-    for (final (i, j) in body) {
-      if (j >= cells[i].length) continue;
-      final text = cells[i][j];
-      if (!marked.contains((i, j)) &&
+    for (var i = rows; i < cells.length; i++) {
+      final text = cell(i, c);
+      if (text != null &&
+          !marked.contains((i, c)) &&
           text.trim().isNotEmpty &&
           !choices.contains(text)) {
         choices.add(text);
       }
     }
     if (choices.length < 2) continue;
+    final labels = [
+      for (var j = 0; j < cols; j++) cell(r, j),
+      for (var i = 0; i < rows; i++) cell(i, c),
+    ].whereType<String>().where((l) => l.trim().isNotEmpty);
     tries.add(
         kind: TryKind.pickCell,
         itemId: id,
         format: AttemptFormat.pick,
-        prompt: '${cells[r][0]} · ${cells[0][c]}',
+        prompt: labels.join(kTableLabelJoin),
         answer: answer,
         choices: choices);
   }
@@ -602,6 +671,21 @@ List<LessonItem> _choiceWords(List<_Word> words, int k) {
   return picked;
 }
 
+/// A `kanji` word's reading choices: its kana, then its other on and kun readings in that
+/// order, none twice once katakana folds to hiragana, as `lean._reading_choices` picks them.
+List<String> _readingChoices(_Word w) {
+  final picked = [w.item.kana];
+  final seen = {hiraganaOf(w.item.kana)};
+  for (final r in w.readings) {
+    if (seen.add(hiraganaOf(r))) picked.add(r);
+  }
+  return picked;
+}
+
+/// [text] with its katakana folded to hiragana, as `lean.hiragana` folds it.
+String hiraganaOf(String text) => String.fromCharCodes(
+    [for (final c in text.runes) c >= 0x30A1 && c <= 0x30F6 ? c - 0x60 : c]);
+
 List<LessonTry> _wordTries(List<_Word> words, int k) {
   final item = words[k].item;
   final choices = _choiceWords(words, k);
@@ -645,6 +729,24 @@ List<LessonTry> _wordTries(List<_Word> words, int k) {
         choiceMode: allPictures ? ChoiceMode.picture : ChoiceMode.english,
         picture: item.picture,
       );
+  }
+  if (words[k].isKanji) {
+    // A kanji picks its reading in place of say it: its readings are not words to say
+    // (D13). A kanji with one reading gets no pick, as a pick that cannot be missed would
+    // earn a free tick.
+    final readings = _readingChoices(words[k]);
+    if (readings.length >= 2) {
+      tries.add(
+        kind: TryKind.pickReading,
+        itemId: item.id,
+        format: AttemptFormat.pick,
+        prompt: item.label,
+        answer: item.kana,
+        en: item.en,
+        choices: readings,
+      );
+    }
+    return tries.list;
   }
   return (tries
         ..add(

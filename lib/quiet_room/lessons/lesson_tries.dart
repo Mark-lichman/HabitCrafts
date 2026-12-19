@@ -125,6 +125,11 @@ String rightAnswerText(LessonTry t) => switch (t.kind) {
           ? t.prompt.replaceFirst(kKeyBlank, t.answer)
           : t.answer,
       TryKind.sayIt => t.en.isEmpty ? t.answer : '${t.answer} · ${t.en}',
+      // The kanji with its reading.
+      TryKind.pickReading => '${t.prompt} · ${t.answer}',
+      // The right sentence, with the page's reason when it gives one.
+      TryKind.pickCorrection =>
+        t.en.isEmpty ? t.answer : '${t.answer} · ${t.en}',
       TryKind.buildTiles ||
       TryKind.pickCell ||
       TryKind.newCard ||
@@ -150,7 +155,12 @@ String voiceTextOf(LessonTry t) => switch (t.kind) {
       TryKind.fillKey => t.prompt.contains(kKeyBlank)
           ? t.prompt.replaceFirst(kKeyBlank, t.answer)
           : t.answer,
-      TryKind.pickCell || TryKind.ruleCard => '',
+      // A reading or correction pick plays no voice: it would say the answer (D13).
+      TryKind.pickCell ||
+      TryKind.ruleCard ||
+      TryKind.pickReading ||
+      TryKind.pickCorrection =>
+        '',
     };
 
 /// The lines of the answer sheet when an answer moved nothing.
