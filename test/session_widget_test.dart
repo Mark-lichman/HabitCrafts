@@ -102,6 +102,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart'
     show Judgement;
+import 'package:habit_craft/quiet_room/item_label.dart' show itemListLabel;
 
 import 'jp_screen_harness.dart'
     show ReportCapture, holdHttpRequests, kReportCaughtLibrary;
@@ -121,7 +122,7 @@ const int today = 300;
 /// 10:00 local on [day].
 DateTime at(int day) => dayStart(day).add(const Duration(hours: 6));
 
-/// The entries of a stretch offer in a hand-built plan ("4 more new"). The daily lesson
+/// The entries of a stretch offer in a hand-built plan ("4 more new"). The daily practice
 /// makes no stretch (plan 2026-11-30, Task 6); a stored plan from before it can hold one.
 const int kStretchSize = 4;
 
@@ -324,7 +325,7 @@ void main() {
     expect(h.shows('Done for today'), isTrue);
 
     final after = (await store.day(today))!;
-    expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+    expect(after.plan, before.plan, reason: "the daily practice's plan stays");
     expect(after.position, 1);
     expect(after.completed, isTrue);
     expect([for (final a in await store.attempts()) a.itemId],
@@ -693,7 +694,44 @@ void main() {
         store: store);
     await h.answer(Grade.clear);
     expect(h.shows('Mastered today'), isTrue);
-    expect(find.text(twins.first.title), findsNWidgets(2));
+    // Neither twin is in the plan, so only the end card's own list makes them share a
+    // kana: each still carries its meaning (PIN-18), one line each.
+    final labels = [
+      for (final twin in twins.take(2))
+        itemListLabel(twin, sameKana: {twin.title})
+    ];
+    expect(labels.toSet(), hasLength(2));
+    for (final label in labels) {
+      expect(label, isNot(twins.first.title));
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets(
+      'an item mastered earlier today outside the plan and a plan item with its kana both '
+      'carry their meaning on the end card (PIN-18)', (tester) async {
+    final byTitle = <String, List<ItemDef>>{};
+    for (final w in words) {
+      byTitle.putIfAbsent(w.title, () => []).add(w);
+    }
+    final twins = byTitle.values.firstWhere((v) => v.length > 1);
+    final earlier = twins[0];
+    final inPlan = twins[1];
+    final store = JpStoreMemory();
+    for (final twin in [earlier, inPlan]) {
+      await store.putMastery(MasteryState(
+          itemId: twin.id, status: MasteryStatus.mastered, masteredOn: today));
+    }
+    final h = await pumpSession(
+        tester, planOf([entryOf(inPlan, PlanSection.practice)]),
+        store: store);
+    await h.answer(Grade.clear);
+    expect(h.shows('Mastered today'), isTrue);
+    expect(find.text(inPlan.title), findsNothing);
+    for (final twin in [earlier, inPlan]) {
+      expect(find.text(itemListLabel(twin, sameKana: {twin.title})),
+          findsOneWidget);
+    }
   });
 
   testWidgets(

@@ -37,6 +37,11 @@
 // The schedule rule per answer (`srsAfter`), the one place the store reads a grade:
 //   * unscored, the Say-it track, and a grade, source or template a later build writes
 //     (`Attempt.hasUnknownValue`, plan 2026-11-30, D3): no change (D4, D17);
+//   * an answer in a repeated lesson (`Source.lessonRepeat`, plan 2026-12-16, PIN-3): no
+//     change. A lesson's first-run answer (`Source.lesson`) on a New or Learning item
+//     schedules as any other answer. On an item past Learning (Waiting or Mastered, a cached Shaky
+//     included, by its mastery before the answer) it follows the early-practice rule below (operator ruling
+//     2026-12-17), so a lesson never spends the surprise check's schedule;
 //   * early practice (PIN-14, D23): a clear, a hinted or a self answer changes nothing; a wrong
 //     counts as a real Again and the item is due tomorrow;
 //   * anything else: the scheduler's first or review, then `nextDue` spreads the due day over
@@ -621,15 +626,23 @@ class AnswerOutcome {
 ///
 /// [loadByDay] is the load of every other item (the answered item's own due day removed), so
 /// the live writer and the replay spread due days alike.
+///
+/// [pastLearning] is true when the item's mastery before [attempt] is Waiting or Mastered,
+/// a cached Shaky state included ([isPastLearning]). A first-run lesson answer on such an item follows the early-practice
+/// rule (operator ruling 2026-12-17): only a wrong moves the due day.
 SrsState? srsAfter(Scheduler scheduler, SrsState? state, Attempt attempt,
-    Map<int, int> loadByDay) {
+    Map<int, int> loadByDay,
+    {bool pastLearning = false}) {
   final rating = attempt.rating;
   // A grade, source or template a later build writes moves nothing (plan 2026-11-30, D3).
   if (attempt.hasUnknownValue) return state;
   if (rating == null || attempt.grade == Grade.unscored) return state;
   if (attempt.source == Source.sayIt) return state;
+  // An answer in a repeated lesson changes nothing (plan 2026-12-16, PIN-3).
+  if (attempt.source == Source.lessonRepeat) return state;
   final day = attempt.localDay;
-  if (attempt.source == Source.early) {
+  if (attempt.source == Source.early ||
+      (attempt.source == Source.lesson && pastLearning)) {
     // Only an early wrong counts: a real Again, and the item is due tomorrow.
     if (attempt.grade != Grade.wrong) return state;
     final next = state == null
@@ -642,6 +655,14 @@ SrsState? srsAfter(Scheduler scheduler, SrsState? state, Attempt attempt,
       state == null ? scheduler.first(r, day) : scheduler.review(state, r, day);
   return next.copyWith(dueDay: scheduler.nextDue(next, loadByDay));
 }
+
+/// Whether [state], the item's mastery before an answer, is past Learning: Waiting or
+/// Mastered. A cached old-rule Shaky state reads as Mastered, as [masteryAfter] folds it. A
+/// null state (an item the catalog does not know, or one never answered) is not.
+bool isPastLearning(MasteryState? state) =>
+    state?.status == MasteryStatus.waiting ||
+    state?.status == MasteryStatus.mastered ||
+    state?.status == MasteryStatus.shaky;
 
 void _bump(Map<int, int> load, int? day, int by) {
   if (day == null) return;
@@ -705,10 +726,12 @@ ReplayResult replayLog(StudyLog log, ItemLookup lookup, Scheduler scheduler) {
     final attempt = attempts[a++];
     final id = attempt.itemId;
     _bump(load, dueOf(id), -1);
-    final next = srsAfter(scheduler, srs[id], attempt, load);
+    final item = lookup(id);
+    // The mastery before this answer: a lookup that knows no item keeps no mastery.
+    final next = srsAfter(scheduler, srs[id], attempt, load,
+        pastLearning: item != null && isPastLearning(mastery[id]));
     if (next != null) srs[id] = next;
     _bump(load, dueOf(id), 1);
-    final item = lookup(id);
     if (item != null) {
       mastery[id] =
           masteryAfter(mastery[id] ?? MasteryState.initial(id), attempt, item);
@@ -981,6 +1004,17 @@ abstract class JpStore {
   Future<String?> lastLesson() async =>
       resolveLastLesson(await eventsOfKind(JpEventKind.lastLesson));
 
+  /// Records that the first run of the lesson [lessonId] ended: its last answerable try was
+  /// answered (plan 2026-12-16, Task 5, D4, PIN-4). A later run of it is a repeat on every
+  /// device.
+  Future<JpEvent> markLessonDone(String lessonId, {required DateTime atUtc}) =>
+      appendLocalEvent(JpEventKind.lessonDone, {'lessonId': lessonId},
+          atUtc: atUtc);
+
+  /// The ids of every lesson whose first run ended, on any device ([resolveLessonsDone]).
+  Future<Set<String>> lessonsDone() async =>
+      resolveLessonsDone(await eventsOfKind(JpEventKind.lessonDone));
+
   /// Every event this store has not pushed yet, of every kind, oldest first by
   /// [compareEvents].
   Future<List<JpEvent>> unpushedEvents();
@@ -1171,11 +1205,14 @@ abstract class JpStore {
     final record = await this.item(id);
     final load = await loadByDay();
     _bump(load, before?.dueDay ?? record?.seedDueDay, -1);
-    final nextSrs = srsAfter(scheduler, before, attempt, load);
+    // The mastery before this answer, read only for a known item, as the replay does.
+    final masteryBefore = item == null ? null : await mastery(id);
+    final nextSrs = srsAfter(scheduler, before, attempt, load,
+        pastLearning: isPastLearning(masteryBefore));
     final nextMastery = item == null
         ? null
         : masteryAfter(
-            await mastery(id) ?? MasteryState.initial(id), attempt, item);
+            masteryBefore ?? MasteryState.initial(id), attempt, item);
     final written =
         await appendAttempt(attempt, srs: nextSrs, mastery: nextMastery);
     return AnswerOutcome(attempt: written, srs: nextSrs, mastery: nextMastery);

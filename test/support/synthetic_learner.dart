@@ -7,17 +7,17 @@
 // (`SimConfig.right`, `SimConfig.hinted`), such as a learner who is always right.
 //
 // The day loop is the app's, with nothing stubbed: `seedFromLessons` records the default
-// studied lessons on day 0; each day `buildPlan` builds the daily lesson from a
+// studied lessons on day 0; each day `buildPlan` builds the daily practice from a
 // `JpStoreMemory`; the session walks the entries in order and records every answer through
 // `JpStore.recordAnswer` (the Learning and Mastery fold); a wrong is re-asked through
 // `DayPlan.afterWrong`; the day's `DayRecord` is stored finished. A run may take one extra
-// practice after the lesson each day (`buildPlan(extra: true)`).
+// practice after the daily practice each day (`buildPlan(extra: true)`).
 //
 // The card asked: an entry that names formats (a New pick, a surprise check, extra practice)
 // asks a probe in one of them; any other entry asks a format the item still needs and has not
 // earned today, else the session's own pick (`nextProbe`). The session asks the formats of an
 // entry in Phase 2 (Task 7); the simulator asks them already, so the caps and floors it
-// measures are the ones the daily lesson plans for.
+// measures are the ones the daily practice plans for.
 //
 // 🚨 THE ANSWER CARRIES THE ENTRY'S `wasDue`, as the Review session writes it: every planned
 // entry is due, so a Keep entry's right answer is a surprise check, and a re-ask is not due,
@@ -76,7 +76,7 @@ class SimConfig {
   /// The items off the studied lessons one small goal holds; 0 runs with no goal.
   final int goalItems;
 
-  /// Whether the learner takes one extra practice after each daily lesson.
+  /// Whether the learner takes one extra practice after each daily practice.
   final bool extraPractice;
 
   final int randomSeed;
@@ -90,7 +90,7 @@ class SimDay {
   final int day;
   final bool onBreak;
 
-  /// The daily lesson's items, its New items, its teach cards and its surprise checks.
+  /// The daily practice's items, its New items, its teach cards and its surprise checks.
   int lessonItems = 0;
   int newItems = 0;
   int teach = 0;
@@ -105,7 +105,7 @@ class SimDay {
   int firstAnswered = 0;
   int firstAnsweredOffSheets = 0;
 
-  /// The day's cap of new items the lesson was built under.
+  /// The day's cap of new items the practice was built under.
   int newCap = 0;
   int answers = 0;
   bool returnMode = false;

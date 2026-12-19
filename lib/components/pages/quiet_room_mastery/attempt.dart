@@ -66,13 +66,18 @@ enum Grade {
 /// [review] is a queued review (due, repair or new), [keepSharp] the weekly set of Mastered items
 /// (D10), [early] an answer on an item that is not due (D23, PIN-14), and [sayIt] the spoken
 /// sentence track and a vocabulary practice listen's on-device transcript verdict (plan
-/// 2026-11-06, Task 5, PIN-2), which never counts toward mastery (D4). [unknown] is a source a
-/// later build writes; the attempt keeps the raw name ([Attempt.rawSource]).
+/// 2026-11-06, Task 5, PIN-2), which never counts toward mastery (D4). [lesson] is an answer in
+/// a lesson's first run: it earns Learning credit as practice does, and is never a surprise
+/// check. [lessonRepeat] is an answer in a repeated lesson: it changes nothing (plan
+/// 2026-12-16, Task 5, D3, PIN-3). A build before these two reads each as [unknown]. [unknown]
+/// is a source a later build writes; the attempt keeps the raw name ([Attempt.rawSource]).
 enum Source {
   review,
   keepSharp,
   early,
   sayIt,
+  lesson,
+  lessonRepeat,
   unknown;
 
   /// The source named [name], or [unknown] for a name no source has. Never throws.
@@ -165,8 +170,9 @@ enum AnswerCredit {
 
 /// What [a] counts for under the Learning rule (plan 2026-11-30, Task 2).
 ///
-/// An unknown grade, source or template, the Say-it track (D4) and a template with no format
-/// count for nothing. Help counts for nothing whatever the grade, so it is never a miss: a
+/// An unknown grade, source or template, the Say-it track (D4), an answer in a repeated lesson
+/// ([Source.lessonRepeat], PIN-3) and a template with no format count for nothing. Help counts
+/// for nothing whatever the grade, so it is never a miss: a
 /// hint, a look at the lesson, a reveal on a machine-checked card (a self-graded card reveals
 /// by design), and "Show English" in pick and hear. Otherwise a clear earns a credit, a wrong
 /// is a miss, and every other grade (hinted, self, unscored) counts for nothing.
@@ -176,6 +182,7 @@ AnswerCredit creditOf(Attempt a) {
   if (a.source == Source.sayIt || a.template == AttemptTemplate.say.name) {
     return AnswerCredit.none;
   }
+  if (a.source == Source.lessonRepeat) return AnswerCredit.none;
   if (a.usedHelp) return AnswerCredit.none;
   return switch (a.grade) {
     Grade.clear => AnswerCredit.earned,

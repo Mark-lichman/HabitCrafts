@@ -11,11 +11,12 @@
 //   * C7 Check-in: borrowed from the big goal's weekly check-in.
 // A big goal (Task 24) has its own rule checks, [bigGoalRuleChecks]:
 //   * C2 Approach-framed: the end state names something to gain;
-//   * C4 Realistic stretch: the weeks to the due date and the lessons a week fit the target,
-//     the new words and grammar the learner expects it to take ("100 new fit in 10 weeks at 5
-//     lessons a week, 2 a day."), at what the daily lesson teaches (`kTeachPerDay`), as the
-//     starter tree counts. The weekly time is counted in lessons, never in minutes;
-//   * C5 Short-term step: the weekly action, the daily lesson some days a week;
+//   * C4 Realistic stretch: the weeks to the due date and the days a week of practice fit the
+//     target, the new words and grammar the learner expects it to take ("100 new fit in 10
+//     weeks at 5 days a week of practice, 2 a day."), at what daily practice teaches
+//     (`kTeachPerDay`), as the starter tree counts. The weekly time is counted in practice
+//     days, never in minutes;
+//   * C5 Short-term step: the weekly action, daily practice some days a week;
 //   * C7 Check-in: the big goal's own weekly check-in day.
 // Its why, end state, due date and if-then are required fields, so an empty one stops the save
 // on its own.
@@ -159,8 +160,8 @@ PaceMath paceMath({
 
 /// New items a day that [goals] need together, seen on [today]: per goal, its new tools over
 /// its days left. A tool shared by goals counts once, in the first goal that holds it, because
-/// the daily lesson brings each item in once. The walk runs nearest end first, as the daily
-/// lesson draws New: the goals and a [draft] not yet saved sort by end day, ties in the order
+/// daily practice brings each item in once. The walk runs nearest end first, as daily practice
+/// draws New: the goals and a [draft] not yet saved sort by end day, ties in the order
 /// given with the draft after the goals.
 double newPerDayNeeded(Iterable<SmallGoal> goals,
     {required bool Function(String itemId) known,
@@ -287,48 +288,48 @@ List<GoalCheck> smallGoalRuleChecks({
 bool anyFailed(Iterable<GoalCheck> checks) =>
     checks.any((c) => c.outcome == CheckOutcome.fail);
 
-/// A big goal plans on 1 to 7 lessons a week.
-const int kMinLessonsPerWeek = 1;
-const int kMaxLessonsPerWeek = 7;
+/// A big goal plans on 1 to 7 days a week of practice.
+const int kMinPracticeDaysPerWeek = 1;
+const int kMaxPracticeDaysPerWeek = 7;
 
-/// The lessons a week a new big goal starts with. The learner can change it.
-const int kDefaultLessonsPerWeek = 5;
+/// The days a week of practice a new big goal starts with. The learner can change it.
+const int kDefaultPracticeDaysPerWeek = 5;
 
 /// [n] with its noun: "1 day", "5 days".
 String _count(int n, String noun) => '$n ${n == 1 ? noun : '${noun}s'}';
 
-/// The pace math of a big goal (C4): the whole weeks to its due date, the lessons a week and
-/// the new items a lesson teaches, against its [target] of new words and grammar. The check
-/// counts what the daily lesson teaches ([kTeachPerDay], plan_builder.dart), as the starter
-/// tree does, so big goal setup and the starter tree agree on what fits.
+/// The pace math of a big goal (C4): the whole weeks to its due date, the days a week of
+/// practice and the new items a practice day teaches, against its [target] of new words and
+/// grammar. The check counts what daily practice teaches ([kTeachPerDay], plan_builder.dart),
+/// as the starter tree does, so big goal setup and the starter tree agree on what fits.
 class BigPaceMath {
   const BigPaceMath({
     required this.weeks,
-    required this.lessonsPerWeek,
+    required this.practiceDaysPerWeek,
     required this.dailyNew,
     this.target,
   });
 
   /// Whole weeks from today to the due date.
   final int weeks;
-  final int lessonsPerWeek;
+  final int practiceDaysPerWeek;
 
-  /// The new items one lesson teaches: [kTeachPerDay] by default in [checkBigStretch].
+  /// The new items one practice day teaches: [kTeachPerDay] by default in [checkBigStretch].
   final int dailyNew;
 
   /// The new words and grammar the learner expects the goal to take, or null if not given.
   final int? target;
 
-  /// The most new items the weeks and lessons hold.
-  int get capacity => weeks * lessonsPerWeek * dailyNew;
+  /// The most new items the weeks and practice days hold.
+  int get capacity => weeks * practiceDaysPerWeek * dailyNew;
 
   /// The target fits. With no target there is nothing to fit yet.
   bool get fits => (target ?? 0) <= capacity;
 
-  String get _time =>
-      '${_count(weeks, 'week')} at ${_count(lessonsPerWeek, 'lesson')} a week';
+  String get _time => '${_count(weeks, 'week')} at '
+      '${_count(practiceDaysPerWeek, 'day')} a week of practice';
 
-  /// One line of math: "100 new fit in 10 weeks at 5 lessons a week, 2 a day."
+  /// One line of math: "100 new fit in 10 weeks at 5 days a week of practice, 2 a day."
   String get line {
     final t = target;
     if (t == null || t <= 0) {
@@ -340,14 +341,14 @@ class BigPaceMath {
   }
 }
 
-/// C4 for a big goal: a due date after [today], and the weeks to it with [lessonsPerWeek] fit
+/// C4 for a big goal: a due date after [today], and the weeks to it with [practiceDaysPerWeek] fit
 /// [target]. No due date, or one not after today, fails. No target, a target that does not
-/// fit, or a span too short to hold a small goal asks. [dailyNew] defaults to what the daily
-/// lesson teaches, [kTeachPerDay], not the daily new limit [kNewPerDay] (ruling #379).
+/// fit, or a span too short to hold a small goal asks. [dailyNew] defaults to what daily
+/// practice teaches, [kTeachPerDay], not the daily new limit [kNewPerDay] (ruling #379).
 GoalCheck checkBigStretch({
   required int today,
   required int? dueDay,
-  required int lessonsPerWeek,
+  required int practiceDaysPerWeek,
   required int? target,
   int dailyNew = kTeachPerDay,
 }) {
@@ -361,14 +362,14 @@ GoalCheck checkBigStretch({
   final days = dueDay - today;
   final pace = BigPaceMath(
     weeks: days ~/ 7,
-    lessonsPerWeek: lessonsPerWeek,
+    practiceDaysPerWeek: practiceDaysPerWeek,
     dailyNew: dailyNew,
     target: target,
   );
   final asks = <String>[
     if (target == null || target <= 0)
       'About how many new words and grammar will it take?',
-    if (!pace.fits) 'Fewer, a later due date, or more lessons a week?',
+    if (!pace.fits) 'Fewer, a later due date, or more days a week of practice?',
     if (days < kSmallGoalMinDays)
       'A small goal runs 2 to 6 weeks. This goal ends in ${spanWords(days)}.',
   ];
@@ -376,15 +377,15 @@ GoalCheck checkBigStretch({
       [pace.line, ...asks].join(' '));
 }
 
-/// C5 for a big goal: the weekly action, the daily lesson [lessonsPerWeek] days a week.
-GoalCheck checkWeeklyAction(int lessonsPerWeek) {
-  if (lessonsPerWeek < kMinLessonsPerWeek ||
-      lessonsPerWeek > kMaxLessonsPerWeek) {
+/// C5 for a big goal: the weekly action, daily practice [practiceDaysPerWeek] days a week.
+GoalCheck checkWeeklyAction(int practiceDaysPerWeek) {
+  if (practiceDaysPerWeek < kMinPracticeDaysPerWeek ||
+      practiceDaysPerWeek > kMaxPracticeDaysPerWeek) {
     return const GoalCheck('C5', CheckOutcome.fail,
-        'Pick how many days a week you will do the daily lesson.');
+        'Pick how many days a week you will practice.');
   }
   return GoalCheck('C5', CheckOutcome.pass,
-      'The daily lesson, ${_count(lessonsPerWeek, 'day')} a week.');
+      'Daily practice, ${_count(practiceDaysPerWeek, 'day')} a week.');
 }
 
 /// C7 for a big goal: its own weekly check-in day, [DateTime.monday] to [DateTime.sunday].
@@ -404,7 +405,7 @@ List<GoalCheck> bigGoalRuleChecks({
   required String endState,
   required int today,
   required int? dueDay,
-  required int lessonsPerWeek,
+  required int practiceDaysPerWeek,
   required int? target,
   required int? checkInWeekday,
   int dailyNew = kTeachPerDay,
@@ -415,10 +416,10 @@ List<GoalCheck> bigGoalRuleChecks({
       checkBigStretch(
           today: today,
           dueDay: dueDay,
-          lessonsPerWeek: lessonsPerWeek,
+          practiceDaysPerWeek: practiceDaysPerWeek,
           target: target,
           dailyNew: dailyNew),
-      checkWeeklyAction(lessonsPerWeek),
+      checkWeeklyAction(practiceDaysPerWeek),
       checkBigCheckIn(checkInWeekday),
     ];
 

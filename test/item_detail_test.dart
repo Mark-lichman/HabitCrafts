@@ -50,6 +50,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/quiet_room/progress_marks.dart'
     show CheckCircles, FormatTickDots, StateChip;
+import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart';
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
 
 import 'flutter_test_config.dart' show SilentAnswerChime;
 import 'jp_screen_harness.dart'
@@ -500,6 +502,86 @@ void main() {
     });
   });
 
+  // A lesson answer logs its try key as the probe id, which no probe of the item has (late
+  // fix 8:2). The expected texts are literals, so a reworded constant cannot pass by
+  // matching itself.
+  group('historyProbeLabel (lesson answers)', () {
+    const tryKey = 'pickMeaning:w1:0';
+
+    Attempt lessonAnswer(ItemDef item, int day, Source source) {
+      final a = answer(item, day, Grade.clear, source: source);
+      return Attempt(
+        itemId: a.itemId,
+        probeId: tryKey,
+        template: a.template,
+        production: a.production,
+        selfGraded: a.selfGraded,
+        atUtc: a.atUtc,
+        localDay: a.localDay,
+        grade: a.grade,
+        rating: a.rating,
+        hintLevel: a.hintLevel,
+        wasDue: a.wasDue,
+        source: a.source,
+        sessionId: a.sessionId,
+      );
+    }
+
+    test('a first-run lesson answer reads in a lesson, never its try key', () {
+      final word = firstOf(ItemKind.word);
+      expect(historyProbeLabel(word, lessonAnswer(word, today, Source.lesson)),
+          'in a lesson');
+    });
+
+    test('a repeated lesson answer reads lesson repeat, never its try key', () {
+      final word = firstOf(ItemKind.word);
+      expect(
+          historyProbeLabel(
+              word, lessonAnswer(word, today, Source.lessonRepeat)),
+          'lesson repeat');
+    });
+
+    test('the answer of every other source keeps the name of its probe', () {
+      final word = firstOf(ItemKind.word);
+      final typed = word.scoredProbes.firstWhere((p) => p.template == 'typed');
+      final others = {
+        Source.review,
+        Source.keepSharp,
+        Source.early,
+        Source.sayIt,
+        Source.unknown,
+      };
+      expect(others, {
+        for (final s in Source.values)
+          if (s != Source.lesson && s != Source.lessonRepeat) s
+      });
+      for (final s in others) {
+        expect(
+            historyProbeLabel(word,
+                answer(word, today, Grade.clear, probe: typed, source: s)),
+            'Type the reading',
+            reason: s.name);
+      }
+    });
+
+    testWidgets(
+        'the item page shows a lesson answer and a repeat with no raw try key',
+        (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      await record(store, lessonAnswer(word, today - 3, Source.lesson));
+      await record(store, lessonAnswer(word, today - 2, Source.lessonRepeat));
+      await pumpItem(tester, store, word);
+
+      expect(showsPart('Right · in a lesson'), isTrue);
+      expect(showsPart('Right · lesson repeat'), isTrue);
+      expect(find.textContaining(tryKey), findsNothing);
+      expect(find.textContaining('pickMeaning'), findsNothing);
+      // The first run earns its tick and the repeat changes nothing (PIN-3).
+      expect(find.textContaining('not counted'), findsOneWidget);
+    });
+  });
+
   // The two notes stay live code for an item with no production probe or one template, which
   // no course kind is (plan 2026-11-06, Task 6), so a synthetic item shows each one.
   group('itemNotesOf (A8, PIN-15)', () {
@@ -644,25 +726,60 @@ void main() {
     });
 
     testWidgets(
-        'a New item with no schedule says what brings it into the daily lesson',
+        'a New item with no schedule says what brings it into the daily practice',
         (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
       await pumpItem(tester, store, word);
       expect(shows('New'), isTrue);
       expect(showsNoTicks(), isTrue);
-      // The literal, not the constant: the screen must name the two ways in (a studied
-      // lesson, a goal), so a reworded constant cannot pass by matching itself.
+      // The literal, not the constant: the screen must name the two ways in (starting the
+      // item's lesson, marking it studied), so a reworded constant cannot pass by matching
+      // itself. A goal alone is no way in: daily practice takes new items only from the
+      // unfinished lessons of the recent window (plan 2026-12-16, D10).
       expect(
-          shows('Not in your daily lesson yet. It joins once its lesson is '
-              'studied or a goal uses it.'),
+          shows('Not in your daily practice yet. It joins once you start its '
+              'lesson or mark it studied.'),
           isTrue);
+      expect(find.textContaining('a goal uses it'), findsNothing);
       expect(shows(kNotQueuedLine), isTrue);
       // The old rule: an item arriving on its own with the daily new items.
       for (final stale in ['It arrives', 'daily new items', 'daily intake']) {
         expect(find.textContaining(stale), findsNothing, reason: stale);
       }
       expect(shows(kNoAnswersLine), isTrue);
+    });
+
+    testWidgets(
+        "the item page shows the item's tree from seed to blossom, its own stage marked "
+        '(plan 2026-12-16-lessons-and-learning-tree, Task 11)', (tester) async {
+      final store = JpStoreMemory();
+      final word = firstOf(ItemKind.word);
+      await pumpItem(tester, store, word);
+      expect(shows(kItemTreeHeading), isTrue);
+      final tree = find.byType(ItemTreeWidget);
+      expect(tree, findsOneWidget);
+      expect(tester.widget<ItemTreeWidget>(tree).growth.stage, ItemStage.seed);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('item-tree-stage seed')),
+              matching: find.byKey(const ValueKey('item-tree-now'))),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('item-tree-stage blossom')),
+          findsOneWidget);
+      // The path draws the tick dots, so the tree draws none of its own.
+      expect(tester.widget<ItemTreeWidget>(tree).leafDots, isFalse);
+      expect(find.descendant(of: tree, matching: find.byType(FormatTickDots)),
+          findsNothing);
+      // One leaf per format the item has.
+      expect(
+          tester
+              .widget<ItemTreeWidget>(tree)
+              .growth
+              .leaves
+              .map((l) => l.format)
+              .toSet(),
+          word.formats);
     });
 
     testWidgets(
@@ -885,7 +1002,7 @@ void main() {
       expect(shows(earlyCountsLine(srsBefore.dueDay)), isTrue);
       expect(
           shows(
-              'Right again. It counts when it comes up in your daily lesson.'),
+              'Right again. It counts when it comes up in your daily practice.'),
           isTrue);
       expect(
           find.textContaining(

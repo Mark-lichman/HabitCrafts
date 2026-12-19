@@ -139,7 +139,8 @@ class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
-      final launch = await onLaunch(widget.clock.now(), store, catalog);
+      final launch = await onLaunch(widget.clock.now(), store, catalog,
+          LaunchSettings(lessons: await launchLessons()));
       if (mounted) setState(() => _launch = launch);
     } catch (e, s) {
       reportCaught(e, s, reason: "while deciding today's launch");
@@ -182,6 +183,8 @@ class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
       );
     }
     return QrStudyScaffold(
+      // SessionLayout sets its own widths: on a wide screen the tree panel sits beside it.
+      maxWidth: double.infinity,
       child: SessionWidget(
         plan: launch.plan!,
         store: _store!,

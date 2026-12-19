@@ -1,9 +1,9 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The Welcome back screen (plan 2026-11-02, Task 20, D9, PIN-9; plan 2026-11-30, Task 6). After
-// two or more missed local days, `onLaunch` builds the Welcome back plan (the daily lesson with
+// two or more missed local days, `onLaunch` builds the Welcome back plan (the daily practice with
 // New paused) and the app opens here before Today: the days away, the items in today's
-// lesson, New paused for today, any cached old-rule Shaky items with what the rule does with
+// practice, New paused for today, any cached old-rule Shaky items with what the rule does with
 // them, and one loud Start.
 //
 // 🚨 IT READS, NEVER WRITES. The screen reads the stored return plan and the record; it writes
@@ -38,7 +38,7 @@ class WelcomeBackSummary {
   /// Local days with no session since the last one.
   final int daysAway;
 
-  /// The items in today's lesson.
+  /// The items in today's practice.
   final int items;
 
   /// The Welcome back plan holds no New entries.
@@ -64,10 +64,10 @@ Future<WelcomeBackSummary> welcomeBackSummary(
   );
 }
 
-/// The line under the days away: the size of today's lesson.
+/// The line under the days away: the size of today's practice.
 String welcomeBackLessonLine(int items) => items == 0
     ? 'Nothing to practice today.'
-    : "Today's lesson has ${_plural(items, 'item')}.";
+    : "Today's practice has ${_plural(items, 'item')}.";
 
 /// The line when New is paused: only for today, never until a backlog clears.
 const String kWelcomeBackNewPaused =
@@ -135,8 +135,9 @@ class _WelcomeBackWidgetState extends State<WelcomeBackWidget> {
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
-      final launch =
-          widget.launch ?? await onLaunch(widget.clock.now(), store, catalog);
+      final launch = widget.launch ??
+          await onLaunch(widget.clock.now(), store, catalog,
+              LaunchSettings(lessons: await launchLessons()));
       if (launch.plan == null) {
         throw StateError('no plan for today (${launch.decision.name})');
       }

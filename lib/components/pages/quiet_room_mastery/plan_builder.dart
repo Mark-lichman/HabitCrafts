@@ -1,5 +1,5 @@
-// The daily lesson builder (plan 2026-11-30, Task 6; docs/learning-and-mastery-pathways.md,
-// "Daily lesson"). `buildPlan` reads the study record and the learner's goals and returns one
+// The daily practice builder (plan 2026-11-30, Task 6; docs/learning-and-mastery-pathways.md,
+// "Daily practice"). `buildPlan` reads the study record and the learner's goals and returns one
 // local day's `DayPlan`: ordered `QueueEntry` rows in three parts. It writes nothing; the caller
 // serialises the plan into the day's `DayRecord` (jp_store.dart), so the record keeps the part
 // of each card ([DayRecordParts]).
@@ -13,11 +13,20 @@
 //     course ([firstLessonsIntake], operator ruling 2026-12-06, #322): words and grammar taken
 //     in turn, lowest lesson first, each opened with a teach card. Once a lesson is studied or a
 //     goal supplies items, the rules above take over.
+//     Given the course's lesson cut (`lessons`), every one of these sources passes one more
+//     filter: an item is new only while it is on an unfinished lesson added in the recent
+//     window (`kRecentLessonDays`, daily_choosing.dart; plan 2026-12-16, Task 7, D10). A goal
+//     item or a first-course item outside that window waits. A foundation item
+//     (`ItemDef.isFoundation`) sits on no lesson and passes the filter, so a grammar point
+//     still opens after its conjugation ideas (operator ruling 2026-12-17). A build with no
+//     lesson cut keeps the sources above unfiltered.
 //   * Practice: items in Learning. Goal items from studied lessons first, then goal items a
 //     lesson taught, with [kStudiedWordPlaces] places kept for studied words no goal uses,
 //     latest lesson first. When goal items run short, studied items fill the rest, then any
 //     other item in Learning. An untouched item on a studied lesson is new to Learning: it may
 //     fill a place too, it counts toward the day's cap of new items, and it pauses with New.
+//     With the lesson cut, it must also pass the recent-lesson filter New passes, which a
+//     foundation item passes too.
 //   * Keep: today's surprise checks, at most [kChecksPerDay] (check_scheduler.dart), and about
 //     1 day in [kResurfaceEvery] one Mastered item that FSRS says is due ([resurfacesByFsrs]).
 //
@@ -27,7 +36,7 @@
 //   * two or more days were missed (return mode, the Welcome back plan, D9);
 //   * Keep and Practice already pass the target, about 15 minutes ([kTargetSeconds]);
 //   * the day's cap of new items is spent: [kNewPerDay], or [kNewPerDayFinished] when the
-//     previous day's lesson was answered to its end. The cap counts every item first answered
+//     previous day's practice was answered to its end. The cap counts every item first answered
 //     today, extra practice included, and at most [kTeachPerDay] of them may be new to the
 //     learner (not on a studied lesson).
 //
@@ -43,11 +52,14 @@
 import 'dart:convert';
 
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lessons/daily_choosing.dart';
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
 import 'check_scheduler.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
+import 'jp_event.dart' show JpEventKind;
 import 'jp_store.dart';
 import 'local_day.dart';
 import 'mastery_rule.dart';
@@ -70,21 +82,21 @@ const Map<ItemKind, int> kCostSeconds = {
   ItemKind.particle: 25,
 };
 
-/// The items in one daily lesson (Daily lesson rule 1).
+/// The items in one daily practice (Daily practice rule 1).
 const int kLessonSize = 10;
 
-/// The most New items in one lesson.
+/// The most New items in one daily practice.
 const int kNewPerLesson = 2;
 
-/// New items a day, and the cap when the previous day's lesson was answered to its end
+/// New items a day, and the cap when the previous day's practice was answered to its end
 /// (Learning rule 9). Both kinds of new count: new to the learner and new to Learning.
 const int kNewPerDay = 8;
 const int kNewPerDayFinished = 12;
 
-/// The most items new to the learner (not on a studied lesson) a day (Daily lesson rule 5).
+/// The most items new to the learner (not on a studied lesson) a day (Daily practice rule 5).
 const int kTeachPerDay = 2;
 
-/// Practice places kept for studied words no goal uses (Daily lesson rule 4).
+/// Practice places kept for studied words no goal uses (Daily practice rule 4).
 const int kStudiedWordPlaces = 2;
 
 /// A Mastered item resurfaces about 1 day in this many.
@@ -96,7 +108,7 @@ const int kReturnModeDaysMissed = 2;
 /// Level-0 items (particles, forms, pairs, table rows) first in the intake order.
 const int kFoundationNewPerDay = 2;
 
-/// The numbers one lesson is built with. Tests and the simulator pass smaller ones.
+/// The numbers one daily practice is built with. Tests and the simulator pass smaller ones.
 class PlanBudget {
   const PlanBudget({
     this.targetSeconds = kTargetSeconds,
@@ -119,13 +131,13 @@ class PlanBudget {
   int costOf(ItemKind kind) => costSeconds[kind] ?? 15;
 }
 
-/// The parts of the daily lesson, in display order. `newItems` because `new` is a keyword.
+/// The parts of the daily practice, in display order. `newItems` because `new` is a keyword.
 enum PlanSection {
   newItems,
   practice,
   keep;
 
-  /// The part named [name]. A plan stored before the daily lesson names the old sections:
+  /// The part named [name]. A plan stored before the daily practice names the old sections:
   /// `'keepSharp'` reads as Keep, `'newItems'` as New, and every other old section name as
   /// Practice. Any other name reads as Practice too, so a stored plan never throws.
   static PlanSection fromName(Object? name) => switch (name) {
@@ -159,7 +171,7 @@ enum NewSkip {
   String get legacyName => this == capReached ? targetSpent.name : name;
 }
 
-/// One row of the lesson: one item, asked once (unless re-asked or requeued).
+/// One row of the practice: one item, asked once (unless re-asked or requeued).
 class QueueEntry {
   const QueueEntry({
     required this.itemId,
@@ -192,7 +204,7 @@ class QueueEntry {
   /// pick. The teach card earns nothing.
   final bool teach;
 
-  /// The item had no answer when the lesson was built: it counts toward the day's new cap.
+  /// The item had no answer when the practice was built: it counts toward the day's new cap.
   final bool fresh;
 
   /// A surprise check. Never shown as one, and never with a date.
@@ -337,7 +349,7 @@ class QueueEntry {
 const double _kLegacyGateFactor = 1.5;
 const int _kLegacyRepairSlotSeconds = 90;
 
-/// One local day's lesson, or one extra practice.
+/// One local day's practice, or one extra practice.
 class DayPlan {
   const DayPlan({
     required this.day,
@@ -371,7 +383,7 @@ class DayPlan {
   /// Extra practice: New and Practice only, no surprise check.
   final bool extra;
 
-  /// The old end card's offers. The daily lesson never makes one: extra practice replaces
+  /// The old end card's offers. The daily practice never makes one: extra practice replaces
   /// them (plan 2026-11-30, Task 11 shows it). Kept so a stored plan and the session still
   /// read them.
   final bool stretchOffer;
@@ -502,8 +514,8 @@ class DayPlan {
           QueueEntry.fromJson(Map<String, dynamic>.from(e as Map)),
       ];
 
-  /// Reads [toJson]'s form, `newSkipReason` before `newSkip`. A plan stored before the daily
-  /// lesson reads too: its sections read as parts, its old fields are ignored, and a missing
+  /// Reads [toJson]'s form, `newSkipReason` before `newSkip`. A plan stored before daily
+  /// practice reads too: its sections read as parts, its old fields are ignored, and a missing
   /// new field takes its default.
   factory DayPlan.fromJson(Map<String, dynamic> j) => DayPlan(
         day: j['day'] as int,
@@ -642,7 +654,7 @@ List<ItemDef> firstLessonsIntake(
   return out;
 }
 
-/// Whether [catalog] holds no item the daily lesson can ask: an empty course.
+/// Whether [catalog] holds no item the daily practice can ask: an empty course.
 bool courseIsEmpty(ItemCatalog catalog) =>
     !catalog.items.any((i) => i.scoredProbes.isNotEmpty);
 
@@ -684,9 +696,13 @@ List<AttemptFormat>? formatsAfterUnscoredSay(ItemDef item, QueueEntry entry) {
   return any.isEmpty ? null : any;
 }
 
-/// Builds [day]'s daily lesson from the record and [goals] (see the file comment), or with
+/// Builds [day]'s daily practice from the record and [goals] (see the file comment), or with
 /// [extra] an extra practice. [day] defaults to [clock]'s today. [daysMissed] is the number of
-/// local days with no session since the last one; two or more pauses New (D9).
+/// local days with no session since the last one; two or more pauses New (D9). [lessons] is
+/// the course cut into lessons (lesson_builder.dart): given, New and the untouched items of
+/// Practice come only from the unfinished lessons added in the recent window
+/// ([LessonStanding.newItemScope]), apart from the lesson-free foundation items, which pass.
+/// Null keeps the New sources unfiltered.
 Future<DayPlan> buildPlan({
   int? day,
   PlanBudget budget = PlanBudget.standard,
@@ -697,6 +713,7 @@ Future<DayPlan> buildPlan({
   bool extra = false,
   Clock clock = const SystemClock(),
   Scheduler scheduler = const FsrsScheduler(),
+  List<LessonSheet>? lessons,
 }) async {
   final today = day ?? clock.today();
   final returnMode = daysMissed >= kReturnModeDaysMissed;
@@ -711,6 +728,23 @@ Future<DayPlan> buildPlan({
   bool untouched(String id) => statusOf(id) == MasteryStatus.neu;
   bool learning(String id) => statusOf(id) == MasteryStatus.learning;
   bool askable(String id) => items[id]?.scoredProbes.isNotEmpty ?? false;
+
+  // The items that may be new today: those of the unfinished lessons added in the recent
+  // window (D10). Null, with no lesson cut, lets every item through. A foundation item
+  // (`ItemDef.isFoundation`) sits on no lesson, so the filter lets it through too, and a
+  // grammar point still opens after its conjugation ideas (operator ruling 2026-12-17).
+  final Set<String>? newScope = lessons == null
+      ? null
+      : LessonStanding.fromRecord(
+          lessons,
+          studiedEvents: await store.eventsOfKind(JpEventKind.studied),
+          attempts: attempts,
+          done: await store.lessonsDone(),
+        ).newItemScope(today);
+  bool mayBeNew(String id) =>
+      newScope == null ||
+      newScope.contains(id) ||
+      (items[id]?.isFoundation ?? false);
 
   // The day's new items so far: each item's first answer, and whether it was on a sheet. A
   // later build's grade, source or template (D3) moves nothing, so it is no first answer.
@@ -801,9 +835,11 @@ Future<DayPlan> buildPlan({
   final hasGoals = goalIds.isNotEmpty;
   final anyGoal = goalIds.toSet();
 
-  // Practice candidates, in tiers. An untouched item may join only when it is on a sheet.
+  // Practice candidates, in tiers. An untouched item may join only when it is on a sheet and
+  // may be new today.
   bool practiceable(String id) =>
-      askable(id) && (learning(id) || (untouched(id) && met.contains(id)));
+      askable(id) &&
+      (learning(id) || (untouched(id) && met.contains(id) && mayBeNew(id)));
   final goalTier = [
     for (final id in goalIds)
       if (met.contains(id) && practiceable(id)) id,
@@ -841,7 +877,7 @@ Future<DayPlan> buildPlan({
       final item = items[id]!;
       if (!fits(item)) return false;
       if (untouched(id)) {
-        if (fresh <= 0) return false;
+        if (fresh <= 0 || !mayBeNew(id)) return false;
         fresh--;
       }
       taken.add(id);
@@ -894,11 +930,13 @@ Future<DayPlan> buildPlan({
   if (newSkip == NewSkip.none && room > 0) {
     final most = [kNewPerLesson, room, newLeft].reduce((a, b) => a < b ? a : b);
     final Iterable<ItemDef> candidates;
+    // Every source passes the recent-lesson filter ([mayBeNew], D10).
     if (hasGoals) {
       // The goal's open small goals, nearest due date first: items not on a sheet, taught.
       candidates = [
         for (final id in goalIds)
-          if (untouched(id) && !met.contains(id) && askable(id)) items[id]!
+          if (untouched(id) && !met.contains(id) && askable(id) && mayBeNew(id))
+            items[id]!
       ];
     } else if (studiedSet.isEmpty) {
       // No goal and no studied lesson: the first lessons' untouched items, words and grammar
@@ -907,7 +945,7 @@ Future<DayPlan> buildPlan({
           catalog,
           {
             for (final i in catalog.items)
-              if (!untouched(i.id) || !askable(i.id)) i.id
+              if (!untouched(i.id) || !askable(i.id) || !mayBeNew(i.id)) i.id
           },
           budget.lessonSize * 4);
     } else {
@@ -916,14 +954,19 @@ Future<DayPlan> buildPlan({
           catalog,
           {
             for (final i in catalog.items)
-              if (!met.contains(i.id) || !untouched(i.id) || !askable(i.id))
+              if (!met.contains(i.id) ||
+                  !untouched(i.id) ||
+                  !askable(i.id) ||
+                  !mayBeNew(i.id))
                 i.id
           },
           budget.lessonSize * 4);
     }
     for (final item in candidates) {
       if (newEntries.length >= most) break;
-      if (planned.contains(item.id) || !fits(item)) continue;
+      if (planned.contains(item.id) || !fits(item) || !mayBeNew(item.id)) {
+        continue;
+      }
       final teach = !met.contains(item.id);
       if (teach) {
         if (teachLeft <= 0) continue;

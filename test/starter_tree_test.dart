@@ -116,7 +116,7 @@ BigGoal goal(String id, String endState, int dueDay) => BigGoal(
       dueDay: dueDay,
       checkInWeekday: DateTime.sunday,
       ifThen: const IfThen(cue: 'it is Sunday', action: 'check in'),
-      lessonsPerWeek: 5,
+      practiceDaysPerWeek: 5,
       sizeEstimate: 100,
     );
 
@@ -146,7 +146,7 @@ bool nothingLeft(String id) => false;
 List<StarterSkill> treeOf(
   BigGoal big,
   StarterTemplate template, {
-  int lessonsPerWeek = 5,
+  int practiceDaysPerWeek = 5,
   bool Function(String itemId) leftLearning = nothingLeft,
   int dailyNew = kTeachPerDay,
   List<SmallGoal> openSkills = const [],
@@ -156,7 +156,7 @@ List<StarterSkill> treeOf(
       template: template,
       catalog: catalog,
       today: today,
-      lessonsPerWeek: lessonsPerWeek,
+      practiceDaysPerWeek: practiceDaysPerWeek,
       leftLearning: leftLearning,
       dailyNew: dailyNew,
       openSkills: openSkills,
@@ -356,7 +356,8 @@ void main() {
 
       test('a first skill that runs past a near due day ends on it', () {
         final near = goal(big.id, big.endState, today + 30);
-        final slow = treeOf(near, template, lessonsPerWeek: 1, dailyNew: 1);
+        final slow =
+            treeOf(near, template, practiceDaysPerWeek: 1, dailyNew: 1);
         expect(slow, isNotEmpty);
         expect(slow.first.draft.endDay, today + 30);
       });
@@ -575,7 +576,7 @@ void main() {
           template: template,
           catalog: catalog,
           today: today,
-          lessonsPerWeek: 5,
+          practiceDaysPerWeek: 5,
           leftLearning: nothingLeft,
         );
 
@@ -664,21 +665,21 @@ void main() {
     });
 
     test('a slower pace gives a big sheet a longer span', () {
-      final fast = treeOf(big, template, lessonsPerWeek: 7);
-      final slow = treeOf(big, template, lessonsPerWeek: 1);
+      final fast = treeOf(big, template, practiceDaysPerWeek: 7);
+      final slow = treeOf(big, template, practiceDaysPerWeek: 1);
       expect(fast.first.draft.endDay - fast.first.startDay, kSmallGoalMinDays);
-      expect(spanFor(fresh: 6, lessonsPerWeek: 1, dailyNew: 1), 42);
-      expect(
-          spanFor(fresh: 6, lessonsPerWeek: 7, dailyNew: 1), kSmallGoalMinDays);
-      expect(spanFor(fresh: 30, lessonsPerWeek: 2, dailyNew: 8), 14);
-      expect(spanFor(fresh: 40, lessonsPerWeek: 1, dailyNew: 8), 35);
+      expect(spanFor(fresh: 6, practiceDaysPerWeek: 1, dailyNew: 1), 42);
+      expect(spanFor(fresh: 6, practiceDaysPerWeek: 7, dailyNew: 1),
+          kSmallGoalMinDays);
+      expect(spanFor(fresh: 30, practiceDaysPerWeek: 2, dailyNew: 8), 14);
+      expect(spanFor(fresh: 40, practiceDaysPerWeek: 1, dailyNew: 8), 35);
       expect(
           slow.last.draft.endDay, greaterThanOrEqualTo(fast.last.draft.endDay));
     });
 
     test('a slower pace through the daily limit pushes the tree later', () {
-      final fast = treeOf(big, template, lessonsPerWeek: 7, dailyNew: 1);
-      final slow = treeOf(big, template, lessonsPerWeek: 1, dailyNew: 1);
+      final fast = treeOf(big, template, practiceDaysPerWeek: 7, dailyNew: 1);
+      final slow = treeOf(big, template, practiceDaysPerWeek: 1, dailyNew: 1);
       expect(slow.first.draft.endDay, greaterThan(fast.first.draft.endDay));
     });
 
@@ -694,7 +695,7 @@ void main() {
     test('a skill that runs past the due day ends on it, if 2 weeks remain',
         () {
       final near = goal('five', 'Speak like a 5-year-old.', today + 30);
-      final tree = treeOf(near, template, lessonsPerWeek: 1, dailyNew: 1);
+      final tree = treeOf(near, template, practiceDaysPerWeek: 1, dailyNew: 1);
       expect(tree.map((s) => s.key), ['words-1']);
       expect(tree.single.draft.endDay, today + 30);
     });
@@ -712,8 +713,8 @@ void main() {
     });
 
     test('a pace out of range reads as the nearest pace', () {
-      final zero = treeOf(big, template, lessonsPerWeek: 0);
-      final one = treeOf(big, template, lessonsPerWeek: 1);
+      final zero = treeOf(big, template, practiceDaysPerWeek: 0);
+      final one = treeOf(big, template, practiceDaysPerWeek: 1);
       expect(zero.map((s) => s.draft.endDay), one.map((s) => s.draft.endDay));
     });
   });
@@ -724,26 +725,29 @@ void main() {
           template: StarterTemplate.everydayTalk,
           catalog: thirty,
           today: today,
-          lessonsPerWeek: 5,
+          practiceDaysPerWeek: 5,
           leftLearning: nothingLeft,
           dailyNew: dailyNew ?? kTeachPerDay,
         );
 
-    test('a 30-item sheet at 5 lessons a week spans 21 days by default', () {
+    test(
+        'a 30-item sheet at 5 days a week of practice spans 21 days by default',
+        () {
       final tree = starterTree(
         big: goal('five', 'Speak like a 5-year-old.', today + 400),
         template: StarterTemplate.everydayTalk,
         catalog: thirty,
         today: today,
-        lessonsPerWeek: 5,
+        practiceDaysPerWeek: 5,
         leftLearning: nothingLeft,
       );
       expect(tree.single.draft.toolIds, hasLength(30));
       expect(tree.single.startDay, today);
       expect(tree.single.draft.endDay, today + 21);
-      expect(spanFor(fresh: 30, lessonsPerWeek: 5, dailyNew: kTeachPerDay), 21);
+      expect(spanFor(fresh: 30, practiceDaysPerWeek: 5, dailyNew: kTeachPerDay),
+          21);
       // The daily new limit would have given the shortest span.
-      expect(spanFor(fresh: 30, lessonsPerWeek: 5, dailyNew: kNewPerDay),
+      expect(spanFor(fresh: 30, practiceDaysPerWeek: 5, dailyNew: kNewPerDay),
           kSmallGoalMinDays);
     });
 
@@ -948,7 +952,7 @@ void main() {
           template: template,
           catalog: mixed,
           today: today,
-          lessonsPerWeek: 5,
+          practiceDaysPerWeek: 5,
           leftLearning: nothingLeft,
         );
 

@@ -886,7 +886,8 @@ void main() {
       expect(find.text(kDidItHappen), findsNothing);
     });
 
-    testWidgets('the Tonight panel shows "Did it happen?" over the lesson card',
+    testWidgets(
+        'the Tonight panel shows "Did it happen?" over the daily practice card',
         (tester) async {
       await pumpScreen(
           tester,

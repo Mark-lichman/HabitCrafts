@@ -40,7 +40,7 @@ const String kGoalKindSmall = 'small';
 /// The `kind` of a self-assessment document.
 const String kGoalKindAssessment = 'assessment';
 
-/// Stores the signed-in learner's goals, and loads them for the daily lesson.
+/// Stores the signed-in learner's goals, and loads them for the daily practice.
 class GoalStore extends GoalSource {
   GoalStore({required this.firestore, required this.uid});
 

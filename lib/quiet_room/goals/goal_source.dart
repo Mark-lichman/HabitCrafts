@@ -1,23 +1,23 @@
-// The goals the daily lesson reads (plan docs/plans/2026-11-30-learning-mastery-build.md,
+// The goals the daily practice reads (plan docs/plans/2026-11-30-learning-mastery-build.md,
 // Task 23, D14).
 //
 // The lesson builder stays pure: it takes a [GoalSnapshot], and a [GoalSource] loads one. The
 // account's goals load through `GoalStore` (goal_store.dart, Task 14), which reads
-// `users/{uid}/jp_goals`. With no goals, or with [EmptyGoalSource], the daily lesson draws only
+// `users/{uid}/jp_goals`. With no goals, or with [EmptyGoalSource], the daily practice draws only
 // from studied lessons.
 //
 // One shared default, [SharedGoalSource] (Task 26), reads [sharedGoalSource] on each load: the
 // goal store of the signed-in, non-anonymous user, else [EmptyGoalSource]. It resolves the
 // user per load, so a sign-in, sign-out or account switch takes effect on the next load.
 // Every reader defaults to it:
-//   - the daily lesson: LaunchSettings (relaunch.dart);
+//   - the daily practice: LaunchSettings (relaunch.dart);
 //   - the Japanese home: QuietRoomJapaneseWidget (quiet_room_japanese_widget.dart);
-//   - the signed-in Today screen: QuietRoomTodayWidget and DailyLessonCard
+//   - the signed-in Today screen: QuietRoomTodayWidget and DailyPracticeCard
 //     (quiet_room_today_widget.dart), and TonightPanel (tonight_card.dart);
-//   - the Studied toggles: changeStudied, StudiedLessonToggle and StudiedSheetsList
-//     (studied_toggle.dart), which LessonPageWidget, QuietRoomGrammarWidget and the Library's
-//     Sheets tab (QuietRoomLibraryWidget) show.
-// So the daily lesson draws from stored goals, and the Studied notice names goal words.
+//   - the Studied toggles: changeStudied, StudiedLessonToggle, StudiedSheetsList and
+//     SheetStudiedSwitch (studied_toggle.dart), which LessonPageWidget, QuietRoomGrammarWidget
+//     and Your tree in the Library (YourTree, your_tree_widget.dart) show.
+// So the daily practice draws from stored goals, and the Studied notice names goal words.
 // The small goal setup (GoalSetupWidget, goal_setup_widget.dart, Task 16) also reads
 // [sharedGoalSource] when no source is passed, and saves to it when it is the goal store.
 // The big goal screen (BigGoalWidget, big_goal_widget.dart, Task 24) does the same.

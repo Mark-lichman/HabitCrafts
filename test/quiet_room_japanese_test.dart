@@ -1,8 +1,8 @@
 // Widget tests for the Japanese home, which is Tonight (plan 2026-11-02, Task 27, D20; plan
 // 2026-11-30, Task 11, End state 15): the launch it resolves before it builds (the seed
-// confirmation on a first launch, the lesson card on today, resume and done), the launch it
-// resolves again when a warm app meets a new local day, the card count and its parts read from
-// a memory store, the done state ("Done. Close the app.", what the lesson moved on the goal,
+// confirmation on a first launch, the daily practice card on today, resume and done), the launch
+// it resolves again when a warm app meets a new local day, the card count and its parts read
+// from a memory store, the done state ("Done. Close the app.", what the practice moved on the goal,
 // and the Extra practice card), all drawn by the Tonight card it shares with the signed-in
 // Today (tonight_card.dart, Task 25; quiet_room_today_tonight_test.dart), the mastered count,
 // the kept rate and the study nights line (no session dots, D6), the core skills (Task 12:
@@ -40,6 +40,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
+    show QuietRoomReviewPage;
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
@@ -53,6 +55,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/topics_widget.da
 import 'package:habit_craft/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets;
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/backend/push_notifications/push_notifications_handler.dart';
 import 'package:habit_craft/components/pages/quiet_room_auth/quiet_room_login_widget.dart'
@@ -415,7 +419,7 @@ void main() {
       ]);
       expect(todaySectionsLine(plan),
           '12 cards: 2 new (4 cards), 5 practice, 3 surprise checks');
-      // A stored stretch from before the daily lesson adds no part: the count is the plan's.
+      // A stored stretch from before the daily practice adds no part: the count is the plan's.
       final stretched = DayPlan.fromJson({
         ...emptyPlan().toJson(),
         'entries': many(2, PlanSection.practice),
@@ -526,7 +530,7 @@ void main() {
     });
 
     testWidgets(
-        'a finished day shows "Done. Close the app.", what the lesson moved, and the '
+        'a finished day shows "Done. Close the app.", what the practice moved, and the '
         'Extra practice card; no Start', (tester) async {
       await pumpHub(tester, await doneStore());
 
@@ -551,7 +555,7 @@ void main() {
     });
 
     testWidgets(
-        'the lesson card and the Extra practice card are the shared Tonight card '
+        'the daily practice card and the Extra practice card are the shared Tonight card '
         '(Task 25)', (tester) async {
       await pumpHub(tester, await doneStore());
       final tonight = find.byType(TonightCard);
@@ -575,7 +579,7 @@ void main() {
 
     testWidgets(
         'Extra practice opens a session on an extra plan, and the day keeps its '
-        'finished daily lesson', (tester) async {
+        'finished daily practice', (tester) async {
       final store = await doneStore();
       final before = (await store.day(day0))!;
       await pumpHub(tester, store);
@@ -591,7 +595,8 @@ void main() {
       expect(plan.section(PlanSection.keep), isEmpty,
           reason: 'extra practice has no surprise checks');
       final after = (await store.day(day0))!;
-      expect(after.plan, before.plan, reason: "the daily lesson's plan stays");
+      expect(after.plan, before.plan,
+          reason: "the daily practice's plan stays");
       expect(after.completed, isTrue);
       expect(after.position, before.position);
 
@@ -601,13 +606,14 @@ void main() {
     });
 
     testWidgets(
-        'after a reset with nothing studied, Extra practice opens the first '
-        "lessons' items, each taught (#322)", (tester) async {
-      // A seed with no studied lesson: New teaches the course's first lessons.
+        'after a reset with nothing studied and one lesson taken, Extra practice '
+        "opens that lesson's items, each taught (#322, #453)", (tester) async {
+      // A seed with no studied lesson, then one lesson answer: New teaches that lesson.
       final store = JpStoreMemory();
       await seedFromLessons(day0, store, catalog,
           nowUtc: at(day0).toUtc(),
           lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      final lesson = await takeFirstLesson(store);
       final launch = await onLaunch(at(day0), store, catalog);
       await store.putDay(launch.record!.copyWith(completed: true));
       await pumpHub(tester, store);
@@ -619,12 +625,16 @@ void main() {
       expect(session, findsOneWidget);
       final plan = tester.widget<SessionWidget>(session).plan;
       expect(plan.extra, isTrue);
-      expect(plan.section(PlanSection.newItems), isNotEmpty);
-      expect(plan.section(PlanSection.newItems).every((e) => e.teach), isTrue);
+      final fresh = plan.section(PlanSection.newItems);
+      expect(fresh, isNotEmpty);
+      expect(fresh.every((e) => e.teach), isTrue);
+      // Extra practice takes New by the daily rule: only from the lesson taken.
+      expect(fresh.every((e) => lesson.contains(e.itemId)), isTrue,
+          reason: '$fresh');
     });
 
     testWidgets(
-        'with a stored goal, the done card says what the lesson moved on it',
+        'with a stored goal, the done card says what the practice moved on it',
         (tester) async {
       final store = JpStoreMemory();
       final item = catalog.ofKind(ItemKind.word).first;
@@ -662,6 +672,53 @@ void main() {
       expect(find.byType(SessionWidget), findsOneWidget);
       final plan = DayPlan.decode((await store.day(day0))!.plan);
       expect(find.text(sectionPosition(plan, 0)), findsOneWidget);
+    });
+  });
+
+  // Each app caller of onLaunch passes the course lessons, so the stored plan takes New by
+  // one rule whichever screen builds it first. With nothing studied and no lesson taken, a
+  // caller that drops the lessons stores New from the old rule, and its case fails.
+  group('every onLaunch caller passes the lessons (#453)', () {
+    /// A seed with no studied lesson and no stored day plan.
+    Future<JpStoreMemory> noLessonStore() async {
+      final store = JpStoreMemory();
+      await seedFromLessons(day0, store, catalog,
+          nowUtc: at(day0).toUtc(),
+          lessons: const SeedLessons(wordLessons: {}, grammarLessons: {}));
+      expect(await store.day(day0), isNull);
+      return store;
+    }
+
+    Future<void> expectNoNew(JpStore store) async {
+      final plan = DayPlan.decode((await store.day(day0))!.plan);
+      expect(plan.section(PlanSection.newItems), isEmpty);
+    }
+
+    testWidgets('the Japanese home stores a plan with no New', (tester) async {
+      final store = await noLessonStore();
+      await pumpHub(tester, store);
+      await expectNoNew(store);
+    });
+
+    testWidgets('the review page stores a plan with no New', (tester) async {
+      final store = await noLessonStore();
+      await pumpStudyScreen(
+          tester,
+          QuietRoomReviewPage(
+              store: store, catalog: catalog, clock: FixedClock(at(day0))));
+      await settle(tester);
+      await expectNoNew(store);
+    });
+
+    testWidgets('Welcome back with no launch stores a plan with no New',
+        (tester) async {
+      final store = await noLessonStore();
+      await pumpStudyScreen(
+          tester,
+          WelcomeBackWidget(
+              store: store, catalog: catalog, clock: FixedClock(at(day0))));
+      await settle(tester);
+      await expectNoNew(store);
     });
   });
 
@@ -852,8 +909,16 @@ void main() {
               (w) => w is ListView && w.scrollDirection == Axis.horizontal),
           findsNothing,
           reason: 'no horizontal strip');
-      expect(find.textContaining(RegExp(r'第\d+課')), findsNothing,
-          reason: 'no lesson number on the home');
+      // No lesson number on the home, but for the one lesson its lesson card suggests (plan
+      // 2026-12-16-lessons-and-learning-tree, Task 13): no strip of numbers.
+      final number = find.textContaining(RegExp(r'第\d+課'));
+      final lessonCard = find.byKey(const ValueKey('home-lesson-card'));
+      expect(
+          find.descendant(of: lessonCard, matching: number).evaluate().length,
+          number.evaluate().length,
+          reason: 'no lesson number on the home outside the lesson card');
+      expect(number.evaluate().length, lessThanOrEqualTo(1),
+          reason: 'the lesson card names one lesson');
       for (final gone in [
         'START HERE',
         'CONTINUE',
@@ -932,14 +997,14 @@ void main() {
     });
 
     testWidgets(
-        'the habit line counts study nights from finished lessons, and no session '
+        'the habit line counts study nights from finished practices, and no session '
         'dots show (D6)', (tester) async {
       final store = JpStoreMemory();
       await seedFromLessons(day0 - 40, store, catalog,
           nowUtc: at(day0 - 40).toUtc());
       final plan = jsonEncode(emptyPlan().toJson());
-      // Finished lessons 38 days ago (past any 14-day window), 3 days ago and yesterday; a
-      // lesson left under way 2 days ago is no study night.
+      // Finished practices 38 days ago (past any 14-day window), 3 days ago and yesterday; a
+      // practice left under way 2 days ago is no study night.
       await store
           .putDay(DayRecord(day: day0 - 38, plan: plan, completed: true));
       await store.putDay(DayRecord(day: day0 - 3, plan: plan, completed: true));
@@ -962,7 +1027,7 @@ void main() {
           findsNothing,
           reason: 'no dots');
 
-      // Today's lesson finished makes one more night.
+      // Today's practice finished makes one more night.
       final launch = await onLaunch(at(day0), store, catalog);
       await store.putDay(launch.record!.copyWith(completed: true));
       expect((await loadHomeRecord(store, catalog.byId, day0)).studyNights, 4);
@@ -1465,7 +1530,7 @@ void main() {
     });
   });
 
-  group('lessonMovedOf (what the lesson moved on the goal)', () {
+  group('lessonMovedOf (what the practice moved on the goal)', () {
     Attempt pick(int day, String id, {Grade grade = Grade.clear}) => Attempt(
           itemId: id,
           probeId: 'p',
@@ -1598,3 +1663,24 @@ Attempt answer(ItemDef item, int day, Grade grade,
 
 Future<void> record(JpStore store, Attempt a) => store.recordAnswer(a,
     item: catalog.byId(a.itemId), scheduler: const FsrsScheduler());
+
+/// A right lesson answer on day0 on the first scored item of the course's first lesson that
+/// holds two or more. It adds that lesson, so daily practice may take its other items as New
+/// (daily_choosing.dart; plan 2026-12-16, Task 20). With nothing studied and no lesson taken,
+/// New waits. Returns the item ids of the lesson.
+Future<Set<String>> takeFirstLesson(JpStore store) async {
+  final sheets = await courseLessonSheets();
+  List<ItemDef> scored(Iterable<String> ids) => [
+        for (final id in ids)
+          if (catalog.byId(id)?.scoredProbes.isNotEmpty ?? false)
+            catalog.byId(id)!
+      ];
+  final lesson = [
+    for (final s in sheets)
+      for (final l in s.lessons)
+        if (scored(l.items.map((i) => i.id)).length >= 2) l
+  ].first;
+  final item = scored(lesson.items.map((i) => i.id)).first;
+  await record(store, answer(item, day0, Grade.clear, source: Source.lesson));
+  return {for (final i in lesson.items) i.id};
+}

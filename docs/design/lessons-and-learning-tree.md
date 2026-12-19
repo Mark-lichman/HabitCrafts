@@ -1,0 +1,172 @@
+# Lessons and the learning tree
+
+Status: design for plan `docs/plans/2026-12-16-lessons-and-learning-tree.md`. Mark set these
+rulings on 2026-12-16. The rules live in `docs/learning-and-mastery-pathways.md` ("Lessons" and
+"Daily practice"). This doc shows how the screens carry them.
+
+🚨 **Code owns every rule number.** This doc names constants, never their values. Tick counts are
+`kFormatCreditsNeeded` in `lib/components/pages/quiet_room_mastery/attempt.dart`. Check windows are
+`kCheckWindows` in `lib/components/pages/quiet_room_mastery/mastery_rule.dart`, and
+`lib/components/pages/quiet_room_mastery/check_scheduler.dart` places each check inside its window.
+The pathways doc lists the rest.
+
+## Sources
+
+The design canvas is "HabitCrafts Lessons and Daily Practice",
+https://claude.ai/artifact/SMeTRiT3VZmqURRrVk43Bw, page "Round 3 and the learning tree" (version
+1797460168-9de4). Its boards:
+
+| Board | What it shows |
+| --- | --- |
+| Play | The playable prototype: a phone-width session with the live tree panel beside it |
+| JourneyA, JourneyB | A learner's path from a new sheet through lessons and daily practice |
+| R3New | The new card for an item |
+| R3Hear | Hear and pick |
+| R3Build | Build with tiles |
+| R3Key | Fill the key |
+| R3Table | Pick the marked cell |
+| R3Role | Role-play, with voices labeled by role |
+| R3End | The lesson end, "What grew" |
+| LTSheets | Your tree: one branch per sheet, lessons as pills |
+| LTItem | One item's tree, from seed to blossom |
+| LTHome | Home: daily practice beside one lesson |
+| LTStages | The item stages: seed, leaves, bud, petals, blossom |
+| R3Changes | What Round 3 drops and adds |
+| Grow cards | The gain an answer shows |
+
+The skill tree graphic is board BranchTree on the canvas "HabitCrafts Target Design". The learning
+tree carries its blossom theme down to each item.
+
+The OPM model is `docs/opm-sheet-extraction.md`: SD4 Lesson Building cuts the lessons, and SD6
+Daily Choosing picks the day's new items and home's lesson.
+
+## Lessons (D2, D3)
+
+A lesson is a cut of one sheet's items, in the sheet's order. The cut aims at the lesson time
+target, `kLessonTargetMinutes` in `lib/quiet_room/lessons/lesson_builder.dart` (Task 4). The target
+is a guideline, not a rule:
+
+- The cut keeps a pattern with its words. It never splits a lesson mid-pattern.
+- A short last lesson stands.
+- A big sheet gives a few lessons.
+
+A lesson teaches new items and feeds Learning, never Mastery:
+
+- A first-run answer earns Learning ticks by the same rule as daily practice
+  (`kFormatCreditsNeeded`, once per format per day, right with no help).
+- A repeat earns nothing. It changes no tick and no check.
+- No lesson answer counts as a surprise check.
+- A lesson's first run ends when its last answerable try is answered. The `lesson_done` side
+  event records it, so every device agrees which runs were first runs (D4).
+
+The ADR `docs/adr/0001-lessons-feed-learning-practice-feeds-mastery.md` records why.
+
+## Daily practice and the home pair (D10, D11)
+
+Daily practice is the Mastery path. It adds new items only from unfinished lessons added in the
+recent window, `kRecentLessonDays` in `lib/quiet_room/lessons/daily_choosing.dart` (Task 7).
+Foundation items (conjugation ideas, verb pairs and table rows) sit on no lesson, so they pass
+this filter (operator ruling 2026-12-17). The daily counts in `plan_builder.dart` stay. The daily
+new-item count is encouragement, not a cap on lessons.
+
+Home shows two cards (board LTHome):
+
+- the daily practice card
+- one lesson card: the oldest unfinished lesson, with "Choose another"
+
+A small garden count shows the items by stage. Tapping the lesson card opens that lesson's session.
+
+## The tries (D7, D9)
+
+A lesson runs these tries, by item kind (boards R3New to R3Role):
+
+| Try | What the learner does |
+| --- | --- |
+| New card | Meets the item: the word, its meaning, audio and the sheet's picture |
+| Pick the meaning | Picks the meaning from choices |
+| Hear and pick | Hears the word and picks its picture or meaning |
+| Build with tiles | Builds the example sentence from its phrase tiles |
+| Fill the key | Types the key part of a pattern |
+| Say it | Says the word or sentence aloud |
+| Pick the marked cell | Picks the cell the sheet's table marks |
+| Role-play | Answers a line, with each voice labeled by its role |
+| Rule card | Reads the pattern's rule, one tap away |
+
+Round 3 has no cartoon avatars, no match pairs and no odd one out (board R3Changes).
+
+- **The answer sheet.** After each answer it shows right or wrong, the right answer and the gain.
+- **The rule card.** Opening it during a try voids that try's tick.
+- **The misses round.** Wrong answers return at the end. A misses-round answer right with no help
+  earns the day's tick.
+- **Look-alike pictures.** After an answer, each picture shows its word and meaning. Hear and pick
+  does not skip look-alike pairs, so the labels teach the difference.
+- **Voices.** This plan plays audio through the existing speech path and labels each voice by
+  role. Role-cast Azure voices come in plan 2.
+
+## The picture fallback (D8)
+
+A try uses the sheet's own picture for the item when one exists. With no picture:
+
+- the new card shows the word large
+- hear and pick shows English choices
+
+Generated pictures wait for plan 2.
+
+## The learning tree (D5, D6)
+
+Each item grows through five stages (board LTStages):
+
+| Stage | Means | Drawn as |
+| --- | --- | --- |
+| Seed | Not met | A seed |
+| Leaves | Learning | One leaf per format the item has. A leaf fills as its format earns ticks. |
+| Bud | Left Learning, waiting for checks | A bud |
+| Petals | Surprise checks passed | One petal per check passed, up to `kChecksToMaster` |
+| Blossom | Mastered | A blossom |
+
+Pills keep the skill tree's four states. Their fill differs by pill:
+
+- A lesson pill fills by its items' Learning ticks, so a lesson visibly grows as it is answered.
+- A skill pill still fills by items past Learning.
+
+`lib/quiet_room/tree/learning_tree.dart` (Task 6) computes stages and fills from the fold. It reads
+no store.
+
+## Your tree (D13, D14)
+
+Your tree (board LTSheets) replaces the Sheets tab and the course rows of the Lessons tab in
+Library. The Week rows and Resources stay.
+
+- The goal blossom sits at the top.
+- Each sheet is one branch. Its lessons are pills, oldest at the bottom.
+- A goal with no sheet shows a dashed gap.
+- With no material, the tree is empty and shows Add a sheet.
+- A lesson pill opens that lesson's session.
+- The Studied switch sits on each sheet, with a one-line preview of what changes and a confirm.
+
+The item page shows the item's own tree, from seed to blossom (board LTItem).
+
+## The layout (D12)
+
+The Play board pairs a phone-width session with the live tree panel.
+
+- **Wide screens.** At the breakpoint and wider, the session sits at phone width with the tree
+  panel beside it. The breakpoint is `kWideLayoutBreakpoint` in
+  `lib/quiet_room/tree/session_layout.dart` (Task 9).
+- **Phones.** Below the breakpoint, a tree button opens the same panel as a sheet.
+
+The panel shows the sheet's lesson pill, the newest gains, then the session's items with their
+stage track and leaves, with a "now" mark on the current try's item and leaf. The item list
+scrolls on its own and keeps the "now" row in view. It updates after each answer.
+Both the lesson session and daily practice use this layout. Daily practice spans many lessons, so
+its panel shows no lesson pill.
+
+## The lesson end
+
+The lesson end, "What grew" (board R3End), shows:
+
+- each item with its stage icon and its gains
+- the lesson pill's new fill
+- a note that daily practice continues from tomorrow
+- Do it again, which grows nothing
+- See your tree

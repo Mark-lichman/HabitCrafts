@@ -16,8 +16,11 @@
 //     while the item waits for a surprise check (`MasteryState.waitsForCheck`) the check
 //     circles and [kNextCheckLine]; once Mastered with all its checks, "You know <word> for
 //     good." The page shows no date and no countdown: no next review day, no check day. An
-//     item with no schedule and no seed says it is not in the daily lesson yet
+//     item with no schedule and no seed says it is not in the daily practice yet
 //     ([kNotQueuedLine]);
+//   * the item's tree from seed to blossom ([ItemTreeWidget], plan
+//     2026-12-16-lessons-and-learning-tree, Task 11), drawn from the tree model over the
+//     same state;
 //   * "Part of: <skill>" for each open skill the item is a tool of ([openSkillsOf]), read from
 //     the loaded goals, each a link to that skill's detail. A goal load that fails is reported
 //     and shows no such line;
@@ -30,7 +33,8 @@
 //   * "no production probe yet" where the item has no production probe (A8), and "one question
 //     kind only" where its scored probes share one template (PIN-15), from [itemNotesOf];
 //   * the attempt history, newest first: date, grade (a wrong reads Missed, ASK-9), hint level,
-//     probe, and whether the answer counted: a tick, a right surprise check, or Mastered;
+//     probe (a lesson answer reads in a lesson or lesson repeat), and whether the answer
+//     counted: a tick, a right surprise check, or Mastered;
 //   * the "Discuss with Mari" toggle (discuss_list_widget.dart, PIN-6), which sets or clears
 //     the item's Discuss mark and writes nothing else;
 //   * Practice now, a one-item [PracticeSessionWidget].
@@ -85,6 +89,8 @@ import '/quiet_room/lesson_label.dart';
 import '/quiet_room/progress_dots_info.dart' show ProgressDotsInfoButton;
 import '/quiet_room/progress_marks.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/item_tree_widget.dart';
+import '/quiet_room/tree/learning_tree.dart' show itemGrowthOf;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/pronunciation_service.dart';
@@ -115,12 +121,16 @@ const String kNoProductionProbeLine = 'No production probe yet.';
 const String kOneTemplateLine =
     'One question kind only, so no second kind is needed.';
 
-/// The line of an item with no schedule and no seed. It promises no arrival: with no goal,
-/// the daily lesson draws New from studied lessons, or from the course's first lessons only
-/// while no lesson is studied (#322).
+/// The line of an item with no schedule and no seed. It promises no arrival: daily practice
+/// takes new items only from the unfinished lessons added in the recent window
+/// (daily_choosing.dart, plan 2026-12-16-lessons-and-learning-tree, D10), whether a goal
+/// uses the item or not. A foundation item sits on no lesson and passes that filter
+/// (operator ruling 2026-12-17). The home lesson card is the way in for a lesson item: a
+/// lesson's first answer adds it, and so does marking its sheet studied. A foundation item
+/// arrives once any lesson is ticked, or through a goal that uses it.
 const String kNotQueuedLine =
-    'Not in your daily lesson yet. It joins once its lesson is studied or a '
-    'goal uses it.';
+    'Not in your daily practice yet. It joins once you start its lesson or mark '
+    'it studied.';
 
 /// The line under the check circles while the item waits for a surprise check. No day.
 const String kNextCheckLine = 'The next comes on a day you do not know.';
@@ -188,7 +198,7 @@ class ItemDetail {
   final MasteryState state;
 
   /// The FSRS due day, else the seeded due day; null for neither. The page never shows it:
-  /// it only tells whether the item is in the daily lesson yet.
+  /// it only tells whether the item is in the daily practice yet.
   final int? dueDay;
 
   /// The ids of the scored probes with a clear answer. The page no longer shows it (the
@@ -292,6 +302,26 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
     history: rows.reversed.toList(),
   );
 }
+
+/// What a history row shows for an answer of a lesson's first run (`Source.lesson`).
+const String kHistoryInALesson = 'in a lesson';
+
+/// What a history row shows for an answer of a repeated lesson (`Source.lessonRepeat`).
+const String kHistoryLessonRepeat = 'lesson repeat';
+
+/// What a history row names as the place of the answer [a] on [item]. A lesson answer logs
+/// its try key as the probe id (`pickMeaning:w1:0`), which no probe of the item has, so the
+/// row names the lesson run. Every other source names its probe with [probeLabel].
+String historyProbeLabel(ItemDef item, Attempt a) => switch (a.source) {
+      Source.lesson => kHistoryInALesson,
+      Source.lessonRepeat => kHistoryLessonRepeat,
+      Source.review ||
+      Source.keepSharp ||
+      Source.early ||
+      Source.sayIt ||
+      Source.unknown =>
+        probeLabel(item, a.probeId),
+    };
 
 /// The learner-facing name of a probe: the question kind for a word; for another kind its
 /// text, prefixed 'Say: ' on a say card or 'Choose: ' on a particle's choose card, and
@@ -586,6 +616,12 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           Align(alignment: Alignment.centerLeft, child: _chip(d.state)),
           const SizedBox(height: 12),
           ..._path(t, d),
+          // The item's tree, seed to blossom (plan 2026-12-16-lessons-and-learning-tree,
+          // Task 11). The path above already draws the tick dots, so the tree draws none.
+          _heading(t, kItemTreeHeading),
+          ItemTreeWidget(
+              growth: itemGrowthOf(item.id, d.state, item.formats),
+              leafDots: false),
           // No date: an item in the queue shows no day, and one not yet in it says so.
           if (!d.state.waitsForCheck && d.dueDay == null) ...[
             const SizedBox(height: 8),
@@ -718,7 +754,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       if (a.lookedAtLesson) 'looked at the sheet',
       if (a.source == Source.early) 'early',
       if (a.source == Source.sayIt) 'say it',
-      probeLabel(item, a.probeId),
+      historyProbeLabel(item, a),
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),

@@ -8,10 +8,9 @@
 //   * every foundation item (`ItemDef.isFoundation`): conjugation ideas, verb pairs, table rows
 //     and the particles no Mari lesson names, but only when at least one lesson is ticked.
 // An unticked lesson seeds nothing. With no lesson ticked the seed writes nothing at all, and
-// seeding the foundations there would put te-form, ta-form and the rest due on day one. The
-// daily lesson (plan_builder.dart, plan 2026-11-30 Task 6) draws New only from studied lessons
-// and the learner's goals, so with no lesson ticked and no goal it holds no New item until a
-// lesson is ticked on the sheets or a goal is set. Practice and Keep still take items in
+// seeding the foundations there would put te-form, ta-form and the rest due on day one. With
+// no lesson ticked, New waits for a first lesson from the lesson card on home (operator
+// ruling 2026-12-17; `buildPlan`, plan_builder.dart). Practice and Keep still take items in
 // Learning and due checks.
 //
 // 🚨 A SEED IS NOT AN ANSWER (PIN-7, D26). Each seeded item gets one `seed` event in the log: an
@@ -87,8 +86,8 @@ class SeedLessons {
         grammarLessons: {...grammarLessons}..remove(grammarLesson),
       );
 
-  /// No lesson ticked: nothing is seeded, and with no goal the daily lesson teaches the
-  /// course's first lessons (`firstLessonsIntake`, plan_builder.dart, #322).
+  /// No lesson ticked: nothing is seeded, and New waits for a first lesson from the lesson
+  /// card on home (operator ruling 2026-12-17).
   bool get isEmpty => wordLessons.isEmpty && grammarLessons.isEmpty;
 
   /// Whether [item] is seeded under this set. Foundation items are, unless no lesson is ticked.

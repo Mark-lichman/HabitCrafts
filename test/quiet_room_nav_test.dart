@@ -250,8 +250,8 @@ void main() {
       expect(find.textContaining('days kept'), findsNothing);
       expect(find.text('Your habits did not load.'), findsNothing);
       expect(find.textContaining('left today'), findsNothing);
-      // The Daily lesson card and the quiet links stay.
-      expect(find.byType(DailyLessonCard), findsOneWidget);
+      // The Daily practice card and the quiet links stay.
+      expect(find.byType(DailyPracticeCard), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Study record'), findsOneWidget);
     });
 
@@ -270,9 +270,9 @@ void main() {
       expect(find.descendant(of: card, matching: find.text('Ready: Food talk')),
           findsOneWidget);
       expect(find.text('Set your first goal'), findsNothing);
-      // The card sits above the Daily lesson card.
+      // The card sits above the Daily practice card.
       expect(tester.getRect(card).bottom,
-          lessThan(tester.getRect(find.byType(DailyLessonCard)).top));
+          lessThan(tester.getRect(find.byType(DailyPracticeCard)).top));
     });
 
     testWidgets('with no skill ready the card names none', (tester) async {

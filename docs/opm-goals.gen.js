@@ -85,7 +85,7 @@ raw('F0', S.frame, 330, 40, 1000, 1060, esc('<b>Goal Pursuing</b> &#8212; in-zoo
 
 node('LRN', S.ctrl, 60, 90, 230, 50, 'Learner', 'Mark, on the phone or the web');
 
-node('BIG', S.objTop, 380, 80, 420, 190, 'Big Goal', 'why ' + dot + 'end state ' + dot + 'due day ' + dot + 'check-in weekday ' + dot + 'if-then|pace: lessons a week ' + dot + 'size estimate (both optional)');
+node('BIG', S.objTop, 380, 80, 420, 190, 'Big Goal', 'why ' + dot + 'end state ' + dot + 'due day ' + dot + 'check-in weekday ' + dot + 'if-then|pace: practice days a week ' + dot + 'size estimate (both optional)');
 node('BG1', S.state, 400, 170, 90, 32, 'active', '');
 node('BG2', S.state, 500, 170, 90, 32, 'paused', '');
 node('BG3', S.state, 600, 170, 90, 32, 'dropped', '');
@@ -142,7 +142,7 @@ const p0 = page('SD &#8212; Goal Pursuing', 'opd-sd', 1350, 1340);
 raw('F1', S.frame, 330, 40, 1240, 1240, esc('<b>SD1 &#8212; Starter Tree Building</b> &#8212; in-zoomed. Pure: no widget, no Firebase, no clock. Code: <i>starter_tree.dart</i>.'));
 
 node('LRN1', S.ctrl, 60, 90, 230, 50, 'Learner', '');
-node('BIG1', S.obj, 60, 520, 230, 90, 'Big Goal', 'due day|lessons a week (1 to 7)');
+node('BIG1', S.obj, 60, 520, 230, 90, 'Big Goal', 'due day|practice days a week (1 to 7)');
 node('CRS1', S.obj, 380, 80, 300, 70, 'Course', 'word and grammar lesson sheets');
 node('REC1', S.obj, 720, 80, 300, 70, 'Study Record', 'whether an item left Learning');
 

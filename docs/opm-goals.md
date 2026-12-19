@@ -41,7 +41,7 @@ course upload script), an orange ellipse is the learner.
 OPL sentences:
 
 1. **Learner** handles **Big Goal Setting**, which yields **Big Goal**: the why, the end state
-   with its due day, the check-in weekday, an if-then, and an optional pace (lessons a week and
+   with its due day, the check-in weekday, an if-then, and an optional pace (practice days a week and
    a size estimate). An older big goal with no pace still reads.
 2. **Big Goal** can be active, paused, dropped or complete.
 3. **Starter Tree Building** requires **Big Goal**, **Course**, **Study Record** and the
@@ -79,7 +79,7 @@ OPL sentences:
 6. **Everyday talk** consumes **Open Lesson Sheets** and yields **Proposed Skills**: the word
    sheets of lessons 1 to 25, each with a spoken can-do, each gated on the one before.
 7. **Starter Template** picks which one of the four template processes runs.
-8. **Day Placing** consumes **Proposed Skills** and requires **Big Goal** (its due day and lessons
+8. **Day Placing** consumes **Proposed Skills** and requires **Big Goal** (its due day and practice days
    a week). It yields **Starter Tree**: the skills one after another from today, each 2 to 6
    weeks at the pace. A skill past the due day ends on it if 2 weeks remain, and is left out if
    not, with every skill gated on it. A proposed skill with tools, all of them in the

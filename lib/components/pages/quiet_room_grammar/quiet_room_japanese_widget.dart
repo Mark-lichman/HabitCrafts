@@ -5,17 +5,21 @@
 // the study record and the learner's goals (goal_source.dart).
 //
 // The home is Tonight (plan 2026-11-02, Task 27, D20; plan 2026-11-30, Task 11, End state 15).
-// Quiet Room: one loud object, and on Tonight it is the lesson card. The screen holds:
+// Quiet Room: one loud object, and on Tonight it is the daily practice card. The screen holds:
 //   * the Tonight card ([TonightCard], tonight_card.dart, Task 25), shared with the signed-in
-//     Today: the lesson card with one card count, then its parts ("12 cards: 2 new (4 cards),
-//     5 practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume, no minutes.
-//     On a finished day: "Done. Close the app." ([kDoneCloseApp]) with what the lesson moved
-//     on the goal ([lessonMovedOf]), and the Extra practice card ([openExtraPractice]);
+//     Today: the daily practice card with one card count, then its parts ("12 cards: 2 new
+//     (4 cards), 5 practice, 3 surprise checks", [todaySectionsLine]), and Start or Resume, no
+//     minutes.
+//     On a finished day: "Done. Close the app." ([kDoneCloseApp]) with what the practice moved
+//     on the goal ([lessonMovedOf]), and the Extra practice card ([openExtraPractice]). Under
+//     them, the home lesson card (plan 2026-12-16-lessons-and-learning-tree, Task 13): the
+//     oldest unfinished lesson ([readHomeLesson]), its garden count and Choose another. A tap
+//     opens that lesson's session ([openLessonSession]);
 //   * over the Tonight card, the milestone reminders of the learner's goals
 //     (milestone_reminder.dart, plan 2026-11-30, Task 17), the same ones the signed-in Today
 //     shows;
 //   * the mastered count, the kept rate over the last [kKeptRateDays] days, and the habit line:
-//     the study nights, counted from finished lessons. No session dots (D6): they worked like
+//     the study nights, counted from finished practices. No session dots (D6): they worked like
 //     a streak;
 //   * the core skills (core_skills.dart, plan 2026-11-30, Task 12): Words and Grammar as
 //     Mastered and studied out of everything on the sheets, and Listening and Conversation at
@@ -45,6 +49,8 @@
 // that screen to return, so a session under way across the 04:00 day change keeps its plan
 // and tomorrow's is built after it.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -70,6 +76,8 @@ import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
+import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
+import '/quiet_room/lessons/lesson_session_page.dart' show openLessonSession;
 import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
 import 'quiet_room_drills_widget.dart';
@@ -167,7 +175,7 @@ String studyNightsLine(int n) => switch (n) {
       _ => '$n study nights',
     };
 
-/// What Tonight shows around the lesson card, read from the store.
+/// What Tonight shows around the daily practice card, read from the store.
 class HomeRecord {
   const HomeRecord(
       {required this.mastered,
@@ -182,7 +190,7 @@ class HomeRecord {
   /// The Discuss marks on the list (PIN-6).
   final int discuss;
 
-  /// The local days, up to today, whose daily lesson finished: the `DayRecord` is completed.
+  /// The local days, up to today, whose daily practice finished: the `DayRecord` is completed.
   final int studyNights;
 
   /// What today's answers moved ([lessonMovedOf]).
@@ -191,8 +199,8 @@ class HomeRecord {
 
 /// Reads [HomeRecord] for [today] from [store], with [goals] for what moved. Writes nothing.
 ///
-/// The study nights walk the local days from the first seed or answer to [today]: no lesson
-/// predates both.
+/// The study nights walk the local days from the first seed or answer to [today]: no practice
+/// day predates both.
 Future<HomeRecord> loadHomeRecord(JpStore store, ItemLookup lookup, int today,
     {GoalSnapshot goals = GoalSnapshot.empty}) async {
   final mastery = await store.allMastery();
@@ -261,8 +269,8 @@ class QuietRoomJapaneseWidget extends StatefulWidget {
   final ItemCatalog? catalog;
   final Clock clock;
 
-  /// The learner's goals: the daily lesson and the extra practice draw from them, and the done
-  /// card says what the lesson moved on them. The default reads the signed-in learner's goal
+  /// The learner's goals: the daily practice and the extra practice draw from them, and the done
+  /// card says what the practice moved on them. The default reads the signed-in learner's goal
   /// store, and none when signed out (D14).
   final GoalSource goals;
 
@@ -288,6 +296,15 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   /// The core skills, or null when they failed to load (the failure is reported).
   CoreSkills? _skills;
   GoalSnapshot _goals = GoalSnapshot.empty;
+
+  /// The lessons the launch built the day's plan with; extra practice uses them too.
+  List<LessonSheet>? _lessons;
+
+  /// The home lesson card's lessons, or null when they did not load ([_homeLessonRead]).
+  HomeLesson? _home;
+
+  /// The home lesson was read, so a null [_home] means it failed.
+  bool _homeLessonRead = false;
   late HomeTab _tab = widget.tab;
 
   /// Extra practice is being built or is open, so a second tap does nothing.
@@ -326,9 +343,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    // Behind a pushed screen the home waits: `_open`, `_openDiscuss` and `_openRecord` read
-    // Today again, and `_startSession` resolves the launch again, when that screen returns,
-    // after its answers are in.
+    // Behind a pushed screen the home waits: `_open`, `_openDiscuss`, `_openRecord`,
+    // `_openLesson` and `_openTree` read Today again, and `_startSession` resolves the launch
+    // again, when that screen returns, after its answers are in.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     _relaunchIfNewDay();
   }
@@ -350,17 +367,22 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
       final store = _store ??= widget.store ?? await sharedJpStore();
       final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
       final goals = await _loadGoals();
+      final lessons = await launchLessons();
       final launch = await onLaunch(widget.clock.now(), store, catalog,
-          LaunchSettings(goals: _Loaded(goals)));
+          LaunchSettings(goals: _Loaded(goals), lessons: lessons));
       final record =
           await loadHomeRecord(store, catalog.byId, launch.day, goals: goals);
       final skills = await _loadSkills(store, catalog, goals);
+      final home = await readHomeLesson(store, lessons, catalog.byId);
       if (mounted && run == _launchRun) {
         setState(() {
           _launch = launch;
           _record = record;
           _skills = skills;
           _goals = goals;
+          _lessons = lessons;
+          _home = home;
+          _homeLessonRead = true;
           _extraNote = null;
           _launchError = null;
         });
@@ -373,7 +395,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   }
 
   /// The learner's goals, or none when they fail to load. The failure is reported (S4), and
-  /// Tonight still shows the lesson.
+  /// Tonight still shows the daily practice.
   Future<GoalSnapshot> _loadGoals() async {
     try {
       return await widget.goals.load();
@@ -384,7 +406,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   }
 
   /// The core skills, or null when they fail to load. The failure is reported (S4), and
-  /// Tonight still shows the lesson.
+  /// Tonight still shows the daily practice.
   Future<CoreSkills?> _loadSkills(
       JpStore store, ItemCatalog catalog, GoalSnapshot goals) async {
     try {
@@ -419,7 +441,8 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
           store: store,
           catalog: catalog,
           goals: _goals,
-          clock: widget.clock);
+          clock: widget.clock,
+          lessons: _lessons);
       if (!mounted) return;
       if (note != null) {
         setState(() => _extraNote = note);
@@ -432,6 +455,29 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     } finally {
       if (mounted) setState(() => _extraBusy = false);
     }
+  }
+
+  /// Opens [lesson]'s session from the home lesson card (Task 13), then reads Today again:
+  /// the lesson's answers move the garden, and a finished first run moves the suggestion on.
+  Future<void> _openLesson(Lesson lesson) async {
+    await openLessonSession(context, lesson.id,
+        store: _store,
+        sheets: _home?.sheets,
+        lookup: _catalog?.byId,
+        clock: widget.clock);
+    if (!mounted) return;
+    _refreshToday();
+  }
+
+  /// Opens Your tree from the home lesson card, then reads Today again.
+  Future<void> _openTree() async {
+    await openYourTreeFromHome(context,
+        store: _store,
+        sheets: _home?.sheets,
+        lookup: _catalog?.byId,
+        clock: widget.clock);
+    if (!mounted) return;
+    _refreshToday();
   }
 
   @override
@@ -576,8 +622,9 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
             clock: widget.clock,
             onClosed: _relaunch,
           ),
-          // The lesson card and, on a finished day, the Extra practice card: the shared
-          // Tonight card, the same one the signed-in Today shows (Task 25).
+          // The practice card, on a finished day the Extra practice card, then the home
+          // lesson card: the shared Tonight card, the same pair the signed-in Today shows
+          // (Task 25; plan 2026-12-16-lessons-and-learning-tree, Task 13).
           TonightCard(
             launch: _launch,
             error: _launchError,
@@ -587,6 +634,10 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
             extraBusy: _extraBusy,
             extraNote: _extraNote,
             courseEmpty: _catalog != null && courseIsEmpty(_catalog!),
+            homeLesson: _home,
+            homeLessonFailed: _homeLessonRead && _home == null,
+            onOpenLesson: (l) => unawaited(_openLesson(l)),
+            onOpenTree: () => unawaited(_openTree()),
           ),
           const SizedBox(height: 18),
           if (_record != null) ..._recordLines(t, _record!),

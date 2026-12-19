@@ -5,6 +5,8 @@ The app loads an account's own course from the signed-in account, never from the
 (lib/quiet_room/course_source.dart). This uploads the course folder (common.COURSE_DIR):
 
 - `jp_lessons.json` and `jp_grammar.json` to Storage at `users/<uid>/course/<name>`,
+- the lean records `jp_lessons_lean.json` beside them, when the folder holds them (plan
+  2026-12-16-lessons-and-learning-tree, Task 3, lean.py),
 - each picture `img/<file>.webp` to `users/<uid>/course/img/<file>.webp`,
 - then the manifest, the Firestore document `users/<uid>/jp_course/manifest`: a sha256 per
   file (`files`) and per picture (`pictures`), and `publishedAt`.
@@ -15,8 +17,11 @@ downloads only those. Item ids stay the same: a word's id is its picture stem, a
 words file keeps its `image` paths, whose file name the app reads.
 
 The upload refuses a folder that lacks either course file, or a word whose picture is not
-in img/: the app would show a blank card. Run it through publish.py (`--upload <uid>`) or
-on its own: python course_upload.py <uid> [--bucket <bucket>]. The steps Mark runs are in
+in img/: the app would show a blank card. A lean file is optional, as an older course has
+none, but one that fails lean.errors() is refused before any write. What lean.warnings()
+names is printed, and the upload goes on.
+Run it through publish.py (`--upload <uid>`) or on its own:
+python course_upload.py <uid> [--bucket <bucket>]. The steps Mark runs are in
 docs/runbooks/course-material-upload.md.
 
 With --sample <sampleId> it uploads a folder as a sample instead (plan 2026-12-11-onboarding,
@@ -33,9 +38,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
 
+import lean
 from common import COURSE_DIR
 
 COURSE_FILES = ("jp_lessons.json", "jp_grammar.json")
+# Files the upload sends beside the course files when the folder holds them.
+OPTIONAL_FILES = (lean.LEAN_FILE,)
 PICTURES = "img"
 CONTENT_TYPES = {".json": "application/json; charset=utf-8", ".webp": "image/webp"}
 
@@ -63,21 +71,34 @@ def sha256(data: bytes) -> str:
 
 def course_paths(course_dir: Path) -> dict[str, Path]:
     """Every file the upload sends, by its path under the account's course folder: the two
-    course files, then each picture as `img/<file>`. Refuses a folder the app cannot open."""
+    course files, the lean file when there is one, then each picture as `img/<file>`.
+    Refuses a folder the app cannot open, and lean records that fail lean.errors()."""
     missing = [n for n in COURSE_FILES if not (course_dir / n).is_file()]
     if missing:
         raise CourseRefused(f"{course_dir}: no {', '.join(missing)}")
     paths = {n: course_dir / n for n in COURSE_FILES}
+    paths.update({n: course_dir / n for n in OPTIONAL_FILES if (course_dir / n).is_file()})
     pictures = course_dir / PICTURES
     if pictures.is_dir():
         for p in sorted(pictures.glob("*.webp")):
             paths[f"{PICTURES}/{p.name}"] = p
     words = json.loads(paths["jp_lessons.json"].read_text(encoding="utf-8"))
+    named = [w for lesson in words.get("lessons", []) for w in lesson.get("items", [])]
+    if lean.LEAN_FILE in paths:
+        try:
+            records = lean.load(paths[lean.LEAN_FILE])
+        except lean.LeanRefused as e:
+            raise CourseRefused(str(e)) from e
+        bad = lean.errors(records)
+        if bad:
+            raise CourseRefused(f"{course_dir}: {lean.LEAN_FILE} is not valid lean records: "
+                                f"{bad[:5]}{' ...' if len(bad) > 5 else ''}")
+        # A warning names a try that may give its answer away; it never stops the upload.
+        for warning in lean.warnings(records):
+            print(f"{lean.LEAN_FILE}: warning: {warning}")
+        named += [i for s in records["sheets"] for i in s.get("items", [])]
     lacking = sorted({
-        f"{PICTURES}/{Path(w['image']).name}"
-        for lesson in words.get("lessons", [])
-        for w in lesson.get("items", [])
-        if w.get("image")
+        f"{PICTURES}/{Path(w['image']).name}" for w in named if w.get("image")
     } - set(paths))
     if lacking:
         raise CourseRefused(f"{course_dir}: words name pictures that are not in "

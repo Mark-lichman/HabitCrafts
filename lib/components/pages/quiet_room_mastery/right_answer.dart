@@ -1,7 +1,7 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The right answer's moment (#319, operator ruling 2026-12-06). A right answer on the Practice
-// now card (item_detail_widget.dart) or the daily lesson's verdict card (session_widget.dart)
+// now card (item_detail_widget.dart) or the daily practice's verdict card (session_widget.dart)
 // shows [kRightTitle] under a check that pops in ([RightAnswerBadge]), with a light haptic tap
 // and a soft chime. No confetti and no streak.
 //
@@ -65,18 +65,18 @@ String helpedRightLine(
             ? kSheetNoTick
             : kHintNoTick;
 
-/// The early-practice line of an item with no due day yet: it counts once it is in the daily
-/// lesson.
+/// The early-practice line of an item with no due day yet: it counts once it is in daily
+/// practice.
 const String kEarlyCountsLater =
-    'Right again. It counts once it joins your daily lesson.';
+    'Right again. It counts once it joins your daily practice.';
 
 /// The bundled chime of a right answer: a soft two-note sine, about 0.4 s.
 const String kRightChimeAsset = 'assets/sounds/right_answer_chime.wav';
 
-/// The early-practice line of an item in the daily lesson: it counts when it comes up there.
+/// The early-practice line of an item in the daily practice: it counts when it comes up there.
 /// No day: a learning item shows no dates (#324).
 const String kEarlyCountsWhenDue =
-    'Right again. It counts when it comes up in your daily lesson.';
+    'Right again. It counts when it comes up in your daily practice.';
 
 /// The line of a right early answer: whether it would count later, by whether the item has a
 /// next review [dueDay]. It never names the day (#324).

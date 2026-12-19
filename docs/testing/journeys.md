@@ -302,7 +302,7 @@ regulation.
 
 ---
 
-## J13 — Daily Japanese lesson
+## J13 — Daily practice
 
 **Actor:** signed-in learner on the phone or the web · **Status:** UNVERIFIED (rewritten 2026-11-30
 for `docs/plans/2026-11-30-learning-mastery-build.md`)
@@ -312,13 +312,13 @@ default runs from `kSeedFirstWordLesson` to `kSeedLastWordLesson` for words and 
 `kSeedFirstGrammarLesson` to `kSeedLastGrammarLesson` for grammar, in `seed.dart`). A goal with
 open small goals.
 
-The numbers below live in code, not here: the lesson size, the new items per lesson and per day,
-the studied-word places and the break threshold in `plan_builder.dart`, the credits per format in
-`attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery_rule.dart`
-(`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec
-is `docs/learning-and-mastery-pathways.md`.
+The numbers below live in code, not here: the daily practice size, the new items per practice and
+per day, the studied-word places and the break threshold in `plan_builder.dart`, the credits per
+format in `attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery_rule.dart`
+(`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec is
+`docs/learning-and-mastery-pathways.md`.
 
-**Steps:** launch → the Japanese home → the hero's Start → the lesson: teach cards, then practice,
+**Steps:** launch → the Japanese home → the hero's Start → the cards: teach cards, then practice,
 then surprise checks → the done card → back to the home.
 
 **Assertions:**
@@ -330,7 +330,7 @@ then surprise checks → the done card → back to the home.
    of the same item.
 3. Practice follows: goal items from studied lessons, then taught goal items, plus up to
    `kStudiedWordPlaces` studied words that no goal uses, each labeled with its lesson.
-4. Surprise checks close the lesson, at most `kChecksPerDay`. They look like any card with a
+4. Surprise checks close the practice, at most `kChecksPerDay`. They look like any card with a
    small label. No check date shows anywhere.
 5. A right answer without help earns one credit in its format, at most once per format a day.
    Hint, "Look at lesson N" and reveal earn nothing and are not a miss. A wrong answer gets one
@@ -339,14 +339,14 @@ then surprise checks → the done card → back to the home.
 7. The end card leads with the goal line, then shows "Words +N today", the count waiting for a
    surprise check, the items mastered today, one level-up line when a core skill crossed a level,
    and the day's counts. Back on the home, the done
-   card says "Done. Close the app." (`kDoneCloseApp`) and what the lesson moved on the goal
+   card says "Done. Close the app." (`kDoneCloseApp`) and what the practice moved on the goal
    (`movedLine` in `tonight_card.dart`), and no check date shows.
 8. A launch after `kReturnModeDaysMissed` or more missed days opens Welcome back with New paused.
 
 **Data:** the JP event log (`jp_events`), the day plan (`jp_days`), course material on the
 account.
 
-**Covered by:** `test/daily_lesson_test.dart`, `test/session_widget_test.dart`,
+**Covered by:** `test/daily_practice_test.dart`, `test/session_widget_test.dart`,
 `test/probe_widgets_test.dart`, `test/quiet_room_japanese_test.dart`,
 `test/speech_service_test.dart`, `test/welcome_back_test.dart`.
 
@@ -356,40 +356,46 @@ account.
 
 **Actor:** signed-in learner · **Status:** UNVERIFIED
 
-**Preconditions:** today's daily lesson is done.
+**Preconditions:** today's daily practice is done.
 
 **Steps:** the home → the Extra practice card → Start extra practice → the cards → the done card →
 the home.
 
 **Assertions:**
-1. The Extra practice card (`kExtraPractice` in `tonight_card.dart`) appears only after the daily
-   lesson.
+1. The Extra practice card (`kExtraPractice` in `tonight_card.dart`) appears only after daily
+   practice.
 2. It has new and practice cards, never a surprise check.
 3. Each card trains a format the item has not earned today. Right answers earn credit.
 4. New items in extra practice count toward the day's cap of new items (`kNewPerDay`, or
-   `kNewPerDayFinished` when the previous lesson was finished, in `plan_builder.dart`).
+   `kNewPerDayFinished` when the previous day's practice was finished, in `plan_builder.dart`).
 5. When every format is earned today, the card says nothing is left to practice
    (`kExtraPracticeEmpty`).
 
-**Covered by:** `test/daily_lesson_test.dart`, `test/quiet_room_japanese_test.dart`.
+**Covered by:** `test/daily_practice_test.dart`, `test/quiet_room_japanese_test.dart`.
 
 ---
 
-## J15 — Studied lessons on Sheets
+## J15 — Studied sheets on Your tree
 
 **Actor:** signed-in learner · **Status:** UNVERIFIED
 
-**Steps:** Sheets → a word list or grammar lesson → Studied toggle → the next lesson.
+**Steps:** Library → Your tree → a sheet → Studied switch → read the preview line → Confirm →
+the next daily practice.
 
 **Assertions:**
-1. Every word list and grammar lesson shows a Studied toggle.
-2. A toggle says what it moved, for example "3 goal words move from new to practice".
-3. The next lesson treats items in an unmarked lesson as new, with a teach card first.
-4. Words and Grammar on the goal show Mastered and studied, out of everything on the sheets.
-   Marking a lesson changes studied, never Mastered.
-5. A change on one device shows on the other after sync. The later change wins.
+1. Every sheet on Your tree shows one Studied switch, for its word list and its grammar
+   together.
+2. A tap on the switch opens a confirm. Its preview line says what the change moves, for
+   example "3 goal words move from new to practice".
+3. Nothing is written until Confirm. Cancel leaves the switch and the study record as they were.
+4. After Confirm, the notice under the switch says what moved.
+5. The next daily practice treats items on an unmarked sheet as new, with a teach card first.
+6. Words and Grammar on the goal show Mastered and studied, out of everything on the sheets.
+   Marking a sheet changes studied, never Mastered.
+7. A change on one device shows on the other after sync. The later change wins.
 
-**Covered by:** `test/studied_test.dart`, `test/core_skills_test.dart`.
+**Covered by:** `test/library_tree_test.dart`, `test/studied_test.dart`,
+`test/core_skills_test.dart`.
 
 ---
 
@@ -411,7 +417,7 @@ card → Save → the tree.
    milestone date are required. The if-then is one tap to skip.
 4. The pace line shows the math, and warns when open goals need more than the daily new limit.
 5. From "Have an exam?", the exam date becomes the end date.
-6. The new skill appears on the tree as growing, and its new items enter the next daily lesson.
+6. The new skill appears on the tree as growing, and its new items enter the next daily practice.
 
 **Covered by:** `test/goal_setup_test.dart`, `test/goal_tree_test.dart`.
 
@@ -445,7 +451,7 @@ How much English → one feeling word → the celebration → the tree.
 **Actor:** signed-in learner on the phone · **Status:** UNVERIFIED
 
 **Steps:** first launch on a network → the course loads → airplane mode → close and reopen →
-Sheets and a lesson.
+Your tree and a lesson.
 
 **Assertions:**
 1. An account's own course loads from the account, not from the app bundle.

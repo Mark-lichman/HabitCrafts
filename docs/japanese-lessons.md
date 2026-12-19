@@ -9,6 +9,24 @@ path you pass to `s04` and `s05`.
 Companion: `docs/standards.md` says how code here is written. `docs/opm-lesson-extraction.md`
 models the pipeline stage by stage. This file says how the lesson data got here.
 
+## What is new
+
+- **Short lessons from your own sheets:** the app cuts each sheet into short lessons, in sheet
+  order, and never splits a pattern across two lessons. A missing picture becomes a text try.
+- **The lesson session:** a lesson runs its tries, shows the rule card, then a round of the
+  misses, and each answer shows what it gained. A first-run answer can earn a tick, a repeat
+  earns nothing, and a lesson answer never counts as a surprise check.
+- **The tree grows as you answer:** on a wide screen the tree panel sits beside the session and
+  updates after each answer. On a phone the tree button opens it.
+- **Your tree in the Library:** one branch per sheet with its lessons as pills, a dashed gap for
+  a goal with no sheet, and Add a sheet when there are none. A lesson pill opens that lesson.
+- **Home pairs practice with one lesson:** under the daily practice card, one lesson card offers
+  the oldest unfinished lesson. The daily practice takes its new items from recent unfinished
+  lessons.
+- **Fairer tries:** no try gives its answer away. Items with the same kana merge or show their
+  meaning, a fill-the-key blank sits on the part the rule changes, and a sentence's wrong
+  meanings share its words first.
+
 ## Where the counts are
 
 🚨 **This doc restates no count that a data file defines** (plan 2026-10-24, PIN-13). Word counts,
@@ -35,7 +53,8 @@ pipeline's inputs sit in the course input folder that `JP_COURSE_INPUT_DIR` name
 `drafts/`, `review/`, `corrections.json`, `particle_clozes.json`, `particle_english.json`,
 `particle_sentences.json`, `uses.json` and, when there are class notes, `class_notes.json`.
 An account's own course, the one the app loads for it, sits in the course folder
-that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json` and `img/`. Only
+that `JP_COURSE_DIR` names: `jp_lessons.json`, `jp_grammar.json`, `img/` and, when it has
+one, `jp_lessons_lean.json`. Only
 `kanji_n5_n4.json`, `speech_spellings.json` and `pipeline/jp/tanos/` stay in the repo.
 A new account with no course loads the starter course, which `pipeline/jp/starter_kana.py`
 writes to `assets/jsons/starter_course/jp_lessons.json` in the repo. A
@@ -64,8 +83,9 @@ catalog entry names a file by the variable of its folder, for example
 | `particle_sentences.json` | more cloze sentences for each particle, with English, beside its lesson example; published in each particle's `sentences` with the file's `reviewed` flag | LM Drafting, checked by `publish.particle_sentences()` and a judge pass recorded in the file | an LM, then Mark's review |
 | `class_notes.json` | optional: grammar points and words from Mark's classes, with a `reviewed` flag. A class point (`class.L<n>.<k>`) passes the same draft rules as Mari's points and publishes in its lesson's `points` after Mari's. A class word joins its lesson's word list in `jp_lessons.json` as `class_L<n>_<k>`, with no picture. Append new words at the end of the list. A word's id counts its place among its lesson's class words, and its study record follows the id, so removing or moving a word gives its record to the next word. Each one's catalog entry has a `from` of `class_notes.json`. With no file, the course publishes as before | Mark's class notes, drafted by an LM | an LM, then Mark's review; `publish.py` checks it and writes the words into `jp_lessons.json` |
 | `img/` | illustrations for the speaking drill | embedded images in the Langoal sheets | the vocabulary extractor |
+| `jp_lessons_lean.json` | optional: the lean records of a sheet, its items, examples, patterns and tables, which the app cuts into lessons. With no file, the app builds lessons from `jp_lessons.json` and `jp_grammar.json` | the extraction model, run on a sheet | the extraction model; `pipeline/jp/lean.py` checks it, and `course_upload.py` sends it when the course folder holds it |
 
-The `jp_lessons.json`, `jp_grammar.json` and `img/` rows sit in the course folder
+The `jp_lessons.json`, `jp_grammar.json`, `img/` and `jp_lessons_lean.json` rows sit in the course folder
 (`JP_COURSE_DIR`). The `bundles/`, `drafts/` and other input rows sit in the course input
 folder (`JP_COURSE_INPUT_DIR`). Each extractor writes `out/<source>/lesson_bundle.json`, which git
 ignores, and `pipeline/jp/refresh_fixtures.py` copies a reviewed run into `bundles/`, where
@@ -101,14 +121,19 @@ The Japanese home is **Today**, with **Lessons** and **Topics** as its other two
 is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and each tab has a URL.
 The Lessons and Topics screens, the lesson page, the topic page and the item page also have
 their own routes in `nav.dart`, so a deep link or a refresh lands on the same page. The
-signed-in Today screen's daily lesson card is the Japanese home's Tonight card (`TonightCard`
+signed-in Today screen's daily practice card is the Japanese home's Tonight card (`TonightCard`
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
-session, and on a finished day "Done. Close the app." with what the lesson moved and the Extra
-practice card. `test/quiet_room_today_tonight_test.dart` holds that. The Library's Japanese
-vocabulary card opens the Review session. The Library's Lessons tab links to the lesson path
-and lists the course's lessons, and a row there or on its Sheets tab opens that lesson's page
-(`test/library_lessons_open_test.dart`). The signed-in Today screen carries the same quiet
-links as the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
+session, and on a finished day "Done. Close the app." with what the practice moved and the Extra
+practice card. Under it both homes show one lesson card: the oldest unfinished lesson, a small
+garden count of the course's items by stage, and Choose another for the other unfinished
+lessons. A tap opens that lesson's session (`/quietRoomLessonSession`).
+`test/quiet_room_today_tonight_test.dart` holds that, and `test/lesson_launch_test.dart` holds
+the tap. The Library's Japanese vocabulary card opens the Review session. The Library's
+Lessons tab links to the lesson path and keeps the Week rows. Its Your tree tab shows each
+sheet with its lessons and its Studied switch, which asks for a confirm after a line of what
+moves, and a lesson pill opens that lesson's session (`test/library_lessons_open_test.dart`,
+`test/library_tree_test.dart`). The signed-in Today screen carries the same quiet links as
+the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
 `nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
 `test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
 Today card reads the record again, as the Japanese home does.
@@ -118,7 +143,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 
 | Screen | File | What it does |
 | --- | --- | --- |
-| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the lesson card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the lesson moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
+| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the daily practice card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the practice moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
 | Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path over the lessons the course really has (`courseLessonNumbers`, no fixed range): one row per grammar lesson (第26課 and up) with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before 第26課, starter lessons under their starter label: a lesson with a word sheet shows its words and counts, and one the course names without a sheet says it has no word sheet. A row opens the lesson page |
 | Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and no date (only an item not yet queued says so), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
 | Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
@@ -126,7 +151,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as the FFItemPath board draws it: its state chip; in Learning the tick dots per format and "One tick a day per format, only when you answer without help. N to go."; while it waits for a surprise check the check circles and "The next comes on a day you do not know."; once Mastered "You know (the word) for good." It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Say-it counts on a grammar point, its attempt history newest first, the Discuss with Mari toggle, and Practice now. On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
 | Review session | `quiet_room_mastery/review_page.dart`, `session_widget.dart` | the day's review queue, one item per screen, then the end card (see "The study record and the daily review"). Every unanswered card shows Review the lesson, and every card shows the Discuss with Mari toggle |
 | Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Today's quiet links: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
-| Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items in today's lesson, New paused, and Start |
+| Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items in today's practice, New paused, and Start |
 | Seed confirmation | `quiet_room_mastery/seed_confirm_widget.dart` | on a first launch: one tick per lesson already studied, then Confirm |
 | Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, shown only while it is not waiting for a surprise check (never a check date), the coming days' load, answer times and session lengths; rebuild, export and import |
 | Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a lesson page's Read the whole lesson and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. "Speak this lesson" opens the grammar speaking drill |
@@ -281,7 +306,7 @@ exports the log as JSON Lines and imports it back (`study_export.dart`). An expo
 and the input for fitting the scheduler offline.
 
 A study day runs from `kDayStartHour` to `kDayStartHour` local time (`local_day.dart`), so a late
-session after midnight still belongs to the evening it started in. The store, the daily lesson,
+session after midnight still belongs to the evening it started in. The store, the daily practice,
 the per-format credit and the check days all use the one `localDay` function.
 
 ### The grades
@@ -319,14 +344,14 @@ screen, a topic page or the item page). It is recorded. Its wrong counts as a re
 item is due tomorrow, and a New item moves to Learning. It earns no credit and is never a
 surprise check.
 
-**A right answer** on the daily lesson's verdict card or the Practice now card (#319) reads
+**A right answer** on the daily practice's verdict card or the Practice now card (#319) reads
 "正解! Nice." under a check that pops in, with a light haptic tap and a soft chime
 (`right_answer.dart`, `assets/sounds/right_answer_chime.wav`); no confetti and no streak. The
 cards never say "Clear"; the stored grade is still `clear`. When the answer moved the item, a
 +1 line says how: `+1 toward Learning` with that format's tick dots, or `+1 toward Mastered` with
 the check count. The card reads it from the fold's state before and after the answer
 (`answerProgressOf` in `mastery_rule.dart`). A right early answer keeps the cheer and says it
-counts later, with no day (`Right again. It counts when it comes up in your daily lesson.`).
+counts later, with no day (`Right again. It counts when it comes up in your daily practice.`).
 No result card names a next review (#324): a learning item shows no dates. A right answer after
 a hint or a look at the sheet says plainly that it earns no tick.
 
@@ -435,7 +460,7 @@ no grade and no schedule. The store keeps the marks beside the log (`DiscussMark
 
 ### Which card comes next
 
-`nextProbe` in `session_widget.dart` picks the card a Review session asks of an item. A lesson
+`nextProbe` in `session_widget.dart` picks the card a Review session asks of an item. A practice
 entry names the formats it may ask: a New entry's pick, a surprise check's format, or extra
 practice's formats not earned today. Within those formats:
 
@@ -463,21 +488,28 @@ wrong is Again, and unscored logs nothing. `Scheduler.nextDue` (`scheduler.dart`
 due day over the load of every other item, within `loadSpreadFraction` of the interval. The
 time-aware Leitner in `leitner.dart` shares the same `Scheduler` interface as a fallback.
 
-### The daily lesson
+### The daily practice
 
-`buildPlan` in `plan_builder.dart` builds one local day's **daily lesson**, and the file's
-header describes every part (spec, "Daily lesson"). The lesson holds `kLessonSize` items, fewer
+`buildPlan` in `plan_builder.dart` builds one local day's **daily practice**, and the file's
+header describes every part (spec, "Daily practice"). The practice holds `kLessonSize` items, fewer
 only when the pools run short. The session shows its three parts in this order
 (`PlanSection`):
 
 - **New**: at most `kNewPerLesson` items the learner has not practiced. With a goal, they come
   from the goal's open small goals, nearest due date first. With no goal, they come from the
-  studied lessons in lesson order (`metItems` in `studied.dart`). With no goal and no studied
-  lesson, they come from the first lessons of the course (`firstLessonsIntake`, #322): a word
-  then a grammar point in turn, lowest lesson first. An item not on a studied lesson
-  opens with a **teach card**, then a pick of the same item. The teach card shows the item, its
-  picture, meaning, audio, a Speak button that never grades, and for a pattern its grammar
-  point. It writes nothing, so it earns nothing and is never a miss.
+  studied lessons in lesson order (`metItems` in `studied.dart`). Every app caller passes the
+  course cut into lessons (`launchLessons` in `relaunch.dart`), so every source of New takes
+  only the items of unfinished lessons added in the recent window (`kRecentLessonDays` in
+  `daily_choosing.dart`). A lesson is added when its sheet is ticked studied or when the
+  learner answers it in a lesson session. A learner with no studied lesson and no lesson answer
+  gets no New until a first lesson: the lesson card on home opens it (operator ruling
+  2026-12-17). Foundation items sit on no lesson, so the filter lets them through. With lessons
+  passed, the first-course fallback (`firstLessonsIntake`, #322) offers only the items of a
+  lesson the learner added, so it offers none until a first lesson. A caller that passes no
+  lessons gets the course's first lessons. An item not on a studied lesson opens with a **teach
+  card**, then a pick of the same item. The teach card shows the item, its picture, meaning,
+  audio, a Speak button that never grades, and for a pattern its grammar point. It writes
+  nothing, so it earns nothing and is never a miss.
 - **Practice**: items in Learning. Goal items from studied lessons first, then goal items a
   lesson taught, with `kStudiedWordPlaces` places kept for studied words no goal uses, latest
   lesson first.
@@ -487,13 +519,13 @@ only when the pools run short. The session shows its three parts in this order
 
 New pauses when `kReturnModeDaysMissed` or more days were missed (see Relaunch), when Keep and
 Practice already pass the target, `kTargetSeconds`, or when the day's cap of new items is
-spent. The cap is `kNewPerDay`, or `kNewPerDayFinished` when the previous day's lesson was
+spent. The cap is `kNewPerDay`, or `kNewPerDayFinished` when the previous day's practice was
 answered to its end, and at most `kTeachPerDay` of them may be new to the learner. Every item
 first answered today counts toward the cap, extra practice included. The per-kind answer
-estimates in `kCostSeconds` price the lesson, and the Study record page shows the measured
+estimates in `kCostSeconds` price the practice, and the Study record page shows the measured
 median answer time per kind, which is how the estimates get retuned by hand.
 
-The **Review session** (`session_widget.dart`) walks the lesson one item per screen under a line
+The **Review session** (`session_widget.dart`) walks the practice one item per screen under a line
 such as "Practice · n of m". It writes each answer at once and shows its verdict: Clear, Right
 with a hint and no credit, or Mastered. Clear shows no review date (#324).
 A first wrong whose answer was not on screen gets one more try on a fresh card, under "Not quite.
@@ -503,18 +535,29 @@ A right second try earns nothing. After the second try, or when the answer was
 already on screen (Not yet, Missed it), the item returns at the end of its part, at most
 `kMaxReturns` times a session. At the target the **soft stop** offers Stop and Keep going. The
 session never runs past the ceiling, `kCeilingSeconds`: what is left stays due and the next
-lesson picks it up. A relaunch resumes where the session stopped, with its budget carried on.
+practice picks it up. A relaunch resumes where the session stopped, with its budget carried on.
 
 The end card leads with the goal line, then Words +N today, the count waiting for a surprise
 check, the items mastered today and one level-up line when a core skill crossed a level, then the
 day's counts, with no session dots. **One more** (`kOneMoreBlock` more, in `session_widget.dart`)
 runs only on a tap, and only while the
 next item fits inside the ceiling. On a finished day the home shows "Done. Close the app." with
-what the lesson moved on the goal, and the **Extra practice** card: `buildPlan(extra: true)`
+what the practice moved on the goal, and the **Extra practice** card: `buildPlan(extra: true)`
 builds New and Practice only, never a surprise check, and each card asks only the formats the
 item has not earned a credit in today. Its new items count toward the same daily cap. A tap
 that opens nothing says why (`extraPracticeEmptyLine` in `tonight_card.dart`). A day whose plan
 held nothing is never shown done: the card says the course is empty, or that nothing is due.
+
+**The goal pace field.** A big goal stores its pace as `practiceDaysPerWeek` in
+`users/{uid}/jp_goals` (`BigGoal` in `goal_model.dart`). The field was `lessonsPerWeek` until
+the daily practice rename (plan 2026-12-16-lessons-and-learning-tree, Task 14), and the app reads
+no fallback from the old key, so a goal still holding only `lessonsPerWeek` shows no pace. The
+one-off `tool/migrate_practice_days.mjs <uid>` moves one account's goals: it prints each change
+as a dry run, and writes only with `--apply`. A goal save replaces the whole document, so a
+goal saved by a build older than this rename drops `practiceDaysPerWeek`. The phone must take
+the new build before the script runs, or its next goal save undoes the move. After the phone
+takes the new build, run the script before saving any goal: a save on the new build rewrites
+the goal without `lessonsPerWeek`, so the script finds no pace to move.
 
 ### The first-launch seed
 
@@ -524,10 +567,10 @@ run from `kSeedFirstWordLesson` to `kSeedLastWordLesson` for words and from
 `kSeedFirstGrammarLesson` to `kSeedLastGrammarLesson` for grammar (`seed.dart`). The grammar
 ticks extend to the last grammar lesson opened when it is past `kSeedLastGrammarLesson`
 (`defaultSeedLessons` in `seed_confirm_widget.dart`); it never unticks one. Any lesson can
-be unticked: while another lesson is ticked, its items stay New and out of the daily lesson
-until the lesson is ticked or a goal uses them. With no goal, the daily lesson draws New from
-the studied lessons (`metItems` in `studied.dart`), or, when no lesson is studied, from the
-course's first lessons.
+be unticked: while another lesson is ticked, its items stay New and out of the daily practice
+until the lesson is ticked or a goal uses them. With no goal, the daily practice draws New from
+the studied lessons (`metItems` in `studied.dart`). When no lesson is studied, New waits for a
+first lesson, which the lesson card on home opens (operator ruling 2026-12-17).
 
 `seedFromLessons` gives every word and grammar point of the ticked lessons, every particle a
 ticked grammar lesson teaches (its first `taught_in` lesson), and every foundation item
@@ -536,14 +579,15 @@ lesson names), a due day spread over `kSeedSpreadDays` days in lesson order. An 
 lesson's particle stays out with that lesson.
 
 **Clear all seeds nothing.** When no lesson is ticked, the seed writes nothing, not even the
-foundation items, and it stores no studied lesson. With no goal, the daily lesson then teaches
-the course's first lessons, each item opened with a teach card, under the day's teach cap
-(`kTeachPerDay`). A foundation item counts as met once any lesson is ticked, so the foundation
-items arrive only after that, or through a goal that uses them.
+foundation items, and it stores no studied lesson. New items then start with the lesson card on
+home: once the learner answers a lesson, daily practice takes that lesson's other items as
+New, each opened with a teach card, under the day's teach cap (`kTeachPerDay`). A foundation
+item counts as met once any lesson is ticked, so the foundation items arrive only after that, or
+through a goal that uses them.
 
 The ticked lessons are stored as `studied` events, one per lesson change, and the studied set is
 the latest event per lesson, so the last write wins on every device (`studied.dart`). A Studied
-toggle on the sheets changes the set later, and the next lesson reads it.
+toggle on the sheets changes the set later, and the next practice reads it.
 
 🚨 **A seed is not an answer.** Each seeded item gets one seed event: an item id and a due day.
 The seed event writes no attempt, no schedule and no credit, so a seeded item starts with no
@@ -569,7 +613,7 @@ break threshold, `kReturnModeDaysMissed`, lives in `plan_builder.dart`.
 A day counts as a session day only when an answer was saved on it, so a Welcome back left
 unanswered keeps return mode on the next launch (`relaunch.dart`).
 
-The **return plan** is the daily lesson with New paused, for that day only. It keeps the lesson's
+The **return plan** is the daily practice with New paused, for that day only. It keeps the practice's
 size, its Practice and its Keep.
 
 🚨 **Nothing at relaunch resets an item.** `onLaunch` writes only today's day record. A break
@@ -865,10 +909,10 @@ been the bug twice.
 - **Checks that need the phone:** run them after the release install.
   `docs/plans/2026-10-24-japanese-typing-kanji-speaking.md` and
   `docs/plans/2026-11-06-jp-tutor-loop.md` list them under Deferred validations.
-- **Tune the daily lesson against real use:** the screens above are the shipped shape, and what
+- **Tune the daily practice against real use:** the screens above are the shipped shape, and what
   waits is measurement. The per-kind answer estimates in `kCostSeconds` (`plan_builder.dart`)
   are guesses until the Study record page holds enough measured answer times to retune them by
-  hand. Whether a week of real daily lessons feels about the target length, brings new words each
+  hand. Whether a week of real daily practice feels about the target length, brings new words each
   day and never piles up surprise checks is read on the phone.
   `docs/plans/2026-11-30-learning-mastery-build.md` lists this check under Deferred validations.
 

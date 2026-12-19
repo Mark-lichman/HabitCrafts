@@ -1,7 +1,7 @@
 // Relaunch (Task 15, D9, PIN-9; plan 2026-11-30, Task 6). Every case launches on a memory store
 // and the test course at an injected instant, and states one launch case: first launch,
-// first launch then the seed then today's daily lesson, the goals the lesson reads and a goal
-// source that fails, resume and done on the same day, the next day, one missed day, two
+// first launch then the seed then today's daily practice, the goals the practice reads and a
+// goal source that fails, resume and done on the same day, the next day, one missed day, two
 // or more missed days as Welcome back with the return plan and no item reset, Welcome back
 // again until the first answer, an unanswered return or plan that is no session day (ASK-5),
 // a stored plan this build cannot read (unfinished, and finished so it stays done), and the
@@ -94,7 +94,7 @@ void main() {
 
   test(
       'first launch seeds, then plans: the launch after the seed is today with a '
-      'daily lesson from the studied lessons', () async {
+      'daily practice from the studied lessons', () async {
     final store = JpStoreMemory();
     await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
     final launch = await onLaunch(at(day0), store, catalog);
@@ -102,7 +102,7 @@ void main() {
     expect(launch.daysMissed, 0);
     expect(launch.plan!.day, day0);
     expect(launch.plan!.section(PlanSection.practice), isNotEmpty);
-    // No goal yet and lessons studied (D14): the lesson draws from the studied lessons only.
+    // No goal yet and lessons studied (D14): the practice draws from the studied lessons only.
     final met = metItems(catalog.items, await studiedLessons(store));
     expect(launch.plan!.entries.every((e) => met.contains(e.itemId)), isTrue);
     final stored = await store.day(day0);
@@ -112,7 +112,7 @@ void main() {
     expect(stored.completed, isFalse);
   });
 
-  test('the lesson reads the goals of the launch settings (D14)', () async {
+  test('the practice reads the goals of the launch settings (D14)', () async {
     final store = JpStoreMemory();
     await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
     final met = metItems(catalog.items, await studiedLessons(store));
@@ -150,7 +150,7 @@ void main() {
     expect(fresh.every((e) => e.teach), isTrue);
   });
 
-  test('a goal source that fails is reported, and the lesson still builds',
+  test('a goal source that fails is reported, and the practice still builds',
       () async {
     final store = JpStoreMemory();
     await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
@@ -163,7 +163,7 @@ void main() {
     expect(reports, hasLength(1));
     expect(reports.single.library, kReportCaughtLibrary);
     expect(reports.single.context.toString(),
-        contains('while loading the goals for the daily lesson'));
+        contains('while loading the goals for the daily practice'));
   });
 
   test(
@@ -189,7 +189,7 @@ void main() {
   });
 
   test(
-      "the next day: today's lesson, no day missed, yesterday's wrong back in "
+      "the next day: today's practice, no day missed, yesterday's wrong back in "
       'Practice', () async {
     final store = await launchedStore();
     final first = DayPlan.decode((await store.day(day0))!.plan);

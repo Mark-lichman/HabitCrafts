@@ -2,7 +2,7 @@
 name: seven-widgets-default-the-goal-source-to-empty-and-no-planned-task-passes-the-store-to-them
 description: Goal readers defaulted to an empty source until Phase 4 added one shared default, and a screen that skips it needs its own late migration
 metadata:
-  promoted: dev/2026-11-30-learning-mastery@phase-3
+  promoted: dev/2026-11-30-learning-mastery@phase-4
   type: project
   keywords: [EmptyGoalSource, SharedGoalSource, sharedGoalSource, GoalSource, goal_source.dart, goal store, wiring gap, default seam, accountGoalSource, consumer list, Task 26, StudiedLessonToggle, LaunchSettings]
   provenance: code-verified
@@ -25,6 +25,8 @@ What went wrong on the way, so the next phase avoids it:
 
 Rule: when a task adds a consumer with a default seam, list every default site in the task that owns the real implementation. If a screen lands before that task, give it a stub seam that the owning task is told to replace. Add the new screen to the owner's Files list at launch.
 Also: `GoalTreeWidget` and `AllGoalsWidget` cache the resolved source for the life of the screen (`_source ??=`). After an account switch on a mounted screen, a reload still reads the old user's store. The old default behaved the same way, so no regression.
+
+Recurrence, phase 3 of plan lessons-and-learning-tree: Task 12 added `SheetStudiedSwitch` in `studied_toggle.dart` with a `SharedGoalSource` default and named it in the `goal_source.dart` header. The seam test 'every reader defaults to the shared source' in `test/goal_source_seam_test.dart` did not list it. Two audit seats flagged it, and it is listed at the phase 3 tip (landed tip 2d789d3). The app path was safe, because `YourTree._studiedSwitch` passes the source explicitly. A default change would have failed no test. A late-fix pass also found that `YourTree` falls back with `widget.goals ?? const SharedGoalSource()` in `lib/quiet_room/tree/your_tree_widget.dart`, which a constructor read cannot show. A late-fix pass said `SessionWidget` does the same, but a Grep at the tip did not find that form. The seam test does not pin these nullable defaults. Rule: a new goal reader needs its seam-test entry in the same task.
 
 Verify still present before acting: Grep `SharedGoalSource()` under `lib` @ phase 4 (ten default sites) and `account_goals.dart` absent. Read on the `_refinery` worktree of this run, whose HEAD `fad19b2` has the same tree as the landed tip (rung 2).
 Related: [[signed-in-today-screen-needs-its-own-copy-of-every-japanese-home-quiet-link]].

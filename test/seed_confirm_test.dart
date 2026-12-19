@@ -170,18 +170,19 @@ void main() {
   });
 
   testWidgets(
-      'the copy says an unticked lesson stays out of the daily lesson until it is ticked '
-      'or a goal uses it, and that no tick teaches the first lessons',
+      'the copy says an unticked lesson stays out of the daily practice until it is ticked '
+      'or a goal uses it, and that with no tick the lesson card on home is the way in',
       (tester) async {
     // buildPlan draws New and untouched Practice items from met items (plan 2026-11-30,
     // D14), so an unticked lesson's items never arrive on their own while another lesson is
-    // ticked. With none ticked, New teaches the course's first lessons (#322).
+    // ticked. Every app caller passes the course's lessons (operator ruling 2026-12-17), so
+    // with none ticked New waits for a first lesson, which the lesson card on home opens.
     await pumpConfirm(tester);
     expect(
         find.text(
             'Untick a lesson you have not studied. Its items stay out of your '
-            'daily lesson until you tick the lesson or a goal uses them. With no '
-            "lesson ticked, the daily lesson teaches the course's first lessons."),
+            'daily practice until you tick the lesson or a goal uses them. With no '
+            'lesson ticked, new items start with the lesson card on home.'),
         findsOneWidget);
     final shown = tester
         .widgetList<Text>(find.byType(Text))
@@ -190,6 +191,8 @@ void main() {
     expect(shown, isNot(contains('arrive later')));
     expect(shown, isNot(contains('a few new ones a day')));
     expect(shown, isNot(contains('start from the first lesson')));
+    expect(shown, isNot(contains("teaches the course's first lessons")),
+        reason: 'the first-course fallback no longer runs in the app');
   });
 
   test(
@@ -209,13 +212,17 @@ void main() {
     expect(
         section,
         contains(
-            'its items stay New and out of the daily lesson until the lesson '
+            'its items stay New and out of the daily practice until the lesson '
             'is ticked or a goal uses them'));
     expect(section, contains('**Clear all seeds nothing.**'));
-    // With no lesson ticked, the daily lesson teaches the first lessons (#322).
-    expect(section, contains("teaches the course's first lessons"));
-    // The old rule: unticked items arriving on their own, and Clear all opening on a lesson.
+    // With no lesson ticked, New waits for a first lesson from the lesson card on home
+    // (operator ruling 2026-12-17).
+    expect(section, contains('the lesson card on home'));
+    // The old rules: unticked items arriving on their own, Clear all opening on a lesson, and
+    // the first-course fallback.
     for (final stale in [
+      "teaches the course's first lessons",
+      "from the course's first lessons",
       'daily intake',
       'through the intake',
       'skip it for now',

@@ -2,23 +2,29 @@
 //
 //   * firstLaunch: the seed has never run (no `kSeedFlag`). The caller shows the seed
 //     confirmation, runs `seedFromLessons` (seed.dart) and calls `onLaunch` again, which then
-//     builds today's daily lesson: first launch seeds, then plans.
+//     builds today's daily practice: first launch seeds, then plans.
 //   * done: today already has a plan and its session is complete; the end card. A stored plan
 //     that holds nothing, outside return mode, is built again with its completion dropped: a
 //     day with nothing to give is never done (#322), and an older build stored such a plan for
 //     a learner with nothing studied. The Tonight card never shows an empty plan as done.
 //   * resume: today already has a plan and its session is not complete.
 //   * today: the last session was yesterday, two days ago with one day missed, or never (a seed
-//     with no plan yet); today's daily lesson is built and stored.
+//     with no plan yet); today's daily practice is built and stored.
 //   * welcomeBack: two or more local days were missed since the last session; the Welcome back
-//     plan (the daily lesson with New paused, plan_builder.dart) is built and stored behind the
+//     plan (the daily practice with New paused, plan_builder.dart) is built and stored behind the
 //     Welcome back screen. Relaunched the same day before its first answer, it shows Welcome
 //     back again.
 //
-// The lesson reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):
+// The practice reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):
 // by default the shared source, which reads the signed-in learner's goal store and holds no
 // goals when signed out (goal_source.dart). A source that fails to load is reported, and the
-// lesson is built with no goals, so a goal load never stops the day's lesson.
+// practice is built with no goals, so a goal load never stops the day's practice.
+//
+// It reads the course's lessons through `LaunchSettings.lessons` (plan 2026-12-16, Task 20,
+// #453): each app caller loads them with `launchLessons`, so the stored plan takes New only
+// from recent unfinished lessons, the same rule extra practice uses, apart from the
+// lesson-free foundation items, which pass (operator ruling 2026-12-17). Null, the default a
+// test keeps, leaves New unfiltered.
 //
 // "The last session" is the latest local day whose `DayRecord` shows an answer (position above
 // 0, or completed), and the days missed are the local days strictly between it and today
@@ -37,6 +43,8 @@
 // seeded by this build, writes none.
 
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show courseLessonSheets;
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/report_caught.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -56,13 +64,33 @@ class LaunchSettings {
     this.budget = PlanBudget.standard,
     this.scheduler = const FsrsScheduler(),
     this.goals = const SharedGoalSource(),
+    this.lessons,
   });
 
   final PlanBudget budget;
   final Scheduler scheduler;
 
-  /// The goals the daily lesson draws New and Practice from (D14).
+  /// The goals the daily practice draws New and Practice from (D14).
   final GoalSource goals;
+
+  /// The course cut into lessons ([launchLessons]). Given, today's plan takes New only from
+  /// the unfinished lessons added in the recent window, as extra practice does. A foundation
+  /// item sits on no lesson and passes the filter (operator ruling 2026-12-17). (Plan
+  /// 2026-12-16, Task 20, #453.) Null keeps the New sources unfiltered.
+  final List<LessonSheet>? lessons;
+}
+
+/// The signed-in account's course cut into lessons, for [LaunchSettings.lessons], read through
+/// [load]; or null when it fails to load. The failure is reported (S4), and the plan is built
+/// with no lesson filter, so a course load never stops the day's plan.
+Future<List<LessonSheet>?> launchLessons(
+    [Future<List<LessonSheet>> Function() load = courseLessonSheets]) async {
+  try {
+    return await load();
+  } on Object catch (e, s) {
+    reportCaught(e, s, reason: 'while loading the lessons for daily practice');
+    return null;
+  }
 }
 
 /// The launch's decision and what the first screen needs.
@@ -147,6 +175,7 @@ Future<Launch> onLaunch(
     goals: await _goals(settings.goals),
     clock: FixedClock(now),
     scheduler: settings.scheduler,
+    lessons: settings.lessons,
   );
   final completed = !emptyStored && (record?.completed ?? false);
   final written =
@@ -166,12 +195,13 @@ Future<Launch> onLaunch(
 }
 
 /// The learner's goals from [source], or none when it fails to load. The failure is reported
-/// (S4), and the lesson still builds from the studied lessons.
+/// (S4), and the practice still builds from the studied lessons.
 Future<GoalSnapshot> _goals(GoalSource source) async {
   try {
     return await source.load();
   } on Object catch (e, s) {
-    reportCaught(e, s, reason: 'while loading the goals for the daily lesson');
+    reportCaught(e, s,
+        reason: 'while loading the goals for the daily practice');
     return GoalSnapshot.empty;
   }
 }

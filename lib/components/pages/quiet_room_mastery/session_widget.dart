@@ -1,7 +1,7 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The Review session (plan 2026-11-02, Task 18). [SessionWidget] walks one local day's
-// [DayPlan] one entry per screen, under a line naming the part of the daily lesson and the
+// [DayPlan] one entry per screen, under a line naming the part of the daily practice and the
 // position in it ("Practice · 3 of 5", plan 2026-11-30, Task 6). The number is the card's
 // ([SectionNumbers], #390): a card takes the next number of its part the first time it shows
 // and keeps it when it comes back, and the total counts the part's different items, so a
@@ -127,7 +127,7 @@
 // makes the day a session day for the days missed (ASK-5). The end marks the record completed.
 // An extra practice (`DayPlan.extra`, opened from the home's Extra practice card, plan
 // 2026-11-30, Task 11) writes its answers but no `DayRecord`: the day's record keeps the
-// daily lesson, its position and its completion.
+// daily practice, its position and its completion.
 //
 // A resume carries the budget on, never restarts it (PIN-5): the running estimate is rebuilt
 // from the stored plan's entries before the position plus each entry skipped once, which
@@ -158,6 +158,14 @@
 //     `catchUpOffer` holds and the session reached the ceiling or finished the plan (PIN-12);
 //   * 4 more new: the plan's stretch, only when `stretchOffer` holds, every entry (re-asks
 //     included) is answered, and the ceiling leaves room for it (PIN-6).
+//
+// The live tree panel (plan 2026-12-16-lessons-and-learning-tree, Task 9, D12, PIN-12): the
+// session sits in a `SessionLayout` (lib/quiet_room/tree/session_layout.dart), beside the
+// panel at `kWideLayoutBreakpoint` and wider, else under a tree button that opens it as a
+// sheet. The panel lists the plan's items with their stage and leaves (learning_tree.dart),
+// marks the card on screen and the format [nextProbe] picks for it as "now", and shows the
+// newest gains. Each saved answer grows its item from the state the store wrote. Practice
+// spans many lessons, so its panel shows no lesson pill.
 
 import 'dart:async';
 
@@ -170,7 +178,11 @@ import '/quiet_room/goals/goal_model.dart'
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
     show SkillBranch, goalTreeOf, mainGoalOf;
+import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/learning_tree.dart' show itemGrowthOf;
+import '/quiet_room/tree/session_layout.dart' show SessionLayout;
+import '/quiet_room/tree/tree_panel_widget.dart';
 import '/quiet_room/word_gloss.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
@@ -210,7 +222,7 @@ const String kReviewSessionPrefix = 'review-';
 const String kMasteredLine =
     'Three surprise checks over time. It still comes back to keep it sharp.';
 
-/// The learner-facing name of a part of the daily lesson (plan 2026-11-30, Task 6). Keep
+/// The learner-facing name of a part of the daily practice (plan 2026-11-30, Task 6). Keep
 /// holds the surprise checks, but its name never says so: a check is a surprise.
 String sectionLabel(PlanSection s) => switch (s) {
       PlanSection.newItems => 'New',
@@ -926,13 +938,56 @@ class _SessionWidgetState extends State<SessionWidget> {
   // The day's counts.
   final Map<Grade, int> _counts = {};
 
-  /// The items mastered today, by id, and their titles in the order found. Two items may
-  /// share a title (a word listed twice, PIN-16), so the end card lists each item.
+  /// The items mastered today, by id, and the items in the order found. Two items may share
+  /// a kana (a word listed twice, PIN-16), so the end card lists each item, labeled by
+  /// [_masteredLabels].
   final Set<String> _masteredIds = {};
-  final List<String> _masteredToday = [];
+  final List<ItemDef> _masteredToday = [];
 
   /// The end card's goal line, Words, waiting count and level-up line, read at each end.
   SessionMoments _moments = SessionMoments.none;
+
+  /// The kana that two or more words of this session share (PIN-18). It reads the plan's
+  /// entries and the entries One more and Catch up can add, so a word is labeled the same
+  /// before and after its partner joins.
+  late final Set<String> _sameKana = sameKanaOf(_sessionItems);
+
+  /// The items of the plan's entries and of the entries One more and Catch up can add.
+  late final List<ItemDef> _sessionItems = [
+    for (final id in {
+      for (final e in widget.plan.entries) e.itemId,
+      for (final e in widget.plan.stretchEntries) e.itemId,
+      for (final e in widget.plan.catchUpEntries) e.itemId,
+    })
+      if (widget.catalog.byId(id) case final item?) item,
+  ];
+
+  /// [item]'s label in a list of this session's items: its heading, with its meaning when
+  /// another word of the session has its kana ([itemListLabel]).
+  String _listLabel(ItemDef item) => itemListLabel(item, sameKana: _sameKana);
+
+  /// The end card's Mastered today labels. An item mastered earlier today may sit outside
+  /// this plan (a lesson item), so the shared kana read the session's items and every
+  /// mastered item: two listed words with one kana each carry their meaning (PIN-18).
+  List<String> _masteredLabels() {
+    final sameKana = sameKanaOf([..._sessionItems, ..._masteredToday]);
+    return [
+      for (final item in _masteredToday) itemListLabel(item, sameKana: sameKana)
+    ];
+  }
+
+  /// The live tree panel's data (Task 9): the plan's items, seeds until `_loadTree` reads
+  /// their states.
+  late final TreePanelController _tree = TreePanelController(TreePanelData(
+    items: [
+      for (final id in {for (final e in widget.plan.entries) e.itemId})
+        if (widget.catalog.byId(id) case final item?) _panelItem(item, null),
+    ],
+  ));
+
+  TreePanelItem _panelItem(ItemDef item, MasteryState? state) => TreePanelItem(
+      label: _listLabel(item),
+      growth: itemGrowthOf(item.id, state, item.formats));
 
   @override
   void dispose() {
@@ -940,6 +995,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     // running and releases the recorder.
     final own = _ownPronunciation;
     if (own != null) unawaited(own.dispose());
+    _tree.dispose();
     super.dispose();
   }
 
@@ -972,8 +1028,37 @@ class _SessionWidgetState extends State<SessionWidget> {
     _teachBuilder = widget.teachBuilder ??
         standardTeachBuilder(grammar: grammar ?? const {}, speak: widget.speak);
     await _loadDayTally();
+    await _loadTree();
     if (!mounted) return;
     await _next();
+  }
+
+  /// Grows the panel's items from the states in the store. A read that fails is reported and
+  /// leaves them as seeds: the panel only draws, so the session goes on.
+  Future<void> _loadTree() async {
+    try {
+      final mastery = await widget.store.allMastery();
+      if (!mounted) return;
+      _tree.grow({
+        for (final i in _tree.value.items)
+          if (widget.catalog.byId(i.itemId) case final item?)
+            i.itemId: itemGrowthOf(item.id, mastery[item.id], item.formats),
+      });
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while reading the tree panel states');
+    }
+  }
+
+  /// The format of the card [nextProbe] picks for [item], for the panel's "now" leaf. Null
+  /// when it picks none.
+  AttemptFormat? _nowFormat(ItemDef item, MasteryState state, int answered) {
+    try {
+      return nextProbe(item, state, answered,
+              rotate: _entry.reask, formats: _entry.formats)
+          .format;
+    } on StateError {
+      return null;
+    }
   }
 
   /// Whether the entry can be asked: the catalog knows the item and it has a scored probe.
@@ -1060,7 +1145,7 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   /// Lists [item] on the end card once, by id.
   void _noteMastered(ItemDef item) {
-    if (_masteredIds.add(item.id)) _masteredToday.add(itemHeading(item));
+    if (_masteredIds.add(item.id)) _masteredToday.add(item);
   }
 
   /// Shows the entry at [_index], the soft stop, or the end.
@@ -1093,6 +1178,10 @@ class _SessionWidgetState extends State<SessionWidget> {
     final teach = _entry.teach && !_entry.reask && !_taught.contains(item.id);
     // The service serves every card, so a Skip here must not offer the last card's WAV.
     _pronunciation?.forgetRecording();
+    // An entry One more or Catch up added joins the panel.
+    _tree
+      ..addItem(_panelItem(item, state))
+      ..setNow(item.id, _nowFormat(item, state, answered));
     setState(() {
       _state = state;
       _answered = answered;
@@ -1189,6 +1278,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     final grade = d.grade;
     // A spoken answer on a say card (not a typed fallback, which goes on its twin).
     final spoken = formatOfTemplate(d.template) == AttemptFormat.say;
+    _growTree(item, before, outcome?.mastery);
     if (retry && outcome != null) return _askAgain(attempt);
     final line = _numbers.line(_plan, _index);
     var next = _plan;
@@ -1243,6 +1333,17 @@ class _SessionWidgetState extends State<SessionWidget> {
     });
   }
 
+  /// Grows [item] on the panel from the state the store wrote, [after], and adds the gain
+  /// when the answer moved one. Nothing grows when the write failed.
+  void _growTree(ItemDef item, MasteryState before, MasteryState? after) {
+    if (after == null || !mounted) return;
+    _tree.grow({item.id: itemGrowthOf(item.id, after, item.formats)});
+    final progress = answerProgressOf(before, after);
+    if (progress != null) {
+      _tree.addGain(TreePanelGain(label: _listLabel(item), progress: progress));
+    }
+  }
+
   /// After a first wrong [a] that was saved (Learning rule 5): the item's return goes to the
   /// end of its part (`afterWrong`, at most [kMaxReturns] a session), and the same entry is
   /// asked once more on a fresh card under [kOneMoreTry], with the answer still hidden. The
@@ -1275,7 +1376,7 @@ class _SessionWidgetState extends State<SessionWidget> {
 
   Future<void> _saveDay(int position, {bool completed = false}) async {
     _completed = _completed || completed;
-    // An extra practice is no daily lesson: the day's record keeps the lesson it holds.
+    // Extra practice is not daily practice: the day's record keeps the plan it holds.
     if (_plan.extra) return;
     try {
       await widget.store.putDay(DayRecord(
@@ -1427,14 +1528,17 @@ class _SessionWidgetState extends State<SessionWidget> {
     return ColoredBox(
       color: t.canvas,
       child: SafeArea(
-        child: Align(
-          alignment: asking ? Alignment.topCenter : Alignment.center,
-          child: ConstrainedBox(
-            constraints:
-                const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(QuietRoomMetrics.space16),
-              child: body,
+        child: SessionLayout(
+          panel: _tree,
+          session: Align(
+            alignment: asking ? Alignment.topCenter : Alignment.center,
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(QuietRoomMetrics.space16),
+                child: body,
+              ),
             ),
           ),
         ),
@@ -1711,7 +1815,7 @@ class _SessionWidgetState extends State<SessionWidget> {
       if (m.waiting > 0) _line(t, waitingLine(m.waiting)),
       if (_masteredToday.isNotEmpty) ...[
         _line(t, 'Mastered today'),
-        for (final title in _masteredToday) _line(t, title),
+        for (final title in _masteredLabels()) _line(t, title),
       ],
       if (m.levelUp case final up?)
         Padding(
