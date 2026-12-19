@@ -84,11 +84,9 @@ stage (the asynchrony rule of opm-lesson-extraction).
 - **Item Mining** requires **Canonical Page**, **Extraction Spec** and **LLM Engine**, and yields
   **Raw Items**. The sheet's shape picks the prompt. It uses the lean contract (see the extraction
   test below): it copies what the page prints and invents nothing.
-- **Raw Items** consist of items (kind, surface, kana, English), examples, patterns and tables.
-  An example is one string: phrases split by spaces, each kanji word followed by its reading in
-  braces (`田中{たなか}さんは トムさんに 本{ほん}を あげます。`), with its English and a speaker
-  (staff or you) when the page shows a question and its reply. A pattern carries its key, the
-  particle or ending it teaches. A table carries its cells and the cells the page marks.
+- **Raw Items** are the lean records of the sheet. The module docstring of `pipeline/jp/lean.py`
+  defines their fields and the values each may take, and it is the only place that lists them.
+  This page names none, so the two never drift apart.
 - **Item Typing** consumes **Raw Items**, requires **Item Taxonomy**, and yields **Typed Items**.
 - **Validating** (no model) requires **Typed Items**, **Course + Learner Items** and **Conjugation
   Engine**, and yields **Validation Result** (pass, fix or drop per item, with the reason).

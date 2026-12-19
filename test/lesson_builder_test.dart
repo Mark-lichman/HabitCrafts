@@ -68,6 +68,47 @@ const Map<String, Object?> _thinOptions = {
 LeanDoc _leanFixture() => LeanDoc.fromJson(
     json.decode(disk.readText(kLeanFixturePath)) as Map<String, Object?>);
 
+/// The made-up course with the contract v2 records of `test_lean.py` (V2_KANJI,
+/// V2_CORRECTION, V2_TABLE) added to its sheet L02 (plan 2026-12-16-sheet-upload-and-
+/// extraction, Task 15, D13): a kanji item, a correction and a table with three label
+/// columns. Both builders pin the same choices on them.
+LeanDoc _v2Fixture() {
+  final raw =
+      json.decode(disk.readText(kLeanFixturePath)) as Map<String, Object?>;
+  final sheet = (raw['sheets']! as List).first as Map<String, Object?>;
+  (sheet['items']! as List).add({
+    'id': 'L02_k_hi',
+    'kind': 'kanji',
+    'surface': '日',
+    'kana': 'ひ',
+    'en': 'sun; day',
+    'on': ['ニチ', 'ジツ'],
+    'kun': ['ひ', 'か'],
+    'strokes': 4,
+  });
+  (sheet['examples']! as List).add({
+    'text': '映画館{えいがかん}へ 行{い}きました。',
+    'en': 'I went to the cinema.',
+    'wrong': '映画館{えいがかん}を 行{い}きました。',
+    'why': '行く takes へ or に, not を.',
+  });
+  (sheet['tables']! as List).add({
+    'title': 'The te form',
+    'labelCols': 3,
+    'cells': [
+      ['Group', 'Ending', 'Verb', 'て form', 'た form'],
+      ['u-verb', 'う・つ・る', 'かう', 'かって', 'かった'],
+      ['u-verb', 'む・ぶ・ぬ', 'のむ', 'のんで', 'のんだ'],
+      ['u-verb', 'く', 'かく', 'かいて', 'かいた'],
+      ['exception', 'く', '行{い}く', '行{い}って', '行{い}った'],
+    ],
+    'marked': [
+      [4, 3, '行く is the one く verb that takes って'],
+    ],
+  });
+  return LeanDoc.fromJson(raw);
+}
+
 /// A made-up sheet of [words] words, then one pattern whose examples use the words
 /// numbered in [patternWords].
 LeanSheet _bigSheet(int words, {List<int> patternWords = const []}) {
@@ -349,7 +390,8 @@ void main() {
           .where((t) => t.kind == TryKind.pickCell)
           .toList();
       expect(cells.map((t) => t.answer), ['いっぽん', 'さんぼん']);
-      expect(cells.first.choices, ['いっぽん', 'いちまい', 'にほん']);
+      // The marked cell's own column only (D13): いちまい sits in the まい column.
+      expect(cells.first.choices, ['いっぽん', 'にほん']);
       expect(cells.first.prompt, '1 · ほん');
       expect(cells.every((t) => t.format == AttemptFormat.pick), isTrue);
     });
@@ -551,7 +593,8 @@ void main() {
 
   group('a ragged table', () {
     // Hand-edited lean records the pipeline refuses: a label row shorter than a marked
-    // row, a blank marked cell, and a marked cell past its own row.
+    // row, a blank marked cell, a marked cell past its own row, and a row too short for the
+    // marked column.
     List<LessonTry> cellTries() => _allTries(buildLeanSheets(LeanDoc(sheets: [
           LeanSheet.fromJson({
             'id': 'R01',
@@ -566,6 +609,8 @@ void main() {
                   ['', 'a'],
                   ['1', 'x', 'y', 'z'],
                   ['2', '', 'w'],
+                  ['3'],
+                  ['4', 'v'],
                 ],
                 'marked': [
                   [1, 1],
@@ -588,11 +633,140 @@ void main() {
       final tries = cellTries();
       expect(tries.map((t) => t.answer), ['x']);
       expect(tries.single.prompt, '1 · a');
-      expect(tries.single.choices, ['x', 'z']);
+      // Its own column only: z and y sit in its row, and row 3 has no cell in the column.
+      expect(tries.single.choices, ['x', 'v']);
     });
 
     test('gives a blank marked cell no try', () {
       expect(cellTries().where((t) => t.answer.trim().isEmpty), isEmpty);
+    });
+  });
+
+  group('contract v2 on the made-up course (D13, PIN-13)', () {
+    late List<LessonTry> tries;
+
+    setUp(() => tries = _allTries(buildLeanSheets(_v2Fixture()).first));
+
+    test('a table try takes its choices from the marked cell\'s column only',
+        () {
+      // TRIAL-2: the 行って try offered the cells of its row, so it gave its answer away.
+      final t = tries.singleWhere(
+          (t) => t.kind == TryKind.pickCell && t.itemId == 'L02.t1');
+      expect(t.prompt, 'exception · く · 行く · て form');
+      expect(t.answer, '行って');
+      expect(t.choices, ['行って', 'かって', 'のんで', 'かいて']);
+      expect(t.choices, isNot(contains('行った')));
+      expect(t.format, AttemptFormat.pick);
+    });
+
+    test('a kanji item gets a meaning pick and a reading pick, and no say try',
+        () {
+      final kanji = tries.where((t) => t.itemId == 'L02_k_hi').toList();
+      expect(kanji.map((t) => t.kind), [
+        TryKind.newCard,
+        TryKind.pickMeaning,
+        TryKind.hearPick,
+        TryKind.pickReading,
+      ]);
+      final reading = kanji.last;
+      expect(reading.prompt, '日');
+      expect(reading.answer, 'ひ');
+      // The same choices lean.py builds: its kana, then its other on and kun readings.
+      expect(reading.choices, ['ひ', 'ニチ', 'ジツ', 'か']);
+      expect(reading.format, AttemptFormat.pick);
+      expect(kanji.first.answer, 'ひ',
+          reason: 'the kanji reads one reading, never the whole list');
+    });
+
+    test('a correction gets a pick between its right and its wrong sentence',
+        () {
+      final t = tries.singleWhere((t) => t.kind == TryKind.pickCorrection);
+      expect(t.prompt, 'I went to the cinema.');
+      expect(t.answer, '映画館へ 行きました。');
+      expect(t.choices, ['映画館へ 行きました。', '映画館を 行きました。']);
+      expect(t.en, '行く takes へ or に, not を.');
+      expect(t.format, AttemptFormat.pick);
+      // Its build try stays.
+      expect(
+          tries.where(
+              (o) => o.itemId == t.itemId && o.kind == TryKind.buildTiles),
+          hasLength(1));
+    });
+
+    test('the v1 records build the tries they built before', () {
+      final v1 = _allTries(buildLeanSheets(_leanFixture()).first);
+      final added = {'L02_k_hi', 'L02.e5', 'L02.t1'};
+      expect(tries.where((t) => !added.contains(t.itemId)).map((t) => t.key),
+          containsAll(v1.map((t) => t.key)));
+      expect(tries.where((t) => t.kind == TryKind.pickReading), hasLength(1));
+    });
+
+    test('a kanji and a word of one surface and kana stay two', () {
+      final sheet = buildLeanSheets(LeanDoc(sheets: [
+        LeanSheet.fromJson({
+          'id': 'K02',
+          'items': [
+            {'kind': 'vocabulary', 'surface': '水', 'kana': 'みず', 'en': 'water'},
+            {
+              'kind': 'kanji',
+              'surface': '水',
+              'kana': 'みず',
+              'en': 'water (kanji)',
+              'on': ['スイ'],
+              'kun': ['みず'],
+            },
+          ],
+        }),
+      ])).single;
+      expect(_itemOrder(sheet), ['K02.水', 'K02.kanji:水']);
+    });
+
+    test('a table with two label rows joins both in the prompt', () {
+      final t = _allTries(buildLeanSheets(LeanDoc(sheets: [
+        LeanSheet.fromJson({
+          'id': 'T02',
+          'tables': [
+            {
+              'labelRows': 2,
+              'cells': [
+                ['', 'long'],
+                ['', 'ほん'],
+                ['1', 'いっぽん'],
+                ['2', 'にほん'],
+              ],
+              'marked': [
+                [2, 1]
+              ],
+            },
+          ],
+        }),
+      ])).single)
+          .single;
+      expect(t.prompt, '1 · long · ほん');
+      expect(t.choices, ['いっぽん', 'にほん']);
+    });
+
+    test('a pattern try accepts any of its key and keys', () {
+      final sheet = buildLeanSheets(LeanDoc(sheets: [
+        LeanSheet.fromJson({
+          'id': 'P02',
+          'examples': [
+            {'text': 'かいて ください。', 'en': 'Please write.'},
+            {'text': 'よんで ください。', 'en': 'Please read.'},
+          ],
+          'patterns': [
+            {
+              'pattern': 'Vて ください',
+              'explain': 'Asks for something.',
+              'key': 'て',
+              'keys': ['で'],
+            },
+          ],
+        }),
+      ])).single;
+      final fills = _allTries(sheet).where((t) => t.kind == TryKind.fillKey);
+      expect(fills.map((t) => t.answer), ['て', 'で']);
+      expect(fills.map((t) => t.prompt), ['かい＿＿ ください。', 'よん＿＿ ください。']);
     });
   });
 

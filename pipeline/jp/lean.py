@@ -1,31 +1,58 @@
 """The lean contract: the records the extraction model writes for a sheet, and what code
-builds from them (plan 2026-12-16-lessons-and-learning-tree, Task 3, D16, PIN-16).
+builds from them (plan 2026-12-16-lessons-and-learning-tree, Task 3, D16, PIN-16; contract v2,
+plan 2026-12-16-sheet-upload-and-extraction, Task 15, D13, PIN-13).
+
+This docstring is the one place the contract's fields and their values are written down. The
+OPM (docs/opm-sheet-extraction.md) points here and repeats none of them.
 
 The model copies what the page prints and invents nothing. It writes no tiles, no choices and
 no flag per table cell (docs/opm-sheet-extraction.md, "Extraction test, 2026-12-16"). A lean
-file, `jp_lessons_lean.json`, holds one record per sheet:
+file, `jp_lessons_lean.json`, holds one record per sheet. A field marked ? is optional, and
+every v2 field is optional, so a v1 record stays valid:
 
-    {"sheets": [{"id": "L02", "title": "...",
-                 "items":    [{"kind", "surface", "kana", "en", "id"?, "image"?}],
-                 "examples": [{"text", "en", "speaker"?}],
-                 "patterns": [{"pattern", "explain", "key"}],
-                 "tables":   [{"title"?, "cells": [[str]], "marked": [[row, col]]}]}]}
+    {"sheets": [{"id": "L02", "title": "...", "notes"?: [str],
+                 "items":    [{"kind", "surface", "kana", "en", "id"?, "image"?,
+                               "from"?, "class"?, "on"?, "kun"?, "strokes"?,
+                               "variants"?, "parent"?, "picture"?}],
+                 "examples": [{"text", "en", "speaker"?, "from"?, "wrong"?, "why"?}],
+                 "patterns": [{"pattern", "explain", "key", "keys"?}],
+                 "tables":   [{"title"?, "cells": [[str]], "labelRows"?, "labelCols"?,
+                               "marked": [[row, col] or [row, col, reason]]}]}]}
 
+- A sheet's `notes` are its tip boxes, each one text, in page order.
 - An item is a word or phrase: its kind, its surface as printed, its reading in kana and its
   English. `id` and `image` join it to the course's word file and its picture, when it has one.
-  Its kana may also print the slot mark ○ and the marks 。 and ？, so a Phrase frame such as
-  ○○をください keeps its form. A `phrase` item reads a closing は or へ as wa or e, as a tile
-  does; any other item reads as written.
+  Its kana may also print the slot mark ○, the mark △ and the marks 。, ？, ！ and 、, so a
+  Phrase frame such as ○○をください keeps its form. A `phrase` item reads a closing は or へ
+  as wa or e, as a tile does; any other item reads as written.
+  - `from` says where its Japanese came from: `page` (the default: the page prints it),
+    `romaji` (the page prints only romaji) or `picture` (the page shows only a picture).
+  - `class` is a verb or adjective class: `u-verb`, `ru-verb`, `irregular`, `i-adj` or
+    `na-adj`.
+  - A `kanji` item lists its readings in `on` and `kun`, each a list of kana, and its `kana`
+    holds one of them (katakana and hiragana compare as one). `strokes` is its stroke count,
+    a whole number of 1 or more.
+  - `variants` lists the sound changes of a counter or word in kana, such as ぽん and ぼん.
+  - `parent` is the surface of the kanji or counter the item belongs to.
+  - `picture` is where the sheet prints the item's picture: {"page": n, "box": [left, top,
+    right, bottom]}, the page numbered from 1 and the box as fractions of the page, 0 to 1,
+    with left before right and top before bottom.
 - An example is one string. Its phrases are split by spaces, and each kanji word is followed
   by its reading in braces, as ruby.py writes it: `水{みず}を 飲{の}みます。`. The speaker is
-  `staff` or `you` when the page shows a question and its reply.
-- A pattern carries its key: the particle or ending it teaches.
-- A table carries its cells, row by row. The first row and the first column are the labels the
-  page prints. `marked` lists the body cells the page marks, as [row, column].
+  `staff` or `you` when the page shows a question and its reply. `from` reads as an item's.
+  A correction is an example whose `text` is the corrected sentence and whose `wrong` is the
+  sentence the page marks wrong, written the same way. `why` is the page's reason.
+- A pattern carries its key: the particle or ending it teaches. `keys` lists the alternatives
+  beside `key`, such as で beside て.
+- A table carries its cells, row by row. The first `labelRows` rows and the first `labelCols`
+  columns are the labels the page prints, each 1 when not given. A cell may hold a reading in
+  braces after its kanji, as an example does. `marked` lists the body cells the page marks, as
+  [row, column], or [row, column, reason] when the page says why.
 
 Code builds, from these records: tiles from an example's spaces, hiragana from its braces
 (ruby.kana_of), romaji, word choices from the same sheet, a staff line's meaning choices,
-and a table try per marked cell that has another choice.
+a table try per marked cell that has another choice in its column, a `kanji` item's reading
+choices, and a correction's pick between the right and the wrong sentence.
 An unknown kind or field passes through untouched, so a later contract stays opaque here.
 The build is pure: the same records always give the same tries.
 
@@ -39,6 +66,12 @@ D20). lib/quiet_room/lessons/lesson_builder.dart keeps the same rules:
   refuses the records.
 - A staff line's wrong meanings come from sentences that share a word with it first, then
   the rest of the sheet, each group in sheet order (D20).
+- A table try takes its wrong choices from the marked cell's own column only, so a cell of
+  another column (an English meaning, a rule) never stands beside the answer (plan
+  2026-12-16-sheet-upload-and-extraction, TRIAL-2, D13). Its prompt joins every label cell of
+  its row and its column.
+- A `kanji` item is never merged with an item of another kind: the kanji 水 and the word 水
+  stay two.
 """
 
 from __future__ import annotations
@@ -63,10 +96,19 @@ _PUNCT_TABLE = str.maketrans(_PUNCT)
 # A tile's closing particle, read as spoken.
 _PARTICLE_END = {"は": "wa", "へ": "e"}
 # Marks an item's kana may print beside its kana (ruling (a), 2026-12-17): the slot mark of a
-# Phrase frame such as ○○をください, and the sentence marks 。 and ？.
-_ITEM_MARKS = "○。？"
+# Phrase frame such as ○○をください, and the sentence marks 。 and ？. Contract v2 (D13) adds
+# the mark △ and the marks ！ and 、.
+_ITEM_MARKS = "○△。？！、"
 # The item kind whose closing は or へ is the particle, as a tile's is (ruling (b), 2026-12-17).
 PHRASE = "phrase"
+# The item kind that lists its readings in `on` and `kun` (D13).
+KANJI = "kanji"
+# Where an item's or example's Japanese came from (D13). `page` is the default.
+FROM_VALUES = ("page", "romaji", "picture")
+# A verb or adjective class (D13).
+CLASSES = ("u-verb", "ru-verb", "irregular", "i-adj", "na-adj")
+# The label rows and columns of a table when the record gives none (D13).
+LABEL_DEFAULT = 1
 # What joins the meanings of two merged items (D18).
 MEANING_JOIN = "; "
 # The marks a sentence may end with, set aside when its tail is read (as the app's builder).
@@ -75,8 +117,9 @@ _END_MARKS = "。、？！"
 # the app's builder.
 _KANJI_RUN = re.compile(r"[々㐀-䶿一-鿿]+")
 
-__all__ = ["CHOICES", "HAS_KANJI", "LEAN_FILE", "LeanRefused", "MEANING_JOIN", "SPEAKERS",
-           "build", "errors", "load", "romaji_of", "warnings"]
+__all__ = ["CHOICES", "CLASSES", "FROM_VALUES", "HAS_KANJI", "KANJI", "LABEL_DEFAULT",
+           "LEAN_FILE", "LeanRefused", "MEANING_JOIN", "SPEAKERS", "build", "errors",
+           "hiragana", "load", "romaji_of", "warnings"]
 
 
 class LeanRefused(Exception):
@@ -115,15 +158,107 @@ def _list(record: dict, field: str, where: str, errs: list[str]) -> list:
     return value
 
 
+def _int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def hiragana(text: str) -> str:
+    """[text] with its katakana folded to hiragana, so ニチ and にち compare as one."""
+    return "".join(chr(ord(ch) - 0x60) if "ァ" <= ch <= "ヶ" else ch for ch in text)
+
+
+def _text_list(record: dict, field: str, where: str, kana: bool = False) -> list[str]:
+    """Why [record]'s optional [field] is not a list of text (of kana, with [kana])."""
+    if field not in record:
+        return []
+    value = record[field]
+    if not isinstance(value, list) or not all(_text(v) for v in value):
+        return [f"{where}: '{field}' is not a list of text"]
+    if kana:
+        return [f"{where}: '{field}' reading {v!r} is not kana" for v in value
+                if not is_kana(v)]
+    return []
+
+
+def _one_of(record: dict, field: str, values: tuple[str, ...], where: str) -> list[str]:
+    if field in record and record[field] not in values:
+        return [f"{where}: '{field}' is {record[field]!r}, not one of {', '.join(values)}"]
+    return []
+
+
+def _picture_errors(picture, where: str) -> list[str]:
+    """Why an item's `picture` is not {"page": n, "box": [left, top, right, bottom]}."""
+    if not isinstance(picture, dict):
+        return [f"{where}: 'picture' is not an object"]
+    errs = []
+    page = picture.get("page")
+    if not _int(page) or page < 1:
+        errs.append(f"{where}: picture 'page' is {page!r}, not a page number from 1")
+    box = picture.get("box")
+    if (not isinstance(box, list) or len(box) != 4
+            or not all(_number(v) and 0 <= v <= 1 for v in box)):
+        errs.append(f"{where}: picture 'box' is not four fractions of the page")
+    elif not (box[0] < box[2] and box[1] < box[3]):
+        errs.append(f"{where}: picture 'box' {box} is not left, top, right, bottom")
+    return errs
+
+
 def _item_errors(item: dict, where: str) -> list[str]:
     errs = _need(item, ("kind", "surface", "kana", "en"), where)
     kana = item.get("kana")
     # The marks pass beside kana, never alone: the rest must still be kana.
     if _text(kana) and not is_kana(kana.translate({ord(m): None for m in _ITEM_MARKS})):
         errs.append(f"{where}: 'kana' is not kana: {kana!r}")
-    for f in ("id", "image"):
+    for f in ("id", "image", "parent"):
         if f in item and not _text(item[f]):
             errs.append(f"{where}: '{f}' is not text")
+    errs += _one_of(item, "from", FROM_VALUES, where)
+    errs += _one_of(item, "class", CLASSES, where)
+    for f in ("on", "kun", "variants"):
+        errs += _text_list(item, f, where, kana=True)
+    if "strokes" in item and (not _int(item["strokes"]) or item["strokes"] < 1):
+        errs.append(f"{where}: 'strokes' is {item['strokes']!r}, not a count from 1")
+    if "picture" in item:
+        errs += _picture_errors(item["picture"], where)
+    # A kanji's kana is one of its readings, so its romaji and its reading pick read one
+    # reading, never the whole list (TRIAL-2).
+    readings = [r for f in ("on", "kun") if isinstance(item.get(f), list)
+                for r in item[f] if _text(r)]
+    if item.get("kind") == KANJI and readings and _text(kana) and \
+            hiragana(kana) not in {hiragana(r) for r in readings}:
+        errs.append(f"{where}: kanji 'kana' {kana!r} is not one of its 'on' or 'kun' readings")
+    return errs
+
+
+def _brace_errors(text: str, where: str) -> list[str]:
+    """Why a reading in braces in [text] is not one: it must follow a kanji, and be kana."""
+    errs = []
+    for m in BRACE.finditer(text):
+        before = text[:m.start()]
+        reading = m.group()[1:-1]
+        if not before or not HAS_KANJI.fullmatch(before[-1]):
+            errs.append(f"{where}: bracket {m.group()} does not follow a kanji")
+        elif not reading:
+            errs.append(f"{where}: bracket after {before[-1]!r} has no reading")
+        elif HAS_KANJI.search(reading):
+            errs.append(f"{where}: reading {m.group()} holds a kanji")
+        elif not is_kana(reading):
+            errs.append(f"{where}: reading {m.group()} is not kana")
+    return errs
+
+
+def _sentence_errors(text: str, where: str) -> list[str]:
+    """Why the example sentence [text] is not phrases with every kanji word read in braces."""
+    errs = [f"{where}: {e}" for e in ruby_errors(text, kana_of(text))]
+    # ruby_errors names an empty reading and a reading with a kanji; this names the rest.
+    for m in BRACE.finditer(text):
+        reading = m.group()[1:-1]
+        if reading and not HAS_KANJI.search(reading) and not is_kana(reading):
+            errs.append(f"{where}: reading {m.group()} is not kana")
     return errs
 
 
@@ -131,16 +266,35 @@ def _example_errors(example: dict, where: str) -> list[str]:
     errs = _need(example, ("text", "en"), where)
     text = example.get("text")
     if _text(text):
-        errs += [f"{where}: {e}" for e in ruby_errors(text, kana_of(text))]
-        # ruby_errors names an empty reading and a reading with a kanji; this names the rest.
-        for m in BRACE.finditer(text):
-            reading = m.group()[1:-1]
-            if reading and not HAS_KANJI.search(reading) and not is_kana(reading):
-                errs.append(f"{where}: reading {m.group()} is not kana")
+        errs += _sentence_errors(text, where)
     speaker = example.get("speaker")
     if speaker is not None and speaker not in SPEAKERS:
         errs.append(f"{where}: 'speaker' is {speaker!r}, not one of {', '.join(SPEAKERS)}")
+    errs += _one_of(example, "from", FROM_VALUES, where)
+    if "wrong" in example:
+        wrong = example["wrong"]
+        if not _text(wrong):
+            errs.append(f"{where}: 'wrong' is not text")
+        else:
+            errs += _sentence_errors(wrong, f"{where} wrong")
+            # The pick between the two sentences needs two sentences.
+            if _text(text) and _squash(plain_of(wrong)) == _squash(plain_of(text)):
+                errs.append(f"{where}: 'wrong' prints the same sentence as 'text'")
+    if "why" in example and not _text(example["why"]):
+        errs.append(f"{where}: 'why' is not text")
     return errs
+
+
+def _labels(table: dict, field: str, limit: int, where: str, errs: list[str]) -> int:
+    """The table's [field] count, or LABEL_DEFAULT. A count outside 1 to [limit] - 1 (it
+    would leave no body) is named in [errs]."""
+    if field not in table:
+        return LABEL_DEFAULT
+    n = table[field]
+    if not _int(n) or not 1 <= n < limit:
+        errs.append(f"{where}: '{field}' is {n!r}, not a count from 1 that leaves a body")
+        return LABEL_DEFAULT
+    return n
 
 
 def _table_errors(table: dict, where: str) -> list[str]:
@@ -156,19 +310,27 @@ def _table_errors(table: dict, where: str) -> list[str]:
             for r, row in enumerate(cells) if len(row) != width]
     if errs:
         return errs
+    rows = _labels(table, "labelRows", len(cells), where, errs)
+    cols = _labels(table, "labelCols", width, where, errs)
+    for r, row in enumerate(cells):
+        for c, cell in enumerate(row):
+            errs += _brace_errors(cell, f"{where} cell [{r}, {c}]")
     marked = table.get("marked")
     if not isinstance(marked, list):
-        return [f"{where}: 'marked' is not a list"]
+        return errs + [f"{where}: 'marked' is not a list"]
     seen = set()
     for m in marked:
-        if (not isinstance(m, list) or len(m) != 2
-                or not all(isinstance(v, int) and not isinstance(v, bool) for v in m)):
+        if (not isinstance(m, list) or len(m) not in (2, 3)
+                or not all(_int(v) for v in m[:2])):
             errs.append(f"{where}: mark {m!r} is not a row and column pair")
             continue
-        r, c = m
+        if len(m) == 3 and not _text(m[2]):
+            errs.append(f"{where}: mark {m!r} has a reason that is not text")
+            continue
+        r, c = m[:2]
         if not (0 <= r < len(cells) and 0 <= c < width):
             errs.append(f"{where}: mark {m} is outside the table")
-        elif r == 0 or c == 0:
+        elif r < rows or c < cols:
             errs.append(f"{where}: mark {m} is on a label, not a body cell")
         elif not cells[r][c].strip():
             errs.append(f"{where}: mark {m} is on an empty cell")
@@ -196,12 +358,14 @@ def errors(doc: dict) -> list[str]:
             errs.append(f"sheet id {sid!r} twice")
         else:
             ids.add(sid)
+        errs += _text_list(sheet, "notes", where)
         for k, item in enumerate(_list(sheet, "items", where, errs)):
             errs += _item_errors(item, f"{where} item {k}")
         for k, example in enumerate(_list(sheet, "examples", where, errs)):
             errs += _example_errors(example, f"{where} example {k}")
         for k, pattern in enumerate(_list(sheet, "patterns", where, errs)):
             errs += _need(pattern, ("pattern", "explain", "key"), f"{where} pattern {k}")
+            errs += _text_list(pattern, "keys", f"{where} pattern {k}")
         for k, table in enumerate(_list(sheet, "tables", where, errs)):
             errs += _table_errors(table, f"{where} table {k}")
     return errs
@@ -307,12 +471,14 @@ def _merged(items: list[dict]) -> list[dict]:
     """[items] with each run of one kana and one surface as one item: the first in sheet
     order, its meanings joined with MEANING_JOIN, each meaning once (D18)."""
     out: list[dict] = []
-    first: dict[tuple[str, str], dict] = {}
+    first: dict[tuple[str, str, bool], dict] = {}
     for item in items:
-        same = first.get((item["kana"], item["surface"]))
+        # A kanji and a word of one surface and one kana stay two (D13).
+        key = (item["kana"], item["surface"], item["kind"] == KANJI)
+        same = first.get(key)
         if same is None:
             item = dict(item)
-            first[(item["kana"], item["surface"])] = item
+            first[key] = item
             out.append(item)
         elif item["en"] not in same["en"].split(MEANING_JOIN):
             same["en"] = same["en"] + MEANING_JOIN + item["en"]
@@ -354,32 +520,67 @@ def _meaning_choices(examples: list[dict], items: list[dict], k: int) -> list[st
 
 
 def _examples(examples: list[dict], items: list[dict]) -> list[dict]:
-    """The built examples: each with its tiles, and a staff line with its meaning choices."""
-    return [{**_example(e), "choices": _meaning_choices(examples, items, k)}
-            if e.get("speaker") == "staff" else _example(e)
-            for k, e in enumerate(examples)]
+    """The built examples: each with its tiles, a staff line with its meaning choices, and a
+    correction with its `correctionChoices`: the right sentence, then the wrong one, as
+    printed (D13). The app orders them on screen."""
+    built = []
+    for k, e in enumerate(examples):
+        out = _example(e)
+        if e.get("speaker") == "staff":
+            out["choices"] = _meaning_choices(examples, items, k)
+        if "wrong" in e:
+            out["correctionChoices"] = [plain_of(e["text"]), plain_of(e["wrong"])]
+        built.append(out)
+    return built
+
+
+def _reading_choices(item: dict) -> list[str]:
+    """A `kanji` item's reading choices: its kana, then its other `on` and `kun` readings in
+    that order, none twice once katakana folds to hiragana (D13). Empty for any other item,
+    and for a kanji with no other reading: a pick that cannot be missed earns nothing."""
+    if item["kind"] != KANJI:
+        return []
+    picked = [item["kana"]]
+    for reading in [*item.get("on", []), *item.get("kun", [])]:
+        if hiragana(reading) not in {hiragana(p) for p in picked}:
+            picked.append(reading)
+    return picked if len(picked) >= 2 else []
+
+
+def _built_item(items: list[dict], k: int) -> dict:
+    item = items[k]
+    out = {**item, "romaji": romaji_of(item["kana"], tile=item["kind"] == PHRASE),
+           "choices": _choices(items, k)}
+    readings = _reading_choices(item)
+    if readings:
+        out["readingChoices"] = readings
+    return out
 
 
 def _table_tries(tables: list[dict]) -> list[dict]:
-    """One try per marked cell: its row and column labels as the prompt, the marked cell as
-    the answer, and the unmarked cells of its row, then of its column, as the other choices.
-    A marked cell with no other choice gets no try: a pick that cannot be missed earns nothing."""
+    """One try per marked cell: every label cell of its row and of its column as the prompt,
+    the marked cell as the answer, and the unmarked body cells of its own column as the other
+    choices (D13, TRIAL-2). Cells read without their braces, and two cells that print the
+    same are one choice. A marked cell with no other choice gets no try: a pick that cannot
+    be missed earns nothing."""
     tries = []
     for t, table in enumerate(tables):
-        cells = table["cells"]
-        marked = {tuple(m) for m in table["marked"]}
-        for r, c in (tuple(m) for m in table["marked"]):
+        cells = [[plain_of(c) for c in row] for row in table["cells"]]
+        rows = table.get("labelRows", LABEL_DEFAULT)
+        cols = table.get("labelCols", LABEL_DEFAULT)
+        marked = {tuple(m[:2]) for m in table["marked"]}
+        for r, c in (tuple(m[:2]) for m in table["marked"]):
             answer = cells[r][c]
             choices = [answer]
-            body = ([(r, j) for j in range(1, len(cells[r]))]
-                    + [(i, c) for i in range(1, len(cells))])
-            for cell in body:
-                text = cells[cell[0]][cell[1]]
-                if cell not in marked and text.strip() and text not in choices:
+            for i in range(rows, len(cells)):
+                text = cells[i][c]
+                if (i, c) not in marked and text.strip() and text not in choices:
                     choices.append(text)
             if len(choices) < 2:
                 continue
-            tries.append({"table": t, "row": r, "col": c, "prompt": [cells[r][0], cells[0][c]],
+            prompt = [cells[r][j] for j in range(cols) if cells[r][j].strip()] + \
+                     [cells[i][c] for i in range(rows) if cells[i][c].strip()]
+            tries.append({"table": t, "row": r, "col": c, "prompt": prompt,
                           "answer": answer, "choices": choices})
     return tries
 
@@ -387,7 +588,8 @@ def _table_tries(tables: list[dict]) -> list[dict]:
 def build(doc: dict) -> dict:
     """What a lesson's tries need, built from the lean records [doc]. Refuses records that
     fail errors(). Every sheet keeps its fields, and gains built items (same-kana,
-    same-surface items merged), examples and `tableTries`."""
+    same-surface items merged, a `kanji` item with its `readingChoices`), examples (a
+    correction with its `correctionChoices`) and `tableTries`."""
     found = errors(doc)
     if found:
         raise LeanRefused("; ".join(found[:5]) + (" ..." if len(found) > 5 else ""))
@@ -397,8 +599,7 @@ def build(doc: dict) -> dict:
         items = _merged(sheet.get("items", []))
         sheets.append({
             **sheet,
-            "items": [{**item, "romaji": romaji_of(item["kana"], tile=item["kind"] == PHRASE),
-                       "choices": _choices(items, k)} for k, item in enumerate(items)],
+            "items": [_built_item(items, k) for k in range(len(items))],
             "examples": _examples(sheet.get("examples", []), items),
             "patterns": sheet.get("patterns", []),
             "tables": sheet.get("tables", []),
