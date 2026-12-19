@@ -11,6 +11,8 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 - Code survey at `origin/main` `2c79e06`: `firebase/firebase.json`, `firebase/storage.rules`, `firebase/firestore.rules` (`jpOwner`, `jp_materials`), `firebase/custom_cloud_functions/delete_all_user_data.js`, `firebase/speech_functions/`, `lib/quiet_room/materials.dart`, `.github/workflows/ci.yml` · read
 - Lessons `live-storage-ruleset-d3a07e98-has-no-committed-copy`, `a-goal-save-replaces-the-whole-document-so-an-older-build-drops-fields-a-later-build-adds`, `hypothesis-a-new-rules-test-file-that-loads-the-storage-ruleset-races-course-rules-under-parallel-node-test`, `seven-widgets-default-the-goal-source-to-empty-and-no-planned-task-passes-the-store-to-them` · read
 - Design canvas "HabitCrafts Lessons and Daily Practice", boards LTSheets (goal gap, Add a sheet) and R3Changes (the lean contract table) · read
+- Design canvas boards LTHome, LTSheets and LTItem, compared with the phone on 2026-12-18 · read
+- Phone test of plan 1, build 1.9.0-lessons (versionCode 70), 2026-12-18, and issues #425, #484 to #494 · read
 
 **Trials run**
 - None — no fork qualified beyond plan 1's TRIAL-1, which this plan reuses.
@@ -27,6 +29,7 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 - Goal skills should come from uploaded sheets. A new upload offers to connect to a goal. A goal with no sheet shows as a gap (user, 2026-12-16).
 - A sheet with no pictures gets text tries in plan 1. Generated pictures, one style, cached per item and behind a cost cap, come here (user, 2026-12-16).
 - Voices by role (staff, you, man or woman voice) render once per line and cache (user, 2026-12-16, Round 3).
+- The plan 1 phone test found six bugs, three design gaps against the canvas and the leftover Week rows. Mark asked to fix them in this plan (user, 2026-12-18 · verified: issues #425, #484 to #494).
 
 ## Pivotal constraints
 
@@ -50,6 +53,7 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 | D7 | Library and #426 | Add a sheet on Your tree opens the upload. This answers #426 question 4. | (user) 2026-12-16 | PIN-7→slice (T4) |
 | D8 | Where things live | The upload and its results sit in Storage under `users/{uid}/sheets/{id}/`. The job state sits on `users/{uid}/jp_materials/{id}` with kind `sheet`. The usage count sits on `users/{uid}/jp_usage/{month}`, server-written only. | [assumed: reuse the owner paths and the delete cascade — if wrong: a new collection needs its own rules and cascade test] | PIN-8→slice (T1) |
 | D9 | Function home | A new Node codebase `firebase/sheet_functions`, listed in `firebase/firebase.json` and in both CI function steps. | (verified: `firebase/firebase.json` at `2c79e06`) | PIN-9→slice (T2) |
+| D11 | Plan 1 fit and finish | Fix the phone test's issues in their own phase before ship: #425, #484 to #494. Home, Your tree and the item page follow boards LTHome, LTSheets and LTItem. | (user) 2026-12-18 | PIN-11→slice (T9 to T14) |
 | D10 | One validator, two languages | The Node function validates with a port of plan 1's `lean.py` rules. One shared case file binds them, and both test suites run it. | drift-guard rule 5 | PIN-10→guardrail |
 
 ## Assumptions ledger
@@ -87,10 +91,12 @@ Plan 2 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
   6. Each example line has a cached role voice and a slow copy · check: `node --test firebase/sheet_functions/voices.test.js`.
   7. Generated pictures stay off without a cap, and stop at the cap · check: `node --test firebase/sheet_functions/pictures.test.js`.
   8. Every CI job passes on the final PR · gate: `.github/workflows/ci.yml`.
+  9. The plan 1 phone test issues are fixed: picture choices carry a label before the answer, the feedback panel scrolls into view, the Week rows are gone, a full format shows no +1, the item page names one stage, one format order holds everywhere, pills read no bare percent, and the counts agree (PIN-11) · check: `/c/src/flutter/bin/flutter test test/lesson_session_fit_test.dart test/library_week_rows_test.dart test/practice_gain_line_test.dart test/item_page_board_test.dart test/tree_board_test.dart test/garden_counts_test.dart`.
+  10. Home, Your tree and the item page match boards LTHome, LTSheets and LTItem in structure · HARD at audit_sha: a seat compares screenshots of the three screens with the boards.
 
 ## Build order (for /war)
 
-Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Phase 3 (goal linking) → Phase 4 (voices and pictures) → Phase 5 (ship).
+Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Phase 3 (goal linking) → Phase 4 (voices and pictures) → Phase 5 (plan 1 fit and finish) → Phase 6 (ship).
 
 ## Phase 1 — Rules and extraction
 
@@ -163,7 +169,63 @@ Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Ph
 - deps: []
 - target repo: superproject
 
-## Phase 5 — Ship
+## Phase 5 — Plan 1 fit and finish
+
+### Task 9: Lesson card labels and the feedback panel
+- Files: `lib/quiet_room/lessons/lesson_session_widget.dart`, `test/lesson_session_fit_test.dart`
+- Plan slice: give each picture choice a `Semantics` button with a neutral label before the answer and the meaning after it (#484). After an answer, scroll the feedback panel and Next into view, and respect reduced motion (#485, PIN-11).
+- Done when: `/c/src/flutter/bin/flutter test test/lesson_session_fit_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 10: Remove the Week rows
+- Files: `lib/components/pages/quiet_room_library/quiet_room_library_widget.dart`, `test/library_week_rows_test.dart`
+- Plan slice: remove the Week rows and their `lessons` collection stream from the Lessons tab, and fix the header comment (#425). If a route serves only the Week rows, remove it too.
+- Done when: `/c/src/flutter/bin/flutter test test/library_week_rows_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 11: The item page and one format order
+- Files: `lib/quiet_room/progress_marks.dart`, `lib/quiet_room/progress_dots_info.dart`, `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`, `lib/quiet_room/tree/item_tree_widget.dart`, `test/item_page_board_test.dart`
+- Plan slice: one format order constant in `progress_marks.dart` feeds every dots row (#489). The heading, chip and tree name one stage (#487). Draw the item's tree from board LTItem: format pills with dots, Check 1 to 3 with windows from `kCheckWindows`, Mastered at the top, the seed's lesson and date, a play button. Keep Still to do and History below (#494).
+- Done when: `/c/src/flutter/bin/flutter test test/item_page_board_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 12: Practice gain line
+- Files: `lib/components/pages/quiet_room_mastery/right_answer.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, `test/practice_gain_line_test.dart`
+- Plan slice: a right answer on a full format shows no "+1" line, and its History label says it added no tick (#486). The practice header reads the format order from Task 11 (#489).
+- Done when: `/c/src/flutter/bin/flutter test test/practice_gain_line_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: [11]
+- target repo: superproject
+
+### Task 13: Your tree and the panel, drawn from board LTSheets
+- Files: `lib/quiet_room/tree/your_tree_widget.dart`, `lib/quiet_room/tree/tree_panel_widget.dart`, `test/tree_board_test.dart`
+- Plan slice: draw Your tree from board LTSheets: the trunk from the goal blossom, alternating branches, small pills with a leaf icon, the four pill states with a legend, a ring on the lesson just done, a status line per pill, sheet bands with name and date, and the goal gap (#493). Pills read one label with no bare percent (#490). The panel reads the format order from Task 11 (#489).
+- Done when: `/c/src/flutter/bin/flutter test test/tree_board_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: [11]
+- target repo: superproject
+
+### Task 14: Garden counts, Home and the Progress title
+- Files: `lib/quiet_room/tree/learning_tree.dart`, `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart`, `lib/quiet_room/goals/all_goals_widget.dart`, `test/garden_counts_test.dart`
+- Plan slice: one count function in `learning_tree.dart` feeds the garden and Core skills, and each count names what it counts (#488). Home follows board LTHome: the practice card, the lesson card with minutes and source, and a separate garden with stage labels and See your tree (#492). The Progress page title follows the open decision on #491 (PIN-11).
+- Done when: `/c/src/flutter/bin/flutter test test/garden_counts_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+## Phase 6 — Ship
 
 ### Task 8: Docs, runbook and version
 - Files: `docs/runbooks/course-material-upload.md`, `docs/deploy.md`, `docs/japanese-lessons.md`, `pubspec.yaml`
@@ -185,10 +247,14 @@ Phase 1 (rules and extraction) → Phase 2 (upload and review in the app) → Ph
 
 - Task 4 edits `your_tree_widget.dart` and Task 5 edits `learning_tree.dart`. Plan 1 creates both and lands first.
 - Task 2 edits `.github/workflows/ci.yml` and `firebase/firebase.json`. No other task in this plan touches them.
+- Phase 5 edits files that Phase 2 and 3 tasks also edit (`your_tree_widget.dart` in Tasks 4 and 13, `learning_tree.dart` in Tasks 5 and 14). The phase edge keeps them apart.
+- Task 11 owns the format order constant. Tasks 12 and 13 read it, so they carry `deps: [11]`.
 - Tasks 2, 6 and 7 share the `firebase/sheet_functions` codebase but touch disjoint files. `index.js` belongs to Task 2. Tasks 6 and 7 export from their own files, and Task 2's `index.js` loads every `*.js` export, so they need no edit to it.
 
 ## Open decisions
 
 - Which image model, and its cap. Mark decides before Phase 4.
 - Whether Mari's sheets stay as samples for a store release.
+- #491: does the Progress tab keep the goal list under a Progress title, or move it to the Goals tab? Mark decides before Phase 5.
+- #488: what "studied" counts on Core skills (the Studied switch, or items with an answer). Mark decides before Phase 5.
 - Plan 1 D19 and D20 (proposed 2026-12-17) ask the extraction for two things: a pattern key on the part the rule changes, and contrast meanings per example (the same words with the pattern changed). Whether the lean contract grows a field for contrast meanings is open.
