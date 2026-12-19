@@ -98,6 +98,7 @@ All other findings were patched without a ruling: test files added to Tasks 3 an
 - A table try's prompt joins every label column of its row — D13 — operator-ratified (2026-12-18, red team round 2)
 - The owner changes a sheet material's status only from review to ready — Task 1 — operator-ratified (2026-12-18, red team round 2)
 - The OPM doc points at `lean.py` for the contract fields — Task 15 — operator-ratified (2026-12-18, red team round 2)
+- An eval miss lands Phase 1 with upload off and the run continues, supersedes "if `--final` misses the bar, the task escalates" — D20 — operator-ratified (2026-12-18, before an away day)
 
 ## Residual risk
 - The Python check in Task 2 and End state 3 needs the pipeline test dependencies installed in the gate shell. Not patched.
