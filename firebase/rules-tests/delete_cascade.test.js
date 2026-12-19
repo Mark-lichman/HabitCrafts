@@ -50,7 +50,7 @@ const CASCADE_TIMEOUT_MS = 60000;
  * `<project>.appspot.com`. The rules-unit-testing default, `gs://<project>`,
  * is a different bucket, so the sheet test names this one.
  */
-const DEFAULT_BUCKET = `gs://${process.env.STORAGE_BUCKET_URL || `${PROJECT_ID}.appspot.com`}`;
+const DEFAULT_BUCKET = `gs://${PROJECT_ID}.appspot.com`;
 
 let env;
 
