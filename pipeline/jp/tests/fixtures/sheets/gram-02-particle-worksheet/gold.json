@@ -1,0 +1,34 @@
+{
+  "id": "gram-02-particle-worksheet",
+  "title": "Particle Practice ①: は・が・を・に・で・へ",
+  "items": [],
+  "examples": [
+    {"text": "田中{たなか}さんは 先生{せんせい}です。", "en": "Mr. Tanaka is a teacher."},
+    {"text": "雨{あめ}が 降{ふ}って います。", "en": "It is raining."},
+    {"text": "パンを 食{た}べます。", "en": "I eat bread."},
+    {"text": "九時{くじ}に 寝{ね}ます。", "en": "I go to bed at nine."},
+    {"text": "駅{えき}で 待{ま}ちます。", "en": "I'll wait at the station."},
+    {"text": "日本{にほん}へ 行{い}きたいです。", "en": "I want to go to Japan."},
+    {"text": "わたしは 学生{がくせい}です。", "en": "I am a student."},
+    {"text": "毎朝{まいあさ} コーヒーを 飲{の}みます。", "en": "I drink coffee every morning."},
+    {"text": "図書館{としょかん}で 本{ほん}を 読{よ}みます。", "en": "I read books at the library."},
+    {"text": "来週{らいしゅう} 京都{きょうと}へ 行{い}きます。", "en": "I will go to Kyoto next week."},
+    {"text": "机{つくえ}の 上{うえ}に ねこが います。", "en": "There is a cat on the desk."},
+    {"text": "だれが 来{き}ましたか。", "en": "Who came?"},
+    {"text": "七時{しちじ}に 起{お}きます。", "en": "I get up at seven."},
+    {"text": "友{とも}だちに 手紙{てがみ}を 書{か}きます。", "en": "I write a letter to my friend."},
+    {"text": "バスで 学校{がっこう}へ 行{い}きます。", "en": "I go to school by bus."},
+    {"text": "兄{あに}は 医者{いしゃ}です。", "en": "My older brother is a doctor."},
+    {"text": "公園{こうえん}で テニスを します。", "en": "I play tennis in the park."},
+    {"text": "あそこに 大{おお}きい 犬{いぬ}が います。", "en": "There is a big dog over there."}
+  ],
+  "patterns": [
+    {"pattern": "X は", "explain": "Topic: \"as for X\". Said wa.", "key": "は"},
+    {"pattern": "X が", "explain": "Subject: new information, the answer to \"who?\", and the thing that is there with います / あります.", "key": "が"},
+    {"pattern": "X を", "explain": "Object: the thing you eat, drink, read. Said o.", "key": "を"},
+    {"pattern": "X に", "explain": "Time with a number, the place where something is, the person you give to.", "key": "に"},
+    {"pattern": "X で", "explain": "The place where an action happens; the means (by bus).", "key": "で"},
+    {"pattern": "X へ", "explain": "Direction, toward. Said e. に is also correct here.", "key": "へ"}
+  ],
+  "tables": []
+}

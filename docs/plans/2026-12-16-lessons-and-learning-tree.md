@@ -70,6 +70,9 @@ Plan 1 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
 | D15 | Rename | "Daily lesson" becomes "Daily practice" in every learner string, test title and doc. | (user) 2026-12-16 | PIN-15→end-state ‡ |
 | D16 | Lean contract | items (kind, surface, kana, en), examples (one string, phrases split by spaces, kanji words with readings in braces, en, speaker staff or you), patterns (pattern, explain, key), tables (cells, marked). Code builds tiles, kana, romaji and choices. | (user) 2026-12-16, after TRIAL-1 | PIN-16→slice (T3) |
 | D17 | Voices in this plan | Plan 1 plays audio through the existing speech path and labels the voice by role. Role-cast rendering with Azure voices is plan 2. | [assumed: the existing path can play a line — if wrong: say-it and hear tries ship text-only until plan 2] | PIN-17→context |
+| D18 | Same-kana items | Two items of one sheet with the same kana and the same surface become one item, its meanings joined. With a different surface they stay two items, and every place that labels an item by its kana alone (new card, tree panel, lesson end, Your tree) shows its meaning beside it. Pick and hear already never offer a same-kana item as a wrong choice. | (user) 2026-12-17, ruled as written · [prototype run 2026-12-17 on Lesson 32: しっぱいします "fail" and しっぱいします "fail [an examination]" showed as two identical rows — if wrong: the learner cannot tell which item grew] | PIN-18→slice (T25) |
+| D19 | The fill-the-key blank | The key is the part that changes with the rule, such as the た or ない form before ほうが いいです, never a fixed tail every example ends with. If a fill-the-key try offers choices, the wrong ones are other forms of the same word (のんだ, のまない, のみます), never endings of other patterns. | (user) 2026-12-17, ruled as written · [prototype run 2026-12-17 on Grammar 32: the blank fell on いいです, and たべられます and きます were wrong choices no sentence allows — if wrong: the try tests a fixed phrase, not the rule] | PIN-19→slice (T25) |
+| D20 | Wrong meanings for a sentence | A try that picks a sentence's meaning takes its wrong meanings from sentences that share a word with it first, then the rest of the sheet, so the topic alone never gives the answer away. Plan 2's extraction adds contrast meanings: the same words with the pattern changed. | (user) 2026-12-17, ruled as written · [prototype run 2026-12-17 on Grammar 32: "You should go to the hospital soon" was the only choice about a hospital — if wrong: the try tests vocabulary, not the pattern] | PIN-20→slice (T25) |
 
 ## Assumptions ledger
 
@@ -116,10 +119,11 @@ Plan 1 of 2. The roadmap is `docs/roadmaps/2026-12-16-lessons-tree-and-sheet-upl
   14. A real lesson on a phone lands near the 10 to 15 minute target · backstop: row 1.
   15. Tapping the home lesson card, or a lesson pill on Your tree, opens that lesson's session · check: `/c/src/flutter/bin/flutter test test/lesson_launch_test.dart`.
   16. The pathways and design docs state no rule number that code owns: no check window, no tick count, no day total · check: `git grep -nE "[0-9]+ to [0-9]+ days|[0-9]+ right answers" -- docs/learning-and-mastery-pathways.md docs/design/lessons-and-learning-tree.md; test $? -eq 1 && echo NO-RULE-NUMBERS`.
+  17. No try gives its answer away: same-kana items merge or carry their meaning (PIN-18), a fill-the-key blank sits on the part the rule changes (PIN-19), and a sentence's wrong meanings share its words first (PIN-20) · check: `/c/src/flutter/bin/flutter test test/lesson_try_fairness_test.dart && pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean.py -q`.
 
 ## Build order (for /war)
 
-Phase 0 (docs) → Phase 1 (pure core) → Phase 2 (session) → Phase 3 (tree screens, home, Library) → Phase 4 (rename) → Phase 5 (ship).
+Phase 0 (docs) → Phase 1 (pure core) → Phase 2 (session) → Phase 3 (tree screens, home, Library) → Phase 4 (rename) → Phase 6 (fair tries) → Phase 5 (ship). Phase 6 runs before Phase 5 so the release stays last (Mark, 2026-12-17).
 
 ## Phase 0 — Docs and the OPM
 
@@ -268,6 +272,17 @@ Phase 0 (docs) → Phase 1 (pure core) → Phase 2 (session) → Phase 3 (tree s
 - deps: []
 - target repo: superproject
 
+## Phase 6 — Fair tries
+
+### Task 25: No try gives its answer away
+- Files: `lib/quiet_room/lessons/lesson_builder.dart`, `lib/quiet_room/lessons/lesson_model.dart`, `pipeline/jp/lean.py`, `pipeline/jp/tests/test_lean.py`, `lib/quiet_room/tree/tree_panel_widget.dart`, `lib/quiet_room/lessons/lesson_end_widget.dart`, `lib/quiet_room/tree/your_tree_widget.dart`, `test/lesson_try_fairness_test.dart`
+- Plan slice: merge two items of a sheet that share kana and surface into one item with both meanings. Where same-kana items stay two, label each with its meaning on the new card, the tree panel, the lesson end and Your tree (PIN-18). `lean.py` warns when a pattern's key is the same fixed tail in every example (PIN-19). If a fill-the-key try offers choices, build the wrong ones from other forms of the blanked word. Pick a sentence's wrong meanings from sentences that share a word with it first, then the rest of the sheet (PIN-20). The builder and `lean._choices` keep one rule, as Task 3 and Task 4 do. Test on the made-up course, with a same-kana pair and a fixed-tail key added to it.
+- Done when: `/c/src/flutter/bin/flutter test test/lesson_try_fairness_test.dart && pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean.py -q`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
 ## Deferred validations (backstops)
 
 - A real lesson cut from 第7課 lands near the 10 to 15 minute target on a phone · why deferred: needs a person, a device and the course, which stays out of the repo · runner: Mark, on the phone build from the final PR, after its CI is green · if lessons run well off the target: ship, and file a follow-up issue to retune the lesson timing model.
@@ -279,7 +294,10 @@ Phase 0 (docs) → Phase 1 (pure core) → Phase 2 (session) → Phase 3 (tree s
 - Task 14 overlaps files of Tasks 2, 7, 9, 11, 12 and 13. It sits alone in Phase 4, and the phase edge is its dependency: every earlier phase lands before it starts.
 - Tasks 8, 11 and 13 use code from earlier phases (Tasks 5, 6, 7). Phase edges carry those dependencies, so their deps lists name only same-phase tasks.
 - Task 5 touches the three stores. If the side event pattern needs more files, the worker lists them in the PR, and the auditor checks the list against `last_lesson`.
+- D18 to D20 and Task 25 were added on 2026-12-17, after a prototype run on Mark's sheets, while WAR run `fd3dfb53` was in Phase 3. Phase 6 sits after ship so that phases 0 to 5 of the live run do not change. Task 25 edits files that Tasks 3, 4, 9, 10 and 11 own, and the phase edge orders it after them. It is Task 25 because the run already uses task ids 16 to 24 for its own follow-up tasks.
+- In the landed code, a pattern's fill-the-key try is typed and has no choices, and the only sentence meaning pick is a role-play `staff` line. D19's choice rule and D20 apply where those tries exist.
 
 ## Open decisions
 
-None.
+- D18 to D20 are ruled as written (Mark, 2026-12-17).
+- Phase 6 joins the live run `fd3dfb53` (Mark, 2026-12-17), epic #470.

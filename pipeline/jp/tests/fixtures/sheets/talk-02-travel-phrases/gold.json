@@ -1,0 +1,31 @@
+{
+  "id": "talk-02-travel-phrases",
+  "title": "Japan Travel Survival Phrases",
+  "items": [
+    {"kind": "phrase", "surface": "こんにちは", "kana": "こんにちは", "en": "Hello / Good afternoon"},
+    {"kind": "phrase", "surface": "すみません", "kana": "すみません", "en": "Excuse me / Sorry (to get attention)"},
+    {"kind": "phrase", "surface": "ありがとうございます", "kana": "ありがとうございます", "en": "Thank you very much"},
+    {"kind": "phrase", "surface": "わかりません", "kana": "わかりません", "en": "I don't understand"},
+    {"kind": "phrase", "surface": "だいじょうぶです", "kana": "だいじょうぶです", "en": "No thank you / I'm OK"},
+    {"kind": "phrase", "surface": "ごめんなさい", "kana": "ごめんなさい", "en": "I'm sorry (apology)"},
+    {"kind": "phrase", "surface": "えきは どこですか？", "kana": "えきはどこですか？", "en": "Where is the station?"},
+    {"kind": "phrase", "surface": "トイレは どこですか？", "kana": "トイレはどこですか？", "en": "Where is the toilet?"},
+    {"kind": "phrase", "surface": "ここまで おねがいします", "kana": "ここまでおねがいします", "en": "To this place, please (show the taxi driver)"},
+    {"kind": "phrase", "surface": "ゆっくり はなして ください", "kana": "ゆっくりはなしてください", "en": "Please speak slowly"},
+    {"kind": "phrase", "surface": "もう いちど おねがいします", "kana": "もういちどおねがいします", "en": "One more time, please"},
+    {"kind": "phrase", "surface": "いくらですか？", "kana": "いくらですか？", "en": "How much is it?"},
+    {"kind": "phrase", "surface": "これを ください", "kana": "これをください", "en": "This one, please"},
+    {"kind": "phrase", "surface": "カードは つかえますか？", "kana": "カードはつかえますか？", "en": "Can I use a card?"},
+    {"kind": "phrase", "surface": "えいごが はなせますか？", "kana": "えいごがはなせますか？", "en": "Do you speak English?"},
+    {"kind": "phrase", "surface": "たすけて", "kana": "たすけて", "en": "Help!"},
+    {"kind": "word", "surface": "えき", "kana": "えき", "en": "station"},
+    {"kind": "word", "surface": "ホテル", "kana": "ホテル", "en": "hotel"},
+    {"kind": "word", "surface": "トイレ", "kana": "トイレ", "en": "toilet"},
+    {"kind": "word", "surface": "コンビニ", "kana": "コンビニ", "en": "convenience store"}
+  ],
+  "examples": [],
+  "patterns": [
+    {"pattern": "○○は どこですか？", "explain": "Where is X? Swap in a place word.", "key": "は"}
+  ],
+  "tables": []
+}
