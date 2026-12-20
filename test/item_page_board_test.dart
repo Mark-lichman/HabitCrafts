@@ -430,6 +430,172 @@ void main() {
       expect(_flowerTexts(tester), isEmpty);
     });
 
+    /// Records [word] up to Mastered from day [from]: Learning, then one right write answer at
+    /// the first day of each check window. Returns the day of the last check.
+    Future<int> masterFrom(JpStore store, ItemDef word, int from) async {
+      final learning = _learnAll(word, from);
+      for (final a in learning) {
+        await _record(store, a);
+      }
+      var day = learning.map((a) => a.localDay).reduce((a, b) => a > b ? a : b);
+      for (final w in kCheckWindows) {
+        day += w.min;
+        await _record(
+            store,
+            _answer(word, day, Grade.clear,
+                probe: _probeIn(word, AttemptFormat.write)));
+      }
+      final m = (await store.mastery(word.id))!;
+      expect([m.status, m.checks], [MasteryStatus.mastered, kChecksToMaster],
+          reason: 'the fixture must reach Mastered');
+      return day;
+    }
+
+    Finder passedMark(int n) =>
+        find.byKey(ValueKey('item-tree-check-passed $n'));
+    Finder aheadMark(int n) => find.byKey(ValueKey('item-tree-check-ahead $n'));
+
+    /// The line under the Fruit row's name.
+    Finder fruitLine(String line) => find.descendant(
+        of: _stage(ItemStage.petals), matching: find.text(line));
+
+    testWidgets(
+        'a Mastered item whose checks a miss reset draws no check passed, as its band '
+        'counts (#487)', (tester) async {
+      final store = JpStoreMemory();
+      final word = _word();
+      final last = await masterFrom(store, word, _today - 60);
+      await _record(
+          store,
+          _answer(word, last + 3, Grade.wrong,
+              probe: _probeIn(word, AttemptFormat.write)));
+      final state = (await store.mastery(word.id))!;
+      expect([state.status, state.checks], [MasteryStatus.mastered, 0],
+          reason: 'a miss after Mastered resets the checks');
+      await _pump(tester, store, word);
+
+      expect(_chipText(tester), 'Full tree');
+      expect(_nowOn(ItemStage.blossom), findsOneWidget);
+      expect(_bandText(tester), 'Mastered, 0 of $kChecksToMaster checks');
+      for (var n = 1; n <= kChecksToMaster; n++) {
+        expect(aheadMark(n), findsOneWidget, reason: 'check $n is to come');
+        expect(passedMark(n), findsNothing, reason: 'check $n is not passed');
+      }
+      expect(
+          fruitLine('0 of $kChecksToMaster surprise checks'), findsOneWidget);
+      expect(find.text(kPassedEveryCheckLine), findsNothing);
+      expect(_flowerTexts(tester), isEmpty);
+    });
+
+    testWidgets(
+        'a Mastered item with every check draws them all passed, with no count',
+        (tester) async {
+      final store = JpStoreMemory();
+      final word = _word();
+      await masterFrom(store, word, _today - 60);
+      await _pump(tester, store, word);
+
+      expect(_chipText(tester), 'Full tree');
+      expect(_bandText(tester), 'Mastered');
+      for (var n = 1; n <= kChecksToMaster; n++) {
+        expect(passedMark(n), findsOneWidget, reason: 'check $n is passed');
+        expect(aheadMark(n), findsNothing, reason: 'check $n is not to come');
+      }
+      expect(kPassedEveryCheckLine, 'Passed every surprise check');
+      expect(fruitLine(kPassedEveryCheckLine), findsOneWidget);
+      expect(find.textContaining('surprise checks'), findsNothing,
+          reason: 'every check held: no count to show');
+    });
+
+    /// A state with [checks] of its surprise checks held, at [status].
+    MasteryState held(MasteryStatus status, int checks) =>
+        MasteryState(itemId: 'w1', status: status, checks: checks);
+
+    test(
+        'checksPassedOf, the band and the Fruit line give one count for every Mastered '
+        'state', () {
+      final formats = AttemptFormat.values.toSet();
+      for (final status in [MasteryStatus.mastered, MasteryStatus.shaky]) {
+        for (var checks = 0; checks <= kChecksToMaster; checks++) {
+          final state = held(status, checks);
+          final g = itemGrowthOf('w1', state, formats);
+          final why = '${status.name} with $checks';
+          expect(g.stage, ItemStage.blossom, reason: why);
+          expect(g.petals, kChecksToMaster,
+              reason: 'the growth alone cannot tell a miss: $why');
+          expect(checksPassedOf(g, state: state), checks, reason: why);
+          final full = checks == kChecksToMaster;
+          expect(
+              statusBandLine(g, state: state),
+              full
+                  ? 'Mastered'
+                  : 'Mastered, $checks of $kChecksToMaster checks',
+              reason: why);
+          expect(
+              itemTreeStageLine(g, ItemStage.petals, state: state),
+              full
+                  ? 'Passed every surprise check'
+                  : '$checks of $kChecksToMaster surprise checks',
+              reason: why);
+        }
+      }
+      // No state: the growth's own count, so a blossom reads every check passed.
+      final missed = held(MasteryStatus.mastered, 0);
+      final blossom = itemGrowthOf('w1', missed, formats);
+      expect(checksPassedOf(blossom), kChecksToMaster);
+      expect(statusBandLine(blossom), 'Mastered');
+      expect(itemTreeStageLine(blossom, ItemStage.petals),
+          'Passed every surprise check');
+      // Below Mastered the state changes nothing: the growth already counts its checks.
+      final waiting = held(MasteryStatus.waiting, 1);
+      final fruit = itemGrowthOf('w1', waiting, formats);
+      expect(fruit.stage, ItemStage.petals);
+      expect(checksPassedOf(fruit, state: waiting), 1);
+      expect(checksPassedOf(fruit), 1);
+      expect(checksPassedOf(itemGrowthOf('w1', null, formats)), 0);
+      // The state counts only for a Mastered growth, and only while it waits for a check.
+      expect(checksPassedOf(fruit, state: held(MasteryStatus.waiting, 2)), 1,
+          reason: 'a growth below Mastered keeps its own count');
+      expect(checksPassedOf(blossom, state: held(MasteryStatus.learning, 1)),
+          kChecksToMaster,
+          reason: 'a state that waits for no check gives no count');
+    });
+
+    testWidgets(
+        'the tree draws the checks a Mastered item holds after a miss, and all of them '
+        'with no state', (tester) async {
+      tester.view.physicalSize = const Size(1000, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final formats = AttemptFormat.values.toSet();
+      Future<void> pumpTree(MasteryState state, {required bool pass}) =>
+          tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ItemTreeWidget(
+                    growth: itemGrowthOf('w1', state, formats),
+                    state: pass ? state : null),
+              ),
+            ),
+          ));
+
+      for (var checks = 0; checks <= kChecksToMaster; checks++) {
+        await pumpTree(held(MasteryStatus.mastered, checks), pass: true);
+        for (var n = 1; n <= kChecksToMaster; n++) {
+          final passed = n <= checks;
+          expect(passedMark(n), passed ? findsOneWidget : findsNothing,
+              reason: 'check $n of a Mastered item with $checks');
+          expect(aheadMark(n), passed ? findsNothing : findsOneWidget,
+              reason: 'check $n of a Mastered item with $checks');
+        }
+        expect(_nowOn(ItemStage.blossom), findsOneWidget);
+      }
+      await pumpTree(held(MasteryStatus.mastered, 0), pass: false);
+      for (var n = 1; n <= kChecksToMaster; n++) {
+        expect(passedMark(n), findsOneWidget, reason: 'no state, check $n');
+      }
+    });
+
     testWidgets('the page reads in Nightfall too', (tester) async {
       final store = JpStoreMemory();
       await _pump(tester, store, _word(), brightness: Brightness.dark);
