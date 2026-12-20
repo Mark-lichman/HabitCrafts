@@ -41,8 +41,10 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
     show MasteryDebugWidget;
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
+import '/components/pages/quiet_room_mastery/relaunch.dart' show launchLessons;
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
@@ -76,7 +78,8 @@ class AllGoalsWidget extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog for the core skills.
+  /// Null loads the shipped catalog for the core skills. Either way the items of the learner's
+  /// own ready sheets follow (`withOwnSheetItems`).
   final ItemCatalog? catalog;
 
   @override
@@ -86,6 +89,11 @@ class AllGoalsWidget extends StatefulWidget {
 class _AllGoalsWidgetState extends State<AllGoalsWidget> {
   GoalSource? _source;
   JpStore? _store;
+
+  /// The course catalog, loaded once.
+  ItemCatalog? _courseCatalog;
+
+  /// [_courseCatalog] with the items of the learner's own ready sheets, per load.
   ItemCatalog? _catalog;
   GoalSnapshot _goals = GoalSnapshot.empty;
   Map<String, MasteryState> _mastery = const {};
@@ -114,6 +122,7 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
         old.catalog != widget.catalog) {
       _source = null;
       _store = null;
+      _courseCatalog = null;
       _catalog = null;
       _loaded = false;
       _error = null;
@@ -166,9 +175,17 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
 
   /// Loads the core skills after the goals show: they need the catalog, which can take a while
   /// on a first load. If it fails, the goals still show without the core skills.
+  ///
+  /// The items of the learner's own ready sheets join the catalog (`withOwnSheetItems`), as on
+  /// Home, so a Mastered own-sheet item with a hear card counts toward Listening on both. A
+  /// failed lesson load adds none, and the course's core skills still show (`launchLessons`).
   Future<void> _loadSkills(int load, JpStore store, GoalSnapshot goals) async {
     try {
-      final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
+      final course =
+          _courseCatalog ??= widget.catalog ?? await ItemCatalog.load();
+      final lessons = await launchLessons();
+      if (!mounted || load != _loads) return;
+      final catalog = _catalog = withOwnSheetItems(course, lessons);
       final skills = await loadCoreSkills(store, catalog, goals: goals);
       if (mounted && load == _loads) setState(() => _skills = skills);
     } catch (e, s) {
