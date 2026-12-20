@@ -1,0 +1,210 @@
+{
+  "sheet": "jlpt-03-n4-flashcards",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "jlpt-03-n4-flashcards",
+        "title": "N4 単語カード Vocabulary cards — Set 7",
+        "notes": [
+          "Careful — cards 1 & 2 and 3 & 4 sound the same. Learn them by the kanji."
+        ],
+        "items": [
+          {
+            "kind": "word",
+            "surface": "橋",
+            "kana": "はし",
+            "en": "bridge"
+          },
+          {
+            "kind": "word",
+            "surface": "箸",
+            "kana": "はし",
+            "en": "chopsticks"
+          },
+          {
+            "kind": "word",
+            "surface": "紙",
+            "kana": "かみ",
+            "en": "paper"
+          },
+          {
+            "kind": "word",
+            "surface": "髪",
+            "kana": "かみ",
+            "en": "hair"
+          },
+          {
+            "kind": "word",
+            "surface": "急ぐ",
+            "kana": "いそぐ",
+            "en": "to hurry"
+          },
+          {
+            "kind": "word",
+            "surface": "集める",
+            "kana": "あつめる",
+            "en": "to collect, to gather"
+          },
+          {
+            "kind": "word",
+            "surface": "届ける",
+            "kana": "とどける",
+            "en": "to deliver"
+          },
+          {
+            "kind": "word",
+            "surface": "準備",
+            "kana": "じゅんび",
+            "en": "preparation"
+          },
+          {
+            "kind": "word",
+            "surface": "アルバイト",
+            "kana": "アルバイト",
+            "en": "part-time job"
+          },
+          {
+            "kind": "word",
+            "surface": "スーツケース",
+            "kana": "スーツケース",
+            "en": "suitcase"
+          },
+          {
+            "kind": "word",
+            "surface": "ガソリン",
+            "kana": "ガソリン",
+            "en": "gasoline, petrol"
+          },
+          {
+            "kind": "word",
+            "surface": "パソコン",
+            "kana": "パソコン",
+            "en": "personal computer"
+          }
+        ],
+        "examples": [
+          {
+            "text": "橋{はし}を わたります。",
+            "en": "I cross the bridge."
+          },
+          {
+            "text": "箸{はし}で 食{た}べます。",
+            "en": "I eat with chopsticks."
+          },
+          {
+            "text": "紙{かみ}に 名前{なまえ}を 書{か}いて ください。",
+            "en": "Please write your name on the paper."
+          },
+          {
+            "text": "髪{かみ}を 切{き}りました。",
+            "en": "I had my hair cut."
+          }
+        ],
+        "patterns": [],
+        "tables": []
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "Card 1 pairs 橋 with はし and “bridge.”"
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "Card 2 pairs 箸 with はし and “chopsticks.”"
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "Card 3 pairs 紙 with かみ and “paper.”"
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "Card 4 pairs 髪 with かみ and “hair.”"
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "Card 5 pairs 急ぐ with いそぐ and “to hurry.”"
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "Card 6 pairs 集める with あつめる and “to collect, to gather.”"
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "Card 7 pairs 届ける with とどける and “to deliver.”"
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "Card 8 pairs 準備 with じゅんび and “preparation.”"
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "Card 9 pairs アルバイト with “part-time job.”"
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "Card 10 pairs スーツケース with “suitcase.”"
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "Card 11 pairs ガソリン with “gasoline, petrol.”"
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "Card 12 pairs パソコン with “personal computer.”"
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "Card 1 prints this sentence with the matching reading and translation."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "Card 2 prints this sentence with the matching readings and translation."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "Card 3 prints this sentence with the matching readings and translation."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "Card 4 prints this sentence with the matching readings and translation."
+    }
+  ],
+  "missing": [],
+  "lines": [
+    "1. item (word): 橋 (はし) = bridge",
+    "2. item (word): 箸 (はし) = chopsticks",
+    "3. item (word): 紙 (かみ) = paper",
+    "4. item (word): 髪 (かみ) = hair",
+    "5. item (word): 急ぐ (いそぐ) = to hurry",
+    "6. item (word): 集める (あつめる) = to collect, to gather",
+    "7. item (word): 届ける (とどける) = to deliver",
+    "8. item (word): 準備 (じゅんび) = preparation",
+    "9. item (word): アルバイト (アルバイト) = part-time job",
+    "10. item (word): スーツケース (スーツケース) = suitcase",
+    "11. item (word): ガソリン (ガソリン) = gasoline, petrol",
+    "12. item (word): パソコン (パソコン) = personal computer",
+    "13. example: 橋{はし}を わたります。 = I cross the bridge.",
+    "14. example: 箸{はし}で 食{た}べます。 = I eat with chopsticks.",
+    "15. example: 紙{かみ}に 名前{なまえ}を 書{か}いて ください。 = Please write your name on the paper.",
+    "16. example: 髪{かみ}を 切{き}りました。 = I had my hair cut."
+  ]
+}

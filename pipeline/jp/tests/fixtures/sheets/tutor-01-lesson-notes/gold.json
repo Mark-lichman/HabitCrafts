@@ -6,18 +6,23 @@
     {"kind": "word", "surface": "映画館", "kana": "えいがかん", "en": "movie theater"},
     {"kind": "word", "surface": "一緒に", "kana": "いっしょに", "en": "together"},
     {"kind": "word", "surface": "晩ご飯", "kana": "ばんごはん", "en": "dinner"},
-    {"kind": "word", "surface": "疲れる", "kana": "つかれる", "en": "to get tired"},
-    {"kind": "word", "surface": "混む", "kana": "こむ", "en": "to get crowded"},
+    {"kind": "word", "surface": "疲れる", "kana": "つかれる", "en": "to get tired", "class": "ru-verb"},
+    {"kind": "word", "surface": "混む", "kana": "こむ", "en": "to get crowded", "class": "u-verb"},
     {"kind": "word", "surface": "ゆっくり", "kana": "ゆっくり", "en": "slowly; relaxing, taking it easy"},
-    {"kind": "word", "surface": "楽しい", "kana": "たのしい", "en": "fun, enjoyable"},
-    {"kind": "word", "surface": "すごく", "kana": "すごく", "en": "really, very (casual)"}
+    {"kind": "word", "surface": "楽しい", "kana": "たのしい", "en": "fun, enjoyable", "class": "i-adj"},
+    {"kind": "word", "surface": "すごく", "kana": "すごく", "en": "really, very (casual)", "from": "romaji"}
   ],
   "examples": [
-    {"text": "週末{しゅうまつ}に 友達{ともだち}と 映画館{えいがかん}へ 行{い}きました。", "en": "On the weekend I went to the movie theater with a friend."},
-    {"text": "映画{えいが}は とても 楽{たの}しかったです。", "en": "The movie was very fun."},
-    {"text": "映画館{えいがかん}は 混{こ}んでいました。", "en": "The movie theater was crowded."},
-    {"text": "晩{ばん}ご飯{はん}を 食{た}べました。", "en": "I ate dinner."},
-    {"text": "日曜日{にちようび}は 疲{つか}れたから、 家{いえ}で ゆっくりしました。", "en": "I was tired on Sunday, so I took it easy at home."},
+    {"text": "週末{しゅうまつ}に 友達{ともだち}と 映画館{えいがかん}へ 行{い}きました。", "en": "On the weekend I went to the movie theater with a friend.",
+     "wrong": "週末{しゅうまつ}に 友達{ともだち}と 映画館{えいがかん}を 行{い}きました。", "why": "Destination of 行く takes へ or に, not を."},
+    {"text": "映画{えいが}は とても 楽{たの}しかったです。", "en": "The movie was very fun.",
+     "wrong": "映画{えいが}は とても 楽{たの}しいでした。", "why": "い-adjective past: drop い, add かったです."},
+    {"text": "映画館{えいがかん}は 混{こ}んでいました。", "en": "The movie theater was crowded.",
+     "wrong": "映画館{えいがかん}は 人{ひと}が 多{おお}いでした。", "why": "Same rule as #2 (多かったです), but 混んでいました sounds more natural here."},
+    {"text": "晩{ばん}ご飯{はん}を 食{た}べました。", "en": "I ate dinner.",
+     "wrong": "晩{ばん}ご飯{はん}を 食{た}べるました。", "why": "る-verb: 食べる → 食べ + ました."},
+    {"text": "日曜日{にちようび}は 疲{つか}れたから、 家{いえ}で ゆっくりしました。", "en": "I was tired on Sunday, so I took it easy at home.",
+     "wrong": "日曜日{にちようび}は 疲{つか}れるでしたから、 家{いえ}で ゆっくりしました。", "why": "Verbs never take でした. 疲れる → 疲れた (or 疲れましたから)."},
     {"text": "今度{こんど}、 一緒{いっしょ}に 映画{えいが}を 見{み}ませんか。", "en": "Would you like to see a movie together next time?"}
   ],
   "patterns": [

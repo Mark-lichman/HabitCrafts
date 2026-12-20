@@ -1,0 +1,464 @@
+{
+  "sheet": "tutor-02-class-handout",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "tutor-02-class-handout",
+        "title": "第6課 教室で (In the Classroom)",
+        "items": [
+          {
+            "kind": "word",
+            "surface": "窓",
+            "kana": "まど",
+            "en": "window"
+          },
+          {
+            "kind": "word",
+            "surface": "ドア",
+            "kana": "ドア",
+            "en": "door"
+          },
+          {
+            "kind": "word",
+            "surface": "電気",
+            "kana": "でんき",
+            "en": "light; electricity"
+          },
+          {
+            "kind": "word",
+            "surface": "教科書",
+            "kana": "きょうかしょ",
+            "en": "textbook"
+          },
+          {
+            "kind": "word",
+            "surface": "宿題",
+            "kana": "しゅくだい",
+            "en": "homework"
+          },
+          {
+            "kind": "word",
+            "surface": "名前",
+            "kana": "なまえ",
+            "en": "name"
+          },
+          {
+            "kind": "word",
+            "surface": "ゆっくり",
+            "kana": "ゆっくり",
+            "en": "slowly"
+          },
+          {
+            "kind": "word",
+            "surface": "もう一度",
+            "kana": "もういちど",
+            "en": "one more time"
+          },
+          {
+            "kind": "phrase",
+            "surface": "すみません",
+            "kana": "すみません",
+            "en": "excuse me; I'm sorry"
+          },
+          {
+            "kind": "word",
+            "surface": "開ける",
+            "kana": "あける",
+            "en": "to open (something)",
+            "class": "ru-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "閉める",
+            "kana": "しめる",
+            "en": "to close (something)",
+            "class": "ru-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "つける",
+            "kana": "つける",
+            "en": "to turn on",
+            "class": "ru-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "消す",
+            "kana": "けす",
+            "en": "to turn off; to erase",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "見せる",
+            "kana": "みせる",
+            "en": "to show",
+            "class": "ru-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "書く",
+            "kana": "かく",
+            "en": "to write",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "待つ",
+            "kana": "まつ",
+            "en": "to wait",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "座る",
+            "kana": "すわる",
+            "en": "to sit down",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "急ぐ",
+            "kana": "いそぐ",
+            "en": "to hurry",
+            "class": "u-verb"
+          }
+        ],
+        "examples": [
+          {
+            "text": "窓{まど}を 開{あ}けてください。",
+            "en": "Please open the window."
+          },
+          {
+            "text": "すみません、 ちょっと 待{ま}ってください。",
+            "en": "Excuse me, please wait a moment."
+          },
+          {
+            "text": "ゆっくり 話{はな}してください。",
+            "en": "Please speak slowly."
+          },
+          {
+            "text": "ドアを 閉{し}めてください。",
+            "en": "Please close the door."
+          },
+          {
+            "text": "電気{でんき}を つけてください。",
+            "en": "Please turn on the light."
+          },
+          {
+            "text": "ここに 名前{なまえ}を 書{か}いてください。",
+            "en": "Please write your name here."
+          },
+          {
+            "text": "教科書{きょうかしょ}を 見{み}せてください。",
+            "en": "Please show your textbook."
+          },
+          {
+            "text": "いすに 座{すわ}ってください。",
+            "en": "Please sit on the chair."
+          },
+          {
+            "text": "もう 一度{いちど} 言{い}ってください。",
+            "en": "Please say it one more time."
+          },
+          {
+            "text": "急{いそ}いでください。",
+            "en": "Please hurry."
+          },
+          {
+            "text": "電気{でんき}を 消{け}してください。",
+            "en": "Please turn off the light."
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "Verb (te-form) + ください",
+            "explain": "To ask someone politely to do something, put the verb in the te-form and add ください.",
+            "key": "ください"
+          },
+          {
+            "pattern": "te-form of verbs",
+            "explain": "ru-verbs: drop る and add て. u-verbs ending う・つ・る change to って; む・ぶ・ぬ to んで; く to いて; ぐ to いで; す to して. Exception: 行く becomes 行って. Irregular: する becomes して, くる becomes きて.",
+            "key": "て",
+            "keys": [
+              "って",
+              "んで",
+              "いて",
+              "いで",
+              "して"
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "title": "How to make the te-form",
+            "cells": [
+              [
+                "Verb type",
+                "Dictionary form ends in",
+                "te-form ending",
+                "Example"
+              ],
+              [
+                "ru-verbs",
+                "る",
+                "て",
+                "開{あ}ける → 開{あ}けて"
+              ],
+              [
+                "u-verbs",
+                "う・つ・る",
+                "って",
+                "待{ま}つ → 待{ま}って"
+              ],
+              [
+                "u-verbs",
+                "む・ぶ・ぬ",
+                "んで",
+                "読{よ}む → 読{よ}んで"
+              ],
+              [
+                "u-verbs",
+                "く",
+                "いて",
+                "書{か}く → 書{か}いて"
+              ],
+              [
+                "u-verbs",
+                "ぐ",
+                "いで",
+                "急{いそ}ぐ → 急{いそ}いで"
+              ],
+              [
+                "u-verbs",
+                "す",
+                "して",
+                "消{け}す → 消{け}して"
+              ],
+              [
+                "exception",
+                "行{い}く",
+                "って",
+                "行{い}く → 行{い}って"
+              ],
+              [
+                "irregular",
+                "する ・ くる",
+                "して ・ きて",
+                "する → して"
+              ]
+            ],
+            "labelRows": 1,
+            "labelCols": 1,
+            "marked": [
+              [
+                7,
+                2
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The vocabulary table gives 窓, まど, and “window.”"
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The vocabulary table gives ドア as “door.”"
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The table gives 電気, でんき, and “light; electricity.”"
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The table gives 教科書, きょうかしょ, and “textbook.”"
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The table gives 宿題, しゅくだい, and “homework.”"
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The table gives 名前, なまえ, and “name.”"
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The vocabulary table gives ゆっくり as “slowly.”"
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The table gives もう一度, もういちど, and “one more time.”"
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The table gives すみません as “excuse me; I'm sorry.”"
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The table gives 開ける, あける, its meaning, and its ru-verb classification."
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The table gives 閉める, しめる, its meaning, and its ru-verb classification."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "The table gives つける as “to turn on” and marks it as a ru-verb."
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "The table gives 消す, けす, both meanings, and its u-verb classification."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "The table gives 見せる, みせる, “to show,” and its ru-verb classification."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The table gives 書く, かく, “to write,” and its u-verb classification."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "The table gives 待つ, まつ, “to wait,” and its u-verb classification."
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "The table gives 座る, すわる, “to sit down,” and its u-verb classification."
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "The table gives 急ぐ, いそぐ, “to hurry,” and its u-verb classification."
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "The first example prints this sentence with the same reading and translation."
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "The second example prints this sentence with the same reading and translation."
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "The third example prints this sentence with the same reading and translation."
+    },
+    {
+      "n": 22,
+      "verdict": "right",
+      "why": "The answer key supplies 閉めて to complete this request."
+    },
+    {
+      "n": 23,
+      "verdict": "right",
+      "why": "The answer key supplies つけて to complete this request."
+    },
+    {
+      "n": 24,
+      "verdict": "right",
+      "why": "The answer key supplies 書いて to complete this request."
+    },
+    {
+      "n": 25,
+      "verdict": "right",
+      "why": "The answer key supplies 見せて to complete this request."
+    },
+    {
+      "n": 26,
+      "verdict": "right",
+      "why": "The answer key supplies 座って to complete this request."
+    },
+    {
+      "n": 27,
+      "verdict": "right",
+      "why": "The answer key supplies 言って to complete this request."
+    },
+    {
+      "n": 28,
+      "verdict": "right",
+      "why": "Answer B1 prints 急いでください for “Please hurry.”"
+    },
+    {
+      "n": 29,
+      "verdict": "right",
+      "why": "Answer B2 prints 電気を消してください for “Please turn off the light.”"
+    },
+    {
+      "n": 30,
+      "verdict": "right",
+      "why": "The grammar explanation explicitly teaches te-form plus ください for polite requests."
+    },
+    {
+      "n": 31,
+      "verdict": "right",
+      "why": "The conjugation table teaches these endings, the 行く exception, and the irregular forms."
+    },
+    {
+      "n": 32,
+      "verdict": "right",
+      "why": "The table has nine rows including its header and highlights って in the indicated exception cell."
+    }
+  ],
+  "missing": [
+    "教室で（きょうしつで） = in the classroom"
+  ],
+  "lines": [
+    "1. item (word): 窓 (まど) = window",
+    "2. item (word): ドア (ドア) = door",
+    "3. item (word): 電気 (でんき) = light; electricity",
+    "4. item (word): 教科書 (きょうかしょ) = textbook",
+    "5. item (word): 宿題 (しゅくだい) = homework",
+    "6. item (word): 名前 (なまえ) = name",
+    "7. item (word): ゆっくり (ゆっくり) = slowly",
+    "8. item (word): もう一度 (もういちど) = one more time",
+    "9. item (phrase): すみません (すみません) = excuse me; I'm sorry",
+    "10. item (word): 開ける (あける) = to open (something) [class: ru-verb]",
+    "11. item (word): 閉める (しめる) = to close (something) [class: ru-verb]",
+    "12. item (word): つける (つける) = to turn on [class: ru-verb]",
+    "13. item (word): 消す (けす) = to turn off; to erase [class: u-verb]",
+    "14. item (word): 見せる (みせる) = to show [class: ru-verb]",
+    "15. item (word): 書く (かく) = to write [class: u-verb]",
+    "16. item (word): 待つ (まつ) = to wait [class: u-verb]",
+    "17. item (word): 座る (すわる) = to sit down [class: u-verb]",
+    "18. item (word): 急ぐ (いそぐ) = to hurry [class: u-verb]",
+    "19. example: 窓{まど}を 開{あ}けてください。 = Please open the window.",
+    "20. example: すみません、 ちょっと 待{ま}ってください。 = Excuse me, please wait a moment.",
+    "21. example: ゆっくり 話{はな}してください。 = Please speak slowly.",
+    "22. example: ドアを 閉{し}めてください。 = Please close the door.",
+    "23. example: 電気{でんき}を つけてください。 = Please turn on the light.",
+    "24. example: ここに 名前{なまえ}を 書{か}いてください。 = Please write your name here.",
+    "25. example: 教科書{きょうかしょ}を 見{み}せてください。 = Please show your textbook.",
+    "26. example: いすに 座{すわ}ってください。 = Please sit on the chair.",
+    "27. example: もう 一度{いちど} 言{い}ってください。 = Please say it one more time.",
+    "28. example: 急{いそ}いでください。 = Please hurry.",
+    "29. example: 電気{でんき}を 消{け}してください。 = Please turn off the light.",
+    "30. pattern: Verb (te-form) + ください: To ask someone politely to do something, put the verb in the te-form and add ください. [key: ください]",
+    "31. pattern: te-form of verbs: ru-verbs: drop る and add て. u-verbs ending う・つ・る change to って; む・ぶ・ぬ to んで; く to いて; ぐ to いで; す to して. Exception: 行く becomes 行って. Irregular: する becomes して, くる becomes きて. [key: て / って / んで / いて / いで / して]",
+    "32. table: How to make the te-form, 9 rows, header Verb type | Dictionary form ends in | te-form ending | Example; marked cells: って (row 7, column 2)"
+  ]
+}

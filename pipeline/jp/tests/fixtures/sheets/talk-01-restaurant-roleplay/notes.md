@@ -17,8 +17,8 @@ Looked at:
 - The menu prices (800円 …) are not items. The menu is a table (item | price) with nothing marked; 食堂 さくら is a
   shop name, not vocabulary. ※税込 is a footnote.
 - 天ぷらうどん is in the dialog but not on the menu (the staff says they do not have it): not an item.
-- Phrase frames use two slot marks: ○○ (thing) and △ (number). The contract's item kana allows only ○, so gold
-  writes △ as ○ in kana and keeps △ in the surface.
+- Phrase frames use two slot marks: ○○ (thing) and △ (number). Contract v2 allows △ in an item's kana, so gold
+  keeps △ in both the kana and the surface.
 - The staff-side phrases are inline in one sentence with ・ separators and English in brackets.
 - 二つ is read ふたつ, 二人 ふたり, 三つ みっつ (small っ), 一人 ひとり: counter readings are irregular.
 - Practice blanks are not items; the answer key's three answers are examples (no speaker).

@@ -67,4 +67,7 @@ HELPERS: dict[str, str] = {
                "Items) and builds tiles, hiragana, romaji, choices and table tries from them. "
                "That model's stages are not in STAGE_IO, so it runs no stage here; "
                "course_upload.py calls its check before an upload.",
+    "sheet_eval.py": "scores the sheet extraction prompt (firebase/sheet_functions/prompt.md) "
+                     "against the answer keys of tests/fixtures/sheets and checks the "
+                     "committed eval report; it builds no course, so it runs no stage",
 }
