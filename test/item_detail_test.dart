@@ -4,9 +4,9 @@
 // injected clock. The cases: the pure `itemDetailOf` (the state from the item's own attempts,
 // PIN-1; the probes seen clear; what remains: the right answers still needed per format, then
 // the surprise checks, with no date (plan 2026-11-30, Task 10); the Say-it counts; the
-// history newest first with whether each answer counted), the page's state word (Mastered,
-// waiting for a surprise check, Learning or New), its tick dots per format while Learning,
-// then its check circles and state chip while it waits (plan 2026-12-06, Task 5; the path
+// history newest first with whether each answer counted), the page's status band (the stage
+// chip and its count), its tick dots per format in the tree's pills while Learning, then its
+// check rows while it waits (plan 2026-12-06, Task 5; the path
 // itself is in item_path_marks_test.dart), never a review date and never "Seen clear",
 // history rows, a word's practice listens under their own heading and a grammar
 // point's Say-it counts with the never-counts line (plan 2026-11-06, ASK-4), the two notes
@@ -677,7 +677,7 @@ void main() {
     });
 
     testWidgets(
-        'shows the state word, the tick dots per format, no review date, no probes '
+        'shows the status band, the tick dots per format, no review date, no probes '
         'seen clear, and the history (plan 2026-11-30, Task 10; plan 2026-12-06, Task 5)',
         (tester) async {
       final store = JpStoreMemory();
