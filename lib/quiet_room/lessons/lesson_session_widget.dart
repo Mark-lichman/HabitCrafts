@@ -4,8 +4,10 @@
 // Task 8, D3, D4, D7, D9, D17, PIN-3, PIN-7).
 //
 // * The tries run in the lesson's order (lesson_builder.dart): new card, pick the meaning,
-//   hear and pick, build with tiles, fill the key, say it, pick the marked cell, role-play and
-//   the rule card. No avatars, no match pairs, no odd one out (PIN-7).
+//   hear and pick, build with tiles, fill the key, say it, pick the marked cell, role-play,
+//   the rule card, and pick the reading and pick the correction (contract v2, plan
+//   2026-12-16-sheet-upload-and-extraction, Task 15, D13), each with its own heading and no
+//   voice. No avatars, no match pairs, no odd one out (PIN-7).
 // * After each answer the answer sheet shows right or wrong, the right answer and the gain:
 //   the fold's own step (`answerProgressOf`), or a line that says why nothing grew
 //   (lesson_tries.dart, [LessonGain]).
@@ -83,6 +85,12 @@ const String kMissesRoundStarts = 'Now the ones you missed, once more.';
 /// The line under an empty fill-the-key field after Check. The typed probes show the same
 /// words (probe_widgets.dart).
 const String kTypeAnswerFirst = 'Type an answer first.';
+
+/// The heading of a pick the reading try (contract v2, D13).
+const String kPickReadingHeading = 'Pick the reading.';
+
+/// The heading of a pick the correction try (contract v2, D13).
+const String kPickCorrectionHeading = 'Pick the right sentence.';
 
 /// The line of a lesson whose start could not be read.
 const String kLessonNotStarted = 'This lesson could not start.';
@@ -641,6 +649,23 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
           const SizedBox(height: 8),
           ..._choices(t, lt),
         ];
+      case TryKind.pickReading:
+        return [
+          _line(t, kPickReadingHeading,
+              muted: true, key: const ValueKey('try-heading pickReading')),
+          _big(t, lt.prompt),
+          _line(t, lt.en, muted: true),
+          const SizedBox(height: 8),
+          ..._choices(t, lt),
+        ];
+      case TryKind.pickCorrection:
+        return [
+          _line(t, kPickCorrectionHeading,
+              muted: true, key: const ValueKey('try-heading pickCorrection')),
+          _big(t, lt.prompt),
+          const SizedBox(height: 8),
+          ..._choices(t, lt),
+        ];
       case TryKind.fillKey:
         return [
           _big(t, lt.prompt),
@@ -704,12 +729,14 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                 size: 24, weight: FontWeight.w600, color: t.inkStrong)),
       );
 
-  Widget _line(QuietRoomTokens t, String text, {bool muted = false}) =>
+  Widget _line(QuietRoomTokens t, String text,
+          {bool muted = false, Key? key}) =>
       text.isEmpty
           ? const SizedBox.shrink()
           : Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(text,
+                  key: key,
                   style:
                       qrText(t, size: 15, color: muted ? t.inkMuted : t.ink)),
             );

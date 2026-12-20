@@ -95,6 +95,111 @@ void main() {
     });
   });
 
+  group('contract v2 (D13, PIN-13)', () {
+    test('a v1 record reads every v2 field as absent', () {
+      final doc = LeanDoc.fromJson(_raw());
+      final sheet = doc.sheets.first;
+      expect(sheet.notes, isEmpty);
+      final item = sheet.items.first;
+      expect(item.from, isNull);
+      expect(item.wordClass, isNull);
+      expect(item.on, isEmpty);
+      expect(item.kun, isEmpty);
+      expect(item.strokes, isNull);
+      expect(item.variants, isEmpty);
+      expect(item.parent, isNull);
+      expect(item.pictureBox, isNull);
+      final e = sheet.examples.first;
+      expect([e.from, e.wrong, e.why, e.wrongPlain], everyElement(isNull));
+      expect(sheet.patterns.first.keys, isEmpty);
+      expect(sheet.patterns.first.allKeys, ['を']);
+      final t = sheet.tables.single;
+      expect((t.labelRows, t.labelCols), (1, 1));
+      expect(t.reasons, isEmpty);
+    });
+
+    test('parses every v2 field', () {
+      final raw = _raw();
+      final sheet = (raw['sheets']! as List).first as Map<String, Object?>;
+      sheet['notes'] = ['を marks the object.'];
+      final items = (sheet['items']! as List).cast<Map<String, Object?>>();
+      items[2].addAll({'class': 'u-verb', 'from': 'romaji'});
+      items[4].addAll({
+        'parent': '水',
+        'picture': {
+          'page': 2,
+          'box': [0.1, 0.2, 0.4, 1],
+        },
+      });
+      items[5]['variants'] = ['ぽん', 'ぼん'];
+      items.add({
+        'kind': 'kanji',
+        'surface': '日',
+        'kana': 'ひ',
+        'en': 'sun; day',
+        'on': ['ニチ', 'ジツ'],
+        'kun': ['ひ', 'か'],
+        'strokes': 4,
+      });
+      (sheet['examples']! as List).add({
+        'text': '映画館{えいがかん}へ 行{い}きました。',
+        'en': 'I went to the cinema.',
+        'from': 'picture',
+        'wrong': '映画館{えいがかん}を 行{い}きました。',
+        'why': '行く takes へ or に, not を.',
+      });
+      ((sheet['patterns']! as List).first as Map)['keys'] = ['で'];
+      final table = (sheet['tables']! as List).first as Map;
+      table['labelRows'] = 1;
+      table['labelCols'] = 2;
+      table['marked'] = [
+        [1, 2, 'ぽん after い'],
+        [3, 2],
+      ];
+
+      final doc = LeanDoc.fromJson(raw).sheets.first;
+      expect(doc.notes, ['を marks the object.']);
+      expect(doc.items[2].wordClass, 'u-verb');
+      expect(doc.items[2].from, 'romaji');
+      expect(doc.items[4].parent, '水');
+      expect(doc.items[4].pictureBox!.page, 2);
+      expect(doc.items[4].pictureBox!.box, [0.1, 0.2, 0.4, 1.0]);
+      expect(doc.items[5].variants, ['ぽん', 'ぼん']);
+      final kanji = doc.items.last;
+      expect(kanji.isKanji, isTrue);
+      expect(kanji.on, ['ニチ', 'ジツ']);
+      expect(kanji.kun, ['ひ', 'か']);
+      expect(kanji.strokes, 4);
+      expect(kanji.itemId('L02'), 'L02.kanji:日');
+      final correction = doc.examples.last;
+      expect(correction.from, 'picture');
+      expect(correction.wrong, '映画館{えいがかん}を 行{い}きました。');
+      expect(correction.wrongPlain, '映画館を 行きました。');
+      expect(correction.why, '行く takes へ or に, not を.');
+      expect(doc.patterns.first.keys, ['で']);
+      expect(doc.patterns.first.allKeys, ['を', 'で']);
+      final t = doc.tables.single;
+      expect((t.labelRows, t.labelCols), (1, 2));
+      expect(t.marked, [(1, 2), (3, 2)]);
+      expect(t.reasons, {(1, 2): 'ぽん after い'});
+    });
+
+    test('refuses a mark of four elements or with a reason that is not text',
+        () {
+      for (final mark in [
+        [1, 1, 'why', 'more'],
+        [1, 1, 3],
+        [1],
+      ]) {
+        final raw = _raw();
+        final sheet = (raw['sheets']! as List).first as Map<String, Object?>;
+        ((sheet['tables']! as List).first as Map)['marked'] = [mark];
+        expect(() => LeanDoc.fromJson(raw), throwsFormatException,
+            reason: '$mark');
+      }
+    });
+  });
+
   group('the reader', () {
     test('keeps an unknown field and an unknown kind opaque', () {
       final raw = _raw();
