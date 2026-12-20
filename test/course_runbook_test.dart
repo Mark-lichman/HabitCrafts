@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _runbookPath = 'docs/runbooks/course-material-upload.md';
 const _corsPath = 'firebase/storage-cors.json';
+const _leanCasesPath = 'pipeline/jp/tests/fixtures/lean_cases.json';
 
 String _read(String path) =>
     File(path).readAsStringSync().replaceAll('\r\n', '\n');
@@ -165,6 +166,50 @@ void main() {
           contains('**The web app shows no course while the phone works**'));
       expect(help, contains('"Let the web app read the bucket"'));
       expect(help, contains('`$_corsPath`'));
+    });
+
+    test('names each field a fixed-tail warning can name, key and keys', () {
+      final text = _read(_runbookPath);
+      final help =
+          text.substring(text.indexOf('\n## If something goes wrong\n'));
+      final bullets = [
+        for (final b in help.split('\n- '))
+          if (b.contains('fixed tail')) b.replaceAll(RegExp(r'\s+'), ' '),
+      ];
+      expect(bullets, hasLength(1),
+          reason: 'bullets on the fixed-tail warning');
+      final bullet = bullets.single;
+
+      // The shared validator cases are the oracle: each warning there names one key in
+      // quotes, and that key sits in the pattern's `key` or in its `keys`.
+      final cases =
+          ((jsonDecode(_read(_leanCasesPath)) as Map)['cases'] as List)
+              .cast<Map<String, dynamic>>();
+      final named = <String>{};
+      for (final c in cases) {
+        for (final warning in ((c['warnings'] as List?) ?? const [])) {
+          final hit = RegExp(r"pattern (\d+): key '([^']+)' (is the fixed tail "
+                  r'of every example)')
+              .firstMatch(warning as String);
+          if (hit == null) continue;
+          expect(bullet, contains(hit.group(3)!),
+              reason: 'the bullet quotes the warning text');
+          final sheet = ((c['doc'] as Map)['sheets'] as List).single as Map;
+          final pattern =
+              (sheet['patterns'] as List)[int.parse(hit.group(1)!)] as Map;
+          if (pattern['key'] == hit.group(2)) named.add('key');
+          if (((pattern['keys'] as List?) ?? const []).contains(hit.group(2))) {
+            named.add('keys');
+          }
+        }
+      }
+      expect(named, {'key', 'keys'},
+          reason: 'fields the shared cases warn about');
+      for (final field in named) {
+        expect(bullet, contains('`$field`'),
+            reason: 'the remedy names the $field field');
+      }
+      expect(bullet, contains('drop that alternative'));
     });
 
     test('numbers its steps in order, and "step 2" is still the copy', () {
