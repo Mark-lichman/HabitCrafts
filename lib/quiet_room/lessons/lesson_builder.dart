@@ -35,18 +35,29 @@
 //
 // The course gives the lean records when it has them (`jp_lessons_lean.json`), else the
 // existing words and grammar files: [loadLessonSheets]. The learner's own sheets follow,
-// once each is ready (Looks right): [withReadySheets]. The build is pure: the same
-// records always give the same lessons, with no clock and no random source.
+// once each is ready (Looks right): [withReadySheets]. The course catalog holds none of
+// their items, so [ownSheetItems] makes them, and [withOwnSheetItems] and
+// [lookupWithOwnSheets] add them to the catalog that the fold, the tree and the daily plan
+// read. A replay of the study record erases the mastery of an id its lookup does not know,
+// so every replay reads [replayLookup], which holds the same items. The build is pure: the
+// same records always give the same lessons, with no clock and no random source.
 
 import 'dart:convert';
 
 import '../../components/pages/quiet_room_mastery/attempt.dart'
-    show AttemptFormat;
+    show AttemptFormat, ItemKind;
+import '../../components/pages/quiet_room_mastery/item_catalog.dart'
+    show ItemCatalog, ItemDef, ProbeDef;
+import '../../components/pages/quiet_room_mastery/jp_store.dart'
+    show ItemLookup;
 import '../course_source.dart' show CourseNoMaterial;
-import '../course_source_firebase.dart' show readySheetLean;
+import '../course_source_firebase.dart'
+    show readySheetLean, readySheetLeanStrict;
 import '../lesson_catalog.dart';
 import '../report_caught.dart';
 import 'lesson_model.dart';
+import 'lesson_tries.dart'
+    show choiceOrder, isProduction, isSelfGraded, templateOf;
 
 /// The lesson minutes target: a lesson aims at this many minutes or more (D2).
 const int kLessonMinMinutes = 10;
@@ -173,8 +184,139 @@ Future<List<LessonSheet>> withReadySheets(
   return [
     ...base,
     for (final s in built)
-      LessonSheet(id: s.id, number: null, title: s.title, lessons: s.lessons),
+      LessonSheet(
+          id: s.id,
+          number: null,
+          title: s.title,
+          lessons: s.lessons,
+          own: true),
   ];
+}
+
+// ---------------------------------------------------------------------------
+// The items of the learner's own sheets
+
+/// The mastery items of the learner's own ready sheets among [sheets] ([LessonSheet.own]),
+/// one per lesson item, in sheet and lesson order. A course sheet adds none: the course
+/// catalog holds its items.
+///
+/// The course catalog holds no item of an uploaded sheet, whose ids [buildLeanSheets] mints
+/// from the sheet id. These items let an answer on such a lesson fold into mastery, fill its
+/// lesson pill and grow its leaves. Each item keeps its lesson item id. Its probes are its
+/// answerable tries, each under its try key, with the template the answer logs
+/// ([templateOf]), so the item's formats are the formats its tries ask. A try lists its right
+/// choice first, and the daily session shows a probe's options as given, so each probe's
+/// options are the try's choices in the order the lesson screen shows them ([choiceOrder]).
+/// A word is a word, a table a table row, and a pattern or a sentence a grammar point. None
+/// of them has a course lesson number. Pure.
+List<ItemDef> ownSheetItems(Iterable<LessonSheet> sheets) {
+  final out = <ItemDef>[];
+  final seen = <String>{};
+  for (final sheet in sheets) {
+    if (!sheet.own) continue;
+    final probes = <String, Map<String, ProbeDef>>{};
+    for (final lesson in sheet.lessons) {
+      for (final t in lesson.tries) {
+        final template = templateOf(t);
+        if (template == null) continue;
+        (probes[t.itemId] ??= {})[t.key] ??= ProbeDef(
+          id: t.key,
+          template: template,
+          text: t.prompt,
+          answer: t.answer,
+          production: isProduction(t),
+          selfGraded: isSelfGraded(t),
+          options: [for (final i in choiceOrder(t)) t.choices[i]],
+          accepted: t.accepted,
+        );
+      }
+    }
+    for (final lesson in sheet.lessons) {
+      for (final item in lesson.items) {
+        if (!seen.add(item.id)) continue;
+        final (kind, level) = switch (item.kind) {
+          LessonItemKind.word => (ItemKind.word, 1),
+          LessonItemKind.table => (ItemKind.tableRow, 2),
+          LessonItemKind.pattern || LessonItemKind.sentence => (
+              ItemKind.grammar,
+              2
+            ),
+        };
+        out.add(ItemDef(
+          id: item.id,
+          kind: kind,
+          title: item.label,
+          prereqLevel: level,
+          probes: [...?probes[item.id]?.values],
+          sheetId: sheet.id,
+        ));
+      }
+    }
+  }
+  return out;
+}
+
+/// [catalog] with the items of the learner's own ready sheets among [sheets]
+/// ([ownSheetItems]). Null [sheets], as after a failed lesson load, adds none.
+ItemCatalog withOwnSheetItems(
+        ItemCatalog catalog, Iterable<LessonSheet>? sheets) =>
+    catalog.withItems(ownSheetItems(sheets ?? const []));
+
+/// [lookup], then the items of the learner's own ready sheets among [sheets]
+/// ([ownSheetItems]) for an id [lookup] does not know.
+ItemLookup lookupWithOwnSheets(
+    ItemLookup lookup, Iterable<LessonSheet> sheets) {
+  final own = {for (final i in ownSheetItems(sheets)) i.id: i};
+  if (own.isEmpty) return lookup;
+  return (id) => lookup(id) ?? own[id];
+}
+
+/// The lookup of an account with no course: it knows no item. [courseItemLookup] gives it
+/// for [CourseNoMaterial].
+ItemDef? noCourseLookup(String id) => null;
+
+/// The lookup of the catalog the signed-in account's course gives ([ItemCatalog.load]). An
+/// account whose only material is its own ready sheets has no course catalog
+/// ([CourseNoMaterial]), so it gets [noCourseLookup], and its items come from its sheets
+/// alone ([lookupWithOwnSheets]). Any other failure throws.
+Future<ItemLookup> courseItemLookup() async {
+  try {
+    return (await ItemCatalog.load()).byId;
+  } on CourseNoMaterial {
+    // quiet: the account's own sheets stand alone, with no course catalog to read
+    return noCourseLookup;
+  }
+}
+
+/// The lookup every replay of the study record reads: the course catalog ([course]), then
+/// the items of the learner's own ready sheets ([ready], [ownSheetItems]).
+///
+/// A replay keeps no mastery for an id its lookup does not know, and then replaces the
+/// whole mastery table (`replayLog`, `JpStore.replaceDerived`). So a lookup without the
+/// own-sheet items erases what the learner earned on an uploaded sheet. The readers are the
+/// sync's replay and the kept-record join (`JpSyncHost`), the mastery rule rebuild
+/// (`upgradeMasteryRule`), and Rebuild from log and Import on the study record page.
+///
+/// The sheets come from a read that throws when it fails ([readySheetLeanStrict]), never
+/// from [readySheetLean], which gives none. A failed read then stops the replay before it
+/// writes: the sync's replay flag stays set, and the next sync tries again. A ready sheet
+/// the builder throws on is reported and left out ([withReadySheets]), as the lesson load
+/// leaves it out. An account with no course and no ready sheet has nothing to replay
+/// against, so its [CourseNoMaterial] stands, as [ItemCatalog.load] throws it.
+///
+/// The course's lesson sheets are not read: only the own sheets add items. So a ready sheet
+/// under a course sheet's id still adds its items here, each only where the course knows no
+/// item of that id.
+Future<ItemLookup> replayLookup({
+  Future<ItemLookup> Function() course = courseItemLookup,
+  Future<List<LeanSheet>> Function() ready = readySheetLeanStrict,
+}) async {
+  final base = await course();
+  final own = await withReadySheets(() async => const [], ready: ready);
+  if (identical(base, noCourseLookup) && own.isEmpty) {
+    throw const CourseNoMaterial();
+  }
+  return lookupWithOwnSheets(base, own);
 }
 
 /// The misses round of [missed]: each answerable try once, in the order given, marked as

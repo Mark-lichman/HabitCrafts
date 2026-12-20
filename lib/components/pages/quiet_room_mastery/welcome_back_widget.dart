@@ -14,6 +14,7 @@
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
@@ -121,6 +122,11 @@ class WelcomeBackWidget extends StatefulWidget {
 
 class _WelcomeBackWidgetState extends State<WelcomeBackWidget> {
   JpStore? _store;
+
+  /// The course catalog, loaded once.
+  ItemCatalog? _courseCatalog;
+
+  /// [_courseCatalog] with the items of the learner's own ready sheets.
   ItemCatalog? _catalog;
   WelcomeBackSummary? _summary;
   Object? _error;
@@ -134,10 +140,16 @@ class _WelcomeBackWidgetState extends State<WelcomeBackWidget> {
   Future<void> _load() async {
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
-      final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
+      final course =
+          _courseCatalog ??= widget.catalog ?? await ItemCatalog.load();
+      final lessons = widget.launch == null ? await launchLessons() : null;
+      // The items of the learner's own ready sheets join, so the summary and the session
+      // know the ones the plan holds (ownSheetItems, lesson_builder.dart). A given launch
+      // reads no lessons, and the session skips an item its catalog does not know.
+      final catalog = _catalog = withOwnSheetItems(course, lessons);
       final launch = widget.launch ??
           await onLaunch(widget.clock.now(), store, catalog,
-              LaunchSettings(lessons: await launchLessons()));
+              LaunchSettings(lessons: lessons));
       if (launch.plan == null) {
         throw StateError('no plan for today (${launch.decision.name})');
       }

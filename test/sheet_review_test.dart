@@ -807,6 +807,37 @@ void main() {
     });
 
     test(
+        'a strict read throws on a lean file that does not read, so a part of '
+        'the ready sheets never stands for all of them', () async {
+      final h = _Harness();
+      await h.material(_id, kSheetReady);
+      await h.material('sheetB', kSheetReady);
+      h.files.files[sheetLeanPath(_uid, 'sheetB')] =
+          _encode(_lean(id: 'sheetB'));
+      ReadySheets ready(ReadSheetFile read) => ReadySheets(
+          uid: _uid, firestore: h.firestore, read: read, timeout: short);
+      final caught = CaughtCapture();
+
+      // A lean file read that never answers.
+      await expectLater(
+          ready((path) => path == sheetLeanPath(_uid, _id)
+              ? Completer<Uint8List?>().future
+              : h.files.read(path)).sheets(strict: true),
+          throwsA(isA<TimeoutException>()));
+      // A lean file read that fails.
+      await expectLater(
+          ready((path) => path == sheetLeanPath(_uid, _id)
+              ? Future.error(StateError('storage refused'))
+              : h.files.read(path)).sheets(strict: true),
+          throwsA(isA<StateError>()));
+      expect(caught.reasons, isEmpty);
+
+      // With every file read, the strict read gives each ready sheet, oldest first.
+      final all = await ready(h.files.read).sheets(strict: true);
+      expect({for (final s in all) s.id}, {_id, 'sheetB'});
+    });
+
+    test(
         'stalled lean reads run together, so they cost one bound, not one each',
         () async {
       // A wider bound than [short], so a slow machine still tells one bound from three.
