@@ -105,7 +105,7 @@ repo. `/war-strategy` reads its rulings.
   page per sheet lesson, with the four as sections.
 - **OD2 · Where search lives.** A Search chip in Library, or a search icon on Today's header?
   Proposed: Library chip, plus the icon on Today if the prototype walk shows a need.
-- **OD3 · The orphan home.** Retire `QuietRoomJapaneseWidget` and redirect `/quietRoomJapanese`
+- **OD3 · The orphan home.** Retire `QuietRoomJapaneseWidget` and delete `/quietRoomJapanese`
   to `/`? Proposed: yes, after its Topics and Lessons tabs move to Library.
 - **OD4 · Drills.** Move the three drills to Library's Practice tools? Proposed: yes.
 - **OD5 · Study record.** Keep one entry, on You? Proposed: yes. Progress keeps a link only if
@@ -138,7 +138,7 @@ The task split below is a sketch. `/war-strategy` writes Files, Done when and de
 ### Phase 1 — One shell
 - Move Topics (search and browse sets) into Library as a Search chip (OD2).
 - Move the numbered lessons list into Library's Lessons chip, and drop the dead Firestore rows.
-- Retire the Japanese home as a home, and redirect its route (OD3).
+- Delete the Japanese home and its route (OD3).
 - Remove Library's Japanese vocabulary card (OD6).
 - Make "See your tree" at a lesson's end push, so Back returns to Today.
 
