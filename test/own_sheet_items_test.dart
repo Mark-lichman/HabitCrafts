@@ -521,7 +521,7 @@ void main() {
     });
 
     testWidgets(
-        'a course that fails to load any other way says the lesson did not open',
+        'a course whose files fail to read says the lesson did not open',
         (tester) async {
       LessonCatalog.useSourceForTest(const _BrokenSource());
       debugReadySheetLeanOverride = () async => [_lean()];
@@ -1039,6 +1039,13 @@ void main() {
         debugReadySheetLeanOverride = () async => [_lean()];
         final lookup = await replayLookup();
         expect((lookup(_water) as ItemDef?)?.sheetId, _sheetId);
+      });
+
+      test(
+          'courseItemLookup throws for a course that fails to load any other '
+          'way', () async {
+        LessonCatalog.useSourceForTest(const _BrokenSource());
+        await expectLater(courseItemLookup(), throwsA(isA<StateError>()));
       });
     });
   });
