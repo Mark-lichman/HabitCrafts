@@ -16,8 +16,9 @@
 // (firebase/firestore.rules). Only then do the sheet's lessons join the learner's lessons
 // (`withReadySheets` in lesson_builder.dart): nothing joins practice before Looks right.
 // The save is bounded by [kSheetSaveTimeout]. A save past it shows the save-failed line and
-// frees Back, though the late write may still land, so a retry then shows the not-in-review
-// line.
+// frees Back, though the late write may still land. Looks right stays off until that save
+// settles, so two writes of the lean file never overlap, and a retry after a late write
+// shows the not-in-review line.
 //
 // Once the sheet is ready, the screen opens the goal offer (Task 5, D4, PIN-4,
 // goal_linking_widget.dart), then closes.
@@ -70,9 +71,15 @@ const String kSheetReviewNotInReviewLine =
 const String kSheetReviewLoadingLine = 'Loading your sheet…';
 const String kSheetReviewSavingLine = 'Saving your sheet…';
 
-/// How long Looks right may take to save before the screen gives up and frees Back. It
-/// covers a Firestore read, a Storage write and a Firestore update, so it is longer than
-/// [kSheetReadTimeout].
+/// Shown after the bound while the first save still runs, so the learner knows why
+/// Looks right is off.
+const String kSheetReviewStillSavingLine =
+    'Your last save is still going. Looks right comes back when it ends.';
+
+/// How long Looks right may take to save before the screen frees Back.
+/// Looks right itself stays off until the save settles.
+/// The bound covers a Firestore read, a Storage write and a Firestore update, so it is
+/// longer than [kSheetReadTimeout].
 const Duration kSheetSaveTimeout = Duration(seconds: 30);
 const String kSheetReviewTryAgainLabel = 'Try again';
 
@@ -257,6 +264,11 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
   bool _loadFailed = false;
   bool _busy = false;
 
+  /// The last Looks right save, held until it settles. A save past the bound frees Back but
+  /// may still write the lean file, so Looks right stays off until it settles: two writes
+  /// of the lean file never overlap, and an older one never lands over a newer one.
+  Future<void>? _saving;
+
   /// Why the last Looks right did not save, or null when it has not failed.
   String? _saveFailedLine;
 
@@ -324,18 +336,26 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
 
   Future<void> _looksRight() async {
     final doc = _doc;
-    if (doc == null || _busy) return;
+    if (doc == null || _busy || _saving != null) return;
+    final save = widget.reviewer.confirm(widget.sheetId, doc);
     setState(() {
       _busy = true;
+      _saving = save;
       _saveFailedLine = null;
     });
+    // Its error is reported below through the bounded wait, or dropped once that wait
+    // timed out, so this branch only marks the save settled.
+    unawaited(save.then((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (!identical(_saving, save)) return;
+      _saving = null;
+      if (mounted) setState(() {});
+    }));
     String? failed;
     try {
-      // Bounded, so a save that never answers frees the screen. A late write may still
-      // land, and a retry then shows the not-in-review line.
-      await widget.reviewer
-          .confirm(widget.sheetId, doc)
-          .timeout(widget.saveTimeout);
+      // Bounded, so a save that never answers frees Back. Looks right stays off until the
+      // save settles ([_saving]). A late write may still land, and a retry then shows the
+      // not-in-review line.
+      await save.timeout(widget.saveTimeout);
     } on SheetNotInReview catch (e, s) {
       // A retry never saves a sheet that left review, so the line does not blame the
       // connection.
@@ -454,7 +474,8 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
       QrPrimaryButton(
         key: const ValueKey('sheet-review-looks-right'),
         label: kLooksRightLabel,
-        onPressed: _busy || lessonCount == 0 ? null : _looksRight,
+        onPressed:
+            _busy || _saving != null || lessonCount == 0 ? null : _looksRight,
       ),
       if (_busy) ...[
         const SizedBox(height: QuietRoomMetrics.space12),
@@ -465,6 +486,12 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
       if (_saveFailedLine case final line?) ...[
         const SizedBox(height: QuietRoomMetrics.space12),
         Text(line, style: qrText(t, color: t.clay600)),
+      ],
+      if (_saving != null && !_busy) ...[
+        const SizedBox(height: QuietRoomMetrics.space12),
+        Text(kSheetReviewStillSavingLine,
+            key: const ValueKey('sheet-review-still-saving'),
+            style: qrText(t, color: t.inkMuted)),
       ],
     ];
   }

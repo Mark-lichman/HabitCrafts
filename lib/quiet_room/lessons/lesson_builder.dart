@@ -37,8 +37,8 @@
 // existing words and grammar files: [loadLessonSheets]. The learner's own sheets follow,
 // once each is ready (Looks right): [withReadySheets]. The course catalog holds none of
 // their items, so [ownSheetItems] makes them, and [withOwnSheetItems] and
-// [lookupWithOwnSheets] add them to the catalog that the fold, the tree and the daily plan
-// read. A replay of the study record erases the mastery of an id its lookup does not know,
+// [lookupWithOwnSheets] add them to the catalog that the fold, the tree, the daily plan and
+// the core skills read. A replay of the study record erases the mastery of an id its lookup does not know,
 // so every replay reads [replayLookup], which holds the same items. The build is pure: the
 // same records always give the same lessons, with no clock and no random source.
 

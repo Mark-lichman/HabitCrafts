@@ -34,8 +34,11 @@ flowchart TB
 
     ALG["Algolia<br/>user and group search"]
     APP --> ALG
-    AZ["Azure Speech<br/>pronunciation scoring"]
+    AZ["Azure Speech<br/>pronunciation scoring · role voices"]
     FN -->|"scorePronunciation"| AZ
+    FN -->|"renders role voices"| AZ
+    OR["OpenRouter<br/>sheet extraction"]
+    FN -->|"extractSheet"| OR
     FN -->|"denormalises searchTerms"| FS
     FN -->|"scheduled reminders"| FCM
 
