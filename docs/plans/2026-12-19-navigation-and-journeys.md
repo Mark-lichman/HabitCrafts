@@ -96,31 +96,31 @@ repo. `/war-strategy` reads its rulings.
   `app.html?x=student#/study`.
 - The canvas and the prototype also draw the tree, not the flower (D21 in plan 2). Plan 2's
   Phase 5 builds that redraw, so this plan does not.
-- Step 3 waits on Mark: OD1 to OD11.
+- Step 3 done: Mark ruled OD1 to OD11 on 2026-12-19.
 
 ## Open decisions (for the gate)
 
 - **OD1 · One lesson system.** Does the sheet lesson page absorb the numbered lesson's Grammar,
-  Words, Speak and Review these? Or does each sheet lesson link to its 第N課 page? Proposed: one
+  Words, Speak and Review these? Or does each sheet lesson link to its 第N課 page? Ruled 2026-12-19, as proposed: one
   page per sheet lesson, with the four as sections.
 - **OD2 · Where search lives.** A Search chip in Library, or a search icon on Today's header?
-  Proposed: Library chip, plus the icon on Today if the prototype walk shows a need.
+  Ruled 2026-12-19, as proposed: Library chip, plus the icon on Today if the prototype walk shows a need.
 - **OD3 · The orphan home.** Retire `QuietRoomJapaneseWidget` and delete `/quietRoomJapanese`?
-  Proposed: yes, after its Topics and Lessons tabs move to Library.
-- **OD4 · Drills.** Move the three drills to Library's Practice tools? Proposed: yes.
+  Ruled 2026-12-19, as proposed: yes, after its Topics and Lessons tabs move to Library.
+- **OD4 · Drills.** Move the three drills to Library's Practice tools? Ruled 2026-12-19, as proposed: yes.
 - **OD5 · Study record.** Ruled 2026-12-19: one entry, on Progress. Plan 2 Task 14 already
   builds it there, so plan 3 only removes the Today and You entries.
 - **OD6 · Library's Japanese vocabulary card.** Remove it, since Today owns daily practice?
-  Proposed: yes.
+  Ruled 2026-12-19, as proposed: yes.
 - **OD7 · Two views of one list.** Lessons and Your tree list the same lessons. Keep both?
-  Proposed: yes. Lessons is the list, Your tree is the picture.
+  Ruled 2026-12-19, as proposed: yes. Lessons is the list, Your tree is the picture.
 - **OD8 · Tree words.** Keep water and plant with plain words beside them, or plain words only?
-  Proposed: keep both, as the prototype shows.
+  Ruled 2026-12-19, as proposed: keep both, as the prototype shows.
 - **OD9 · One-screen start.** Onboarding becomes one question (What will you study?), then the
   first practice session (ruled 2026-12-19). Goals, the study habit, the tree and studied lessons are asked later, in place.
-  Proposed: yes. This cuts the 9 screens plan 2026-12-11 shipped.
-- **OD10 · Dots or ticks.** Onboarding says dots, the rest of the app says ticks. Proposed: ticks.
-- **OD11 · Shaky.** Topics shows Shaky, but the current rule never sets it. Proposed: drop it.
+  Ruled 2026-12-19, as proposed: yes. This cuts the 9 screens plan 2026-12-11 shipped.
+- **OD10 · Dots or ticks.** Onboarding says dots, the rest of the app says ticks. Ruled 2026-12-19, as proposed: ticks.
+- **OD11 · Shaky.** Topics shows Shaky, but the current rule never sets it. Ruled 2026-12-19, as proposed: drop it.
 
 ## Pivotal constraints
 
