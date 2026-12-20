@@ -129,7 +129,7 @@ garden count of the course's items by stage, and Choose another for the other un
 lessons. A tap opens that lesson's session (`/quietRoomLessonSession`).
 `test/quiet_room_today_tonight_test.dart` holds that, and `test/lesson_launch_test.dart` holds
 the tap. The Library's Japanese vocabulary card opens the Review session. The Library's
-Lessons tab links to the lesson path and keeps the Week rows. Its Your tree tab shows each
+Lessons tab links to the lesson path and has no Week rows (`test/library_week_rows_test.dart`). Its Your tree tab shows each
 sheet with its lessons and its Studied switch, which asks for a confirm after a line of what
 moves, and a lesson pill opens that lesson's session (`test/library_lessons_open_test.dart`,
 `test/library_tree_test.dart`). The signed-in Today screen carries the same quiet links as
@@ -292,8 +292,9 @@ of Today. That page computes them from the store each time it opens.
 A failed course load keeps no catalog, and a new account gets a new one.
 The items of the learner's own ready sheets join the catalog that Today, Tonight, Review and
 Welcome back build their plans from, and the lookup of Your tree and the lesson session
-(`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. The core skills on Home and on
-All goals count them too (Listening counts a Mastered own-sheet item with a hear card). Every
+(`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. Home and All goals load the core skills
+over that merged catalog, and only Listening counts an own-sheet item (a Mastered one with a hear
+card). Words and Grammar count items on a course lesson, so an own-sheet item adds to neither. Every
 replay of the log reads `replayLookup`, which holds them, because a replay keeps no mastery for
 an id its lookup does not know.
 Each item has a stable id, the join key between the catalog, the attempt log and the schedule: a

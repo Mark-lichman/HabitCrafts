@@ -35,7 +35,6 @@ import 'package:habit_craft/quiet_room/onboarding/onboarding_state.dart';
 import 'package:habit_craft/quiet_room/onboarding/onboarding_widget.dart';
 import 'package:habit_craft/quiet_room/materials.dart';
 import 'package:habit_craft/quiet_room/progress_dots_info.dart';
-import 'package:habit_craft/quiet_room/progress_marks.dart' show FormatTickRow;
 
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -313,8 +312,10 @@ void main() {
     final info = find.byKey(const ValueKey('progress-dots-info'));
     expect(info, findsOneWidget);
     expect(find.bySemanticsLabel(kProgressDotsTitle), findsOneWidget);
-    // Beside the dots: on the row of the dots, to their right.
-    final dots = tester.getRect(find.byType(FormatTickRow).first);
+    // Beside the dots: on the row of the item tree's format pills (board LTItem, plan
+    // 2026-12-16-sheet-upload-and-extraction, Task 11), to their right.
+    final dots =
+        tester.getRect(find.byKey(const ValueKey('item-tree-pills')).first);
     final i = tester.getRect(info);
     expect(i.left, greaterThanOrEqualTo(dots.right));
     expect(i.center.dy, closeTo(dots.center.dy, 24));

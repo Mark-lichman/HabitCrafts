@@ -287,16 +287,16 @@ void main() {
         'state word (plan 2026-11-30, Task 10; operator ruling 2026-11-05)',
         () {
       expect(probeStateLabel(const MasteryState.initial('x'), formats: all),
-          'Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○');
+          'Write ○○○ · Say ○○○ · Hear ○○○ · Pick ○');
       expect(
           probeStateLabel(_ticked('x', {'card': 1, 'typed': 2, 'spoken': 3}),
               formats: all),
-          'Pick ✓ · Hear ○○○ · Say ✓✓✓ · Write ✓✓○');
+          'Write ✓✓○ · Say ✓✓✓ · Hear ○○○ · Pick ✓');
       // A format the item does not have is not shown.
       expect(
           probeStateLabel(_ticked('x', {'typed': 1}),
               formats: {AttemptFormat.say, AttemptFormat.write}),
-          'Say ○○○ · Write ✓○○');
+          'Write ✓○○ · Say ○○○');
       // A credit on a template this build does not know ticks no format.
       expect(probeStateLabel(_learning('x', 2), formats: {AttemptFormat.pick}),
           'Pick ○');
@@ -473,7 +473,7 @@ void main() {
       expect(_word.formats,
           {AttemptFormat.pick, AttemptFormat.say, AttemptFormat.write});
       await _pump(tester, widgets[2]);
-      expect(find.text('Pick ✓ · Say ○○○ · Write ✓✓○'), findsOneWidget);
+      expect(find.text('Write ✓✓○ · Say ○○○ · Pick ✓'), findsOneWidget);
     });
 
     testWidgets('a new item reads its open ticks and no state word',

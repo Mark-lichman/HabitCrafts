@@ -257,7 +257,7 @@ void main() {
       expect(
           find.descendant(
               of: row,
-              matching: find.text('Pick ✓ · Hear ○○○ · Say ○○○ · Write ○○○')),
+              matching: find.text('Write ○○○ · Say ○○○ · Hear ○○○ · Pick ✓')),
           findsOneWidget);
       final due = (await store.srs(book.id))!.dueDay;
       expect(
@@ -364,7 +364,7 @@ void main() {
       expect(
           find.descendant(
               of: row,
-              matching: find.text('Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○')),
+              matching: find.text('Write ○○○ · Say ○○○ · Hear ○○○ · Pick ○')),
           findsOneWidget);
       expect(find.descendant(of: row, matching: find.text(kNotQueuedShort)),
           findsOneWidget);

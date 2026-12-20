@@ -71,7 +71,9 @@
 // card before any answer shows (plan 2026-11-30, Task 8, Learning rule 5; session_widget.dart).
 //
 // Every widget shows the item's state pill: its ticks per format while Learning, then its
-// checks while it waits, never a date ([ProbeStatePill], plan 2026-11-30, Task 10).
+// checks while it waits, never a date ([ProbeStatePill], plan 2026-11-30, Task 10). The
+// pill lists the formats in the one board order, `kBoardFormatOrder` (progress_marks.dart,
+// #489), as the item page and the tree panel do.
 //
 // Type-it where the browser cannot record (plan 2026-11-19, Task 9, PIN-6; operator ruling
 // 2026-11-21). The three spoken cards ([WordRecallProbe], [SayCardProbe], [SayItProbe]) score a
@@ -108,6 +110,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_catalog.dart' show coursePicture, wordPicture;
 import '/quiet_room/lesson_label.dart';
+import '/quiet_room/progress_marks.dart' show kBoardFormatOrder;
 import '/quiet_room/quiet_room_controls.dart' show QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/word_gloss.dart' show GlossedText, WordGlossScope;
@@ -162,9 +165,10 @@ String checksLabel(int checks) =>
     '${checks < kChecksToMaster ? checks : kChecksToMaster} of $kChecksToMaster checks';
 
 /// The state pill's text (plan 2026-11-30, Task 10). A New or Learning item shows its ticks
-/// per format, one format at a time, for each of [formats] the item has, in [AttemptFormat]
-/// order: "Pick ✓ · Hear ✓○○ · Say ○○○ · Write ✓✓○". It shows no state word, so the chip never
-/// clashes with the session's section line (operator ruling 2026-11-05). A Waiting item shows
+/// per format, one format at a time, for each of [formats] the item has, in
+/// [kBoardFormatOrder] (#489): "Write ✓✓○ · Say ○○○ · Hear ✓○○ · Pick ✓". It shows no state
+/// word, so the chip never clashes with the session's section line (operator ruling
+/// 2026-11-05). A Waiting item shows
 /// its checks. A Mastered item shows Mastered, with its checks while a miss after Mastered has
 /// reset them. A cached old-rule Shaky item folds as Mastered (mastery_rule.dart), so it reads
 /// as Mastered. No label ever shows a date.
@@ -173,7 +177,7 @@ String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
     case MasteryStatus.neu:
     case MasteryStatus.learning:
       final parts = [
-        for (final f in AttemptFormat.values)
+        for (final f in kBoardFormatOrder)
           if (formats.contains(f))
             '${kFormatNames[f]} ${formatTicks(s.ticks(f), kFormatCreditsNeeded[f]!)}'
       ];
