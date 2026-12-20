@@ -2,9 +2,13 @@
 //
 // The onboarding material step (plan 2026-12-11-onboarding, Task 14, D2, D3, D7). It offers
 // three choices, in this order:
-//   * "Add your study sheet" (D3). Reading a learner's own sheet is the next plan's work, so
-//     while [kSheetUploadReady] is false a tap opens a plain sheet that says so and points to
-//     the samples. It uploads nothing and saves nothing.
+//   * "Add your study sheet" (D3). While [kSheetUploadReady] is true, a tap opens the sheet
+//     upload (plan 2026-12-16-sheet-upload-and-extraction, Task 3, D12, PIN-12): the same
+//     screen as everywhere else, lib/quiet_room/sheets/sheet_job_widget.dart. The upload adds
+//     the sheet's material itself, so the step only moves on with it. While the flag is false
+//     (an eval miss keeps it off, D20), a tap opens a plain sheet that says reading your own
+//     sheets comes in the next update and points to the samples. It uploads nothing and saves
+//     nothing.
 //   * "Try a sample sheet" (D7). The list comes from `samples/jp/index.json`, which
 //     pipeline/jp/course_upload.py --sample writes: `{"samples": [{"id", "title",
 //     "sheetCount"}]}`. A tap on a sample reads its `jp_lessons.json` and shows what it holds
@@ -25,10 +29,14 @@ import '/quiet_room/course_source.dart';
 import '/quiet_room/materials.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/sheets/sheet_job_widget.dart';
+import '/quiet_room/sheets/sheet_upload.dart';
 
-/// The switch for reading a learner's own study sheet (D3). The next plan turns it on with the
-/// upload. While it is false, "Add your study sheet" shows [kNextUpdateLine] and uploads
-/// nothing.
+/// The switch for reading a learner's own study sheet (D3, D12). It is true only while the
+/// committed sheet eval (pipeline/jp/tests/fixtures/sheets/eval_report.json) records a pass
+/// (D20, PIN-20): `sheet_eval.py check` fails a recorded miss with the switch on. While it is
+/// true, "Add your study sheet" opens the upload. While it is false, it shows
+/// [kNextUpdateLine] and uploads nothing.
 const bool kSheetUploadReady = false;
 
 /// The three material choices, in their D2 order.
@@ -193,12 +201,30 @@ String _count(int n, String one) => '$n ${n == 1 ? one : '${one}s'}';
 
 /// The material choices, the sample list and one sample's holdings.
 class MaterialStep extends StatefulWidget {
-  const MaterialStep({super.key, required this.shelf, required this.onPick});
+  const MaterialStep({
+    super.key,
+    required this.shelf,
+    required this.onPick,
+    this.onSheetAdded,
+    this.uploader,
+    this.uploadReady = kSheetUploadReady,
+  });
 
   final SampleShelf shelf;
 
   /// Adds the picked material and moves to the next step. It reports its own failures.
   final Future<void> Function(CourseMaterial material) onPick;
+
+  /// Moves to the next step with a sheet the upload already added to the account. It
+  /// reports its own failures. Null shows the next-update sheet.
+  final Future<void> Function(CourseMaterial sheet)? onSheetAdded;
+
+  /// The sheet upload. Null shows the next-update sheet.
+  final SheetUploader? uploader;
+
+  /// Whether "Add your study sheet" opens the upload: [kSheetUploadReady]. Tests pass their
+  /// own.
+  final bool uploadReady;
 
   @override
   State<MaterialStep> createState() => _MaterialStepState();
@@ -209,6 +235,9 @@ enum _View { choices, samples, sample }
 class _MaterialStepState extends State<MaterialStep> {
   _View _view = _View.choices;
   bool _busy = false;
+
+  /// The sheet the upload added from this step, kept after a failed step save.
+  String? _addedSheetId;
 
   Future<List<SampleSummary>>? _samples;
   SampleSummary? _sample;
@@ -257,7 +286,25 @@ class _MaterialStepState extends State<MaterialStep> {
   }
 
   Future<void> _addSheet() async {
-    if (kSheetUploadReady) return;
+    final uploader = widget.uploader;
+    final onAdded = widget.onSheetAdded;
+    if (widget.uploadReady && uploader != null && onAdded != null) {
+      if (_busy) return;
+      setState(() => _busy = true);
+      try {
+        // A sheet this step already added skips the upload, so a tap after a failed step
+        // save only saves the step again and never adds a second sheet.
+        final id =
+            _addedSheetId ?? await openSheetUpload(context, uploader: uploader);
+        if (id != null) _addedSheetId = id;
+        if (id != null && mounted) {
+          await onAdded(CourseMaterial.sheet(id));
+        }
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+      return;
+    }
     final trySample = await showNextUpdateSheet(context);
     if (trySample == true && mounted) _openSamples();
   }

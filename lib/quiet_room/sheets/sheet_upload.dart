@@ -1,0 +1,261 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// The learner's own study sheet: the upload and the job it starts (plan
+// 2026-12-16-sheet-upload-and-extraction, Task 3, D8, D12, PIN-12). The screen is
+// sheet_job_widget.dart.
+//
+// The contract with the extraction (firebase/sheet_functions/extract.js):
+// - The app uploads the sheet's pages, PDFs or pictures, under `users/{uid}/sheets/{id}/`,
+//   named `page-1`, `page-2` and so on in the order the learner picked them, then adds the
+//   material `users/{uid}/jp_materials/{id}` with kind `sheet` and status `extracting`.
+//   Adding the material starts the extraction.
+// - The function claims the sheet by writing `extractionStartedAt`, then moves `status` to
+//   `review` or `failed`. A failed material names why in `failure`. When the upload holds
+//   more than the page cap, the function reads the first pages only and records
+//   `cutPages: {read: n}`.
+// - To try again, the app deletes the material and adds it again with the same id, so the
+//   pages stay where they are and the extraction starts once more.
+// - The function stops at [kExtractionTimeout]. A run killed there never reaches its own
+//   catch block, so the material would stay in `extracting` for good. [SheetJob.stage] shows
+//   such a material as failed once the timeout has passed, and the job view offers the same
+//   retry the failed state offers. The same holds for a material the function never claimed,
+//   from the time it was added.
+//
+// Every Firebase client is a parameter, so tests run on fake_cloud_firestore and a fake page
+// store.
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
+
+import '/quiet_room/materials.dart';
+
+/// The extraction function's timeout: `timeoutSeconds` in firebase/sheet_functions/index.js.
+/// A sheet still extracting this long after its start is shown as failed.
+const Duration kExtractionTimeout = Duration(seconds: 300);
+
+/// The most pages the extraction reads: `PAGE_CAP` in firebase/sheet_functions/config.js.
+const int kSheetPageCap = 4;
+
+/// The largest page file the extraction reads: `MAX_PAGE_BYTES` in
+/// firebase/sheet_functions/config.js. A larger file is refused before it uploads.
+const int kSheetMaxFileBytes = 20 * 1024 * 1024;
+
+/// The file types a sheet's page may have, by extension, with the type each uploads as.
+/// Each is a page type of firebase/sheet_functions/extract.js.
+const Map<String, String> kSheetFileTypes = {
+  'pdf': 'application/pdf',
+  'jpg': 'image/jpeg',
+  'jpeg': 'image/jpeg',
+  'png': 'image/png',
+  'webp': 'image/webp',
+};
+
+/// The Storage folder of the sheet [sheetId] of the account [uid].
+String sheetFolder(String uid, String sheetId) => 'users/$uid/sheets/$sheetId/';
+
+/// One picked file: a PDF or a picture of the sheet.
+@immutable
+class SheetFile {
+  const SheetFile({required this.name, required this.bytes});
+
+  final String name;
+  final Uint8List bytes;
+
+  /// The lower-case extension, or '' when the name has none.
+  String get extension {
+    final dot = name.lastIndexOf('.');
+    return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  }
+
+  /// The type the file uploads as, or null for a type the extraction cannot read.
+  String? get contentType => kSheetFileTypes[extension];
+}
+
+/// Why picked files cannot upload, in plain words for the learner.
+const String kSheetNoFilesLine = 'Pick a PDF or at least one picture.';
+const String kSheetFileTypeLine =
+    'Pick a PDF or pictures (JPG, PNG or WEBP). Other files cannot be read.';
+const String kSheetFileSizeLine =
+    'One of the files is too large. Each file can be up to 20 MB.';
+
+/// The reason [files] cannot upload, or null when they can.
+String? sheetFilesProblem(List<SheetFile> files) {
+  if (files.isEmpty) return kSheetNoFilesLine;
+  if (files.any((f) => f.contentType == null)) return kSheetFileTypeLine;
+  if (files.any((f) => f.bytes.length > kSheetMaxFileBytes)) {
+    return kSheetFileSizeLine;
+  }
+  return null;
+}
+
+/// The stages a sheet's job shows.
+enum SheetStage { extracting, review, failed, ready }
+
+/// A sheet material as its job view reads it.
+@immutable
+class SheetJob {
+  const SheetJob({
+    required this.id,
+    required this.status,
+    this.startedAt,
+    this.addedAt,
+    this.pagesRead,
+    this.failure,
+  });
+
+  /// Reads the material document [id]'s fields. A time may be a Firestore [Timestamp] or a
+  /// [DateTime]. A status this build does not know reads as extracting.
+  factory SheetJob.fromMap(String id, Map<String, Object?> data) {
+    final status = switch (data['status']) {
+      kSheetReview => SheetStage.review,
+      kSheetFailed => SheetStage.failed,
+      kSheetReady => SheetStage.ready,
+      _ => SheetStage.extracting,
+    };
+    final cut = data['cutPages'];
+    final read = cut is Map ? cut['read'] : null;
+    final failure = data['failure'];
+    return SheetJob(
+      id: id,
+      status: status,
+      startedAt: _time(data['extractionStartedAt']),
+      addedAt: _time(data['addedAt']),
+      pagesRead: read is int && read > 0 ? read : null,
+      failure: failure is String ? failure : null,
+    );
+  }
+
+  final String id;
+
+  /// The stage the material's `status` names.
+  final SheetStage status;
+
+  /// When the extraction claimed the sheet (`extractionStartedAt`), or null before.
+  final DateTime? startedAt;
+
+  /// When the learner added the sheet.
+  final DateTime? addedAt;
+
+  /// The pages the extraction read when it cut the upload (`cutPages.read`), else null.
+  final int? pagesRead;
+
+  /// Why the extraction failed (`failure`), for a failed sheet.
+  final String? failure;
+
+  /// The time the extraction must have finished by: [kExtractionTimeout] after its start, or
+  /// after the sheet was added while the function has not claimed it. Null when neither
+  /// time is known.
+  DateTime? get deadline {
+    final from = startedAt ?? addedAt;
+    return from?.add(kExtractionTimeout);
+  }
+
+  /// True when the sheet is still extracting past [deadline] at [now]: the run stopped
+  /// without writing its outcome.
+  bool timedOut(DateTime now) {
+    final end = deadline;
+    return status == SheetStage.extracting && end != null && now.isAfter(end);
+  }
+
+  /// The stage to show at [now]. A sheet extracting past its deadline shows as failed.
+  SheetStage stage(DateTime now) => timedOut(now) ? SheetStage.failed : status;
+}
+
+DateTime? _time(Object? value) => switch (value) {
+      Timestamp t => t.toDate().toUtc(),
+      DateTime d => d.toUtc(),
+      _ => null,
+    };
+
+/// Stores the bytes of one page at a Storage path with its content type.
+typedef PutSheetPage = Future<void> Function(
+    String path, Uint8List bytes, String contentType);
+
+/// Asks the learner for files. Completes null when the learner picks nothing.
+typedef PickSheetFiles = Future<List<SheetFile>?> Function();
+
+/// The file picker: a PDF or pictures, several at once, with their bytes.
+Future<List<SheetFile>?> pickSheetFiles() async {
+  final picked = await FilePicker.platform.pickFiles(
+    allowMultiple: true,
+    type: FileType.custom,
+    allowedExtensions: kSheetFileTypes.keys.toList(),
+    withData: true,
+  );
+  if (picked == null) return null;
+  return [
+    for (final f in picked.files)
+      // withData asked for the bytes. A file with none could not be read, and is left out.
+      if (f.bytes != null) SheetFile(name: f.name, bytes: f.bytes!),
+  ];
+}
+
+/// Uploads a learner's sheet, adds its material, and follows its job.
+class SheetUploader {
+  SheetUploader({
+    required this.uid,
+    required this.firestore,
+    required this.putPage,
+    this.pick = pickSheetFiles,
+    DateTime Function()? now,
+  }) : now = now ?? DateTime.now;
+
+  /// The signed-in account's uploader, on Firebase.
+  factory SheetUploader.firebase(String uid) => SheetUploader(
+        uid: uid,
+        firestore: FirebaseFirestore.instance,
+        putPage: (path, bytes, type) async {
+          await FirebaseStorage.instance
+              .ref(path)
+              .putData(bytes, SettableMetadata(contentType: type));
+        },
+      );
+
+  final String uid;
+  final FirebaseFirestore firestore;
+  final PutSheetPage putPage;
+  final PickSheetFiles pick;
+
+  /// The clock. The job view reads it to tell when a run has timed out.
+  final DateTime Function() now;
+
+  CollectionReference<Map<String, dynamic>> get _materials =>
+      firestore.collection('users/$uid/jp_materials');
+
+  /// Uploads [files] as the pages of a new sheet, in their order, and returns its id. It adds
+  /// no material: [add] does, and that starts the extraction. Throws [ArgumentError] when
+  /// [sheetFilesProblem] refuses the files.
+  Future<String> upload(List<SheetFile> files) async {
+    final problem = sheetFilesProblem(files);
+    if (problem != null) throw ArgumentError(problem);
+    final id = _materials.doc().id;
+    final folder = sheetFolder(uid, id);
+    for (var i = 0; i < files.length; i++) {
+      final f = files[i];
+      await putPage(
+          '${folder}page-${i + 1}.${f.extension}', f.bytes, f.contentType!);
+    }
+    return id;
+  }
+
+  /// Adds the sheet [sheetId] to the account, which starts its extraction.
+  Future<void> add(String sheetId) => _materials
+      .doc(sheetId)
+      .set(CourseMaterial.sheet(sheetId, addedAt: now().toUtc()).toMap());
+
+  /// Starts the extraction of the sheet [sheetId] again: deletes its material and adds it
+  /// once more, since only a new material starts the function. Its pages stay.
+  Future<void> retry(String sheetId) async {
+    await _materials.doc(sheetId).delete();
+    await add(sheetId);
+  }
+
+  /// The sheet [sheetId]'s job, at each change. Null while the material is absent.
+  Stream<SheetJob?> watch(String sheetId) =>
+      _materials.doc(sheetId).snapshots().map((snap) {
+        final data = snap.data();
+        return data == null ? null : SheetJob.fromMap(sheetId, data);
+      });
+}

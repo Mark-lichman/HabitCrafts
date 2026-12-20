@@ -24,6 +24,7 @@ const {
   parseReply,
   readPages,
   readPromptFile,
+  sureReads,
   systemMessage,
 } = require('./extract.js');
 
@@ -527,6 +528,45 @@ test('an oversized file at the last place under the page cap still fails before 
   assert.deepEqual(bucket.downloads, []);
   assert.equal(model.calls.length, 0);
   assert.equal(db.docs.has(USAGE), false);
+});
+
+test('a 4-page PDF fills the page cap, so an oversized second file is never sized or read', async () => {
+  assert.equal(config.PAGE_CAP, 4);
+  const files = {
+    [`${FOLDER}page-1.pdf`]: pdfFile(4),
+    [`${FOLDER}page-2.jpg`]: { ...jpgFile('2'), size: config.MAX_PAGE_BYTES + 1 },
+  };
+  const { db, bucket, model, run } = setup({ files });
+  const result = await run();
+  assert.equal(result.status, 'review');
+  assert.deepEqual(result.cutPages, { read: 4 });
+  assert.deepEqual(bucket.downloads, [`${FOLDER}page-1.pdf`]);
+  assert.deepEqual(pagesSent(model.calls[0]).map(decoded), ['%PDF pages=4']);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
+});
+
+test('an oversized file after a short PDF is refused after the count, never downloaded', async () => {
+  // A PDF's page count is known only after its download, which comes after the count.
+  const files = {
+    [`${FOLDER}page-1.pdf`]: pdfFile(1),
+    [`${FOLDER}page-2.jpg`]: { ...jpgFile('2'), size: config.MAX_PAGE_BYTES + 1 },
+  };
+  const { db, bucket, model, run } = setup({ files });
+  assert.deepEqual(await run(), { status: 'failed', failure: 'no-pages' });
+  assert.deepEqual(bucket.downloads, [`${FOLDER}page-1.pdf`]);
+  assert.equal(model.calls.length, 0);
+  assert.equal(db.docs.get(MATERIAL).failureDetail, 'a page file is too large');
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
+});
+
+test('sureReads names the files the page cap surely reads, up to the first PDF', () => {
+  const file = (name) => ({ name: `${FOLDER}${name}`, metadata: {} });
+  const names = (files, cap) => sureReads(files, cap).map((f) => path.basename(f.name));
+  assert.deepEqual(names(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg'].map(file), 4),
+    ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']);
+  assert.deepEqual(names(['a.jpg', 'b.pdf', 'c.jpg'].map(file), 4), ['a.jpg', 'b.pdf']);
+  assert.deepEqual(names(['a.pdf', 'b.jpg'].map(file), 4), ['a.pdf']);
+  assert.deepEqual(names(['a.jpg', 'b.jpg'].map(file), 1), ['a.jpg']);
 });
 
 test('readPages refuses a download over maxBytes although its listed size is small', async () => {

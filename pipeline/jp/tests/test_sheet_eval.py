@@ -295,7 +295,7 @@ def test_the_extractor_is_the_model_config_js_names():
 def test_the_system_message_is_the_one_extract_js_sends():
     message = ev.system_message("PROMPT\n")
     assert message.startswith("PROMPT\n\n## The lean contract\n\nThe model copies what the page")
-    assert message.endswith("[row, column, reason] when the page says why.\n")
+    assert message.endswith("page says why. A reason is non-empty text.\n")
 
 
 def test_check_and_the_tests_import_no_model_client():

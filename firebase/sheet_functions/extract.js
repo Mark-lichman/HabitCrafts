@@ -21,10 +21,12 @@
 //   comes before the pages are read, so a page that cannot be read still
 //   counts. At MONTHLY_EXTRACTION_CAP the function stops before the count.
 // - A page is a PDF or an image of a type in IMAGE_TYPES, at most
-//   MAX_PAGE_BYTES. An upload with a larger file among the first PAGE_CAP
-//   files fails with `no-pages` before the count. Each file holds at least
-//   one page, so no file past those is ever read or checked. A downloaded
-//   file over MAX_PAGE_BYTES also fails with `no-pages`.
+//   MAX_PAGE_BYTES. An upload with a larger file among the files the page
+//   cap surely reads (sureReads: in name order, up to PAGE_CAP files or the
+//   first PDF) fails with `no-pages` before the count. A larger file after
+//   that PDF that the page cap still reaches fails with `no-pages` after the
+//   count, before its download. A file past the page cap is never sized or
+//   read. A downloaded file over MAX_PAGE_BYTES also fails with `no-pages`.
 // - If the material is deleted while the extraction runs, the function
 //   deletes the lean.json it wrote.
 // - Goal links sit in the material's `goalIds` list, which the app writes.
@@ -124,6 +126,20 @@ async function pageFiles(bucket, uid, sheetId) {
       return rest && !rest.includes('/') && rest !== RESULT_FILE && pageType(f) !== null;
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+}
+
+/** The files that readPages surely reads under [cap], known before any download: each
+ * picture is one page, and a PDF's page count is known only after its download. So the
+ * list runs in name order until the cap or the first PDF, which it holds. A file past the
+ * list may be read or not, so only readPages checks its size. */
+function sureReads(files, cap) {
+  const sure = [];
+  for (const file of files) {
+    if (sure.length >= cap) break;
+    sure.push(file);
+    if (pageType(file) === PDF_TYPE) break;
+  }
+  return sure;
 }
 
 /** The pages the model reads: no page past [cap], in file name order. Returns the parts to
@@ -307,8 +323,9 @@ async function extractSheet({ uid, sheetId }, deps) {
 
   const files = await pageFiles(bucket, uid, sheetId);
   if (!files.length) return fail(ref, 'no-pages');
-  // Each file holds at least one page, so only the first PAGE_CAP files can be read.
-  if (files.slice(0, cfg.PAGE_CAP).some((f) => tooLarge(f, cfg.MAX_PAGE_BYTES))) {
+  // Only the files the page cap surely reads are sized here. readPages sizes the rest it
+  // reaches, before their download, so a file past the cap is never sized.
+  if (sureReads(files, cfg.PAGE_CAP).some((f) => tooLarge(f, cfg.MAX_PAGE_BYTES))) {
     return fail(ref, 'no-pages', { failureDetail: 'a page file is too large' });
   }
 
@@ -397,6 +414,7 @@ module.exports = {
   readPages,
   readPromptFile,
   resultPath,
+  sureReads,
   systemMessage,
   usagePath,
 };
