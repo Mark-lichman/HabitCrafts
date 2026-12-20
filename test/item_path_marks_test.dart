@@ -3,7 +3,8 @@
 //
 // The item page shows no review date and no "Seen clear". In Learning it shows the tick dots
 // per format and the tick rule with the ticks to go. While the item waits for a surprise check
-// it shows the check circles and that the next one comes on a day the learner does not know.
+// its tree shows the checks still to come and that the next one comes on a day the learner
+// does not know (board LTItem, plan 2026-12-16-sheet-upload-and-extraction, Task 11).
 // Once Mastered it says the learner knows the word for good. When the item is a tool of an
 // open skill, "Part of: <skill>" links to that skill's detail. The Practice now result card
 // shows no "Next review in N days." and no date on early practice (#324). `nextReviewLine`
@@ -34,6 +35,9 @@ import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 import 'package:habit_craft/quiet_room/progress_marks.dart';
+import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart'
+    show StageChip;
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
 
 import 'jp_screen_harness.dart'
     show ReportCapture, holdHttpRequests, kReportCaughtLibrary;
@@ -194,8 +198,22 @@ Finder tickDots(AttemptFormat format, int ticks, {bool lacks = false}) =>
         w.ticks == ticks &&
         w.lacks == lacks);
 
-Finder checkCircles(int checks) =>
-    find.byWidgetPredicate((w) => w is CheckCircles && w.checks == checks);
+/// The item tree's check marks (board LTItem, plan 2026-12-16-sheet-upload-and-extraction,
+/// Task 11): [passed] filled, the rest dashed, of [kChecksToMaster].
+void expectChecks(int passed) {
+  for (var n = 1; n <= kChecksToMaster; n++) {
+    expect(find.byKey(ValueKey('item-tree-check-passed $n')),
+        n <= passed ? findsOneWidget : findsNothing,
+        reason: 'check $n');
+    expect(find.byKey(ValueKey('item-tree-check-ahead $n')),
+        n <= passed ? findsNothing : findsOneWidget,
+        reason: 'check $n');
+  }
+}
+
+/// The stage the page's chip names.
+ItemStage chipStage(WidgetTester tester) =>
+    tester.widget<StageChip>(find.byType(StageChip)).stage;
 
 /// No review date, no countdown and no "Seen clear" anywhere on screen.
 void expectNoDates() {
@@ -228,9 +246,8 @@ void main() {
       expect(tickDots(AttemptFormat.write, 1), findsOneWidget);
       expect(tickDots(AttemptFormat.say, 0), findsOneWidget);
       expect(tickDots(AttemptFormat.hear, 0), findsOneWidget);
-      expect(find.byType(StateChip), findsOneWidget);
-      expect(tester.widget<StateChip>(find.byType(StateChip)).state,
-          ChipState.learning);
+      expect(find.byType(StageChip), findsOneWidget);
+      expect(chipStage(tester), ItemStage.leaves);
       // A word needs 1 pick, 3 hear, 3 say and 3 write ticks: 10, and 2 are done.
       expect(
           shows('One tick a day per format, only when you answer without '
@@ -240,7 +257,7 @@ void main() {
           tickRuleLine(8),
           'One tick a day per format, only when you '
           'answer without help. 8 to go.');
-      expect(checkCircles(0), findsNothing);
+      expectChecks(0);
     });
 
     testWidgets('a format the item lacks draws dashed dots', (tester) async {
@@ -275,12 +292,15 @@ void main() {
     await pumpItem(tester, store, word);
 
     expectNoDates();
-    expect(checkCircles(0), findsOneWidget);
+    expectChecks(0);
     expect(shows(kNextCheckLine), isTrue);
     expect(kNextCheckLine, 'The next comes on a day you do not know.');
-    expect(find.byType(FormatTickDots), findsNothing);
-    expect(tester.widget<StateChip>(find.byType(StateChip)).state,
-        ChipState.checks);
+    // Past Learning every format pill is full.
+    for (final f in word.formats) {
+      expect(tickDots(f, kFormatCreditsNeeded[f]!), findsOneWidget,
+          reason: f.name);
+    }
+    expect(chipStage(tester), ItemStage.bud);
   });
 
   testWidgets('once Mastered it says the learner knows the word for good',
@@ -294,10 +314,9 @@ void main() {
 
     expectNoDates();
     expect(shows('You know ${itemHeading(word)} for good.'), isTrue);
-    expect(checkCircles(3), findsOneWidget);
+    expectChecks(kChecksToMaster);
     expect(shows(kNextCheckLine), isFalse);
-    expect(tester.widget<StateChip>(find.byType(StateChip)).state,
-        ChipState.mastered);
+    expect(chipStage(tester), ItemStage.blossom);
   });
 
   group('Part of: <skill>', () {

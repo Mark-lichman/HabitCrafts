@@ -24,6 +24,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart'
     show formatLeftLine, kThenChecksLine, remainingFor;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/quiet_room/progress_marks.dart' show inBoardOrder;
 
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
@@ -923,12 +924,13 @@ void main() {
         expect(one.status, MasteryStatus.learning,
             reason:
                 '${item.id}: one sentence asked three ways is one sentence');
-        // The item page names the formats still short, then the checks (plan 2026-11-30,
-        // Task 10). Sentence variety is deferred (D16, #146), so it names no sentence.
+        // The item page names the formats still short, in the one board order (#489), then
+        // the checks (plan 2026-11-30, Task 10). Sentence variety is deferred (D16, #146),
+        // so it names no sentence.
         expect(
             remainingFor(item, one),
             [
-              for (final f in formatsShort(item, one))
+              for (final f in inBoardOrder(formatsShort(item, one)))
                 formatLeftLine(f, kFormatCreditsNeeded[f]! - one.ticks(f)),
               kThenChecksLine,
             ],

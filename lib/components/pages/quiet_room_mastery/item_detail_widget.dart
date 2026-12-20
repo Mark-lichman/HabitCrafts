@@ -5,22 +5,22 @@
 //   * under a word's kana, its kanji form when it has one and its English, read from the
 //     word's JpWord by item id (item_label.dart; onboarding plan 2026-12-11, Task 5, #396), so
 //     two words with one kana read apart. A words file that fails to load leaves out the kanji
-//     and takes the English from the word's own card;
-//   * the state word, Mastered, waiting for a surprise check, Learning or New
-//     (probe_widgets.dart `itemStateLabel`, plan 2026-11-30, Task 10), and the state chip
-//     (progress_marks.dart): Learning, the checks while it waits, or Mastered;
-//   * the path, from the FFItemPath board (design update plan 2026-12-06, Task 5): in Learning
-//     (and New) the tick dots per format and the tick rule with the ticks to go
-//     ([tickRuleLine]), with an "i" beside the dots that opens what they mean
-//     (progress_dots_info.dart; onboarding plan 2026-12-11, Task 16, #321);
-//     while the item waits for a surprise check (`MasteryState.waitsForCheck`) the check
-//     circles and [kNextCheckLine]; once Mastered with all its checks, "You know <word> for
-//     good." The page shows no date and no countdown: no next review day, no check day. An
-//     item with no schedule and no seed says it is not in the daily practice yet
-//     ([kNotQueuedLine]);
-//   * the item's tree from seed to blossom ([ItemTreeWidget], plan
-//     2026-12-16-lessons-and-learning-tree, Task 11), drawn from the tree model over the
-//     same state;
+//     and takes the English from the word's own card. A play button beside the kana says the
+//     item (board LTItem, plan 2026-12-16-sheet-upload-and-extraction, Task 11, #494);
+//   * the status band: the stage chip ([StageChip], the D21 stage name and icon) and the band
+//     line ([statusBandLine]), "Learning, 7 of 10 ticks". The chip, the band and the tree all
+//     read one [ItemGrowth], so they name one stage (#487);
+//   * the rule line under the band: in Learning (and for a seed) the tick rule with the ticks
+//     to go ([tickRuleLine]); while the item
+//     waits for a surprise check (`MasteryState.waitsForCheck`) [kNextCheckLine]; once
+//     Mastered with all its checks, "You know <word> for good." No line names a review day or
+//     a check day. An item with no schedule and no seed says it is not in the daily practice
+//     yet ([kNotQueuedLine]);
+//   * the item's tree from board LTItem as redrawn under D21 ([ItemTreeWidget]): Mastered at
+//     the top, Check 1 to 3 with their windows, Left Learning, the format pills with their
+//     dots in `kBoardFormatOrder` (#489) and an "i" beside them that opens what the dots mean
+//     (progress_dots_info.dart; onboarding plan 2026-12-11, Task 16, #321), and the seed with
+//     its lesson and the day it was met;
 //   * "Part of: <skill>" for each open skill the item is a tool of ([openSkillsOf]), read from
 //     the loaded goals, each a link to that skill's detail. A goal load that fails is reported
 //     and shows no such line;
@@ -34,7 +34,8 @@
 //     kind only" where its scored probes share one template (PIN-15), from [itemNotesOf];
 //   * the attempt history, newest first: date, grade (a wrong reads Missed, ASK-9), hint level,
 //     probe (a lesson answer reads in a lesson or lesson repeat), and whether the answer
-//     counted: a tick, a right surprise check, or Mastered;
+//     counted: a tick, a right surprise check, or Mastered ([countedProgressOf]). A right
+//     answer in a format already full adds no tick, so it reads not counted (#486);
 //   * the "Discuss with Mari" toggle (discuss_list_widget.dart, PIN-6), which sets or clears
 //     the item's Discuss mark and writes nothing else;
 //   * Practice now, a one-item [PracticeSessionWidget].
@@ -87,13 +88,15 @@ import '/quiet_room/item_label.dart';
 import '/quiet_room/lesson_catalog.dart' show JpWord, LessonCatalog;
 import '/quiet_room/lesson_label.dart';
 import '/quiet_room/progress_dots_info.dart' show ProgressDotsInfoButton;
-import '/quiet_room/progress_marks.dart';
+import '/quiet_room/progress_marks.dart' show inBoardOrder;
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/tree/item_tree_widget.dart';
-import '/quiet_room/tree/learning_tree.dart' show itemGrowthOf;
+import '/quiet_room/tree/learning_tree.dart'
+    show ItemGrowth, ItemStage, itemGrowthOf;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
 import '../quiet_room_practice/pronunciation_service.dart';
+import '../quiet_room_practice/speech_service.dart' show SpeechService;
 import 'attempt.dart';
 import 'discuss_list_widget.dart' show DiscussToggle;
 import 'drill_recorder.dart';
@@ -177,8 +180,18 @@ class HistoryRow {
   final Attempt attempt;
 
   /// Whether the answer added a tick (a Learning credit) or a right surprise check, or made
-  /// the item Mastered.
+  /// the item Mastered. A right answer in a format already full adds no tick (#486).
   final bool counted;
+}
+
+/// What one answer moved that counts on the item page, from the fold's states [before] and
+/// [after] it ([answerProgressOf]): a right surprise check, or a tick in a format still short
+/// of its need. The fold still keeps a credit in a format already full, but that answer adds
+/// no tick the learner sees, so it reads null here (#486). Pure.
+AnswerProgress? countedProgressOf(MasteryState before, MasteryState after) {
+  final p = answerProgressOf(before, after);
+  if (p == null || !p.isTick) return p;
+  return p.have > kFormatCreditsNeeded[p.format]! ? null : p;
 }
 
 /// What the item page shows, read from the item's own attempts.
@@ -192,9 +205,14 @@ class ItemDetail {
     required this.sayItTries,
     required this.sayItClear,
     required this.history,
+    this.metDay,
   });
 
   final ItemDef item;
+
+  /// The local day of the answer that first moved the item off its seed; null while it is
+  /// not met. The seed's line names it.
+  final int? metDay;
   final MasteryState state;
 
   /// The FSRS due day, else the seeded due day; null for neither. The page never shows it:
@@ -242,7 +260,8 @@ List<String> remainingFor(ItemDef item, MasteryState state) {
       return [_checksLeftLine(state)];
     case MasteryStatus.neu:
     case MasteryStatus.learning:
-      final short = formatsShort(item, state);
+      // The one format order every list on the page keeps (#489).
+      final short = inBoardOrder(formatsShort(item, state));
       if (short.isEmpty) return const [];
       return [
         for (final f in short)
@@ -252,7 +271,7 @@ List<String> remainingFor(ItemDef item, MasteryState state) {
   }
 }
 
-/// The notes under the path: [kNoProductionProbeLine] where [item] has no
+/// The notes under the tree: [kNoProductionProbeLine] where [item] has no
 /// production probe (A8) and [kOneTemplateLine] where its scored probes share one template
 /// (PIN-15). Every shipped kind has a say card (plan 2026-11-06, Task 6), so neither shows on
 /// the shipped catalog today. Pure.
@@ -272,14 +291,20 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
   final rows = <HistoryRow>[];
   final seen = <String>{};
   var tries = 0, sayClear = 0;
+  int? metDay;
   for (final a in canonicalAttempts(attempts)) {
     if (a.itemId != item.id) continue;
     final next = masteryAfter(state, a, item);
-    // The same read the result cards use for their +1 line (#319).
-    final counted = answerProgressOf(state, next) != null ||
+    // What the answer moved, less a tick in a full format (#486).
+    final counted = countedProgressOf(state, next) != null ||
         (next.status == MasteryStatus.mastered &&
             state.status != MasteryStatus.mastered);
     rows.add(HistoryRow(attempt: a, counted: counted));
+    if (metDay == null &&
+        state.status == MasteryStatus.neu &&
+        next.status != MasteryStatus.neu) {
+      metDay = a.localDay;
+    }
     state = next;
     // A later build's grade, source or template (D3) shows in the history but adds to no
     // count, as it moves no mastery state (#259).
@@ -300,6 +325,7 @@ ItemDetail itemDetailOf(ItemDef item, List<Attempt> attempts, {int? dueDay}) {
     sayItTries: tries,
     sayItClear: sayClear,
     history: rows.reversed.toList(),
+    metDay: metDay,
   );
 }
 
@@ -386,6 +412,7 @@ class ItemDetailWidget extends StatefulWidget {
     this.clock = const SystemClock(),
     this.probeBuilder,
     this.goals,
+    this.speak,
   });
 
   static String routeName = 'quietRoomItem';
@@ -406,6 +433,9 @@ class ItemDetailWidget extends StatefulWidget {
   /// The goals the "Part of" lines read. Null reads the app's goal source
   /// ([sharedGoalSource]).
   final GoalSource? goals;
+
+  /// Says the item for the play button; null uses `SpeechService.instance.speak`.
+  final SpeakText? speak;
 
   @override
   State<ItemDetailWidget> createState() => _ItemDetailWidgetState();
@@ -430,6 +460,17 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
 
   /// Bumped per load, so a load for an item no longer shown is dropped.
   int _loads = 0;
+
+  /// Why the play button could not say the item; null when it could.
+  String? _voiceError;
+
+  /// Says the item's title through the speech path, and shows why not when it fails.
+  Future<void> _say(String text) async {
+    if (text.isEmpty) return;
+    final speak = widget.speak ?? SpeechService.instance.speak;
+    final error = await speak(text);
+    if (mounted) setState(() => _voiceError = error);
+  }
 
   @override
   void initState() {
@@ -585,11 +626,27 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
         item.kind == ItemKind.word && _word?.kana == item.title ? _word : null;
     final kanji = itemKanji(word);
     final meaning = itemMeaning(item, word: word);
+    // One growth feeds the chip, the band and the tree, so they name one stage (#487).
+    final growth = itemGrowthOf(item.id, d.state, item.formats);
     return QrStudyScaffold(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
-          Text(itemHeading(item), style: qrTitle(t, size: 28)),
+          Row(children: [
+            Flexible(
+                child: Text(itemHeading(item), style: qrTitle(t, size: 28))),
+            const SizedBox(width: 6),
+            IconButton(
+              key: const ValueKey('item-play'),
+              tooltip: 'Play',
+              onPressed: () => _say(item.title),
+              icon: Icon(Icons.volume_up_outlined, color: t.brand600),
+            ),
+          ]),
+          if (_voiceError != null)
+            Text(_voiceError!,
+                key: const ValueKey('item-voice-error'),
+                style: qrText(t, size: 13, color: t.clay600)),
           if (kanji != null) ...[
             const SizedBox(height: 2),
             Text(kanji,
@@ -608,20 +665,19 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
                 style: qrText(t, size: 13, color: t.inkMuted)),
           ],
           const SizedBox(height: 12),
-          Text(itemStateLabel(d.state),
-              key: const ValueKey('item-state'),
-              style: qrText(t,
-                  size: 15, weight: FontWeight.w600, color: t.inkStrong)),
-          const SizedBox(height: 6),
-          Align(alignment: Alignment.centerLeft, child: _chip(d.state)),
-          const SizedBox(height: 12),
-          ..._path(t, d),
-          // The item's tree, seed to blossom (plan 2026-12-16-lessons-and-learning-tree,
-          // Task 11). The path above already draws the tick dots, so the tree draws none.
+          _band(t, d, growth),
+          const SizedBox(height: 8),
+          ..._ruleLine(t, d),
+          // The item's tree from board LTItem (D21): Mastered at the top, the checks with
+          // their windows, Left Learning, the format pills and the seed.
           _heading(t, kItemTreeHeading),
           ItemTreeWidget(
-              growth: itemGrowthOf(item.id, d.state, item.formats),
-              leafDots: false),
+            growth: growth,
+            lesson: item.lesson == null ? null : lessonLabel(item.lesson!),
+            metOn: d.metDay == null ? null : dateOfDay(d.metDay!),
+            // The "i" beside the dots says what they mean (onboarding plan Task 16, #321).
+            pillsTrailing: const ProgressDotsInfoButton(),
+          ),
           // No date: an item in the queue shows no day, and one not yet in it says so.
           if (!d.state.waitsForCheck && d.dueDay == null) ...[
             const SizedBox(height: 8),
@@ -660,45 +716,42 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     );
   }
 
-  /// The state chip: the checks while the item waits for one (a miss after Mastered
-  /// included), Mastered with all its checks, else Learning (a New item too).
-  Widget _chip(MasteryState s) => s.waitsForCheck
-      ? StateChip.checks(s.checks)
-      : s.status == MasteryStatus.mastered || s.status == MasteryStatus.shaky
-          ? const StateChip.mastered()
-          : const StateChip.learning();
+  /// The status band (board LTItem): the stage chip and the band line, both read from
+  /// [growth] (#487).
+  Widget _band(QuietRoomTokens t, ItemDetail d, ItemGrowth growth) => Container(
+        key: const ValueKey('item-status-band'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: growth.stage == ItemStage.seed ? t.canvasSunken : t.sage100,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(children: [
+          StageChip(
+              key: const ValueKey('item-stage-chip'), stage: growth.stage),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(statusBandLine(growth, state: d.state),
+                key: const ValueKey('item-state'),
+                style: qrText(t,
+                    size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+          ),
+        ]),
+      );
 
-  /// The item's path, from the FFItemPath board. No line names a date or a countdown.
-  List<Widget> _path(QuietRoomTokens t, ItemDetail d) {
+  /// The rule line under the band. No line names a date or a countdown.
+  List<Widget> _ruleLine(QuietRoomTokens t, ItemDetail d) {
     final s = d.state;
     final item = d.item;
-    Widget marks;
     final String line;
     if (s.waitsForCheck) {
-      marks = CheckCircles(checks: s.checks);
       line = kNextCheckLine;
     } else if (s.status == MasteryStatus.mastered ||
         s.status == MasteryStatus.shaky) {
-      marks = const CheckCircles(checks: kChecksToMaster);
       line = masteredForGoodLine(itemHeading(item));
     } else {
-      marks = FormatTickRow(
-          ticks: {for (final f in AttemptFormat.values) f: s.ticks(f)},
-          formats: item.formats);
       line = tickRuleLine(ticksToGo(item, s));
-      // The "i" beside the dots says what they mean (onboarding plan Task 16, #321).
-      marks = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: marks),
-          const SizedBox(width: 4),
-          const ProgressDotsInfoButton(),
-        ],
-      );
     }
     return [
-      Align(alignment: Alignment.centerLeft, child: marks),
-      const SizedBox(height: 8),
       Text(line,
           key: const ValueKey('item-path-line'),
           style: qrText(t, size: 14, color: t.ink)),
