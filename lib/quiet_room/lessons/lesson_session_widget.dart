@@ -20,6 +20,12 @@
 // * A wrong answer returns once in the misses round at the end (`withMissesRound`).
 // * After an answer, each picture shows its word and meaning, so look-alike pictures teach
 //   the difference (D9).
+// * Each picture choice is a button for a screen reader. Before the answer its label names
+//   only its place ("Picture 1 of 4"), so the label gives no answer away. After the answer
+//   it adds the word and meaning the picture shows (plan 2026-12-16-sheet-upload-and-
+//   extraction, Task 9, #484).
+// * After an answer, the answer sheet and Next scroll into view, so a small phone shows them
+//   without a manual scroll. With reduced motion the scroll jumps (Task 9, #485, PIN-11).
 // * Each voice carries its role label (D17), and plays through the existing speech path.
 // * A say try and a You role-play line are self-graded: Got it logs `Grade.self`, as the say
 //   card does, so it earns no Say tick. This plan scores no speech in a lesson.
@@ -210,6 +216,9 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
 
   final TextEditingController _typed = TextEditingController();
 
+  /// The answer sheet and Next, which scroll into view after an answer (#485).
+  final GlobalKey _afterAnswer = GlobalKey();
+
   /// Null while the session reads whether the lesson is a repeat.
   bool? _repeat;
   bool _startFailed = false;
@@ -383,6 +392,20 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       _answered = answered;
       _lost = logged == null;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showAfterAnswer());
+  }
+
+  /// Scrolls the answer sheet and Next into view. Reduced motion jumps, with no animation.
+  void _showAfterAnswer() {
+    final target = _afterAnswer.currentContext;
+    if (!mounted || target == null) return;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    unawaited(Scrollable.ensureVisible(
+      target,
+      duration: still ? Duration.zero : const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    ));
   }
 
   Future<void> _next() async {
@@ -590,13 +613,19 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                 style: qrText(t, size: 13, color: t.clay600)),
           ],
           const SizedBox(height: 16),
-          if (_answered != null) _answerSheet(t, lt, _answered!),
-          if (!lt.answerable || _answered != null)
-            FilledButton(
-              key: const ValueKey('lesson-next'),
-              onPressed: _saving ? null : _next,
-              child: Text(_isLastIndex ? 'Finish' : 'Next'),
-            ),
+          Column(
+            key: _afterAnswer,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_answered != null) _answerSheet(t, lt, _answered!),
+              if (!lt.answerable || _answered != null)
+                FilledButton(
+                  key: const ValueKey('lesson-next'),
+                  onPressed: _saving ? null : _next,
+                  child: Text(_isLastIndex ? 'Finish' : 'Next'),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -774,11 +803,16 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       );
 
   /// The word and meaning a picture shows once the try is answered (D9).
-  Widget _pictureLabel(QuietRoomTokens t, String file, {String? meaning}) {
+  String _pictureText(String file, {String? meaning}) {
     final word = _pictures[file];
-    final text = word == null
+    return word == null
         ? (meaning ?? '')
         : '${word.label} · ${meaning ?? word.en}';
+  }
+
+  /// The word and meaning a picture shows once the try is answered (D9).
+  Widget _pictureLabel(QuietRoomTokens t, String file, {String? meaning}) {
+    final text = _pictureText(file, meaning: meaning);
     if (text.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -823,18 +857,40 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
           ),
       ];
 
-  Widget _pictureChoices(QuietRoomTokens t, LessonTry lt) => Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          for (final i in choiceOrder(lt))
-            SizedBox(
-              width: 140,
+  /// The screen reader label of the picture choice at [place] (1-based) of [count]. Before
+  /// the answer it names only the place, so it gives no answer away. After the answer it
+  /// adds the word and meaning the picture shows (#484).
+  String _pictureChoiceLabel(LessonTry lt, int i,
+      {required int place, required int count}) {
+    final where = 'Picture $place of $count';
+    if (_answered == null) return where;
+    final shows = _pictureText(lt.choicePictures[i]!, meaning: lt.choices[i]);
+    return shows.isEmpty ? where : '$where, $shows';
+  }
+
+  Widget _pictureChoices(QuietRoomTokens t, LessonTry lt) {
+    final order = choiceOrder(lt);
+    final open = _answered == null && !_saving;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final (place, i) in order.indexed)
+          SizedBox(
+            width: 140,
+            // One button node per picture. The node carries the tap, since excludeSemantics
+            // drops the InkWell's own tap action.
+            child: Semantics(
+              container: true,
+              button: true,
+              enabled: open,
+              excludeSemantics: true,
+              label: _pictureChoiceLabel(lt, i,
+                  place: place + 1, count: order.length),
+              onTap: open ? () => _answer(lt.choices[i]) : null,
               child: InkWell(
                 key: ValueKey('picture-choice ${lt.choicePictures[i]}'),
-                onTap: _answered != null || _saving
-                    ? null
-                    : () => _answer(lt.choices[i]),
+                onTap: open ? () => _answer(lt.choices[i]) : null,
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -851,8 +907,10 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                 ),
               ),
             ),
-        ],
-      );
+          ),
+      ],
+    );
+  }
 
   Widget _typedAnswer(QuietRoomTokens t) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
