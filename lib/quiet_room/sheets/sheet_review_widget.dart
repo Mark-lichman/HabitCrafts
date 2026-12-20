@@ -599,7 +599,33 @@ class _CheckMark extends StatelessWidget {
   }
 }
 
-/// The fix dialog: an item's words, each required.
+/// The marks an item's kana may print beside its kana: `ITEM_MARKS` in
+/// firebase/sheet_functions/lean.js (sheet_review_test.dart pins the two equal).
+const String kLeanItemMarks = '○△。？！、';
+
+/// The marks a kana text may hold beside hiragana and katakana: `KANA_EXTRA` in
+/// firebase/sheet_functions/lean.js (sheet_review_test.dart pins the two equal).
+const String kLeanKanaExtra = 'ー〜～（）()・／ 　';
+
+/// The hiragana and katakana code point ranges, start in and end out: `HIRAGANA` and
+/// `KATAKANA` in firebase/sheet_functions/lean.js (sheet_review_test.dart pins them equal).
+const List<int> kLeanHiragana = [0x3041, 0x3097];
+const List<int> kLeanKatakana = [0x30a1, 0x30fb];
+
+/// Whether [kana] passes the lean contract's kana rule for an item: with its
+/// [kLeanItemMarks] taken out, it is one or more hiragana, katakana or [kLeanKanaExtra]
+/// characters (lean.js `itemErrors`, lean.py). Romaji, kanji and digits are not kana.
+bool isLeanItemKana(String kana) {
+  final rest =
+      kana.runes.where((r) => !kLeanItemMarks.runes.contains(r)).toList();
+  if (rest.isEmpty) return false;
+  return rest.every((r) =>
+      (r >= kLeanHiragana[0] && r < kLeanHiragana[1]) ||
+      (r >= kLeanKatakana[0] && r < kLeanKatakana[1]) ||
+      kLeanKanaExtra.runes.contains(r));
+}
+
+/// The fix dialog: an item's words, each required, the kana as kana ([isLeanItemKana]).
 class _FixDialog extends StatefulWidget {
   const _FixDialog(
       {required this.surface, required this.kana, required this.en});
@@ -628,7 +654,8 @@ class _FixDialogState extends State<_FixDialog> {
   }
 
   bool get _complete =>
-      [_surface, _kana, _en].every((c) => c.text.trim().isNotEmpty);
+      [_surface, _kana, _en].every((c) => c.text.trim().isNotEmpty) &&
+      isLeanItemKana(_kana.text.trim());
 
   @override
   Widget build(BuildContext context) => AlertDialog(

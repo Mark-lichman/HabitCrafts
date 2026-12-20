@@ -12,9 +12,12 @@
 //
 // Firestore is fake_cloud_firestore. Storage is a map of files.
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -317,6 +320,25 @@ void main() {
       await _tap(tester, _key('review-fix-cancel'));
       expect(find.text('water'), findsOneWidget);
 
+      // A kana field holding romaji or kanji cannot be saved, and kana with a slot mark can.
+      await _tap(tester, _key('sheet-review-fix 0.0'));
+      for (final (text, saves) in [
+        ('mizu', false),
+        ('水', false),
+        ('みず', true),
+        ('○を ください', true),
+      ]) {
+        await tester.enterText(_key('review-fix-kana'), text);
+        await tester.pump();
+        expect(
+            tester.widget<TextButton>(_key('review-fix-save')).onPressed !=
+                null,
+            saves,
+            reason: text);
+      }
+      await _tap(tester, _key('review-fix-cancel'));
+      expect(find.text('水 · みず'), findsOneWidget);
+
       // Remove the cat and the picture example.
       await _tap(tester, _key('sheet-review-remove item 0.3'));
       expect(find.text('ねこ'), findsNothing);
@@ -584,4 +606,120 @@ void main() {
       expect(_key('tree-branch $_id'), findsNothing);
     });
   });
+
+  group('A stalled read never holds the lesson load', () {
+    const short = Duration(milliseconds: 50);
+
+    test('the bound defaults to the course source manifestTimeout', () {
+      final ready = ReadySheets(
+          uid: _uid, firestore: _StalledFirestore(), read: _Files().read);
+      final course = AccountCourseSource(
+        uid: () => null,
+        remote: (_) => throw UnimplementedError(),
+        cache: (_) async => MemoryCourseCache(),
+      );
+      expect(ready.timeout, course.manifestTimeout);
+    });
+
+    test('a materials read that never answers throws a timeout', () async {
+      final ready = ReadySheets(
+        uid: _uid,
+        firestore: _StalledFirestore(),
+        read: _Files().read,
+        timeout: short,
+      );
+      await expectLater(ready.sheets(), throwsA(isA<TimeoutException>()));
+    });
+
+    test('a lean file read that never answers is reported and left out',
+        () async {
+      final h = _Harness();
+      await h.material(_id, kSheetReady);
+      await h.material('sheetB', kSheetReady);
+      h.files.files[sheetLeanPath(_uid, 'sheetB')] =
+          _encode(_lean(id: 'sheetB'));
+      final ready = ReadySheets(
+        uid: _uid,
+        firestore: h.firestore,
+        read: (path) => path == sheetLeanPath(_uid, _id)
+            ? Completer<Uint8List?>().future
+            : h.files.read(path),
+        timeout: short,
+      );
+      final caught = CaughtCapture();
+
+      final sheets = await ready.sheets();
+      expect([for (final s in sheets) s.id], ['sheetB']);
+      expect(caught.reasons, ['ready sheet read']);
+      expect(caught.reports.single.error, isA<TimeoutException>());
+    });
+  });
+
+  group('The fix dialog takes kana only as the lean contract does', () {
+    test('the kana marks and ranges equal lean.js', () {
+      final src = File('firebase/sheet_functions/lean.js').readAsStringSync();
+      String jsString(String name) =>
+          RegExp("const $name = '([^']*)';").firstMatch(src)!.group(1)!;
+      String jsSet(String name) =>
+          RegExp("const $name = new Set\\(Array\\.from\\('([^']*)'\\)\\);")
+              .firstMatch(src)!
+              .group(1)!;
+      List<int> jsRange(String name) {
+        final m = RegExp('const $name = \\[0x([0-9a-f]+), 0x([0-9a-f]+)\\];')
+            .firstMatch(src)!;
+        return [
+          int.parse(m.group(1)!, radix: 16),
+          int.parse(m.group(2)!, radix: 16),
+        ];
+      }
+
+      expect(kLeanItemMarks, jsString('ITEM_MARKS'));
+      expect(kLeanKanaExtra, jsSet('KANA_EXTRA'));
+      expect(kLeanHiragana, jsRange('HIRAGANA'));
+      expect(kLeanKatakana, jsRange('KATAKANA'));
+    });
+
+    test('isLeanItemKana agrees with the shared "item kana" case', () {
+      final cases = json.decode(
+          File('pipeline/jp/tests/fixtures/lean_cases.json')
+              .readAsStringSync()) as Map<String, Object?>;
+      final kase = (cases['cases']! as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((c) => c['name'] == 'item kana that is not kana');
+      final items = ((((kase['doc']! as Map)['sheets'] as List).single
+              as Map)['items'] as List)
+          .cast<Map<String, Object?>>();
+      final errors = (kase['errors']! as List).cast<String>();
+      expect(items, isNotEmpty);
+      for (var i = 0; i < items.length; i++) {
+        final refused =
+            errors.any((e) => e.startsWith('sheet s1 item $i: \'kana\''));
+        expect(isLeanItemKana(items[i]['kana']! as String), !refused,
+            reason: '${items[i]['kana']}');
+      }
+    });
+
+    test('a blank or marks-only kana is not kana', () {
+      expect(isLeanItemKana(''), isFalse);
+      expect(isLeanItemKana('○。'), isFalse);
+      expect(isLeanItemKana('（お）みず'), isTrue);
+      expect(isLeanItemKana('ミズ'), isTrue);
+    });
+  });
+}
+
+/// Firestore whose materials read never answers.
+class _StalledFirestore extends Fake implements FirebaseFirestore {
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _StalledCollection();
+}
+
+// A test double of the collection's one read, as fake_cloud_firestore implements its own.
+// ignore: subtype_of_sealed_class
+class _StalledCollection extends Fake
+    implements CollectionReference<Map<String, dynamic>> {
+  @override
+  Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) =>
+      Completer<QuerySnapshot<Map<String, dynamic>>>().future;
 }

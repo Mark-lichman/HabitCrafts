@@ -16,8 +16,10 @@
 // records of each `sheet` material whose `status` is `ready`, from
 // `users/{uid}/sheets/{id}/lean.json`, and skips every other status. The lesson building
 // adds them after the course's own sheets (`courseLessonSheets` in lesson_builder.dart).
-// Nothing rewrites a ready sheet's lean file, so the first read is cached on the device and
-// the sheet still opens offline.
+// Nothing rewrites a ready sheet's lean file, so the first read is cached on the device. A
+// cached ready sheet opens with no Storage read whenever Firestore lists it, from its own
+// cache or the server. Each Firestore and Storage read stops at [ReadySheets.timeout], so a
+// stalled read never holds the lesson load.
 
 import 'dart:convert';
 
@@ -201,6 +203,7 @@ class ReadySheets {
     required this.firestore,
     required this.read,
     this.cache,
+    this.timeout = const Duration(seconds: 10),
   });
 
   /// The signed-in account's ready sheets, on Firebase, cached on this device.
@@ -219,13 +222,20 @@ class ReadySheets {
   /// Where a ready sheet's lean file is kept after its first read. Null keeps none.
   final Future<CourseCache> Function(String uid)? cache;
 
+  /// How long the materials read and each lean file read may take, as the course source's
+  /// own `manifestTimeout`. A read past it throws a `TimeoutException`.
+  final Duration timeout;
+
   /// The cache path of the sheet [sheetId]'s lean file.
   static String cachePath(String sheetId) => 'sheet-$sheetId-$kSheetLeanFile';
 
   /// The ready sheets' records. A sheet whose lean file does not read is reported and left
-  /// out, so the rest still open. A failed materials read throws.
+  /// out, so the rest still open. A failed or timed-out materials read throws.
   Future<List<LeanSheet>> sheets() async {
-    final snap = await firestore.collection('users/$uid/jp_materials').get();
+    final snap = await firestore
+        .collection('users/$uid/jp_materials')
+        .get()
+        .timeout(timeout);
     final ids = sheetIdsWithStatus(snap.docs, kSheetReady);
     if (ids.isEmpty) return const [];
     final store = await _cache();
@@ -263,7 +273,7 @@ class ReadySheets {
       }
     }
     final path = sheetLeanPath(uid, id);
-    final bytes = await read(path);
+    final bytes = await read(path).timeout(timeout);
     if (bytes == null) throw CourseUnavailable('$path is empty');
     final sheets = _parse(bytes);
     if (store != null) {
