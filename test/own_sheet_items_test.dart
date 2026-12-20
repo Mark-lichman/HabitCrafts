@@ -15,9 +15,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
+import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart'
+    show QuietRoomJapaneseWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart'
     show FsrsScheduler;
@@ -35,8 +38,22 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_wi
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
+    show QuietRoomReviewPage;
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
+    show kSeedFlag;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart'
-    show SessionProbeRequest, standardProbeBuilder;
+    show
+        LessonOpener,
+        SessionProbeRequest,
+        SessionWidget,
+        lessonOpenerFor,
+        openLessonTarget,
+        standardProbeBuilder;
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show TonightPanel;
+import 'package:habit_craft/components/pages/quiet_room_mastery/welcome_back_widget.dart'
+    show WelcomeBackWidget;
 import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/course_source_firebase.dart'
     show debugReadySheetLeanOverride, readySheetLean, readySheetLeanStrict;
@@ -52,7 +69,7 @@ import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 import 'caught_capture.dart';
 import 'course_fixture.dart';
-import 'jp_screen_harness.dart' show holdHttpRequests;
+import 'jp_screen_harness.dart' show holdHttpRequests, pumpStudyScreen;
 import 'support/fake_pronunciation.dart';
 
 const _sheetId = 'sheetA';
@@ -514,6 +531,150 @@ void main() {
         }
       }
       expect(asked, containsAll([ChooseProbe, TypedFillProbe]));
+    });
+  });
+
+  // Each launch site merges the ready-sheet items into its catalog (withOwnSheetItems) before
+  // onLaunch builds today's plan. The store is the oracle: onLaunch writes today's plan there.
+  group('Every launch site plans an own-sheet item', () {
+    tearDown(() => debugReadySheetLeanOverride = null);
+    final course = ItemCatalog.fromDocs({
+      'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+    }, {
+      'lessons': <Map<String, dynamic>>[],
+    });
+    final hosts = <String, Widget Function(JpStore, FixedClock)>{
+      'the review page': (store, clock) =>
+          QuietRoomReviewPage(store: store, catalog: course, clock: clock),
+      'Welcome back with no launch': (store, clock) =>
+          WelcomeBackWidget(store: store, catalog: course, clock: clock),
+      'the Tonight panel': (store, clock) => Scaffold(
+            body: ListView(children: [
+              TonightPanel(
+                  store: store,
+                  catalog: course,
+                  clock: clock,
+                  goals: const EmptyGoalSource()),
+            ]),
+          ),
+      'the Japanese home': (store, clock) => QuietRoomJapaneseWidget(
+          store: store,
+          catalog: course,
+          clock: clock,
+          goals: const EmptyGoalSource()),
+    };
+    for (final MapEntry(key: name, value: build) in hosts.entries) {
+      testWidgets(
+          "$name stores today's plan with the own-sheet item over a course-only "
+          'catalog', (tester) async {
+        debugReadySheetLeanOverride = () async => [_lean()];
+        final store = (await tester.runAsync(() async {
+          final s = await _storeWithWaterPick();
+          await s.putMeta(kSeedFlag, _now.toIso8601String());
+          return s;
+        }))!;
+        final next = _now.add(const Duration(days: 1));
+        await pumpStudyScreen(tester, build(store, FixedClock(next)));
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.pump();
+        }
+        final record = await tester.runAsync(() => store.day(localDay(next)));
+        expect(record, isNotNull, reason: '$name ran no launch');
+        expect(DayPlan.decode(record!.plan).entries.map((e) => e.itemId),
+            contains(_water));
+      });
+    }
+  });
+
+  group('Look at the sheet on an own-sheet card', () {
+    /// A course word: an item with no sheet id.
+    ItemDef courseWord(ItemDef like) => ItemDef(
+        id: 'course.word',
+        kind: ItemKind.word,
+        title: 'word',
+        probes: like.probes,
+        prereqLevel: 1);
+
+    testWidgets(
+        'lessonOpenerFor gives an own-sheet item no lesson target, a course item one, '
+        'and keeps an injected opener', (tester) async {
+      final water = ownSheetItems((await tester.runAsync(_ownSheets))!)
+          .firstWhere((i) => i.id == _water);
+      final word = courseWord(water);
+      Future<void> injected(BuildContext context, ItemDef item) async {}
+
+      late BuildContext routed;
+      final router = GoRouter(routes: [
+        GoRoute(
+            path: '/',
+            builder: (context, _) {
+              routed = context;
+              return const SizedBox();
+            }),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      expect(lessonOpenerFor(routed, water, null), isNull);
+      expect(lessonOpenerFor(routed, word, null), equals(openLessonTarget));
+      final LessonOpener given = injected;
+      expect(lessonOpenerFor(routed, water, given), same(given));
+
+      late BuildContext plain;
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+        plain = context;
+        return const SizedBox();
+      })));
+      expect(lessonOpenerFor(plain, word, null), isNull,
+          reason: 'no router, no link');
+    });
+
+    testWidgets(
+        'the daily card of an own-sheet item under the router shows no link',
+        (tester) async {
+      _tall(tester);
+      final sheets = (await tester.runAsync(_ownSheets))!;
+      final catalog = withOwnSheetItems(
+          ItemCatalog.fromDocs({
+            'conjugation': {
+              'forms': <String>[],
+              'verbs': <Map<String, dynamic>>[]
+            },
+          }, {
+            'lessons': <Map<String, dynamic>>[],
+          }),
+          sheets);
+      final store = (await tester.runAsync(_storeWithWaterPick))!;
+      final next = _now.add(const Duration(days: 1));
+      final day = localDay(next);
+      final plan = (await tester.runAsync(() => buildPlan(
+          day: day,
+          store: store,
+          catalog: catalog,
+          clock: FixedClock(next),
+          lessons: sheets)))!;
+      expect(plan.entries.first.itemId, _water);
+      await tester.runAsync(
+          () => store.putDay(DayRecord(day: day, plan: plan.encode())));
+      final router = GoRouter(routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, __) => Scaffold(
+            body: SessionWidget(
+              plan: plan,
+              store: store,
+              clock: FixedClock(next),
+              catalog: catalog,
+              probeBuilder: (context, r) => Text('probe ${r.item.id}'),
+            ),
+          ),
+        ),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(find.text('probe $_water'), findsOneWidget);
+      expect(find.text(kReviewTheLesson), findsNothing);
     });
   });
 

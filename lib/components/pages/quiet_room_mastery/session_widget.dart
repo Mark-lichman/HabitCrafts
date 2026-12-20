@@ -391,10 +391,16 @@ Future<void> openLessonTarget(BuildContext context, ItemDef item) async {
   await context.pushNamed(target.routeName, queryParameters: target.query);
 }
 
-/// The opener a card's "Look at the sheet" uses: [injected], else [openLessonTarget] under
-/// the app's router, else null, and the card shows no link (never a dead one).
-LessonOpener? lessonOpenerFor(BuildContext context, LessonOpener? injected) =>
-    injected ?? (GoRouter.maybeOf(context) != null ? openLessonTarget : null);
+/// The opener a card's "Look at the sheet" uses for [item]: [injected], else
+/// [openLessonTarget] under the app's router, else null, and the card shows no link (never a
+/// dead one). An item of the learner's own sheet ([ItemDef.sheetId]) gets no
+/// [openLessonTarget]: its id is minted from the sheet id, so no course screen holds it.
+LessonOpener? lessonOpenerFor(
+        BuildContext context, ItemDef item, LessonOpener? injected) =>
+    injected ??
+    (item.sheetId == null && GoRouter.maybeOf(context) != null
+        ? openLessonTarget
+        : null);
 
 /// The different days a sentence's clears fall on before the session moves off it (plan
 /// 2026-11-06, D11).
@@ -1591,7 +1597,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     final item = held ? _heldItem! : widget.catalog.byId(_entry.itemId)!;
     final open = held || _phase != _Phase.asking
         ? null
-        : lessonOpenerFor(context, widget.openLesson);
+        : lessonOpenerFor(context, item, widget.openLesson);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
