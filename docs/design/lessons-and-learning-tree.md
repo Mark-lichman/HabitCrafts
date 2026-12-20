@@ -137,7 +137,8 @@ no store.
 ## Your tree (D13, D14)
 
 Your tree (board LTSheets) replaces the Sheets tab and the course rows of the Lessons tab in
-Library. The Week rows and Resources stay.
+Library. Resources stays. The Week rows stayed here too, until plan
+2026-12-16-sheet-upload-and-extraction (D11, Task 10, #425) removed them.
 
 - The goal blossom sits at the top.
 - Each sheet is one branch. Its lessons are pills, oldest at the bottom.
