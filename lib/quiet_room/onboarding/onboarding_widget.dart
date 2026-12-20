@@ -5,7 +5,9 @@
 // document says `done`. The screen shows one step at a time, read from that document
 // (onboarding_state.dart):
 //   * welcome: what the steps set up, and Begin;
-//   * material: what the learner will study (material_step.dart);
+//   * material: what the learner will study (material_step.dart). A sample or the starter
+//     course is added here. A sheet is added by its upload, which the step opens while
+//     `kSheetUploadReady` is true, and the step only moves on with it;
 //   * level: where the learner is starting, asked in plain words (D4). The answer is saved as
 //     the document's `level`;
 //   * any later step: the builder [OnboardingWidget.laterSteps] holds for it (the north star,
@@ -28,6 +30,7 @@ import '/quiet_room/lesson_catalog.dart';
 import '/quiet_room/materials.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/sheets/sheet_upload.dart';
 import 'material_step.dart';
 import 'onboarding_gate.dart' show OnboardingPlaceholderWidget;
 import 'onboarding_state.dart';
@@ -94,6 +97,7 @@ class FirebaseOnboardingWidget extends StatelessWidget {
       store: OnboardingStore(firestore: FirebaseFirestore.instance, uid: uid),
       materials: FirebaseMaterials(uid),
       shelf: firebaseSampleShelf(),
+      sheetUploader: SheetUploader.firebase(uid),
       laterSteps: laterSteps,
     );
   }
@@ -112,6 +116,8 @@ class OnboardingWidget extends StatefulWidget {
     required this.store,
     required this.materials,
     required this.shelf,
+    this.sheetUploader,
+    this.sheetUploadReady = kSheetUploadReady,
     this.onMaterialAdded = _refreshCatalog,
     this.laterSteps = const {},
   });
@@ -128,6 +134,13 @@ class OnboardingWidget extends StatefulWidget {
 
   /// The shared samples.
   final SampleShelf shelf;
+
+  /// The learner's sheet upload. Null keeps "Add your study sheet" on the next-update sheet.
+  final SheetUploader? sheetUploader;
+
+  /// Whether "Add your study sheet" opens the upload: `kSheetUploadReady`. Tests pass their
+  /// own.
+  final bool sheetUploadReady;
 
   /// Called after a material is added.
   final VoidCallback onMaterialAdded;
@@ -220,6 +233,12 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
       if (mounted) setState(() => _saveFailed = true);
       return;
     }
+    await _added(material);
+  }
+
+  /// Moves on with [material], already on the account: a sheet its upload added, or a
+  /// material [_pick] added.
+  Future<void> _added(CourseMaterial material) async {
     widget.onMaterialAdded();
     if (!mounted) return;
     await _save(_at(kOnboardingStepLevel,
@@ -309,7 +328,13 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
           const SizedBox(height: QuietRoomMetrics.space8),
           Text('You can add more later.', style: qrText(t, color: t.inkMuted)),
           const SizedBox(height: QuietRoomMetrics.space24),
-          MaterialStep(shelf: widget.shelf, onPick: _pick),
+          MaterialStep(
+            shelf: widget.shelf,
+            onPick: _pick,
+            onSheetAdded: _added,
+            uploader: widget.sheetUploader,
+            uploadReady: widget.sheetUploadReady,
+          ),
           const SizedBox(height: QuietRoomMetrics.space16),
           Align(
             alignment: Alignment.centerLeft,
