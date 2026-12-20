@@ -464,12 +464,12 @@ void main() {
       await tester.pump(bound);
       await tester.pumpAndSettle();
 
-      expect(find.text(kSheetReviewSaveFailedLine), findsOneWidget);
       expect(find.text(kSheetReviewSavingLine), findsNothing);
       expect(canPop(), isTrue);
-      // The first save still runs, so Looks right waits for it to settle, and a line
-      // says why it is off.
+      // The first save still runs, so Looks right waits for it to settle. A muted line
+      // says why it is off, in place of the save-failed line.
       expect(_enabled(tester, looksRight), isFalse);
+      expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
       expect(
           find.text(
               'Your last save is still going. Looks right comes back when it ends.'),
@@ -519,25 +519,41 @@ void main() {
       await tester.pumpAndSettle();
 
       // The first save timed out but still runs: Back is free, Looks right is off.
-      expect(find.text(kSheetReviewSaveFailedLine), findsOneWidget);
+      expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
       expect(find.text(kSheetReviewStillSavingLine), findsOneWidget);
       expect(canPop(), isTrue);
       expect(_enabled(tester, looksRight), isFalse);
 
-      // An edit after the timeout leaves Looks right off, and a tap starts no second save.
-      await _tap(tester, _key('sheet-review-remove item 0.3'));
-      expect(find.text('ねこ'), findsNothing);
-      expect(_enabled(tester, looksRight), isFalse);
+      // Fix and Remove are off too, so no edit can be lost to the late first write.
+      final edits = [
+        _key('sheet-review-fix 0.3'),
+        _key('sheet-review-remove item 0.3'),
+        _key('sheet-review-remove example 0.1'),
+      ];
+      for (final e in edits) {
+        expect(_enabled(tester, e), isFalse, reason: '$e');
+      }
+      await tester.ensureVisible(edits[1]);
+      await tester.pumpAndSettle();
+      await tester.tap(edits[1], warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('ねこ'), findsOneWidget);
+      // A tap on Looks right starts no second save.
       await tester.tap(looksRight, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(writes, 1);
       expect(canPop(), isTrue);
 
-      // The first save settles, and Looks right comes back.
+      // The first save settles, and Looks right, Fix and Remove come back.
       stalled.complete();
       await tester.pumpAndSettle();
       expect(_enabled(tester, looksRight), isTrue);
+      for (final e in edits) {
+        expect(_enabled(tester, e), isTrue, reason: '$e');
+      }
       expect(find.text(kSheetReviewStillSavingLine), findsNothing);
+      // The late save landed, so no line says it failed.
+      expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
       expect(await h.status(_id), kSheetReady);
       expect(writes, 1);
 
@@ -552,6 +568,129 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(popped, [false]);
+    });
+
+    for (final lands in [true, false]) {
+      testWidgets(
+          'Back then reopen during a timed-out save keeps Looks right, Fix and Remove off '
+          'until the first save ${lands ? 'lands' : 'fails'}', (tester) async {
+        final h = _Harness();
+        await h.material(_id, kSheetReview);
+        final caught = CaughtCapture();
+        final popped = <bool?>[];
+        final stalled = Completer<void>();
+        var writes = 0;
+        // Each open builds a fresh reviewer, as sheet_job_widget.dart and
+        // your_tree_widget.dart do.
+        SheetReviewer fresh() => SheetReviewer(
+              uid: _uid,
+              firestore: h.firestore,
+              read: h.files.read,
+              write: (path, bytes, type) async {
+                writes++;
+                await stalled.future;
+                await h.files.write(path, bytes, type);
+              },
+              now: () => _t0,
+            );
+        const bound = Duration(seconds: 5);
+        await _pumpReview(tester, h,
+            popped: popped, reviewer: fresh(), saveTimeout: bound);
+
+        final looksRight = _key('sheet-review-looks-right');
+        await tester.ensureVisible(looksRight);
+        await tester.pumpAndSettle();
+        await tester.tap(looksRight);
+        await tester.pump();
+        await tester.pump(bound);
+        await tester.pumpAndSettle();
+        expect(find.text(kSheetReviewStillSavingLine), findsOneWidget);
+
+        // Back disposes the page while the first save still runs.
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(_key('sheet-review $_id'), findsNothing);
+        expect(popped, [false]);
+
+        // The sheet is still in review, so a fresh reviewer and page open it again.
+        await tester.pumpWidget(const SizedBox());
+        await _pumpReview(tester, h,
+            popped: popped, reviewer: fresh(), saveTimeout: bound);
+        expect(_key('sheet-review $_id'), findsOneWidget);
+        expect(find.text('ねこ'), findsOneWidget);
+
+        final edits = [
+          _key('sheet-review-fix 0.3'),
+          _key('sheet-review-remove item 0.3'),
+          _key('sheet-review-remove example 0.1'),
+        ];
+        expect(_enabled(tester, looksRight), isFalse);
+        for (final e in edits) {
+          expect(_enabled(tester, e), isFalse, reason: '$e');
+        }
+        expect(find.text(kSheetReviewStillSavingLine), findsOneWidget);
+        expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
+        await tester.ensureVisible(looksRight);
+        await tester.pumpAndSettle();
+        await tester.tap(looksRight, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(writes, 1);
+
+        // The first save settles, and Looks right, Fix and Remove come back.
+        if (lands) {
+          stalled.complete();
+        } else {
+          stalled.completeError(StateError('offline'));
+        }
+        await tester.pumpAndSettle();
+        expect(_enabled(tester, looksRight), isTrue);
+        for (final e in edits) {
+          expect(_enabled(tester, e), isTrue, reason: '$e');
+        }
+        expect(find.text(kSheetReviewStillSavingLine), findsNothing);
+        expect(find.text(kSheetReviewSaveFailedLine),
+            lands ? findsNothing : findsOneWidget);
+        expect(await h.status(_id), lands ? kSheetReady : kSheetReview);
+        expect(writes, 1);
+        // Only the first page's timeout is reported, and the reopened page reports nothing.
+        expect([for (final r in caught.reports) r.error.runtimeType],
+            [TimeoutException]);
+      });
+    }
+
+    test(
+        'a confirm from a fresh reviewer waits for the held save, so the two writes '
+        'never overlap', () async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final stalled = Completer<void>();
+      final started = <int>[];
+      var running = 0;
+      SheetReviewer fresh() => SheetReviewer(
+            uid: _uid,
+            firestore: h.firestore,
+            read: h.files.read,
+            write: (path, bytes, type) async {
+              started.add(running++);
+              await stalled.future;
+              await h.files.write(path, bytes, type);
+              running--;
+            },
+            now: () => _t0,
+          );
+      final first = fresh().confirm(_id, _lean());
+      expect(fresh().saving(_id), same(first));
+      final second = fresh().confirm(_id, _lean());
+      final secondDone = expectLater(second, throwsA(isA<SheetNotInReview>()));
+      await pumpEventQueue();
+      expect(started, [0]);
+      stalled.complete();
+      await first;
+      await secondDone;
+      // The second confirm ran after the first landed, so it found the sheet ready.
+      expect(started, [0]);
+      expect(await h.status(_id), kSheetReady);
+      expect(fresh().saving(_id), isNull);
     });
 
     testWidgets('with every word and sentence removed, Looks right is off',
