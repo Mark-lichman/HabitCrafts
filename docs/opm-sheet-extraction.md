@@ -83,7 +83,8 @@ stage (the asynchrony rule of opm-lesson-extraction).
 - **Romaji Converting** runs only when the script is romaji. It affects **Canonical Page**.
 - **Item Mining** requires **Canonical Page**, **Extraction Spec** and **LLM Engine**, and yields
   **Raw Items**. The sheet's shape picks the prompt. It uses the lean contract (see the extraction
-  test below): it copies what the page prints and invents nothing.
+  test below): it copies what the page prints and invents nothing, except a picture-only cue,
+  which the model writes and marks for review (plan 2026-12-16 sheet-upload-and-extraction, D17).
 - **Raw Items** are the lean records of the sheet. The module docstring of `pipeline/jp/lean.py`
   defines their fields and the values each may take, and it is the only place that lists them.
   This bullet names none, so the two never drift apart.
