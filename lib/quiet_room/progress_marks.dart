@@ -2,7 +2,8 @@
 // the FFItemPath board, for the item page, the goal screens and the session end.
 //
 // * Tick dots per format ([FormatTickDots], [FormatTickRow]): a filled sage dot per tick earned,
-//   an empty ring per tick still to earn, and dashed dots for a format the item lacks.
+//   an empty ring per tick still to earn, and dashed dots for a format the item lacks. Every
+//   dots row lists the formats in the one order [kBoardFormatOrder] (#489).
 // * Check circles ([CheckCircles]): 28 px, filled blue with a check mark per right surprise
 //   check, dashed while the item waits for the rest.
 // * State chips ([StateChip]): "Learning", "1 of 3 checks" or "Mastered".
@@ -48,13 +49,23 @@ const double kCheckCircleSize = 28;
 /// The diameter of one skill colour dot.
 const double kSkillDotSize = 8;
 
-/// The order the board lists the formats in: W, S, H, P.
+/// The one order every dots row lists the formats in, from the board: W, S, H, P (#489).
+/// Each row sorts by it in its own widget ([inBoardOrder]), never by [AttemptFormat] order.
 const List<AttemptFormat> kBoardFormatOrder = [
   AttemptFormat.write,
   AttemptFormat.say,
   AttemptFormat.hear,
   AttemptFormat.pick,
 ];
+
+/// The formats of [formats] in [kBoardFormatOrder], each once.
+List<AttemptFormat> inBoardOrder(Iterable<AttemptFormat> formats) {
+  final have = formats.toSet();
+  return [
+    for (final f in kBoardFormatOrder)
+      if (have.contains(f)) f
+  ];
+}
 
 /// The semantics label of a format the item lacks.
 String lacksLabel(AttemptFormat format) =>
@@ -193,7 +204,7 @@ class FormatTickDots extends StatelessWidget {
   }
 }
 
-/// The tick dots of all four formats in the board's order, W, S, H, P. [ticks] holds the ticks
+/// The tick dots of all four formats in [kBoardFormatOrder]. [ticks] holds the ticks
 /// per format (a format missing from it has none). A format not in [formats] is one the item
 /// lacks, and draws dashed.
 class FormatTickRow extends StatelessWidget {
