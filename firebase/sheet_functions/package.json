@@ -1,0 +1,17 @@
+{
+  "name": "sheet-functions",
+  "description": "Extracts an uploaded study sheet into lean records (extractSheet), and later renders its voices and crops its pictures",
+  "engines": {
+    "node": "22"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test \"*.test.js\""
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.1.0",
+    "pdf-lib": "^1.17.1"
+  },
+  "private": true
+}
