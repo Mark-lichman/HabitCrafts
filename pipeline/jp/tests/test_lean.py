@@ -397,6 +397,22 @@ def test_the_fixed_tail_check_reads_whole_phrases(doc, key, warned):
     assert bool(lean.warnings(fair)) == warned, key
 
 
+def test_an_alternative_in_keys_that_is_the_fixed_tail_of_every_example_is_warned(doc):
+    # The app's builder blanks a key or any of its keys (p.allKeys), so an alternative that is
+    # the fixed tail of every example that holds it gives the same answer away.
+    fair = _fair(doc)
+    fair["sheets"][0]["patterns"][2].update({"key": "ほうが", "keys": ["た", "いいです"]})
+    found = lean.warnings(fair)
+    assert len(found) == 1, found
+    assert "sheet L02 pattern 2" in found[0]
+    assert "'いいです'" in found[0]
+    assert "'ほうが'" not in found[0]
+    assert lean.errors(fair) == []
+    # With no alternative on the tail, nothing is warned.
+    fair["sheets"][0]["patterns"][2]["keys"] = ["た"]
+    assert lean.warnings(fair) == []
+
+
 def test_a_key_that_ends_only_some_examples_is_not_warned(doc):
     fair = _fair(doc)
     fair["sheets"][0]["examples"].append(
@@ -504,6 +520,14 @@ def test_a_kanji_kana_in_katakana_or_hiragana_is_one_reading(doc):
 
 def test_a_kanji_with_one_reading_gets_no_reading_choices(doc):
     doc["sheets"][0]["items"].append({**V2_KANJI, "on": [], "kun": ["ひ"]})
+    assert "readingChoices" not in lean.build(doc)["sheets"][0]["items"][-1]
+
+
+def test_a_kanji_with_no_on_and_no_kun_is_valid_and_skips_the_reading_check(doc):
+    # PIN-13: a kanji whose readings the page does not print stays a valid item.
+    kanji = {k: v for k, v in V2_KANJI.items() if k not in ("on", "kun")}
+    doc["sheets"][0]["items"].append({**kanji, "kana": "ひ"})
+    assert lean.errors(doc) == []
     assert "readingChoices" not in lean.build(doc)["sheets"][0]["items"][-1]
 
 

@@ -471,12 +471,14 @@ function warnings(doc) {
   for (const sheet of doc.sheets || []) {
     const printed = (sheet.examples || []).map((e) => plainOf(e.text));
     (sheet.patterns || []).forEach((pattern, k) => {
-      const key = pattern.key;
-      const holding = printed.filter((p) => p.includes(key));
-      if (holding.length && holding.every((p) => fixedTail(p, key))) {
-        found.push(`sheet ${sheet.id} pattern ${k}: key ${repr(key)} is the fixed tail `
-          + 'of every example, so its blank tests a fixed phrase; key the '
-          + 'part the rule changes');
+      // The key or any of its keys: the app's builder blanks each of them.
+      for (const key of [pattern.key, ...(pattern.keys || [])]) {
+        const holding = printed.filter((p) => p.includes(key));
+        if (holding.length && holding.every((p) => fixedTail(p, key))) {
+          found.push(`sheet ${sheet.id} pattern ${k}: key ${repr(key)} is the fixed tail `
+            + 'of every example, so its blank tests a fixed phrase; key the '
+            + 'part the rule changes');
+        }
       }
     });
   }
@@ -487,7 +489,8 @@ function warnings(doc) {
 // to the end of the table field, with its four-space indent kept. The model
 // reads it beside prompt.md. lean.test.js checks it against lean.py.
 const CONTRACT = [
-  'The model copies what the page prints and invents nothing. It writes no tiles, no choices and',
+  'The model copies what the page prints and invents nothing, except a picture-only cue, which',
+  'the model writes and marks `from: picture` for review (D17). It writes no tiles, no choices and',
   'no flag per table cell (docs/opm-sheet-extraction.md, "Extraction test, 2026-12-16"). A lean',
   'file, `jp_lessons_lean.json`, holds one record per sheet. A field marked ? is optional, and',
   'every v2 field is optional, so a v1 record stays valid:',
@@ -512,8 +515,9 @@ const CONTRACT = [
   '  - `class` is a verb or adjective class: `u-verb`, `ru-verb`, `irregular`, `i-adj` or',
   '    `na-adj`.',
   '  - A `kanji` item lists its readings in `on` and `kun`, each a list of kana, and its `kana`',
-  '    holds one of them (katakana and hiragana compare as one). `strokes` is its stroke count,',
-  '    a whole number of 1 or more.',
+  '    holds one of them (katakana and hiragana compare as one). A kanji with no `on` and no',
+  '    `kun` skips that check and stays valid. `strokes` is its stroke count, a whole number of',
+  '    1 or more.',
   '  - `variants` lists the sound changes of a counter or word in kana, such as ぽん and ぼん.',
   '  - `parent` is the surface of the kanji or counter the item belongs to.',
   "  - `picture` is where the sheet prints the item's picture: {\"page\": n, \"box\": [left, top,",
@@ -523,13 +527,16 @@ const CONTRACT = [
   '  by its reading in braces, as ruby.py writes it: `水{みず}を 飲{の}みます。`. The speaker is',
   "  `staff` or `you` when the page shows a question and its reply. `from` reads as an item's.",
   '  A correction is an example whose `text` is the corrected sentence and whose `wrong` is the',
-  "  sentence the page marks wrong, written the same way. `why` is the page's reason.",
+  '  sentence the page marks wrong, written the same way. `wrong` must print a different sentence',
+  "  from `text`. `why` is the page's reason.",
   '- A pattern carries its key: the particle or ending it teaches. `keys` lists the alternatives',
   '  beside `key`, such as で beside て.',
   '- A table carries its cells, row by row. The first `labelRows` rows and the first `labelCols`',
-  '  columns are the labels the page prints, each 1 when not given. A cell may hold a reading in',
-  '  braces after its kanji, as an example does. `marked` lists the body cells the page marks, as',
-  '  [row, column], or [row, column, reason] when the page says why.',
+  '  columns are the labels the page prints, each 1 when not given. Each is a whole number from 1',
+  '  that leaves a body: at least one row below the label rows and one column after the label',
+  '  columns. A cell may hold a reading in braces after its kanji, as an example does. `marked`',
+  '  lists the body cells the page marks, as [row, column], or [row, column, reason] when the',
+  '  page says why. A reason is non-empty text.',
 ].join('\n');
 
 module.exports = {
