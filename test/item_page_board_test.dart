@@ -4,9 +4,10 @@
 // The page draws the item's tree: Mastered at the top, Check 1 to 3 with their windows from
 // kCheckWindows, Left Learning, the format pills with their dots in kBoardFormatOrder, and the
 // seed with its lesson and date. A status band names the stage, and the heading chip and the
-// tree name the same one. A play button says the item. Still to do and History sit below the
-// tree, and History labels an answer that added no tick as not counted. Rule numbers come from
-// the code's constants, never from literals.
+// tree name the same one. A play button says a Japanese title, and a title with no Japanese
+// draws none. Still to do and History sit below the tree, and History labels an answer that
+// added no tick as not counted. Rule numbers come from the code's constants, never from
+// literals.
 
 import 'dart:convert';
 import 'dart:io';
