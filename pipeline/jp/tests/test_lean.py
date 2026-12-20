@@ -413,6 +413,20 @@ def test_an_alternative_in_keys_that_is_the_fixed_tail_of_every_example_is_warne
     assert lean.warnings(fair) == []
 
 
+@pytest.mark.parametrize("key,keys", [
+    ("いいです", ["いいです"]),               # `keys` lists the key again
+    ("た", ["いいです", "いいです"]),          # `keys` lists one alternative twice
+    ("いいです", ["た", "いいです", "いいです"]),
+])
+def test_a_fixed_tail_key_that_keys_repeats_is_warned_once(doc, key, keys):
+    # The app's builder counts a repeated key once (p.allKeys), so one warning names it.
+    fair = _fair(doc)
+    fair["sheets"][0]["patterns"][2].update({"key": key, "keys": keys})
+    assert lean.errors(fair) == []
+    found = lean.warnings(fair)
+    assert [w.count("'いいです'") for w in found] == [1], found
+
+
 def test_a_key_that_ends_only_some_examples_is_not_warned(doc):
     fair = _fair(doc)
     fair["sheets"][0]["examples"].append(

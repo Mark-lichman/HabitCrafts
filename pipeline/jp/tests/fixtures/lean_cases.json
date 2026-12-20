@@ -297,6 +297,25 @@
     "patterns": [{"pattern": "〜た ほうが いいです", "explain": "advice", "key": "ほうが",
                   "keys": ["た", "いいです"]}]}]},
    "errors": [],
-   "warnings": ["sheet s1 pattern 0: key 'いいです' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes"]}
+   "warnings": ["sheet s1 pattern 0: key 'いいです' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes"]},
+
+  {"name": "a fixed-tail key that keys lists again warns once",
+   "doc": {"sheets": [{"id": "s1",
+    "examples": [{"text": "早{はや}く 寝{ね}た ほうが いいです。", "en": "You had better sleep early."},
+                 {"text": "薬{くすり}を 飲{の}んだ ほうが いいです。", "en": "You had better take medicine."}],
+    "patterns": [{"pattern": "〜た ほうが いいです", "explain": "advice", "key": "いいです",
+                  "keys": ["いいです"]}]}]},
+   "errors": [],
+   "warnings": ["sheet s1 pattern 0: key 'いいです' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes"]},
+
+  {"name": "a fixed-tail alternative that keys lists twice warns once, in first-seen order",
+   "doc": {"sheets": [{"id": "s1",
+    "examples": [{"text": "早{はや}く 寝{ね}た ほうが いいです。", "en": "You had better sleep early."},
+                 {"text": "薬{くすり}を 飲{の}んだ ほうが いいです。", "en": "You had better take medicine."}],
+    "patterns": [{"pattern": "〜た ほうが いいです", "explain": "advice", "key": "た",
+                  "keys": ["ほうが いいです", "いいです", "ほうが いいです", "いいです"]}]}]},
+   "errors": [],
+   "warnings": ["sheet s1 pattern 0: key 'ほうが いいです' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes",
+                "sheet s1 pattern 0: key 'いいです' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes"]}
  ]
 }
