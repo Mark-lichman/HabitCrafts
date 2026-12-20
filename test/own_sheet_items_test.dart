@@ -230,6 +230,23 @@ class _BrokenSource implements CourseSource {
       const FixtureCourseSource().picture(file);
 }
 
+/// A course that is offline before its first load: a [CourseUnavailable] that is not
+/// [CourseNoMaterial].
+class _UnavailableSource implements CourseSource {
+  const _UnavailableSource();
+
+  @override
+  Object? get owner => 'unavailable';
+
+  @override
+  Future<String> readFile(String name) async =>
+      throw const CourseUnavailable('offline');
+
+  @override
+  ImageProvider picture(String file) =>
+      const FixtureCourseSource().picture(file);
+}
+
 class _User extends BaseAuthUser {
   _User(this.id);
 
@@ -1046,6 +1063,16 @@ void main() {
           'way', () async {
         LessonCatalog.useSourceForTest(const _BrokenSource());
         await expectLater(courseItemLookup(), throwsA(isA<StateError>()));
+      });
+
+      test(
+          'courseItemLookup throws for a course that is offline before its '
+          'first load, and never reads it as no course', () async {
+        LessonCatalog.useSourceForTest(const _UnavailableSource());
+        await expectLater(
+            courseItemLookup(),
+            throwsA(isA<CourseUnavailable>()
+                .having((e) => e, 'kind', isNot(isA<CourseNoMaterial>()))));
       });
     });
   });
