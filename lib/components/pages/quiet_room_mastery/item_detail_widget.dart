@@ -5,8 +5,10 @@
 //   * under a word's kana, its kanji form when it has one and its English, read from the
 //     word's JpWord by item id (item_label.dart; onboarding plan 2026-12-11, Task 5, #396), so
 //     two words with one kana read apart. A words file that fails to load leaves out the kanji
-//     and takes the English from the word's own card. A play button beside the kana says the
-//     item (board LTItem, plan 2026-12-16-sheet-upload-and-extraction, Task 11, #494);
+//     and takes the English from the word's own card. A play button beside the heading says
+//     the item's Japanese title ([itemSpokenText]); a title with no Japanese, such as a
+//     conjugation's form key, draws none (board LTItem, plan
+//     2026-12-16-sheet-upload-and-extraction, Task 11, #494);
 //   * the status band: the stage chip ([StageChip], the D21 stage name and icon) and the band
 //     line ([statusBandLine]), "Learning, 7 of 10 ticks". The chip, the band and the tree all
 //     read one [ItemGrowth], so they name one stage (#487);
