@@ -17,10 +17,12 @@ const config = require('./config.js');
 const lean = require('./lean.js');
 const {
   ExtractError,
+  IMAGE_TYPES,
   extractSheet,
   monthKey,
   openRouterModel,
   parseReply,
+  readPages,
   readPromptFile,
   systemMessage,
 } = require('./extract.js');
@@ -77,14 +79,20 @@ function fakeDb(initial = {}) {
 function fakeBucket(files = {}) {
   const store = new Map(Object.entries(files));
   const downloads = [];
+  const deletes = [];
   return {
     store,
     downloads,
+    deletes,
     async getFiles({ prefix }) {
       const names = [...store.keys()].filter((n) => n.startsWith(prefix));
+      // Storage gives the size as a decimal string; a fake file may claim a size.
       return [names.map((name) => ({
         name,
-        metadata: { contentType: store.get(name).contentType },
+        metadata: {
+          contentType: store.get(name).contentType,
+          size: String(store.get(name).size ?? store.get(name).bytes.length),
+        },
         async download() {
           downloads.push(name);
           return [store.get(name).bytes];
@@ -95,6 +103,11 @@ function fakeBucket(files = {}) {
       return {
         async save(data, opts) {
           store.set(name, { bytes: Buffer.from(data), contentType: opts.contentType });
+        },
+        async delete(opts = {}) {
+          deletes.push(name);
+          if (!store.has(name) && !opts.ignoreNotFound) throw new Error(`NOT_FOUND: ${name}`);
+          store.delete(name);
         },
       };
     },
@@ -247,7 +260,7 @@ test('a reply that is not JSON is refused: the sheet fails and nothing is writte
   assert.equal(bucket.store.has(RESULT), false);
   assert.equal(db.docs.get(MATERIAL).status, 'failed');
   assert.equal(db.docs.get(MATERIAL).failure, 'malformed');
-  // The model was called, so the extraction counts.
+  // The extraction started, so it counts.
   assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
 });
 
@@ -280,11 +293,40 @@ test('a reply with no sheets list, or nothing to learn, is refused', async () =>
 });
 
 test('a model call that throws fails the sheet with model', async () => {
-  const { db, run } = setup({ reply: new Error('socket hang up') });
+  const { db, bucket, run } = setup({ reply: new Error('socket hang up') });
   assert.deepEqual(await run(), { status: 'failed', failure: 'model' });
   assert.equal(db.docs.get(MATERIAL).failure, 'model');
   // The detail never carries the thrown message, which could hold a key.
   assert.equal(db.docs.get(MATERIAL).failureDetail, 'the extraction stopped');
+  // The material still exists, so no result is deleted.
+  assert.deepEqual(bucket.deletes, []);
+});
+
+// ---- a material deleted during the run -----------------------------------------
+
+test('a material deleted during the model call leaves no lean.json behind', async () => {
+  const { db, bucket, model, run } = setup();
+  const complete = model.complete.bind(model);
+  model.complete = async (args) => {
+    db.docs.delete(MATERIAL);
+    return complete(args);
+  };
+  assert.deepEqual(await run(), { status: 'failed', failure: 'model' });
+  assert.equal(bucket.store.has(RESULT), false);
+  assert.deepEqual(bucket.deletes, [RESULT]);
+  assert.equal(db.docs.has(MATERIAL), false);
+});
+
+test('a material deleted before any result is written fails quietly', async () => {
+  const { db, bucket, model, run } = setup({ reply: new Error('socket hang up') });
+  const complete = model.complete.bind(model);
+  model.complete = async (args) => {
+    db.docs.delete(MATERIAL);
+    return complete(args);
+  };
+  assert.deepEqual(await run(), { status: 'failed', failure: 'model' });
+  assert.equal(bucket.store.has(RESULT), false);
+  assert.equal(db.docs.has(MATERIAL), false);
 });
 
 test('parseReply refuses text that is not JSON with ExtractError malformed', () => {
@@ -357,6 +399,89 @@ test('results and subfolders are not pages, and an upload with no page fails wit
   assert.deepEqual(await run(), { status: 'failed', failure: 'no-pages' });
   assert.equal(model.calls.length, 0);
   assert.equal(db.docs.has(USAGE), false);
+});
+
+// ---- the page types the model reads ----------------------------------------
+
+test('a declared image type outside IMAGE_TYPES is not a page, so the upload fails before the count', async () => {
+  for (const [name, contentType] of [
+    ['page-1.heic', 'image/heic'],
+    ['page-1.svg', 'image/svg+xml'],
+    ['page-1', 'image/tiff'],
+  ]) {
+    const files = { [`${FOLDER}${name}`]: { bytes: Buffer.from('IMG'), contentType } };
+    const { db, bucket, model, run } = setup({ files });
+    assert.deepEqual(await run(), { status: 'failed', failure: 'no-pages' }, contentType);
+    assert.equal(model.calls.length, 0);
+    assert.equal(bucket.downloads.length, 0);
+    assert.equal(db.docs.has(USAGE), false);
+  }
+});
+
+test('each image type the model reads passes on its declared type alone', async () => {
+  // The model reads these four types: a literal list, not read from extract.js.
+  const readable = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  assert.deepEqual([...new Set(Object.values(IMAGE_TYPES))].sort(), [...readable].sort());
+  for (const contentType of readable) {
+    const files = { [`${FOLDER}page-1`]: { bytes: Buffer.from('IMG'), contentType } };
+    const { model, run } = setup({ files });
+    assert.equal((await run()).status, 'review', contentType);
+    assert.ok(pagesSent(model.calls[0])[0].image_url.url.startsWith(`data:${contentType};base64,`));
+  }
+});
+
+test('a known extension still names the type when the declared type is outside IMAGE_TYPES', async () => {
+  const files = { [`${FOLDER}page-1.png`]: { bytes: Buffer.from('IMG'), contentType: 'application/octet-stream' } };
+  const { model, run } = setup({ files });
+  assert.equal((await run()).status, 'review');
+  assert.ok(pagesSent(model.calls[0])[0].image_url.url.startsWith('data:image/png;base64,'));
+});
+
+// ---- the page size cap -------------------------------------------------------
+
+test('the page size cap is 20 MiB', () => {
+  assert.equal(config.MAX_PAGE_BYTES, 20971520);
+});
+
+test('a page file over the size cap is never downloaded and fails before the count', async () => {
+  const files = {
+    [`${FOLDER}page-1.jpg`]: jpgFile('one'),
+    [`${FOLDER}page-2.pdf`]: { ...pdfFile(2), size: config.MAX_PAGE_BYTES + 1 },
+  };
+  const { db, bucket, model, run } = setup({ files });
+  assert.deepEqual(await run(), { status: 'failed', failure: 'no-pages' });
+  assert.deepEqual(bucket.downloads, []);
+  assert.equal(model.calls.length, 0);
+  assert.equal(db.docs.has(USAGE), false);
+  assert.equal(db.docs.get(MATERIAL).failureDetail, 'a page file is too large');
+});
+
+test('a page file of exactly the size cap is read', async () => {
+  const files = { [`${FOLDER}page-1.jpg`]: { ...jpgFile('one'), size: config.MAX_PAGE_BYTES } };
+  const { run } = setup({ files });
+  assert.equal((await run()).status, 'review');
+});
+
+test('the size cap comes from config.js', async () => {
+  const { db, model, deps } = setup({ files: { [`${FOLDER}page-1.jpg`]: jpgFile('one') } });
+  deps.config = { MAX_PAGE_BYTES: 3 };
+  assert.deepEqual(await extractSheet({ uid: UID, sheetId: SHEET }, deps),
+    { status: 'failed', failure: 'no-pages' });
+  assert.equal(model.calls.length, 0);
+  assert.equal(db.docs.has(USAGE), false);
+});
+
+test('readPages refuses a file over maxBytes before it downloads it', async () => {
+  const bucket = fakeBucket({
+    [`${FOLDER}a.jpg`]: jpgFile('a'),
+    [`${FOLDER}b.jpg`]: { ...jpgFile('b'), size: 11 },
+  });
+  const [files] = await bucket.getFiles({ prefix: FOLDER });
+  await assert.rejects(readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 10 }),
+    (e) => e instanceof ExtractError && e.failure === 'no-pages' && /too large/.test(e.message));
+  assert.deepEqual(bucket.downloads, [`${FOLDER}a.jpg`]);
+  const read = await readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 11 });
+  assert.equal(read.read, 2);
 });
 
 // ---- the usage count and its cap ------------------------------------------

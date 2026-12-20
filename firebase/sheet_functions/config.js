@@ -21,4 +21,8 @@ module.exports = {
   // Extractions per account per calendar month (UTC). An extraction past the
   // cap is never sent to the model: the material fails with `failure: 'cap'`.
   MONTHLY_EXTRACTION_CAP: 20,
+  // The largest page file the function reads, in bytes. Storage rules set no
+  // size limit, so an upload with a larger file fails with `failure:
+  // 'no-pages'` before the count and before any download.
+  MAX_PAGE_BYTES: 20 * 1024 * 1024,
 };

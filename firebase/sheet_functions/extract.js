@@ -16,9 +16,15 @@
 // - When the upload holds more pages than PAGE_CAP, the function reads only
 //   the first PAGE_CAP, in file name order, and records `cutPages: {read: n}`
 //   on the material: the model read pages 1 to n, and the rest were cut.
-// - Each extraction sent to the model adds 1 to `extractions` on
-//   users/{uid}/jp_usage/{yyyy-mm}, which only the server writes. At
-//   MONTHLY_EXTRACTION_CAP the function stops before the model call.
+// - Each extraction that starts adds 1 to `extractions` on
+//   users/{uid}/jp_usage/{yyyy-mm}, which only the server writes. The count
+//   comes before the pages are read, so a page that cannot be read still
+//   counts. At MONTHLY_EXTRACTION_CAP the function stops before the count.
+// - A page is a PDF or an image of a type in IMAGE_TYPES, at most
+//   MAX_PAGE_BYTES. An upload with a larger file fails with `no-pages`
+//   before the count.
+// - If the material is deleted while the extraction runs, the function
+//   deletes the lean.json it wrote.
 // - Goal links sit in the material's `goalIds` list, which the app writes.
 //
 // The model reads the PDF pages and pictures directly, so nothing here renders
@@ -90,13 +96,19 @@ function waiting(material) {
     && !material.extractionStartedAt;
 }
 
-/** The page type of a stored file: PDF_TYPE, an image type, or null for any other file. */
+/** The page type of a stored file: PDF_TYPE, a value of IMAGE_TYPES, or null for any other
+ * file. A declared image type outside IMAGE_TYPES (HEIC, SVG) is not a page type. */
 function pageType(file) {
   const ext = path.extname(file.name).toLowerCase();
   const declared = (file.metadata && file.metadata.contentType) || '';
   if (declared === PDF_TYPE || ext === '.pdf') return PDF_TYPE;
-  if (declared.startsWith('image/')) return declared;
+  if (Object.values(IMAGE_TYPES).includes(declared)) return declared;
   return IMAGE_TYPES[ext] || null;
+}
+
+/** True when the stored file's size is over [max] bytes. */
+function tooLarge(file, max) {
+  return Number(file.metadata && file.metadata.size) > max;
 }
 
 /** The sheet's page files, in name order (page-2 before page-10). Results such as lean.json
@@ -115,8 +127,9 @@ async function pageFiles(bucket, uid, sheetId) {
 /** The pages the model reads: no page past [cap], in file name order. Returns the parts to
  * send, the pages read, and `cut`: true when the upload holds a page past the cap. A file
  * that starts past the cap is never downloaded. A PDF that crosses the cap is cut with
- * pdf.firstPages(). */
-async function readPages(files, { pdf, cap }) {
+ * pdf.firstPages(). A file over [maxBytes] is never downloaded: it throws ExtractError
+ * no-pages. */
+async function readPages(files, { pdf, cap, maxBytes = config.MAX_PAGE_BYTES }) {
   const parts = [];
   let read = 0;
   let cut = false;
@@ -127,6 +140,7 @@ async function readPages(files, { pdf, cap }) {
     }
     const type = pageType(file);
     const name = path.basename(file.name);
+    if (tooLarge(file, maxBytes)) throw new ExtractError('no-pages', 'a page file is too large');
     const [bytes] = await file.download();
     const room = cap - read;
     if (type === PDF_TYPE) {
@@ -248,12 +262,24 @@ async function fail(ref, failure, extra = {}) {
   return { status: STATUS.failed, failure };
 }
 
+/** Deletes the sheet's lean.json when its material no longer exists, so a material deleted
+ * during the model call leaves no extracted text behind. Best effort. */
+async function dropOrphanResult(ref, bucket, uid, sheetId) {
+  try {
+    if ((await ref.get()).exists) return;
+    await bucket.file(resultPath(uid, sheetId)).delete({ ignoreNotFound: true });
+  } catch {
+    // A failed clean-up must not hide the extraction's own failure.
+  }
+}
+
 /**
  * Extracts the sheet [sheetId] of the account [uid].
  *
  * deps: { db, bucket, model, pdf, now, prompt?, readPrompt?, config? }
  * - db: Firestore (doc(path), runTransaction(fn)), as the admin SDK gives it.
- * - bucket: the Storage bucket (getFiles({prefix}), file(name).save(data, opts)).
+ * - bucket: the Storage bucket (getFiles({prefix}), file(name).save(data, opts),
+ *   file(name).delete({ignoreNotFound})).
  * - model: { complete({model, system, content, maxTokens}) -> {text} }.
  * - pdf: { pageCount(bytes), firstPages(bytes, n) }, used only for a PDF.
  * - now: () => Date.
@@ -277,6 +303,9 @@ async function extractSheet({ uid, sheetId }, deps) {
 
   const files = await pageFiles(bucket, uid, sheetId);
   if (!files.length) return fail(ref, 'no-pages');
+  if (files.some((f) => tooLarge(f, cfg.MAX_PAGE_BYTES))) {
+    return fail(ref, 'no-pages', { failureDetail: 'a page file is too large' });
+  }
 
   // Claim the sheet and count the extraction in one transaction, so a second
   // delivery of the trigger neither runs it twice nor counts it twice, and two
@@ -303,8 +332,9 @@ async function extractSheet({ uid, sheetId }, deps) {
   try {
     let pages;
     try {
-      pages = await readPages(files, { pdf, cap: cfg.PAGE_CAP });
-    } catch {
+      pages = await readPages(files, { pdf, cap: cfg.PAGE_CAP, maxBytes: cfg.MAX_PAGE_BYTES });
+    } catch (err) {
+      if (err instanceof ExtractError) throw err;
       throw new ExtractError('no-pages', 'a page file could not be read');
     }
     if (!pages.read) throw new ExtractError('no-pages', 'the upload holds no readable page');
@@ -341,6 +371,7 @@ async function extractSheet({ uid, sheetId }, deps) {
     const failure = err instanceof ExtractError ? err.failure : 'model';
     const detail = err instanceof ExtractError ? err.message : 'the extraction stopped';
     const result = await fail(ref, failure, { failureDetail: detail });
+    await dropOrphanResult(ref, bucket, uid, sheetId);
     return { ...result, ...(cutPages ? { cutPages } : {}) };
   }
 }
@@ -351,6 +382,7 @@ module.exports = {
   PROMPT_FILE,
   RESULT_FILE,
   STATUS,
+  IMAGE_TYPES,
   extractSheet,
   materialPath,
   monthKey,
