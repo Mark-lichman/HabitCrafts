@@ -42,10 +42,10 @@ import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common/sqlite_api.dart';
 
+import '/quiet_room/lessons/lesson_builder.dart' show replayLookup;
 import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
 import 'fsrs.dart';
-import 'item_catalog.dart' show ItemCatalog;
 import 'jp_event.dart';
 import 'jp_store.dart';
 import 'jp_store_web.dart';
@@ -345,10 +345,13 @@ enum MasteryRuleUpgrade {
 /// throws: a failure is reported ([reportCaught]) and leaves the flag unset, so a later call
 /// tries again ([sharedJpStore] retries in the same run when the course was missing). A
 /// course that could not load is reported only when [reportNoCourse] is true, so a retry
-/// does not report it each time. [lookup] is a test seam; the app loads the catalog.
+/// does not report it each time. [lookup] is a test seam; the app reads `replayLookup`
+/// (lesson_builder.dart), the catalog and then the items of the learner's own ready sheets,
+/// so the rebuild keeps the mastery of an uploaded sheet. A ready-sheet read that fails
+/// counts as a course that could not load, and the retry runs.
 Future<MasteryRuleUpgrade> upgradeMasteryRule(JpStore store,
     {Future<ItemLookup> Function()? lookup, bool reportNoCourse = true}) async {
-  final load = lookup ?? () async => (await ItemCatalog.load()).byId;
+  final load = lookup ?? replayLookup;
   var noCourse = false;
   try {
     await store.rebuildForMasteryRule(() async {

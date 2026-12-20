@@ -76,6 +76,7 @@ import '/components/pages/quiet_room_mastery/topics_widget.dart';
 import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
 import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
 import '/quiet_room/lessons/lesson_session_page.dart' show openLessonSession;
 import '/quiet_room/report_caught.dart';
@@ -265,7 +266,8 @@ class QuietRoomJapaneseWidget extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// follow (`withOwnSheetItems`).
   final ItemCatalog? catalog;
   final Clock clock;
 
@@ -288,6 +290,11 @@ class QuietRoomJapaneseWidget extends StatefulWidget {
 class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     with WidgetsBindingObserver {
   JpStore? _store;
+
+  /// The course catalog, loaded once.
+  ItemCatalog? _courseCatalog;
+
+  /// [_courseCatalog] with the items of the learner's own ready sheets, per launch.
   ItemCatalog? _catalog;
   Launch? _launch;
   Object? _launchError;
@@ -365,9 +372,13 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
     final run = ++_launchRun;
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
-      final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
+      final course =
+          _courseCatalog ??= widget.catalog ?? await ItemCatalog.load();
       final goals = await _loadGoals();
       final lessons = await launchLessons();
+      // The items of the learner's own ready sheets join, so the plan, the fold and the home
+      // lesson card know them (ownSheetItems, lesson_builder.dart).
+      final catalog = _catalog = withOwnSheetItems(course, lessons);
       final launch = await onLaunch(widget.clock.now(), store, catalog,
           LaunchSettings(goals: _Loaded(goals), lessons: lessons));
       final record =

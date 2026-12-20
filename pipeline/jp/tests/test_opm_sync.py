@@ -858,3 +858,77 @@ def test_sheet_opm_binding_guards_can_fail():
     assert _sheet_sections(md).keys() == {"SD9"}
     assert _ruling_blocks(md, "D5") == ["- a lesson pill (plan 2026-12-16, d5)."]
     assert _ruling_blocks(md, "D8") == []
+
+
+# ───────────── plan 2026-12-16 (sheet-upload-and-extraction), Task 5 ─────────────
+# SD5's Sheet Link names where the goal links are stored. The app stores them on the sheet's
+# material document (plan 2026-12-16 sheet-upload-and-extraction, D4), so the OPL sentence and
+# the drawn box must name the collection and the field the Dart source writes.
+
+GOAL_LINKING = REPO / "lib/quiet_room/sheets/goal_linking_widget.dart"
+MATERIALS = REPO / "lib/quiet_room/materials.dart"
+
+
+def _goal_link_collection() -> str:
+    """The collection under `users/{uid}` that SheetGoalLinks writes the goal links to."""
+    found = set(re.findall(r"firestore\.collection\('users/\$uid/(\w+)'\)",
+                           GOAL_LINKING.read_text(encoding="utf-8")))
+    assert len(found) == 1, f"expected one goal link collection, found {sorted(found)}"
+    return found.pop()
+
+
+def _goal_ids_field() -> str:
+    """The value of kGoalIdsField, the material field that holds the linked goal ids."""
+    m = re.search(r"const String kGoalIdsField = '(\w+)';",
+                  MATERIALS.read_text(encoding="utf-8"))
+    assert m, "materials.dart declares no kGoalIdsField"
+    return m.group(1)
+
+
+def _sheet_link_sentence(section: str) -> str:
+    """The one bullet of the SD5 section that says what yields Sheet Link."""
+    found = [_one_line(b) for b in re.split(r"\n(?=- )", section)
+             if "yields **Sheet Link**" in _one_line(b)]
+    assert len(found) == 1, f"expected one bullet that yields Sheet Link, found {len(found)}"
+    return found[0]
+
+
+def _sheet_link_misses(text: str, collection: str, field: str) -> list[str]:
+    """What [text], a statement of Sheet Link, gets wrong about where the links are stored."""
+    paths = re.findall(r"users/\{uid\}/[\w/{}]+", text)
+    want = f"users/{{uid}}/{collection}/{{id}}"
+    out = [f"names {p}, not {want}" for p in paths if p != want]
+    if want not in paths:
+        out.append(f"does not name {want}")
+    if not re.search(rf"\b{re.escape(field)}\b", text):
+        out.append(f"does not name the field {field}")
+    return out
+
+
+def test_sheet_opm_sheet_link_names_the_stored_path(sheet_drawio_text):
+    collection, field = _goal_link_collection(), _goal_ids_field()
+    md = SHEET_OPL.read_text(encoding="utf-8")
+    sentence = _sheet_link_sentence(_sheet_sections(md)["SD5"])
+    assert _sheet_link_misses(sentence, collection, field) == [], sentence
+    drawn = _cell_value(_sheet_pages(sheet_drawio_text)["SD5"], "SGL")
+    assert _sheet_link_misses(drawn, collection, field) == [], drawn
+
+
+def test_sheet_link_guard_can_fail():
+    good = "yields **Sheet Link** (`users/{uid}/jp_materials/{id}`, field `goalIds`)."
+    assert _sheet_link_misses(good, "jp_materials", "goalIds") == []
+    # A path the code never writes.
+    assert _sheet_link_misses(
+        "yields **Sheet Link** (`users/{uid}/jp_sheets/{sheetId}`, field `goalIds`).",
+        "jp_materials", "goalIds") == [
+            "names users/{uid}/jp_sheets/{sheetId}, not users/{uid}/jp_materials/{id}",
+            "does not name users/{uid}/jp_materials/{id}"]
+    # The right path with no field.
+    assert _sheet_link_misses("**Sheet Link** (`users/{uid}/jp_materials/{id}`).",
+                              "jp_materials", "goalIds") == ["does not name the field goalIds"]
+    # No path at all.
+    assert _sheet_link_misses("yields **Sheet Link**, field goalIds.",
+                              "jp_materials", "goalIds") == \
+        ["does not name users/{uid}/jp_materials/{id}"]
+    assert _sheet_link_sentence("- a\n- It yields **Sheet Link**\n  (here).\n- b") == \
+        "- It yields **Sheet Link** (here)."

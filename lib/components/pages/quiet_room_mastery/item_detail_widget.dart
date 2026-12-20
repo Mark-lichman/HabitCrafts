@@ -1020,7 +1020,7 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     final position = held ? _index : _index + 1;
     final open = held || _phase != _PracticePhase.asking
         ? null
-        : lessonOpenerFor(context, widget.openLesson);
+        : lessonOpenerFor(context, item, widget.openLesson);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

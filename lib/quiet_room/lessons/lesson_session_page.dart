@@ -25,7 +25,6 @@ import 'package:go_router/go_router.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart'
     show QrStudyScaffold;
-import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
@@ -36,7 +35,8 @@ import '/quiet_room/report_caught.dart';
 import '../tree/learning_tree.dart' show LessonPill;
 import '../tree/session_layout.dart' show LessonSessionScreen;
 import '../tree/your_tree_widget.dart' show YourTreeWidget;
-import 'lesson_builder.dart' show courseLessonSheets;
+import 'lesson_builder.dart'
+    show courseItemLookup, courseLessonSheets, lookupWithOwnSheets;
 import 'lesson_end_widget.dart';
 import 'lesson_model.dart';
 import 'lesson_session_widget.dart' show LessonPictureBuilder, LessonRun;
@@ -139,7 +139,8 @@ class LessonSessionPage extends StatefulWidget {
   /// Null reads the course's lessons (`courseLessonSheets`).
   final List<LessonSheet>? sheets;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// follow (`lookupWithOwnSheets`).
   final ItemLookup? lookup;
   final Clock clock;
 
@@ -179,7 +180,11 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
     try {
       final store = _store = widget.store ?? await sharedJpStore();
       final sheets = _sheets = widget.sheets ?? await courseLessonSheets();
-      _lookup = widget.lookup ?? (await ItemCatalog.load()).byId;
+      // The learner's own sheets add their items, so an answer on one folds (ownSheetItems).
+      // An account whose only material is its own ready sheets has no course catalog, so
+      // the course lookup knows no item (courseItemLookup).
+      _lookup = lookupWithOwnSheets(
+          widget.lookup ?? await courseItemLookup(), sheets);
       final found = findLesson(sheets, widget.lessonId);
       if (found == null) {
         throw StateError('no lesson ${widget.lessonId} in your course');

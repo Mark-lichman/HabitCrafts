@@ -430,7 +430,8 @@ class LessonSheet {
       {required this.id,
       required this.number,
       required this.title,
-      required this.lessons});
+      required this.lessons,
+      this.own = false});
 
   /// The sheet id, such as `L02`.
   final String id;
@@ -441,6 +442,10 @@ class LessonSheet {
   /// The sheet's title, or empty when the course gives none.
   final String title;
   final List<Lesson> lessons;
+
+  /// True for a sheet the learner uploaded and confirmed (`withReadySheets`). The course
+  /// catalog holds none of its items, so `ownSheetItems` makes them.
+  final bool own;
 }
 
 /// One lesson: a cut of one sheet's items, aimed at the lesson minutes target.

@@ -235,7 +235,10 @@ class ReadySheets {
 
   /// The ready sheets' records. A sheet whose lean file does not read is reported and left
   /// out, so the rest still open. A failed or timed-out materials read throws.
-  Future<List<LeanSheet>> sheets() async {
+  ///
+  /// With [strict], a lean file that does not read throws too, so the caller never takes a
+  /// part of the ready sheets for all of them ([readySheetLeanStrict]).
+  Future<List<LeanSheet>> sheets({bool strict = false}) async {
     final snap = await firestore
         .collection('users/$uid/jp_materials')
         .get()
@@ -251,6 +254,7 @@ class ReadySheets {
           try {
             return await _sheet(id, store);
           } catch (e, s) {
+            if (strict) rethrow;
             reportCaught(e, s, reason: 'ready sheet read');
             return const <LeanSheet>[];
           }
@@ -305,20 +309,35 @@ class ReadySheets {
   }
 }
 
-/// Replaces the Firebase read of [readySheetLean] in tests, so a test drives the app's own
-/// ready-sheet seam (`courseLessonSheets`, Your tree's default load) with no Firebase app.
+/// Replaces the Firebase read of [readySheetLean] and [readySheetLeanStrict] in tests, so a
+/// test drives the app's own ready-sheet seams (`courseLessonSheets`, Your tree's default
+/// load, `replayLookup`) with no Firebase app.
 @visibleForTesting
 Future<List<LeanSheet>> Function()? debugReadySheetLeanOverride;
 
-/// The signed-in account's ready sheets ([ReadySheets]). Signed out, or when the read
-/// fails, none: the failure is reported, and the course's own lessons still open.
-Future<List<LeanSheet>> readySheetLean() async {
+/// The signed-in account's ready sheets, all of them or a throw ([ReadySheets.sheets] with
+/// `strict`). For a reader that erases what it does not find, such as the study record's
+/// replay (`replayLookup` in lesson_builder.dart): a failed or timed-out read of the
+/// materials or of one lean file throws, and never reads as a sheet that is gone. Signed
+/// out, none: nobody owns a sheet, and the course load has already refused.
+Future<List<LeanSheet>> readySheetLeanStrict() => _readySheets(strict: true);
+
+/// The read behind [readySheetLean] and [readySheetLeanStrict]: the test override, or the
+/// signed-in account's [ReadySheets]. Throws what the read throws.
+Future<List<LeanSheet>> _readySheets({required bool strict}) async {
   final override = debugReadySheetLeanOverride;
   if (override != null) return override();
   final uid = _signedInUid();
   if (uid == null) return const [];
+  return ReadySheets.firebase(uid).sheets(strict: strict);
+}
+
+/// The signed-in account's ready sheets ([ReadySheets]). Signed out, or when the read
+/// fails, none: the failure is reported, and the course's own lessons still open. So a
+/// reader that erases what it does not find must read [readySheetLeanStrict].
+Future<List<LeanSheet>> readySheetLean() async {
   try {
-    return await ReadySheets.firebase(uid).sheets();
+    return await _readySheets(strict: false);
   } catch (e, s) {
     reportCaught(e, s, reason: 'ready sheets read');
     return const [];

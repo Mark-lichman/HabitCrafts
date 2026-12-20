@@ -83,7 +83,8 @@ stage (the asynchrony rule of opm-lesson-extraction).
 - **Romaji Converting** runs only when the script is romaji. It affects **Canonical Page**.
 - **Item Mining** requires **Canonical Page**, **Extraction Spec** and **LLM Engine**, and yields
   **Raw Items**. The sheet's shape picks the prompt. It uses the lean contract (see the extraction
-  test below): it copies what the page prints and invents nothing.
+  test below): it copies what the page prints and invents nothing, except a picture-only cue,
+  which the model writes and marks for review (plan 2026-12-16 sheet-upload-and-extraction, D17).
 - **Raw Items** are the lean records of the sheet. The module docstring of `pipeline/jp/lean.py`
   defines their fields and the values each may take, and it is the only place that lists them.
   This bullet names none, so the two never drift apart.
@@ -157,7 +158,7 @@ items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12
 
 - **Learner** handles **Goal Connecting** after Looks right: a skill, a big goal, or Not now. It
   requires **Found Items** and **Small Goals**, and yields **Sheet Link**
-  (`users/{uid}/jp_sheets/{sheetId}`).
+  (`users/{uid}/jp_materials/{id}`, field `goalIds`).
 - **Goal Connecting** invokes **Tool Matching** when a goal is picked.
 - **Tool Matching** yields **Tool Links**: a goal tool to a sheet item, by kana and then by
   meaning.

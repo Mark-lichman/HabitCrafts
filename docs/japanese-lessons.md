@@ -290,6 +290,11 @@ of Today. That page computes them from the store each time it opens.
 
 `item_catalog.dart` builds the catalog of items from the two lesson files once per loaded course.
 A failed course load keeps no catalog, and a new account gets a new one.
+The items of the learner's own ready sheets join the catalog that Today, Tonight, Review and
+Welcome back build their plans from, and the lookup of Your tree and the lesson session
+(`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. Every
+replay of the log reads `replayLookup`, which holds them, because a replay keeps no mastery for
+an id its lookup does not know.
 Each item has a stable id, the join key between the catalog, the attempt log and the schedule: a
 word's id is its image stem or, for a word with no image, its own id (`id` holds the same stem), and the header of `item_catalog.dart` lists the id
 shape of every kind. Each item has one or more **probes**, the question templates that can ask

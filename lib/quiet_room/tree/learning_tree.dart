@@ -16,9 +16,12 @@
 // * a lesson pill fills by its items' Learning ticks, so a lesson grows as it is answered;
 // * a skill pill fills by its items past Learning, as the goal tree's bar does.
 //
-// Each sheet is one branch with its lessons as pills, in sheet order. A small goal with no
-// item on any sheet is a gap (the OPM, SD5: a goal with no sheet shows as a gap, never as an
-// error). Goal linking is plan 2, so this model reads a goal's sheet off its item ids.
+// Each sheet is one branch with its lessons as pills, in sheet order. A goal has a sheet when
+// the learner linked a sheet on the tree to it (plan 2026-12-16-sheet-upload-and-extraction,
+// Task 5, D4, PIN-4: the links sit on the sheet's material), or when an item of the goal is on
+// a sheet's lessons. A small goal with neither is a gap (the OPM, SD5: a goal with no sheet
+// shows as a gap, never as an error). Each branch carries the goals its sheet is linked to, so
+// Your tree shows the sheet under them.
 
 import '../../components/pages/quiet_room_mastery/attempt.dart'
     show AttemptFormat, kFormatCreditsNeeded;
@@ -178,10 +181,15 @@ class LessonPill {
 
 /// One sheet as a branch: its lessons as pills, in sheet order.
 class SheetBranch {
-  const SheetBranch({required this.sheet, required this.pills});
+  const SheetBranch(
+      {required this.sheet, required this.pills, this.goals = const []});
 
   final LessonSheet sheet;
   final List<LessonPill> pills;
+
+  /// The shown small goals the learner linked this sheet to, in the order the goals were
+  /// given (PIN-4).
+  final List<SmallGoal> goals;
 
   /// The Learning ticks across the branch's pills.
   int get ticks => pills.fold(0, (sum, p) => sum + p.ticks);
@@ -211,7 +219,8 @@ class SkillPill {
   double get fill => total == 0 ? 0 : past / total;
 }
 
-/// A small goal with no sheet: no item of it is on any sheet's lessons.
+/// A small goal with no sheet: no sheet on the tree is linked to it, and no item of it is on
+/// any sheet's lessons.
 class GoalGap {
   const GoalGap({required this.skill});
 
@@ -251,7 +260,11 @@ class LearningTree {
 /// [lessonsDone] holds the ids of the lessons whose first run has ended
 /// (`resolveLessonsDone`). [smallGoals] give the skill pills and the gaps.
 /// [smallGoals] holds the goals to show (the caller leaves out paused and dropped goals), and
-/// each one with no item on any sheet becomes a gap.
+/// each one with no linked sheet and no item on any sheet becomes a gap.
+///
+/// [sheetGoals] maps a sheet id to the ids of the goals the learner linked it to
+/// (`goalLinksBySheet` in materials.dart, PIN-4). A link to a sheet not in [sheets], or to a
+/// goal not in [smallGoals], fills no gap.
 ///
 /// [formatsOf] names an item's formats as the item catalog does, such as
 /// `(id) => catalog.byId(id)?.formats` (operator ruling 2026-12-17). The fold's Learning exit
@@ -263,25 +276,37 @@ LearningTree learningTreeOf({
   required Set<AttemptFormat>? Function(String itemId) formatsOf,
   Set<String> lessonsDone = const {},
   Iterable<SmallGoal> smallGoals = const [],
+  Map<String, Set<String>> sheetGoals = const {},
 }) {
   final sheetList = sheets.toList();
+  final goals = smallGoals.toList();
   final items = <String, ItemGrowth>{};
   ItemGrowth growth(String id) =>
       items[id] ??= itemGrowthOf(id, mastery[id], formatsOf(id) ?? const {});
 
+  final linked = <String>{};
   final branches = [
     for (final s in sheetList)
-      SheetBranch(sheet: s, pills: [
-        for (final l in s.lessons)
-          LessonPill(
-            lesson: l,
-            items: [for (final i in l.items) growth(i.id)],
-            firstRunDone: lessonsDone.contains(l.id),
-          ),
-      ]),
+      SheetBranch(
+        sheet: s,
+        pills: [
+          for (final l in s.lessons)
+            LessonPill(
+              lesson: l,
+              items: [for (final i in l.items) growth(i.id)],
+              firstRunDone: lessonsDone.contains(l.id),
+            ),
+        ],
+        goals: [
+          for (final g in goals)
+            if (sheetGoals[s.id]?.contains(g.id) ?? false) g,
+        ],
+      ),
   ];
+  for (final b in branches) {
+    linked.addAll(b.goals.map((g) => g.id));
+  }
 
-  final goals = smallGoals.toList();
   bool left(String id) => _pastLearning(mastery[id]);
   final skills = [
     for (final g in goals)
@@ -294,7 +319,8 @@ LearningTree learningTreeOf({
   ];
   final gaps = [
     for (final g in goals)
-      if (!g.itemIds.any(items.containsKey)) GoalGap(skill: g),
+      if (!linked.contains(g.id) && !g.itemIds.any(items.containsKey))
+        GoalGap(skill: g),
   ];
   return LearningTree(
       branches: branches, skills: skills, gaps: gaps, items: items);

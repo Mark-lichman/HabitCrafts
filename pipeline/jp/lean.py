@@ -394,12 +394,14 @@ def warnings(doc: dict) -> list[str]:
     A pattern whose key or one of its keys is the fixed tail of every example that holds it
     is named, once per such key: its blank would fall on a phrase every example ends with,
     such as いいです after ほうが, and not on the part the rule changes (D19). The app's
-    builder blanks any of them, so each is checked."""
+    builder blanks any of them, so each is checked. The builder blanks one key per example
+    (`_keyOf` takes the first match), so a repeated key adds no second blank, and it is
+    named once."""
     found = []
     for sheet in doc.get("sheets", []):
         printed = [plain_of(e["text"]) for e in sheet.get("examples", [])]
         for k, pattern in enumerate(sheet.get("patterns", [])):
-            for key in [pattern["key"], *pattern.get("keys", [])]:
+            for key in dict.fromkeys([pattern["key"], *pattern.get("keys", [])]):
                 holding = [p for p in printed if key in p]
                 if holding and all(_fixed_tail(p, key) for p in holding):
                     found.append(f"sheet {sheet['id']} pattern {k}: key {key!r} is the fixed "

@@ -413,6 +413,21 @@ def test_an_alternative_in_keys_that_is_the_fixed_tail_of_every_example_is_warne
     assert lean.warnings(fair) == []
 
 
+@pytest.mark.parametrize("key,keys", [
+    ("いいです", ["いいです"]),               # `keys` lists the key again
+    ("た", ["いいです", "いいです"]),          # `keys` lists one alternative twice
+    ("いいです", ["た", "いいです", "いいです"]),
+])
+def test_a_fixed_tail_key_that_keys_repeats_is_warned_once(doc, key, keys):
+    # The app's builder blanks one key per example (_keyOf takes the first match), so a
+    # repeated key adds no second blank, and one warning names it.
+    fair = _fair(doc)
+    fair["sheets"][0]["patterns"][2].update({"key": key, "keys": keys})
+    assert lean.errors(fair) == []
+    found = lean.warnings(fair)
+    assert [w.count("'いいです'") for w in found] == [1], found
+
+
 def test_a_key_that_ends_only_some_examples_is_not_warned(doc):
     fair = _fair(doc)
     fair["sheets"][0]["examples"].append(
@@ -642,6 +657,26 @@ def test_the_opm_diagram_restates_no_contract_field():
     assert "pipeline/jp/lean.py" in box
     for name in _CONTRACT_NAMES:
         assert name not in box, name
+
+
+def test_the_opm_item_mining_bullet_carries_the_picture_cue_exception():
+    # The oracle is the contract docstring: its copy rule carries the picture-only exception
+    # of the sheet upload plan's D17, and the OPM's Item Mining bullet restates that rule.
+    rule = "invents nothing, except a picture-only cue, which the model writes and marks"
+    assert rule in " ".join(lean.__doc__.split())
+    docs = JP.parents[1] / "docs"
+    opm = (docs / "opm-sheet-extraction.md").read_text(encoding="utf-8")
+    mining = re.search(r"^- \*\*Item Mining\*\*.*?(?=^- )", opm, flags=re.S | re.M).group()
+    mining = " ".join(mining.split())
+    assert rule in mining, mining
+    # Two plans carry the date 2026-12-16 and each has its own D17, so the bullet names the plan.
+    cite = re.search(r"\(plan (2026-12-16) ([a-z-]+), D17\)", mining)
+    assert cite, mining
+    plan = docs / "plans" / f"{cite.group(1)}-{cite.group(2)}.md"
+    assert "| D17 | Picture-only cues |" in plan.read_text(encoding="utf-8"), plan.name
+    # No other line of the OPM states the copy rule without the exception.
+    flat = " ".join(opm.split())
+    assert flat.count("invents nothing") == flat.count(rule)
 
 
 # The upload: course_upload.py publishes the lean file per account, beside the course files.
