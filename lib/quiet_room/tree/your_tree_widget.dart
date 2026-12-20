@@ -208,10 +208,18 @@ String clusterStatusLine(LessonPill pill,
 }
 
 /// The one label a screen reader hears for [pill]'s cluster: "Lesson 1, 27 of 110 ticks,
-/// Growing", with no bare percent before it (#490).
-String clusterSemanticsLabel(LessonPill pill) =>
-    'Lesson ${pill.lesson.number}, ${pillTicksLine(pill)}, '
-    '${clusterStateName(clusterStateOf(pill))}';
+/// Growing", with no bare percent before it (#490). [justDone] and [suggested] add the
+/// status line's cues, under the same rule as [clusterStatusLine].
+String clusterSemanticsLabel(LessonPill pill,
+    {bool justDone = false, bool suggested = false}) {
+  final state = clusterStateOf(pill);
+  final label = 'Lesson ${pill.lesson.number}, ${pillTicksLine(pill)}, '
+      '${clusterStateName(state)}';
+  final withSuggested = suggested && state == ClusterState.notStarted
+      ? '$label, $kClusterSuggestedTomorrow'
+      : label;
+  return justDone ? '$withSuggested, $kClusterJustDone' : withSuggested;
+}
 
 /// What the `lesson_done` events tell Your tree: when each lesson's first run ended, and the
 /// lesson just done.
@@ -692,7 +700,8 @@ class _LeafCluster extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: clusterSemanticsLabel(pill),
+      label:
+          clusterSemanticsLabel(pill, justDone: justDone, suggested: suggested),
       onTap: onTap,
       excludeSemantics: true,
       child: cluster,

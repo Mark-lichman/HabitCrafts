@@ -5,10 +5,10 @@
 // leaf clusters on twigs (oldest at the bottom), a dashed gap for a goal with no sheet, and
 // Add a sheet when the tree is empty (drawn from board LTSheets under D21: plan
 // 2026-12-16-sheet-upload-and-extraction, Task 13; tree_board_test.dart covers the board's
-// cluster states, legend, halo, bands and labels). Add a sheet opens the sheet upload while `kSheetUploadReady` is true,
-// and the next-update sheet while it is false (plan 2026-12-16-sheet-upload-and-extraction,
-// Task 4, PIN-7, D20). A lesson pill opens
-// that lesson's session: the lesson session route under the app's router, else the page
+// cluster states, legend, halo, bands and labels). Add a sheet opens the sheet upload while
+// `kSheetUploadReady` is true, and the next-update sheet while it is false (plan
+// 2026-12-16-sheet-upload-and-extraction, Task 4, PIN-7, D20). A lesson pill opens that
+// lesson's session: the lesson session route under the app's router, else the page
 // itself. The page runs the lesson, then shows What grew, whose See your tree shows Your
 // tree with the run's growth: it pops back to the tree whose pill opened the session, and
 // opens the Your tree route for any other session. The item's tree shows the five stages
