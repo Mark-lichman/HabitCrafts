@@ -57,6 +57,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/welcome_back_wid
 import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/course_source_firebase.dart'
     show debugReadySheetLeanOverride, readySheetLean, readySheetLeanStrict;
+import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart'
+    show AllGoalsWidget;
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
@@ -758,6 +760,71 @@ void main() {
             contains(_water));
       });
     }
+  });
+
+  // Listening counts the Mastered items with a hear card (coreSkillsOf, core_skills.dart). Home
+  // and All goals both load the core skills over the course catalog with the ready-sheet items
+  // (withOwnSheetItems), so a Mastered own-sheet hear item counts on both panels.
+  group('A Mastered own-sheet hear item counts toward Listening', () {
+    tearDown(() => debugReadySheetLeanOverride = null);
+    final course = ItemCatalog.fromDocs({
+      'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+    }, {
+      'lessons': <Map<String, dynamic>>[],
+    });
+
+    /// A store where 水 of the learner's sheet is Mastered, and seeded, so Home opens Today.
+    Future<JpStoreMemory> masteredWater(WidgetTester tester) async =>
+        (await tester.runAsync(() async {
+          final water = ownSheetItems(await _ownSheets())
+              .firstWhere((i) => i.id == _water);
+          expect(water.formats, contains(AttemptFormat.hear));
+          final s = JpStoreMemory(clock: () => _now);
+          final day = localDay(_now);
+          await s.putMastery(MasteryState(
+              itemId: _water,
+              status: MasteryStatus.mastered,
+              masteredOn: day,
+              leftLearningOn: day - 20,
+              checks: 3));
+          await s.putMeta(kSeedFlag, _now.toIso8601String());
+          return s;
+        }))!;
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+    }
+
+    String text(WidgetTester tester, String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+
+    testWidgets('on the Home core skills', (tester) async {
+      debugReadySheetLeanOverride = () async => [_lean()];
+      final store = await masteredWater(tester);
+      await pumpStudyScreen(
+          tester,
+          QuietRoomJapaneseWidget(
+              store: store,
+              catalog: course,
+              clock: FixedClock(_now),
+              goals: const EmptyGoalSource()));
+      await settle(tester);
+      expect(text(tester, 'core-listening'), 'Listening 1 / 10: a first word');
+    });
+
+    testWidgets('on the All goals core skills bars', (tester) async {
+      debugReadySheetLeanOverride = () async => [_lean()];
+      final store = await masteredWater(tester);
+      await pumpStudyScreen(
+          tester,
+          AllGoalsWidget(
+              goals: const EmptyGoalSource(), store: store, catalog: course));
+      await settle(tester);
+      expect(text(tester, 'core-value-listening'), '1 of 10 · a first word');
+    });
   });
 
   group('Look at the sheet on an own-sheet card', () {
