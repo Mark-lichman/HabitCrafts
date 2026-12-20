@@ -2,15 +2,24 @@
 //
 // An account's material (plan 2026-12-11-onboarding, Task 7, D6, D7, #327): what feeds its
 // catalog when it has no course of its own. Each material is one Firestore document,
-// `users/{uid}/jp_materials/{id}`, with a `kind` (`starter`, `sample`, later `sheet`), the
-// `sampleId` of a sample and the `addedAt` time. Only the owner reads or writes them
-// (firebase/firestore.rules).
+// `users/{uid}/jp_materials/{id}`, with a `kind` (`starter`, `sample` or `sheet`), the
+// `sampleId` of a sample, the `status` of a sheet and the `addedAt` time. Only the owner reads
+// or writes them (firebase/firestore.rules).
 //
 // - The starter course is built into the app: [kStarterCourseAsset], written by
 //   pipeline/jp/starter_kana.py.
 // - A sample is a course folder in Storage at `samples/jp/{sampleId}/`, laid out as an
 //   account's `course/` folder, with its own `manifest.json` (pipeline/jp/course_upload.py
 //   --sample). Any signed-in learner may read it (firebase/storage.rules).
+// - A sheet is the learner's own study sheet (plan 2026-12-16-sheet-upload-and-extraction,
+//   Task 3, D8): its pages sit in Storage under `users/{uid}/sheets/{id}/`, and adding the
+//   material starts the extraction (firebase/sheet_functions/extract.js). Its `status` moves
+//   through [kSheetExtracting], [kSheetReview] or [kSheetFailed], then [kSheetReady]. The
+//   upload and the job view are lib/quiet_room/sheets/.
+//
+// A kind this build does not know reads as null and is skipped. The app writes a material
+// only when the learner adds it, and never writes back one it read, so a build older than a
+// kind leaves that material unchanged on the account.
 //
 // [AccountCourseSource] (course_source.dart) reads the materials only when the account has
 // no course manifest. It joins the starter course and each sample into one words file and
@@ -57,6 +66,13 @@ bool isSampleId(String? id) => id != null && _sampleId.hasMatch(id);
 
 final RegExp _sampleId = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
 
+/// The status of a sheet material. The extraction writes the first three, and the app writes
+/// [kSheetReady] at Looks right (firebase/sheet_functions/extract.js).
+const String kSheetExtracting = 'extracting';
+const String kSheetReview = 'review';
+const String kSheetFailed = 'failed';
+const String kSheetReady = 'ready';
+
 /// One material of an account: `users/{uid}/jp_materials/{id}`.
 @immutable
 class CourseMaterial {
@@ -64,8 +80,18 @@ class CourseMaterial {
     required this.id,
     required this.kind,
     this.sampleId,
+    this.status,
     this.addedAt,
   });
+
+  /// The learner's sheet [id], new: its pages are uploaded and its extraction starts when it
+  /// is added.
+  factory CourseMaterial.sheet(String id, {DateTime? addedAt}) =>
+      CourseMaterial(
+          id: id,
+          kind: MaterialKind.sheet,
+          status: kSheetExtracting,
+          addedAt: addedAt);
 
   /// The starter course. Its id is fixed, so adding it twice keeps one document.
   factory CourseMaterial.starter({DateTime? addedAt}) => CourseMaterial(
@@ -83,11 +109,13 @@ class CourseMaterial {
   /// not a [DateTime] reads as null.
   factory CourseMaterial.fromMap(String id, Map<String, Object?> data) {
     final sample = data['sampleId'];
+    final status = data['status'];
     final added = data['addedAt'];
     return CourseMaterial(
       id: id,
       kind: MaterialKind.parse(data['kind']),
       sampleId: sample is String ? sample : null,
+      status: status is String ? status : null,
       addedAt: added is DateTime ? added : null,
     );
   }
@@ -99,6 +127,9 @@ class CourseMaterial {
 
   /// The sample's id, for a sample.
   final String? sampleId;
+
+  /// A sheet's status: [kSheetExtracting], [kSheetReview], [kSheetFailed] or [kSheetReady].
+  final String? status;
 
   final DateTime? addedAt;
 
@@ -112,6 +143,7 @@ class CourseMaterial {
   Map<String, Object?> toMap() => {
         if (kind != null) 'kind': kind!.name,
         if (sampleId != null) 'sampleId': sampleId,
+        if (status != null) 'status': status,
         if (addedAt != null) 'addedAt': addedAt,
       };
 
@@ -121,10 +153,11 @@ class CourseMaterial {
       other.id == id &&
       other.kind == kind &&
       other.sampleId == sampleId &&
+      other.status == status &&
       other.addedAt == addedAt;
 
   @override
-  int get hashCode => Object.hash(id, kind, sampleId, addedAt);
+  int get hashCode => Object.hash(id, kind, sampleId, status, addedAt);
 
   @override
   String toString() => 'CourseMaterial($id, ${kind?.name}, $sampleId)';

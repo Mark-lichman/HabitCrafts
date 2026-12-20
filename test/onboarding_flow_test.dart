@@ -1,7 +1,9 @@
 // The onboarding steps up to the level (plan 2026-12-11-onboarding, Task 14, End state 5, D2,
 // D3, D4). The welcome opens the material step. The material step offers, in this order,
 // "Add your study sheet", "Try a sample sheet" and "I am new to Japanese". The study sheet
-// opens the next-update sheet and uploads nothing while `kSheetUploadReady` is false. A sample
+// opens the sheet upload while upload is on (plan 2026-12-16-sheet-upload-and-extraction,
+// Task 3, D12), and the next-update sheet, which uploads nothing, while it is off (D20). The
+// committed switch, `kSheetUploadReady`, follows the eval (test/sheet_upload_test.dart). A sample
 // comes from `samples/jp/index.json`, and a tap shows what it holds before it is added. The
 // level step asks in plain words. Each step saves to `users/{uid}/jp_profile/onboarding`, so a
 // restart, or another device, opens the step the learner was on. On a wide web window the
@@ -23,6 +25,8 @@ import 'package:habit_craft/quiet_room/materials.dart';
 import 'package:habit_craft/quiet_room/onboarding/material_step.dart';
 import 'package:habit_craft/quiet_room/onboarding/onboarding_state.dart';
 import 'package:habit_craft/quiet_room/onboarding/onboarding_widget.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
 
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -123,11 +127,30 @@ class _Harness {
   Future<Map<String, dynamic>?> doc() async =>
       (await firestore.doc('users/u1/jp_profile/onboarding').get()).data();
 
-  Widget widget({Map<String, OnboardingStepBuilder> laterSteps = const {}}) =>
+  /// The sheet pages uploaded, by path.
+  final Map<String, Uint8List> pages = {};
+
+  /// What the file picker returns.
+  List<SheetFile>? picked = [
+    SheetFile(name: 'class.pdf', bytes: Uint8List.fromList([1, 2, 3])),
+  ];
+
+  late final SheetUploader uploader = SheetUploader(
+    uid: 'u1',
+    firestore: firestore,
+    putPage: (path, bytes, type) async => pages[path] = bytes,
+    pick: () async => picked,
+  );
+
+  Widget widget(
+          {Map<String, OnboardingStepBuilder> laterSteps = const {},
+          bool uploadReady = kSheetUploadReady}) =>
       OnboardingWidget(
         store: store,
         materials: materials,
         shelf: storage.shelf,
+        sheetUploader: uploader,
+        sheetUploadReady: uploadReady,
         onMaterialAdded: () => refreshed++,
         laterSteps: laterSteps,
       );
@@ -219,18 +242,50 @@ void main() {
   });
 
   testWidgets(
-      'Add your study sheet opens the next-update sheet and uploads nothing (D3)',
-      (tester) async {
-    expect(kSheetUploadReady, isFalse);
+      'Add your study sheet opens the upload, which adds the sheet, and the step '
+      'moves on with it (D12, PIN-12)', (tester) async {
     final h = _Harness();
     await h.store.save(const OnboardingState(step: kOnboardingStepMaterial));
-    await _pump(tester, h.widget());
+    await _pump(tester, h.widget(uploadReady: true));
+
+    await _tap(tester, find.text(kAddSheetLabel));
+
+    expect(find.text(kNextUpdateLine), findsNothing);
+    expect(find.byKey(const ValueKey('sheet-upload')), findsOneWidget);
+    _expectPlainWords(tester);
+
+    await _tap(tester, find.text(kSheetPickLabel));
+    final sheets =
+        (await h.firestore.collection('users/u1/jp_materials').get()).docs;
+    expect(sheets, hasLength(1));
+    final id = sheets.single.id;
+    expect(sheets.single.data()['kind'], 'sheet');
+    expect(sheets.single.data()['status'], kSheetExtracting);
+    expect(h.pages.keys, ['users/u1/sheets/$id/page-1.pdf']);
+    expect(find.text(kSheetExtractingLine), findsOneWidget);
+    _expectPlainWords(tester);
+
+    await _tap(tester, find.text(kSheetDoneLabel));
+    expect((await h.doc())!['step'], kOnboardingStepLevel);
+    expect((await h.doc())!['material'], 'sheet');
+    expect(h.refreshed, 1);
+    expect(h.materials.added, isEmpty,
+        reason: 'the upload added the sheet, so the step adds nothing');
+  });
+
+  testWidgets(
+      'while upload is off (an eval miss, D20), Add your study sheet opens the '
+      'next-update sheet and uploads nothing (D3)', (tester) async {
+    final h = _Harness();
+    await h.store.save(const OnboardingState(step: kOnboardingStepMaterial));
+    await _pump(tester, h.widget(uploadReady: false));
 
     await _tap(tester, find.text(kAddSheetLabel));
 
     expect(find.text(kNextUpdateLine), findsOneWidget);
     _expectPlainWords(tester);
     expect(h.materials.added, isEmpty);
+    expect(h.pages, isEmpty);
     expect(h.storage.reads, isEmpty);
     expect((await h.doc())!['step'], kOnboardingStepMaterial);
     expect((await h.doc())!.containsKey('material'), isFalse);
