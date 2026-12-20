@@ -399,7 +399,11 @@ void main() {
     final section = doc.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
     expect(
         section,
-        contains('The core skills on Home and on All goals count them too '
-            '(Listening counts a Mastered own-sheet item with a hear card).'));
+        contains('Home and All goals load the core skills over that merged '
+            'catalog, and only Listening counts an own-sheet item (a Mastered '
+            'one with a hear card). Words and Grammar count items on a course '
+            'lesson, so an own-sheet item adds to neither.'));
+    expect(section, isNot(contains('count them too')),
+        reason: 'the old sentence said every core skill counts them');
   });
 }
