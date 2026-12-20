@@ -376,12 +376,41 @@ void main() {
 
       await _tap(tester, _key('sheet-review-looks-right'));
 
-      expect(find.text(kSheetReviewSaveFailedLine), findsOneWidget);
+      // A retry never saves a sheet that left review, so the line does not blame the
+      // connection.
+      expect(
+          find.text(
+              'This sheet is no longer waiting for your check. Go back to Your tree.'),
+          findsOneWidget);
+      expect(find.text(kSheetReviewNotInReviewLine), findsOneWidget);
+      expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
       expect(popped, isEmpty);
       expect(await h.status(_id), kSheetExtracting);
       expect(h.files.types, isEmpty);
       expect(caught.reasons, [kSheetReviewSaveReason]);
       expect(caught.reports.single.error, isA<SheetNotInReview>());
+    });
+
+    testWidgets(
+        'Looks right that fails to write says to check the connection, '
+        'and leaves the sheet in review', (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final caught = CaughtCapture();
+      final popped = <bool?>[];
+      await _pumpReview(tester, h, popped: popped);
+
+      h.files.offline = true;
+      await _tap(tester, _key('sheet-review-looks-right'));
+
+      expect(
+          find.text('That did not save. Check the connection and try again.'),
+          findsOneWidget);
+      expect(find.text(kSheetReviewNotInReviewLine), findsNothing);
+      expect(popped, isEmpty);
+      expect(await h.status(_id), kSheetReview);
+      expect(caught.reasons, [kSheetReviewSaveReason]);
+      expect(caught.reports.single.error, isA<StateError>());
     });
 
     testWidgets('with every word and sentence removed, Looks right is off',
@@ -541,6 +570,74 @@ void main() {
       final sheets = await h.ready.sheets();
       expect([for (final s in sheets) s.id], [_id]);
       expect(caught.reasons, ['ready sheet read']);
+    });
+  });
+
+  group(
+      "The app's own lesson load adds a sheet only after Looks right "
+      '(End states 4 and 15)', () {
+    // courseLessonSheets is the one seam Home, the daily practice launch, the session page
+    // and Your tree read ready sheets through. The override stands in only for the Firebase
+    // read inside readySheetLean, so these cases fail if the seam stops joining it.
+    tearDown(() => debugReadySheetLeanOverride = null);
+
+    /// Your tree as the app builds it: no loadSheets, so it reads courseLessonSheets.
+    Future<void> pumpDefaultTree(WidgetTester tester, _Harness h) async {
+      debugReadySheetLeanOverride = h.ready.sheets;
+      _tall(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: YourTree(
+            store: JpStoreMemory(clock: () => _t0),
+            lookup: (_) => null,
+            goals: const EmptyGoalSource(),
+            clock: FixedClock(_t0),
+            uploadReady: true,
+            reviewer: h.reviewer,
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    test(
+        'courseLessonSheets lists the sheet after the course, and only once ready',
+        () async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      debugReadySheetLeanOverride = h.ready.sheets;
+
+      final before = [for (final s in await courseLessonSheets()) s.id];
+      expect(before, isNotEmpty);
+      expect(before, isNot(contains(_id)));
+
+      await h.reviewer.confirm(_id, _lean());
+      final after = [for (final s in await courseLessonSheets()) s.id];
+      expect(after, [...before, _id]);
+    });
+
+    testWidgets(
+        'Your tree with no loadSheets shows the ready sheet on its branch',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReady);
+      await pumpDefaultTree(tester, h);
+
+      final branch = _key('tree-branch $_id');
+      expect(branch, findsOneWidget);
+      expect(find.descendant(of: branch, matching: find.text('At the cafe')),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'Your tree with no loadSheets shows no branch for a sheet in review',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      await pumpDefaultTree(tester, h);
+
+      expect(_key('tree-branch $_id'), findsNothing);
+      expect(_key('tree-sheet-waiting $_id'), findsOneWidget);
     });
   });
 

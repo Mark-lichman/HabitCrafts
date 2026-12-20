@@ -57,6 +57,8 @@ const String kSheetReviewLoadFailedLine =
     'Your sheet did not load. Check the connection and try again.';
 const String kSheetReviewSaveFailedLine =
     'That did not save. Check the connection and try again.';
+const String kSheetReviewNotInReviewLine =
+    'This sheet is no longer waiting for your check. Go back to Your tree.';
 const String kSheetReviewLoadingLine = 'Loading your sheet…';
 const String kSheetReviewTryAgainLabel = 'Try again';
 
@@ -96,7 +98,7 @@ String? checkLabelOf(Object? from) => switch (from) {
       _ => null,
     };
 
-/// "1 thing", "3 things".
+/// "1 thing to learn", "3 things to learn".
 String _things(int n) => n == 1 ? '1 thing to learn' : '$n things to learn';
 
 /// The lesson cut's line for [lesson]: its number, its item count and its minutes.
@@ -220,7 +222,9 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
   _Json? _doc;
   bool _loadFailed = false;
   bool _busy = false;
-  bool _saveFailed = false;
+
+  /// Why the last Looks right did not save, or null when it has not failed.
+  String? _saveFailedLine;
 
   @override
   void initState() {
@@ -289,23 +293,28 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
     if (doc == null || _busy) return;
     setState(() {
       _busy = true;
-      _saveFailed = false;
+      _saveFailedLine = null;
     });
-    var ok = false;
+    String? failed;
     try {
       await widget.reviewer.confirm(widget.sheetId, doc);
-      ok = true;
+    } on SheetNotInReview catch (e, s) {
+      // A retry never saves a sheet that left review, so the line does not blame the
+      // connection.
+      reportCaught(e, s, reason: kSheetReviewSaveReason);
+      failed = kSheetReviewNotInReviewLine;
     } catch (e, s) {
       reportCaught(e, s, reason: kSheetReviewSaveReason);
+      failed = kSheetReviewSaveFailedLine;
     }
     if (!mounted) return;
-    if (ok) {
+    if (failed == null) {
       Navigator.of(context).pop(true);
       return;
     }
     setState(() {
       _busy = false;
-      _saveFailed = true;
+      _saveFailedLine = failed;
     });
   }
 
@@ -397,9 +406,9 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
         label: kLooksRightLabel,
         onPressed: _busy || lessonCount == 0 ? null : _looksRight,
       ),
-      if (_saveFailed) ...[
+      if (_saveFailedLine case final line?) ...[
         const SizedBox(height: QuietRoomMetrics.space12),
-        Text(kSheetReviewSaveFailedLine, style: qrText(t, color: t.clay600)),
+        Text(line, style: qrText(t, color: t.clay600)),
       ],
     ];
   }

@@ -2,8 +2,8 @@
 //
 // The upload screen and the job view of a learner's own study sheet (plan
 // 2026-12-16-sheet-upload-and-extraction, Task 3, D12, PIN-12). [openSheetUpload] opens the
-// screen. Onboarding's "Add your study sheet" opens it while `kSheetUploadReady` is true
-// (onboarding/material_step.dart).
+// screen. Onboarding's "Add your study sheet" (onboarding/material_step.dart) and Your
+// tree's Add a sheet (tree/your_tree_widget.dart) open it while `kSheetUploadReady` is true.
 //
 // The screen asks for a PDF or pictures, uploads them, adds the `sheet` material, and then
 // shows the job from the material's `status` (sheet_upload.dart):

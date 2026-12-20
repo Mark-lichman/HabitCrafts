@@ -296,9 +296,16 @@ class ReadySheets {
   }
 }
 
+/// Replaces the Firebase read of [readySheetLean] in tests, so a test drives the app's own
+/// ready-sheet seam (`courseLessonSheets`, Your tree's default load) with no Firebase app.
+@visibleForTesting
+Future<List<LeanSheet>> Function()? debugReadySheetLeanOverride;
+
 /// The signed-in account's ready sheets ([ReadySheets]). Signed out, or when the read
 /// fails, none: the failure is reported, and the course's own lessons still open.
 Future<List<LeanSheet>> readySheetLean() async {
+  final override = debugReadySheetLeanOverride;
+  if (override != null) return override();
   final uid = _signedInUid();
   if (uid == null) return const [];
   try {
