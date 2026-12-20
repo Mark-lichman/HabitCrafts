@@ -29,6 +29,8 @@ It became the default of `JpSyncHost`, of `upgradeMasteryRule` and of the study 
 Rule: when a task adds a new item source to a lookup, grep every caller of `replayLog` (`rebuild`, `rebuildForMasteryRule`, `importLog`, `mergeImport`) and give each the same lookup. A test must run a real `store.rebuild` with the helper's lookup and assert the mastery row survives. Add the contrast case: the course-only lookup drops it.
 Keep `catalogLookup` for `AttemptRecorder`, so a drill write does not read the ready sheets.
 
+Phase 4 update (task seed-1): the narrow catch in `courseItemLookup` got two guards. One test throws a `StateError` from the course source and expects it to propagate. One throws `CourseUnavailable('offline')`, which is not `CourseNoMaterial`, and expects it to propagate too. The first test alone passes if the catch widens to `on CourseUnavailable`, because `CourseNoMaterial` extends `CourseUnavailable`. Pattern: when a catch names one subclass, test a sibling and a parent that must not match. Seen in `test/own_sheet_items_test.dart` (`_BrokenSource`, `_UnavailableSource`) at the phase 4 tip.
+
 Follow-up docs, absorbed in the phase 3 sweep: the `JpSync` lookup field comment, the `ItemLookup` typedef doc and the `rebuildForMasteryRule` doc each named the course catalog alone.
 The throw has a cost, see [[a-replay-lookup-that-reads-the-network-holds-the-whole-sync-when-the-read-fails]].
 
