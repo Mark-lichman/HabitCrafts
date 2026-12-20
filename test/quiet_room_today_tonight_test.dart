@@ -6,8 +6,10 @@
 // Japanese home. Both screens build the one shared widget (tonight_card.dart), and the group
 // 'one shared card on both screens' pins that the two show the same card for the same store.
 // Under the practice card both homes show one lesson card (plan
-// 2026-12-16-lessons-and-learning-tree, Task 13, End state 9): the oldest unfinished lesson,
-// the garden count by stage and Choose another. test/lesson_launch_test.dart covers its tap.
+// 2026-12-16-lessons-and-learning-tree, Task 13, End state 9): the oldest unfinished lesson
+// and Choose another. test/lesson_launch_test.dart covers its tap. Under it sits the Your tree
+// card with the stage counts (plan 2026-12-16-sheet-upload-and-extraction, Task 14, board
+// LTHome; test/home_board_test.dart covers it).
 //
 // Today reads no habits (plan 2026-12-06 design update, Task 1, PIN-2). Each test hands the
 // screen a memory store, the test course, a fixed clock and a goal source of its own.
@@ -233,9 +235,11 @@ Future<void> pumpHome(WidgetTester tester, JpStore store) async {
 final Finder lessonCard = find.byKey(const ValueKey('today-card'));
 final Finder extraCard = find.byKey(const ValueKey('extra-card'));
 final Finder homeLessonCard = find.byKey(const ValueKey('home-lesson-card'));
+final Finder treeCard = find.byKey(const ValueKey('home-tree-card'));
 
 /// The texts of the Tonight card (the practice card, the Extra practice card when it shows,
-/// then the home lesson card), without the heading each screen gives the practice card.
+/// then the home lesson card and the Your tree card), without the heading each screen gives
+/// the practice card.
 List<String?> tonightTexts(WidgetTester tester) {
   const headings = {
     kTonightLabel,
@@ -243,7 +247,7 @@ List<String?> tonightTexts(WidgetTester tester) {
     DailyPracticeCard.title,
   };
   return [
-    for (final card in [lessonCard, extraCard, homeLessonCard])
+    for (final card in [lessonCard, extraCard, homeLessonCard, treeCard])
       for (final t in tester.widgetList<Text>(
           find.descendant(of: card, matching: find.byType(Text))))
         if (!headings.contains(t.data)) t.data,
@@ -690,8 +694,9 @@ void main() {
   });
 
   // Home pairs daily practice with one lesson (plan 2026-12-16-lessons-and-learning-tree,
-  // Task 13, D11, PIN-11). The lesson card names the oldest unfinished lesson, its items and
-  // the garden count by stage, with Choose another while another lesson is unfinished.
+  // Task 13, D11, PIN-11). The lesson card names the oldest unfinished lesson, its items,
+  // minutes and source, with Choose another while another lesson is unfinished. The Your tree
+  // card under it holds the stage counts (plan 2026-12-16-sheet-upload-and-extraction, Task 14).
   group('home shows daily practice and one lesson card (End state 9)', () {
     /// The home lesson the card should show for [store], read as the screens read it.
     Future<HomeLesson> expected(WidgetTester tester, JpStore store) async =>
@@ -704,7 +709,7 @@ void main() {
     ]) {
       testWidgets(
           '$name: the practice card, then one lesson card with the oldest unfinished '
-          'lesson, the garden count and Choose another', (tester) async {
+          'lesson and Choose another, then the stage counts', (tester) async {
         final store = await seededStore();
         final home = await expected(tester, store);
         final lesson = home.lesson!;
@@ -719,14 +724,25 @@ void main() {
             find.descendant(of: homeLessonCard, matching: f);
         expect(inCard(find.text(kHomeLessonLabel)), findsOneWidget);
         expect(inCard(find.text(home.titleOf(lesson))), findsOneWidget);
-        expect(inCard(find.text(homeLessonItemsLine(lesson))), findsOneWidget);
+        expect(
+            inCard(find.text(homeLessonMetaLine(lesson, home.sheetOf(lesson)))),
+            findsOneWidget);
         expect(inCard(find.text('Start')), findsNothing,
             reason: 'the practice card holds the one loud Start');
-        // The garden count: one count per stage, the course's items by stage.
+        // The Your tree card, under the lesson card: one count per stage, the course's items
+        // by stage (board LTHome, Task 14).
+        expect(treeCard, findsOneWidget);
+        expect(tester.getRect(homeLessonCard).bottom,
+            lessThan(tester.getRect(treeCard).top));
         for (final s in ItemStage.values) {
-          final count = tester.widget<Text>(
-              inCard(find.byKey(ValueKey('home-garden ${s.name}'))));
-          expect(count.data, '${home.garden[s]}', reason: s.name);
+          final row = find.descendant(
+              of: treeCard,
+              matching: find.byKey(ValueKey('home-stage ${s.name}')));
+          expect(
+              find.descendant(
+                  of: row, matching: find.text('${home.garden[s]}')),
+              findsOneWidget,
+              reason: s.name);
         }
         expect(home.garden[ItemStage.seed], greaterThan(0));
         expect(home.others, isNotEmpty);

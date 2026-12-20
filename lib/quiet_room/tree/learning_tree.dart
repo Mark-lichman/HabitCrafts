@@ -12,6 +12,9 @@
 // * petals: one petal per check passed, below [kChecksToMaster];
 // * blossom: Mastered. A miss after Mastered keeps the label, so it keeps the blossom.
 //
+// One count function ([stageCountOf]) counts items by stage. Home's stage counts and the core
+// skills' studied count both call it, and "studied" is every item past Seed (#488, D15).
+//
 // Pills keep the skill tree's four states ([SkillStatus]). Their fill differs by pill (D5):
 // * a lesson pill fills by its items' Learning ticks, so a lesson grows as it is answered;
 // * a skill pill fills by its items past Learning, as the goal tree's bar does.
@@ -58,6 +61,31 @@ ItemStage stageOf(MasteryState? state) => switch (state?.status) {
       // An old-rule Shaky item was Mastered once (mastery_rule.dart).
       MasteryStatus.mastered || MasteryStatus.shaky => ItemStage.blossom,
     };
+
+/// The one stage count (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #488, D15,
+/// PIN-15): how many of [itemIds] sit at each stage, where [stage] names an item's stage. An
+/// id listed twice counts once. Every stage has an entry, zero when no item sits there.
+///
+/// Your tree's stage counts on Home (`gardenCountOf`, tonight_card.dart) and the core skills'
+/// studied count (`coreSkillsOf`, core_skills.dart) both call it, so the two agree. Pure.
+Map<ItemStage, int> stageCountOf(
+    Iterable<String> itemIds, ItemStage Function(String itemId) stage) {
+  final seen = <String>{};
+  final count = {for (final s in ItemStage.values) s: 0};
+  for (final id in itemIds) {
+    if (seen.add(id)) {
+      final s = stage(id);
+      count[s] = count[s]! + 1;
+    }
+  }
+  return count;
+}
+
+/// The items of a [stageCountOf] count past Seed: met in a lesson or practice. The core
+/// skills call them studied (D15).
+int itemsPastSeed(Map<ItemStage, int> count) => count.entries
+    .where((e) => e.key != ItemStage.seed)
+    .fold(0, (sum, e) => sum + e.value);
 
 /// Whether [state] has left Learning: waiting for a check, or Mastered.
 bool _pastLearning(MasteryState? state) => switch (stageOf(state)) {
