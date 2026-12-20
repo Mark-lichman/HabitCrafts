@@ -68,6 +68,7 @@ import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 import 'package:habit_craft/quiet_room/tree/session_layout.dart'
     show LessonSessionScreen;
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
+import 'package:habit_craft/quiet_room/word_gloss.dart' show WordGlossary;
 
 import 'caught_capture.dart';
 import 'course_fixture.dart';
@@ -776,6 +777,122 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('probe $_water'), findsOneWidget);
       expect(find.text(kReviewTheLesson), findsNothing);
+    });
+  });
+
+  // The daily session builds its tap-for-English glossary from the merged catalog
+  // (WordGlossary.fromCatalog). An own-sheet word holds no English: its title and its probe
+  // prompts are the word itself. So the glossary reads the course words only.
+  group('The tap-for-English glossary over the merged catalog', () {
+    /// A sheet whose words are written in kana: みず is also a course word, おちゃ and ぱん
+    /// are on the sheet only.
+    LeanSheet kanaLean() => LeanDoc.fromJson({
+          'sheets': [
+            {
+              'id': _sheetId,
+              'title': 'At the cafe',
+              'items': [
+                {
+                  'kind': 'vocabulary',
+                  'surface': 'みず',
+                  'kana': 'みず',
+                  'en': 'water'
+                },
+                {
+                  'kind': 'vocabulary',
+                  'surface': 'おちゃ',
+                  'kana': 'おちゃ',
+                  'en': 'tea'
+                },
+                {
+                  'kind': 'vocabulary',
+                  'surface': 'ぱん',
+                  'kana': 'ぱん',
+                  'en': 'bread'
+                },
+              ],
+              'examples': <Map<String, dynamic>>[],
+              'patterns': <Map<String, dynamic>>[],
+              'tables': <Map<String, dynamic>>[],
+            },
+          ],
+        }).sheets.single;
+
+    ItemCatalog emptyCourse() => ItemCatalog.fromDocs({
+          'conjugation': {
+            'forms': <String>[],
+            'verbs': <Map<String, dynamic>>[]
+          },
+        }, {
+          'lessons': <Map<String, dynamic>>[],
+        });
+
+    /// A course word: no sheet id, and a probe of [template] that asks its English.
+    ItemDef courseWord(String id, String kana, String en,
+            {String template = 'card'}) =>
+        ItemDef(
+          id: id,
+          kind: ItemKind.word,
+          title: kana,
+          prereqLevel: 1,
+          probes: [
+            ProbeDef(id: 'p0', template: template, text: en, answer: kana),
+          ],
+        );
+
+    Future<List<LessonSheet>> kanaSheets() =>
+        withReadySheets(() async => const [], ready: () async => [kanaLean()]);
+
+    test(
+        'a course word keeps its English alone when an own sheet holds the same kana, '
+        'and an own-only word has no gloss', () async {
+      final sheets = await kanaSheets();
+      final own = ownSheetItems(sheets);
+      // The own words the glossary must leave out: each has probes, and a kana title.
+      for (final kana in ['みず', 'おちゃ', 'ぱん']) {
+        final word = own.firstWhere((i) => i.title == kana);
+        expect(word.kind, ItemKind.word, reason: kana);
+        expect(word.probes, isNotEmpty, reason: kana);
+        expect(word.probes.where((p) => p.template == 'card'), isEmpty,
+            reason: kana);
+      }
+      final course = emptyCourse().withItems([
+        courseWord('course.mizu', 'みず', 'water'),
+        // The other arm of the gloss pick: no card probe, so the first probe speaks.
+        courseWord('course.neko', 'ねこ', 'cat', template: 'typed'),
+        // A course word with no probe has no meaning to show.
+        ItemDef(
+            id: 'course.inu',
+            kind: ItemKind.word,
+            title: 'いぬ',
+            probes: const [],
+            prereqLevel: 1),
+      ]);
+      final merged = withOwnSheetItems(course, sheets);
+      expect(merged.items.where((i) => i.sheetId != null).map((i) => i.title),
+          containsAll(['みず', 'おちゃ', 'ぱん']));
+
+      final courseOnly = WordGlossary.fromCatalog(course);
+      final glossary = WordGlossary.fromCatalog(merged);
+      const water = (kana: 'みず', gloss: 'water');
+      expect(courseOnly.lookup('みず'), water);
+      expect(glossary.lookup('みず'), water);
+      expect(glossary.lookup('みずを'), courseOnly.lookup('みずを'));
+      expect(glossary.lookup('ねこ'), (kana: 'ねこ', gloss: 'cat'));
+      expect(glossary.lookup('いぬ'), isNull);
+      expect(glossary.lookup('おちゃ'), isNull);
+      expect(glossary.lookup('ぱん'), isNull);
+      expect(courseOnly.lookup('おちゃ'), isNull);
+    });
+
+    test('an account with its own sheets alone has no word to tap', () async {
+      final sheets = await kanaSheets();
+      final merged = withOwnSheetItems(emptyCourse(), sheets);
+      expect(merged.ofKind(ItemKind.word), hasLength(3));
+      final glossary = WordGlossary.fromCatalog(merged);
+      for (final kana in ['みず', 'おちゃ', 'ぱん']) {
+        expect(glossary.lookup(kana), isNull, reason: kana);
+      }
     });
   });
 
