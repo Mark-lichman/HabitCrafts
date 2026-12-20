@@ -16,9 +16,8 @@
 //
 // Contract v2 (plan 2026-12-16-sheet-upload-and-extraction, Task 15, D13, PIN-13) adds
 // optional fields, each read here. `lean.py`'s module docstring defines them and their values.
-// An optional field of the wrong shape reads as absent, except a mark's reason, which must be
-// text or the table throws. `lean.errors()` refuses either before an upload, so only a
-// hand-edited file reaches this.
+// An optional field of the wrong shape reads as absent: `lean.errors()` refuses it before an
+// upload, so only a hand-edited file reaches this.
 
 import '../../components/pages/quiet_room_mastery/attempt.dart'
     show AttemptFormat;

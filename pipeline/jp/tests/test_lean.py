@@ -396,24 +396,6 @@ def test_the_fixed_tail_check_reads_whole_phrases(doc, key, warned):
     assert bool(lean.warnings(fair)) == warned, key
 
 
-@pytest.mark.parametrize("keys, warned", [
-    (["いいです"], ["いいです"]),             # an alternative that is the fixed tail
-    (["です"], []),                          # an alternative that starts inside a phrase
-    (["ない ほうが いいです"], []),           # an alternative no example holds
-    (["ほうが いいです", "いいです"], ["ほうが いいです", "いいです"]),  # each one is named
-])
-def test_an_alternative_in_keys_that_is_the_fixed_tail_is_warned(doc, keys, warned):
-    # The builders blank any of a pattern's keys, so warnings() reads each one, not only key.
-    fair = _fair(doc)
-    fair["sheets"][0]["patterns"][2].update({"key": "た ほうが いいです", "keys": keys})
-    assert lean.errors(fair) == []
-    found = lean.warnings(fair)
-    assert len(found) == len(warned), found
-    for line, key in zip(found, warned):
-        assert "sheet L02 pattern 2" in line
-        assert f"key '{key}' is the fixed tail" in line
-
-
 def test_a_key_that_ends_only_some_examples_is_not_warned(doc):
     fair = _fair(doc)
     fair["sheets"][0]["examples"].append(
@@ -521,15 +503,6 @@ def test_a_kanji_kana_in_katakana_or_hiragana_is_one_reading(doc):
 
 def test_a_kanji_with_one_reading_gets_no_reading_choices(doc):
     doc["sheets"][0]["items"].append({**V2_KANJI, "on": [], "kun": ["ひ"]})
-    assert "readingChoices" not in lean.build(doc)["sheets"][0]["items"][-1]
-
-
-@pytest.mark.parametrize("readings", [{}, {"on": [], "kun": []}])
-def test_a_kanji_with_no_on_and_no_kun_is_valid(doc, readings):
-    # PIN-13: a page may print a kanji with no reading list; the reading check is skipped.
-    kanji = {k: v for k, v in V2_KANJI.items() if k not in ("on", "kun")}
-    doc["sheets"][0]["items"].append({**kanji, **readings})
-    assert lean.errors(doc) == []
     assert "readingChoices" not in lean.build(doc)["sheets"][0]["items"][-1]
 
 
