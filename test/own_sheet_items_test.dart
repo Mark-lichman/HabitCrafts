@@ -65,6 +65,8 @@ import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_tries.dart'
     show choiceOrder, templateOf;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
+import 'package:habit_craft/quiet_room/tree/session_layout.dart'
+    show LessonSessionScreen;
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 import 'caught_capture.dart';
@@ -206,6 +208,21 @@ class _NoMaterialSource implements CourseSource {
 
   @override
   Future<String> readFile(String name) async => throw const CourseNoMaterial();
+
+  @override
+  ImageProvider picture(String file) =>
+      const FixtureCourseSource().picture(file);
+}
+
+/// A course whose files cannot be read, for a reason other than no material.
+class _BrokenSource implements CourseSource {
+  const _BrokenSource();
+
+  @override
+  Object? get owner => 'broken';
+
+  @override
+  Future<String> readFile(String name) async => throw StateError('offline');
 
   @override
   ImageProvider picture(String file) =>
@@ -431,6 +448,90 @@ void main() {
                   .firstWhere((p) => p.lesson.id == lesson.id)
                   .fill,
               1e-9));
+    });
+  });
+
+  // The route opens the session page with the lesson id alone (openLessonSession under a
+  // router), so the page reads the sheets and the item lookup itself. These tests pass
+  // neither, and drive the course source and the ready-sheet read the page then uses.
+  group('The lesson session page with the lesson id alone', () {
+    tearDown(() {
+      debugReadySheetLeanOverride = null;
+      LessonCatalog.useSourceForTest(const FixtureCourseSource());
+    });
+
+    Future<String> waterLessonId() async => (await _ownSheets())
+        .single
+        .lessons
+        .firstWhere((l) => l.items.any((i) => i.id == _water))
+        .id;
+
+    Future<JpStoreMemory> pumpPage(WidgetTester tester, String lessonId) async {
+      _tall(tester);
+      final store = JpStoreMemory(clock: () => _now);
+      await tester.pumpWidget(MaterialApp(
+        home: LessonSessionPage(
+          lessonId: lessonId,
+          store: store,
+          clock: FixedClock(_now),
+          speak: (_) async => null,
+          picture: (context, file) => Text('[$file]'),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return store;
+    }
+
+    testWidgets(
+        'opens a ready-sheet lesson for an account with no course, and the answer folds',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => [_lean()];
+      // The oracle: the course catalog this page would read throws for this account.
+      await expectLater(ItemCatalog.load(), throwsA(isA<CourseNoMaterial>()));
+      final caught = CaughtCapture();
+
+      final store = await pumpPage(tester, await waterLessonId());
+
+      expect(find.textContaining(kLessonNotOpened), findsNothing);
+      expect(find.byType(LessonSessionScreen), findsOneWidget);
+      expect(caught.reports, isEmpty);
+
+      await _answerWaterRight(tester);
+      final state = await tester.runAsync(() => store.mastery(_water));
+      expect(state, isNotNull);
+      expect(state!.status, MasteryStatus.learning);
+      expect(state.ticks(AttemptFormat.pick), 1);
+    });
+
+    testWidgets(
+        'with no course and no ready sheet, says the lesson did not open',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => const [];
+      final lessonId = await waterLessonId();
+      final caught = CaughtCapture();
+
+      await pumpPage(tester, lessonId);
+
+      expect(find.byType(LessonSessionScreen), findsNothing);
+      expect(find.textContaining(kLessonNotOpened), findsOneWidget);
+      expect(caught.reports.single.error, isA<CourseNoMaterial>());
+    });
+
+    testWidgets(
+        'a course that fails to load any other way says the lesson did not open',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _BrokenSource());
+      debugReadySheetLeanOverride = () async => [_lean()];
+      final lessonId = await waterLessonId();
+      final caught = CaughtCapture();
+
+      await pumpPage(tester, lessonId);
+
+      expect(find.byType(LessonSessionScreen), findsNothing);
+      expect(find.textContaining(kLessonNotOpened), findsOneWidget);
+      expect(caught.reports.single.error, isA<StateError>());
     });
   });
 
