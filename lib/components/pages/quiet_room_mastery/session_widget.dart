@@ -569,6 +569,8 @@ SessionProbeBuilder standardProbeBuilder({
     }
     // An item of the learner's own sheet has no course data: its probes are its lesson
     // tries, which carry their choices and answers (ownSheetItems, lesson_builder.dart).
+    // A try may prompt with a bare word or a whole sentence, so the instruction line
+    // names no missing part.
     if (item.sheetId != null) {
       if (probe.options.isNotEmpty) {
         return ChooseProbe(
@@ -576,6 +578,7 @@ SessionProbeBuilder standardProbeBuilder({
             probe: probe,
             state: r.state,
             options: probe.options,
+            label: kChooseAnswerLabel,
             onAnswer: r.onAnswer);
       }
       return TypedFillProbe(
@@ -583,6 +586,7 @@ SessionProbeBuilder standardProbeBuilder({
           probe: probe,
           state: r.state,
           checkItem: {'answer': probe.answer, 'accepted': probe.accepted},
+          label: kTypeAnswerLabel,
           onAnswer: r.onAnswer);
     }
     switch (item.kind) {

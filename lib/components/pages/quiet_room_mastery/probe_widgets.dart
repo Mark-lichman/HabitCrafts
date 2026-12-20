@@ -578,6 +578,7 @@ class ChooseProbe extends StatefulWidget {
     required this.options,
     required this.onAnswer,
     this.english,
+    this.label = kChooseLabel,
   });
 
   final ItemDef item;
@@ -589,9 +590,27 @@ class ChooseProbe extends StatefulWidget {
   /// The whole sentence in English. Seeing it changes no grade.
   final String? english;
 
+  /// The instruction line above the prompt. The default suits a prompt with a blank; a
+  /// prompt with no blank takes [kChooseAnswerLabel].
+  final String label;
+
   @override
   State<ChooseProbe> createState() => _ChooseProbeState();
 }
+
+/// The instruction line of a choice card whose prompt has a blank ([ChooseProbe.label]).
+const String kChooseLabel = 'Choose the missing part';
+
+/// The instruction line of a choice card whose prompt has no blank: a pick try of the
+/// learner's own sheet asks a word or a sentence whole.
+const String kChooseAnswerLabel = 'Choose the answer';
+
+/// The instruction line of a typed card whose prompt has a blank ([TypedFillProbe.label]).
+const String kFillLabel = 'Fill in the missing part';
+
+/// The instruction line of a typed card of the learner's own sheet, whose prompt may have
+/// no blank.
+const String kTypeAnswerLabel = 'Type the answer';
 
 /// The key of the choice a second try rules out ([ChooseProbe]).
 const Key kRuledOutChoiceKey = ValueKey('choose-ruled-out');
@@ -684,7 +703,7 @@ class _ChooseProbeState extends State<ChooseProbe> {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     return _ProbeFrame(item: widget.item, state: widget.state, children: [
-      _label(t, 'Choose the missing part'),
+      _label(t, widget.label),
       _prompt(t, widget.probe.text),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final o in widget.options)
@@ -771,6 +790,7 @@ class TypedFillProbe extends StatefulWidget {
     this.hint,
     this.english,
     this.cue,
+    this.label = kFillLabel,
   });
 
   final ItemDef item;
@@ -778,6 +798,10 @@ class TypedFillProbe extends StatefulWidget {
   final MasteryState state;
   final ProbeAnswered onAnswer;
   final String? hint;
+
+  /// The instruction line above the prompt. The default suits a prompt with a blank; a
+  /// card of the learner's own sheet takes [kTypeAnswerLabel].
+  final String label;
 
   /// The whole sentence in English. Seeing it changes no grade.
   final String? english;
@@ -871,7 +895,7 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
     final t = QuietRoomTokens.of(context);
     final open = _grade == null && !_selfCheck;
     return _ProbeFrame(item: widget.item, state: widget.state, children: [
-      _label(t, 'Fill in the missing part'),
+      _label(t, widget.label),
       if (widget.cue != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),

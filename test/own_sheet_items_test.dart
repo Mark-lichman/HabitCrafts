@@ -630,9 +630,63 @@ void main() {
                 probe.options,
                 reason: why);
           }
+          // An own-sheet try may prompt with a bare word or a whole sentence, so its card
+          // names no missing part. The strings are spelled out here: the test shares no
+          // constant with the card.
+          if (expected == ChooseProbe) {
+            expect(find.text('Choose the answer'), findsOneWidget, reason: why);
+          }
+          if (expected == TypedFillProbe) {
+            expect(find.text('Type the answer'), findsOneWidget, reason: why);
+          }
+          if (expected == ChooseProbe || expected == TypedFillProbe) {
+            expect(find.text('Choose the missing part'), findsNothing,
+                reason: why);
+            expect(find.text('Fill in the missing part'), findsNothing,
+                reason: why);
+          }
         }
       }
       expect(asked, containsAll([ChooseProbe, TypedFillProbe]));
+    });
+
+    testWidgets('a course card keeps the missing-part instruction',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final item = ItemDef(
+          id: 'p.wa',
+          kind: ItemKind.particle,
+          title: 'は',
+          prereqLevel: 0,
+          probes: const [
+            ProbeDef(
+                id: 'cloze',
+                template: 'cloze',
+                production: true,
+                selfGraded: false,
+                text: 'わたし＿がくせいです',
+                answer: 'は'),
+          ]);
+      Future<void> show(Widget card) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: card))));
+      await show(ChooseProbe(
+          item: item,
+          probe: item.probes.single,
+          state: MasteryState.initial(item.id),
+          options: const ['は', 'を', 'に'],
+          onAnswer: (_) {}));
+      expect(find.text('Choose the missing part'), findsOneWidget);
+      expect(find.text('Choose the answer'), findsNothing);
+      await show(TypedFillProbe(
+          item: item,
+          probe: item.probes.single,
+          state: MasteryState.initial(item.id),
+          checkItem: const {'answer': 'は'},
+          onAnswer: (_) {}));
+      expect(find.text('Fill in the missing part'), findsOneWidget);
+      expect(find.text('Type the answer'), findsNothing);
     });
   });
 
