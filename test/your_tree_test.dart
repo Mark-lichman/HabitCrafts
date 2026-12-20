@@ -3,7 +3,9 @@
 //
 // Your tree draws the goal blossom at the top, one branch per sheet with its lessons as
 // pills (oldest at the bottom), a dashed gap for a goal with no sheet, and Add a sheet when
-// the tree is empty, which opens the next-update sheet until plan 2. A lesson pill opens
+// the tree is empty. Add a sheet opens the sheet upload while `kSheetUploadReady` is true,
+// and the next-update sheet while it is false (plan 2026-12-16-sheet-upload-and-extraction,
+// Task 4, PIN-7, D20). A lesson pill opens
 // that lesson's session: the lesson session route under the app's router, else the page
 // itself. The page runs the lesson, then shows What grew, whose See your tree shows Your
 // tree with the run's growth: it pops back to the tree whose pill opened the session, and
@@ -16,6 +18,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -35,6 +38,9 @@ import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart'
     show LessonSessionWidget;
 import 'package:habit_craft/quiet_room/onboarding/material_step.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
+    show kSheetUploadTitle;
+import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
 import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
@@ -144,7 +150,9 @@ void _tall(WidgetTester tester) {
 Future<JpStoreMemory> _pumpTree(WidgetTester tester,
     {List<LessonSheet>? sheets,
     GoalSource? goals,
-    JpStoreMemory? store}) async {
+    JpStoreMemory? store,
+    bool uploadReady = kSheetUploadReady,
+    SheetUploader? uploader}) async {
   _tall(tester);
   final s = store ?? JpStoreMemory(clock: () => _now);
   await tester.pumpWidget(MaterialApp(
@@ -155,6 +163,8 @@ Future<JpStoreMemory> _pumpTree(WidgetTester tester,
         lookup: _lookup,
         goals: goals ?? _goals,
         clock: FixedClock(_now),
+        uploadReady: uploadReady,
+        uploader: uploader,
       ),
     ),
   ));
@@ -361,9 +371,18 @@ void main() {
     });
 
     testWidgets(
-        'an empty tree offers Add a sheet, which opens the next-update sheet with no '
-        'button that leads nowhere', (tester) async {
-      await _pumpTree(tester, sheets: const []);
+        'an empty tree offers Add a sheet, which opens the sheet upload while upload is on '
+        '(PIN-7)', (tester) async {
+      final firestore = FakeFirebaseFirestore();
+      final uploader = SheetUploader(
+        uid: 'u1',
+        firestore: firestore,
+        putPage: (_, __, ___) async {},
+        pick: () async => null,
+        now: () => _now,
+      );
+      await _pumpTree(tester,
+          sheets: const [], uploadReady: true, uploader: uploader);
 
       expect(find.byKey(const ValueKey('your-tree-empty')), findsOneWidget);
       expect(find.byKey(const ValueKey('tree-branch L01')), findsNothing);
@@ -372,11 +391,51 @@ void main() {
 
       await tester.tap(find.text(kAddASheet));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-upload')), findsOneWidget);
+      expect(find.text(kSheetUploadTitle), findsOneWidget);
+      expect(find.text(kNextUpdateOnlyLine), findsNothing);
+
+      // Back from the upload, the tree shows again.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-upload')), findsNothing);
+      expect(find.byKey(const ValueKey('your-tree-empty')), findsOneWidget);
+    });
+
+    testWidgets(
+        'with upload off (an eval miss, D20), Add a sheet opens the next-update sheet with '
+        'no button that leads nowhere', (tester) async {
+      await _pumpTree(tester, sheets: const [], uploadReady: false);
+
+      expect(find.byKey(const ValueKey('your-tree-empty')), findsOneWidget);
+
+      await tester.tap(find.text(kAddASheet));
+      await tester.pumpAndSettle();
       expect(find.text(kNextUpdateOnlyLine), findsOneWidget);
       expect(find.text(kNextUpdateTrySample), findsNothing);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(find.text(kNextUpdateOnlyLine), findsNothing);
+      expect(find.byKey(const ValueKey('sheet-upload')), findsNothing);
+    });
+
+    testWidgets('the committed switch decides which one Add a sheet opens',
+        (tester) async {
+      final uploader = SheetUploader(
+        uid: 'u1',
+        firestore: FakeFirebaseFirestore(),
+        putPage: (_, __, ___) async {},
+        pick: () async => null,
+        now: () => _now,
+      );
+      await _pumpTree(tester, sheets: const [], uploader: uploader);
+
+      await tester.tap(find.text(kAddASheet));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-upload')),
+          kSheetUploadReady ? findsOneWidget : findsNothing);
+      expect(find.text(kNextUpdateOnlyLine),
+          kSheetUploadReady ? findsNothing : findsOneWidget);
     });
 
     testWidgets("a lesson pill opens that lesson's session", (tester) async {
