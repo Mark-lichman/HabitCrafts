@@ -877,8 +877,8 @@ void main() {
             find.byKey(ValueKey('item-tree-reached ${s.name}')), findsOneWidget,
             reason: s.name);
       }
-      // A Mastered item has no check count to show, as on the item page's path.
-      expect(find.text('Passed every surprise check'), findsOneWidget);
+      // A Mastered item has no check count to show, as on the item page's band.
+      expect(find.text(kPassedEveryCheckLine), findsOneWidget);
       expect(find.textContaining('checks'), findsNothing);
     });
 
