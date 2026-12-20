@@ -17,7 +17,8 @@
 //     a check day. An item with no schedule and no seed says it is not in the daily practice
 //     yet ([kNotQueuedLine]);
 //   * the item's tree from board LTItem as redrawn under D21 ([ItemTreeWidget]): Mastered at
-//     the top, Check 1 to 3 with their windows, Left Learning, the format pills with their
+//     the top, Check 1 to 3 with their windows (a Mastered item after a miss draws the checks
+//     its band counts), Left Learning, the format pills with their
 //     dots in `kBoardFormatOrder` (#489) and an "i" beside them that opens what the dots mean
 //     (progress_dots_info.dart; onboarding plan 2026-12-11, Task 16, #321), and the seed with
 //     its lesson and the day it was met;
@@ -673,6 +674,8 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           _heading(t, kItemTreeHeading),
           ItemTreeWidget(
             growth: growth,
+            // The state the band reads, so the checks agree after a miss (#487).
+            state: d.state,
             lesson: item.lesson == null ? null : lessonLabel(item.lesson!),
             metOn: d.metDay == null ? null : dateOfDay(d.metDay!),
             // The "i" beside the dots says what they mean (onboarding plan Task 16, #321).

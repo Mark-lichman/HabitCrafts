@@ -8,7 +8,8 @@
 // The tree grows upward, so its rows run from the top down:
 // * Full tree: Mastered, at the top;
 // * Fruit: Check 3, Check 2 and Check 1, each with its window from [kCheckWindows], a filled
-//   mark per check passed and a dashed one per check still to come;
+//   mark per check passed and a dashed one per check still to come. A Mastered item whose
+//   checks a miss reset draws the checks it holds, the count its band shows ([checksPassedOf]);
 // * Young tree: Left Learning;
 // * Sapling: one pill per format the item has, with its tick dots, in [kBoardFormatOrder],
 //   then a dashed pill per format it lacks;
@@ -52,21 +53,40 @@ const String kLeftLearningLabel = 'Left Learning';
 /// The band word of an item with at least one check passed.
 const String kInChecksLabel = 'In checks';
 
-/// What each stage says on the item's tree, given how far the item has grown.
-String itemTreeStageLine(ItemGrowth g, ItemStage stage) => switch (stage) {
-      ItemStage.seed => g.stage == ItemStage.seed
-          ? kSeedNotMetLine
-          : 'Met in a lesson or practice',
-      ItemStage.leaves => '${g.ticks} of ${g.need} ticks',
-      ItemStage.bud => '$kLeftLearningLabel, waits for a surprise check',
-      // A count shows only while the checks run: a Mastered item has no count to show.
-      ItemStage.petals => switch (g.stage) {
-          ItemStage.petals => '${g.petals} of $kChecksToMaster surprise checks',
-          ItemStage.blossom => 'Passed every surprise check',
-          _ => 'One fruit per surprise check',
-        },
-      ItemStage.blossom => '$kMasteredLabel, known for good',
-    };
+/// The Fruit row's line for an item that holds every surprise check.
+const String kPassedEveryCheckLine = 'Passed every surprise check';
+
+/// The surprise checks an item grown to [g] holds as passed, the one count the band, the Fruit
+/// row's line and its check marks all read (#487). [ItemGrowth.petals] is full for every
+/// Mastered item, so [state] gives the count of a Mastered item whose checks a miss reset
+/// ([MasteryState.waitsForCheck]). A null [state] reads [ItemGrowth.petals].
+int checksPassedOf(ItemGrowth g, {MasteryState? state}) =>
+    g.stage == ItemStage.blossom && state != null && state.waitsForCheck
+        ? state.checks.clamp(0, kChecksToMaster)
+        : g.petals;
+
+/// What each stage says on the item's tree, given how far the item has grown. [state] adds the
+/// checks a Mastered item waits for after a miss ([checksPassedOf]).
+String itemTreeStageLine(ItemGrowth g, ItemStage stage, {MasteryState? state}) {
+  final passed = checksPassedOf(g, state: state);
+  return switch (stage) {
+    ItemStage.seed => g.stage == ItemStage.seed
+        ? kSeedNotMetLine
+        : 'Met in a lesson or practice',
+    ItemStage.leaves => '${g.ticks} of ${g.need} ticks',
+    ItemStage.bud => '$kLeftLearningLabel, waits for a surprise check',
+    // A count shows only while checks are still to come: an item that holds every check has
+    // no count to show.
+    ItemStage.petals => switch (g.stage) {
+        ItemStage.petals => '$passed of $kChecksToMaster surprise checks',
+        ItemStage.blossom => passed < kChecksToMaster
+            ? '$passed of $kChecksToMaster surprise checks'
+            : kPassedEveryCheckLine,
+        _ => 'One fruit per surprise check',
+      },
+    ItemStage.blossom => '$kMasteredLabel, known for good',
+  };
+}
 
 /// The seed's line: the lesson that brought the item and the day it was met ("Met in 第7課,
 /// Dec 16"). An item not met yet names its lesson only. A null [lesson] or [metOn] leaves that
@@ -90,16 +110,19 @@ String checkWindowLine(int index) {
 }
 
 /// The status band of an item grown to [g]: its state and its count, "Learning, 7 of 10
-/// ticks". [state] adds the checks a Mastered item waits for after a miss.
-String statusBandLine(ItemGrowth g, {MasteryState? state}) => switch (g.stage) {
-      ItemStage.seed => kSeedNotMetLine,
-      ItemStage.leaves => '$kLearningLabel, ${g.ticks} of ${g.need} ticks',
-      ItemStage.bud => '$kLeftLearningLabel, ${checksLabel(0)}',
-      ItemStage.petals => '$kInChecksLabel, ${checksLabel(g.petals)}',
-      ItemStage.blossom => state != null && state.waitsForCheck
-          ? '$kMasteredLabel, ${checksLabel(state.checks)}'
-          : kMasteredLabel,
-    };
+/// ticks". [state] adds the checks a Mastered item waits for after a miss ([checksPassedOf]).
+String statusBandLine(ItemGrowth g, {MasteryState? state}) {
+  final passed = checksPassedOf(g, state: state);
+  return switch (g.stage) {
+    ItemStage.seed => kSeedNotMetLine,
+    ItemStage.leaves => '$kLearningLabel, ${g.ticks} of ${g.need} ticks',
+    ItemStage.bud => '$kLeftLearningLabel, ${checksLabel(0)}',
+    ItemStage.petals => '$kInChecksLabel, ${checksLabel(passed)}',
+    ItemStage.blossom => passed < kChecksToMaster
+        ? '$kMasteredLabel, ${checksLabel(passed)}'
+        : kMasteredLabel,
+  };
+}
 
 /// A chip that names [stage] with its D21 icon and name. Its semantics label is
 /// "Stage: <name>".
@@ -143,11 +166,17 @@ class ItemTreeWidget extends StatelessWidget {
   const ItemTreeWidget(
       {super.key,
       required this.growth,
+      this.state,
       this.lesson,
       this.metOn,
       this.pillsTrailing});
 
   final ItemGrowth growth;
+
+  /// The item's mastery state, the one [statusBandLine] reads, so the Fruit row draws the
+  /// checks a Mastered item waits for after a miss ([checksPassedOf]). Null draws
+  /// [ItemGrowth.petals].
+  final MasteryState? state;
 
   /// The name of the lesson that brought the item, for the seed's line; null names none.
   final String? lesson;
@@ -166,24 +195,28 @@ class ItemTreeWidget extends StatelessWidget {
         children: [
           for (final s in ItemStage.values.reversed)
             _StageRow(growth, s,
-                lesson: lesson, metOn: metOn, pillsTrailing: pillsTrailing),
+                state: state,
+                lesson: lesson,
+                metOn: metOn,
+                pillsTrailing: pillsTrailing),
         ],
       );
 }
 
 class _StageRow extends StatelessWidget {
   const _StageRow(this.growth, this.stage,
-      {this.lesson, this.metOn, this.pillsTrailing});
+      {this.state, this.lesson, this.metOn, this.pillsTrailing});
 
   final ItemGrowth growth;
   final ItemStage stage;
+  final MasteryState? state;
   final String? lesson;
   final DateTime? metOn;
   final Widget? pillsTrailing;
 
   String get _line => stage == ItemStage.seed
       ? itemSeedLine(growth: growth, lesson: lesson, metOn: metOn)
-      : itemTreeStageLine(growth, stage);
+      : itemTreeStageLine(growth, stage, state: state);
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +244,8 @@ class _StageRow extends StatelessWidget {
           ),
           if (stage == ItemStage.petals)
             for (var i = kCheckWindows.length - 1; i >= 0; i--)
-              _CheckRow(index: i, passed: i < growth.petals),
+              _CheckRow(
+                  index: i, passed: i < checksPassedOf(growth, state: state)),
           if (stage == ItemStage.leaves && growth.leaves.isNotEmpty) ...[
             const SizedBox(height: 6),
             if (pillsTrailing == null)

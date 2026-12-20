@@ -878,7 +878,7 @@ void main() {
             reason: s.name);
       }
       // A Mastered item has no check count to show, as on the item page's path.
-      expect(find.text('Passed every surprise check'), findsOneWidget);
+      expect(find.text(kPassedEveryCheckLine), findsOneWidget);
       expect(find.textContaining('checks'), findsNothing);
     });
 
