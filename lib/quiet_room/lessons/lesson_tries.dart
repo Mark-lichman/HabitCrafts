@@ -12,6 +12,9 @@
 // * The gain line of the answer sheet ([LessonGain]): what the answer moved, read off the fold
 //   (`answerProgressOf`), or why it moved nothing.
 // * The role label each voice carries (D17).
+// * The example line a voice says ([voiceLineOf]), so a try on the learner's own sheet plays
+//   its cached role voice (role_audio.dart, plan 2026-12-16-sheet-upload-and-extraction,
+//   Task 6, D6).
 //
 // A say try is self-graded: the learner says the line aloud, reveals it, and taps Got it or
 // Missed it, as the existing word cards do. The reveal is the design of a self-graded card, so
@@ -162,6 +165,54 @@ String voiceTextOf(LessonTry t) => switch (t.kind) {
       TryKind.pickCorrection =>
         '',
     };
+
+/// One example line a lesson try voices, for its cached role voice (plan
+/// 2026-12-16-sheet-upload-and-extraction, Task 6, D6): [text] is what the try says, [line]
+/// the sentence as printed, whose key names the voice file, and [speaker] picks the role
+/// voice.
+class VoiceLine {
+  const VoiceLine({required this.text, required this.line, this.speaker});
+
+  final String text;
+  final String line;
+  final String? speaker;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoiceLine &&
+      other.text == text &&
+      other.line == line &&
+      other.speaker == speaker;
+
+  @override
+  int get hashCode => Object.hash(text, line, speaker);
+
+  @override
+  String toString() => 'VoiceLine($text, $line, $speaker)';
+}
+
+/// Whether [t] voices one of its sheet's example lines: a role-play line, a sentence built
+/// from tiles, or a sentence with its key filled in. A word's voice is no example line.
+bool voicesExampleLine(LessonTry t) => switch (t.kind) {
+      TryKind.rolePlay || TryKind.buildTiles || TryKind.fillKey => true,
+      _ => false,
+    };
+
+/// The example line of [lesson] whose voice says [text], or null when no example try says
+/// it, as for a word. A role-play line keys its file by its printed sentence (`prompt`):
+/// a `you` line says its kana.
+VoiceLine? voiceLineOf(Lesson lesson, String text) {
+  if (text.isEmpty) return null;
+  for (final t in lesson.tries) {
+    if (!voicesExampleLine(t) || voiceTextOf(t) != text) continue;
+    return VoiceLine(
+      text: text,
+      line: t.kind == TryKind.rolePlay ? t.prompt : text,
+      speaker: t.speaker,
+    );
+  }
+  return null;
+}
 
 /// The lines of the answer sheet when an answer moved nothing.
 const String kRepeatGrowsNothing = 'A repeat grows nothing.';

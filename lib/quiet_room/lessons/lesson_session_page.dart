@@ -17,6 +17,9 @@
 //   once the first run has ended. See your tree shows Your tree (your_tree_widget.dart),
 //   see `_seeTree`: a session that a lesson pill opened (`from=tree`) pops back to that
 //   tree, and the tree then rereads the record. Any other session opens the Your tree route.
+// * A lesson on the learner's own sheet plays the sheet's cached role voices, and device
+//   speech for a line with none (role_audio.dart, plan 2026-12-16-sheet-upload-and-extraction,
+//   Task 6, D6). A course lesson keeps device speech.
 
 import 'dart:async';
 
@@ -40,6 +43,7 @@ import 'lesson_builder.dart'
 import 'lesson_end_widget.dart';
 import 'lesson_model.dart';
 import 'lesson_session_widget.dart' show LessonPictureBuilder, LessonRun;
+import 'role_audio.dart' show lessonSpeak;
 
 /// The route's query parameter that names the lesson.
 const String kLessonParam = 'lesson';
@@ -160,6 +164,10 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
   LessonSheet? _sheet;
   Object? _error;
 
+  /// The voice of a lesson on the learner's own sheet: its cached role voices
+  /// (role_audio.dart, `lessonSpeak`). Null keeps the session's device speech.
+  SpeakText? _roleSpeak;
+
   /// The lesson's pill before the run on screen; null until it is read, or when the read
   /// failed.
   LessonPill? _before;
@@ -195,6 +203,7 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         _lesson = found.$1;
         _sheet = found.$2;
         _before = before;
+        if (widget.speak == null) _roleSpeak = lessonSpeak(found.$1, found.$2);
       });
     } catch (e, s) {
       reportCaught(e, s,
@@ -286,7 +295,7 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         store: _store!,
         lookup: _lookup!,
         clock: widget.clock,
-        speak: widget.speak,
+        speak: widget.speak ?? _roleSpeak,
         picture: widget.picture,
         onFinished: (run) => unawaited(_onFinished(run)),
       );
