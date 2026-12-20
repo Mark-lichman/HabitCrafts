@@ -15,10 +15,13 @@
 // `status` from `review` to `ready`, the one change the rules let the owner make
 // (firebase/firestore.rules). Only then do the sheet's lessons join the learner's lessons
 // (`withReadySheets` in lesson_builder.dart): nothing joins practice before Looks right.
-// The save is bounded by [kSheetSaveTimeout]. A save past it shows the save-failed line and
-// frees Back, though the late write may still land. Looks right stays off until that save
-// settles, so two writes of the lean file never overlap, and a retry after a late write
-// shows the not-in-review line.
+// The save is bounded by [kSheetSaveTimeout]. A save past it frees Back, though the late
+// write may still land. [SheetReviewer] holds the save per account and sheet until it
+// settles, and the hold outlives the page, so a page reopened after Back reads it too.
+// While the hold is set, Looks right, Fix and Remove stay off and a muted line says the
+// last save is still going. So two writes of the lean file never overlap, no edit is made
+// that the late write would drop, and a retry after a late write shows the not-in-review
+// line.
 //
 // Once the sheet is ready, the screen opens the goal offer (Task 5, D4, PIN-4,
 // goal_linking_widget.dart), then closes.
@@ -176,6 +179,16 @@ class SheetReviewer {
   CollectionReference<Map<String, dynamic>> get _materials =>
       firestore.collection('users/$uid/jp_materials');
 
+  /// The Looks right saves still running, per Firestore, account and sheet. It outlives
+  /// the review page and the reviewer, because both callers build a fresh reviewer and a
+  /// fresh page on each open. An entry is removed when its save settles.
+  static final Map<(FirebaseFirestore, String, String), Future<void>>
+      _inFlight = {};
+
+  /// The Looks right save of [sheetId] that still runs, or null when none does. A page
+  /// reopened after Back reads it, so Looks right stays off until the first save settles.
+  Future<void>? saving(String sheetId) => _inFlight[(firestore, uid, sheetId)];
+
   /// The sheets waiting for the learner's check (`review`), oldest added first.
   Future<List<String>> waiting() async =>
       sheetIdsWithStatus((await _materials.get()).docs, kSheetReview);
@@ -201,7 +214,27 @@ class SheetReviewer {
   /// Looks right: writes [doc], the records with the learner's edits, over the sheet's lean
   /// file, then moves its material from `review` to `ready`. Throws [SheetNotInReview] when
   /// the material is not in review, before anything is written.
-  Future<void> confirm(String sheetId, Map<String, Object?> doc) async {
+  ///
+  /// The save is held in [saving] until it settles. A confirm of a sheet whose earlier
+  /// save still runs waits for that save first, so two writes of the lean file never
+  /// overlap.
+  Future<void> confirm(String sheetId, Map<String, Object?> doc) {
+    final key = (firestore, uid, sheetId);
+    final prior = _inFlight[key];
+    final save = prior == null
+        ? _confirm(sheetId, doc)
+        : prior
+            .then((_) {}, onError: (Object _) {})
+            .then((_) => _confirm(sheetId, doc));
+    _inFlight[key] = save;
+    // A listener of [save] itself, so the entry is gone before any caller's listener runs.
+    save.whenComplete(() {
+      if (identical(_inFlight[key], save)) _inFlight.remove(key);
+    }).ignore();
+    return save;
+  }
+
+  Future<void> _confirm(String sheetId, Map<String, Object?> doc) async {
     if (!isSheetId(sheetId)) {
       throw CourseUnavailable('not a sheet id: $sheetId');
     }
@@ -264,18 +297,41 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
   bool _loadFailed = false;
   bool _busy = false;
 
-  /// The last Looks right save, held until it settles. A save past the bound frees Back but
-  /// may still write the lean file, so Looks right stays off until it settles: two writes
-  /// of the lean file never overlap, and an older one never lands over a newer one.
-  Future<void>? _saving;
+  /// The Looks right save of this sheet that still runs, held by [SheetReviewer.saving]
+  /// until it settles. The hold outlives this page, so a page reopened after Back reads
+  /// the same save. A save past the bound frees Back but may still write the lean file, so
+  /// Looks right, Fix and Remove stay off until it settles: two writes of the lean file
+  /// never overlap, and no edit is made that the late write would drop.
+  Future<void>? get _saving => widget.reviewer.saving(widget.sheetId);
 
   /// Why the last Looks right did not save, or null when it has not failed.
   String? _saveFailedLine;
+
+  /// Whether a save runs: this page's own bounded wait, or a held save past it.
+  bool get _locked => _busy || _saving != null;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    if (_saving case final save?) _watch(save);
+  }
+
+  /// Rebuilds the page when [save] settles, so Looks right, Fix and Remove come back.
+  /// A save that settles after this page's own wait ended sets the line: none when it
+  /// landed, the save-failed or not-in-review line when it failed. Its error was reported
+  /// by the page that started it, through the bounded wait.
+  void _watch(Future<void> save) {
+    unawaited(
+        save.then<Object?>((_) => null, onError: (Object e) => e).then((error) {
+      // While this page's own wait runs, [_looksRight] sets the line.
+      if (!mounted || _busy) return;
+      setState(() => _saveFailedLine = switch (error) {
+            null => null,
+            SheetNotInReview() => kSheetReviewNotInReviewLine,
+            _ => kSheetReviewSaveFailedLine,
+          });
+    }));
   }
 
   Future<void> _load() async {
@@ -336,25 +392,18 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
 
   Future<void> _looksRight() async {
     final doc = _doc;
-    if (doc == null || _busy || _saving != null) return;
+    if (doc == null || _locked) return;
     final save = widget.reviewer.confirm(widget.sheetId, doc);
     setState(() {
       _busy = true;
-      _saving = save;
       _saveFailedLine = null;
     });
-    // Its error is reported below through the bounded wait, or dropped once that wait
-    // timed out, so this branch only marks the save settled.
-    unawaited(save.then((_) {}, onError: (Object _) {}).whenComplete(() {
-      if (!identical(_saving, save)) return;
-      _saving = null;
-      if (mounted) setState(() {});
-    }));
+    _watch(save);
     String? failed;
     try {
-      // Bounded, so a save that never answers frees Back. Looks right stays off until the
-      // save settles ([_saving]). A late write may still land, and a retry then shows the
-      // not-in-review line.
+      // Bounded, so a save that never answers frees Back. Looks right, Fix and Remove stay
+      // off until the save settles ([_saving]). A late write may still land, and a retry
+      // then shows the not-in-review line.
       await save.timeout(widget.saveTimeout);
     } on SheetNotInReview catch (e, s) {
       // A retry never saves a sheet that left review, so the line does not blame the
@@ -474,24 +523,23 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
       QrPrimaryButton(
         key: const ValueKey('sheet-review-looks-right'),
         label: kLooksRightLabel,
-        onPressed:
-            _busy || _saving != null || lessonCount == 0 ? null : _looksRight,
+        onPressed: _locked || lessonCount == 0 ? null : _looksRight,
       ),
       if (_busy) ...[
         const SizedBox(height: QuietRoomMetrics.space12),
         Text(kSheetReviewSavingLine,
             key: const ValueKey('sheet-review-saving'),
             style: qrText(t, color: t.inkMuted)),
-      ],
-      if (_saveFailedLine case final line?) ...[
-        const SizedBox(height: QuietRoomMetrics.space12),
-        Text(line, style: qrText(t, color: t.clay600)),
-      ],
-      if (_saving != null && !_busy) ...[
+      ] else if (_saving != null) ...[
+        // A held save past the bound: this line says why Looks right is off, in place of
+        // the save-failed line, because the save may still land.
         const SizedBox(height: QuietRoomMetrics.space12),
         Text(kSheetReviewStillSavingLine,
             key: const ValueKey('sheet-review-still-saving'),
             style: qrText(t, color: t.inkMuted)),
+      ] else if (_saveFailedLine case final line?) ...[
+        const SizedBox(height: QuietRoomMetrics.space12),
+        Text(line, style: qrText(t, color: t.clay600)),
       ],
     ];
   }
@@ -579,13 +627,13 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
           QrQuietLink(
             key: ValueKey('sheet-review-fix $k.$n'),
             label: kFixLabel,
-            onPressed: _busy ? null : () => unawaited(_fix(item)),
+            onPressed: _locked ? null : () => unawaited(_fix(item)),
           ),
           const SizedBox(width: QuietRoomMetrics.space16),
           QrQuietLink(
             key: ValueKey('sheet-review-remove item $k.$n'),
             label: kRemoveLabel,
-            onPressed: _busy ? null : () => _remove(items, n),
+            onPressed: _locked ? null : () => _remove(items, n),
           ),
         ]),
       ],
@@ -619,7 +667,7 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
           child: QrQuietLink(
             key: ValueKey('sheet-review-remove example $k.$n'),
             label: kRemoveLabel,
-            onPressed: _busy ? null : () => _remove(examples, n),
+            onPressed: _locked ? null : () => _remove(examples, n),
           ),
         ),
       ],
