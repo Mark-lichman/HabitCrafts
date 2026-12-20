@@ -34,8 +34,8 @@ Paths are counted in taps from signed-in Today. Signed out, the app opens on the
   - numbered lessons (第N課): `LessonsPathWidget` → `LessonPageWidget`, which holds Review these,
     Read the whole lesson, Word cards and, through the grammar screen, Speak this lesson;
   - sheet lessons (`L02.1`): the Today LESSON card and Your tree → `LessonSessionPage`.
-- The item page opens from Today only through the Study record, a debug page
-  (verified: `mastery_debug_widget.dart:548`).
+- The item page opens from the Study record, a debug page (verified: `mastery_debug_widget.dart:548`),
+  and from the numbered lesson page's item rows. No sheet lesson or search row opens it.
 - Lesson sessions have no Discuss with Mari toggle. Daily and extra practice cards do
   (verified: `session_widget.dart:1621`, nothing in `lib/quiet_room/lessons/`).
 - Five tasks sit in faint text links under Today: three drills, Discuss with Mari and Study
@@ -46,6 +46,7 @@ Paths are counted in taps from signed-in Today. Signed out, the app opens on the
   - Library's "Japanese vocabulary" card opens the daily practice route. On a done day it
     shows "Done for today" with no extra practice (`review_page.dart:169-183`).
   - Library Lessons-tab Firestore rows have `onTap: null` (`quiet_room_library_widget.dart:315`).
+    These are the Week rows that plan 2 Task 10 removes.
 - "See your tree" at a lesson's end uses `goNamed`, so Today drops off the stack
   (verified: `lesson_session_page.dart:246`).
 
@@ -61,15 +62,15 @@ Frequency is an estimate from the app's design. The app records no usage data.
 | 4 | Speak a lesson | 5 | 2 |
 | 5 | Read a lesson's grammar | 4 | 2 |
 | 6 | Word cards | 4 | 2 |
-| 7 | Look up a word or pattern | no link | 1 + typing |
-| 8 | Mark for Discuss with Mari, outside a session | 3, via the debug page | 2 |
+| 7 | Look up a word or pattern | no link | 2 + typing, Library then Search |
+| 8 | Mark for Discuss with Mari, outside a session | 3, via the debug page | 2, from a lesson page |
 | 9 | Mark for Discuss with Mari, in a lesson session | no toggle | 1 |
 | 10 | Open the Discuss list | 1, faint link | 1, on the practice card when the count is above 0 |
 | 11 | Review a lesson's due items | 4 | 2 |
-| 12 | Open an item and Practice now | 3, via the debug page | 2 from search or a lesson |
+| 12 | Open an item and Practice now | 3, via the debug page | 2 from a lesson page, 3 + typing from search |
 | 13 | Practice a topic | no link | 3 |
-| 14 | Open Your tree and a lesson | 3 | 2 |
-| 15 | Run a drill | 1, faint link | 2, in Library |
+| 14 | Open Your tree and a lesson | 3 | 2, through Today's Your tree card |
+| 15 | Run a drill | 1, faint link | 2, Practice tools on Library's first view |
 | 16 | Goal tree, I did it | 1 to 2 | no change |
 
 ## Prototype gate (before `/war`)
@@ -101,12 +102,15 @@ repo. `/war-strategy` reads its rulings.
 ## Open decisions (for the gate)
 
 - **OD1 · One lesson system.** Does the sheet lesson page absorb the numbered lesson's Grammar,
-  Words, Speak and Review these? Or does each sheet lesson link to its 第N課 page? Ruled 2026-12-19, as proposed: one
-  page per sheet lesson, with the four as sections.
+  Words, Speak and Review these? Or does each sheet lesson link to its 第N課 page? Ruled 2026-12-19: one
+  page per sheet lesson. Grammar, Words, Speak and Review these are its parts, walked as one
+  guided path with a Next at the end of each part, as the prototype shows. Library's Lessons chip
+  lists the sheet lessons, and `LessonsPathWidget` and `LessonPageWidget` are deleted.
 - **OD2 · Where search lives.** A Search chip in Library, or a search icon on Today's header?
-  Ruled 2026-12-19, as proposed: Library chip, plus the icon on Today if the prototype walk shows a need.
+  Ruled 2026-12-19: a Library chip only. The prototype walk showed no need for a Today icon.
 - **OD3 · The orphan home.** Retire `QuietRoomJapaneseWidget` and delete `/quietRoomJapanese`?
-  Ruled 2026-12-19, as proposed: yes, after its Topics and Lessons tabs move to Library.
+  Ruled 2026-12-19, as proposed: yes, after its Topics and Lessons tabs move to Library. Welcome back
+  moves to Today's card.
 - **OD4 · Drills.** Move the three drills to Library's Practice tools? Ruled 2026-12-19, as proposed: yes.
 - **OD5 · Study record.** Ruled 2026-12-19: one entry, on Progress. Plan 2 Task 14 already
   builds it there, so plan 3 only removes the Today and You entries.
@@ -120,14 +124,16 @@ repo. `/war-strategy` reads its rulings.
   first practice session (ruled 2026-12-19). Goals, the study habit, the tree and studied lessons are asked later, in place.
   Ruled 2026-12-19, as proposed: yes. This cuts the 9 screens plan 2026-12-11 shipped.
 - **OD10 · Dots or ticks.** Onboarding says dots, the rest of the app says ticks. Ruled 2026-12-19, as proposed: ticks.
-- **OD11 · Shaky.** Topics shows Shaky, but the current rule never sets it. Ruled 2026-12-19, as proposed: drop it.
+- **OD11 · Shaky.** Topics shows Shaky, but the current rule never sets it. Ruled 2026-12-19: remove the
+  Shaky filter and delete the unused Shaky value in `mastery_rule.dart`.
 
 ## Pivotal constraints
 
 - Everything in plan 1's and plan 2's Pivotal constraints holds.
 - The bar stays Today, Goals, Library, Progress, You. Tabs switch with `goToQuietRoomTab`.
 - No change to the replay fold, the mastery rule or the event log. This plan moves entry points.
-- The app is not live and Mark is its only user (ruling, 2026-12-20). Retired routes, screens
+  One exception: OD11 deletes the Shaky value, which no rule sets.
+- The app is not live and Mark is its only user (ruling, 2026-12-19). Retired routes, screens
   and fields are deleted, with no redirects, step migrations or old-data readers. Mark's own
   account must still load after each phase.
 
@@ -137,7 +143,9 @@ The task split below is a sketch. `/war-strategy` writes Files, Done when and de
 
 ### Phase 1 — One shell
 - Move Topics (search and browse sets) into Library as a Search chip (OD2).
-- Move the numbered lessons list into Library's Lessons chip, and drop the dead Firestore rows.
+- Library's Lessons chip lists the sheet lessons, the same lessons Your tree draws (OD1, OD7).
+- Move Welcome back to Today's card, and move the symbols Today shares with the Japanese home
+  out of `quiet_room_japanese_widget.dart` (OD3).
 - Delete the Japanese home and its route (OD3).
 - Remove Library's Japanese vocabulary card (OD6).
 - Make "See your tree" at a lesson's end push, so Back returns to Today.
@@ -147,30 +155,38 @@ The task split below is a sketch. `/war-strategy` writes Files, Done when and de
   one guided path with a Next at the end of each part (OD1).
 - Speak this lesson leaves the grammar screen and sits on the lesson page.
 - Each lesson row in Your tree and in Lessons opens this page.
+- Today's lesson card keeps Start lesson, which opens the session, and adds All parts, which opens
+  this page.
+- Delete `LessonsPathWidget`, `LessonPageWidget` and their routes (OD1).
 
 ### Phase 3 — Items and Discuss with Mari
 - Add the Discuss toggle to lesson session cards, search item rows and lesson item rows.
 - Item rows in search and on the lesson page open the item page.
-- Today's practice card shows "Discuss with Mari (N)" when N is above 0.
+- Today's practice card shows "Discuss with Mari (N)" when N is above 0. At 0 it shows nothing,
+  and the Discuss list opens from Library's Practice tools.
 
 ### Phase 4 — Tidy the quiet links and duplicates
-- Drills move to Library's Practice tools (OD4).
+- Drills move to Library's Practice tools, a section on Library's first view (OD4).
+- Remove the Shaky filter from Search and delete the unused Shaky value (OD11).
 - Study record keeps one entry (OD5).
 - Devices and Sign out leave the old profile page.
 
-### Phase 5 — One-screen start and help in place (OD8 to OD10)
+### Phase 5 — One-screen start and help in place (OD8 to OD10, D21 strings)
 - Sign-up leads to What will you study?, then the first practice session. The other onboarding screens
   leave the first run; each question moves to the screen that needs it.
 - An "i" beside each tree term opens a short note with a link to How your tree grows.
 - One first-run tip on Today, shown once.
-- Ticks replace dots in every learner string.
+- Water and plant keep their plain word beside them (OD8).
+- Ticks replace dots in every learner string, including plan 2 Task 11's item page note (OD10).
+- The D21 tree words replace any garden, bud, petal or blossom string that plan 2 Tasks 11, 13
+  and 14 do not own, and `GLOSSARY.md` follows.
 
 ### Phase 6 — Ship
 - Docs, the version bump, and a phone walk of ranks 1 to 15 against the target column.
 
 ## Relation to plan 2 (continue, then this plan)
 
-Plan 2 continues unchanged. Its Phase 1 (rules, extraction, contract v2, eval) touches no
+Plan 2 continues, with the tree amendment (D21, PR #517). Its Phase 1 (rules, extraction, contract v2, eval) touches no
 navigation file, so nothing here blocks it.
 
 These plan 2 tasks edit files this plan also edits. All land first:
@@ -179,20 +195,17 @@ These plan 2 tasks edit files this plan also edits. All land first:
 |---|---|---|
 | T3, T4 (Phase 2) | `your_tree_widget.dart`, onboarding entry | Add a sheet starts working. Phase 1 keeps it on Your tree. |
 | T10 (Phase 5) | `quiet_room_library_widget.dart` | Removes the Week rows. Phase 1 rebuilds Library's chips on top. |
-| T11 (Phase 5) | `item_detail_widget.dart` | The item page follows board LTItem. Phase 3 adds entry points only. |
-| T13 (Phase 5) | `your_tree_widget.dart` | Your tree follows board LTSheets. Phase 2 changes only where a pill leads. |
-| T14 (Phase 5) | `tonight_card.dart`, `quiet_room_japanese_widget.dart`, `all_goals_widget.dart` | Home follows board LTHome. Phase 3 adds the Discuss count to the card. |
-
-Risk in plan 2: Task 14 lists `quiet_room_japanese_widget.dart`, the orphan home. A worker may
-spend effort on a screen no learner reaches. Before Phase 5 runs, drop that file from Task 14,
-or note that only `tonight_card.dart` matters for Home.
+| T9, T15 (Phases 1 and 5) | `lesson_session_widget.dart`, `lesson_tries.dart` | Phase 3 adds the Discuss toggle on top of T9's labels and T15's new try kinds. |
+| T11 (Phase 5) | `item_detail_widget.dart`, `progress_dots_info.dart`, `item_tree_widget.dart`, `lesson_end_widget.dart` | Phase 3 adds entry points. Phase 5 rewords T11's dots note to ticks and adds the "i" notes. |
+| T13 (Phase 5) | `your_tree_widget.dart`, `tree_panel_widget.dart` | Your tree follows board LTSheets. Phase 2 changes where a pill leads. Phase 5 adds the "i" notes. |
+| T14 (Phase 5) | `tonight_card.dart`, `all_goals_widget.dart` | Home follows board LTHome. Phase 3 adds the Discuss count. Progress keeps its Study record entry, and Phase 4 removes the Today and You entries. |
 
 The cost of this order: ranks 4 to 9 and 11 to 13 stay awkward until plan 2 ships, an estimated
 several days of runs.
 
 ## Done when (draft end states)
 
-1. From signed-in Today, each task in the ranked table takes at most its target taps
+1. From signed-in Today, ranks 1 to 15 each take at most their target taps
    (a widget test walks each path).
 2. `QuietRoomJapaneseWidget` and its route are gone.
 3. Every lesson row, in Your tree and in Lessons, opens the one lesson page.
@@ -200,3 +213,4 @@ several days of runs.
 5. No learner path opens the Study record to reach an item.
 6. A new account opens its first practice session after one choice past sign-up.
 7. Each tree term on Today and Your tree has an "i" that opens its note.
+8. No learner screen shows Shaky, and `mastery_rule.dart` has no Shaky value.
