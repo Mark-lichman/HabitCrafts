@@ -234,6 +234,46 @@ def test_judge_wrong_pools_wrong_verdicts_over_judged_records():
     assert ev.pooled([a, b])["judgeWrong"] == round(1 / 3, 4)
 
 
+def _asks(*replies):
+    """A stub judge call that returns [replies] in order and counts its calls."""
+    calls = []
+
+    def ask():
+        calls.append(1)
+        return replies[len(calls) - 1]
+    return ask, calls
+
+
+def _verdicts(n: int) -> str:
+    return json.dumps({"verdicts": [{"n": i, "verdict": "right"} for i in range(1, n + 1)],
+                       "missing": ["x"]})
+
+
+@pytest.mark.parametrize("bad", ["not json", _verdicts(1), _verdicts(3), "[1, 2]"],
+                         ids=["not-json", "short", "long", "not-an-object"])
+def test_a_judge_reply_with_the_wrong_verdict_count_is_asked_again_then_raises(bad):
+    ask, calls = _asks(bad, bad)
+    with pytest.raises(ev.EvalError, match="the judge gave s1 .* verdicts for 2 lines"):
+        ev._judge(ask, "s1", ["1. a", "2. b"])
+    assert len(calls) == 2
+
+
+def test_a_judge_reply_with_one_verdict_per_line_is_kept_and_a_retry_can_supply_it():
+    ask, calls = _asks(_verdicts(2))
+    verdicts, missing = ev._judge(ask, "s1", ["1. a", "2. b"])
+    assert [v["n"] for v in verdicts] == [1, 2] and missing == ["x"] and len(calls) == 1
+    ask, calls = _asks(_verdicts(1), _verdicts(2))
+    verdicts, _ = ev._judge(ask, "s1", ["1. a", "2. b"])
+    assert len(verdicts) == 2 and len(calls) == 2
+
+
+def test_run_final_refuses_when_the_report_exists(capsys):
+    """The final run runs once (D19): the committed report makes main refuse before run."""
+    assert REPORT.exists()
+    assert ev.main(["run", "--final"]) == 1
+    assert "the final run runs once" in capsys.readouterr().err
+
+
 def test_the_bar_is_the_d19_values():
     at = {"itemRecall": 0.85, "itemPrecision": 0.90, "judgeWrong": 0.05, "markedCells": 0.90}
     assert ev.meets_bar(at)

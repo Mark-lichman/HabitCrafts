@@ -565,6 +565,21 @@ def _stamp_ids(doc, sheet: str):
     return doc
 
 
+def _judge(ask, sheet: str, lines: list[str]) -> tuple[list[dict], list[str]]:
+    """One verdict per judge line, from [ask], the judge call. A reply that is not JSON or
+    holds a verdict count other than the line count is asked again once, then raises, so
+    an unjudged record never leaves the judgeWrong denominator."""
+    for _ in range(2):
+        judged = _parse_reply(ask())
+        judged = judged if isinstance(judged, dict) else {}
+        verdicts = [v for v in judged.get("verdicts") or [] if isinstance(v, dict)]
+        if len(verdicts) == len(lines):
+            return ([{"n": v.get("n"), "verdict": v.get("verdict"), "why": v.get("why", "")}
+                     for v in verdicts],
+                    [m for m in judged.get("missing") or [] if isinstance(m, str)])
+    raise EvalError(f"the judge gave {sheet} {len(verdicts)} verdicts for {len(lines)} lines")
+
+
 def run(mode: str, sheets_dir: Path = SHEETS, workers: int = 4) -> dict:
     """Extracts and judges the sheets of [mode] live. Returns their outputs and numbers."""
     # The model client: imported here only, so check and the tests never load it.
@@ -617,13 +632,10 @@ def run(mode: str, sheets_dir: Path = SHEETS, workers: int = 4) -> dict:
             return output
         lines = judge_lines(doc)
         if lines:
-            judged = _parse_reply(call(JUDGE_MODEL, JUDGE_PROMPT,
-                                       [{"type": "text", "text": "\n".join(lines)}, *parts],
-                                       JUDGE_MAX_TOKENS)) or {}
-            verdicts = [v for v in judged.get("verdicts") or [] if isinstance(v, dict)]
-            output["verdicts"] = [{"n": v.get("n"), "verdict": v.get("verdict"),
-                                   "why": v.get("why", "")} for v in verdicts][:len(lines)]
-            output["missing"] = [m for m in judged.get("missing") or [] if isinstance(m, str)]
+            output["verdicts"], output["missing"] = _judge(
+                lambda: call(JUDGE_MODEL, JUDGE_PROMPT,
+                             [{"type": "text", "text": "\n".join(lines)}, *parts],
+                             JUDGE_MAX_TOKENS), sheet, lines)
             output["lines"] = lines
         return output
 
