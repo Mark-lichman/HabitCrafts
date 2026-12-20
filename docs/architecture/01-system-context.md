@@ -20,7 +20,7 @@ flowchart TB
         AUTH["Authentication<br/>email + Google Sign-In<br/>+ hidden anonymous sign-in for scoring"]
         FS["Cloud Firestore<br/>22 collections"]
         ST["Cloud Storage"]
-        FN["Cloud Functions<br/>custom_cloud_functions · functions<br/>speech_functions"]
+        FN["Cloud Functions<br/>custom_cloud_functions · functions<br/>speech_functions · sheet_functions"]
         FCM["Cloud Messaging"]
         OBS["Analytics · Crashlytics<br/>Performance"]
     end

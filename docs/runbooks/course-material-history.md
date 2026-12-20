@@ -87,8 +87,11 @@ The public JLPT lists stay: `pipeline/jp/kanji_n5_n4.json` and `pipeline/jp/tano
    `pipeline/.venv/Scripts/python -m pip install -r pipeline/jp/requirements-test.txt`.
    For the rules tests, run `npm ci --prefix firebase/rules-tests`,
    `npm install --prefix firebase/custom_cloud_functions --ignore-scripts`,
-   `npm install --prefix firebase/functions --ignore-scripts` and
-   `npm install --prefix firebase/speech_functions --ignore-scripts`.
+   `npm install --prefix firebase/functions --ignore-scripts`,
+   `npm install --prefix firebase/speech_functions --ignore-scripts` and
+   `npm install --prefix firebase/sheet_functions --ignore-scripts`.
+   The Functions emulator loads every codebase in the `functions` array of
+   `firebase/firebase.json`, so each one needs its packages.
    Add back the worktrees of step 1 that you still need, with `git worktree add`. Copy
    back the files you saved in step 2. Then delete the old checkout with all its
    worktrees. Do the same on every other computer with a clone.

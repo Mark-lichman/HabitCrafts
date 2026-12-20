@@ -2,6 +2,7 @@
 // D4, End state 20). Mark runs the history rewrite by hand. These tests pin that the
 // runbook removes every D4 path, checks with End state 20's own command, keeps the
 // public JLPT lists, and orders its steps so no step undoes the rewrite.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -128,4 +129,103 @@ void main() {
       expect(_read(_planPath), contains('`$_runbookPath`'));
     });
   });
+
+  // firebase/firebase.json owns the list of function codebases. The Functions
+  // emulator loads each one, so every place that restates the list must match it.
+  group('the function codebase lists', () {
+    test('firebase.json declares each codebase under its own directory', () {
+      final codebases = _codebases();
+      expect(codebases, isNotEmpty);
+      expect(codebases, hasLength(codebases.toSet().length));
+      for (final name in codebases) {
+        expect(File('firebase/$name/package.json').existsSync(), isTrue,
+            reason: 'firebase/$name has no package.json');
+      }
+    });
+
+    test('the re-clone step installs every codebase, with no install script',
+        () {
+      final step = _steps()[_stepWith('re-clone')]!;
+      expect(step, contains('`npm ci --prefix firebase/rules-tests`'));
+      expect(_runbookInstalls(step), unorderedEquals(_codebases()));
+    });
+
+    test('the CI rules job installs every codebase', () {
+      expect(_ciInstallLoop(_read(_ciPath)), unorderedEquals(_codebases()));
+    });
+
+    test('the system context diagram names every codebase', () {
+      expect(_diagramCodebases(_read(_contextPath)),
+          unorderedEquals(_codebases()));
+    });
+
+    test('each list check fails when a codebase is missing', () {
+      const dropped = 'sheet_functions';
+      expect(_codebases(), contains(dropped));
+      final kept = _codebases().where((c) => c != dropped).toList();
+
+      final step = _steps()[_stepWith('re-clone')]!;
+      final shortStep = step.replaceAll(
+          '`npm install --prefix firebase/$dropped --ignore-scripts`', '');
+      expect(shortStep, isNot(step));
+      expect(_runbookInstalls(shortStep), unorderedEquals(kept));
+
+      final scripted = step.replaceAll(
+          'firebase/$dropped --ignore-scripts`', 'firebase/$dropped`');
+      expect(scripted, isNot(step));
+      expect(_runbookInstalls(scripted), unorderedEquals(kept),
+          reason: 'an install without --ignore-scripts must not count');
+
+      final ci = _read(_ciPath);
+      final shortCi = ci.replaceAll(' $dropped; do', '; do');
+      expect(shortCi, isNot(ci));
+      expect(_ciInstallLoop(shortCi), unorderedEquals(kept));
+
+      final diagram = _read(_contextPath);
+      final shortDiagram = diagram.replaceAll(' · $dropped"]', '"]');
+      expect(shortDiagram, isNot(diagram));
+      expect(_diagramCodebases(shortDiagram), unorderedEquals(kept));
+    });
+  });
+}
+
+const _firebaseConfigPath = 'firebase/firebase.json';
+const _ciPath = '.github/workflows/ci.yml';
+const _contextPath = 'docs/architecture/01-system-context.md';
+
+/// The `source` directory of each entry in the `functions` array of
+/// firebase.json.
+List<String> _codebases() {
+  final config = jsonDecode(_read(_firebaseConfigPath)) as Map<String, dynamic>;
+  return [
+    for (final entry in config['functions'] as List<dynamic>)
+      (entry as Map<String, dynamic>)['source'] as String,
+  ];
+}
+
+/// The codebases that [step] installs with `--ignore-scripts`.
+List<String> _runbookInstalls(String step) => [
+      for (final m in RegExp(
+              r'`npm install --prefix firebase/([a-z_]+) --ignore-scripts`')
+          .allMatches(step))
+        m.group(1)!,
+    ];
+
+/// The directories of the install loop in the CI rules job of [ci].
+List<String> _ciInstallLoop(String ci) {
+  final loop = RegExp(
+          r'for dir in ([a-z_ ]+); do\n\s+npm install --prefix "firebase/\$dir" [^\n]*--ignore-scripts')
+      .firstMatch(ci);
+  expect(loop, isNotNull, reason: '$_ciPath has no codebase install loop');
+  return loop!.group(1)!.split(' ');
+}
+
+/// The codebases on the Cloud Functions node of the diagram in [doc].
+List<String> _diagramCodebases(String doc) {
+  final node = RegExp(r'FN\["Cloud Functions<br/>([^"]+)"\]').firstMatch(doc);
+  expect(node, isNotNull, reason: '$_contextPath has no Cloud Functions node');
+  return RegExp(r'[a-z_]+')
+      .allMatches(node!.group(1)!.replaceAll('<br/>', ' '))
+      .map((m) => m.group(0)!)
+      .toList();
 }
