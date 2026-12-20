@@ -13,6 +13,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SemanticsNode;
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
@@ -455,6 +456,9 @@ void main() {
             reason: id);
         expect(node.value, isEmpty, reason: id);
         expect(node.label, isNot(matches(r'^\d')), reason: id);
+        // excludeSemantics drops the InkWell's own tap, so the node must carry it.
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue,
+            reason: id);
         expect(tester.getSemantics(_key('tree-pill-fill $id')).id, node.id,
             reason: 'the fill merges into the one label of $id');
       }
@@ -520,6 +524,8 @@ void main() {
       final need = kFormatCreditsNeeded[_pick]! + kFormatCreditsNeeded[_hear]!;
       expect(node.label, 'Greetings · Lesson 2, 1 of $need ticks');
       expect(node.value, isEmpty);
+      // The panel pill is not a control, so its node offers no tap.
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
       expect(tester.getSemantics(_key('tree-panel-pill-fill')).id, node.id);
       _expectNoBareValue(tester);
       handle.dispose();
