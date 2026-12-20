@@ -403,6 +403,65 @@ def test_a_key_that_ends_only_some_examples_is_not_warned(doc):
     assert lean.warnings(fair) == []
 
 
+# The builder blanks an alternative in `keys` as it blanks `key` (_keyOf in
+# lib/quiet_room/lessons/lesson_builder.dart), so warnings() reads each by the fixed-tail
+# rule. The expected warning is written out here, never built from lean's own text.
+
+def _tail_warning(key: str) -> str:
+    return (f"sheet L02 pattern 2: key '{key}' is the fixed tail of every example, so its "
+            "blank tests a fixed phrase; key the part the rule changes")
+
+
+def _with_keys(doc: dict, key: str, keys: list[str]) -> dict:
+    """The fair course with its advice pattern keyed [key], with the alternatives [keys]."""
+    fair = _fair(doc)
+    fair["sheets"][0]["patterns"][2].update(key=key, keys=keys)
+    return fair
+
+
+def test_an_alternative_that_is_the_fixed_tail_of_every_example_is_warned(doc):
+    # た changes with the rule and is no fixed tail. The alternative いいです ends every
+    # example that holds it, so its blank gives the answer away.
+    fair = _with_keys(doc, "た", ["いいです"])
+    assert lean.errors(fair) == []
+    assert lean.warnings(fair) == [_tail_warning("いいです")]
+    lean.build(fair)
+
+
+def test_a_fixed_tail_alternative_after_a_fair_one_is_warned(doc):
+    assert lean.warnings(_with_keys(doc, "た", ["った", "いいです"])) == [
+        _tail_warning("いいです")]
+
+
+def test_a_fixed_tail_key_and_a_fixed_tail_alternative_are_each_warned_in_order(doc):
+    assert lean.warnings(_with_keys(doc, "いいです", ["ほうが いいです"])) == [
+        _tail_warning("いいです"), _tail_warning("ほうが いいです")]
+
+
+def test_an_alternative_that_repeats_the_key_or_another_is_warned_once(doc):
+    assert lean.warnings(_with_keys(doc, "いいです", ["いいです"])) == [
+        _tail_warning("いいです")]
+    assert lean.warnings(_with_keys(doc, "た", ["いいです", "いいです"])) == [
+        _tail_warning("いいです")]
+
+
+@pytest.mark.parametrize("keys", [
+    [],                       # no alternative
+    ["った"],                 # inside a phrase that changes
+    ["です"],                 # ends a phrase, but starts inside it
+    ["ません"],               # no example holds it
+])
+def test_a_fair_alternative_is_not_warned(doc, keys):
+    assert lean.warnings(_with_keys(doc, "た", keys)) == []
+
+
+def test_an_alternative_that_ends_only_some_examples_is_not_warned(doc):
+    fair = _with_keys(doc, "た", ["いいです"])
+    fair["sheets"][0]["examples"].append(
+        {"text": "いいです ね。", "en": "That is nice, isn't it."})
+    assert lean.warnings(fair) == []
+
+
 def test_a_staff_lines_wrong_meanings_share_its_words_first(doc):
     # D20: "You should go to the hospital" was the only choice about a hospital. The staff
     # line takes its wrong meanings from sentences that share a word with it first, then the

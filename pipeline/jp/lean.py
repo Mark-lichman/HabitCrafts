@@ -61,9 +61,9 @@ D20). lib/quiet_room/lessons/lesson_builder.dart keeps the same rules:
 - Two items of a sheet with the same kana and the same surface are one item: the first in
   sheet order, its meanings joined with "; " (D18). With two surfaces they stay two, and a
   word's choices never hold another word of its kana.
-- warnings() names a pattern whose key is the fixed tail of every example that holds it: the
-  blank would test a fixed phrase, not the part the rule changes (D19). A warning never
-  refuses the records.
+- warnings() names a pattern whose key or one of its keys is the fixed tail of every example
+  that holds it: the blank would test a fixed phrase, not the part the rule changes (D19). A
+  warning never refuses the records.
 - A staff line's wrong meanings come from sentences that share a word with it first, then
   the rest of the sheet, each group in sheet order (D20).
 - A table try takes its wrong choices from the marked cell's own column only, so a cell of
@@ -385,19 +385,20 @@ def warnings(doc: dict) -> list[str]:
     """What in the valid lean records [doc] would make a try give its answer away. A
     warning never refuses the records: the upload prints it and goes on.
 
-    A pattern whose key is the fixed tail of every example that holds it is named: its blank
-    would fall on a phrase every example ends with, such as いいです after ほうが, and not
-    on the part the rule changes (D19)."""
+    A pattern whose key, or one of its keys, is the fixed tail of every example that holds it
+    is named with that key: its blank would fall on a phrase every example ends with, such as
+    いいです after ほうが, and not on the part the rule changes (D19). The builder blanks an
+    alternative in `keys` as it blanks `key`, so each is read by the same rule, once."""
     found = []
     for sheet in doc.get("sheets", []):
         printed = [plain_of(e["text"]) for e in sheet.get("examples", [])]
         for k, pattern in enumerate(sheet.get("patterns", [])):
-            key = pattern["key"]
-            holding = [p for p in printed if key in p]
-            if holding and all(_fixed_tail(p, key) for p in holding):
-                found.append(f"sheet {sheet['id']} pattern {k}: key {key!r} is the fixed tail "
-                             "of every example, so its blank tests a fixed phrase; key the "
-                             "part the rule changes")
+            for key in dict.fromkeys([pattern["key"], *pattern.get("keys", [])]):
+                holding = [p for p in printed if key in p]
+                if holding and all(_fixed_tail(p, key) for p in holding):
+                    found.append(f"sheet {sheet['id']} pattern {k}: key {key!r} is the fixed "
+                                 "tail of every example, so its blank tests a fixed phrase; "
+                                 "key the part the rule changes")
     return found
 
 
