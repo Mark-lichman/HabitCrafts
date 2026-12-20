@@ -230,6 +230,23 @@ class _BrokenSource implements CourseSource {
       const FixtureCourseSource().picture(file);
 }
 
+/// A course that is offline before its first load: a [CourseUnavailable] that is not
+/// [CourseNoMaterial].
+class _UnavailableSource implements CourseSource {
+  const _UnavailableSource();
+
+  @override
+  Object? get owner => 'unavailable';
+
+  @override
+  Future<String> readFile(String name) async =>
+      throw const CourseUnavailable('offline');
+
+  @override
+  ImageProvider picture(String file) =>
+      const FixtureCourseSource().picture(file);
+}
+
 class _User extends BaseAuthUser {
   _User(this.id);
 
@@ -521,7 +538,7 @@ void main() {
     });
 
     testWidgets(
-        'a course that fails to load any other way says the lesson did not open',
+        'a course whose files fail to read says the lesson did not open',
         (tester) async {
       LessonCatalog.useSourceForTest(const _BrokenSource());
       debugReadySheetLeanOverride = () async => [_lean()];
@@ -1039,6 +1056,23 @@ void main() {
         debugReadySheetLeanOverride = () async => [_lean()];
         final lookup = await replayLookup();
         expect((lookup(_water) as ItemDef?)?.sheetId, _sheetId);
+      });
+
+      test(
+          'courseItemLookup throws for a course that fails to load any other '
+          'way', () async {
+        LessonCatalog.useSourceForTest(const _BrokenSource());
+        await expectLater(courseItemLookup(), throwsA(isA<StateError>()));
+      });
+
+      test(
+          'courseItemLookup throws for a course that is offline before its '
+          'first load, and never reads it as no course', () async {
+        LessonCatalog.useSourceForTest(const _UnavailableSource());
+        await expectLater(
+            courseItemLookup(),
+            throwsA(isA<CourseUnavailable>()
+                .having((e) => e, 'kind', isNot(isA<CourseNoMaterial>()))));
       });
     });
   });
