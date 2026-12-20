@@ -639,6 +639,26 @@ void main() {
       }
     });
 
+    testWidgets(
+        'the play button shows only on a Japanese title and reads a slash as a pause',
+        (tester) async {
+      // A conjugation's title is its form key and group, e.g. 'te, group 1'.
+      final conj = _catalog.ofKind(ItemKind.conjugation).first;
+      expect(RegExp(r'^[a-z_]+, group \d$').hasMatch(conj.title), isTrue,
+          reason: conj.title);
+      await _pump(tester, JpStoreMemory(), conj);
+      expect(find.byKey(const ValueKey('item-play')), findsNothing);
+
+      // A grammar title with two forms is said with a pause between them.
+      final pair = _catalog
+          .ofKind(ItemKind.grammar)
+          .firstWhere((i) => i.title == 'みえます／きこえます');
+      final said = await _pump(tester, JpStoreMemory(), pair);
+      await tester.tap(find.byKey(const ValueKey('item-play')));
+      await _settle(tester);
+      expect(said, ['みえます、きこえます']);
+    });
+
     testWidgets('the page reads in Nightfall too', (tester) async {
       final store = JpStoreMemory();
       await _pump(tester, store, _word(), brightness: Brightness.dark);
