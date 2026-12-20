@@ -12,6 +12,7 @@ fixed here, not read from JP_COURSE_DIR, so a real course folder never changes t
 from __future__ import annotations
 
 import copy
+import html
 import json
 import re
 import shutil
@@ -595,14 +596,28 @@ def test_lean_docstring_names_every_v2_field_and_value():
         assert f"`{name}`" in doc, name
 
 
+_CONTRACT_NAMES = ("surface", "kana", "speaker", "staff", "key", "marked", "labelCols", "wrong",
+                   "kanji", "braces", *lean.FROM_VALUES[1:], *lean.CLASSES)
+
+
 def test_the_opm_restates_no_contract_field():
     # De-mirror: the OPM's contract bullet points at lean.py and names no field or value.
     opm = (JP.parents[1] / "docs" / "opm-sheet-extraction.md").read_text(encoding="utf-8")
     raw = re.search(r"^- \*\*Raw Items\*\*.*?(?=^- )", opm, flags=re.S | re.M).group()
     assert "pipeline/jp/lean.py" in raw
-    for name in ("surface", "kana", "speaker", "staff", "key", "marked", "labelCols", "wrong",
-                 "kanji", "braces", *lean.FROM_VALUES[1:], *lean.CLASSES):
+    for name in _CONTRACT_NAMES:
         assert name not in raw, name
+
+
+def test_the_opm_diagram_restates_no_contract_field():
+    # De-mirror: the drawn Raw Items box points at lean.py too, and names no field or value.
+    drawio = (JP.parents[1] / "docs" / "opm-sheet-extraction.drawio").read_text(encoding="utf-8")
+    value = re.search(r'<mxCell id="RIT" value="([^"]*)"', drawio).group(1)
+    box = html.unescape(html.unescape(value))
+    assert box.startswith("<b>Raw Items</b>"), box
+    assert "pipeline/jp/lean.py" in box
+    for name in _CONTRACT_NAMES:
+        assert name not in box, name
 
 
 # The upload: course_upload.py publishes the lean file per account, beside the course files.
