@@ -198,18 +198,34 @@ bool voicesExampleLine(LessonTry t) => switch (t.kind) {
       _ => false,
     };
 
+final RegExp _spaces = RegExp(r'\s+');
+
+/// [text] as a voice file key reads it: as printed, braces dropped ([plainOf]), and every
+/// space dropped. `voiceText` in firebase/sheet_functions/voices.js reads a line the same way.
+String voiceKeyText(String text) => plainOf(text).replaceAll(_spaces, '');
+
 /// The example line of [lesson] whose voice says [text], or null when no example try says
-/// it, as for a word. A role-play line keys its file by its printed sentence (`prompt`):
-/// a `you` line says its kana.
+/// it, as for a word.
+///
+/// The role-play try of a line names its speaker and its printed sentence (`prompt`), which
+/// keys the voice file: a `you` line says its kana. A fill-the-key or tiles try carries no
+/// speaker, and voices.js renders a speaker's line in the speaker's voice only. So such a
+/// try takes the speaker of the role-play try of the same item with the same printed
+/// sentence, and is a narrator line when the item has none.
 VoiceLine? voiceLineOf(Lesson lesson, String text) {
   if (text.isEmpty) return null;
   for (final t in lesson.tries) {
     if (!voicesExampleLine(t) || voiceTextOf(t) != text) continue;
-    return VoiceLine(
-      text: text,
-      line: t.kind == TryKind.rolePlay ? t.prompt : text,
-      speaker: t.speaker,
-    );
+    if (t.kind == TryKind.rolePlay) {
+      return VoiceLine(text: text, line: t.prompt, speaker: t.speaker);
+    }
+    final printed = voiceKeyText(text);
+    for (final r in lesson.tries) {
+      if (r.kind != TryKind.rolePlay || r.itemId != t.itemId) continue;
+      if (voiceKeyText(r.prompt) != printed) continue;
+      return VoiceLine(text: text, line: r.prompt, speaker: r.speaker);
+    }
+    return VoiceLine(text: text, line: text);
   }
   return null;
 }

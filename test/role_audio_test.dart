@@ -45,6 +45,46 @@ Lesson _lesson() {
 LessonTry _try(Lesson lesson, bool Function(LessonTry) test) =>
     lesson.tries.firstWhere(test);
 
+// The printed sentences of the pattern sheet, as voices.js keys them.
+const _staffText = '水{みず}を 飲{の}みますか。';
+const _youText = '水{みず}を ください。';
+const _narratorText = 'お茶{ちゃ}を 飲{の}みます。';
+
+/// A sheet whose pattern key を a `staff` line, a `you` line and a narrator line all hold,
+/// so the pattern blanks each of them.
+final Map<String, Object?> _patternDoc = {
+  'sheets': [
+    {
+      'id': _sheet,
+      'title': 'At the shop',
+      'items': [
+        {'kind': 'word', 'surface': '水', 'kana': 'みず', 'en': 'water'},
+      ],
+      'examples': [
+        {'text': _staffText, 'en': 'Do you drink water?', 'speaker': 'staff'},
+        {'text': _youText, 'en': 'Water, please.', 'speaker': 'you'},
+        {'text': _narratorText, 'en': 'I drink tea.'},
+      ],
+      'patterns': [
+        {'pattern': 'N を V', 'explain': 'を marks the object.', 'key': 'を'},
+      ],
+      'tables': [],
+    }
+  ],
+};
+
+Lesson _patternLesson() => buildLeanSheets(LeanDoc.fromJson(_patternDoc))
+    .single
+    .lessons
+    .firstWhere((l) => l.tries.any((t) => t.kind == TryKind.fillKey));
+
+/// The fill-the-key try of [lesson] whose English is [en].
+LessonTry _fill(Lesson lesson, String en) =>
+    _try(lesson, (t) => t.kind == TryKind.fillKey && t.en == en);
+
+String _path(RoleVoice role, String printed, {bool slow = false}) =>
+    voicePath(_uid, _sheet, role, printed, slow: slow);
+
 /// A fake Storage and player: [files] are the paths with a cached voice.
 class _Fake {
   _Fake(this.files);
@@ -135,6 +175,92 @@ void main() {
       expect(voiceLineOf(lesson, 'みず'), isNull);
       expect(voiceLineOf(lesson, ''), isNull);
     });
+
+    test('the pattern sheet blanks each line before its own try', () {
+      final lesson = _patternLesson();
+      final kinds = [
+        for (final t in lesson.tries)
+          if (voicesExampleLine(t)) (t.kind, t.speaker, t.en),
+      ];
+      expect(kinds, [
+        (TryKind.fillKey, null, 'Do you drink water?'),
+        (TryKind.rolePlay, 'staff', 'Do you drink water?'),
+        (TryKind.fillKey, null, 'Water, please.'),
+        (TryKind.rolePlay, 'you', 'Water, please.'),
+        (TryKind.fillKey, null, 'I drink tea.'),
+        (TryKind.buildTiles, null, 'I drink tea.'),
+      ]);
+    });
+
+    test('a staff line a pattern blanks keeps its staff voice', () {
+      final lesson = _patternLesson();
+      final fill = _fill(lesson, 'Do you drink water?');
+      final staff = _try(
+          lesson, (t) => t.kind == TryKind.rolePlay && t.speaker == 'staff');
+      // The two tries say the same text, and the fill-the-key try comes first.
+      expect(voiceTextOf(fill), voiceTextOf(staff));
+      final line = voiceLineOf(lesson, voiceTextOf(fill))!;
+      expect(line.speaker, 'staff');
+      expect(_path(roleVoiceOf(line.speaker), line.line),
+          _path(RoleVoice.staff, _staffText));
+    });
+
+    test('a you line a pattern blanks takes the you voice from both tries', () {
+      final lesson = _patternLesson();
+      final fill = _fill(lesson, 'Water, please.');
+      final you =
+          _try(lesson, (t) => t.kind == TryKind.rolePlay && t.speaker == 'you');
+      // The role-play try says the kana, so the fill-the-key text matches no role-play
+      // voice text.
+      expect(voiceTextOf(fill), isNot(voiceTextOf(you)));
+      for (final text in [voiceTextOf(fill), voiceTextOf(you)]) {
+        final line = voiceLineOf(lesson, text)!;
+        expect(line.text, text);
+        expect(line.speaker, 'you');
+        expect(_path(roleVoiceOf(line.speaker), line.line),
+            _path(RoleVoice.you, _youText));
+      }
+    });
+
+    test('a narrator line a pattern blanks stays a narrator line', () {
+      final lesson = _patternLesson();
+      final fill = _fill(lesson, 'I drink tea.');
+      final built = _try(lesson, (t) => t.kind == TryKind.buildTiles);
+      for (final text in [voiceTextOf(fill), voiceTextOf(built)]) {
+        final line = voiceLineOf(lesson, text)!;
+        expect(line.speaker, isNull);
+        expect(_path(roleVoiceOf(line.speaker), line.line),
+            _path(RoleVoice.narrator, _narratorText));
+      }
+    });
+
+    test('a role-play try of another item lends no speaker', () {
+      const fill = LessonTry(
+          kind: TryKind.fillKey,
+          itemId: 's.p0',
+          format: null,
+          prompt: 'お茶$kKeyBlank 飲みます。',
+          answer: 'を');
+      const other = LessonTry(
+          kind: TryKind.rolePlay,
+          itemId: 's.e1',
+          format: null,
+          prompt: 'お茶を  飲みます。',
+          answer: 'おちゃを  のみます。',
+          speaker: 'you');
+      const lesson = Lesson(
+          sheetId: _sheet,
+          number: 1,
+          items: [],
+          tries: [fill, other],
+          minutes: 1);
+      final text = voiceTextOf(fill);
+      // The same printed sentence, though not the same text: the spaces differ.
+      expect(text, isNot(other.prompt));
+      expect(voiceKeyText(text), voiceKeyText(other.prompt));
+      expect(voiceLineOf(lesson, text),
+          VoiceLine(text: text, line: text, speaker: null));
+    });
   });
 
   group('RoleAudio', () {
@@ -205,6 +331,31 @@ void main() {
       await speak('みず');
       expect(fake.played, ['https://storage.test/$normal']);
       expect(fake.spoken, ['みず']);
+    });
+
+    test(
+        'a line a pattern blanks looks up its speaker voice, as voices.js files it',
+        () async {
+      final lesson = _patternLesson();
+      // The files voices.js renders: one per example, in the example's role voice.
+      final staff = _path(RoleVoice.staff, _staffText);
+      final you = _path(RoleVoice.you, _youText);
+      final narrator = _path(RoleVoice.narrator, _narratorText);
+      expect(staff, contains('/voices/staff-'));
+      final fake = _Fake({staff, you, narrator});
+      final speak = roleSpeak(lesson: lesson, audio: fake.audio());
+      final rolePlayStaff = _try(
+          lesson, (t) => t.kind == TryKind.rolePlay && t.speaker == 'staff');
+      await speak(voiceTextOf(_fill(lesson, 'Do you drink water?')));
+      await speak(voiceTextOf(_fill(lesson, 'Water, please.')));
+      await speak(voiceTextOf(_fill(lesson, 'I drink tea.')));
+      await speak(voiceTextOf(rolePlayStaff));
+      expect(fake.looked, [staff, you, narrator]);
+      expect(fake.played, [
+        for (final path in [staff, you, narrator, staff])
+          'https://storage.test/$path',
+      ]);
+      expect(fake.spoken, isEmpty);
     });
 
     test('a second play of the same line in a row plays its slow copy',

@@ -6,11 +6,12 @@
 // After Looks right, firebase/sheet_functions/voices.js renders each example line of the
 // sheet once in its role voice, plus a slow copy, and caches the files under the sheet:
 // `users/{uid}/sheets/{id}/voices/{role}-{key}.mp3` and `{role}-{key}-slow.mp3`. The key
-// ([voiceKey]) hashes the line as printed, braces and spaces dropped ([voiceKeyText]), the
-// same way voices.js does. Both tests check the same literal keys.
+// ([voiceKey]) hashes the line as printed, braces and spaces dropped ([voiceKeyText] in
+// lesson_tries.dart), the same way voices.js does. Both tests check the same literal keys.
 //
 // * A lesson try that says an example line ([voiceLineOf] in lesson_tries.dart) plays its
-//   cached file in the line's role voice ([RoleAudio]).
+//   cached file in the line's role voice ([RoleAudio]). A speaker's line that a pattern also
+//   blanks plays the speaker's voice from both of its tries.
 // * A word, a course sheet, a line with no cached file, or a lookup or play that fails
 //   plays through device speech, as every voice did before (`SpeechService`).
 // * Playing the same line twice in a row plays its slow copy the second time ([roleSpeak]).
@@ -51,12 +52,6 @@ RoleVoice roleVoiceOf(String? speaker) => switch (speaker) {
       'you' => RoleVoice.you,
       _ => RoleVoice.narrator,
     };
-
-final RegExp _spaces = RegExp(r'\s+');
-
-/// [text] as the file key reads it: as printed, braces dropped ([plainOf]), and every space
-/// dropped. `voiceText` in voices.js reads a line the same way.
-String voiceKeyText(String text) => plainOf(text).replaceAll(_spaces, '');
 
 /// FNV-1a, 32 bits, over [bytes]. The multiply is split so no product passes 2^53, so the
 /// web build gets the same key as the phone.

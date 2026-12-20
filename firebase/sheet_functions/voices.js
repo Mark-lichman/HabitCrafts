@@ -70,7 +70,7 @@ function roleOf(speaker) {
 }
 
 /** The line as the key reads it: as printed (lean.plainOf), with every space dropped. The
- * app's voiceKeyText (role_audio.dart) reads a try's text the same way. */
+ * app's voiceKeyText (lesson_tries.dart) reads a try's text the same way. */
 function voiceText(text) {
   return lean.plainOf(String(text)).replace(/\s+/gu, '');
 }
