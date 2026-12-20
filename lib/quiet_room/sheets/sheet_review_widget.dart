@@ -15,6 +15,12 @@
 // `status` from `review` to `ready`, the one change the rules let the owner make
 // (firebase/firestore.rules). Only then do the sheet's lessons join the learner's lessons
 // (`withReadySheets` in lesson_builder.dart): nothing joins practice before Looks right.
+// The save is bounded by [kSheetSaveTimeout]. A save past it shows the save-failed line and
+// frees Back, though the late write may still land, so a retry then shows the not-in-review
+// line.
+//
+// Once the sheet is ready, the screen opens the goal offer (Task 5, D4, PIN-4,
+// goal_linking_widget.dart), then closes.
 //
 // Every Firebase client is a parameter, so tests run on fake_cloud_firestore and a map of
 // files.
@@ -31,11 +37,13 @@ import '/components/pages/quiet_room_grammar/jp_study_kit.dart' show qrText;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/course_source.dart' show CourseUnavailable;
 import '/quiet_room/course_source_firebase.dart';
+import '/quiet_room/goals/goal_source.dart' show GoalSource;
 import '/quiet_room/lessons/lesson_builder.dart' show buildLeanSheets;
 import '/quiet_room/lessons/lesson_model.dart';
 import '/quiet_room/materials.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
+import 'goal_linking_widget.dart';
 
 /// The review screen's words.
 const String kSheetReviewTitle = 'Check your sheet';
@@ -60,6 +68,12 @@ const String kSheetReviewSaveFailedLine =
 const String kSheetReviewNotInReviewLine =
     'This sheet is no longer waiting for your check. Go back to Your tree.';
 const String kSheetReviewLoadingLine = 'Loading your sheet…';
+const String kSheetReviewSavingLine = 'Saving your sheet…';
+
+/// How long Looks right may take to save before the screen gives up and frees Back. It
+/// covers a Firestore read, a Storage write and a Firestore update, so it is longer than
+/// [kSheetReadTimeout].
+const Duration kSheetSaveTimeout = Duration(seconds: 30);
 const String kSheetReviewTryAgainLabel = 'Try again';
 
 /// The Check marks (D17).
@@ -195,22 +209,42 @@ class SheetReviewer {
 }
 
 /// Opens the review of the sheet [sheetId] over [context]. Completes true when the learner
-/// tapped Looks right and the sheet is ready.
+/// tapped Looks right and the sheet is ready. [goals] feeds the goal offer after Looks right,
+/// and null reads the app's shared goal source.
 Future<bool> openSheetReview(BuildContext context,
-    {required SheetReviewer reviewer, required String sheetId}) async {
+    {required SheetReviewer reviewer,
+    required String sheetId,
+    GoalSource? goals,
+    Duration saveTimeout = kSheetSaveTimeout}) async {
   final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
-    builder: (_) => SheetReviewPage(reviewer: reviewer, sheetId: sheetId),
+    builder: (_) => SheetReviewPage(
+        reviewer: reviewer,
+        sheetId: sheetId,
+        goals: goals,
+        saveTimeout: saveTimeout),
   ));
   return done ?? false;
 }
 
 /// The review screen. See the file comment.
 class SheetReviewPage extends StatefulWidget {
-  const SheetReviewPage(
-      {super.key, required this.reviewer, required this.sheetId});
+  const SheetReviewPage({
+    super.key,
+    required this.reviewer,
+    required this.sheetId,
+    this.goals,
+    this.saveTimeout = kSheetSaveTimeout,
+  });
 
   final SheetReviewer reviewer;
   final String sheetId;
+
+  /// The goals the goal offer reads after Looks right. Null reads the app's shared goal
+  /// source (`sharedGoalSource`).
+  final GoalSource? goals;
+
+  /// How long Looks right may take to save: [kSheetSaveTimeout].
+  final Duration saveTimeout;
 
   @override
   State<SheetReviewPage> createState() => _SheetReviewPageState();
@@ -297,7 +331,11 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
     });
     String? failed;
     try {
-      await widget.reviewer.confirm(widget.sheetId, doc);
+      // Bounded, so a save that never answers frees the screen. A late write may still
+      // land, and a retry then shows the not-in-review line.
+      await widget.reviewer
+          .confirm(widget.sheetId, doc)
+          .timeout(widget.saveTimeout);
     } on SheetNotInReview catch (e, s) {
       // A retry never saves a sheet that left review, so the line does not blame the
       // connection.
@@ -309,7 +347,19 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
     }
     if (!mounted) return;
     if (failed == null) {
-      Navigator.of(context).pop(true);
+      // The sheet is ready: offer the learner's goals, then close.
+      await openGoalOffer(
+        context,
+        links: SheetGoalLinks(
+            uid: widget.reviewer.uid, firestore: widget.reviewer.firestore),
+        materialId: widget.sheetId,
+        leanSheetIds: [
+          for (final s in _sheets)
+            if (s['id'] case final String id) id
+        ],
+        goals: widget.goals,
+      );
+      if (mounted) Navigator.of(context).pop(true);
       return;
     }
     setState(() {
@@ -406,6 +456,12 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
         label: kLooksRightLabel,
         onPressed: _busy || lessonCount == 0 ? null : _looksRight,
       ),
+      if (_busy) ...[
+        const SizedBox(height: QuietRoomMetrics.space12),
+        Text(kSheetReviewSavingLine,
+            key: const ValueKey('sheet-review-saving'),
+            style: qrText(t, color: t.inkMuted)),
+      ],
       if (_saveFailedLine case final line?) ...[
         const SizedBox(height: QuietRoomMetrics.space12),
         Text(line, style: qrText(t, color: t.clay600)),

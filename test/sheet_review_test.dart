@@ -30,6 +30,8 @@ import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/materials.dart';
+import 'package:habit_craft/quiet_room/sheets/goal_linking_widget.dart'
+    show kGoalLinksReadReason;
 import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_review_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
@@ -184,7 +186,9 @@ void _tall(WidgetTester tester) {
 }
 
 Future<void> _pumpReview(WidgetTester tester, _Harness h,
-    {List<bool?>? popped}) async {
+    {List<bool?>? popped,
+    SheetReviewer? reviewer,
+    Duration saveTimeout = kSheetSaveTimeout}) async {
   _tall(tester);
   await tester.pumpWidget(MaterialApp(
     home: Builder(
@@ -193,7 +197,9 @@ Future<void> _pumpReview(WidgetTester tester, _Harness h,
           child: TextButton(
             onPressed: () async {
               final done = await openSheetReview(context,
-                  reviewer: h.reviewer, sheetId: _id);
+                  reviewer: reviewer ?? h.reviewer,
+                  sheetId: _id,
+                  saveTimeout: saveTimeout);
               popped?.add(done);
             },
             child: const Text('open'),
@@ -411,6 +417,55 @@ void main() {
       expect(await h.status(_id), kSheetReview);
       expect(caught.reasons, [kSheetReviewSaveReason]);
       expect(caught.reports.single.error, isA<StateError>());
+    });
+
+    testWidgets(
+        'Looks right whose save never answers says so after the bound and frees Back',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final caught = CaughtCapture();
+      final popped = <bool?>[];
+      final stalled = Completer<void>();
+      final reviewer = SheetReviewer(
+        uid: _uid,
+        firestore: h.firestore,
+        read: h.files.read,
+        write: (_, __, ___) => stalled.future,
+        now: () => _t0,
+      );
+      const bound = Duration(seconds: 5);
+      await _pumpReview(tester, h,
+          popped: popped, reviewer: reviewer, saveTimeout: bound);
+      bool canPop() => tester.widget<PopScope>(find.byType(PopScope)).canPop;
+
+      final looksRight = _key('sheet-review-looks-right');
+      await tester.ensureVisible(looksRight);
+      await tester.pumpAndSettle();
+      await tester.tap(looksRight);
+      await tester.pump();
+
+      // While the save waits, the screen says so and holds Back.
+      expect(find.text(kSheetReviewSavingLine), findsOneWidget);
+      expect(canPop(), isFalse);
+      expect(_enabled(tester, looksRight), isFalse);
+      expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
+
+      await tester.pump(bound);
+      await tester.pumpAndSettle();
+
+      expect(find.text(kSheetReviewSaveFailedLine), findsOneWidget);
+      expect(find.text(kSheetReviewSavingLine), findsNothing);
+      expect(canPop(), isTrue);
+      expect(_enabled(tester, looksRight), isTrue);
+      expect(await h.status(_id), kSheetReview);
+      expect(caught.reasons, [kSheetReviewSaveReason]);
+      expect(caught.reports.single.error, isA<TimeoutException>());
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(_key('sheet-review $_id'), findsNothing);
+      expect(popped, [false]);
     });
 
     testWidgets('with every word and sentence removed, Looks right is off',
@@ -829,9 +884,14 @@ void main() {
       await tester.pump();
 
       expect(_key('tree-branch L01'), findsOneWidget);
-      expect(
-          caught.reasons, ['while loading the sheets that wait for a check']);
-      expect(caught.reports.single.error, isA<TimeoutException>());
+      // The goal links read the same materials, so it stalls too, within the same bound.
+      expect(caught.reasons, [
+        'while loading the sheets that wait for a check',
+        kGoalLinksReadReason,
+      ]);
+      for (final r in caught.reports) {
+        expect(r.error, isA<TimeoutException>());
+      }
     });
 
     test('the waiting-sheets bound of Your tree is the ready-sheet bound', () {
