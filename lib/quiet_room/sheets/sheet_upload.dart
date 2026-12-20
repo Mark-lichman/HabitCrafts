@@ -20,6 +20,10 @@
 //   such a material as failed once the timeout has passed, and the job view offers the same
 //   retry the failed state offers. The same holds for a material the function never claimed,
 //   from the time it was added.
+// - `extractionStartedAt` is on the server clock and the job view runs on the device clock.
+//   The add writes the device's `addedAt` and the server's `addedServerAt` together, and
+//   their gap moves the start onto the device clock. A fast device clock never shows a
+//   running extraction as failed early.
 //
 // Every Firebase client is a parameter, so tests run on fake_cloud_firestore and a fake page
 // store.
@@ -34,6 +38,11 @@ import '/quiet_room/materials.dart';
 /// The extraction function's timeout: `timeoutSeconds` in firebase/sheet_functions/index.js.
 /// A sheet still extracting this long after its start is shown as failed.
 const Duration kExtractionTimeout = Duration(seconds: 300);
+
+/// The material field the server stamps (`FieldValue.serverTimestamp()`) in the same write
+/// as the device's `addedAt`. The gap between the two is the device clock's offset from the
+/// server clock, so [SheetJob] can read the server's `extractionStartedAt` on the device.
+const String kSheetAddedServerAtField = 'addedServerAt';
 
 /// The most pages the extraction reads: `PAGE_CAP` in firebase/sheet_functions/config.js.
 const int kSheetPageCap = 4;
@@ -101,6 +110,7 @@ class SheetJob {
     required this.status,
     this.startedAt,
     this.addedAt,
+    this.addedServerAt,
     this.pagesRead,
     this.failure,
   });
@@ -122,6 +132,7 @@ class SheetJob {
       status: status,
       startedAt: _time(data['extractionStartedAt']),
       addedAt: _time(data['addedAt']),
+      addedServerAt: _time(data[kSheetAddedServerAtField]),
       pagesRead: read is int && read > 0 ? read : null,
       failure: failure is String ? failure : null,
     );
@@ -132,11 +143,16 @@ class SheetJob {
   /// The stage the material's `status` names.
   final SheetStage status;
 
-  /// When the extraction claimed the sheet (`extractionStartedAt`), or null before.
+  /// When the extraction claimed the sheet (`extractionStartedAt`), or null before. The
+  /// function writes it, so it is on the server clock.
   final DateTime? startedAt;
 
-  /// When the learner added the sheet.
+  /// When the learner added the sheet, on the clock of the device that added it.
   final DateTime? addedAt;
+
+  /// When the server stored the add ([kSheetAddedServerAtField]), on the server clock. Null
+  /// until the write reaches the server.
+  final DateTime? addedServerAt;
 
   /// The pages the extraction read when it cut the upload (`cutPages.read`), else null.
   final int? pagesRead;
@@ -144,16 +160,34 @@ class SheetJob {
   /// Why the extraction failed (`failure`), for a failed sheet.
   final String? failure;
 
-  /// The time the extraction must have finished by: [kExtractionTimeout] after its start, or
-  /// after the sheet was added while the function has not claimed it. Null when neither
-  /// time is known.
-  DateTime? get deadline {
-    final from = startedAt ?? addedAt;
-    return from?.add(kExtractionTimeout);
+  /// How far the server clock runs ahead of the adding device's clock: [addedServerAt] less
+  /// [addedAt], two stamps of one write. Null while either is unknown. It also holds the
+  /// write's trip to the server, a second or so, which moves the deadline that much earlier.
+  Duration? get serverAhead {
+    final server = addedServerAt;
+    final device = addedAt;
+    return server == null || device == null ? null : server.difference(device);
   }
 
-  /// True when the sheet is still extracting past [deadline] at [now]: the run stopped
-  /// without writing its outcome.
+  /// The time the extraction must have finished by, on the device clock. [now] is that
+  /// clock too, so the device never compares its own time with a server time.
+  ///
+  /// - Claimed: [kExtractionTimeout] after [startedAt], a server time, moved onto the device
+  ///   clock by [serverAhead]. Null while [serverAhead] is unknown.
+  /// - Not claimed: [kExtractionTimeout] after [addedAt], which this device wrote by its own
+  ///   clock. Null when [addedAt] is unknown.
+  ///
+  /// The job view follows only a sheet its own device added, so [serverAhead] is that
+  /// device's offset.
+  DateTime? get deadline {
+    final start = startedAt;
+    if (start == null) return addedAt?.add(kExtractionTimeout);
+    final ahead = serverAhead;
+    return ahead == null ? null : start.subtract(ahead).add(kExtractionTimeout);
+  }
+
+  /// True when the sheet is still extracting past [deadline] at [now], a device time: the
+  /// run stopped without writing its outcome.
   bool timedOut(DateTime now) {
     final end = deadline;
     return status == SheetStage.extracting && end != null && now.isAfter(end);
@@ -240,10 +274,13 @@ class SheetUploader {
     return id;
   }
 
-  /// Adds the sheet [sheetId] to the account, which starts its extraction.
-  Future<void> add(String sheetId) => _materials
-      .doc(sheetId)
-      .set(CourseMaterial.sheet(sheetId, addedAt: now().toUtc()).toMap());
+  /// Adds the sheet [sheetId] to the account, which starts its extraction. The material
+  /// carries the device's `addedAt` and the server's [kSheetAddedServerAtField], so
+  /// [SheetJob.deadline] can judge the timeout on one clock.
+  Future<void> add(String sheetId) => _materials.doc(sheetId).set({
+        ...CourseMaterial.sheet(sheetId, addedAt: now().toUtc()).toMap(),
+        kSheetAddedServerAtField: FieldValue.serverTimestamp(),
+      });
 
   /// Starts the extraction of the sheet [sheetId] again: deletes its material and adds it
   /// once more, since only a new material starts the function. Its pages stay.
