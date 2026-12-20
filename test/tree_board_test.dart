@@ -157,9 +157,12 @@ LearningTree _tree({Set<String> lessonsDone = const {}}) => learningTreeOf(
       smallGoals: const [_gapGoal],
     );
 
-/// Pumps the view over [_tree], counting Add a sheet taps in [adds].
+/// Pumps the view over [_tree], counting Add a sheet taps in [adds]. [suggested] is the
+/// lesson suggested for tomorrow.
 Future<void> _pumpView(WidgetTester tester,
-    {List<int>? adds, TreeLessonDates dates = TreeLessonDates.none}) async {
+    {List<int>? adds,
+    TreeLessonDates dates = TreeLessonDates.none,
+    String? suggested}) async {
   _tall(tester);
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
@@ -169,6 +172,7 @@ Future<void> _pumpView(WidgetTester tester,
         onOpenLesson: (_) {},
         onAddSheet: () => adds?.add(1),
         dates: dates,
+        suggested: suggested,
       ),
     ),
   ));
@@ -455,6 +459,38 @@ void main() {
             reason: 'the fill merges into the one label of $id');
       }
       _expectNoBareValue(tester);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'the label carries just done, and suggested tomorrow only on a lesson not '
+        'started', (tester) async {
+      final handle = tester.ensureSemantics();
+      String base(String id) {
+        final pill = _pillOf(id);
+        return 'Lesson ${pill.lesson.number}, ${pillTicksLine(pill)}, '
+            '${clusterStateName(clusterStateOf(pill))}';
+      }
+
+      await _pumpView(tester,
+          dates: TreeLessonDates(justDone: 'L02.1', justDoneAt: _now),
+          suggested: 'L02.2');
+      expect(clusterStateOf(_pillOf('L02.2')), ClusterState.notStarted);
+      expect(tester.getSemantics(_pill('L02.1')).label,
+          '${base('L02.1')}, just done');
+      expect(tester.getSemantics(_pill('L02.2')).label,
+          '${base('L02.2')}, suggested tomorrow');
+      expect(tester.getSemantics(_pill('L01.1')).label, base('L01.1'),
+          reason: 'a lesson neither just done nor suggested reads no cue');
+
+      // A suggested lesson that is already Done reads no suggested cue.
+      await _pumpView(tester,
+          dates: TreeLessonDates(justDone: 'L01.3', justDoneAt: _now),
+          suggested: 'L01.4');
+      expect(clusterStateOf(_pillOf('L01.4')), ClusterState.done);
+      expect(tester.getSemantics(_pill('L01.3')).label,
+          '${base('L01.3')}, just done');
+      expect(tester.getSemantics(_pill('L01.4')).label, base('L01.4'));
       handle.dispose();
     });
 
