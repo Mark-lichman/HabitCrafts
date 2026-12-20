@@ -132,9 +132,9 @@ All in our own code. No AI model runs here.
 - **Try Building** runs on the device at lesson start. It requires **Lessons**, **Audio Files** and
   **Conjugation Engine**, and yields **Tries**: a new card, pick, hear and pick, build with tiles,
   fill the key, say, pick the reading (a kanji picks its reading in place of say), pick the
-  correction, pick the marked cell, and a rule card for each pattern. Tiles are the
-  example split at its spaces, kana come from the braces, romaji from the kana, and choices from
-  the same lesson's items and the key's particle set.
+  correction, pick the marked cell, role-play (a line with a speaker), and a rule card for each
+  pattern. Tiles are the example split at its spaces, kana come from the braces, romaji from the
+  kana, and choices from the same lesson's items and the key's particle set.
 - **Try Building** uses the sheet's own picture for an item when the sheet has one. With none,
   the new card shows the word large and hear and pick shows English choices. Generated pictures
   wait for plan 2 (plan 2026-12-16, D8).

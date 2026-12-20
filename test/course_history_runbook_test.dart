@@ -1,9 +1,9 @@
 // The course history runbook (plan 2026-11-30-learning-mastery-build, Task 21, decision
 // D4, End state 20). Mark runs the history rewrite by hand. These tests pin that the
 // runbook removes every D4 path, checks with End state 20's own command, keeps the
-// public JLPT lists, and orders its steps so no step undoes the rewrite. The last group pins
-// the function codebase lists in the runbook, CI and the system context diagram to
-// firebase/firebase.json.
+// public JLPT lists, and orders its steps so no step undoes the rewrite. The "function
+// codebase lists" group pins the function codebase lists in the runbook, CI and the
+// system context diagram to firebase/firebase.json.
 import 'dart:convert';
 import 'dart:io';
 

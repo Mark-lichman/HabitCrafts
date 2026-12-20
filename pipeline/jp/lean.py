@@ -3,7 +3,8 @@ builds from them (plan 2026-12-16-lessons-and-learning-tree, Task 3, D16, PIN-16
 plan 2026-12-16-sheet-upload-and-extraction, Task 15, D13, PIN-13).
 
 This docstring is the one place the contract's fields and their values are written down. The
-OPM (docs/opm-sheet-extraction.md) points here and repeats none of them.
+OPM's Raw Items bullet and drawn box (docs/opm-sheet-extraction.md) point here and name none
+of them.
 
 The model copies what the page prints and invents nothing. It writes no tiles, no choices and
 no flag per table cell (docs/opm-sheet-extraction.md, "Extraction test, 2026-12-16"). A lean
