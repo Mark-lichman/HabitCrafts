@@ -28,11 +28,11 @@
 // Every fill and state comes from the tree model (learning_tree.dart), which reads the fold.
 // The screen holds no rule of its own.
 //
-// [YourTreeView] only draws. [YourTree] reads the course's lessons, the study record and the
-// goals, and draws the view: Library hosts it (Task 12). [YourTreeWidget] is the route,
-// `/quietRoomYourTree`. A return from a lesson rereads the record, so the pill shows its new
-// fill. The return is a pop: the session's back control, or its See your tree, which pops
-// because the pill opened the session with `fromTree` (lesson_session_page.dart).
+// [YourTreeView] only draws. [YourTree] reads the course's lessons, the study record, the
+// goals and the goal links, and draws the view: Library hosts it (Task 12). [YourTreeWidget]
+// is the route, `/quietRoomYourTree`. A return from a lesson rereads the record, so the pill
+// shows its new fill. The return is a pop: the session's back control, or its See your tree,
+// which pops because the pill opened the session with `fromTree` (lesson_session_page.dart).
 
 import 'dart:async';
 
@@ -392,8 +392,8 @@ class _GapRow extends StatelessWidget {
   }
 }
 
-/// Your tree with what it reads: the course's lessons, the study record and the goals. A
-/// failed goal read is reported and shows no blossom goal and no gap.
+/// Your tree with what it reads: the course's lessons, the study record, the goals and the
+/// goal links. A failed goal read is reported and shows no blossom goal and no gap.
 class YourTree extends StatefulWidget {
   const YourTree({
     super.key,
@@ -410,8 +410,9 @@ class YourTree extends StatefulWidget {
     this.waitingTimeout = kSheetReadTimeout,
   });
 
-  /// How long the read of the sheets waiting for a check may take before the tree draws
-  /// without them: [kSheetReadTimeout], the bound of the ready-sheet read.
+  /// How long the read of the sheets waiting for a check, and the read of the goal links, may
+  /// take before the tree draws without them: [kSheetReadTimeout], the bound of the
+  /// ready-sheet read.
   final Duration waitingTimeout;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
