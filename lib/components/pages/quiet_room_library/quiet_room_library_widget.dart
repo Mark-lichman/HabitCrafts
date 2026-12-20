@@ -91,6 +91,9 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   // The search box is not built while Your tree is open, so its text lives here.
   final TextEditingController _searchText = TextEditingController();
   JpLessonsDoc? _jp;
+  // False until the first course read ends, on success, no material or an error. Until
+  // then a null _jp means "still loading", not "no material", so no empty line shows.
+  bool _jpSettled = false;
 
   @override
   void initState() {
@@ -125,6 +128,8 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
     } catch (e, s) {
       // One absent card, not a broken screen. The failure is still reported (S4).
       reportCaught(e, s, reason: 'library: could not load the vocabulary card');
+    } finally {
+      if (mounted && !_jpSettled) setState(() => _jpSettled = true);
     }
   }
 
@@ -282,7 +287,7 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
               onTap: _openPath,
             ),
           ),
-        if (!card && !link)
+        if (_jpSettled && !card && !link)
           _empty(
               t, _jp == null ? kLibraryLessonsEmpty : kLibraryNothingMatches),
       ],
@@ -309,8 +314,8 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
             .where((a) => _matches(a.title, a.description))
             .toList();
         if (articles.isEmpty) {
-          return _empty(t,
-              _query.isEmpty ? 'No resources yet.' : 'Nothing matches that.');
+          return _empty(
+              t, _query.isEmpty ? 'No resources yet.' : kLibraryNothingMatches);
         }
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),

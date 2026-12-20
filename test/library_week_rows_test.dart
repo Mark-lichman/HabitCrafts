@@ -6,6 +6,7 @@
 // collection. The Lessons tab keeps the vocabulary card and the lesson path link. With
 // neither, it says so, and it never waits on a stream.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'caught_capture.dart';
 import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests, pumpStudyScreen;
 
@@ -61,6 +63,30 @@ class NoMaterialSource implements CourseSource {
 
   @override
   ImageProvider picture(String file) => TestCoursePicture(file);
+}
+
+/// A course source whose read waits until the test completes [read].
+class HeldSource implements CourseSource {
+  HeldSource();
+
+  final Completer<String> read = Completer<String>();
+
+  @override
+  Object? get owner => 'held';
+
+  @override
+  Future<String> readFile(String name) => read.future;
+
+  @override
+  ImageProvider picture(String file) => TestCoursePicture(file);
+}
+
+/// The Library under a bare MaterialApp, with an empty store, before any course read ends.
+Future<void> pumpLibraryFirstFrame(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues(const {});
+  debugSetSharedJpStore(JpStoreMemory());
+  addTearDown(() => debugSetSharedJpStore(null));
+  await tester.pumpWidget(MaterialApp(home: library()));
 }
 
 void main() {
@@ -112,6 +138,59 @@ void main() {
     expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.textContaining('Week'), findsNothing);
+  });
+
+  testWidgets('the first frame of an account with material shows no empty line',
+      (tester) async {
+    await preloadCourse(tester);
+    await pumpLibraryFirstFrame(tester);
+
+    expect(find.text(kLibraryLessonsEmpty), findsNothing,
+        reason: 'the course read has not ended, so the tab is not empty yet');
+
+    await settle(tester);
+    expect(find.text(JapaneseLibraryCard.title), findsOneWidget);
+    expect(find.text(kLibraryLessonsEmpty), findsNothing);
+  });
+
+  testWidgets(
+      'the empty line waits for the course read, then shows on no material',
+      (tester) async {
+    final source = HeldSource();
+    LessonCatalog.useSourceForTest(source);
+    addTearDown(
+        () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
+    await pumpLibraryFirstFrame(tester);
+    await settle(tester);
+
+    expect(find.text(kLibraryLessonsEmpty), findsNothing,
+        reason: 'the course read is still open');
+
+    source.read.completeError(const CourseNoMaterial());
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
+  });
+
+  testWidgets('a failed course read also ends the wait for the empty line',
+      (tester) async {
+    final source = HeldSource();
+    LessonCatalog.useSourceForTest(source);
+    addTearDown(
+        () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
+    await pumpLibraryFirstFrame(tester);
+    await settle(tester);
+    expect(find.text(kLibraryLessonsEmpty), findsNothing);
+
+    final caught = CaughtCapture();
+    source.read.completeError(StateError('the course read failed'));
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
+    expect(caught.stop(), hasLength(1),
+        reason: 'the failure is still reported');
   });
 
   test('the Library source names no Firestore lessons collection or Week row',
