@@ -431,8 +431,8 @@ class YourTree extends StatefulWidget {
   /// The upload Add a sheet opens. Null uses the signed-in account on Firebase.
   final SheetUploader? uploader;
 
-  /// Reads the sheets waiting for a check and opens their review. Null uses the signed-in
-  /// account on Firebase.
+  /// Reads the sheets waiting for a check and opens their review. Its account also reads the
+  /// goal links. Null uses the signed-in account on Firebase.
   final SheetReviewer? reviewer;
 
   /// Null loads the shipped catalog.
