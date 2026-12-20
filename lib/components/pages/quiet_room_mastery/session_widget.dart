@@ -561,6 +561,24 @@ SessionProbeBuilder standardProbeBuilder({
           picture: item.kind == ItemKind.word ? wordPicture(item.id) : null,
           onAnswer: r.onAnswer);
     }
+    // An item of the learner's own sheet has no course data: its probes are its lesson
+    // tries, which carry their choices and answers (ownSheetItems, lesson_builder.dart).
+    if (item.sheetId != null) {
+      if (probe.options.isNotEmpty) {
+        return ChooseProbe(
+            item: item,
+            probe: probe,
+            state: r.state,
+            options: probe.options,
+            onAnswer: r.onAnswer);
+      }
+      return TypedFillProbe(
+          item: item,
+          probe: probe,
+          state: r.state,
+          checkItem: {'answer': probe.answer, 'accepted': probe.accepted},
+          onAnswer: r.onAnswer);
+    }
     switch (item.kind) {
       case ItemKind.grammar:
         final raw = practiceRow(item, probe);

@@ -4,7 +4,9 @@
 // lesson assets, `jp_grammar.json` and the word file `jp_lessons.json`, both read through
 // `LessonCatalog` (lib/quiet_room/). Nothing here is stored: the ids are the join key
 // between the catalog, the attempt log and the scheduler, so they must never change for the
-// same data.
+// same data. The items of the learner's own ready sheets follow the course's
+// ([ItemCatalog.withItems], `ownSheetItems` in lesson_builder.dart), each marked with its
+// sheet ([ItemDef.sheetId]).
 //
 // | kind        | id                         | probes                                       |
 // |-------------|----------------------------|----------------------------------------------|
@@ -245,6 +247,7 @@ class ProbeDef {
     this.scored = true,
     this.irregular = false,
     this.options = const [],
+    this.accepted = const [],
   });
 
   /// Unique within its item; the `probe` of an attempt.
@@ -273,9 +276,14 @@ class ProbeDef {
   /// A table cell whose reading is not the regular one (a sound change or a special reading).
   final bool irregular;
 
-  /// The options of a choose card the catalog builds itself (a particle's); empty otherwise,
-  /// where the host reads them from the lesson data.
+  /// The options of a choose card the catalog builds itself (a particle's, or a pick or hear
+  /// try of a learner's own sheet); empty otherwise, where the host reads them from the
+  /// lesson data.
   final List<String> options;
+
+  /// The other right answers of a typed try of a learner's own sheet; empty otherwise, where
+  /// the host reads them from the lesson data.
+  final List<String> accepted;
 
   /// The format of [template] (pick, hear, say or write), or null for a template this build
   /// does not know.
@@ -302,12 +310,18 @@ class ItemDef implements ItemDefLike {
     required this.prereqLevel,
     this.lesson,
     this.prereqs = const [],
+    this.sheetId,
   });
 
   @override
   final String id;
   @override
   final ItemKind kind;
+
+  /// The learner's own sheet the item comes from (plan 2026-12-16-sheet-upload-and-extraction,
+  /// `ownSheetItems` in lesson_builder.dart), or null for an item of the course. Its probes
+  /// are the lesson tries, which carry their own choices and answers.
+  final String? sheetId;
 
   /// The display name: the pattern, the reading, the expression, the form or the row.
   final String title;
@@ -321,9 +335,12 @@ class ItemDef implements ItemDefLike {
 
   /// A level-0 item that every learner gets, whatever lessons they tick, once any lesson is
   /// ticked (seed.dart): everything at level 0 except a particle a Mari lesson teaches, which
-  /// follows that lesson (operator ruling, 2026-11-05).
+  /// follows that lesson (operator ruling, 2026-11-05). An item of a learner's own sheet is
+  /// never one: it sits on its sheet's lessons.
   bool get isFoundation =>
-      prereqLevel == 0 && !(kind == ItemKind.particle && lesson != null);
+      sheetId == null &&
+      prereqLevel == 0 &&
+      !(kind == ItemKind.particle && lesson != null);
 
   /// Ids of the items this one builds on.
   final List<String> prereqs;
@@ -413,6 +430,19 @@ class ItemCatalog {
   }
 
   ItemDef? byId(String id) => _byId[id];
+
+  /// This catalog with [extra] after its own items, such as the items of the learner's own
+  /// ready sheets (`withOwnSheetItems`, lesson_builder.dart). An extra item whose id this
+  /// catalog or an earlier extra item already holds is left out, so a course item keeps its
+  /// own probes. With nothing to add, this catalog itself.
+  ItemCatalog withItems(Iterable<ItemDef> extra) {
+    final ids = {..._byId.keys};
+    final added = [
+      for (final i in extra)
+        if (ids.add(i.id)) i
+    ];
+    return added.isEmpty ? this : ItemCatalog._([...items, ...added]);
+  }
 
   List<ItemDef> ofKind(ItemKind kind) =>
       items.where((i) => i.kind == kind).toList();
