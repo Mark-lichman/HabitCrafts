@@ -2,7 +2,8 @@
 // 2026-11-30-learning-mastery-build, Task 19, End state 12). The web app downloads the
 // course with a browser request to Storage (course_source_firebase.dart), and a browser
 // refuses that request until the bucket allows the web app's origin. These tests read the
-// shipped runbook, the shipped setting file and the app's own web config.
+// shipped runbook, the shipped setting file, the app's own web config and the shared lean
+// validator cases (pipeline/jp/tests/fixtures/lean_cases.json).
 import 'dart:convert';
 import 'dart:io';
 

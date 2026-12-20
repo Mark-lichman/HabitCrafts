@@ -171,8 +171,9 @@ class LegacyEventIds {
       _next(JpEventKind.discuss, [_time(m.atUtc), m.itemId, null, m.note]);
 }
 
-/// The item definitions the replay needs: the catalog's `byId`. Null for an id the catalog no
-/// longer knows; its attempts stay in the log and still move its schedule.
+/// The item definitions the replay needs: the catalog's `byId`, and in the app also the items
+/// of the learner's own ready sheets (`replayLookup`, lesson_builder.dart). Null for an id the
+/// lookup does not know; its attempts stay in the log and still move its schedule.
 typedef ItemLookup = ItemDefLike? Function(String itemId);
 
 /// One seeded item: due on [dueDay] with no FSRS state and no attempt (D26, PIN-7).

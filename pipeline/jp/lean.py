@@ -394,8 +394,9 @@ def warnings(doc: dict) -> list[str]:
     A pattern whose key or one of its keys is the fixed tail of every example that holds it
     is named, once per such key: its blank would fall on a phrase every example ends with,
     such as いいです after ほうが, and not on the part the rule changes (D19). The app's
-    builder blanks any of them, so each is checked. A key that `keys` repeats is one key, as
-    the builder counts it, so it is named once."""
+    builder blanks any of them, so each is checked. The builder blanks one key per example
+    (`_keyOf` takes the first match), so a repeated key adds no second blank, and it is
+    named once."""
     found = []
     for sheet in doc.get("sheets", []):
         printed = [plain_of(e["text"]) for e in sheet.get("examples", [])]

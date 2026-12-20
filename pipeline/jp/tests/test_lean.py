@@ -419,7 +419,8 @@ def test_an_alternative_in_keys_that_is_the_fixed_tail_of_every_example_is_warne
     ("いいです", ["た", "いいです", "いいです"]),
 ])
 def test_a_fixed_tail_key_that_keys_repeats_is_warned_once(doc, key, keys):
-    # The app's builder counts a repeated key once (p.allKeys), so one warning names it.
+    # The app's builder blanks one key per example (_keyOf takes the first match), so a
+    # repeated key adds no second blank, and one warning names it.
     fair = _fair(doc)
     fair["sheets"][0]["patterns"][2].update({"key": key, "keys": keys})
     assert lean.errors(fair) == []

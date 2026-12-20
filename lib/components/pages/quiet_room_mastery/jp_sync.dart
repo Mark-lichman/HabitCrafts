@@ -75,7 +75,9 @@ class JpSync {
   final JpStore store;
   final JpRemote remote;
 
-  /// The catalog's `byId`, for the replay.
+  /// The lookup the replay reads: the course catalog's `byId`, then the items of the
+  /// learner's own ready sheets (`replayLookup`, lesson_builder.dart). A replay erases the
+  /// mastery of an id its lookup does not know.
   final ItemLookup lookup;
   final Scheduler scheduler;
 

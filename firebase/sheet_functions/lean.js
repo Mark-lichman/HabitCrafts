@@ -471,8 +471,9 @@ function warnings(doc) {
   for (const sheet of doc.sheets || []) {
     const printed = (sheet.examples || []).map((e) => plainOf(e.text));
     (sheet.patterns || []).forEach((pattern, k) => {
-      // The key or any of its keys: the app's builder blanks each of them. A key
-      // that `keys` repeats is one key, so the Set names it once, in first-seen order.
+      // The key or any of its keys: the app's builder blanks each of them. It
+      // blanks one key per example (_keyOf takes the first match), so a repeated
+      // key adds no second blank, and the Set names it once, in first-seen order.
       for (const key of new Set([pattern.key, ...(pattern.keys || [])])) {
         const holding = printed.filter((p) => p.includes(key));
         if (holding.length && holding.every((p) => fixedTail(p, key))) {

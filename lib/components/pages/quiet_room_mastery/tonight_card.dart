@@ -855,7 +855,8 @@ class TonightPanel extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// follow (`withOwnSheetItems`).
   final ItemCatalog? catalog;
   final Clock clock;
 

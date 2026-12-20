@@ -7,7 +7,13 @@
 //   users/{uid}/sheets/{id}/, then adds the material users/{uid}/jp_materials/{id}
 //   with kind `sheet` and status `extracting` (or no status). Adding the
 //   material starts the extraction (index.js). To try again after `failed`,
-//   the app deletes the material and adds it again.
+//   the app deletes the material and adds it again. A run killed at the
+//   function timeout (`timeoutSeconds` in index.js) leaves `extracting` with
+//   no status written. So the app shows a sheet still extracting that long
+//   after `extractionStartedAt` (or after `addedAt` when unclaimed) as failed,
+//   and retries it the same way. It reads `extractionStartedAt` on its own
+//   clock through the gap between `addedAt` and the server's `addedServerAt`
+//   (SheetJob.deadline, lib/quiet_room/sheets/sheet_upload.dart).
 // - The records sit at users/{uid}/sheets/{id}/lean.json, one lean file.
 // - The material's `status` moves through `extracting`, then `review` or
 //   `failed`, which this file writes, and `ready`, which the app writes at
