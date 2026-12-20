@@ -7,30 +7,52 @@
 // same id. With them, an answer on an uploaded lesson records against a known item, folds into
 // mastery, fills the lesson pill on Your tree and grows the item's leaves, and the daily plan
 // can take the item.
+//
+// A replay of the study record erases the mastery of an id its lookup does not know. So each
+// replay reads replayLookup, which holds the same items: the sync's replay (JpSync, the
+// JpSyncHost default), the mastery rule rebuild (upgradeMasteryRule) and the study record
+// page's Rebuild from log. A ready-sheet read that fails stops the replay and erases nothing.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart'
     show FsrsScheduler;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_remote.dart'
+    show JpRemoteMemory;
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
+    show MasteryRuleUpgrade, upgradeMasteryRule;
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_sync.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_sync_host_service.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart'
     show SessionProbeRequest, standardProbeBuilder;
+import 'package:habit_craft/quiet_room/course_source.dart';
+import 'package:habit_craft/quiet_room/course_source_firebase.dart'
+    show debugReadySheetLeanOverride, readySheetLean, readySheetLeanStrict;
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_tries.dart'
-    show templateOf;
+    show choiceOrder, templateOf;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
+import 'caught_capture.dart';
+import 'course_fixture.dart';
+import 'jp_screen_harness.dart' show holdHttpRequests;
 import 'support/fake_pronunciation.dart';
 
 const _sheetId = 'sheetA';
@@ -108,7 +130,95 @@ Future<void> _answerWaterRight(WidgetTester tester) async {
   fail('the pick of the meaning of 水 never showed');
 }
 
+const _scheduler = FsrsScheduler();
+
+/// A store that holds one right pick of 水, recorded against the own-sheet item as the lesson
+/// session records it. The answer is one unpushed attempt event.
+Future<JpStoreMemory> _storeWithWaterPick() async {
+  final water =
+      ownSheetItems(await _ownSheets()).firstWhere((i) => i.id == _water);
+  final pick = water.probes.firstWhere((p) => p.format == AttemptFormat.pick);
+  final store = JpStoreMemory(clock: () => _now);
+  await store.recordAnswer(
+    Attempt(
+      itemId: _water,
+      probeId: pick.id,
+      template: pick.template,
+      production: false,
+      selfGraded: false,
+      atUtc: _now,
+      localDay: localDay(_now),
+      grade: Grade.clear,
+      rating: fsrsRatingFor(Grade.clear),
+      wasDue: false,
+      source: Source.lesson,
+      sessionId: 's1',
+    ),
+    item: water,
+    scheduler: _scheduler,
+  );
+  return store;
+}
+
+/// Fails unless [store] still holds what the one right pick of 水 earned: Learning, with the
+/// pick tick, and a lesson pill on the tree that is not empty.
+Future<void> _expectWaterKept(JpStore store, {String? reason}) async {
+  final state = await store.mastery(_water);
+  expect(state, isNotNull, reason: reason);
+  expect(state!.status, MasteryStatus.learning, reason: reason);
+  expect(state.ticks(AttemptFormat.pick), 1, reason: reason);
+  final sheets = await _ownSheets();
+  final lookup = lookupWithOwnSheets(_courseKnowsNone, sheets);
+  final tree = learningTreeOf(
+    sheets: sheets,
+    mastery: await store.allMastery(),
+    formatsOf: (id) => lookup(id)?.formats,
+  );
+  final pill = tree.branches.single.pills
+      .firstWhere((p) => p.lesson.items.any((i) => i.id == _water));
+  expect(pill.fill, greaterThan(0), reason: reason);
+}
+
+/// An account whose only material is its own sheets: every course file read finds no
+/// material.
+class _NoMaterialSource implements CourseSource {
+  const _NoMaterialSource();
+
+  @override
+  Object? get owner => 'sheet-only';
+
+  @override
+  Future<String> readFile(String name) async => throw const CourseNoMaterial();
+
+  @override
+  ImageProvider picture(String file) =>
+      const FixtureCourseSource().picture(file);
+}
+
+class _User extends BaseAuthUser {
+  _User(this.id);
+
+  final String id;
+  @override
+  bool get loggedIn => true;
+  @override
+  bool get emailVerified => true;
+  @override
+  AuthUserInfo get authUserInfo => AuthUserInfo(uid: id);
+  @override
+  Future? delete() => null;
+  @override
+  Future? updateEmail(String email) => null;
+  @override
+  Future? updatePassword(String newPassword) => null;
+  @override
+  Future? sendEmailVerification() => null;
+}
+
 void main() {
+  // The study record page lets real turns run (runAsync), so a font fetch must stay held.
+  setUpAll(holdHttpRequests);
+
   group('ownSheetItems', () {
     test('makes one item per lesson item of an own sheet, under its minted id',
         () async {
@@ -144,6 +254,51 @@ void main() {
       expect(water.probes.map((p) => p.template), tries.map(templateOf));
       expect(water.formats, {for (final t in tries) t.format!});
       expect(water.formats, contains(AttemptFormat.pick));
+    });
+
+    test(
+        'gives a pick or hear probe its choices in the lesson screen order, '
+        'not the right one first', () async {
+      final sheets = await _ownSheets();
+      final probes = {
+        for (final i in ownSheetItems(sheets))
+          for (final p in i.probes) p.id: p
+      };
+      final picked = [
+        for (final l in sheets.single.lessons)
+          for (final t in l.tries)
+            if (t.answerable && t.choices.isNotEmpty) t
+      ];
+      expect(picked.map((t) => t.format),
+          containsAll([AttemptFormat.pick, AttemptFormat.hear]));
+      final answerAt = <String, int>{};
+      for (final t in picked) {
+        final probe = probes[t.key]!;
+        // The try lists its right choice first, and the probe answers with it.
+        expect(t.choices.first, t.answer, reason: t.key);
+        expect(probe.answer, t.answer, reason: t.key);
+        // The order the lesson screen shows.
+        expect(probe.options, [for (final i in choiceOrder(t)) t.choices[i]],
+            reason: t.key);
+        // The same choices, each once, turned by one step: an oracle with no choiceOrder.
+        final at = probe.options.indexOf(t.answer);
+        expect(at, isNot(-1), reason: t.key);
+        expect(probe.options, [
+          for (var i = 0; i < t.choices.length; i++)
+            t.choices[(i + t.choices.length - at) % t.choices.length]
+        ]);
+        answerAt[t.key] = at;
+      }
+      // Tapping the first option does not earn every tick of the sheet.
+      expect(answerAt.values.where((at) => at != 0), isNotEmpty,
+          reason: 'the answer is first on every card: $answerAt');
+      for (final format in [AttemptFormat.pick, AttemptFormat.hear]) {
+        expect([
+          for (final t in picked)
+            if (t.format == format && answerAt[t.key] != 0) t.key
+        ], isNotEmpty,
+            reason: 'the answer is first on every $format card: $answerAt');
+      }
     });
 
     test('a course sheet adds no item: the course catalog holds its items', () {
@@ -349,9 +504,297 @@ void main() {
               expect(find.text(o), findsWidgets, reason: '$why option $o');
             }
           }
+          // The choose card shows the probe's options as given, so their order is the
+          // order ownSheetItems gave them.
+          if (expected == ChooseProbe) {
+            expect(tester.widget<ChooseProbe>(find.byType(ChooseProbe)).options,
+                probe.options,
+                reason: why);
+          }
         }
       }
       expect(asked, containsAll([ChooseProbe, TypedFillProbe]));
+    });
+  });
+
+  group('replayLookup', () {
+    test('knows the own-sheet items after the course', () async {
+      ItemDefLike? course(String id) => id == 'course.1'
+          ? ItemDef(
+              id: id,
+              kind: ItemKind.word,
+              title: 'course word',
+              probes: const [],
+              prereqLevel: 1)
+          : null;
+      final lookup = await replayLookup(
+          course: () async => course, ready: () async => [_lean()]);
+      expect(lookup(_water)?.formats, contains(AttemptFormat.pick));
+      expect((lookup('course.1') as ItemDef?)?.title, 'course word');
+      expect(lookup('nowhere'), isNull);
+    });
+
+    test('with no ready sheet, it is the course lookup', () async {
+      final lookup = await replayLookup(
+          course: () async => _courseKnowsNone, ready: () async => const []);
+      expect(identical(lookup, _courseKnowsNone), isTrue);
+    });
+
+    test('an account with no course reads its own sheets alone', () async {
+      final lookup = await replayLookup(
+          course: () async => noCourseLookup, ready: () async => [_lean()]);
+      expect((lookup(_water) as ItemDef?)?.sheetId, _sheetId);
+    });
+
+    test('an account with no course and no ready sheet has no material',
+        () async {
+      await expectLater(
+          replayLookup(
+              course: () async => noCourseLookup, ready: () async => const []),
+          throwsA(isA<CourseNoMaterial>()));
+    });
+
+    test('a ready-sheet read that fails throws, and never reads as no sheet',
+        () async {
+      await expectLater(
+          replayLookup(
+              course: () async => _courseKnowsNone,
+              ready: () async => throw StateError('offline')),
+          throwsA(isA<StateError>()));
+    });
+
+    test('a course that does not load throws', () async {
+      await expectLater(
+          replayLookup(
+              course: () async => throw const CourseUnavailable('offline'),
+              ready: () async => [_lean()]),
+          throwsA(isA<CourseUnavailable>()));
+    });
+
+    group('by default', () {
+      tearDown(() {
+        debugReadySheetLeanOverride = null;
+        LessonCatalog.useSourceForTest(const FixtureCourseSource());
+      });
+
+      test('reads the course catalog and the ready sheets', () async {
+        debugReadySheetLeanOverride = () async => [_lean()];
+        final course = await ItemCatalog.load();
+        final lookup = await replayLookup();
+        expect((lookup(_water) as ItemDef?)?.sheetId, _sheetId);
+        expect(lookup(course.items.first.id), same(course.items.first));
+      });
+
+      test(
+          'a failed read throws from the strict read the replay uses, where '
+          'the lesson load reads none', () async {
+        debugReadySheetLeanOverride = () async => throw StateError('offline');
+        final caught = CaughtCapture();
+        // The lesson load: reported, and none.
+        expect(await readySheetLean(), isEmpty);
+        expect(caught.reasons, ['ready sheets read']);
+        // The replay: a throw, never none.
+        await expectLater(readySheetLeanStrict(), throwsA(isA<StateError>()));
+        await expectLater(replayLookup(), throwsA(isA<StateError>()));
+        expect(caught.reasons, ['ready sheets read']);
+      });
+
+      test('courseItemLookup knows no item for an account with no course',
+          () async {
+        LessonCatalog.useSourceForTest(const _NoMaterialSource());
+        expect(identical(await courseItemLookup(), noCourseLookup), isTrue);
+        debugReadySheetLeanOverride = () async => [_lean()];
+        final lookup = await replayLookup();
+        expect((lookup(_water) as ItemDef?)?.sheetId, _sheetId);
+      });
+    });
+  });
+
+  group('A replay of the study record keeps the mastery of an own-sheet item',
+      () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    tearDown(() {
+      debugReadySheetLeanOverride = null;
+      LessonCatalog.useSourceForTest(const FixtureCourseSource());
+    });
+
+    test(
+        'a rebuild with replayLookup keeps it, and the course-only lookup drops it',
+        () async {
+      final store = await _storeWithWaterPick();
+      await _expectWaterKept(store, reason: 'before any replay');
+
+      await store.rebuild(
+          await replayLookup(
+              course: () async => _courseKnowsNone,
+              ready: () async => [_lean()]),
+          _scheduler);
+      await _expectWaterKept(store, reason: 'after the replay');
+
+      // The contrast: the course catalog alone erases it.
+      await store.rebuild(_courseKnowsNone, _scheduler);
+      expect(await store.mastery(_water), isNull);
+    });
+
+    test('the sync that pushes the answer replays the log and keeps it',
+        () async {
+      final store = await _storeWithWaterPick();
+      final result = await JpSync(
+        store: store,
+        remote: JpRemoteMemory(),
+        lookup: await replayLookup(
+            course: () async => _courseKnowsNone, ready: () async => [_lean()]),
+        scheduler: _scheduler,
+        deviceName: 'Android phone',
+        clock: () => _now,
+      ).run();
+      expect(result.pushed, hasLength(1));
+      expect(result.rebuilt, isTrue, reason: 'a pushed attempt calls a replay');
+      await _expectWaterKept(store);
+    });
+
+    test('the same sync with the course-only lookup erases it', () async {
+      final store = await _storeWithWaterPick();
+      final result = await JpSync(
+        store: store,
+        remote: JpRemoteMemory(),
+        lookup: _courseKnowsNone,
+        scheduler: _scheduler,
+        deviceName: 'Android phone',
+        clock: () => _now,
+      ).run();
+      expect(result.rebuilt, isTrue);
+      expect(await store.mastery(_water), isNull);
+    });
+
+    /// The app's host but for its store and its remote: no loadLookup, so it reads its
+    /// default lookup.
+    ({JpSyncHost host, JpRemoteMemory remote, List<Object> errors}) hostOn(
+        JpStore store) {
+      final remote = JpRemoteMemory();
+      final errors = <Object>[];
+      final host = JpSyncHost(
+        openStore: () async => store,
+        remoteFor: (_) => remote,
+        isWeb: false,
+        deviceName: 'Android phone',
+        clock: () => _now,
+        onError: (e, _) => errors.add(e),
+      );
+      return (host: host, remote: remote, errors: errors);
+    }
+
+    test(
+        'the sync host reads the ready sheets by default, so its sync keeps it',
+        () async {
+      debugReadySheetLeanOverride = () async => [_lean()];
+      final store = await _storeWithWaterPick();
+      final rig = hostOn(store);
+
+      await rig.host.userChanged(_User('mark'));
+
+      expect(rig.errors, isEmpty);
+      expect(rig.remote.events, hasLength(1));
+      expect(await store.unpushedEvents(), isEmpty);
+      expect(await store.meta(kSyncReplayPendingMetaKey), '0');
+      await _expectWaterKept(store);
+    });
+
+    test(
+        'a ready-sheet read that fails stops the host sync before the replay, '
+        'and the next sync replays', () async {
+      debugReadySheetLeanOverride = () async => throw StateError('offline');
+      final store = await _storeWithWaterPick();
+      final rig = hostOn(store);
+
+      await rig.host.userChanged(_User('mark'));
+
+      expect(rig.errors.single, isA<StateError>());
+      expect(rig.remote.events, isEmpty);
+      expect(await store.unpushedEvents(), hasLength(1),
+          reason: 'the answer still waits, so the next sync replays');
+      await _expectWaterKept(store, reason: 'after the failed read');
+
+      debugReadySheetLeanOverride = () async => [_lean()];
+      await rig.host.resume();
+
+      expect(rig.errors, hasLength(1));
+      expect(rig.remote.events, hasLength(1));
+      expect(await store.meta(kSyncReplayPendingMetaKey), '0');
+      await _expectWaterKept(store, reason: 'after the next sync');
+    });
+
+    test(
+        'a failed read with the replay already pending leaves the flag set '
+        'and the mastery in place', () async {
+      debugReadySheetLeanOverride = () async => throw StateError('offline');
+      final store = await _storeWithWaterPick();
+      await store.putMeta(kSyncReplayPendingMetaKey, '1');
+      final rig = hostOn(store);
+
+      await rig.host.userChanged(_User('mark'));
+
+      expect(rig.errors.single, isA<StateError>());
+      expect(await store.meta(kSyncReplayPendingMetaKey), '1');
+      await _expectWaterKept(store);
+    });
+
+    test('the mastery rule rebuild reads the ready sheets by default',
+        () async {
+      // A sheet-only account: no course catalog, and one ready sheet.
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => [_lean()];
+      final store = await _storeWithWaterPick();
+      await store.putMeta(kMasteryRuleMetaKey, '');
+
+      expect(await upgradeMasteryRule(store, reportNoCourse: false),
+          MasteryRuleUpgrade.done);
+      expect(await store.meta(kMasteryRuleMetaKey), kMasteryRuleVersion);
+      await _expectWaterKept(store);
+    });
+
+    test(
+        'the mastery rule rebuild waits when the ready sheets do not read, '
+        'and erases nothing', () async {
+      debugReadySheetLeanOverride = () async => throw StateError('offline');
+      final store = await _storeWithWaterPick();
+      await store.putMeta(kMasteryRuleMetaKey, '');
+
+      expect(await upgradeMasteryRule(store, reportNoCourse: false),
+          MasteryRuleUpgrade.noCourse);
+      expect(await store.meta(kMasteryRuleMetaKey), '');
+      await _expectWaterKept(store);
+    });
+
+    testWidgets('Rebuild from log on the study record page keeps it',
+        (tester) async {
+      tester.view.physicalSize = const Size(1200, 20000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      debugReadySheetLeanOverride = () async => [_lean()];
+      final store = (await tester.runAsync(_storeWithWaterPick))!;
+      final course = ItemCatalog.fromDocs({
+        'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+      }, {
+        'lessons': <Map<String, dynamic>>[],
+      });
+      Future<void> settle() async {
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.pump();
+        }
+      }
+
+      await tester.pumpWidget(MaterialApp(
+        home: MasteryDebugWidget(
+            store: store, catalog: course, clock: FixedClock(_now)),
+      ));
+      await settle();
+      await tester.tap(find.text('Rebuild from log'));
+      await settle();
+
+      expect(find.text('Rebuilt from 1 attempt and 0 seeds.'), findsOneWidget);
+      await tester.runAsync(() => _expectWaterKept(store));
     });
   });
 }

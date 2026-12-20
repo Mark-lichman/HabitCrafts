@@ -38,6 +38,10 @@ import 'scheduler.dart';
 const String kAnswerNotSaved = 'That answer was not saved.';
 
 /// The lookup of the catalog the signed-in account's course gives ([ItemCatalog.load]).
+///
+/// The default of [AttemptRecorder] only, for the course's own drill screens: a drill
+/// answer is on a course item, so the write reads no ready sheet. It knows no item of the
+/// learner's own sheets, so no replay may read it (`replayLookup`, lesson_builder.dart).
 Future<ItemLookup> catalogLookup() async => (await ItemCatalog.load()).byId;
 
 /// What a screen knows about one answer; [AttemptRecorder] adds the time, the due state and

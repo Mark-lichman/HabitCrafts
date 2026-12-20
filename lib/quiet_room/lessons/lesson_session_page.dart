@@ -25,7 +25,6 @@ import 'package:go_router/go_router.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart'
     show QrStudyScaffold;
-import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
@@ -36,8 +35,8 @@ import '/quiet_room/report_caught.dart';
 import '../tree/learning_tree.dart' show LessonPill;
 import '../tree/session_layout.dart' show LessonSessionScreen;
 import '../tree/your_tree_widget.dart' show YourTreeWidget;
-import '../course_source.dart' show CourseNoMaterial;
-import 'lesson_builder.dart' show courseLessonSheets, lookupWithOwnSheets;
+import 'lesson_builder.dart'
+    show courseItemLookup, courseLessonSheets, lookupWithOwnSheets;
 import 'lesson_end_widget.dart';
 import 'lesson_model.dart';
 import 'lesson_session_widget.dart' show LessonPictureBuilder, LessonRun;
@@ -182,8 +181,10 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
       final store = _store = widget.store ?? await sharedJpStore();
       final sheets = _sheets = widget.sheets ?? await courseLessonSheets();
       // The learner's own sheets add their items, so an answer on one folds (ownSheetItems).
-      _lookup =
-          lookupWithOwnSheets(widget.lookup ?? await _catalogLookup(), sheets);
+      // An account whose only material is its own ready sheets has no course catalog, so
+      // the course lookup knows no item (courseItemLookup).
+      _lookup = lookupWithOwnSheets(
+          widget.lookup ?? await courseItemLookup(), sheets);
       final found = findLesson(sheets, widget.lessonId);
       if (found == null) {
         throw StateError('no lesson ${widget.lessonId} in your course');
@@ -199,17 +200,6 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
       reportCaught(e, s,
           reason: 'while opening the lesson session of ${widget.lessonId}');
       if (mounted) setState(() => _error = e);
-    }
-  }
-
-  /// The course catalog's lookup. An account whose only material is its own ready sheets
-  /// has no course catalog, so the lookup knows no course item.
-  Future<ItemLookup> _catalogLookup() async {
-    try {
-      return (await ItemCatalog.load()).byId;
-    } on CourseNoMaterial {
-      // quiet: the account's own sheets stand alone, with no course catalog to read
-      return (String _) => null;
     }
   }
 

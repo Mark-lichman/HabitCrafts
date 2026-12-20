@@ -37,7 +37,6 @@ import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart'
     show QrStudyScaffold, qrText;
-import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
@@ -62,7 +61,7 @@ import '/quiet_room/sheets/sheet_job_widget.dart' show openSheetUpload;
 import '/quiet_room/sheets/sheet_review_widget.dart';
 import '/quiet_room/sheets/sheet_upload.dart' show SheetUploader;
 import '../lessons/lesson_builder.dart'
-    show courseLessonSheets, lookupWithOwnSheets;
+    show courseItemLookup, courseLessonSheets, lookupWithOwnSheets;
 import '../lessons/lesson_end_widget.dart' show pillTicksLine;
 import '../lessons/lesson_model.dart';
 import '../lessons/lesson_session_page.dart' show openLessonSession;
@@ -467,13 +466,14 @@ class _YourTreeState extends State<YourTree> {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final sheets = _sheets ??= widget.sheets ?? await _courseSheets();
       // With no sheet there is no item to look up, and an account with no material has no
-      // catalog to load. An account whose only material is its own sheets has none either.
+      // catalog to load. An account whose only material is its own sheets has none either,
+      // so its items take their formats from their sheets alone (courseItemLookup).
       // The items of the learner's own sheets follow, so they grow leaves (ownSheetItems),
       // read anew with the sheets, so a sheet made ready brings its items.
       final lookup = sheets.isEmpty
           ? (String _) => null
           : (_lookup = lookupWithOwnSheets(
-              _courseLookup ??= widget.lookup ?? await _catalogLookup(),
+              _courseLookup ??= widget.lookup ?? await courseItemLookup(),
               sheets));
       final goals = await _goals();
       final waiting = await _waitingSheets();
@@ -507,18 +507,6 @@ class _YourTreeState extends State<YourTree> {
     } on CourseNoMaterial {
       // quiet: no material is a state of the account, not a fault; the empty tree says it
       return const [];
-    }
-  }
-
-  /// The shipped catalog's lookup. An account whose only material is its own ready sheets
-  /// has no catalog, so its items take their formats from their sheets alone
-  /// (`lookupWithOwnSheets`).
-  Future<ItemLookup> _catalogLookup() async {
-    try {
-      return (await ItemCatalog.load()).byId;
-    } on CourseNoMaterial {
-      // quiet: the account's own sheets stand alone, with no course catalog to read
-      return (String _) => null;
     }
   }
 
