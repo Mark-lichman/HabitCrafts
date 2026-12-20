@@ -45,6 +45,7 @@ import '../../components/pages/quiet_room_mastery/attempt.dart'
 import '../course_source.dart' show CourseNoMaterial;
 import '../course_source_firebase.dart' show readySheetLean;
 import '../lesson_catalog.dart';
+import '../report_caught.dart';
 import 'lesson_model.dart';
 
 /// The lesson minutes target: a lesson aims at this many minutes or more (D2).
@@ -138,7 +139,8 @@ Future<List<LessonSheet>> courseLessonSheets() => withReadySheets(
 /// adds nothing. An uploaded sheet carries no course lesson number, so it never stands in for
 /// a course lesson. A ready sheet whose id a course sheet already holds is left out. An
 /// account whose only material is its sheets has no course ([CourseNoMaterial]): its ready
-/// sheets stand alone, and with none the error stands.
+/// sheets stand alone, and with none the error stands. A ready sheet the builder throws on
+/// is reported and left out.
 Future<List<LessonSheet>> withReadySheets(
   Future<List<LessonSheet>> Function() course, {
   required Future<List<LeanSheet>> Function() ready,
@@ -155,15 +157,22 @@ Future<List<LessonSheet>> withReadySheets(
     noneAt = s;
   }
   final own = await ready();
-  if (none != null && own.isEmpty) Error.throwWithStackTrace(none, noneAt!);
   final taken = {for (final s in base) s.id};
-  final kept = [
-    for (final s in own)
-      if (taken.add(s.id)) s
-  ];
+  // Each ready sheet builds alone, so one the builder cannot read is reported and left
+  // out, and the course and the other sheets still open, as ReadySheets does for a read.
+  final built = <LessonSheet>[];
+  for (final sheet in own) {
+    if (!taken.add(sheet.id)) continue;
+    try {
+      built.addAll(buildLeanSheets(LeanDoc(sheets: [sheet])));
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'ready sheet build');
+    }
+  }
+  if (none != null && built.isEmpty) Error.throwWithStackTrace(none, noneAt!);
   return [
     ...base,
-    for (final s in buildLeanSheets(LeanDoc(sheets: kept)))
+    for (final s in built)
       LessonSheet(id: s.id, number: null, title: s.title, lessons: s.lessons),
   ];
 }

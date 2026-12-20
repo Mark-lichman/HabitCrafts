@@ -47,7 +47,8 @@ import '/components/pages/quiet_room_mastery/studied_toggle.dart'
     show SheetStudiedSwitch;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/course_source.dart' show CourseNoMaterial;
-import '/quiet_room/course_source_firebase.dart' show signedInUid;
+import '/quiet_room/course_source_firebase.dart'
+    show kSheetReadTimeout, signedInUid;
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
@@ -385,7 +386,12 @@ class YourTree extends StatefulWidget {
     this.uploadReady = kSheetUploadReady,
     this.uploader,
     this.reviewer,
+    this.waitingTimeout = kSheetReadTimeout,
   });
+
+  /// How long the read of the sheets waiting for a check may take before the tree draws
+  /// without them: [kSheetReadTimeout], the bound of the ready-sheet read.
+  final Duration waitingTimeout;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
@@ -505,12 +511,12 @@ class _YourTreeState extends State<YourTree> {
   }
 
   /// The sheets that wait for the learner's check, or none when upload is off or the read
-  /// fails (reported).
+  /// fails or passes [YourTree.waitingTimeout] (reported).
   Future<List<String>> _waitingSheets() async {
     final reviewer = _reviewer;
     if (reviewer == null) return const [];
     try {
-      return await reviewer.waiting();
+      return await reviewer.waiting().timeout(widget.waitingTimeout);
     } catch (e, s) {
       reportCaught(e, s,
           reason: 'while loading the sheets that wait for a check');

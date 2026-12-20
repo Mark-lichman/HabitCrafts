@@ -750,6 +750,121 @@ void main() {
       expect(caught.reasons, ['ready sheet read']);
       expect(caught.reports.single.error, isA<TimeoutException>());
     });
+
+    test(
+        'stalled lean reads run together, so they cost one bound, not one each',
+        () async {
+      // A wider bound than [short], so a slow machine still tells one bound from three.
+      const bound = Duration(milliseconds: 300);
+      final h = _Harness();
+      for (final id in ['sheetA', 'sheetB', 'sheetC']) {
+        await h.material(id, kSheetReady);
+      }
+      final ready = ReadySheets(
+        uid: _uid,
+        firestore: h.firestore,
+        read: (_) => Completer<Uint8List?>().future,
+        timeout: bound,
+      );
+      final caught = CaughtCapture();
+
+      final clock = Stopwatch()..start();
+      expect(await ready.sheets(), isEmpty);
+      clock.stop();
+      expect(clock.elapsed, lessThan(bound * 2));
+      expect(caught.reasons, List.filled(3, 'ready sheet read'));
+    });
+
+    test('lean reads that end newest first still give the sheets oldest first',
+        () async {
+      final h = _Harness();
+      const ids = ['sheetA', 'sheetB', 'sheetC'];
+      for (final (n, id) in ids.indexed) {
+        await h.material(id, kSheetReady, addedAt: _t0.add(Duration(days: n)));
+        h.files.files[sheetLeanPath(_uid, id)] = _encode(_lean(id: id));
+      }
+      final ready = ReadySheets(
+        uid: _uid,
+        firestore: h.firestore,
+        // The oldest sheet's read ends last.
+        read: (path) async {
+          final n = ids.indexWhere((id) => path == sheetLeanPath(_uid, id));
+          await Future<void>.delayed(Duration(milliseconds: 30 * (3 - n)));
+          return h.files.read(path);
+        },
+      );
+
+      expect([for (final s in await ready.sheets()) s.id], ids);
+    });
+
+    testWidgets(
+        'Your tree draws its branches when the waiting-sheets read never answers',
+        (tester) async {
+      final files = _Files();
+      final stalled = SheetReviewer(
+        uid: _uid,
+        firestore: _StalledFirestore(),
+        read: files.read,
+        write: files.write,
+        now: () => _t0,
+      );
+      final caught = CaughtCapture();
+      _tall(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: YourTree(
+            store: JpStoreMemory(clock: () => _t0),
+            loadSheets: () async => _course,
+            lookup: (_) => null,
+            goals: const EmptyGoalSource(),
+            clock: FixedClock(_t0),
+            uploadReady: true,
+            reviewer: stalled,
+            waitingTimeout: short,
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(short * 2);
+      await tester.pump();
+
+      expect(_key('tree-branch L01'), findsOneWidget);
+      expect(
+          caught.reasons, ['while loading the sheets that wait for a check']);
+      expect(caught.reports.single.error, isA<TimeoutException>());
+    });
+
+    test('the waiting-sheets bound of Your tree is the ready-sheet bound', () {
+      final ready = ReadySheets(
+          uid: _uid, firestore: _StalledFirestore(), read: _Files().read);
+      expect(const YourTree().waitingTimeout, ready.timeout);
+      expect(kSheetReadTimeout, const Duration(seconds: 10));
+    });
+  });
+
+  group('One ready sheet the builder cannot read fails no lesson load', () {
+    test(
+        'the course and the other ready sheets still return, and it is reported',
+        () async {
+      final good = LeanDoc.fromJson(_lean()).sheets.single;
+      final other = LeanDoc.fromJson(_lean(id: 'sheetB')).sheets.single;
+      final caught = CaughtCapture();
+
+      final sheets = await withReadySheets(() async => _course,
+          ready: () async => [good, _UnbuildableSheet('sheetX'), other]);
+      expect([for (final s in sheets) s.id], ['L01', _id, 'sheetB']);
+      expect(caught.reasons, ['ready sheet build']);
+    });
+
+    test('with no course and only an unbuildable sheet, no material stands',
+        () async {
+      final caught = CaughtCapture();
+      await expectLater(
+          withReadySheets(() async => throw const CourseNoMaterial(),
+              ready: () async => [_UnbuildableSheet('sheetX')]),
+          throwsA(isA<CourseNoMaterial>()));
+      expect(caught.reasons, ['ready sheet build']);
+    });
   });
 
   group('The fix dialog takes kana only as the lean contract does', () {
@@ -774,6 +889,23 @@ void main() {
       expect(kLeanKanaExtra, jsSet('KANA_EXTRA'));
       expect(kLeanHiragana, jsRange('HIRAGANA'));
       expect(kLeanKatakana, jsRange('KATAKANA'));
+    });
+
+    test('the lean file name and path equal extract.js', () {
+      final src =
+          File('firebase/sheet_functions/extract.js').readAsStringSync();
+      final file =
+          RegExp("const RESULT_FILE = '([^']*)';").firstMatch(src)!.group(1)!;
+      final folder = RegExp(r'function sheetFolder\(uid, sheetId\) \{\s*'
+              r'return `users/\$\{uid\}/sheets/\$\{sheetId\}/`;')
+          .hasMatch(src);
+      final result = RegExp(r'function resultPath\(uid, sheetId\) \{\s*'
+              r'return `\$\{sheetFolder\(uid, sheetId\)\}\$\{RESULT_FILE\}`;')
+          .hasMatch(src);
+      expect(kSheetLeanFile, file);
+      expect(folder, isTrue, reason: 'extract.js sheetFolder changed');
+      expect(result, isTrue, reason: 'extract.js resultPath changed');
+      expect(sheetLeanPath('u', 's'), 'users/u/sheets/s/$file');
     });
 
     test('isLeanItemKana agrees with the shared "item kana" case', () {
@@ -803,6 +935,17 @@ void main() {
       expect(isLeanItemKana('ミズ'), isTrue);
     });
   });
+}
+
+/// A ready sheet the lesson builder throws on: reading its items fails.
+class _UnbuildableSheet extends Fake implements LeanSheet {
+  _UnbuildableSheet(this.id);
+
+  @override
+  final String id;
+
+  @override
+  String get title => 'Unbuildable';
 }
 
 /// Firestore whose materials read never answers.

@@ -194,6 +194,10 @@ List<String> sheetIdsWithStatus(
   return [for (final f in found) f.id];
 }
 
+/// How long a sheet read on the lesson load may take: [ReadySheets.timeout] by default and
+/// the waiting-sheets read of Your tree. The course source's own `manifestTimeout` matches it.
+const Duration kSheetReadTimeout = Duration(seconds: 10);
+
 /// The lean records of an account's ready sheets: each `sheet` material at [kSheetReady],
 /// oldest added first. A sheet in `extracting`, `review` or `failed` is never read, so
 /// nothing joins the lessons before Looks right (D3, PIN-3).
@@ -203,7 +207,7 @@ class ReadySheets {
     required this.firestore,
     required this.read,
     this.cache,
-    this.timeout = const Duration(seconds: 10),
+    this.timeout = kSheetReadTimeout,
   });
 
   /// The signed-in account's ready sheets, on Firebase, cached on this device.
@@ -239,15 +243,20 @@ class ReadySheets {
     final ids = sheetIdsWithStatus(snap.docs, kSheetReady);
     if (ids.isEmpty) return const [];
     final store = await _cache();
-    final out = <LeanSheet>[];
-    for (final id in ids) {
-      try {
-        out.addAll(await _sheet(id, store));
-      } catch (e, s) {
-        reportCaught(e, s, reason: 'ready sheet read');
-      }
-    }
-    return out;
+    // The lean files read together, so stalled reads cost one bound, not one per sheet.
+    // Future.wait keeps the order of ids, so the sheets stay oldest first.
+    final read = await Future.wait([
+      for (final id in ids)
+        () async {
+          try {
+            return await _sheet(id, store);
+          } catch (e, s) {
+            reportCaught(e, s, reason: 'ready sheet read');
+            return const <LeanSheet>[];
+          }
+        }(),
+    ]);
+    return [for (final sheets in read) ...sheets];
   }
 
   Future<CourseCache?> _cache() async {
