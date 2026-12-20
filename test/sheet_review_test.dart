@@ -417,6 +417,15 @@ void main() {
       expect(await h.status(_id), kSheetReview);
       expect(caught.reasons, [kSheetReviewSaveReason]);
       expect(caught.reports.single.error, isA<StateError>());
+
+      // The failed save settled inside the bound, so Looks right comes back with no
+      // still-saving line, and a retry once online saves the sheet.
+      expect(_enabled(tester, _key('sheet-review-looks-right')), isTrue);
+      expect(find.text(kSheetReviewStillSavingLine), findsNothing);
+      h.files.offline = false;
+      await _tap(tester, _key('sheet-review-looks-right'));
+      expect(await h.status(_id), kSheetReady);
+      expect(popped, [true]);
     });
 
     testWidgets(
@@ -450,6 +459,7 @@ void main() {
       expect(canPop(), isFalse);
       expect(_enabled(tester, looksRight), isFalse);
       expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
+      expect(find.text(kSheetReviewStillSavingLine), findsNothing);
 
       await tester.pump(bound);
       await tester.pumpAndSettle();
@@ -457,8 +467,14 @@ void main() {
       expect(find.text(kSheetReviewSaveFailedLine), findsOneWidget);
       expect(find.text(kSheetReviewSavingLine), findsNothing);
       expect(canPop(), isTrue);
-      // The first save still runs, so Looks right waits for it to settle.
+      // The first save still runs, so Looks right waits for it to settle, and a line
+      // says why it is off.
       expect(_enabled(tester, looksRight), isFalse);
+      expect(
+          find.text(
+              'Your last save is still going. Looks right comes back when it ends.'),
+          findsOneWidget);
+      expect(_key('sheet-review-still-saving'), findsOneWidget);
       expect(await h.status(_id), kSheetReview);
       expect(caught.reasons, [kSheetReviewSaveReason]);
       expect(caught.reports.single.error, isA<TimeoutException>());
@@ -504,6 +520,7 @@ void main() {
 
       // The first save timed out but still runs: Back is free, Looks right is off.
       expect(find.text(kSheetReviewSaveFailedLine), findsOneWidget);
+      expect(find.text(kSheetReviewStillSavingLine), findsOneWidget);
       expect(canPop(), isTrue);
       expect(_enabled(tester, looksRight), isFalse);
 
@@ -520,6 +537,7 @@ void main() {
       stalled.complete();
       await tester.pumpAndSettle();
       expect(_enabled(tester, looksRight), isTrue);
+      expect(find.text(kSheetReviewStillSavingLine), findsNothing);
       expect(await h.status(_id), kSheetReady);
       expect(writes, 1);
 

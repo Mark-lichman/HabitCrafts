@@ -71,6 +71,11 @@ const String kSheetReviewNotInReviewLine =
 const String kSheetReviewLoadingLine = 'Loading your sheet…';
 const String kSheetReviewSavingLine = 'Saving your sheet…';
 
+/// Shown after the bound while the first save still runs, so the learner knows why
+/// Looks right is off.
+const String kSheetReviewStillSavingLine =
+    'Your last save is still going. Looks right comes back when it ends.';
+
 /// How long Looks right may take to save before the screen frees Back.
 /// Looks right itself stays off until the save settles.
 /// The bound covers a Firestore read, a Storage write and a Firestore update, so it is
@@ -481,6 +486,12 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
       if (_saveFailedLine case final line?) ...[
         const SizedBox(height: QuietRoomMetrics.space12),
         Text(line, style: qrText(t, color: t.clay600)),
+      ],
+      if (_saving != null && !_busy) ...[
+        const SizedBox(height: QuietRoomMetrics.space12),
+        Text(kSheetReviewStillSavingLine,
+            key: const ValueKey('sheet-review-still-saving'),
+            style: qrText(t, color: t.inkMuted)),
       ],
     ];
   }
