@@ -1,9 +1,11 @@
 // Your tree and the item's tree (plan 2026-12-16-lessons-and-learning-tree, Task 11,
 // End state 7).
 //
-// Your tree draws the goal blossom at the top, one branch per sheet with its lessons as
-// pills (oldest at the bottom), a dashed gap for a goal with no sheet, and Add a sheet when
-// the tree is empty. Add a sheet opens the sheet upload while `kSheetUploadReady` is true,
+// Your tree draws the goal as the crown at the top, one limb per sheet with its lessons as
+// leaf clusters on twigs (oldest at the bottom), a dashed gap for a goal with no sheet, and
+// Add a sheet when the tree is empty (drawn from board LTSheets under D21: plan
+// 2026-12-16-sheet-upload-and-extraction, Task 13; tree_board_test.dart covers the board's
+// cluster states, legend, halo, bands and labels). Add a sheet opens the sheet upload while `kSheetUploadReady` is true,
 // and the next-update sheet while it is false (plan 2026-12-16-sheet-upload-and-extraction,
 // Task 4, PIN-7, D20). A lesson pill opens
 // that lesson's session: the lesson session route under the app's router, else the page
@@ -286,14 +288,16 @@ String _location(GoRouter router) =>
 void main() {
   group('Your tree (End state 7)', () {
     testWidgets(
-        'shows one branch per sheet under the goal blossom, its lessons as pills, oldest '
-        'at the bottom', (tester) async {
+        'shows one limb per sheet under the goal crown, its lessons as leaf clusters, '
+        'oldest at the bottom', (tester) async {
       await _pumpTree(tester);
 
       expect(find.byKey(const ValueKey('tree-branch L01')), findsOneWidget);
       expect(find.byKey(const ValueKey('tree-branch L02')), findsOneWidget);
       expect(find.byKey(const ValueKey('your-tree-empty')), findsNothing);
+      // Add a sheet shows only on the goal gap, not as the empty tree's button.
       expect(find.text(kAddASheet), findsNothing);
+      expect(find.text(kGapAddSheet), findsOneWidget);
       for (final id in ['L01.1', 'L01.2', 'L02.1']) {
         expect(_pill(id), findsOneWidget, reason: id);
       }
@@ -309,11 +313,11 @@ void main() {
               matching: _pill('L01.1')),
           findsNothing);
 
-      // The blossom names the main goal and sits at the top.
-      final blossom = find.byKey(const ValueKey('tree-blossom'));
-      expect(find.descendant(of: blossom, matching: find.text(_big.endState)),
+      // The crown names the main goal and sits at the top.
+      final crown = find.byKey(const ValueKey('tree-crown'));
+      expect(find.descendant(of: crown, matching: find.text(_big.endState)),
           findsOneWidget);
-      expect(_top(tester, blossom), lessThan(_top(tester, _pill('L02.1'))));
+      expect(_top(tester, crown), lessThan(_top(tester, _pill('L02.1'))));
 
       // Oldest at the bottom: a sheet's first lesson below its second, and the first sheet
       // below the second.
@@ -325,17 +329,17 @@ void main() {
       expect(find.text('Food'), findsOneWidget);
     });
 
-    testWidgets('with no goal the blossom reads Your tree', (tester) async {
+    testWidgets('with no goal the crown reads Your tree', (tester) async {
       await _pumpTree(tester, goals: const EmptyGoalSource());
       expect(
           find.descendant(
-              of: find.byKey(const ValueKey('tree-blossom')),
+              of: find.byKey(const ValueKey('tree-crown')),
               matching: find.text(kYourTreeTitle)),
           findsOneWidget);
       expect(find.text(_big.endState), findsNothing);
     });
 
-    testWidgets("a lesson pill fills by its items' Learning ticks (D5)",
+    testWidgets("a lesson's twig fills by its items' Learning ticks (D5)",
         (tester) async {
       final store = JpStoreMemory(clock: () => _now);
       await store.putMastery(MasteryState(
