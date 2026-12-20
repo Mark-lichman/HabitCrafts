@@ -136,10 +136,11 @@ const String kNotQueuedLine =
     'Not in your daily practice yet. It joins once you start its lesson or mark '
     'it studied.';
 
-/// The line under the check circles while the item waits for a surprise check. No day.
+/// The rule line under the status band while the item waits for a surprise check. No day.
 const String kNextCheckLine = 'The next comes on a day you do not know.';
 
-/// The line under the tick dots in Learning, with the ticks still [toGo] across the formats.
+/// The rule line under the status band in Learning, with the ticks still [toGo] across the
+/// formats.
 String tickRuleLine(int toGo) =>
     'One tick a day per format, only when you answer without help. $toGo to go.';
 

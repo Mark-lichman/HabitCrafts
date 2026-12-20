@@ -485,6 +485,24 @@ void main() {
           fruitLine('0 of $kChecksToMaster surprise checks'), findsOneWidget);
       expect(find.text(kPassedEveryCheckLine), findsNothing);
       expect(_flowerTexts(tester), isEmpty);
+      // The page withholds "for good" while the checks are to come, so the Full tree row does.
+      expect(find.textContaining('known for good'), findsNothing);
+      expect(
+          find.descendant(
+              of: _stage(ItemStage.blossom), matching: find.text('Mastered')),
+          findsOneWidget);
+      // The checks count again from the miss (mastery_rule.dart), so Check 1 says so.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('item-tree-check 1')),
+              matching: find.text('2 to 5 days after the miss')),
+          findsOneWidget);
+      expect(find.textContaining('after Learning ends'), findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('item-tree-check 2')),
+              matching: find.text('5 to 12 days after check 1')),
+          findsOneWidget);
     });
 
     testWidgets(
@@ -505,6 +523,13 @@ void main() {
       expect(fruitLine(kPassedEveryCheckLine), findsOneWidget);
       expect(find.textContaining('surprise checks'), findsNothing,
           reason: 'every check held: no count to show');
+      expect(find.textContaining('known for good'), findsOneWidget);
+      // Every check held, so no miss: Check 1 still counts from the end of Learning.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('item-tree-check 1')),
+              matching: find.text('2 to 5 days after Learning ends')),
+          findsOneWidget);
     });
 
     /// A state with [checks] of its surprise checks held, at [status].
@@ -537,6 +562,9 @@ void main() {
                   ? 'Passed every surprise check'
                   : '$checks of $kChecksToMaster surprise checks',
               reason: why);
+          expect(itemTreeStageLine(g, ItemStage.blossom, state: state),
+              full ? 'Mastered, known for good' : 'Mastered',
+              reason: why);
         }
       }
       // No state: the growth's own count, so a blossom reads every check passed.
@@ -553,6 +581,21 @@ void main() {
       expect(checksPassedOf(fruit, state: waiting), 1);
       expect(checksPassedOf(fruit), 1);
       expect(checksPassedOf(itemGrowthOf('w1', null, formats)), 0);
+      // A Full tree row not reached yet names what the stage means, whatever the count.
+      expect(itemTreeStageLine(blossom, ItemStage.blossom),
+          'Mastered, known for good');
+      expect(itemTreeStageLine(fruit, ItemStage.blossom, state: waiting),
+          'Mastered, known for good');
+      expect(
+          itemTreeStageLine(
+              itemGrowthOf('w1', null, formats), ItemStage.blossom),
+          'Mastered, known for good');
+      // Check 1 counts from the miss only when asked; checks 2 and 3 never change.
+      expect(checkWindowLine(0), '2 to 5 days after Learning ends');
+      expect(checkWindowLine(0, afterMiss: true), '2 to 5 days after the miss');
+      for (var i = 1; i < kCheckWindows.length; i++) {
+        expect(checkWindowLine(i, afterMiss: true), checkWindowLine(i));
+      }
       // The state counts only for a Mastered growth, and only while it waits for a check.
       expect(checksPassedOf(fruit, state: held(MasteryStatus.waiting, 2)), 1,
           reason: 'a growth below Mastered keeps its own count');

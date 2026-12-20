@@ -9,6 +9,9 @@
 // * State chips ([StateChip]): "Learning", "1 of 3 checks" or "Mastered".
 // * Skill colour dots ([SkillDot]): one colour per core skill.
 //
+// [CheckCircles] and [StateChip] no longer serve the item page: it draws [StageChip] and the
+// tree's check rows (tree/item_tree_widget.dart). Both stay for progress_marks_test.dart.
+//
 // Every colour is read from the Quiet Room tokens (lib/flutter_flow/quiet_room.dart); the
 // palette is closed, so no hex lives here. Every widget carries a semantics label, for example
 // "Say: 1 of 3", so a screen reader hears the count the dots draw. No mark ever shows a date.
