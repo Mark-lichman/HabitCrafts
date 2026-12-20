@@ -25,6 +25,8 @@ A bound frees the screen but a late write can still land. For a confirm step tha
 
 Left open at land (an operator ask, not ruled): `SheetReviewer.confirm` and the Looks right tap have no timeout, and `PopScope(canPop: !_busy)` holds Back while it waits. An offline learner may wait out the SDK retry window. Both forks have a cost, so an operator must choose. The retry window length is not verified.
 
+Phase 3 update (audit-sourced): the confirm is now bounded by `kSheetSaveTimeout` (30 s), and the late first write is a new open ask, see [[a-timeout-that-frees-the-screen-does-not-cancel-the-save-so-a-late-first-write-can-overwrite-the-retry]]. Phase 3 also added a ready-sheet read to every sync, see [[a-replay-lookup-that-reads-the-network-holds-the-whole-sync-when-the-read-fails]].
+
 Related: [[a-new-optional-parameter-that-turns-a-rule-on-needs-a-task-that-passes-it-at-every-app-caller]].
 
 Grounding: rung 2 (the `_refinery` worktree of this run, whose gate-audit pins name the tip d746cff). Verify still present before acting: Grep `debugReadySheetLeanOverride` and `Future.wait` in `lib/quiet_room/course_source_firebase.dart` (lines 247-311), and `waitingTimeout` in `lib/quiet_room/tree/your_tree_widget.dart` (line 519).
