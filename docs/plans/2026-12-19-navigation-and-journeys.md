@@ -105,11 +105,11 @@ repo. `/war-strategy` reads its rulings.
   page per sheet lesson, with the four as sections.
 - **OD2 · Where search lives.** A Search chip in Library, or a search icon on Today's header?
   Proposed: Library chip, plus the icon on Today if the prototype walk shows a need.
-- **OD3 · The orphan home.** Retire `QuietRoomJapaneseWidget` and delete `/quietRoomJapanese`
-  to `/`? Proposed: yes, after its Topics and Lessons tabs move to Library.
+- **OD3 · The orphan home.** Retire `QuietRoomJapaneseWidget` and delete `/quietRoomJapanese`?
+  Proposed: yes, after its Topics and Lessons tabs move to Library.
 - **OD4 · Drills.** Move the three drills to Library's Practice tools? Proposed: yes.
-- **OD5 · Study record.** Keep one entry, on You? Proposed: yes. Progress keeps a link only if
-  Mark uses it there.
+- **OD5 · Study record.** Ruled 2026-12-19: one entry, on Progress. Plan 2 Task 14 already
+  builds it there, so plan 3 only removes the Today and You entries.
 - **OD6 · Library's Japanese vocabulary card.** Remove it, since Today owns daily practice?
   Proposed: yes.
 - **OD7 · Two views of one list.** Lessons and Your tree list the same lessons. Keep both?
@@ -117,7 +117,7 @@ repo. `/war-strategy` reads its rulings.
 - **OD8 · Tree words.** Keep water and plant with plain words beside them, or plain words only?
   Proposed: keep both, as the prototype shows.
 - **OD9 · One-screen start.** Onboarding becomes one question (What will you study?), then the
-  first lesson. Goals, the study habit, the tree and studied lessons are asked later, in place.
+  first practice session (ruled 2026-12-19). Goals, the study habit, the tree and studied lessons are asked later, in place.
   Proposed: yes. This cuts the 9 screens plan 2026-12-11 shipped.
 - **OD10 · Dots or ticks.** Onboarding says dots, the rest of the app says ticks. Proposed: ticks.
 - **OD11 · Shaky.** Topics shows Shaky, but the current rule never sets it. Proposed: drop it.
@@ -159,7 +159,7 @@ The task split below is a sketch. `/war-strategy` writes Files, Done when and de
 - Devices and Sign out leave the old profile page.
 
 ### Phase 5 — One-screen start and help in place (OD8 to OD10)
-- Sign-up leads to What will you study?, then the first lesson. The other onboarding screens
+- Sign-up leads to What will you study?, then the first practice session. The other onboarding screens
   leave the first run; each question moves to the screen that needs it.
 - An "i" beside each tree term opens a short note with a link to How your tree grows.
 - One first-run tip on Today, shown once.
@@ -198,5 +198,5 @@ several days of runs.
 3. Every lesson row, in Your tree and in Lessons, opens the one lesson page.
 4. The Discuss toggle shows on every session card kind.
 5. No learner path opens the Study record to reach an item.
-6. A new account reaches its first lesson card after one choice past sign-up.
+6. A new account opens its first practice session after one choice past sign-up.
 7. Each tree term on Today and Your tree has an "i" that opens its note.
