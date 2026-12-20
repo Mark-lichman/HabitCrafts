@@ -74,8 +74,8 @@ const String kSheetReviewNotInReviewLine =
 const String kSheetReviewLoadingLine = 'Loading your sheet…';
 const String kSheetReviewSavingLine = 'Saving your sheet…';
 
-/// Shown after the bound while the first save still runs, so the learner knows why
-/// Looks right is off.
+/// Shown while a held save still runs, after the bound or on a page reopened during the
+/// hold, so the learner knows why Looks right is off.
 const String kSheetReviewStillSavingLine =
     'Your last save is still going. Looks right comes back when it ends.';
 
@@ -319,8 +319,10 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
 
   /// Rebuilds the page when [save] settles, so Looks right, Fix and Remove come back.
   /// A save that settles after this page's own wait ended sets the line: none when it
-  /// landed, the save-failed or not-in-review line when it failed. Its error was reported
-  /// by the page that started it, through the bounded wait.
+  /// landed, the save-failed or not-in-review line when it failed. When a confirm chained
+  /// behind [save] is now held, the page follows that save too.
+  /// A failure inside the bound was reported by the page that started it. A failure past
+  /// the bound is not reported: that page reported only the timeout.
   void _watch(Future<void> save) {
     unawaited(
         save.then<Object?>((_) => null, onError: (Object e) => e).then((error) {
@@ -331,6 +333,8 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
             SheetNotInReview() => kSheetReviewNotInReviewLine,
             _ => kSheetReviewSaveFailedLine,
           });
+      final next = _saving;
+      if (next != null && !identical(next, save)) _watch(next);
     }));
   }
 
