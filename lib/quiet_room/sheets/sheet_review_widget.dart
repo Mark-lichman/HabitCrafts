@@ -71,10 +71,10 @@ const String kSheetReviewNotInReviewLine =
 const String kSheetReviewLoadingLine = 'Loading your sheet…';
 const String kSheetReviewSavingLine = 'Saving your sheet…';
 
-/// How long Looks right may take to save before the screen frees Back. Looks right itself
-/// stays off until the save settles. It
-/// covers a Firestore read, a Storage write and a Firestore update, so it is longer than
-/// [kSheetReadTimeout].
+/// How long Looks right may take to save before the screen frees Back.
+/// Looks right itself stays off until the save settles.
+/// The bound covers a Firestore read, a Storage write and a Firestore update, so it is
+/// longer than [kSheetReadTimeout].
 const Duration kSheetSaveTimeout = Duration(seconds: 30);
 const String kSheetReviewTryAgainLabel = 'Try again';
 
