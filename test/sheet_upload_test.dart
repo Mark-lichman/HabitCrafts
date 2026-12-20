@@ -6,7 +6,9 @@
 // The upload puts the pages under `users/{uid}/sheets/{id}/` and adds the `sheet` material,
 // and the job view reads the material's `status`, `cutPages`, `failure` and
 // `extractionStartedAt`. A material still extracting past the function's timeout shows as
-// failed and offers the same retry, which deletes the material and adds it again.
+// failed and offers the same retry, which deletes the material and adds it again. The
+// timeout reads on one clock: the gap between `addedAt` and `addedServerAt` moves the
+// server's start onto the device clock, so a fast device clock does not fail a run early.
 //
 // Firestore is fake_cloud_firestore. The page store and the file picker are fakes.
 
@@ -265,9 +267,63 @@ void main() {
       expect(failed.startedAt, _t0);
     });
 
+    test(
+        'a fresh extraction still shows as extracting on a device clock '
+        '2 minutes fast', () {
+      // The device wrote addedAt by its own clock, 2 minutes ahead of the server. The
+      // server stamped addedServerAt and, 5 s later, extractionStartedAt.
+      const fast = Duration(minutes: 2);
+      final job = SheetJob.fromMap('s', {
+        'status': 'extracting',
+        'addedAt': Timestamp.fromDate(_t0.add(fast)),
+        kSheetAddedServerAtField: Timestamp.fromDate(_t0),
+        'extractionStartedAt':
+            Timestamp.fromDate(_t0.add(const Duration(seconds: 5))),
+      });
+      // 4 minutes after the add by both clocks: the run has had 3 m 55 s of its 5 minutes.
+      final deviceNow = _t0.add(fast + const Duration(minutes: 4));
+      expect(job.stage(deviceNow), SheetStage.extracting);
+      expect(job.timedOut(deviceNow), isFalse);
+      // The deadline sits 5 minutes after the start on the server, read on the device.
+      final end =
+          _t0.add(fast + const Duration(seconds: 5) + kExtractionTimeout);
+      expect(job.deadline, end);
+      expect(job.stage(end), SheetStage.extracting);
+      expect(job.stage(end.add(const Duration(seconds: 1))), SheetStage.failed);
+    });
+
+    test('a device clock that runs slow does not hold a stuck run open', () {
+      const slow = Duration(minutes: 2);
+      final job = SheetJob.fromMap('s', {
+        'status': 'extracting',
+        'addedAt': Timestamp.fromDate(_t0.subtract(slow)),
+        kSheetAddedServerAtField: Timestamp.fromDate(_t0),
+        'extractionStartedAt': Timestamp.fromDate(_t0),
+      });
+      final deviceEnd = _t0.subtract(slow).add(kExtractionTimeout);
+      expect(job.stage(deviceEnd), SheetStage.extracting);
+      expect(job.stage(deviceEnd.add(const Duration(seconds: 1))),
+          SheetStage.failed);
+    });
+
+    test(
+        'a claimed sheet with no server stamp beside its device time has no '
+        'deadline, since its start reads on the server clock only', () {
+      final job = SheetJob.fromMap('s', {
+        'status': 'extracting',
+        'addedAt': Timestamp.fromDate(_t0),
+        'extractionStartedAt': Timestamp.fromDate(_t0),
+      });
+      expect(job.deadline, isNull);
+      expect(
+          job.stage(_t0.add(const Duration(days: 1))), SheetStage.extracting);
+    });
+
     test('an extraction still running past the timeout shows as failed', () {
       final job = SheetJob.fromMap('s', {
         'status': 'extracting',
+        'addedAt': Timestamp.fromDate(_t0),
+        kSheetAddedServerAtField: Timestamp.fromDate(_t0),
         'extractionStartedAt': Timestamp.fromDate(_t0),
       });
       expect(job.stage(_t0.add(kExtractionTimeout)), SheetStage.extracting);
@@ -310,6 +366,10 @@ void main() {
       expect(data['status'], kSheetExtracting);
       expect(data.containsKey('extractionStartedAt'), isFalse,
           reason: 'the function claims the sheet, never the app');
+      expect(data['addedAt'], Timestamp.fromDate(_t0),
+          reason: 'addedAt is the device clock');
+      expect(data[kSheetAddedServerAtField], isA<Timestamp>(),
+          reason: 'the server stamps its own time beside it in the same write');
     });
 
     test('refuses no files, another file type and a file over the size limit',
@@ -498,6 +558,7 @@ void main() {
         'status': kSheetExtracting,
         'extractionStartedAt': Timestamp.fromDate(_t0),
         'addedAt': Timestamp.fromDate(_t0),
+        kSheetAddedServerAtField: Timestamp.fromDate(_t0),
       });
       await _pumpJob(tester, h, 's1');
       expect(find.text(kSheetExtractingLine), findsNothing);
@@ -520,6 +581,8 @@ void main() {
         'kind': 'sheet',
         'status': kSheetExtracting,
         'extractionStartedAt': Timestamp.fromDate(_t0),
+        'addedAt': Timestamp.fromDate(_t0),
+        kSheetAddedServerAtField: Timestamp.fromDate(_t0),
       });
       await _pumpJob(tester, h, 's1');
       expect(find.text(kSheetExtractingLine), findsOneWidget);
@@ -528,6 +591,31 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       expect(find.text(kSheetTimedOutLine), findsOneWidget);
       expect(find.text(kSheetTryAgainLabel), findsOneWidget);
+    });
+
+    testWidgets(
+        'a fresh sheet still shows as extracting on a device clock 2 minutes '
+        'fast', (tester) async {
+      const fast = Duration(minutes: 2);
+      final h = _Harness();
+      // 4 minutes after the add: past the start plus the timeout by the fast device
+      // clock, but 1 minute inside it by the server clock.
+      h.clock = _t0.add(fast + const Duration(minutes: 4));
+      await h.material('s1').set({
+        'kind': 'sheet',
+        'status': kSheetExtracting,
+        'addedAt': Timestamp.fromDate(_t0.add(fast)),
+        kSheetAddedServerAtField: Timestamp.fromDate(_t0),
+        'extractionStartedAt': Timestamp.fromDate(_t0),
+      });
+      await _pumpJob(tester, h, 's1');
+      expect(find.text(kSheetExtractingLine), findsOneWidget);
+      expect(find.text(kSheetTimedOutLine), findsNothing);
+      expect(find.text(kSheetTryAgainLabel), findsNothing);
+
+      h.clock = h.clock.add(const Duration(minutes: 1, seconds: 1));
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+      expect(find.text(kSheetTimedOutLine), findsOneWidget);
     });
 
     testWidgets('a failed retry says so and keeps Try again', (tester) async {
