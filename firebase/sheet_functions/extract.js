@@ -21,8 +21,10 @@
 //   comes before the pages are read, so a page that cannot be read still
 //   counts. At MONTHLY_EXTRACTION_CAP the function stops before the count.
 // - A page is a PDF or an image of a type in IMAGE_TYPES, at most
-//   MAX_PAGE_BYTES. An upload with a larger file fails with `no-pages`
-//   before the count.
+//   MAX_PAGE_BYTES. An upload with a larger file among the first PAGE_CAP
+//   files fails with `no-pages` before the count. Each file holds at least
+//   one page, so no file past those is ever read or checked. A downloaded
+//   file over MAX_PAGE_BYTES also fails with `no-pages`.
 // - If the material is deleted while the extraction runs, the function
 //   deletes the lean.json it wrote.
 // - Goal links sit in the material's `goalIds` list, which the app writes.
@@ -127,8 +129,8 @@ async function pageFiles(bucket, uid, sheetId) {
 /** The pages the model reads: no page past [cap], in file name order. Returns the parts to
  * send, the pages read, and `cut`: true when the upload holds a page past the cap. A file
  * that starts past the cap is never downloaded. A PDF that crosses the cap is cut with
- * pdf.firstPages(). A file over [maxBytes] is never downloaded: it throws ExtractError
- * no-pages. */
+ * pdf.firstPages(). A file listed over [maxBytes] is never downloaded, and a download over
+ * [maxBytes] is never sent: each throws ExtractError no-pages. */
 async function readPages(files, { pdf, cap, maxBytes = config.MAX_PAGE_BYTES }) {
   const parts = [];
   let read = 0;
@@ -142,6 +144,8 @@ async function readPages(files, { pdf, cap, maxBytes = config.MAX_PAGE_BYTES }) 
     const name = path.basename(file.name);
     if (tooLarge(file, maxBytes)) throw new ExtractError('no-pages', 'a page file is too large');
     const [bytes] = await file.download();
+    // The listing came before the claim, so the owner may have replaced the file since.
+    if (bytes.length > maxBytes) throw new ExtractError('no-pages', 'a page file is too large');
     const room = cap - read;
     if (type === PDF_TYPE) {
       const count = await pdf.pageCount(bytes);
@@ -303,7 +307,8 @@ async function extractSheet({ uid, sheetId }, deps) {
 
   const files = await pageFiles(bucket, uid, sheetId);
   if (!files.length) return fail(ref, 'no-pages');
-  if (files.some((f) => tooLarge(f, cfg.MAX_PAGE_BYTES))) {
+  // Each file holds at least one page, so only the first PAGE_CAP files can be read.
+  if (files.slice(0, cfg.PAGE_CAP).some((f) => tooLarge(f, cfg.MAX_PAGE_BYTES))) {
     return fail(ref, 'no-pages', { failureDetail: 'a page file is too large' });
   }
 

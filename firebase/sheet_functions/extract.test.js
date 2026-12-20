@@ -484,6 +484,55 @@ test('readPages refuses a file over maxBytes before it downloads it', async () =
   assert.equal(read.read, 2);
 });
 
+test('an oversized file past the page cap is never downloaded, and the sheet still reaches review', async () => {
+  const files = {};
+  for (const n of [1, 2, 3, 4]) files[`${FOLDER}page-${n}.jpg`] = jpgFile(String(n));
+  files[`${FOLDER}page-5.jpg`] = { ...jpgFile('5'), size: config.MAX_PAGE_BYTES + 1 };
+  const { db, bucket, model, run } = setup({ files });
+  const result = await run();
+  assert.equal(result.status, 'review');
+  assert.deepEqual(result.cutPages, { read: 4 });
+  assert.deepEqual(bucket.downloads, [1, 2, 3, 4].map((n) => `${FOLDER}page-${n}.jpg`));
+  assert.deepEqual(pagesSent(model.calls[0]).map(decoded), ['JPG 1', 'JPG 2', 'JPG 3', 'JPG 4']);
+  assert.deepEqual(db.docs.get(MATERIAL).cutPages, { read: 4 });
+});
+
+test('an oversized file at the last place under the page cap still fails before the count', async () => {
+  const files = {};
+  for (const n of [1, 2, 3]) files[`${FOLDER}page-${n}.jpg`] = jpgFile(String(n));
+  files[`${FOLDER}page-4.jpg`] = { ...jpgFile('4'), size: config.MAX_PAGE_BYTES + 1 };
+  files[`${FOLDER}page-5.jpg`] = jpgFile('5');
+  const { db, bucket, model, run } = setup({ files });
+  assert.deepEqual(await run(), { status: 'failed', failure: 'no-pages' });
+  assert.deepEqual(bucket.downloads, []);
+  assert.equal(model.calls.length, 0);
+  assert.equal(db.docs.has(USAGE), false);
+});
+
+test('readPages refuses a download over maxBytes although its listed size is small', async () => {
+  const bucket = fakeBucket({
+    [`${FOLDER}a.jpg`]: { bytes: Buffer.alloc(11, 0x41), contentType: 'image/jpeg', size: 1 },
+  });
+  const [files] = await bucket.getFiles({ prefix: FOLDER });
+  await assert.rejects(readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 10 }),
+    (e) => e instanceof ExtractError && e.failure === 'no-pages' && /too large/.test(e.message));
+  assert.deepEqual(bucket.downloads, [`${FOLDER}a.jpg`]);
+  // A download of exactly maxBytes is read.
+  assert.equal((await readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 11 })).read, 1);
+});
+
+test('a page replaced by a larger file after the listing fails the sheet after the count', async () => {
+  const files = {
+    [`${FOLDER}page-1.jpg`]: { bytes: Buffer.alloc(config.MAX_PAGE_BYTES + 1), contentType: 'image/jpeg', size: 1 },
+  };
+  const { db, model, run } = setup({ files });
+  const result = await run();
+  assert.equal(result.status, 'failed');
+  assert.equal(result.failure, 'no-pages');
+  assert.equal(model.calls.length, 0);
+  assert.equal(db.docs.get(USAGE).extractions, 1);
+});
+
 // ---- the usage count and its cap ------------------------------------------
 
 test('each extraction adds 1 to the month\'s usage count, beside other counts', async () => {

@@ -22,7 +22,8 @@ module.exports = {
   // cap is never sent to the model: the material fails with `failure: 'cap'`.
   MONTHLY_EXTRACTION_CAP: 20,
   // The largest page file the function reads, in bytes. Storage rules set no
-  // size limit, so an upload with a larger file fails with `failure:
-  // 'no-pages'` before the count and before any download.
+  // size limit, so an upload with a larger file among the first PAGE_CAP
+  // files fails with `failure: 'no-pages'` before the count and before any
+  // download. A file past those is never read, so its size is not checked.
   MAX_PAGE_BYTES: 20 * 1024 * 1024,
 };

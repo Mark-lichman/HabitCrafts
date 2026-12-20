@@ -95,7 +95,11 @@ function reprString(s) {
 function reprNumber(n) {
   if (Number.isNaN(n)) return 'nan';
   if (!Number.isFinite(n)) return n > 0 ? 'inf' : '-inf';
-  return String(n).replace(/e\+?(-?)(\d)$/, (_, sign, d) => `e${sign || '+'}0${d}`)
+  // Python repr switches to exponent form when the decimal exponent is below -4 or at
+  // least 16. JS String() switches below -6 or at 21, so the bounds are set here.
+  const abs = Math.abs(n);
+  const text = abs !== 0 && (abs < 1e-4 || abs >= 1e16) ? n.toExponential() : String(n);
+  return text.replace(/e\+?(-?)(\d)$/, (_, sign, d) => `e${sign || '+'}0${d}`)
     .replace(/e\+?(-?)(\d\d+)$/, (_, sign, d) => `e${sign || '+'}${d}`);
 }
 

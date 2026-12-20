@@ -67,6 +67,14 @@ test('repr reads a value as Python writes it', () => {
   assert.equal(lean.repr({ page: 1 }), "{'page': 1}");
   assert.equal(lean.repr(1e-7), '1e-07');
   assert.equal(lean.repr(1e21), '1e+21');
+  // Python repr's exponent bounds: below 1e-4 and from 1e16 up, as Python 3 prints them.
+  assert.equal(lean.repr(1e-5), '1e-05');
+  assert.equal(lean.repr(1e16), '1e+16');
+  assert.equal(lean.repr(-2.5e-5), '-2.5e-05');
+  assert.equal(lean.repr(1.5e17), '1.5e+17');
+  assert.equal(lean.repr(0.0001), '0.0001');
+  assert.equal(lean.repr(1234.5), '1234.5');
+  assert.equal(lean.repr(9999999999999998), '9999999999999998');
 });
 
 test('hiragana folds katakana and leaves the rest', () => {
