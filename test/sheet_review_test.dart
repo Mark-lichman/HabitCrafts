@@ -658,6 +658,51 @@ void main() {
       });
     }
 
+    testWidgets(
+        'a page opened during a held save follows a confirm chained behind it, so Looks '
+        'right comes back when the chained save lands', (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final caught = CaughtCapture();
+      final stalls = [Completer<void>(), Completer<void>()];
+      var writes = 0;
+      SheetReviewer fresh() => SheetReviewer(
+            uid: _uid,
+            firestore: h.firestore,
+            read: h.files.read,
+            write: (path, bytes, type) async {
+              await stalls[writes++].future;
+              await h.files.write(path, bytes, type);
+            },
+            now: () => _t0,
+          );
+      final first = fresh().confirm(_id, _lean());
+      first.ignore();
+      // The page opens on the first save, then a second confirm chains behind it.
+      await _pumpReview(tester, h, reviewer: fresh());
+      final second = fresh().confirm(_id, _lean());
+      second.ignore();
+      expect(fresh().saving(_id), same(second));
+      final looksRight = _key('sheet-review-looks-right');
+      expect(_enabled(tester, looksRight), isFalse);
+
+      // The first save fails, so the sheet stays in review and the chained save runs.
+      stalls[0].completeError(StateError('offline'));
+      await tester.pumpAndSettle();
+      expect(writes, 2);
+      expect(_enabled(tester, looksRight), isFalse);
+      expect(find.text(kSheetReviewStillSavingLine), findsOneWidget);
+
+      // The chained save lands, and the page follows it back to Looks right.
+      stalls[1].complete();
+      await tester.pumpAndSettle();
+      expect(await h.status(_id), kSheetReady);
+      expect(_enabled(tester, looksRight), isTrue);
+      expect(find.text(kSheetReviewStillSavingLine), findsNothing);
+      expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
+      expect(caught.reports, isEmpty);
+    });
+
     test(
         'a confirm from a fresh reviewer waits for the held save, so the two writes '
         'never overlap', () async {
