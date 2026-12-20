@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart';
@@ -259,6 +260,80 @@ void main() {
       await _pump(tester, store, word);
       expect(find.text('not counted'), findsOneWidget);
       expect(find.text('counted'), findsOneWidget);
+    });
+
+    /// Practice now over [word] on [day], with a probe that answers its pick card right.
+    Future<void> practicePick(
+        WidgetTester tester, JpStore store, ItemDef word, int day) async {
+      final pick = _probeIn(word, AttemptFormat.pick);
+      tester.view.physicalSize = const Size(1000, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: PracticeSessionWidget(
+            items: [word],
+            store: store,
+            catalog: _catalog,
+            clock: FixedClock(_at(day)),
+            probeBuilder: (context, r) => TextButton(
+                onPressed: () => r.onAnswer(DrillAnswer(
+                    itemId: word.id,
+                    probeId: pick.id,
+                    template: pick.template,
+                    production: pick.production,
+                    selfGraded: pick.selfGraded,
+                    grade: Grade.clear,
+                    hintLevel: 0)),
+                child: const Text('answer pick right')),
+          ),
+        ),
+      ));
+      await _settle(tester);
+      await tester.tap(find.text('answer pick right'));
+      await _settle(tester);
+    }
+
+    testWidgets(
+        'Practice now on a due item shows no +1 for a right pick in a full pick format, '
+        'and History reads that answer not counted', (tester) async {
+      final store = JpStoreMemory();
+      final word = _word();
+      final pick = _probeIn(word, AttemptFormat.pick);
+      await _record(store, _answer(word, _today - 3, Grade.clear, probe: pick));
+      expect((await store.mastery(word.id))!.ticks(AttemptFormat.pick),
+          kFormatCreditsNeeded[AttemptFormat.pick],
+          reason: 'the pick format is full before the practice answer');
+      final due = (await store.srs(word.id))!.dueDay;
+      final day = due > _today ? due : _today;
+
+      await practicePick(tester, store, word, day);
+      final written = (await store.attempts(itemId: word.id)).last;
+      expect(written.source, Source.review,
+          reason: 'a due item, so the answer is a review');
+      expect(written.grade, Grade.clear);
+      expect(find.byKey(const ValueKey('right-answer-check')), findsOneWidget);
+      expect(find.byKey(const ValueKey('progress-gain')), findsNothing);
+      // The fold's own read of the same attempts: the row for that answer is not counted.
+      final d = itemDetailOf(word, await store.attempts(itemId: word.id));
+      expect(d.history.first.attempt.localDay, day);
+      expect(d.history.first.counted, isFalse);
+    });
+
+    testWidgets(
+        'Practice now on a due item shows the +1 for the right pick that fills the pick '
+        'format, and History reads that answer counted', (tester) async {
+      final store = JpStoreMemory();
+      final word = _word();
+      await store.appendSeed(word.id, _today, atUtc: _at(_today - 1).toUtc());
+
+      await practicePick(tester, store, word, _today);
+      final written = (await store.attempts(itemId: word.id)).single;
+      expect(written.source, Source.review);
+      expect(find.byKey(const ValueKey('right-answer-check')), findsOneWidget);
+      expect(find.byKey(const ValueKey('progress-gain')), findsOneWidget);
+      final d = itemDetailOf(word, await store.attempts(itemId: word.id));
+      expect(d.history.single.counted, isTrue);
     });
   });
 

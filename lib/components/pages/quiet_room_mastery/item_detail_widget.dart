@@ -71,7 +71,8 @@
 // with the attempt count, so a held card keeps the marker it was asked with.
 //
 // A right answer's card shows the right-answer moment (right_answer.dart, #319): the cheer, a
-// +1 line when the answer moved the item (`answerProgressOf` over the state before and after),
+// +1 line when the answer counted ([countedProgressOf] over the state before and after, the
+// read History uses, so a right answer in a full format shows no +1, #486),
 // and on early practice that it counts later, with no day. It names no next review (#324): a
 // learning item shows no dates. History rows read a clear as Right.
 //
@@ -1039,7 +1040,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
       _justMastered = after != null &&
           after.status == MasteryStatus.mastered &&
           before.status != MasteryStatus.mastered;
-      _progress = after == null ? null : answerProgressOf(before, after);
+      // The read History uses, so the card and the History row agree (#486).
+      _progress = after == null ? null : countedProgressOf(before, after);
       _answeredItem = item;
       _heldItem = hold ? item : null;
       _index++;
