@@ -1,13 +1,13 @@
 ---
 name: a-timeout-that-frees-the-screen-does-not-cancel-the-save-so-a-late-first-write-can-overwrite-the-retry
-description: "A timed-out Looks right save is now held on the page, but reopen and edit-during-hold gaps stay open."
+description: "A timed-out Looks right save is held in a static map that outlives the page, and Fix and Remove lock while it runs."
 metadata:
   type: project
-  keywords: [SheetReviewer.confirm, Looks right, kSheetSaveTimeout, lean.json, stale write, retry race, _busy, _saving, PopScope, review widget, sheet_review_widget, kSheetReviewStillSavingLine, reopen, Back then reopen, edit during hold]
+  keywords: [SheetReviewer.confirm, Looks right, kSheetSaveTimeout, lean.json, stale write, retry race, _inFlight, _locked, _saving, _watch, PopScope, review widget, sheet_review_widget, kSheetReviewStillSavingLine, reopen, Back then reopen, edit during hold]
   provenance: code-verified
   slug: a-timeout-that-frees-the-screen-does-not-cancel-the-save-so-a-late-first-write-can-overwrite-the-retry
-  phase: 4
-  tags: [partly-open, race, flutter, sheet-upload-and-extraction]
+  phase: 5
+  tags: [resolved, race, flutter, sheet-upload-and-extraction]
   created: 2026-12-20
 ---
 
@@ -20,15 +20,17 @@ The race, found in phase 3:
 3. Both read status review, and both write `lean.json`.
 4. If the first write lands last, `lean.json` holds the older records while the status is ready, and a removed item returns to practice.
 
-Phase 4 update: the phase 3 checkpoint ruled the hold, and task seed-2 built it.
-`_SheetReviewPageState._saving` holds the first `confirm()` future. Looks right stays off until it settles. Back stays free.
-A `whenComplete` side branch clears `_saving`, and a `kSheetReviewStillSavingLine` shows while the hold is on and `_busy` is false. A test covers a late settle.
+Phase 4 built the hold in widget state: `_SheetReviewPageState._saving` held the first future. Two gaps stayed open: the hold died with the page, and Fix and Remove stayed live.
 
-Still open after land (operator asks, not ruled; each finding was raised by two or three audit seats):
-- The hold dies with the page. Both call sites build a fresh `SheetReviewer` per open, so Back then reopen starts with `_saving` null. A second `confirm()` can overlap a first write that is still queued. The file header comment says two writes never overlap, which holds only while one page stays open. Fork: a per-uid-and-sheet holder that outlives the page, or reword the comments to name the gap.
-- Fix and Remove stay live during the hold. `confirm()` encodes the doc when it calls the Storage write, so an edit made after the timeout cannot reach a first write already queued. If that write lands, the removed item joins practice. The new test removes an item during the hold and never reads the saved file. Fork: freeze Fix and Remove while `_saving` is set, or tell the learner after a late success.
+Resolved in phase 5, task seed-2:
+- `SheetReviewer._inFlight` is a static map keyed by Firestore, uid and sheet id. It outlives the page and the reviewer, so Back then reopen finds the first save through `saving(sheetId)`.
+- A second `confirm()` for the same key waits for the first save to settle, then runs. Two writes of the lean file never overlap.
+- `_locked` is `_busy || _saving != null`. Looks right, Fix and Remove all read it, so an edit cannot be made during the hold.
+- `_watch` rebuilds the page when the held save settles, and follows a chained save.
 
-Pattern for other saves: a timeout around a `Future` bounds the wait, not the work. If a retry writes the same key, hold the first future and disable the retry until it settles. Then ask where the hold lives. A hold in widget state does not outlive the widget.
-Also assert the written bytes, not only the status, in a test of a late write.
+Left as it is: a save that fails after the bound reports nothing. The page that started it reported only the timeout, and the `_watch` doc now says so.
 
-Grounding: rung 2. The `_refinery` worktree of this run sits on the phase 4 integration branch at e23b1fd, whose merge into the working branch is the landed tip 129de18. The cwd checkout was branch exp/extraction-lab and was not used. Verify still present before acting: Grep `_saving` and `kSheetReviewStillSavingLine` in `lib/quiet_room/sheets/sheet_review_widget.dart` (found at lines 76, 270 and 339-358). `_fix` and `_remove` carry no `_saving` guard there.
+Pattern for other saves: a timeout around a `Future` bounds the wait, not the work. If a retry writes the same key, hold the first future where the retry can find it. A hold in widget state does not outlive the widget. A static map keyed by owner and target does.
+Also assert the written bytes, not only the status, in a test of a late write. Test the reopen case, because both call sites build a fresh page.
+
+Grounding: rung 2, the `_refinery` worktree of this run on the phase 5 integration branch, whose reflog tip is the landed tip. Verify still present before acting: Grep `_inFlight`, `_locked` and `_watch` in `lib/quiet_room/sheets/sheet_review_widget.dart` (found at lines 185, 311 and 326 at phase 5).
