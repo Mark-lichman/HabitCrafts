@@ -23,8 +23,6 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
-    show SeedLessons;
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
     show TonightCard, TonightPanel;
 import 'package:habit_craft/quiet_room/goals/big_goal_widget.dart';
@@ -311,7 +309,6 @@ void main() {
       SkillLevel conversationWith(SmallGoal s) => coreSkillsOf(
             items: catalog.items,
             mastery: m,
-            studied: const SeedLessons(wordLessons: {}, grammarLessons: {}),
             goals: GoalSnapshot(bigGoals: [coffee()], smallGoals: [s]),
           ).conversation;
       expect(conversationWith(food()).units, 0);
