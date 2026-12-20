@@ -140,10 +140,12 @@ jobs:
       - name: Evals
         run: .venv/bin/python -m pytest pipeline/jp/tests -q
 
-  # Unit tests for the scorePronunciation function (firebase/speech_functions).
-  # They import only score.js, which has no dependencies, and run against the
-  # committed Azure replies with a stubbed HTTP client, so there is no npm
-  # install and no network. ubuntu-latest ships Node; no setup-node action.
+  # Unit tests for the scorePronunciation function (firebase/speech_functions)
+  # and the sheet functions (firebase/sheet_functions). They import only logic
+  # files with no dependencies, and run against committed replies with stubbed
+  # clients, so there is no npm install and no network. The sheet tests also
+  # read pipeline/jp/tests/fixtures/lean_cases.json, the cases the Python
+  # validator runs too. ubuntu-latest ships Node; no setup-node action.
   speech-function-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -154,6 +156,7 @@ jobs:
         run: |
           node --version
           node --test firebase/speech_functions/*.test.js
+          node --test firebase/sheet_functions/*.test.js
 
   # Firestore and Storage rules tests (firebase/rules-tests) on the Auth,
   # Functions, Firestore and Storage emulators, through
@@ -196,7 +199,7 @@ jobs:
 
       - name: Install function codebases
         run: |
-          for dir in custom_cloud_functions functions speech_functions; do
+          for dir in custom_cloud_functions functions speech_functions sheet_functions; do
             npm install --prefix "firebase/$dir" --no-audit --no-fund --ignore-scripts
           done
 

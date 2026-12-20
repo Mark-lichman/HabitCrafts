@@ -15,6 +15,10 @@
     {
       "source": "speech_functions",
       "codebase": "speech_functions"
+    },
+    {
+      "source": "sheet_functions",
+      "codebase": "sheet_functions"
     }
   ],
   "storage": {
