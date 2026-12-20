@@ -759,8 +759,10 @@ void main() {
     });
 
     testWidgets(
-        "the item page shows the item's tree from seed to blossom, its own stage marked "
-        '(plan 2026-12-16-lessons-and-learning-tree, Task 11)', (tester) async {
+        "the item page shows the item's tree from Seed to Full tree, its own stage marked "
+        '(plan 2026-12-16-lessons-and-learning-tree, Task 11; '
+        'plan 2026-12-16-sheet-upload-and-extraction, Task 11)',
+        (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
       await pumpItem(tester, store, word);
