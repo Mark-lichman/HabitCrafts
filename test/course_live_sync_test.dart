@@ -503,7 +503,6 @@ void main() {
         _device(account, MemoryCourseCache(keepsOffline: true)));
     await tester.pumpWidget(MaterialApp(
       home: QuietRoomLibraryWidget(
-        lessons: Stream<List<LessonsRecord>>.value(const []),
         articles: Stream<List<ArticlesRecord>>.value(const []),
       ),
     ));
