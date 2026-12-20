@@ -36,7 +36,8 @@ import '/quiet_room/report_caught.dart';
 import '../tree/learning_tree.dart' show LessonPill;
 import '../tree/session_layout.dart' show LessonSessionScreen;
 import '../tree/your_tree_widget.dart' show YourTreeWidget;
-import 'lesson_builder.dart' show courseLessonSheets;
+import '../course_source.dart' show CourseNoMaterial;
+import 'lesson_builder.dart' show courseLessonSheets, lookupWithOwnSheets;
 import 'lesson_end_widget.dart';
 import 'lesson_model.dart';
 import 'lesson_session_widget.dart' show LessonPictureBuilder, LessonRun;
@@ -139,7 +140,8 @@ class LessonSessionPage extends StatefulWidget {
   /// Null reads the course's lessons (`courseLessonSheets`).
   final List<LessonSheet>? sheets;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// follow (`lookupWithOwnSheets`).
   final ItemLookup? lookup;
   final Clock clock;
 
@@ -179,7 +181,9 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
     try {
       final store = _store = widget.store ?? await sharedJpStore();
       final sheets = _sheets = widget.sheets ?? await courseLessonSheets();
-      _lookup = widget.lookup ?? (await ItemCatalog.load()).byId;
+      // The learner's own sheets add their items, so an answer on one folds (ownSheetItems).
+      _lookup =
+          lookupWithOwnSheets(widget.lookup ?? await _catalogLookup(), sheets);
       final found = findLesson(sheets, widget.lessonId);
       if (found == null) {
         throw StateError('no lesson ${widget.lessonId} in your course');
@@ -195,6 +199,17 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
       reportCaught(e, s,
           reason: 'while opening the lesson session of ${widget.lessonId}');
       if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// The course catalog's lookup. An account whose only material is its own ready sheets
+  /// has no course catalog, so the lookup knows no course item.
+  Future<ItemLookup> _catalogLookup() async {
+    try {
+      return (await ItemCatalog.load()).byId;
+    } on CourseNoMaterial {
+      // quiet: the account's own sheets stand alone, with no course catalog to read
+      return (String _) => null;
     }
   }
 

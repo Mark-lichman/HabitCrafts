@@ -35,18 +35,26 @@
 //
 // The course gives the lean records when it has them (`jp_lessons_lean.json`), else the
 // existing words and grammar files: [loadLessonSheets]. The learner's own sheets follow,
-// once each is ready (Looks right): [withReadySheets]. The build is pure: the same
-// records always give the same lessons, with no clock and no random source.
+// once each is ready (Looks right): [withReadySheets]. The course catalog holds none of
+// their items, so [ownSheetItems] makes them, and [withOwnSheetItems] and
+// [lookupWithOwnSheets] add them to the catalog that the fold, the tree and the daily plan
+// read. The build is pure: the same records always give the same lessons, with no clock and
+// no random source.
 
 import 'dart:convert';
 
 import '../../components/pages/quiet_room_mastery/attempt.dart'
-    show AttemptFormat;
+    show AttemptFormat, ItemKind;
+import '../../components/pages/quiet_room_mastery/item_catalog.dart'
+    show ItemCatalog, ItemDef, ProbeDef;
+import '../../components/pages/quiet_room_mastery/jp_store.dart'
+    show ItemLookup;
 import '../course_source.dart' show CourseNoMaterial;
 import '../course_source_firebase.dart' show readySheetLean;
 import '../lesson_catalog.dart';
 import '../report_caught.dart';
 import 'lesson_model.dart';
+import 'lesson_tries.dart' show isProduction, isSelfGraded, templateOf;
 
 /// The lesson minutes target: a lesson aims at this many minutes or more (D2).
 const int kLessonMinMinutes = 10;
@@ -173,8 +181,89 @@ Future<List<LessonSheet>> withReadySheets(
   return [
     ...base,
     for (final s in built)
-      LessonSheet(id: s.id, number: null, title: s.title, lessons: s.lessons),
+      LessonSheet(
+          id: s.id,
+          number: null,
+          title: s.title,
+          lessons: s.lessons,
+          own: true),
   ];
+}
+
+// ---------------------------------------------------------------------------
+// The items of the learner's own sheets
+
+/// The mastery items of the learner's own ready sheets among [sheets] ([LessonSheet.own]),
+/// one per lesson item, in sheet and lesson order. A course sheet adds none: the course
+/// catalog holds its items.
+///
+/// The course catalog holds no item of an uploaded sheet, whose ids [buildLeanSheets] mints
+/// from the sheet id. These items let an answer on such a lesson fold into mastery, fill its
+/// lesson pill and grow its leaves. Each item keeps its lesson item id. Its probes are its
+/// answerable tries, each under its try key, with the template the answer logs
+/// ([templateOf]), so the item's formats are the formats its tries ask. A word is a word, a
+/// table a table row, and a pattern or a sentence a grammar point. None of them has a course
+/// lesson number. Pure.
+List<ItemDef> ownSheetItems(Iterable<LessonSheet> sheets) {
+  final out = <ItemDef>[];
+  final seen = <String>{};
+  for (final sheet in sheets) {
+    if (!sheet.own) continue;
+    final probes = <String, Map<String, ProbeDef>>{};
+    for (final lesson in sheet.lessons) {
+      for (final t in lesson.tries) {
+        final template = templateOf(t);
+        if (template == null) continue;
+        (probes[t.itemId] ??= {})[t.key] ??= ProbeDef(
+          id: t.key,
+          template: template,
+          text: t.prompt,
+          answer: t.answer,
+          production: isProduction(t),
+          selfGraded: isSelfGraded(t),
+          options: t.choices,
+          accepted: t.accepted,
+        );
+      }
+    }
+    for (final lesson in sheet.lessons) {
+      for (final item in lesson.items) {
+        if (!seen.add(item.id)) continue;
+        final (kind, level) = switch (item.kind) {
+          LessonItemKind.word => (ItemKind.word, 1),
+          LessonItemKind.table => (ItemKind.tableRow, 2),
+          LessonItemKind.pattern || LessonItemKind.sentence => (
+              ItemKind.grammar,
+              2
+            ),
+        };
+        out.add(ItemDef(
+          id: item.id,
+          kind: kind,
+          title: item.label,
+          prereqLevel: level,
+          probes: [...?probes[item.id]?.values],
+          sheetId: sheet.id,
+        ));
+      }
+    }
+  }
+  return out;
+}
+
+/// [catalog] with the items of the learner's own ready sheets among [sheets]
+/// ([ownSheetItems]). Null [sheets], as after a failed lesson load, adds none.
+ItemCatalog withOwnSheetItems(
+        ItemCatalog catalog, Iterable<LessonSheet>? sheets) =>
+    catalog.withItems(ownSheetItems(sheets ?? const []));
+
+/// [lookup], then the items of the learner's own ready sheets among [sheets]
+/// ([ownSheetItems]) for an id [lookup] does not know.
+ItemLookup lookupWithOwnSheets(
+    ItemLookup lookup, Iterable<LessonSheet> sheets) {
+  final own = {for (final i in ownSheetItems(sheets)) i.id: i};
+  if (own.isEmpty) return lookup;
+  return (id) => lookup(id) ?? own[id];
 }
 
 /// The misses round of [missed]: each answerable try once, in the order given, marked as

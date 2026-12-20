@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'item_catalog.dart';
@@ -125,6 +126,11 @@ class QuietRoomReviewPage extends StatefulWidget {
 
 class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
   JpStore? _store;
+
+  /// The course catalog, loaded once.
+  ItemCatalog? _courseCatalog;
+
+  /// [_courseCatalog] with the items of the learner's own ready sheets, per launch.
   ItemCatalog? _catalog;
   Launch? _launch;
   Object? _error;
@@ -138,9 +144,14 @@ class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
   Future<void> _resolve() async {
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
-      final catalog = _catalog ??= widget.catalog ?? await ItemCatalog.load();
-      final launch = await onLaunch(widget.clock.now(), store, catalog,
-          LaunchSettings(lessons: await launchLessons()));
+      final course =
+          _courseCatalog ??= widget.catalog ?? await ItemCatalog.load();
+      final lessons = await launchLessons();
+      // The items of the learner's own ready sheets join, so the session can ask the ones
+      // the plan holds (ownSheetItems, lesson_builder.dart).
+      final catalog = _catalog = withOwnSheetItems(course, lessons);
+      final launch = await onLaunch(
+          widget.clock.now(), store, catalog, LaunchSettings(lessons: lessons));
       if (mounted) setState(() => _launch = launch);
     } catch (e, s) {
       reportCaught(e, s, reason: "while deciding today's launch");
