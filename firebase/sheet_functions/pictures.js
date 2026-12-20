@@ -87,14 +87,21 @@ function pictureOf(item) {
   return { page, box: [left, top, right, bottom] };
 }
 
+/** True when [id] is a non-empty string that a path reader cannot treat as a step
+ * up, the current folder, or a folder break: not '.' or '..', and no '/' or '\'. */
+function isSafeSegment(id) {
+  if (typeof id !== 'string' || !id) return false;
+  if (id === '.' || id === '..') return false;
+  return !id.includes('/') && !id.includes('\\');
+}
+
 /** Each kept item that has a picture, in record then item order:
- * {recordId, index, page, box}. A record with no string id is skipped. */
+ * {recordId, index, page, box}. A record whose id is not a usable path segment is skipped. */
 function wantedPictures(doc) {
   const wanted = [];
   const sheets = doc && Array.isArray(doc.sheets) ? doc.sheets : [];
   for (const sheet of sheets) {
-    if (!sheet || typeof sheet !== 'object' || typeof sheet.id !== 'string' || !sheet.id) continue;
-    if (sheet.id.includes('/')) continue;
+    if (!sheet || typeof sheet !== 'object' || !isSafeSegment(sheet.id)) continue;
     const items = Array.isArray(sheet.items) ? sheet.items : [];
     items.forEach((item, index) => {
       const picture = pictureOf(item);
