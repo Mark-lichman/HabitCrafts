@@ -81,8 +81,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '/auth/base_auth_user_provider.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show replayLookup;
 import '/quiet_room/report_caught.dart';
-import 'drill_recorder.dart' show catalogLookup;
 import 'fsrs.dart';
 import 'jp_remote.dart';
 import 'jp_remote_firestore.dart';
@@ -255,7 +255,7 @@ class JpSyncHost with WidgetsBindingObserver {
     this.liveDebounce,
   })  : _openStore = openStore ?? sharedJpStore,
         _remoteFor = remoteFor ?? _firestoreRemote,
-        _loadLookup = loadLookup ?? catalogLookup,
+        _loadLookup = loadLookup ?? replayLookup,
         isWeb = isWeb ?? kIsWeb,
         deviceName = deviceName ?? jpDeviceName(isWeb: isWeb ?? kIsWeb),
         _clock = clock,
@@ -269,6 +269,13 @@ class JpSyncHost with WidgetsBindingObserver {
 
   final Future<JpStore> Function() _openStore;
   final JpRemote Function(String uid) _remoteFor;
+
+  /// The lookup of each replay this host runs: the sync's replay, the kept-record join and
+  /// the empty import. The app reads `replayLookup` (lesson_builder.dart), the course
+  /// catalog and then the items of the learner's own ready sheets, so a replay never erases
+  /// the mastery of an uploaded sheet. It throws when the course or the ready sheets do
+  /// not read: the step fails before the sync starts, nothing is pushed or replayed, and
+  /// the next sync tries again.
   final Future<ItemLookup> Function() _loadLookup;
   final Scheduler scheduler;
 
