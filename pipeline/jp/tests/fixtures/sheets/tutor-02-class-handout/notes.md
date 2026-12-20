@@ -29,11 +29,13 @@ The content (lesson number, title, words, sentences) is original.
 - **Header noise**: JPN 101, Section 3, 第6課, Name line.
 
 ## Contract gaps found
-- An item has no field for **verb class** (ru / u / irregular). The sheet teaches it for every
-  verb and the te-form rule depends on it; it can only be dropped or pushed into `en`.
-- A pattern's `key` is **one string**. The te-form ending alternates (て / で: 待って, 急いで,
-  読んで); key てください misses 急いでください. Every other example ends with てください, so the
-  blank always tests the same fixed ending; `warnings()` (D19) stays quiet only because the key
-  sits inside a phrase (開けてください), not on a phrase boundary.
-- No record for an **exercise with its answer** (cue verb, blank, answer). The key's te-forms
-  are lost.
+These were found against contract v1. Contract v2 (plan 2026-12-16-sheet-upload-and-extraction,
+D13) closed the first two, and gold now uses them:
+- **Verb class** (ru / u / irregular) is an item's `class`. Gold gives every verb its class.
+- A pattern lists its alternatives in `keys`: gold's てください pattern has `keys: ["でください"]`,
+  so 急いでください holds it. `warnings()` (D19) stays quiet only because the key sits inside a
+  phrase (開けてください), not on a phrase boundary.
+- The te-form chart's first two columns (Verb type, Dictionary form ends in) are labels:
+  `labelCols: 2`.
+- Still open: no record for an **exercise with its answer** (cue verb, blank, answer). The key's
+  te-forms are lost.

@@ -1,0 +1,202 @@
+{
+  "sheet": "tutor-03-whiteboard-photo",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "tutor-03-whiteboard-photo",
+        "title": "すき・きらい",
+        "notes": [
+          "が!! not を"
+        ],
+        "items": [
+          {
+            "kind": "word",
+            "surface": "すき",
+            "kana": "すき",
+            "en": "likes"
+          },
+          {
+            "kind": "word",
+            "surface": "きらい",
+            "kana": "きらい",
+            "en": "dislikes"
+          },
+          {
+            "kind": "word",
+            "surface": "ねこ",
+            "kana": "ねこ",
+            "en": "cat"
+          },
+          {
+            "kind": "word",
+            "surface": "いぬ",
+            "kana": "いぬ",
+            "en": "dog"
+          },
+          {
+            "kind": "word",
+            "surface": "すし",
+            "kana": "すし",
+            "en": "sushi"
+          },
+          {
+            "kind": "word",
+            "surface": "おんがく",
+            "kana": "おんがく",
+            "en": "music"
+          },
+          {
+            "kind": "word",
+            "surface": "やさい",
+            "kana": "やさい",
+            "en": "vegetables"
+          },
+          {
+            "kind": "word",
+            "surface": "スポーツ",
+            "kana": "スポーツ",
+            "en": "sports"
+          },
+          {
+            "kind": "phrase",
+            "surface": "だいすきです",
+            "kana": "だいすきです",
+            "en": "I love it",
+            "from": "romaji"
+          },
+          {
+            "kind": "phrase",
+            "surface": "あまりすきじゃないです",
+            "kana": "あまりすきじゃないです",
+            "en": "not really",
+            "from": "romaji"
+          }
+        ],
+        "examples": [
+          {
+            "text": "わたしは ねこが すきです。",
+            "en": "I like cats."
+          },
+          {
+            "text": "アンナさんは やさいが すきじゃないです。",
+            "en": "Anna does not like vegetables."
+          },
+          {
+            "text": "なにが すきですか？",
+            "en": "What do you like?",
+            "from": "romaji"
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "[N]が すきです",
+            "explain": "Says that you like N. The thing liked is marked with が, not を.",
+            "key": "が"
+          },
+          {
+            "pattern": "[N]が すきじゃないです",
+            "explain": "Says that you do not like N. The thing is still marked with が.",
+            "key": "じゃない"
+          }
+        ],
+        "tables": []
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The title teaches すき as likes."
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The title teaches きらい as dislikes."
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The sheet lists ねこ as cat."
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The sheet lists いぬ as dog."
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The sheet lists すし as sushi."
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The sheet lists おんがく as music."
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The sheet lists やさい as vegetables."
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The sheet teaches the corrected katakana スポーツ as sports."
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The kana faithfully represents printed daisuki desu, glossed as I love it."
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The kana faithfully represents printed amari suki ja nai desu, glossed as not really."
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The sheet prints this sentence meaning I like cats."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "The sheet prints this sentence meaning Anna does not like vegetables."
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "The printed romaji gives this question and its meaning."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "The sheet prints this affirmative pattern and explicitly specifies が rather than を."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The sheet prints this negative pattern with が."
+    }
+  ],
+  "missing": [],
+  "lines": [
+    "1. item (word): すき (すき) = likes",
+    "2. item (word): きらい (きらい) = dislikes",
+    "3. item (word): ねこ (ねこ) = cat",
+    "4. item (word): いぬ (いぬ) = dog",
+    "5. item (word): すし (すし) = sushi",
+    "6. item (word): おんがく (おんがく) = music",
+    "7. item (word): やさい (やさい) = vegetables",
+    "8. item (word): スポーツ (スポーツ) = sports",
+    "9. item (phrase): だいすきです (だいすきです) = I love it [from: romaji]",
+    "10. item (phrase): あまりすきじゃないです (あまりすきじゃないです) = not really [from: romaji]",
+    "11. example: わたしは ねこが すきです。 = I like cats.",
+    "12. example: アンナさんは やさいが すきじゃないです。 = Anna does not like vegetables.",
+    "13. example: なにが すきですか？ = What do you like? [from: romaji]",
+    "14. pattern: [N]が すきです: Says that you like N. The thing liked is marked with が, not を. [key: が]",
+    "15. pattern: [N]が すきじゃないです: Says that you do not like N. The thing is still marked with が. [key: じゃない]"
+  ]
+}

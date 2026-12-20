@@ -28,7 +28,7 @@
     {"pattern": "X を", "explain": "Object: the thing you eat, drink, read. Said o.", "key": "を"},
     {"pattern": "X に", "explain": "Time with a number, the place where something is, the person you give to.", "key": "に"},
     {"pattern": "X で", "explain": "The place where an action happens; the means (by bus).", "key": "で"},
-    {"pattern": "X へ", "explain": "Direction, toward. Said e. に is also correct here.", "key": "へ"}
+    {"pattern": "X へ", "explain": "Direction, toward. Said e. に is also correct here.", "key": "へ", "keys": ["に"]}
   ],
   "tables": []
 }

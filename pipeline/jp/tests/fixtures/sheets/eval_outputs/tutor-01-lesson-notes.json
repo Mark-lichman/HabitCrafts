@@ -1,0 +1,281 @@
+{
+  "sheet": "tutor-01-lesson-notes",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "tutor-01-lesson-notes",
+        "title": "Lesson Notes — Japanese 1:1",
+        "notes": [
+          "⚠ いい → よかったです (not いかったです!)"
+        ],
+        "items": [
+          {
+            "kind": "word",
+            "surface": "週末",
+            "kana": "しゅうまつ",
+            "en": "weekend"
+          },
+          {
+            "kind": "word",
+            "surface": "映画館",
+            "kana": "えいがかん",
+            "en": "movie theater"
+          },
+          {
+            "kind": "word",
+            "surface": "一緒に",
+            "kana": "いっしょに",
+            "en": "together"
+          },
+          {
+            "kind": "word",
+            "surface": "晩ご飯",
+            "kana": "ばんごはん",
+            "en": "dinner"
+          },
+          {
+            "kind": "word",
+            "surface": "疲れる",
+            "kana": "つかれる",
+            "en": "to get tired"
+          },
+          {
+            "kind": "word",
+            "surface": "混む",
+            "kana": "こむ",
+            "en": "to get crowded"
+          },
+          {
+            "kind": "word",
+            "surface": "ゆっくり",
+            "kana": "ゆっくり",
+            "en": "slowly; relaxing, taking it easy"
+          },
+          {
+            "kind": "word",
+            "surface": "楽しい",
+            "kana": "たのしい",
+            "en": "fun, enjoyable",
+            "class": "i-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "すごく",
+            "kana": "すごく",
+            "en": "really, very (casual)",
+            "from": "romaji"
+          },
+          {
+            "kind": "word",
+            "surface": "寒い",
+            "kana": "さむい",
+            "en": "cold",
+            "class": "i-adj"
+          }
+        ],
+        "examples": [
+          {
+            "text": "週末{しゅうまつ}に 友達{ともだち}と 映画館{えいがかん}へ 行{い}きました。",
+            "en": "On the weekend I went to the movie theater with a friend.",
+            "wrong": "週末{しゅうまつ}に 友達{ともだち}と 映画館{えいがかん}を 行{い}きました。",
+            "why": "Destination of 行く takes へ or に, not を."
+          },
+          {
+            "text": "映画{えいが}は とても 楽{たの}しかったです。",
+            "en": "The movie was very fun.",
+            "wrong": "映画{えいが}は とても 楽{たの}しいでした。",
+            "why": "い-adjective past: drop い, add かったです."
+          },
+          {
+            "text": "映画館{えいがかん}は 混{こ}んでいました。",
+            "en": "The movie theater was crowded.",
+            "wrong": "映画館{えいがかん}は 人{ひと}が 多{おお}いでした。",
+            "why": "Same rule as #2 (多かったです), but 混んでいました sounds more natural here."
+          },
+          {
+            "text": "晩{ばん}ご飯{はん}を 食{た}べました。",
+            "en": "I ate dinner.",
+            "wrong": "晩{ばん}ご飯{はん}を 食{た}べるました。",
+            "why": "る-verb: 食べる → 食べ + ました."
+          },
+          {
+            "text": "日曜日{にちようび}は 疲{つか}れたから、 家{いえ}で ゆっくりしました。",
+            "en": "On Sunday I was tired, so I relaxed at home.",
+            "wrong": "日曜日{にちようび}は 疲{つか}れるでしたから、 家{いえ}で ゆっくりしました。",
+            "why": "Verbs never take でした. 疲れる → 疲れた (or 疲れましたから)."
+          },
+          {
+            "text": "今度{こんど}、 一緒{いっしょ}に 映画{えいが}を 見{み}ませんか。",
+            "en": "Would you like to see a movie together next time?"
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "い-adjective past: ～い → ～かったです",
+            "explain": "Drop い and add かったです: 楽しい → 楽しかったです (was fun), 寒い → 寒かったです (was cold). いい becomes よかったです (not いかったです).",
+            "key": "かった"
+          },
+          {
+            "pattern": "Inviting someone: ～ませんか",
+            "explain": "～ませんか = \"Won't you ~?\" / \"Shall we ~?\", e.g. 今度、一緒に 映画を 見ませんか。",
+            "key": "ませんか"
+          },
+          {
+            "pattern": "Destination of 行く takes へ or に, not を",
+            "explain": "The destination of 行く is marked with へ or に, not を: 映画館へ 行きました。",
+            "key": "へ",
+            "keys": [
+              "に"
+            ]
+          },
+          {
+            "pattern": "る-verb polite past: drop る, add ました",
+            "explain": "食べる → 食べ + ました: 食べました。",
+            "key": "ました"
+          },
+          {
+            "pattern": "Verbs never take でした",
+            "explain": "Verb past is not made with でした: 疲れる → 疲れた (or 疲れました).",
+            "key": "た",
+            "keys": [
+              "ました"
+            ]
+          }
+        ],
+        "tables": []
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The vocabulary table gives 週末, しゅうまつ, and “weekend.”"
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The vocabulary table gives 映画館, えいがかん, and “movie theater.”"
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The vocabulary table gives 一緒に, いっしょに, and “together.”"
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The vocabulary table gives 晩ご飯, ばんごはん, and “dinner.”"
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The vocabulary table gives 疲れる, つかれる, and “to get tired.”"
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The vocabulary table gives 混む, こむ, and “to get crowded.”"
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The vocabulary table gives ゆっくり with these meanings."
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The table gives the reading and meaning, and the grammar section identifies 楽しい as an い-adjective."
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "すごく faithfully renders the printed romaji “sugoku,” which has this meaning."
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The grammar section teaches 寒い with the reading さむい and the past form meaning “was cold.”"
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "Correction 1 prints both sentences and explains the destination particle."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "Correction 2 prints both sentences and explains the い-adjective past form."
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "Correction 3 prints both sentences and the same explanation."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "Correction 4 prints both sentences and explains 食べる → 食べました."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "Correction 5 prints both sentences and explains the past forms of 疲れる."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "The invitation section prints this sentence with the same translation."
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "The grammar section gives this past-tense rule, both examples, and the exception よかったです."
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "The invitation section teaches ～ませんか with these meanings and this example."
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "Correction 1 explicitly says that the destination of 行く takes へ or に, not を."
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "Correction 4 teaches the る-verb change 食べる → 食べ＋ました."
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "Correction 5 states that verbs never take でした and gives these past forms."
+    }
+  ],
+  "missing": [],
+  "lines": [
+    "1. item (word): 週末 (しゅうまつ) = weekend",
+    "2. item (word): 映画館 (えいがかん) = movie theater",
+    "3. item (word): 一緒に (いっしょに) = together",
+    "4. item (word): 晩ご飯 (ばんごはん) = dinner",
+    "5. item (word): 疲れる (つかれる) = to get tired",
+    "6. item (word): 混む (こむ) = to get crowded",
+    "7. item (word): ゆっくり (ゆっくり) = slowly; relaxing, taking it easy",
+    "8. item (word): 楽しい (たのしい) = fun, enjoyable [class: i-adj]",
+    "9. item (word): すごく (すごく) = really, very (casual) [from: romaji]",
+    "10. item (word): 寒い (さむい) = cold [class: i-adj]",
+    "11. example: 週末{しゅうまつ}に 友達{ともだち}と 映画館{えいがかん}へ 行{い}きました。 = On the weekend I went to the movie theater with a friend. [wrong: 週末に 友達と 映画館を 行きました。; why: Destination of 行く takes へ or に, not を.]",
+    "12. example: 映画{えいが}は とても 楽{たの}しかったです。 = The movie was very fun. [wrong: 映画は とても 楽しいでした。; why: い-adjective past: drop い, add かったです.]",
+    "13. example: 映画館{えいがかん}は 混{こ}んでいました。 = The movie theater was crowded. [wrong: 映画館は 人が 多いでした。; why: Same rule as #2 (多かったです), but 混んでいました sounds more natural here.]",
+    "14. example: 晩{ばん}ご飯{はん}を 食{た}べました。 = I ate dinner. [wrong: 晩ご飯を 食べるました。; why: る-verb: 食べる → 食べ + ました.]",
+    "15. example: 日曜日{にちようび}は 疲{つか}れたから、 家{いえ}で ゆっくりしました。 = On Sunday I was tired, so I relaxed at home. [wrong: 日曜日は 疲れるでしたから、 家で ゆっくりしました。; why: Verbs never take でした. 疲れる → 疲れた (or 疲れましたから).]",
+    "16. example: 今度{こんど}、 一緒{いっしょ}に 映画{えいが}を 見{み}ませんか。 = Would you like to see a movie together next time?",
+    "17. pattern: い-adjective past: ～い → ～かったです: Drop い and add かったです: 楽しい → 楽しかったです (was fun), 寒い → 寒かったです (was cold). いい becomes よかったです (not いかったです). [key: かった]",
+    "18. pattern: Inviting someone: ～ませんか: ～ませんか = \"Won't you ~?\" / \"Shall we ~?\", e.g. 今度、一緒に 映画を 見ませんか。 [key: ませんか]",
+    "19. pattern: Destination of 行く takes へ or に, not を: The destination of 行く is marked with へ or に, not を: 映画館へ 行きました。 [key: へ / に]",
+    "20. pattern: る-verb polite past: drop る, add ました: 食べる → 食べ + ました: 食べました。 [key: ました]",
+    "21. pattern: Verbs never take でした: Verb past is not made with でした: 疲れる → 疲れた (or 疲れました). [key: た / ました]"
+  ]
+}

@@ -17,8 +17,10 @@ Looked at:
   This is invention the contract forbids ("copies what the page prints") yet `kana` is required.
 - The English is in the LEFT column, Japanese on the right (reverse of most course sheets).
 - Section headers (Basics, Getting around …) are not items.
-- "Tasukete!" ends in ！, which is not an allowed item-kana mark (only ○ 。 ？), so gold drops it.
+- "Tasukete!" ends in ！, which contract v2 allows in an item's kana, so gold keeps it: たすけて！.
+- Every romaji-only line and swap word is marked `from: romaji` in gold (contract v2).
 - The swap frame "___ wa doko desu ka?" is a pattern printed in romaji with an underline slot, not ○○.
   The four swap words (eki, hoteru, toire, konbini) are romaji only; ホテル, トイレ, コンビニ must become katakana.
-- The pronunciation tip box (long vowels, silent u, は said wa, r as a tap) is teaching content with no field.
+- The pronunciation tip box (long vowels, silent u, は said wa, r as a tap) is teaching content; gold keeps its
+  five tips in the sheet's `notes` (contract v2).
 - No examples: none of the rows is a sentence with a reply; they are phrase items.

@@ -187,7 +187,7 @@ node('CPG', S.obj, 720, 380, 360, 90, 'Canonical Page', 'text blocks in reading 
 node('ROM', S.det, 380, 520, 300, 70, 'Romaji Converting', 'only when the script is romaji (L1-roma.pdf)|romaji to kana by table, then checked');
 
 node('MIN', S.lm, 380, 640, 300, 90, 'Item Mining', 'the lean contract: copy what the page prints|the shape picks the prompt');
-node('RIT', S.obj, 720, 640, 360, 90, 'Raw Items', 'items: kind, surface, kana, English|examples: spaced phrases, 漢字{かな}, speaker|patterns: the key ' + dot + 'tables: cells, marked cells');
+node('RIT', S.obj, 720, 640, 360, 90, 'Raw Items', 'the lean records of the sheet|their fields and values: the module|docstring of pipeline/jp/lean.py');
 
 node('TYP', S.lm, 380, 790, 300, 80, 'Item Typing', 'kind and fields from the taxonomy|level ' + dot + 'uses ' + dot + 'meaning in English');
 node('TIT', S.obj, 720, 790, 360, 80, 'Typed Items', 'kind ' + dot + 'surface ' + dot + 'reading ' + dot + 'meaning|examples ' + dot + 'level ' + dot + 'uses ' + dot + 'source');
@@ -340,7 +340,7 @@ node('AUD', S.det, 380, 240, 300, 90, 'Audio Rendering', 'once per item and exam
 node('AFL', S.store, 720, 240, 400, 80, 'Audio Files', 'Storage: users/{uid}/audio/{hash}.mp3|replays cost nothing');
 
 node('TRB', S.det, 380, 400, 300, 130, 'Try Building', 'on the device, at lesson start|tiles: split the example at its spaces|kana: from the braces ' + dot + 'romaji: from kana|choices: same-lesson items, the key&#39;s particle set|picture: the sheet&#39;s own, when it has one');
-node('TRY', S.objTop, 720, 390, 400, 150, 'Tries', 'new card ' + dot + 'pick ' + dot + 'hear and pick|build with tiles ' + dot + 'fill the key ' + dot + 'say|pick the marked cell (a table)|the rule card for each pattern|no sheet picture: the word large on the new card,|English choices in hear and pick (plan 2026-12-16, D8)');
+node('TRY', S.objTop, 720, 390, 400, 180, 'Tries', 'new card ' + dot + 'pick ' + dot + 'hear and pick|build with tiles ' + dot + 'fill the key ' + dot + 'say|pick the reading (a kanji, in place of say)|pick the correction ' + dot + 'pick the marked cell (a table)|role-play (a line with a speaker)|the rule card for each pattern|no sheet picture: the word large on the new card,|English choices in hear and pick (plan 2026-12-16, D8)');
 
 node('LRN4', S.ctrl, 60, 760, 230, 50, 'Learner', '');
 node('RUNL', S.human, 380, 600, 300, 90, 'Lesson Running', 'new card, then tries ' + dot + 'a misses round|the rule card one tap away');
@@ -363,7 +363,7 @@ edge('instr', 'LSN', 'TRB', { exit: [0.1, 1], entry: [1, 0.2], pts: [[760, 225],
 edge('instr', 'AFL', 'TRB', { exit: [0.1, 1], entry: [1, 0.5], pts: [[760, 360], [705, 360], [705, 465]] });
 edge('instr', 'ENG', 'TRB', { exit: [1, 0.5], entry: [0, 0.8], pts: [[340, 660], [340, 504]] });
 edge('result', 'TRB', 'TRY', { exit: [1, 0.6], entry: [0, 0.5] });
-edge('consume', 'TRY', 'RUNL', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 560], [700, 560], [700, 627]] });
+edge('consume', 'TRY', 'RUNL', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 575], [700, 575], [700, 627]] });
 edge('agent', 'LRN4', 'RUNL', { exit: [0.5, 0], entry: [0, 0.5], pts: [[175, 645]] });
 edge('result', 'RUNL', 'LRUN', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('invoke', 'RUNL', 'TJD', { exit: [0.5, 1], entry: [0.5, 0], label: 'each answer' });

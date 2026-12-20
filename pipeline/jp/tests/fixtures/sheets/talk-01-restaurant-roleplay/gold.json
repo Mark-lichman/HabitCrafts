@@ -16,7 +16,7 @@
     {"kind": "word", "surface": "お飲み物", "kana": "おのみもの", "en": "drinks"},
     {"kind": "phrase", "surface": "○○をください。", "kana": "○○をください。", "en": "X, please."},
     {"kind": "phrase", "surface": "○○はありますか。", "kana": "○○はありますか。", "en": "Do you have X?"},
-    {"kind": "phrase", "surface": "○○を△つください。", "kana": "○○を○つください。", "en": "N of X, please."},
+    {"kind": "phrase", "surface": "○○を△つください。", "kana": "○○を△つください。", "en": "N of X, please."},
     {"kind": "phrase", "surface": "すみません。", "kana": "すみません。", "en": "Excuse me. (to call staff)"},
     {"kind": "phrase", "surface": "おすすめは何ですか。", "kana": "おすすめはなんですか。", "en": "What do you recommend?"},
     {"kind": "phrase", "surface": "お会計お願いします。", "kana": "おかいけいおねがいします。", "en": "The bill, please."},

@@ -311,7 +311,11 @@ Future<void> _answer(WidgetTester tester, LessonTry t,
   switch (said ? TryKind.sayIt : t.kind) {
     case TryKind.newCard || TryKind.ruleCard:
       return;
-    case TryKind.pickMeaning || TryKind.pickCell || TryKind.rolePlay:
+    case TryKind.pickMeaning ||
+          TryKind.pickCell ||
+          TryKind.rolePlay ||
+          TryKind.pickReading ||
+          TryKind.pickCorrection:
       final pick =
           right ? t.answer : t.choices.firstWhere((c) => c != t.answer);
       await _tap(tester, ValueKey('choice $pick'));

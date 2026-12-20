@@ -258,8 +258,48 @@ service cloud.firestore {
     // write it, with the same check as the record. The samples themselves
     // sit in Storage under samples/jp/. Account delete removes these with
     // the rest of users/{uid}.
+    //
+    // A study sheet is a material with kind `sheet` (plan
+    // 2026-12-16-sheet-upload-and-extraction, D8, Task 1). Its files sit in
+    // Storage under users/{uid}/sheets/{id}/. Its `status` moves through
+    // `extracting`, `review` and `failed`, which the extraction function
+    // writes with the admin SDK, and `ready`, which the app writes at Looks
+    // right. So the owner creates a sheet with no status or `extracting`,
+    // changes its status only from `review` to `ready`, and never turns a
+    // material into a sheet or a sheet into another kind. Other fields, such
+    // as the goal links in `goalIds`, stay the owner's to edit. A starter or
+    // sample material keeps the plain owner rule.
+    function isSheet(data) {
+      return data.get('kind', null) == 'sheet';
+    }
+
+    function sheetCreateOk() {
+      return !isSheet(request.resource.data)
+          || request.resource.data.get('status', 'extracting') == 'extracting';
+    }
+
+    function sheetUpdateOk() {
+      let before = resource.data.get('status', null);
+      let after = request.resource.data.get('status', null);
+      return (!isSheet(resource.data) && !isSheet(request.resource.data))
+          || (isSheet(resource.data) && isSheet(request.resource.data)
+              && (after == before || (before == 'review' && after == 'ready')));
+    }
+
     match /users/{uid}/jp_materials/{materialId} {
-      allow read, write: if jpOwner(uid);
+      allow read, delete: if jpOwner(uid);
+      allow create: if jpOwner(uid) && sheetCreateOk();
+      allow update: if jpOwner(uid) && sheetUpdateOk();
+    }
+
+    // The learner's usage count for one month, such as extractions, voice
+    // renders and picture crops (D8, PIN-8). Only the sheet functions write
+    // it, with the admin SDK, so they can hold each account to its cap. The
+    // owner reads it, and no client writes it. Account delete removes it
+    // with the rest of users/{uid}.
+    match /users/{uid}/jp_usage/{month} {
+      allow read: if jpOwner(uid);
+      allow write: if false;
     }
 
     // The learner's own settings, such as the onboarding step (plan

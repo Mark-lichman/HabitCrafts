@@ -87,7 +87,9 @@ A lesson runs these tries, by item kind (boards R3New to R3Role):
 | Hear and pick | Hears the word and picks its picture or meaning |
 | Build with tiles | Builds the example sentence from its phrase tiles |
 | Fill the key | Types the key part of a pattern |
-| Say it | Says the word or sentence aloud |
+| Say it | Says the word or sentence aloud (a kanji gets Pick the reading instead) |
+| Pick the reading | A kanji picks its reading among its on and kun readings, in place of Say it. It plays no voice |
+| Pick the correction | Picks the right sentence over the sheet's wrong one. It plays no voice |
 | Pick the marked cell | Picks the cell the sheet's table marks |
 | Role-play | Answers a line, with each voice labeled by its role |
 | Rule card | Reads the pattern's rule, one tap away |

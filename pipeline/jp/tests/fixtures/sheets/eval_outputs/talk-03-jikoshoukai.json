@@ -1,0 +1,357 @@
+{
+  "sheet": "talk-03-jikoshoukai",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "talk-03-jikoshoukai",
+        "title": "じこしょうかい",
+        "items": [
+          {
+            "kind": "word",
+            "surface": "趣味",
+            "kana": "しゅみ",
+            "en": "hobby"
+          },
+          {
+            "kind": "word",
+            "surface": "料理",
+            "kana": "りょうり",
+            "en": "cooking"
+          },
+          {
+            "kind": "word",
+            "surface": "読書",
+            "kana": "どくしょ",
+            "en": "reading"
+          },
+          {
+            "kind": "word",
+            "surface": "音楽",
+            "kana": "おんがく",
+            "en": "music"
+          },
+          {
+            "kind": "word",
+            "surface": "旅行",
+            "kana": "りょこう",
+            "en": "travel"
+          },
+          {
+            "kind": "word",
+            "surface": "山登り",
+            "kana": "やまのぼり",
+            "en": "hiking"
+          },
+          {
+            "kind": "word",
+            "surface": "スポーツ",
+            "kana": "スポーツ",
+            "en": "sports"
+          },
+          {
+            "kind": "word",
+            "surface": "写真",
+            "kana": "しゃしん",
+            "en": "photography",
+            "from": "picture"
+          },
+          {
+            "kind": "word",
+            "surface": "映画",
+            "kana": "えいが",
+            "en": "movies",
+            "from": "picture"
+          },
+          {
+            "kind": "word",
+            "surface": "ギター",
+            "kana": "ギター",
+            "en": "guitar",
+            "from": "picture"
+          },
+          {
+            "kind": "word",
+            "surface": "仕事",
+            "kana": "しごと",
+            "en": "job"
+          },
+          {
+            "kind": "word",
+            "surface": "会社員",
+            "kana": "かいしゃいん",
+            "en": "office worker"
+          },
+          {
+            "kind": "word",
+            "surface": "学生",
+            "kana": "がくせい",
+            "en": "student"
+          },
+          {
+            "kind": "word",
+            "surface": "先生",
+            "kana": "せんせい",
+            "en": "teacher"
+          },
+          {
+            "kind": "word",
+            "surface": "看護師",
+            "kana": "かんごし",
+            "en": "nurse"
+          },
+          {
+            "kind": "word",
+            "surface": "エンジニア",
+            "kana": "エンジニア",
+            "en": "engineer"
+          },
+          {
+            "kind": "word",
+            "surface": "コック",
+            "kana": "コック",
+            "en": "cook",
+            "from": "picture"
+          }
+        ],
+        "examples": [
+          {
+            "text": "はじめまして。 エマ・ハリスです。",
+            "en": "Nice to meet you. I'm Emma Harris."
+          },
+          {
+            "text": "カナダから 来{き}ました。",
+            "en": "I came from Canada."
+          },
+          {
+            "text": "トロントに 住{す}んでいます。",
+            "en": "I live in Toronto."
+          },
+          {
+            "text": "仕事{しごと}は 看護師{かんごし}です。",
+            "en": "My job is nurse."
+          },
+          {
+            "text": "趣味{しゅみ}は 料理{りょうり}と 山登{やまのぼ}りです。",
+            "en": "My hobbies are cooking and hiking."
+          },
+          {
+            "text": "いま、 日本語{にほんご}を 勉強{べんきょう}しています。",
+            "en": "Now I am studying Japanese."
+          },
+          {
+            "text": "どうぞ よろしく お願{ねが}いします。",
+            "en": "Pleased to meet you. (lit. Please treat me well.)"
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "○○から 来ました",
+            "explain": "から marks where you come from: \"I came from X.\"",
+            "key": "から"
+          },
+          {
+            "pattern": "○○に 住んでいます",
+            "explain": "に marks the place where you live: \"I live in X.\"",
+            "key": "に"
+          },
+          {
+            "pattern": "趣味は ○○です",
+            "explain": "は marks the topic: \"My hobby is X.\"",
+            "key": "は"
+          },
+          {
+            "pattern": "○○と ○○です",
+            "explain": "Join two hobbies with と.",
+            "key": "と"
+          },
+          {
+            "pattern": "○○を 勉強しています",
+            "explain": "を marks what you study: \"I am studying X.\"",
+            "key": "を"
+          }
+        ],
+        "tables": []
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The vocabulary heading teaches 趣味（しゅみ） as hobbies."
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The card gives 料理（りょうり） as cooking."
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The card gives 読書（どくしょ） as reading."
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The card gives 音楽（おんがく） as music."
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The card gives 旅行（りょこう） as travel."
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The card gives 山登り（やまのぼり） as hiking."
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The card gives スポーツ as sports."
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The camera picture cues 写真 as a photography hobby."
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The film picture cues 映画 as movies."
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The stringed-instrument picture cues ギター at this worksheet's level."
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The vocabulary heading teaches 仕事（しごと） as jobs."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "Page 2 gives 会社員（かいしゃいん） as office worker."
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "Page 2 gives 学生（がくせい） as student."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "Page 2 gives 先生（せんせい） as teacher."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The sheet gives 看護師（かんごし） as nurse."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "Page 2 gives エンジニア as engineer."
+    },
+    {
+      "n": 17,
+      "verdict": "unsure",
+      "why": "No page 2 picture is visible to confirm that it cues a cook."
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "The model prints this introduction with the matching English meaning."
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "The model prints this sentence, reading, and meaning."
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "The model prints this sentence, reading, and meaning."
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "The model prints this sentence with both readings and the stated meaning."
+    },
+    {
+      "n": 22,
+      "verdict": "right",
+      "why": "The model prints this sentence with the matching readings and meaning."
+    },
+    {
+      "n": 23,
+      "verdict": "right",
+      "why": "The model prints this sentence with the matching readings and meaning."
+    },
+    {
+      "n": 24,
+      "verdict": "right",
+      "why": "The model prints this expression with the same reading and English gloss."
+    },
+    {
+      "n": 25,
+      "verdict": "right",
+      "why": "The Points section explicitly teaches this pattern and explanation of から."
+    },
+    {
+      "n": 26,
+      "verdict": "right",
+      "why": "The Points section explicitly teaches this pattern and explanation of に."
+    },
+    {
+      "n": 27,
+      "verdict": "right",
+      "why": "The Points section explicitly teaches this hobby pattern and topic marker は."
+    },
+    {
+      "n": 28,
+      "verdict": "right",
+      "why": "The sheet teaches joining two hobbies with と and demonstrates the construction."
+    },
+    {
+      "n": 29,
+      "verdict": "right",
+      "why": "The Points section explicitly teaches this study pattern and explanation of を."
+    }
+  ],
+  "missing": [],
+  "lines": [
+    "1. item (word): 趣味 (しゅみ) = hobby",
+    "2. item (word): 料理 (りょうり) = cooking",
+    "3. item (word): 読書 (どくしょ) = reading",
+    "4. item (word): 音楽 (おんがく) = music",
+    "5. item (word): 旅行 (りょこう) = travel",
+    "6. item (word): 山登り (やまのぼり) = hiking",
+    "7. item (word): スポーツ (スポーツ) = sports",
+    "8. item (word): 写真 (しゃしん) = photography [from: picture]",
+    "9. item (word): 映画 (えいが) = movies [from: picture]",
+    "10. item (word): ギター (ギター) = guitar [from: picture]",
+    "11. item (word): 仕事 (しごと) = job",
+    "12. item (word): 会社員 (かいしゃいん) = office worker",
+    "13. item (word): 学生 (がくせい) = student",
+    "14. item (word): 先生 (せんせい) = teacher",
+    "15. item (word): 看護師 (かんごし) = nurse",
+    "16. item (word): エンジニア (エンジニア) = engineer",
+    "17. item (word): コック (コック) = cook [from: picture]",
+    "18. example: はじめまして。 エマ・ハリスです。 = Nice to meet you. I'm Emma Harris.",
+    "19. example: カナダから 来{き}ました。 = I came from Canada.",
+    "20. example: トロントに 住{す}んでいます。 = I live in Toronto.",
+    "21. example: 仕事{しごと}は 看護師{かんごし}です。 = My job is nurse.",
+    "22. example: 趣味{しゅみ}は 料理{りょうり}と 山登{やまのぼ}りです。 = My hobbies are cooking and hiking.",
+    "23. example: いま、 日本語{にほんご}を 勉強{べんきょう}しています。 = Now I am studying Japanese.",
+    "24. example: どうぞ よろしく お願{ねが}いします。 = Pleased to meet you. (lit. Please treat me well.)",
+    "25. pattern: ○○から 来ました: から marks where you come from: \"I came from X.\" [key: から]",
+    "26. pattern: ○○に 住んでいます: に marks the place where you live: \"I live in X.\" [key: に]",
+    "27. pattern: 趣味は ○○です: は marks the topic: \"My hobby is X.\" [key: は]",
+    "28. pattern: ○○と ○○です: Join two hobbies with と. [key: と]",
+    "29. pattern: ○○を 勉強しています: を marks what you study: \"I am studying X.\" [key: を]"
+  ]
+}

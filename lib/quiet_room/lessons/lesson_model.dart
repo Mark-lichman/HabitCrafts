@@ -13,6 +13,12 @@
 // The reader keeps every record's map in `raw`, so a field or kind a later contract adds
 // stays opaque here and never throws. A required field that is absent or not text throws a
 // FormatException that names the sheet, as lesson_catalog.dart does for the course files.
+//
+// Contract v2 (plan 2026-12-16-sheet-upload-and-extraction, Task 15, D13, PIN-13) adds
+// optional fields, each read here. `lean.py`'s module docstring defines them and their values.
+// An optional field of the wrong shape reads as absent, except a mark's reason, which must be
+// text or the table throws. `lean.errors()` refuses both before an upload, so only a
+// hand-edited file reaches this.
 
 import '../../components/pages/quiet_room_mastery/attempt.dart'
     show AttemptFormat;
@@ -51,6 +57,7 @@ class LeanSheet {
     required this.examples,
     required this.patterns,
     required this.tables,
+    this.notes = const [],
   });
 
   factory LeanSheet.fromJson(Map<String, Object?> json) {
@@ -59,6 +66,7 @@ class LeanSheet {
     return LeanSheet(
       id: id,
       title: _opt(json, 'title') ?? '',
+      notes: _texts(json, 'notes'),
       items: [
         for (final r in _records(json, 'items', where))
           LeanItem.fromJson(r, where)
@@ -84,6 +92,34 @@ class LeanSheet {
   final List<LeanExample> examples;
   final List<LeanPattern> patterns;
   final List<LeanTable> tables;
+
+  /// The sheet's tip boxes, in page order (v2).
+  final List<String> notes;
+}
+
+/// The item kind that lists its readings in `on` and `kun` (`lean.KANJI`).
+const String kLeanKanjiKind = 'kanji';
+
+/// Where the sheet prints an item's picture (v2): the page, numbered from 1, and the box as
+/// fractions of the page, left, top, right and bottom.
+class LeanPictureBox {
+  const LeanPictureBox({required this.page, required this.box});
+
+  /// The box of [json], or null when it is not `{page, box}` with four numbers.
+  static LeanPictureBox? fromJson(Object? json) {
+    if (json is! _Json) return null;
+    final page = json['page'];
+    final box = json['box'];
+    if (page is! int || box is! List || box.length != 4) return null;
+    if (box.any((v) => v is! num)) return null;
+    return LeanPictureBox(
+        page: page, box: [for (final v in box) (v as num).toDouble()]);
+  }
+
+  final int page;
+
+  /// Left, top, right and bottom, each 0 to 1.
+  final List<double> box;
 }
 
 /// A word or phrase the sheet teaches.
@@ -96,6 +132,14 @@ class LeanItem {
     required this.en,
     this.id,
     this.image,
+    this.from,
+    this.wordClass,
+    this.on = const [],
+    this.kun = const [],
+    this.strokes,
+    this.variants = const [],
+    this.parent,
+    this.pictureBox,
   });
 
   factory LeanItem.fromJson(Map<String, Object?> json, String where) =>
@@ -107,15 +151,26 @@ class LeanItem {
         en: _req(json, 'en', '$where item'),
         id: _opt(json, 'id'),
         image: _opt(json, 'image'),
+        from: _opt(json, 'from'),
+        wordClass: _opt(json, 'class'),
+        on: _texts(json, 'on'),
+        kun: _texts(json, 'kun'),
+        strokes: json['strokes'] is int ? json['strokes']! as int : null,
+        variants: _texts(json, 'variants'),
+        parent: _opt(json, 'parent'),
+        pictureBox: LeanPictureBox.fromJson(json['picture']),
       );
 
   final Map<String, Object?> raw;
 
-  /// `vocabulary`, `counter`, `phrase` or a kind a later contract adds: kept as written.
+  /// `vocabulary`, `counter`, `phrase`, `kanji` or a kind a later contract adds: kept as
+  /// written.
   final String kind;
 
   /// The item as the page prints it.
   final String surface;
+
+  /// The reading. A `kanji` item holds one of its [on] and [kun] readings here.
   final String kana;
   final String en;
 
@@ -125,26 +180,59 @@ class LeanItem {
   /// The picture path, such as `assets/lessons/img/L02_00.webp`, or null for none.
   final String? image;
 
+  /// Where its Japanese came from (v2): `page`, `romaji` or `picture`; null reads as `page`.
+  final String? from;
+
+  /// Its verb or adjective class (v2, the record's `class`), or null.
+  final String? wordClass;
+
+  /// A `kanji` item's on and kun readings (v2), as printed.
+  final List<String> on;
+  final List<String> kun;
+
+  /// A `kanji` item's stroke count (v2), or null.
+  final int? strokes;
+
+  /// The sound changes of a counter or word (v2), such as ぽん and ぼん.
+  final List<String> variants;
+
+  /// The surface of the kanji or counter the item belongs to (v2), or null.
+  final String? parent;
+
+  /// Where the sheet prints the item's picture (v2, the record's `picture`), or null.
+  final LeanPictureBox? pictureBox;
+
+  /// Whether the item is a `kanji` item.
+  bool get isKanji => kind == kLeanKanjiKind;
+
   /// The picture's file name, such as `L02_00.webp`, or null for an item with none.
   String? get picture => image?.split('/').last;
 
   /// The id the study record keys this item by: the picture's stem, as
-  /// `JpWord.itemId` reads it, else [id], else the surface within [sheetId].
+  /// `JpWord.itemId` reads it, else [id], else the surface within [sheetId]. A `kanji` item
+  /// with neither marks its surface as a kanji, so the kanji 水 and the word 水 stay two.
   String itemId(String sheetId) {
     final file = picture;
     if (file != null && file.isNotEmpty) {
       final dot = file.lastIndexOf('.');
       return dot > 0 ? file.substring(0, dot) : file;
     }
-    return id ?? '$sheetId.$surface';
+    return id ?? (isKanji ? '$sheetId.kanji:$surface' : '$sheetId.$surface');
   }
 }
 
 /// One example sentence: its phrases split by spaces, each kanji word followed by its
 /// reading in braces (`水{みず}を 飲{の}みます。`).
 class LeanExample {
-  const LeanExample(
-      {required this.raw, required this.text, required this.en, this.speaker});
+  const LeanExample({
+    required this.raw,
+    required this.text,
+    required this.en,
+    this.speaker,
+    this.from,
+    this.wrong,
+    this.why,
+  });
 
   factory LeanExample.fromJson(Map<String, Object?> json, String where) =>
       LeanExample(
@@ -152,14 +240,32 @@ class LeanExample {
         text: _req(json, 'text', '$where example'),
         en: _req(json, 'en', '$where example'),
         speaker: _opt(json, 'speaker'),
+        from: _opt(json, 'from'),
+        wrong: _opt(json, 'wrong'),
+        why: _opt(json, 'why'),
       );
 
   final Map<String, Object?> raw;
+
+  /// The sentence. On a correction, the corrected sentence.
   final String text;
   final String en;
 
   /// `staff` or `you` for a question and its reply, else null.
   final String? speaker;
+
+  /// Where its Japanese came from (v2), as [LeanItem.from].
+  final String? from;
+
+  /// The sentence the page marks wrong (v2), written as [text] is, or null for an example
+  /// that is no correction.
+  final String? wrong;
+
+  /// The page's reason for the correction (v2), or null.
+  final String? why;
+
+  /// The wrong sentence as printed, braces dropped, or null.
+  String? get wrongPlain => wrong == null ? null : plainOf(wrong!);
 
   /// The sentence as printed, braces dropped, phrase spaces kept.
   String get plain => plainOf(text);
@@ -176,11 +282,13 @@ class LeanExample {
 
 /// A grammar pattern and the particle or ending it teaches.
 class LeanPattern {
-  const LeanPattern(
-      {required this.raw,
-      required this.pattern,
-      required this.explain,
-      required this.key});
+  const LeanPattern({
+    required this.raw,
+    required this.pattern,
+    required this.explain,
+    required this.key,
+    this.keys = const [],
+  });
 
   factory LeanPattern.fromJson(Map<String, Object?> json, String where) =>
       LeanPattern(
@@ -188,22 +296,40 @@ class LeanPattern {
         pattern: _req(json, 'pattern', '$where pattern'),
         explain: _req(json, 'explain', '$where pattern'),
         key: _req(json, 'key', '$where pattern'),
+        keys: _texts(json, 'keys'),
       );
 
   final Map<String, Object?> raw;
   final String pattern;
   final String explain;
   final String key;
+
+  /// The alternatives beside [key] (v2), such as で beside て.
+  final List<String> keys;
+
+  /// [key], then each of [keys] it does not repeat: every key a try accepts.
+  List<String> get allKeys => [
+        key,
+        for (final k in keys)
+          if (k != key) k
+      ];
 }
 
-/// A table: its cells row by row, the first row and column the labels, and the body cells
-/// the page marks.
+/// The label rows and columns of a table when the record gives none (`lean.LABEL_DEFAULT`).
+const int kLeanLabelDefault = 1;
+
+/// A table: its cells row by row, its label rows and columns, and the body cells the page
+/// marks.
 class LeanTable {
-  const LeanTable(
-      {required this.raw,
-      required this.title,
-      required this.cells,
-      required this.marked});
+  const LeanTable({
+    required this.raw,
+    required this.title,
+    required this.cells,
+    required this.marked,
+    this.labelRows = kLeanLabelDefault,
+    this.labelCols = kLeanLabelDefault,
+    this.reasons = const {},
+  });
 
   factory LeanTable.fromJson(Map<String, Object?> json, String where) {
     final cells = json['cells'];
@@ -212,9 +338,13 @@ class LeanTable {
       throw FormatException('$where table: "cells" is not rows of text');
     }
     final marked = json['marked'] ?? const [];
+    // A mark is [row, column], or [row, column, reason] (v2).
     if (marked is! List ||
-        marked.any(
-            (m) => m is! List || m.length != 2 || m.any((v) => v is! int))) {
+        marked.any((m) =>
+            m is! List ||
+            (m.length != 2 && m.length != 3) ||
+            m.take(2).any((v) => v is! int) ||
+            (m.length == 3 && m[2] is! String))) {
       throw FormatException(
           '$where table: "marked" is not row and column pairs');
     }
@@ -223,6 +353,13 @@ class LeanTable {
       title: _opt(json, 'title') ?? '',
       cells: [for (final r in cells) (r as List).cast<String>()],
       marked: [for (final m in marked) ((m as List)[0] as int, m[1] as int)],
+      labelRows: _count(json, 'labelRows'),
+      labelCols: _count(json, 'labelCols'),
+      reasons: {
+        for (final m in marked)
+          if ((m as List).length == 3 && (m[2] as String).trim().isNotEmpty)
+            (m[0] as int, m[1] as int): m[2] as String,
+      },
     );
   }
 
@@ -232,6 +369,13 @@ class LeanTable {
 
   /// The marked body cells as (row, column).
   final List<(int, int)> marked;
+
+  /// How many rows, from the top, and columns, from the left, are labels (v2).
+  final int labelRows;
+  final int labelCols;
+
+  /// The page's reason for a marked cell (v2), by (row, column).
+  final Map<(int, int), String> reasons;
 }
 
 /// A kanji run followed by its reading in braces.
@@ -252,6 +396,20 @@ String _req(_Json json, String key, String where) {
 String? _opt(_Json json, String key) {
   final v = json[key];
   return v is String && v.isNotEmpty ? v : null;
+}
+
+/// The non-blank texts of the optional list [key], or none when it is absent or not a list.
+List<String> _texts(_Json json, String key) {
+  final v = json[key];
+  if (v is! List) return const [];
+  return List.unmodifiable(
+      v.whereType<String>().where((s) => s.trim().isNotEmpty));
+}
+
+/// The optional label count [key], or [kLeanLabelDefault] when it is absent or below 1.
+int _count(_Json json, String key) {
+  final v = json[key];
+  return v is int && v >= 1 ? v : kLeanLabelDefault;
 }
 
 List<_Json> _records(_Json json, String key, String where) {
@@ -379,6 +537,14 @@ enum TryKind {
 
   /// Reads a pattern's rule. No answer.
   ruleCard,
+
+  /// Picks a `kanji` item's reading among its on and kun readings (contract v2, D13). It
+  /// plays no voice: the voice would say the answer.
+  pickReading,
+
+  /// Picks the right sentence of a correction over the wrong one (contract v2, D13). It
+  /// plays no voice: the voice would say the answer.
+  pickCorrection,
 }
 
 /// How a try shows its item or its choices (D8).
