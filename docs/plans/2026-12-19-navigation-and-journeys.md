@@ -127,7 +127,9 @@ repo. `/war-strategy` reads its rulings.
 - Everything in plan 1's and plan 2's Pivotal constraints holds.
 - The bar stays Today, Goals, Library, Progress, You. Tabs switch with `goToQuietRoomTab`.
 - No change to the replay fold, the mastery rule or the event log. This plan moves entry points.
-- A deep link to a retired route redirects. It never shows the error page.
+- The app is not live and Mark is its only user (ruling, 2026-12-20). Retired routes, screens
+  and fields are deleted, with no redirects, step migrations or old-data readers. Mark's own
+  account must still load after each phase.
 
 ## Draft phases
 
@@ -192,7 +194,7 @@ several days of runs.
 
 1. From signed-in Today, each task in the ranked table takes at most its target taps
    (a widget test walks each path).
-2. No route serves `QuietRoomJapaneseWidget` as a home, and its old URL redirects to `/`.
+2. `QuietRoomJapaneseWidget` and its route are gone.
 3. Every lesson row, in Your tree and in Lessons, opens the one lesson page.
 4. The Discuss toggle shows on every session card kind.
 5. No learner path opens the Study record to reach an item.
