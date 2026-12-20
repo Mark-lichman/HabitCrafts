@@ -158,7 +158,7 @@ items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12
 
 - **Learner** handles **Goal Connecting** after Looks right: a skill, a big goal, or Not now. It
   requires **Found Items** and **Small Goals**, and yields **Sheet Link**
-  (`users/{uid}/jp_sheets/{sheetId}`).
+  (`users/{uid}/jp_materials/{id}`, field `goalIds`).
 - **Goal Connecting** invokes **Tool Matching** when a goal is picked.
 - **Tool Matching** yields **Tool Links**: a goal tool to a sheet item, by kana and then by
   meaning.

@@ -387,7 +387,7 @@ node('FND5', S.obj, 60, 190, 230, 70, 'Found Items', 'after Looks right');
 node('GOL5', S.store, 60, 320, 230, 90, 'Small Goals', 'users/{uid}/jp_goals|can-do ' + dot + 'tools ' + dot + 'gate ' + dot + 'roots');
 
 node('GCN', S.human, 380, 90, 300, 80, 'Goal Connecting', '&#34;Use this sheet for a goal?&#34;|a skill, a big goal, or not now');
-node('SGL', S.objTop, 720, 80, 400, 90, 'Sheet Link', 'users/{uid}/jp_sheets/{sheetId}|goal ids ' + dot + 'or none');
+node('SGL', S.objTop, 720, 80, 400, 90, 'Sheet Link', 'users/{uid}/jp_materials/{id}|field goalIds: goal ids ' + dot + 'or none');
 node('TMT', S.det, 380, 230, 300, 90, 'Tool Matching', 'a goal tool meets a sheet item|by kana, then by meaning');
 node('TLK', S.obj, 720, 240, 400, 70, 'Tool Links', 'tool to item ' + dot + 'item to its lesson');
 node('SKP', S.det, 380, 380, 300, 80, 'Skill Proposing', 'no skill fits: the sheet&#39;s topic|becomes a proposed skill (SD2)');
