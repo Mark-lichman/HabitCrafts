@@ -2,7 +2,8 @@
 // End state 8).
 //
 // Your tree replaces the Sheets tab and the course rows of the Lessons tab (PIN-13). The
-// Lessons tab keeps the vocabulary card, the lesson path link and the Week rows. Each sheet
+// Lessons tab keeps the vocabulary card and the lesson path link (its Week rows are gone:
+// plan 2026-12-16-sheet-upload-and-extraction, Task 10, test/library_week_rows_test.dart). Each sheet
 // on Your tree carries its Studied switch, and a change shows a one-line preview of what
 // moves and waits for a confirm before it writes (PIN-14). An account with no material
 // sees the empty tree with Add a sheet, not an error (#426 finding 4). A new course upload
@@ -13,12 +14,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:habit_craft/backend/backend.dart'
-    show ArticlesRecord, LessonsRecord;
+import 'package:habit_craft/backend/backend.dart' show ArticlesRecord;
 import 'package:habit_craft/components/pages/quiet_room_library/quiet_room_library_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart'
@@ -71,14 +70,7 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// A Week row of the Firestore `lessons` collection.
-LessonsRecord week(String id, String title) =>
-    LessonsRecord.getDocumentFromData({'title': title, 'description': ''},
-        FakeFirebaseFirestore().collection('lessons').doc(id));
-
-QuietRoomLibraryWidget library({List<LessonsRecord> weeks = const []}) =>
-    QuietRoomLibraryWidget(
-      lessons: Stream<List<LessonsRecord>>.value(weeks),
+QuietRoomLibraryWidget library() => QuietRoomLibraryWidget(
       articles: Stream<List<ArticlesRecord>>.value(const []),
     );
 
@@ -284,24 +276,15 @@ void main() {
       'the search box hides on Your tree and comes back with its text on Lessons',
       (tester) async {
     await preloadCourse(tester);
-    final weeks = [week('w1', 'Week 1: Hello'), week('w2', 'Week 2: Food')];
-    // The Lessons tab listens again after Your tree, so each listen gets the rows.
-    await pumpStudyScreen(
-        tester,
-        QuietRoomLibraryWidget(
-          lessons: Stream<List<LessonsRecord>>.multi((c) {
-            c.add(weeks);
-            c.close();
-          }),
-          articles: Stream<List<ArticlesRecord>>.value(const []),
-        ));
+    await pumpStudyScreen(tester, library());
     await settle(tester);
 
     expect(find.byType(TextField), findsOneWidget,
         reason: 'the Lessons tab shows the search box');
-    await tester.enterText(find.byType(TextField), 'Hello');
+    // The vocabulary card matches and the lesson path link does not.
+    await tester.enterText(find.byType(TextField), 'vocabulary');
     await settle(tester);
-    expect(find.text('Week 2: Food'), findsNothing);
+    expect(find.byKey(kLibraryLessonsLinkKey), findsNothing);
 
     await openTree(tester);
     expect(find.byType(YourTree), findsOneWidget);
@@ -313,26 +296,20 @@ void main() {
     expect(find.byType(TextField), findsOneWidget,
         reason: 'the Lessons tab shows the search box again');
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text,
-        'Hello',
+        'vocabulary',
         reason: 'the box keeps its old text');
-    expect(find.text('Week 1: Hello'), findsOneWidget);
-    expect(find.text('Week 2: Food'), findsNothing,
+    expect(find.text(JapaneseLibraryCard.title), findsOneWidget);
+    expect(find.byKey(kLibraryLessonsLinkKey), findsNothing,
         reason: 'the old text still filters the Lessons tab');
   });
 
-  testWidgets('the Lessons tab keeps the Week rows and drops the course rows',
+  testWidgets('the Lessons tab drops the course rows and has no Week rows',
       (tester) async {
     await preloadCourse(tester);
-    await pumpStudyScreen(
-        tester,
-        library(weeks: [
-          week('w1', 'Week 1: Hello'),
-          week('w2', 'Week 2: Food'),
-        ]));
+    await pumpStudyScreen(tester, library());
     await settle(tester);
 
-    expect(find.text('Week 1: Hello'), findsOneWidget);
-    expect(find.text('Week 2: Food'), findsOneWidget);
+    expect(find.textContaining('Week'), findsNothing);
     expect(find.byKey(kLibraryLessonsLinkKey), findsOneWidget,
         reason: 'the lesson path link is not a course row and stays');
     expect(find.text(JapaneseLibraryCard.title), findsOneWidget);

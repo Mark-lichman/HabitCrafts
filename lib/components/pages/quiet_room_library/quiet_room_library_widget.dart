@@ -24,9 +24,10 @@
 // search box hides while Your tree is open (operator ruling 2026-12-18, Task 27). The
 // Lessons and Resources tabs keep it, and its text comes back with it and still filters.
 //
-// The Lessons tab holds the vocabulary card, a Lessons link to the lesson path
-// (`LessonsPathWidget`, by its route name; onboarding plan 2026-12-11, Task 22, issue #424),
-// and the Week rows of the Firestore `lessons` collection (#425).
+// The Lessons tab holds the vocabulary card and a Lessons link to the lesson path
+// (`LessonsPathWidget`, by its route name; onboarding plan 2026-12-11, Task 22, issue #424).
+// It reads no Firestore collection: the rows of the older `lessons` collection are gone
+// (plan 2026-12-16-sheet-upload-and-extraction, Task 10, D11, issue #425).
 //
 // The Library is the Library tab (plan 2026-12-06 design update, Task 1): it shows the shared
 // Quiet Room nav bar ([QuietRoomNavBar]). nav.dart serves it at `libraryPage`.
@@ -52,12 +53,10 @@ import '/quiet_room/report_caught.dart';
 import '/quiet_room/tree/your_tree_widget.dart' show YourTree, kYourTreeTitle;
 
 class QuietRoomLibraryWidget extends StatefulWidget {
-  const QuietRoomLibraryWidget({super.key, this.lessons, this.articles});
+  const QuietRoomLibraryWidget({super.key, this.articles});
 
-  /// The lessons and the resources to show in place of the Firestore queries. Tests only: a
-  /// widget test cannot open Firestore. Null reads Firestore.
-  @visibleForTesting
-  final Stream<List<LessonsRecord>>? lessons;
+  /// The resources to show in place of the Firestore query. Tests only: a widget test
+  /// cannot open Firestore. Null reads Firestore.
   @visibleForTesting
   final Stream<List<ArticlesRecord>>? articles;
 
@@ -75,6 +74,10 @@ const ValueKey<String> kLibraryLessonsLinkKey =
 /// The title and line of the Lessons tab's link to the lesson path.
 const String kLibraryLessonsLinkTitle = 'Lessons';
 const String kLibraryLessonsLinkLine = 'Every lesson in your course, in order';
+
+/// The Lessons tab's line when it has no row: no material, or a search that matches nothing.
+const String kLibraryLessonsEmpty = 'Nothing here yet.';
+const String kLibraryNothingMatches = 'Nothing matches that.';
 
 /// The key of the Lessons tab chip.
 const ValueKey<String> kLibraryLessonsTabKey = ValueKey('library-tab-lessons');
@@ -254,70 +257,35 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   }
 
   Widget _lessons(QuietRoomTokens t) {
-    return StreamBuilder<List<LessonsRecord>>(
-      stream: widget.lessons ??
-          queryLessonsRecord(queryBuilder: (q) => q.orderBy('order')),
-      builder: (context, snapshot) {
-        final lessons = (snapshot.data ?? const <LessonsRecord>[])
-            .where((l) => _matches(l.title, l.description))
-            .toList();
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-          children: [
-            if (_jp != null &&
-                _matches('Japanese vocabulary', 'Minna no Nihongo'))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 9),
-                child: _jpCard(t),
-              ),
-            // The lesson path (onboarding plan 2026-12-11, Task 22): on the phone no other
-            // signed-in screen reaches it. The course lessons themselves are on Your tree.
-            if (_jp != null &&
-                _matches(kLibraryLessonsLinkTitle, kLibraryLessonsLinkLine))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 9),
-                child: _row(
-                  t,
-                  key: kLibraryLessonsLinkKey,
-                  title: kLibraryLessonsLinkTitle,
-                  subtitle: kLibraryLessonsLinkLine,
-                  onTap: _openPath,
-                ),
-              ),
-            if (!snapshot.hasData)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(t.inkSubtle)),
-                  ),
-                ),
-              )
-            else if (lessons.isEmpty && _jp == null)
-              _empty(t, 'Nothing here yet.')
-            else
-              ...lessons.map((l) => Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
-                    child: _row(
-                      t,
-                      title: l.title,
-                      subtitle: l.description,
-                      meta: l.articles.isEmpty
-                          ? null
-                          : '${l.articles.length} '
-                              '${l.articles.length == 1 ? 'article' : 'articles'}',
-                      // A Firestore lesson is a group of articles with no course lesson
-                      // number, so it has no lesson page. Its articles open from Resources.
-                      onTap: null,
-                    ),
-                  )),
-          ],
-        );
-      },
+    final card =
+        _jp != null && _matches('Japanese vocabulary', 'Minna no Nihongo');
+    // The lesson path (onboarding plan 2026-12-11, Task 22): on the phone no other
+    // signed-in screen reaches it. The course lessons themselves are on Your tree.
+    final link = _jp != null &&
+        _matches(kLibraryLessonsLinkTitle, kLibraryLessonsLinkLine);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+      children: [
+        if (card)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: _jpCard(t),
+          ),
+        if (link)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: _row(
+              t,
+              key: kLibraryLessonsLinkKey,
+              title: kLibraryLessonsLinkTitle,
+              subtitle: kLibraryLessonsLinkLine,
+              onTap: _openPath,
+            ),
+          ),
+        if (!card && !link)
+          _empty(
+              t, _jp == null ? kLibraryLessonsEmpty : kLibraryNothingMatches),
+      ],
     );
   }
 

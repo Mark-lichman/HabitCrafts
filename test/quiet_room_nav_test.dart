@@ -12,8 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:habit_craft/backend/backend.dart'
-    show ArticlesRecord, LessonsRecord;
+import 'package:habit_craft/backend/backend.dart' show ArticlesRecord;
 import 'package:habit_craft/components/pages/home_page/home_page_widget.dart'
     show HomePageWidget;
 import 'package:habit_craft/components/pages/library_page/library_page_widget.dart'
@@ -169,7 +168,6 @@ Future<TabApp> pumpTabs(WidgetTester tester,
         name: LibraryPageWidget.routeName,
         path: LibraryPageWidget.routePath,
         builder: (_, __) => QuietRoomLibraryWidget(
-          lessons: Stream<List<LessonsRecord>>.value(const []),
           articles: Stream<List<ArticlesRecord>>.value(const []),
         ),
       ),
