@@ -371,4 +371,35 @@ void main() {
       expect(find.text('Conversation 0 / 10: $kNotStarted'), findsOneWidget);
     });
   });
+
+  test(
+      'docs/japanese-lessons.md names Home and All goals as core skills readers of the '
+      'merged own-sheet catalog, as their sources do', () {
+    // The oracle is the widget sources: each loads the core skills over the catalog it
+    // merged with withOwnSheetItems. Line breaks are folded, so a rewrap does not move this.
+    const sources = {
+      'Home':
+          'lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart',
+      'All goals': 'lib/quiet_room/goals/all_goals_widget.dart',
+    };
+    for (final entry in sources.entries) {
+      final code = File(entry.value).readAsStringSync();
+      expect(code, contains('withOwnSheetItems(course, lessons)'),
+          reason: '${entry.key} merges the own-sheet items');
+      expect(code, contains('loadCoreSkills(store, catalog'),
+          reason: '${entry.key} loads the core skills over the merged catalog');
+    }
+
+    final doc = File('docs/japanese-lessons.md').readAsStringSync();
+    const heading = '### Items and the record';
+    final start = doc.indexOf(heading);
+    expect(start, isNonNegative, reason: 'the items section heading');
+    final end = doc.indexOf('\n### ', start + heading.length);
+    expect(end, greaterThan(start), reason: 'the heading after it');
+    final section = doc.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
+    expect(
+        section,
+        contains('The core skills on Home and on All goals count them too '
+            '(Listening counts a Mastered own-sheet item with a hear card).'));
+  });
 }
