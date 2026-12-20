@@ -24,8 +24,8 @@ The audit found these ways a capped extractor goes wrong. Each was absorbed befo
 Rule: order a capped function as validate the file, then count, then call the model. Pair every write that follows a long call with cleanup for a missing parent document.
 
 Left open at land (both parked, off every End state chain):
-- A run killed at the 300 s timeout, or by out-of-memory, leaves the material at `extracting` for good. The app task that shows status must treat a long `extracting` state as failed, and the only retry is delete and re-add.
-- Hypothesis from one audit seat, not run: four pages at the 20 MiB cap become about 107 MiB of base64, and `JSON.stringify` then doubles it, so the 512 MiB instance may run out. Suggested fix is `memory: '1GiB'` or a total-bytes cap. Check before raising the page cap.
+- A run killed at the 300 s timeout, or by out-of-memory, leaves the material at `extracting` for good. The app task that shows status must treat a long `extracting` state as failed, and the only retry is delete and re-add. Resolved at the phase 3 tip: SheetJob.deadline (sheet_upload.dart) shows the stuck sheet as failed.
+- Hypothesis from one audit seat, not run: four pages at the 20 MiB cap become about 107 MiB of base64, and `JSON.stringify` then doubles it, so the 512 MiB instance may run out. Suggested fix is `memory: '1GiB'` or a total-bytes cap. Check before raising the page cap. Resolved at the phase 3 tip: index.js sets memory 1GiB and extract.test.js checks it.
 
 App contract that lives only in the header of `extract.js`: the app uploads every page first, then adds the material, because the trigger is a `jp_materials` create and not a Storage finalize. Pages are read in file-name order. The rules forbid `failed` back to `extracting`, so a retry is delete and add. Tasks 3, 4, 6 and 7 must read that header.
 
@@ -33,6 +33,6 @@ Phase 2 note (seed-5, landed, audit approved at bd4e5de, gate green at the tip):
 - A PDF's page count is known only after its download, so `PAGE_CAP` files do not always mean `PAGE_CAP` pages. The pre-claim check now sizes `sureReads(files, cfg.PAGE_CAP)`, which stops at the first PDF, in name order.
 - A file after that first PDF is sized in `readPages`, after the claim. A 1-page PDF plus an oversized second photo now fails with `no-pages` after the count, so it costs one monthly extraction. Before the change it failed before the count.
 - The oversized file is never downloaded, and a test pins this. The operator has not ruled on the alternative, a pre-claim download of the PDF to count its pages. The audit raised that as an open question, so treat the after-count order as the built behavior, not a ruled one.
-- The `extract.js` header comment and the `MAX_PAGE_BYTES` comment in `firebase/sheet_functions/config.js` state the new order. Verify still present before acting: Grep `sureReads` in `firebase/sheet_functions/extract.js` (found at line 135 and 328 at the phase 2 tip).
+- The `extract.js` header comment and the `MAX_PAGE_BYTES` comment in `firebase/sheet_functions/config.js` state the new order. Verify still present before acting: Grep `sureReads` in `firebase/sheet_functions/extract.js`.
 
 Grounding: rung 4. The `_refinery` worktree of this run was reaped, and the cwd checkout (branch exp/extraction-lab) holds no `firebase/sheet_functions/`. Claims rest on pinned `auditSha` verdicts (52e092d, 93e600a, 4c2ef75) and gate evidence. Verify still present before acting: Grep `MAX_PAGE_BYTES` and `dropOrphanResult` in `firebase/sheet_functions/`.

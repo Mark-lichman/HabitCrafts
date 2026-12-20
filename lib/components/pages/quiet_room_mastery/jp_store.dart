@@ -1243,8 +1243,8 @@ abstract class JpStore {
   /// under a new rule replays the log ([rebuild]) and then records [kMasteryRuleVersion] under
   /// [kMasteryRuleMetaKey]. The flag is written last, so a rebuild cut short runs again on the
   /// next open. A store with no attempt has nothing to replay and only takes the flag, so
-  /// [lookup] (the catalog, which loads its files) is called only when there is a log to
-  /// replay. Runs on the [recordAnswer] chain. Returns whether it rebuilt.
+  /// [lookup] (in the app `replayLookup`: the catalog's files, then a read of the learner's
+  /// ready sheets) is called only when there is a log to replay. Runs on the [recordAnswer] chain. Returns whether it rebuilt.
   Future<bool> rebuildForMasteryRule(
           Future<ItemLookup> Function() lookup, Scheduler scheduler) =>
       _serialized(() async {
