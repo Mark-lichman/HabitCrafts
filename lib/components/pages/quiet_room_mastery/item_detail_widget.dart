@@ -150,6 +150,12 @@ int ticksToGo(ItemDefLike item, MasteryState state) => [
         kFormatCreditsNeeded[f]! - state.ticks(f),
     ].fold(0, (a, b) => a + b);
 
+/// What the play button says for [item], or null when its title holds no Japanese text (a
+/// conjugation's form key or a table row's English title), so the page draws no button. A
+/// '／' between two forms is read as a pause, as the grammar page's speakers read it.
+String? itemSpokenText(ItemDef item) =>
+    kJapaneseText.hasMatch(item.title) ? item.title.replaceAll('／', '、') : null;
+
 /// The open skills (`GoalSnapshot.openSmallGoals`) that hold [itemId] as a tool, nearest end
 /// day first. A locked, done or paused skill is not open, so it is left out. Pure.
 List<SmallGoal> openSkillsOf(String itemId, GoalSnapshot goals) => [
@@ -630,6 +636,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     final meaning = itemMeaning(item, word: word);
     // One growth feeds the chip, the band and the tree, so they name one stage (#487).
     final growth = itemGrowthOf(item.id, d.state, item.formats);
+    final spoken = itemSpokenText(item);
     return QrStudyScaffold(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
@@ -637,13 +644,15 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
           Row(children: [
             Flexible(
                 child: Text(itemHeading(item), style: qrTitle(t, size: 28))),
-            const SizedBox(width: 6),
-            IconButton(
-              key: const ValueKey('item-play'),
-              tooltip: 'Play',
-              onPressed: () => _say(item.title),
-              icon: Icon(Icons.volume_up_outlined, color: t.brand600),
-            ),
+            if (spoken != null) ...[
+              const SizedBox(width: 6),
+              IconButton(
+                key: const ValueKey('item-play'),
+                tooltip: 'Play',
+                onPressed: () => _say(spoken),
+                icon: Icon(Icons.volume_up_outlined, color: t.brand600),
+              ),
+            ],
           ]),
           if (_voiceError != null)
             Text(_voiceError!,
