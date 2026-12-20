@@ -8,7 +8,10 @@
 //   * the core skills panel ([CoreSkillBars], core_skills.dart; design update plan 2026-12-06,
 //     Task 7, board MTQuestLog): a bar per skill, Kanji included. Words, Kanji and Grammar read
 //     as Mastered and studied out of the sheets, Listening and Conversation as N of 10, and
-//     each skill has a "Next: …" line.
+//     each skill has a "Next: …" line. Studied counts the items past Seed, by the count Home's
+//     Your tree card uses (#488).
+// Its title is Progress ([kQuestLogTitle], #491, D14): it keeps the goal list, Core skills
+// and Study record.
 // The main goal always comes first in the quest list, above the other goals.
 // Tapping a goal opens its tree. With no goal the screen says so and still shows the core
 // skills. "Set a big goal" opens the big goal setup (big_goal_widget.dart, Task 24). No check
@@ -53,8 +56,9 @@ import 'goal_model.dart';
 import 'goal_source.dart';
 import 'goal_tree_widget.dart';
 
-/// The quest log's title.
-const String kQuestLogTitle = 'Goals';
+/// The quest log's title: the page is the Progress tab (plan
+/// 2026-12-16-sheet-upload-and-extraction, Task 14, #491, D14). Nothing else on it changes.
+const String kQuestLogTitle = 'Progress';
 
 /// The words for a goal that is not active, or null for an active one. An unknown status a
 /// later build writes shows no words.
