@@ -9,6 +9,9 @@
 // tick toward Learning shows that format's tick dots with the new one filling in; a right
 // surprise check shows the check circles. What moved is read off the mastery fold's own states
 // before and after the answer (`answerProgressOf`, mastery_rule.dart), never a second rule.
+// The Practice now card and the daily practice pass it through `countedProgressOf`
+// (item_detail_widget.dart): the fold keeps a credit in a format already full, but that answer
+// adds no tick the learner sees, so it gets no +1 line (#486).
 //
 // Early practice moves nothing, so it keeps the cheer and says it counts later, never on
 // which day ([earlyCountsLine], #324). A right answer with a hint says plainly, and kindly,
@@ -200,7 +203,9 @@ class _RightAnswerBadgeState extends State<RightAnswerBadge>
 }
 
 /// The +1 line of an answer that moved the item: the words, then the format's tick dots with
-/// the new one filling in, or the check circles.
+/// the new one filling in, or the check circles. Practice now and the daily practice show it
+/// only for a counted gain (`countedProgressOf`), never for a credit in a format already full
+/// (#486).
 class ProgressGainLine extends StatefulWidget {
   const ProgressGainLine({super.key, required this.progress});
 
