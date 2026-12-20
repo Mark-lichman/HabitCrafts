@@ -459,11 +459,21 @@ test('a record with no usable id is skipped, so no path is built from bad text',
   const doc = {
     sheets: [
       { title: 'no id', items: [item('a', { page: 1, box: BOX_A })] },
+      { id: '', title: 'empty', items: [item('a', { page: 1, box: BOX_A })] },
+      { id: 7, title: 'number', items: [item('a', { page: 1, box: BOX_A })] },
       { id: '../x', title: 'slash', items: [item('a', { page: 1, box: BOX_A })] },
+      { id: '..', title: 'up', items: [item('a', { page: 1, box: BOX_A })] },
+      { id: '.', title: 'here', items: [item('a', { page: 1, box: BOX_A })] },
+      { id: 'a\\b', title: 'backslash', items: [item('a', { page: 1, box: BOX_A })] },
       { id: SHEET, title: 'ok', items: [item('a', { page: 1, box: BOX_A })] },
+      // Dots inside an id are not a path step, so this record is kept.
+      { id: 'a..b', title: 'inner dots', items: [item('a', { page: 1, box: BOX_A })] },
     ],
   };
-  assert.deepEqual(wantedPictures(doc), [{ recordId: SHEET, index: 0, page: 1, box: BOX_A }]);
+  assert.deepEqual(wantedPictures(doc), [
+    { recordId: SHEET, index: 0, page: 1, box: BOX_A },
+    { recordId: 'a..b', index: 0, page: 1, box: BOX_A },
+  ]);
   assert.deepEqual(wantedPictures(null), []);
 });
 
