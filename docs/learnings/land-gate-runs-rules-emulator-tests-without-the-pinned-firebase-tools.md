@@ -2,6 +2,7 @@
 name: land-gate-runs-rules-emulator-tests-without-the-pinned-firebase-tools
 description: A refinery check that runs the rules npm script without npm ci reaches the global Java 21 firebase CLI
 metadata:
+  promoted: dev/2026-11-30-learning-mastery@phase-5
   type: project
   keywords: [land gate, gate_failed, introduced, firebase-tools, Java 21, JDK 17, rules-tests, npm ci, lockfile, global binary, node_modules, refinery provision, held:land-failed, end-state check, unverified row]
   provenance: agent-unverified
@@ -35,6 +36,12 @@ Phase 5 recurrence (learning-mastery-build): the land gate and the task gate wer
 At the end of the run the refinery tree held no `firebase/rules-tests/node_modules` with `firebase-tools` (Glob found none), while `firebase/rules-tests/package.json` pins `firebase-tools` 13.35.1. So the end-state check is a second command path that the gate's install clause does not cover.
 The gate audit marked the row `unverified`, not `unmet`, and used the task gate log as soft corroboration only. The row still needs a rerun that installs the pin first.
 Rule for an end-state check that names an npm script: give it the same `npm ci` clause the gate has, or the row stays `unverified` however green the gate is.
+
+Recurrence in plan sheet-upload-and-extraction phase 1: the task gate and the integrated-tip gate were green (`# pass 73`, `# fail 0`). End state 1 ran the bare `npm --prefix firebase/rules-tests test` as an end-state artifact at the landed tip 85407d0 and ended `exit_code: 1` on "firebase-tools no longer supports Java version before 21".
+All three gate-audit seats attested End state 1 `unverified`, not `unmet`, and cited the green gate log as corroboration only. No `firebase/` file differed between the gate head and the tip.
+This is the third plan to show it, so the fix belongs in the end-state check runner, not in each plan. Until then, expect the rules row to stay `unverified` in every phase that lands a rules task.
+
+Fourth sighting, same plan, the rerun of phase 1: End state 1 again ran the bare rules script at tip 7896f3a and ended on the Java 21 error. The task 2, task 16 and integrated-tip gates were green (`# pass 73`, `# fail 0`). The gate audit again attested `unverified`, not `unmet`.
 
 Related: [[rules-test-ci-job-installs-function-codebases-without-lockfile-or-token-limits]], [[recovery-relaunch-can-hold-on-pin-transfer-finish-by-hand]], [[end-state-check-naming-a-later-phase-test-stays-unverified]].
 Grounding: phase 1 read at the refinery worktree attached to `integration/jp-web-sync/phase-1`, tip 74c4260 (rung 2). Phase 5 absence read at the `_refinery` worktree of the learning-mastery run (HEAD 3bf9852); the red log itself comes from the gate audit text, not a read by this servitor.
