@@ -23,7 +23,8 @@
 // - `extractionStartedAt` is on the server clock and the job view runs on the device clock.
 //   The add writes the device's `addedAt` and the server's `addedServerAt` together, and
 //   their gap moves the start onto the device clock. A fast device clock never shows a
-//   running extraction as failed early.
+//   running extraction as failed early. The gap also holds the time the add took to reach
+//   the server, so a slow or queued add moves the deadline earlier by that time.
 //
 // Every Firebase client is a parameter, so tests run on fake_cloud_firestore and a fake page
 // store.
@@ -41,7 +42,8 @@ const Duration kExtractionTimeout = Duration(seconds: 300);
 
 /// The material field the server stamps (`FieldValue.serverTimestamp()`) in the same write
 /// as the device's `addedAt`. The gap between the two is the device clock's offset from the
-/// server clock, so [SheetJob] can read the server's `extractionStartedAt` on the device.
+/// server clock plus the time the add took to reach the server, so [SheetJob] can read the
+/// server's `extractionStartedAt` on the device. See [SheetJob.serverAhead] for the limit.
 const String kSheetAddedServerAtField = 'addedServerAt';
 
 /// The most pages the extraction reads: `PAGE_CAP` in firebase/sheet_functions/config.js.
@@ -161,8 +163,14 @@ class SheetJob {
   final String? failure;
 
   /// How far the server clock runs ahead of the adding device's clock: [addedServerAt] less
-  /// [addedAt], two stamps of one write. Null while either is unknown. It also holds the
-  /// write's trip to the server, a second or so, which moves the deadline that much earlier.
+  /// [addedAt], two stamps of one write. Null while either is unknown.
+  ///
+  /// It also holds however long the add took to reach the server: [addedAt] is read when
+  /// [SheetUploader.add] is called, and [addedServerAt] is stamped when the write commits. A
+  /// slow add, or one held offline, widens the gap by its wait and moves [deadline] that
+  /// much earlier. A wait of [kExtractionTimeout] or more shows a claimed sheet as failed
+  /// right after the claim. The case is rare: the page upload just before the add needs the
+  /// network, and the job view opens only after the add resolves. Try again recovers it.
   Duration? get serverAhead {
     final server = addedServerAt;
     final device = addedAt;
@@ -178,7 +186,9 @@ class SheetJob {
   ///   clock. Null when [addedAt] is unknown.
   ///
   /// The job view follows only a sheet its own device added, so [serverAhead] is that
-  /// device's offset.
+  /// device's offset plus the add's wait to reach the server. A write held offline widens
+  /// that offset by the wait and moves the claimed deadline that much earlier. The job view
+  /// opens only after the add resolves, so the case is rare.
   DateTime? get deadline {
     final start = startedAt;
     if (start == null) return addedAt?.add(kExtractionTimeout);
