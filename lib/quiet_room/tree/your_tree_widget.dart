@@ -4,12 +4,15 @@
 // from the LTSheets board (docs/design/lessons-and-learning-tree.md). The tree grows upward:
 // * the goal blossom at the top: the main goal's end state (`mainGoalOf`), or the title alone
 //   with no goal;
-// * a dashed gap for each small goal with no sheet: no item of it is on any sheet's lessons
-//   (the OPM, SD5). Goal linking is plan 2's work, so a gap only says the goal waits for a
-//   sheet;
+// * a dashed gap for each small goal with no sheet: no sheet on the tree is linked to it and
+//   no item of it is on any sheet's lessons (the OPM, SD5). The links are the goal ids the
+//   learner picked in the goal offer after Looks right, read from the sheets' materials
+//   (plan 2026-12-16-sheet-upload-and-extraction, Task 5, D4, PIN-4,
+//   goal_linking_widget.dart);
 // * one branch per sheet, the newest sheet nearest the blossom. Each branch holds its lessons
-//   as pills, oldest at the bottom. A pill fills by its items' Learning ticks (D5,
-//   [LessonPill]), and a tap opens that lesson's session ([openLessonSession]);
+//   as pills, oldest at the bottom, and names each goal its sheet is linked to under its
+//   title. A pill fills by its items' Learning ticks (D5, [LessonPill]), and a tap opens that
+//   lesson's session ([openLessonSession]);
 // * with no sheet, Add a sheet. While `kSheetUploadReady` is true it opens the sheet upload
 //   (plan 2026-12-16-sheet-upload-and-extraction, Task 4, D7, PIN-7, sheet_job_widget.dart).
 //   While it is false (an eval miss keeps it off, D20) it opens the next-update sheet
@@ -25,14 +28,15 @@
 // Every fill and state comes from the tree model (learning_tree.dart), which reads the fold.
 // The screen holds no rule of its own.
 //
-// [YourTreeView] only draws. [YourTree] reads the course's lessons, the study record and the
-// goals, and draws the view: Library hosts it (Task 12). [YourTreeWidget] is the route,
-// `/quietRoomYourTree`. A return from a lesson rereads the record, so the pill shows its new
-// fill. The return is a pop: the session's back control, or its See your tree, which pops
-// because the pill opened the session with `fromTree` (lesson_session_page.dart).
+// [YourTreeView] only draws. [YourTree] reads the course's lessons, the study record, the
+// goals and the goal links, and draws the view: Library hosts it (Task 12). [YourTreeWidget]
+// is the route, `/quietRoomYourTree`. A return from a lesson rereads the record, so the pill
+// shows its new fill. The return is a pop: the session's back control, or its See your tree,
+// which pops because the pill opened the session with `fromTree` (lesson_session_page.dart).
 
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore;
 import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart'
@@ -58,6 +62,8 @@ import '/quiet_room/onboarding/material_step.dart'
     show kSheetUploadReady, showNextUpdateSheet;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/sheets/goal_linking_widget.dart'
+    show SheetGoalLinks, kGoalLinksReadReason;
 import '/quiet_room/sheets/sheet_job_widget.dart' show openSheetUpload;
 import '/quiet_room/sheets/sheet_review_widget.dart';
 import '/quiet_room/sheets/sheet_upload.dart' show SheetUploader;
@@ -80,6 +86,9 @@ const String kEmptyTreeLine =
 
 /// The line on a gap: a goal with no sheet.
 const String kGapLine = 'No sheet for this goal yet.';
+
+/// The words before a goal a sheet's branch is linked to.
+const String kBranchGoalPrefix = 'For: ';
 
 /// The line before the reason when the tree does not load.
 const String kTreeNotLoaded = 'Could not load your tree:';
@@ -223,6 +232,18 @@ class _BranchCard extends StatelessWidget {
                 style: qrText(t,
                     size: 15, weight: FontWeight.w600, color: t.inkStrong)),
           ),
+          for (final g in branch.goals)
+            Row(
+              key: ValueKey('tree-branch-goal ${sheet.id} ${g.id}'),
+              children: [
+                Text(kBranchGoalPrefix,
+                    style: qrText(t, size: 13, color: t.inkMuted)),
+                Flexible(
+                  child:
+                      Text(g.canDo, style: qrText(t, size: 13, color: t.ink)),
+                ),
+              ],
+            ),
           if (controls != null) controls!,
         ],
       ),
@@ -371,8 +392,8 @@ class _GapRow extends StatelessWidget {
   }
 }
 
-/// Your tree with what it reads: the course's lessons, the study record and the goals. A
-/// failed goal read is reported and shows no blossom goal and no gap.
+/// Your tree with what it reads: the course's lessons, the study record, the goals and the
+/// goal links. A failed goal read is reported and shows no blossom goal and no gap.
 class YourTree extends StatefulWidget {
   const YourTree({
     super.key,
@@ -389,8 +410,9 @@ class YourTree extends StatefulWidget {
     this.waitingTimeout = kSheetReadTimeout,
   });
 
-  /// How long the read of the sheets waiting for a check may take before the tree draws
-  /// without them: [kSheetReadTimeout], the bound of the ready-sheet read.
+  /// How long the read of the sheets waiting for a check, and the read of the goal links, may
+  /// take before the tree draws without them: [kSheetReadTimeout], the bound of the
+  /// ready-sheet read.
   final Duration waitingTimeout;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
@@ -409,8 +431,8 @@ class YourTree extends StatefulWidget {
   /// The upload Add a sheet opens. Null uses the signed-in account on Firebase.
   final SheetUploader? uploader;
 
-  /// Reads the sheets waiting for a check and opens their review. Null uses the signed-in
-  /// account on Firebase.
+  /// Reads the sheets waiting for a check and opens their review. Its account also reads the
+  /// goal links. Null uses the signed-in account on Firebase.
   final SheetReviewer? reviewer;
 
   /// Null loads the shipped catalog.
@@ -465,13 +487,18 @@ class _YourTreeState extends State<YourTree> {
           ? (String _) => null
           : (_lookup ??= widget.lookup ?? await _catalogLookup());
       final goals = await _goals();
-      final waiting = await _waitingSheets();
+      // The two materials reads run together, so two stalled reads cost one bound.
+      final waitingRead = _waitingSheets();
+      final linksRead = _goalLinks();
+      final waiting = await waitingRead;
+      final links = await linksRead;
       final tree = learningTreeOf(
         sheets: sheets,
         mastery: await store.allMastery(),
         formatsOf: (id) => lookup(id)?.formats,
         lessonsDone: await store.lessonsDone(),
         smallGoals: treeGoalsOf(goals),
+        sheetGoals: links,
       );
       if (mounted && load == _loads) {
         setState(() {
@@ -524,6 +551,25 @@ class _YourTreeState extends State<YourTree> {
     }
   }
 
+  /// The goal links of the learner's ready sheets (PIN-4): through [YourTree.reviewer]'s
+  /// account when one is given, else the signed-in account's. None when no account is known,
+  /// or when the read fails or passes [YourTree.waitingTimeout] (reported).
+  Future<Map<String, Set<String>>> _goalLinks() async {
+    final given = widget.reviewer;
+    final uid = given?.uid ?? signedInUid();
+    if (uid == null) return const {};
+    try {
+      final links = SheetGoalLinks(
+          uid: uid,
+          firestore: given?.firestore ?? FirebaseFirestore.instance,
+          timeout: widget.waitingTimeout);
+      return await links.bySheet();
+    } catch (e, s) {
+      reportCaught(e, s, reason: kGoalLinksReadReason);
+      return const {};
+    }
+  }
+
   /// Loads the tree again with the sheets read anew, so a sheet made ready shows.
   Future<void> _reloadSheets() async {
     if (!mounted) return;
@@ -534,7 +580,8 @@ class _YourTreeState extends State<YourTree> {
   Future<void> _review(String sheetId) async {
     final reviewer = _reviewer;
     if (reviewer == null) return;
-    await openSheetReview(context, reviewer: reviewer, sheetId: sheetId);
+    await openSheetReview(context,
+        reviewer: reviewer, sheetId: sheetId, goals: widget.goals);
     await _reloadSheets();
   }
 

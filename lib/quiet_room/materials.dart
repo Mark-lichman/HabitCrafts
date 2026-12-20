@@ -15,7 +15,9 @@
 //   Task 3, D8): its pages sit in Storage under `users/{uid}/sheets/{id}/`, and adding the
 //   material starts the extraction (firebase/sheet_functions/extract.js). Its `status` moves
 //   through [kSheetExtracting], [kSheetReview] or [kSheetFailed], then [kSheetReady]. The
-//   upload and the job view are lib/quiet_room/sheets/.
+//   upload and the job view are lib/quiet_room/sheets/. After Looks right the learner may link
+//   it to small goals: their ids sit in its [kGoalIdsField] (Task 5, D4, PIN-4,
+//   goal_linking_widget.dart).
 //
 // A kind this build does not know reads as null and is skipped. The app writes a material
 // only when the learner adds it, and never writes back one it read, so a build older than a
@@ -73,6 +75,30 @@ const String kSheetReview = 'review';
 const String kSheetFailed = 'failed';
 const String kSheetReady = 'ready';
 
+/// The field of a sheet material that holds the ids of the small goals the learner linked it
+/// to (plan 2026-12-16-sheet-upload-and-extraction, Task 5, D4, PIN-4). The links sit on the
+/// material, never on the goal document, so a goal save never drops them.
+const String kGoalIdsField = 'goalIds';
+
+/// The field of a sheet material that holds the ids of its lean sheets, written with the
+/// links, so Your tree knows which branches the links belong to without reading the file.
+const String kLeanSheetIdsField = 'leanSheetIds';
+
+/// The links of the ready sheets among [materials]: each lean sheet id to the goal ids its
+/// material is linked to. A sheet not yet ready links nothing, and a value that is not a
+/// string is skipped.
+Map<String, Set<String>> goalLinksBySheet(Iterable<CourseMaterial> materials) {
+  final links = <String, Set<String>>{};
+  for (final m in materials) {
+    if (m.kind != MaterialKind.sheet || m.status != kSheetReady) continue;
+    if (m.goalIds.isEmpty) continue;
+    for (final sheet in m.leanSheetIds) {
+      links.putIfAbsent(sheet, () => <String>{}).addAll(m.goalIds);
+    }
+  }
+  return links;
+}
+
 /// One material of an account: `users/{uid}/jp_materials/{id}`.
 @immutable
 class CourseMaterial {
@@ -82,6 +108,8 @@ class CourseMaterial {
     this.sampleId,
     this.status,
     this.addedAt,
+    this.goalIds = const [],
+    this.leanSheetIds = const [],
   });
 
   /// The learner's sheet [id], new: its pages are uploaded and its extraction starts when it
@@ -117,6 +145,8 @@ class CourseMaterial {
       sampleId: sample is String ? sample : null,
       status: status is String ? status : null,
       addedAt: added is DateTime ? added : null,
+      goalIds: _strings(data[kGoalIdsField]),
+      leanSheetIds: _strings(data[kLeanSheetIdsField]),
     );
   }
 
@@ -133,6 +163,12 @@ class CourseMaterial {
 
   final DateTime? addedAt;
 
+  /// A sheet's linked small goal ids ([kGoalIdsField]), empty when it has none.
+  final List<String> goalIds;
+
+  /// A sheet's lean sheet ids, written with its links ([kLeanSheetIdsField]).
+  final List<String> leanSheetIds;
+
   /// True when this build can load the material: the starter course, or a sample with a
   /// plain id ([isSampleId]).
   bool get loadable =>
@@ -145,6 +181,8 @@ class CourseMaterial {
         if (sampleId != null) 'sampleId': sampleId,
         if (status != null) 'status': status,
         if (addedAt != null) 'addedAt': addedAt,
+        if (goalIds.isNotEmpty) kGoalIdsField: goalIds,
+        if (leanSheetIds.isNotEmpty) kLeanSheetIdsField: leanSheetIds,
       };
 
   @override
@@ -154,10 +192,13 @@ class CourseMaterial {
       other.kind == kind &&
       other.sampleId == sampleId &&
       other.status == status &&
-      other.addedAt == addedAt;
+      other.addedAt == addedAt &&
+      listEquals(other.goalIds, goalIds) &&
+      listEquals(other.leanSheetIds, leanSheetIds);
 
   @override
-  int get hashCode => Object.hash(id, kind, sampleId, status, addedAt);
+  int get hashCode => Object.hash(id, kind, sampleId, status, addedAt,
+      Object.hashAll(goalIds), Object.hashAll(leanSheetIds));
 
   @override
   String toString() => 'CourseMaterial($id, ${kind?.name}, $sampleId)';
@@ -376,3 +417,7 @@ List<Map<String, Object?>> _maps(Object? list) => list is List
           if (m is Map) m.cast<String, Object?>()
       ]
     : const [];
+
+/// The strings of [list], or none when it is not a list.
+List<String> _strings(Object? list) =>
+    list is List ? [...list.whereType<String>()] : const [];
