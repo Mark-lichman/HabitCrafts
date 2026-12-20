@@ -283,7 +283,7 @@ void main() {
   });
 
   testWidgets(
-      'while the item waits for a check it shows the check circles and no day',
+      'while the item waits for a check its tree shows the checks still to come and no day',
       (tester) async {
     final store = JpStoreMemory();
     final word = firstWord();

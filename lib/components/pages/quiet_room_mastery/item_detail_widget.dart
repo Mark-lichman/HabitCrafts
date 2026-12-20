@@ -6,8 +6,8 @@
 //     word's JpWord by item id (item_label.dart; onboarding plan 2026-12-11, Task 5, #396), so
 //     two words with one kana read apart. A words file that fails to load leaves out the kanji
 //     and takes the English from the word's own card. A play button beside the heading says
-//     the item's Japanese title ([itemSpokenText]); a title with no Japanese, such as a
-//     conjugation's form key, draws none (board LTItem, plan
+//     the item's Japanese title, or a table row's row text alone ([itemSpokenText]); a text
+//     with no Japanese, such as a conjugation's form key, draws none (board LTItem, plan
 //     2026-12-16-sheet-upload-and-extraction, Task 11, #494);
 //   * the status band: the stage chip ([StageChip], the D21 stage name and icon) and the band
 //     line ([statusBandLine]), "Learning, 7 of 10 ticks". The chip, the band and the tree all
@@ -152,11 +152,22 @@ int ticksToGo(ItemDefLike item, MasteryState state) => [
         kFormatCreditsNeeded[f]! - state.ticks(f),
     ].fold(0, (a, b) => a + b);
 
-/// What the play button says for [item], or null when its title holds no Japanese text (a
-/// conjugation's form key or a table row's English title), so the page draws no button. A
-/// '／' between two forms is read as a pause, as the grammar page's speakers read it.
-String? itemSpokenText(ItemDef item) =>
-    kJapaneseText.hasMatch(item.title) ? item.title.replaceAll('／', '、') : null;
+/// What the play button says for [item], or null when the text it would say holds no
+/// Japanese (a conjugation's form key, or a table row such as '1'), so the page draws no
+/// button. A table row's title is '<table title>: <row>' (item_catalog.dart, _tableRows), so
+/// a table row says its row text alone and never its English table title. A '／' between two
+/// forms is read as a pause, as the grammar page's speakers read it.
+String? itemSpokenText(ItemDef item) {
+  final text =
+      item.kind == ItemKind.tableRow ? _tableRowText(item.title) : item.title;
+  return kJapaneseText.hasMatch(text) ? text.replaceAll('／', '、') : null;
+}
+
+/// The row text of a table row title, the part after its first ': '.
+String _tableRowText(String title) {
+  final at = title.indexOf(': ');
+  return at < 0 ? title : title.substring(at + 2);
+}
 
 /// The open skills (`GoalSnapshot.openSmallGoals`) that hold [itemId] as a tool, nearest end
 /// day first. A locked, done or paused skill is not open, so it is left out. Pure.

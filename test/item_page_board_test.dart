@@ -4,8 +4,8 @@
 // The page draws the item's tree: Mastered at the top, Check 1 to 3 with their windows from
 // kCheckWindows, Left Learning, the format pills with their dots in kBoardFormatOrder, and the
 // seed with its lesson and date. A status band names the stage, and the heading chip and the
-// tree name the same one. A play button says a Japanese title, and a title with no Japanese
-// draws none. Still to do and History sit below the tree, and History labels an answer that
+// tree name the same one. A play button says a Japanese title, or a table row's row text
+// alone, and a text with no Japanese draws none. Still to do and History sit below the tree, and History labels an answer that
 // added no tick as not counted. Rule numbers come from the code's constants, never from
 // literals.
 
@@ -658,6 +658,25 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('item-play')));
       await _settle(tester);
       expect(said, ['みえます、きこえます']);
+    });
+
+    testWidgets(
+        'a table row says its row text alone, and a numeral row draws no button',
+        (tester) async {
+      final rows = _catalog.ofKind(ItemKind.tableRow);
+      // The fixture's Counters table holds a Japanese row and numeral rows.
+      final japanese = rows.firstWhere((i) => i.id == 'ref.counters.何');
+      expect(japanese.title, 'Counters: 何');
+      final said = await _pump(tester, JpStoreMemory(), japanese);
+      await tester.tap(find.byKey(const ValueKey('item-play')));
+      await _settle(tester);
+      expect(said, ['何']);
+
+      final numeral = rows.firstWhere((i) => i.id == 'ref.counters.1');
+      expect(numeral.title, 'Counters: 1');
+      await _pump(tester, JpStoreMemory(), numeral);
+      expect(find.byKey(const ValueKey('item-play')), findsNothing);
+      expect(itemSpokenText(numeral), isNull);
     });
 
     testWidgets('the page reads in Nightfall too', (tester) async {
