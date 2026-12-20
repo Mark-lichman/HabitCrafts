@@ -443,6 +443,26 @@ test('the page size cap is 20 MiB', () => {
   assert.equal(config.MAX_PAGE_BYTES, 20971520);
 });
 
+// An estimate, not a measured run: each read page is kept as base64 (4/3 of
+// its bytes), JSON.stringify copies that into a two-byte string, and fetch
+// encodes the body to UTF-8 once more. The baseline covers Node and
+// firebase-admin.
+test('the extraction function memory holds PAGE_CAP pages at the size cap', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+  const settings = [...src.matchAll(/memory:\s*'(\d+)(MiB|GiB)'/g)];
+  assert.equal(settings.length, 1, 'index.js sets one memory value');
+  const [, amount, unit] = settings[0];
+  const mib = Number(amount) * (unit === 'GiB' ? 1024 : 1);
+  const rawMiB = (config.PAGE_CAP * config.MAX_PAGE_BYTES) / (1024 * 1024);
+  const base64MiB = (rawMiB * 4) / 3;
+  const peakMiB = base64MiB + 2 * base64MiB + base64MiB;
+  const baselineMiB = 256;
+  assert.ok(
+    mib >= peakMiB + baselineMiB,
+    `memory ${mib}MiB is below the estimated peak ${Math.ceil(peakMiB + baselineMiB)}MiB`,
+  );
+});
+
 test('a page file over the size cap is never downloaded and fails before the count', async () => {
   const files = {
     [`${FOLDER}page-1.jpg`]: jpgFile('one'),

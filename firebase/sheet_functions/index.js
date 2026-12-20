@@ -70,7 +70,10 @@ if (!projectId().startsWith('demo-')) {
       region: 'us-central1',
       secrets: [providerKey],
       timeoutSeconds: 300,
-      memory: '512MiB',
+      // PAGE_CAP files at MAX_PAGE_BYTES each (config.js) are held as base64,
+      // then as a two-byte JSON body, then as UTF-8 bytes. That peak is above
+      // 512MiB, and extract.test.js checks this setting against it.
+      memory: '1GiB',
       maxInstances: 5,
     },
     async (event) => {
