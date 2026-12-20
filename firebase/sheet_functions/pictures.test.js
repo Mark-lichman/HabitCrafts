@@ -443,6 +443,47 @@ test('a sheet deleted during the run stops the count and leaves no crop behind',
   assert.equal(cropper.crops.length, 2);
 });
 
+// Replaces the material's update with [update], which gets the docs map and the data.
+function failFinalUpdate(db, update) {
+  const doc = db.doc.bind(db);
+  db.doc = (p) => {
+    const ref = doc(p);
+    if (p !== MATERIAL) return ref;
+    return { ...ref, update: async (data) => update(db.docs, data) };
+  };
+}
+
+test('a failed final update keeps the counted crops while the material still exists', async () => {
+  const { db, bucket, run } = setup();
+  const unavailable = Object.assign(new Error('UNAVAILABLE: try again'), { code: 14 });
+  failFinalUpdate(db, async () => {
+    throw unavailable;
+  });
+  await assert.rejects(run(), (err) => err === unavailable);
+  // The three crops counted on jp_usage stay cached for the learner.
+  assert.deepEqual(cached(bucket), [
+    picturePath(UID, SHEET, SHEET, 0, 'png'),
+    picturePath(UID, SHEET, SHEET, 2, 'png'),
+    picturePath(UID, SHEET, SHEET, 3, 'png'),
+  ]);
+  assert.deepEqual(bucket.deletes, []);
+  assert.deepEqual(db.docs.get(USAGE), { crops: 3 });
+  assert.ok(db.docs.has(MATERIAL));
+  assert.equal(db.docs.get(MATERIAL).picturesDoneAt, undefined);
+});
+
+test('a final update that fails because the material is gone leaves no crop behind', async () => {
+  const { db, bucket, run } = setup();
+  failFinalUpdate(db, async (docs) => {
+    // The learner deletes the sheet after the last crop counted.
+    docs.delete(MATERIAL);
+    throw new Error(`NOT_FOUND: ${MATERIAL}`);
+  });
+  assert.deepEqual(await run(), { status: 'gone' });
+  assert.deepEqual(cached(bucket), []);
+  assert.deepEqual(db.docs.get(USAGE), { crops: 3 });
+});
+
 // ---- the picture place ---------------------------------------------------
 
 test('pictureOf reads only a whole {page, box} in the shape lean.py checks', () => {

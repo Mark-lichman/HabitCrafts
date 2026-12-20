@@ -21,7 +21,8 @@
 //   PAGE_CAP is read, because the model never read it. A sheet crops at most
 //   MAX_CROPS_PER_SHEET pictures. The items past it keep their text tries.
 // - If the material is deleted while the run goes, the run stops counting and deletes the
-//   crops it wrote, so a deleted account or sheet leaves none of them.
+//   crops it wrote, so a deleted account or sheet leaves none of them. Any other failure
+//   keeps the crops it counted.
 //
 // The page renderer and the cropper are clients passed in, as extract.js takes its
 // clients, so pictures.test.js runs with plain `node --test` and fakes (PIN-16). The real
@@ -187,7 +188,8 @@ async function dropCrops(bucket, written) {
  *
  * Returns { status: 'done', cropped, failed, skipped }, { status: 'skipped' } when the
  * material is not a ready sheet or another run claimed it, or { status: 'gone' } when the
- * material was deleted during the run.
+ * material was deleted during the run. If the final material update fails while the
+ * material still exists, it throws that error and keeps the crops it cached.
  */
 async function cropPictures({ uid, sheetId }, deps) {
   const cfg = { ...config, ...(deps.config || {}) };
@@ -270,7 +272,11 @@ async function cropPictures({ uid, sheetId }, deps) {
 
   try {
     await ref.update({ picturesDoneAt: now(), pictureCount: written.length });
-  } catch {
+  } catch (err) {
+    // Only a deleted material drops the crops, as countCrop decides. Any other failure
+    // keeps the counted crops and throws.
+    const material = await ref.get();
+    if (material.exists) throw err;
     // The learner deleted the sheet, or the account, while it ran: leave no crop behind.
     await dropCrops(bucket, written);
     return { status: 'gone' };
