@@ -131,37 +131,40 @@ class _SheetUploadPageState extends State<SheetUploadPage> {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final id = _sheetId;
-    return Scaffold(
-      backgroundColor: t.canvas,
-      appBar: AppBar(
-        backgroundColor: t.canvas,
-        foregroundColor: t.ink,
-        elevation: 0,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
-              child: Padding(
-                padding: const EdgeInsets.all(QuietRoomMetrics.gutter),
-                child: Column(
-                  key: const ValueKey('sheet-upload'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const QrHeading(kSheetUploadTitle),
-                    const SizedBox(height: QuietRoomMetrics.space16),
-                    if (id == null) ..._pickPart(t) else ..._jobPart(id),
-                  ],
+    // Back waits for an upload in flight, so the opener reads the id of the sheet it adds.
+    return PopScope(
+        canPop: !_busy,
+        child: Scaffold(
+          backgroundColor: t.canvas,
+          appBar: AppBar(
+            backgroundColor: t.canvas,
+            foregroundColor: t.ink,
+            elevation: 0,
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
+                  child: Padding(
+                    padding: const EdgeInsets.all(QuietRoomMetrics.gutter),
+                    child: Column(
+                      key: const ValueKey('sheet-upload'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const QrHeading(kSheetUploadTitle),
+                        const SizedBox(height: QuietRoomMetrics.space16),
+                        if (id == null) ..._pickPart(t) else ..._jobPart(id),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 
   List<Widget> _pickPart(QuietRoomTokens t) => [
@@ -279,6 +282,9 @@ class _SheetJobViewState extends State<SheetJobView> {
         if (job == null) {
           children.add(Text(kSheetStartingLine,
               style: qrText(t, size: 15, color: t.inkMuted)));
+          // A retry that deleted the material and then failed to add it leaves no material.
+          // Try again stays, and a second retry adds it once more.
+          if (_retryFailed) children.addAll(_tryAgain());
         } else {
           final stage = job.stage(now);
           children
@@ -301,15 +307,7 @@ class _SheetJobViewState extends State<SheetJobView> {
                   style: qrText(t, color: t.inkMuted)),
             ]);
           }
-          if (stage == SheetStage.failed) {
-            children.addAll([
-              const SizedBox(height: QuietRoomMetrics.space16),
-              QrPrimaryButton(
-                label: kSheetTryAgainLabel,
-                onPressed: _retrying ? null : _retry,
-              ),
-            ]);
-          }
+          if (stage == SheetStage.failed) children.addAll(_tryAgain());
         }
         if (_retryFailed) {
           children.addAll([
@@ -325,6 +323,15 @@ class _SheetJobViewState extends State<SheetJobView> {
       },
     );
   }
+
+  /// The Try again button, held while a retry runs.
+  List<Widget> _tryAgain() => [
+        const SizedBox(height: QuietRoomMetrics.space16),
+        QrPrimaryButton(
+          label: kSheetTryAgainLabel,
+          onPressed: _retrying ? null : _retry,
+        ),
+      ];
 
   String _line(SheetJob job, DateTime now, SheetStage stage) => switch (stage) {
         SheetStage.extracting => kSheetExtractingLine,

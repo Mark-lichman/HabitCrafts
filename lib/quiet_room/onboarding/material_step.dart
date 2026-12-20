@@ -236,6 +236,9 @@ class _MaterialStepState extends State<MaterialStep> {
   _View _view = _View.choices;
   bool _busy = false;
 
+  /// The sheet the upload added from this step, kept after a failed step save.
+  String? _addedSheetId;
+
   Future<List<SampleSummary>>? _samples;
   SampleSummary? _sample;
   Future<SampleHoldings>? _holdings;
@@ -289,7 +292,11 @@ class _MaterialStepState extends State<MaterialStep> {
       if (_busy) return;
       setState(() => _busy = true);
       try {
-        final id = await openSheetUpload(context, uploader: uploader);
+        // A sheet this step already added skips the upload, so a tap after a failed step
+        // save only saves the step again and never adds a second sheet.
+        final id =
+            _addedSheetId ?? await openSheetUpload(context, uploader: uploader);
+        if (id != null) _addedSheetId = id;
         if (id != null && mounted) {
           await onAdded(CourseMaterial.sheet(id));
         }

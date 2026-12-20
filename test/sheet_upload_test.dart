@@ -10,6 +10,7 @@
 //
 // Firestore is fake_cloud_firestore. The page store and the file picker are fakes.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -46,15 +47,16 @@ class _Pages {
 }
 
 class _Harness {
-  _Harness({List<SheetFile>? picked})
-      : picked = picked ??
+  _Harness({List<SheetFile>? picked, _Pages? pages})
+      : pages = pages ?? _Pages(),
+        picked = picked ??
             [
               SheetFile(name: 'Lesson 3.PDF', bytes: _bytes(10)),
               SheetFile(name: 'board.jpg', bytes: _bytes(5)),
             ];
 
   final firestore = FakeFirebaseFirestore();
-  final pages = _Pages();
+  final _Pages pages;
   List<SheetFile>? picked;
   DateTime clock = _t0;
   int picks = 0;
@@ -114,6 +116,50 @@ class _FailingRetry extends SheetUploader {
 
   @override
   Future<void> retry(String sheetId) async => throw StateError('offline');
+}
+
+/// An uploader whose add throws while [failAdd] is true, so a retry deletes the material and
+/// then fails to add it, as a server rejection after the delete.
+class _AddFailsAfterDelete extends SheetUploader {
+  _AddFailsAfterDelete(_Harness h)
+      : super(
+            uid: 'u1',
+            firestore: h.firestore,
+            putPage: h.pages.put,
+            now: () => h.clock);
+
+  bool failAdd = true;
+
+  @override
+  Future<void> add(String sheetId) async {
+    if (failAdd) throw StateError('rejected');
+    return super.add(sheetId);
+  }
+}
+
+/// A page store that holds each put until [release] completes.
+class _HeldPages extends _Pages {
+  final Completer<void> release = Completer<void>();
+
+  @override
+  Future<void> put(String path, Uint8List bytes, String type) async {
+    await release.future;
+    return super.put(path, bytes, type);
+  }
+}
+
+/// An onboarding store whose save throws while [failSave] is true.
+class _FlakySave extends OnboardingStore {
+  _FlakySave(FakeFirebaseFirestore firestore)
+      : super(firestore: firestore, uid: 'u1');
+
+  bool failSave = false;
+
+  @override
+  Future<void> save(OnboardingState state) {
+    if (failSave) throw StateError('offline');
+    return super.save(state);
+  }
 }
 
 /// The account's materials, kept in memory, for the onboarding screen.
@@ -361,6 +407,43 @@ void main() {
       expect(await h.materialIds(), hasLength(1));
       expect(find.text(kSheetExtractingLine), findsOneWidget);
     });
+
+    testWidgets(
+        'back waits while the upload runs, so the opener learns the sheet it added',
+        (tester) async {
+      final held = _HeldPages();
+      final h = _Harness(pages: held);
+      String? added = 'not closed';
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async =>
+                added = await openSheetUpload(context, uploader: h.uploader),
+            child: const Text('open'),
+          ),
+        ),
+      ));
+      await _tap(tester, find.text('open'));
+      await _tap(tester, find.text(kSheetPickLabel));
+      expect(find.text(kSheetUploadingLine), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-upload')), findsOneWidget,
+          reason: 'the upload is in flight, so back does not close the screen');
+      expect(added, 'not closed');
+
+      held.release.complete();
+      await tester.pumpAndSettle();
+      final id = (await h.materialIds()).single;
+      expect(find.text(kSheetExtractingLine), findsOneWidget);
+
+      // With nothing in flight, back closes the screen and hands over the id.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-upload')), findsNothing);
+      expect(added, id);
+    });
   });
 
   group('the job view', () {
@@ -463,6 +546,43 @@ void main() {
       expect(_enabled(tester, kSheetTryAgainLabel), isTrue);
       expect((await h.material('s1').get()).data()!['status'], kSheetFailed);
     });
+
+    testWidgets(
+        'a retry that deletes the sheet and fails to add it keeps Try again, '
+        'and the next tap adds it', (tester) async {
+      final caught = CaughtCapture();
+      final h = _Harness();
+      await h.material('s1').set({'kind': 'sheet', 'status': kSheetFailed});
+      final flaky = _AddFailsAfterDelete(h);
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: SheetJobView(uploader: flaky, sheetId: 's1'))));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, find.text(kSheetTryAgainLabel));
+      expect((await h.material('s1').get()).exists, isFalse,
+          reason: 'the delete landed and the add did not');
+      expect(find.text(kSheetStartingLine), findsOneWidget);
+      expect(find.text(kSheetRetryFailedLine), findsOneWidget);
+      expect(caught.reasons, [kSheetRetryFailedReason]);
+      expect(_enabled(tester, kSheetTryAgainLabel), isTrue);
+
+      flaky.failAdd = false;
+      await _tap(tester, find.text(kSheetTryAgainLabel));
+      final data = (await h.material('s1').get()).data()!;
+      expect(data['kind'], 'sheet');
+      expect(data['status'], kSheetExtracting);
+      expect(find.text(kSheetExtractingLine), findsOneWidget);
+      expect(find.text(kSheetRetryFailedLine), findsNothing);
+      expect(find.text(kSheetTryAgainLabel), findsNothing);
+    });
+
+    testWidgets('a material not yet seen shows no Try again before any retry',
+        (tester) async {
+      final h = _Harness();
+      await _pumpJob(tester, h, 'absent');
+      expect(find.text(kSheetStartingLine), findsOneWidget);
+      expect(find.text(kSheetTryAgainLabel), findsNothing);
+    });
   });
 
   group('onboarding', () {
@@ -529,6 +649,49 @@ void main() {
               .data()!;
       expect(doc['step'], kOnboardingStepMaterial);
       expect(await h.materialIds(), isEmpty);
+    });
+
+    testWidgets(
+        'a failed step save after the upload keeps the sheet, and the next tap '
+        'saves the step without a second upload', (tester) async {
+      final caught = CaughtCapture();
+      final h = _Harness();
+      final materials = _Materials();
+      final store = _FlakySave(h.firestore);
+      await store.save(const OnboardingState(step: kOnboardingStepMaterial));
+      store.failSave = true;
+      await tester.pumpWidget(MaterialApp(
+        home: OnboardingWidget(
+          store: store,
+          materials: materials,
+          shelf: _shelf(),
+          sheetUploader: h.uploader,
+          sheetUploadReady: true,
+          onMaterialAdded: () {},
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, find.text(kAddSheetLabel));
+      await _tap(tester, find.text(kSheetPickLabel));
+      final id = (await h.materialIds()).single;
+      await _tap(tester, find.text(kSheetDoneLabel));
+      expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
+      expect(caught.reasons, contains(kOnboardingSaveFailedReason));
+      expect(find.text(kAddSheetLabel), findsOneWidget);
+
+      store.failSave = false;
+      await _tap(tester, find.text(kAddSheetLabel));
+      expect(find.byKey(const ValueKey('sheet-upload')), findsNothing,
+          reason: 'the sheet is on the account, so no upload opens');
+      expect(h.picks, 1);
+      expect(await h.materialIds(), [id]);
+      final doc =
+          (await h.firestore.doc('users/u1/jp_profile/onboarding').get())
+              .data()!;
+      expect(doc['step'], kOnboardingStepLevel);
+      expect(doc['material'], 'sheet');
+      expect(materials.added, isEmpty);
     });
 
     testWidgets(
