@@ -8,7 +8,8 @@
 // The screen asks for a PDF or pictures, uploads them, adds the `sheet` material, and then
 // shows the job from the material's `status` (sheet_upload.dart):
 // - extracting: the sheet is being read.
-// - review: the sheet is read and waits for the learner's check.
+// - review: the sheet is read and waits for the learner's check. Check your sheet opens the
+//   review screen (sheet_review_widget.dart, Task 4).
 // - failed: the sheet could not be read, with why, and Try again.
 // - ready: the sheet is in the learner's lessons.
 // A sheet still extracting past the function's timeout shows as failed, with the same Try
@@ -23,6 +24,7 @@ import '/components/pages/quiet_room_grammar/jp_study_kit.dart' show qrText;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/sheets/sheet_review_widget.dart';
 import '/quiet_room/sheets/sheet_upload.dart';
 
 /// The upload screen's words.
@@ -70,17 +72,22 @@ class SheetUploadResult {
 /// Opens the upload screen over [context]. Completes with the id of the sheet it added, or
 /// null when the learner closed it before a sheet was added.
 Future<String?> openSheetUpload(BuildContext context,
-    {required SheetUploader uploader}) async {
+    {required SheetUploader uploader, SheetReviewer? reviewer}) async {
   final result = SheetUploadResult();
   await Navigator.of(context).push(MaterialPageRoute<void>(
-    builder: (_) => SheetUploadPage(uploader: uploader, result: result),
+    builder: (_) =>
+        SheetUploadPage(uploader: uploader, result: result, reviewer: reviewer),
   ));
   return result.sheetId;
 }
 
 /// The upload screen: pick, upload, then the job view.
 class SheetUploadPage extends StatefulWidget {
-  const SheetUploadPage({super.key, required this.uploader, this.result});
+  const SheetUploadPage(
+      {super.key, required this.uploader, this.result, this.reviewer});
+
+  /// The review the job view opens. Null uses the uploader's account on Firebase.
+  final SheetReviewer? reviewer;
 
   final SheetUploader uploader;
 
@@ -185,7 +192,8 @@ class _SheetUploadPageState extends State<SheetUploadPage> {
       ];
 
   List<Widget> _jobPart(String id) => [
-        SheetJobView(uploader: widget.uploader, sheetId: id),
+        SheetJobView(
+            uploader: widget.uploader, sheetId: id, reviewer: widget.reviewer),
         const SizedBox(height: QuietRoomMetrics.space24),
         QrSecondaryButton(
           label: kSheetDoneLabel,
@@ -198,10 +206,16 @@ class _SheetUploadPageState extends State<SheetUploadPage> {
 /// when the upload was cut, and Try again when it failed or timed out.
 class SheetJobView extends StatefulWidget {
   const SheetJobView(
-      {super.key, required this.uploader, required this.sheetId});
+      {super.key,
+      required this.uploader,
+      required this.sheetId,
+      this.reviewer});
 
   final SheetUploader uploader;
   final String sheetId;
+
+  /// Opens the review at [kCheckSheetLabel]. Null uses the uploader's account on Firebase.
+  final SheetReviewer? reviewer;
 
   @override
   State<SheetJobView> createState() => _SheetJobViewState();
@@ -308,6 +322,19 @@ class _SheetJobViewState extends State<SheetJobView> {
             ]);
           }
           if (stage == SheetStage.failed) children.addAll(_tryAgain());
+          if (stage == SheetStage.review) {
+            children.addAll([
+              const SizedBox(height: QuietRoomMetrics.space16),
+              QrPrimaryButton(
+                key: ValueKey('sheet-check ${widget.sheetId}'),
+                label: kCheckSheetLabel,
+                onPressed: () => unawaited(openSheetReview(context,
+                    reviewer: widget.reviewer ??
+                        SheetReviewer.firebase(widget.uploader.uid),
+                    sheetId: widget.sheetId)),
+              ),
+            ]);
+          }
         }
         if (_retryFailed) {
           children.addAll([

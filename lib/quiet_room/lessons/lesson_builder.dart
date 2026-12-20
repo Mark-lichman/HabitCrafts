@@ -34,13 +34,16 @@
 // * a `kanji` item never merges with an item of another kind (D13).
 //
 // The course gives the lean records when it has them (`jp_lessons_lean.json`), else the
-// existing words and grammar files: [loadLessonSheets]. The build is pure: the same
+// existing words and grammar files: [loadLessonSheets]. The learner's own sheets follow,
+// once each is ready (Looks right): [withReadySheets]. The build is pure: the same
 // records always give the same lessons, with no clock and no random source.
 
 import 'dart:convert';
 
 import '../../components/pages/quiet_room_mastery/attempt.dart'
     show AttemptFormat;
+import '../course_source.dart' show CourseNoMaterial;
+import '../course_source_firebase.dart' show readySheetLean;
 import '../lesson_catalog.dart';
 import 'lesson_model.dart';
 
@@ -117,12 +120,53 @@ Future<List<LessonSheet>> loadLessonSheets({
   return buildCourseSheets(await words(), await grammar());
 }
 
-/// [loadLessonSheets] over the signed-in account's course ([LessonCatalog]).
-Future<List<LessonSheet>> courseLessonSheets() => loadLessonSheets(
-      readFile: LessonCatalog.source.readFile,
-      words: LessonCatalog.lessons,
-      grammar: LessonCatalog.grammar,
+/// [loadLessonSheets] over the signed-in account's course ([LessonCatalog]), then the
+/// learner's ready sheets ([withReadySheets], [readySheetLean]).
+Future<List<LessonSheet>> courseLessonSheets() => withReadySheets(
+      () => loadLessonSheets(
+        readFile: LessonCatalog.source.readFile,
+        words: LessonCatalog.lessons,
+        grammar: LessonCatalog.grammar,
+      ),
+      ready: readySheetLean,
     );
+
+/// The sheets of [course], then the sheets of the learner's own ready sheets [ready], each
+/// cut into lessons (plan 2026-12-16-sheet-upload-and-extraction, Task 4, D3, PIN-3).
+///
+/// [ready] gives only sheets the learner confirmed with Looks right, so a sheet in review
+/// adds nothing. An uploaded sheet carries no course lesson number, so it never stands in for
+/// a course lesson. A ready sheet whose id a course sheet already holds is left out. An
+/// account whose only material is its sheets has no course ([CourseNoMaterial]): its ready
+/// sheets stand alone, and with none the error stands.
+Future<List<LessonSheet>> withReadySheets(
+  Future<List<LessonSheet>> Function() course, {
+  required Future<List<LeanSheet>> Function() ready,
+}) async {
+  List<LessonSheet> base;
+  CourseNoMaterial? none;
+  StackTrace? noneAt;
+  try {
+    base = await course();
+  } on CourseNoMaterial catch (e, s) {
+    // quiet: no course is a state of the account; its ready sheets may still stand alone
+    base = const [];
+    none = e;
+    noneAt = s;
+  }
+  final own = await ready();
+  if (none != null && own.isEmpty) Error.throwWithStackTrace(none, noneAt!);
+  final taken = {for (final s in base) s.id};
+  final kept = [
+    for (final s in own)
+      if (taken.add(s.id)) s
+  ];
+  return [
+    ...base,
+    for (final s in buildLeanSheets(LeanDoc(sheets: kept)))
+      LessonSheet(id: s.id, number: null, title: s.title, lessons: s.lessons),
+  ];
+}
 
 /// The misses round of [missed]: each answerable try once, in the order given, marked as
 /// the misses round. A try with no answer (a new card, a rule card) is left out.

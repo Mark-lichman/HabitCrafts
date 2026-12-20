@@ -10,10 +10,15 @@
 // * one branch per sheet, the newest sheet nearest the blossom. Each branch holds its lessons
 //   as pills, oldest at the bottom. A pill fills by its items' Learning ticks (D5,
 //   [LessonPill]), and a tap opens that lesson's session ([openLessonSession]);
-// * with no sheet, Add a sheet. Reading a learner's own sheet is plan 2's work, so until then
-//   it opens the next-update sheet (material_step.dart, [showNextUpdateSheet]). An account
-//   with no course and no material sees this empty tree, not an error (Task 12, #426
-//   finding 4);
+// * with no sheet, Add a sheet. While `kSheetUploadReady` is true it opens the sheet upload
+//   (plan 2026-12-16-sheet-upload-and-extraction, Task 4, D7, PIN-7, sheet_job_widget.dart).
+//   While it is false (an eval miss keeps it off, D20) it opens the next-update sheet
+//   (material_step.dart, [showNextUpdateSheet]). An account with no course and no material
+//   sees this empty tree, not an error (Task 12, #426 finding 4);
+// * while upload is on, a row for each sheet that waits for the learner's check, whose Check
+//   it opens the review (sheet_review_widget.dart). After Looks right the tree loads again,
+//   and the sheet's lessons show on its own branch (D3, PIN-3): the course's lessons include
+//   a sheet only once it is ready (`withReadySheets` in lesson_builder.dart);
 // * each branch with a course lesson number carries that sheet's Studied switch, with a
 //   preview line and a confirm (Task 12, D14, `SheetStudiedSwitch` in studied_toggle.dart).
 //
@@ -42,14 +47,19 @@ import '/components/pages/quiet_room_mastery/studied_toggle.dart'
     show SheetStudiedSwitch;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/course_source.dart' show CourseNoMaterial;
+import '/quiet_room/course_source_firebase.dart' show signedInUid;
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
     show DashedBorderPainter, mainGoalOf;
 import '/quiet_room/lesson_label.dart';
-import '/quiet_room/onboarding/material_step.dart' show showNextUpdateSheet;
+import '/quiet_room/onboarding/material_step.dart'
+    show kSheetUploadReady, showNextUpdateSheet;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/sheets/sheet_job_widget.dart' show openSheetUpload;
+import '/quiet_room/sheets/sheet_review_widget.dart';
+import '/quiet_room/sheets/sheet_upload.dart' show SheetUploader;
 import '../lessons/lesson_builder.dart' show courseLessonSheets;
 import '../lessons/lesson_end_widget.dart' show pillTicksLine;
 import '../lessons/lesson_model.dart';
@@ -72,6 +82,11 @@ const String kGapLine = 'No sheet for this goal yet.';
 
 /// The line before the reason when the tree does not load.
 const String kTreeNotLoaded = 'Could not load your tree:';
+
+/// The row of a sheet that waits for the learner's check, and its button.
+const String kSheetWaitingLine =
+    'A sheet is read and waits for your check. It joins your lessons after Looks right.';
+const String kSheetWaitingCheck = 'Check it';
 
 /// The title of [sheet]'s branch: its title, else its lesson label, else its id.
 String sheetBranchTitle(LessonSheet sheet) {
@@ -106,9 +121,17 @@ class YourTreeView extends StatelessWidget {
     required this.onAddSheet,
     this.goal,
     this.sheetControls,
+    this.waiting = const [],
+    this.onReview,
   });
 
   final LearningTree tree;
+
+  /// The ids of the sheets that wait for the learner's check, each shown as a row.
+  final List<String> waiting;
+
+  /// Opens a waiting sheet's review. Null shows no waiting row.
+  final ValueChanged<String>? onReview;
 
   /// The controls a sheet's branch shows under its title, such as its Studied switch, or
   /// null for none. Null shows none on any branch.
@@ -132,6 +155,9 @@ class YourTreeView extends StatelessWidget {
       children: [
         _blossom(t),
         const SizedBox(height: QuietRoomMetrics.space16),
+        if (onReview != null)
+          for (final id in waiting)
+            _WaitingRow(sheetId: id, onCheck: () => onReview!(id)),
         for (final g in tree.gaps) _GapRow(gap: g),
         if (tree.isEmpty) ...[
           Text(kEmptyTreeLine,
@@ -278,6 +304,41 @@ class _LessonPillTile extends StatelessWidget {
   }
 }
 
+/// A sheet that waits for the learner's check, with the button that opens its review.
+class _WaitingRow extends StatelessWidget {
+  const _WaitingRow({required this.sheetId, required this.onCheck});
+
+  final String sheetId;
+  final VoidCallback onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return Container(
+      key: ValueKey('tree-sheet-waiting $sheetId'),
+      margin: const EdgeInsets.only(bottom: QuietRoomMetrics.space16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.border),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(kSheetWaitingLine, style: qrText(t, size: 14, color: t.ink)),
+          const SizedBox(height: QuietRoomMetrics.space8),
+          QrSecondaryButton(
+            key: ValueKey('tree-sheet-check $sheetId'),
+            label: kSheetWaitingCheck,
+            onPressed: onCheck,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A goal with no sheet: a dashed outline with its can-do.
 class _GapRow extends StatelessWidget {
   const _GapRow({required this.gap});
@@ -320,13 +381,31 @@ class YourTree extends StatefulWidget {
     this.goals,
     this.clock = const SystemClock(),
     this.onAddSheet,
+    this.loadSheets,
+    this.uploadReady = kSheetUploadReady,
+    this.uploader,
+    this.reviewer,
   });
 
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null reads the course's lessons (`courseLessonSheets`).
+  /// Fixed sheets. Null reads them with [loadSheets] at each load.
   final List<LessonSheet>? sheets;
+
+  /// Reads the sheets when [sheets] is null. Null reads the course's lessons
+  /// (`courseLessonSheets`), which hold each ready sheet of the learner's own.
+  final Future<List<LessonSheet>> Function()? loadSheets;
+
+  /// Whether Add a sheet opens the upload: `kSheetUploadReady`. Tests pass their own.
+  final bool uploadReady;
+
+  /// The upload Add a sheet opens. Null uses the signed-in account on Firebase.
+  final SheetUploader? uploader;
+
+  /// Reads the sheets waiting for a check and opens their review. Null uses the signed-in
+  /// account on Firebase.
+  final SheetReviewer? reviewer;
 
   /// Null loads the shipped catalog.
   final ItemLookup? lookup;
@@ -335,7 +414,7 @@ class YourTree extends StatefulWidget {
   final GoalSource? goals;
   final Clock clock;
 
-  /// Null opens the next-update sheet.
+  /// Null opens the upload while [uploadReady], else the next-update sheet.
   final VoidCallback? onAddSheet;
 
   @override
@@ -349,6 +428,7 @@ class _YourTreeState extends State<YourTree> {
   LearningTree? _tree;
   BigGoal? _goal;
   Object? _error;
+  List<String> _waiting = const [];
 
   /// Bumped per load, so an older load never draws over a newer one.
   int _loads = 0;
@@ -359,17 +439,27 @@ class _YourTreeState extends State<YourTree> {
     unawaited(_load());
   }
 
+  /// The reviewer of the learner's sheets while upload is on, else null.
+  SheetReviewer? get _reviewer {
+    if (!widget.uploadReady) return null;
+    final given = widget.reviewer;
+    if (given != null) return given;
+    final uid = signedInUid();
+    return uid == null ? null : SheetReviewer.firebase(uid);
+  }
+
   Future<void> _load() async {
     final load = ++_loads;
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final sheets = _sheets ??= widget.sheets ?? await _courseSheets();
       // With no sheet there is no item to look up, and an account with no material has no
-      // catalog to load.
+      // catalog to load. An account whose only material is its own sheets has none either.
       final lookup = sheets.isEmpty
           ? (String _) => null
-          : (_lookup ??= widget.lookup ?? (await ItemCatalog.load()).byId);
+          : (_lookup ??= widget.lookup ?? await _catalogLookup());
       final goals = await _goals();
+      final waiting = await _waitingSheets();
       final tree = learningTreeOf(
         sheets: sheets,
         mastery: await store.allMastery(),
@@ -381,6 +471,7 @@ class _YourTreeState extends State<YourTree> {
         setState(() {
           _tree = tree;
           _goal = mainGoalOf(goals.bigGoals);
+          _waiting = waiting;
           _error = null;
         });
       }
@@ -395,11 +486,50 @@ class _YourTreeState extends State<YourTree> {
   /// failure still shows as the tree not loading.
   Future<List<LessonSheet>> _courseSheets() async {
     try {
-      return await courseLessonSheets();
+      return await (widget.loadSheets ?? courseLessonSheets)();
     } on CourseNoMaterial {
       // quiet: no material is a state of the account, not a fault; the empty tree says it
       return const [];
     }
+  }
+
+  /// The shipped catalog's lookup. An account whose only material is its own ready sheets
+  /// has no catalog, so none of its items has catalog formats.
+  Future<ItemLookup> _catalogLookup() async {
+    try {
+      return (await ItemCatalog.load()).byId;
+    } on CourseNoMaterial {
+      // quiet: the account's own sheets stand alone, with no course catalog to read
+      return (String _) => null;
+    }
+  }
+
+  /// The sheets that wait for the learner's check, or none when upload is off or the read
+  /// fails (reported).
+  Future<List<String>> _waitingSheets() async {
+    final reviewer = _reviewer;
+    if (reviewer == null) return const [];
+    try {
+      return await reviewer.waiting();
+    } catch (e, s) {
+      reportCaught(e, s,
+          reason: 'while loading the sheets that wait for a check');
+      return const [];
+    }
+  }
+
+  /// Loads the tree again with the sheets read anew, so a sheet made ready shows.
+  Future<void> _reloadSheets() async {
+    if (!mounted) return;
+    _sheets = null;
+    await _load();
+  }
+
+  Future<void> _review(String sheetId) async {
+    final reviewer = _reviewer;
+    if (reviewer == null) return;
+    await openSheetReview(context, reviewer: reviewer, sheetId: sheetId);
+    await _reloadSheets();
   }
 
   /// The goals, or none when they fail to load (reported).
@@ -425,7 +555,23 @@ class _YourTreeState extends State<YourTree> {
   Future<void> _addSheet() async {
     final add = widget.onAddSheet;
     if (add != null) return add();
-    await showNextUpdateSheet(context, offerSample: false);
+    final uploader = _uploader;
+    if (uploader == null) {
+      await showNextUpdateSheet(context, offerSample: false);
+      return;
+    }
+    await openSheetUpload(context, uploader: uploader, reviewer: _reviewer);
+    // The upload's job view may have run the review too, so both rows and branches reload.
+    await _reloadSheets();
+  }
+
+  /// The upload while upload is on and an account is known, else null.
+  SheetUploader? get _uploader {
+    if (!widget.uploadReady) return null;
+    final given = widget.uploader;
+    if (given != null) return given;
+    final uid = signedInUid();
+    return uid == null ? null : SheetUploader.firebase(uid);
   }
 
   @override
@@ -438,6 +584,8 @@ class _YourTreeState extends State<YourTree> {
       onOpenLesson: (l) => unawaited(_open(l)),
       onAddSheet: () => unawaited(_addSheet()),
       sheetControls: _studiedSwitch,
+      waiting: _waiting,
+      onReview: _reviewer == null ? null : (id) => unawaited(_review(id)),
     );
   }
 

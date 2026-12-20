@@ -1,0 +1,587 @@
+// The review of a learner's own sheet and Looks right (plan
+// 2026-12-16-sheet-upload-and-extraction, Task 4, D3, D17, PIN-3, PIN-17, End states 4 and 15).
+//
+// The review screen shows the found items, the examples with their corrections, the sheet's
+// tip boxes and the lesson cut. It marks each item and example from a picture or from romaji
+// for a check. The learner fixes or removes an item, then Looks right writes the records back
+// and moves the material from `review` to `ready`.
+//
+// Nothing from the sheet reaches the lessons before Looks right: the course source reads only
+// a ready sheet's lean records, and the lesson building adds them after the course's own
+// sheets. After Looks right, Your tree shows the sheet's lessons on the sheet's own branch.
+//
+// Firestore is fake_cloud_firestore. Storage is a map of files.
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/quiet_room/course_source.dart';
+import 'package:habit_craft/quiet_room/course_source_firebase.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/materials.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_review_widget.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
+import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
+
+import 'caught_capture.dart';
+
+const _uid = 'u1';
+const _id = 'sheetA';
+final DateTime _t0 = DateTime.utc(2026, 12, 20, 9);
+
+/// A sheet as the extraction writes it: a word from the page, one from a picture, one from
+/// romaji, a kanji item, a correction and a tip box.
+Map<String, Object?> _lean({String id = _id, String title = 'At the cafe'}) => {
+      'sheets': [
+        {
+          'id': id,
+          'title': title,
+          'notes': ['Say ください to ask for a thing politely.'],
+          'items': [
+            {'kind': 'vocabulary', 'surface': '水', 'kana': 'みず', 'en': 'water'},
+            {
+              'kind': 'vocabulary',
+              'surface': 'お茶',
+              'kana': 'おちゃ',
+              'en': 'tea',
+              'from': 'picture',
+            },
+            {
+              'kind': 'vocabulary',
+              'surface': 'パン',
+              'kana': 'ぱん',
+              'en': 'bread',
+              'from': 'romaji',
+            },
+            {'kind': 'vocabulary', 'surface': 'ねこ', 'kana': 'ねこ', 'en': 'cat'},
+          ],
+          'examples': [
+            {'text': '水{みず}を ください。', 'en': 'Water, please.'},
+            {
+              'text': 'お茶{ちゃ}を ください。',
+              'en': 'Tea, please.',
+              'from': 'picture',
+            },
+            {
+              'text': 'パンを ください。',
+              'en': 'Bread, please.',
+              'wrong': 'パンが ください。',
+              'why': 'ください takes を.',
+            },
+          ],
+          'patterns': [
+            {
+              'pattern': '〜を ください',
+              'explain': 'Asks for a thing.',
+              'key': 'を',
+            },
+          ],
+          'tables': [],
+        },
+      ],
+    };
+
+Uint8List _encode(Object doc) =>
+    Uint8List.fromList(utf8.encode(json.encode(doc)));
+
+/// Storage as a map of files, with the type each was written as.
+class _Files {
+  final Map<String, Uint8List> files = {};
+  final Map<String, String> types = {};
+  int reads = 0;
+  bool offline = false;
+
+  Future<Uint8List?> read(String path) async {
+    reads++;
+    if (offline) throw StateError('offline');
+    return files[path];
+  }
+
+  Future<void> write(String path, Uint8List bytes, String type) async {
+    if (offline) throw StateError('offline');
+    files[path] = bytes;
+    types[path] = type;
+  }
+
+  Map<String, Object?> doc(String path) =>
+      json.decode(utf8.decode(files[path]!)) as Map<String, Object?>;
+}
+
+class _Harness {
+  _Harness() {
+    files.files[sheetLeanPath(_uid, _id)] = _encode(_lean());
+  }
+
+  final firestore = FakeFirebaseFirestore();
+  final files = _Files();
+  final cache = MemoryCourseCache();
+
+  late final SheetReviewer reviewer = SheetReviewer(
+    uid: _uid,
+    firestore: firestore,
+    read: files.read,
+    write: files.write,
+    now: () => _t0,
+  );
+
+  late final ReadySheets ready = ReadySheets(
+    uid: _uid,
+    firestore: firestore,
+    read: files.read,
+    cache: (_) async => cache,
+  );
+
+  Future<void> material(String id, String status, {DateTime? addedAt}) =>
+      firestore.doc('users/$_uid/jp_materials/$id').set({
+        'kind': 'sheet',
+        'status': status,
+        'addedAt': addedAt ?? _t0,
+      });
+
+  Future<Object?> status(String id) async =>
+      (await firestore.doc('users/$_uid/jp_materials/$id').get())
+          .data()?['status'];
+}
+
+/// A course of one sheet, as the account's own course gives it.
+const List<LessonSheet> _course = [
+  LessonSheet(id: 'L01', number: 1, title: 'Greetings', lessons: [
+    Lesson(
+      sheetId: 'L01',
+      number: 1,
+      items: [
+        LessonItem(id: 'w1', kind: LessonItemKind.word, label: 'おはよう'),
+      ],
+      tries: [
+        LessonTry(
+            kind: TryKind.newCard,
+            itemId: 'w1',
+            format: null,
+            prompt: 'おはよう',
+            answer: 'おはよう'),
+      ],
+      minutes: 1,
+    ),
+  ]),
+];
+
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+}
+
+Future<void> _pumpReview(WidgetTester tester, _Harness h,
+    {List<bool?>? popped}) async {
+  _tall(tester);
+  await tester.pumpWidget(MaterialApp(
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: TextButton(
+            onPressed: () async {
+              final done = await openSheetReview(context,
+                  reviewer: h.reviewer, sheetId: _id);
+              popped?.add(done);
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ),
+  ));
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+Finder _key(String k) => find.byKey(ValueKey(k));
+
+bool _enabled(WidgetTester tester, Finder f) {
+  final button = tester.widget<ButtonStyleButton>(
+      find.descendant(of: f, matching: find.bySubtype<ButtonStyleButton>()));
+  return button.onPressed != null;
+}
+
+void main() {
+  group('The review screen (PIN-17)', () {
+    testWidgets(
+        'shows the found items, the corrections, the tips and the lesson cut, and marks '
+        'each item and example from a picture or romaji for a check',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      await _pumpReview(tester, h);
+
+      expect(find.text(kSheetReviewTitle), findsOneWidget);
+      expect(find.text('At the cafe'), findsOneWidget);
+      // The found items, each with its kana and meaning.
+      expect(find.text('水 · みず'), findsOneWidget);
+      expect(find.text('water'), findsOneWidget);
+      expect(find.text('お茶 · おちゃ'), findsOneWidget);
+      expect(find.text('ねこ'), findsOneWidget);
+
+      // A check mark on the picture and romaji items and on the picture example only.
+      expect(find.text(kSheetReviewCheckLine), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('sheet-review-check item 0.1'),
+              matching: find.text(kCheckPictureLabel)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('sheet-review-check item 0.2'),
+              matching: find.text(kCheckRomajiLabel)),
+          findsOneWidget);
+      expect(_key('sheet-review-check item 0.0'), findsNothing);
+      expect(_key('sheet-review-check item 0.3'), findsNothing);
+      expect(_key('sheet-review-check example 0.1'), findsOneWidget);
+      expect(_key('sheet-review-check example 0.0'), findsNothing);
+      expect(_key('sheet-review-check example 0.2'), findsNothing);
+
+      // The correction shows its wrong sentence and its reason, braces dropped.
+      expect(
+          find.descendant(
+              of: _key('sheet-review-wrong 0.2'),
+              matching: find.text('$kWrongPrefixパンが ください。'),
+              matchRoot: true),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('sheet-review-why 0.2'),
+              matching: find.text('$kWhyPrefixください takes を.'),
+              matchRoot: true),
+          findsOneWidget);
+      expect(find.text('お茶を ください。'), findsOneWidget);
+
+      // The tip box and the pattern.
+      expect(
+          find.text('Say ください to ask for a thing politely.'), findsOneWidget);
+      expect(find.text('〜を ください'), findsOneWidget);
+
+      // The lesson cut is the lesson building's own cut of these records.
+      final cut = buildLeanSheets(LeanDoc.fromJson(_lean()));
+      expect(cut.single.lessons, isNotEmpty);
+      for (final l in cut.single.lessons) {
+        expect(
+            find.descendant(
+                of: _key('sheet-review-lesson ${l.id}'),
+                matching: find.text(lessonCutLine(l)),
+                matchRoot: true),
+            findsOneWidget);
+      }
+      expect(_enabled(tester, _key('sheet-review-looks-right')), isTrue);
+      // Nothing is written before Looks right.
+      expect(await h.status(_id), kSheetReview);
+      expect(h.files.types, isEmpty);
+    });
+
+    testWidgets(
+        'a fix and a removal are saved at Looks right, which moves the sheet from review '
+        'to ready', (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final popped = <bool?>[];
+      await _pumpReview(tester, h, popped: popped);
+
+      // Fix the romaji item's kana and meaning.
+      await _tap(tester, _key('sheet-review-fix 0.2'));
+      expect(find.text(kFixItemTitle), findsOneWidget);
+      await tester.enterText(_key('review-fix-kana'), 'ぱーん');
+      await tester.enterText(_key('review-fix-en'), 'a loaf of bread');
+      await _tap(tester, _key('review-fix-save'));
+      expect(find.text('パン · ぱーん'), findsOneWidget);
+      expect(find.text('a loaf of bread'), findsOneWidget);
+
+      // A blank field cannot be saved.
+      await _tap(tester, _key('sheet-review-fix 0.0'));
+      await tester.enterText(_key('review-fix-en'), '  ');
+      await tester.pump();
+      expect(
+          tester.widget<TextButton>(_key('review-fix-save')).onPressed, isNull);
+      await _tap(tester, _key('review-fix-cancel'));
+      expect(find.text('water'), findsOneWidget);
+
+      // Remove the cat and the picture example.
+      await _tap(tester, _key('sheet-review-remove item 0.3'));
+      expect(find.text('ねこ'), findsNothing);
+      await _tap(tester, _key('sheet-review-remove example 0.1'));
+      expect(find.text('お茶を ください。'), findsNothing);
+
+      await _tap(tester, _key('sheet-review-looks-right'));
+
+      expect(popped, [true]);
+      expect(await h.status(_id), kSheetReady);
+      final path = sheetLeanPath(_uid, _id);
+      expect(h.files.types[path], 'application/json');
+      final saved = h.files.doc(path);
+      final sheet = (saved['sheets'] as List).single as Map;
+      final items = sheet['items'] as List;
+      expect([for (final i in items) (i as Map)['surface']], ['水', 'お茶', 'パン']);
+      expect((items[2] as Map)['kana'], 'ぱーん');
+      expect((items[2] as Map)['en'], 'a loaf of bread');
+      // The fix keeps the record's other fields, such as where it came from.
+      expect((items[2] as Map)['from'], 'romaji');
+      expect([for (final e in sheet['examples'] as List) (e as Map)['en']],
+          ['Water, please.', 'Bread, please.']);
+      // The saved records still read as lean records.
+      expect(LeanDoc.fromJson(saved).sheets.single.items, hasLength(3));
+    });
+
+    testWidgets(
+        'Looks right on a sheet not in review writes nothing, and says so',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetExtracting);
+      final caught = CaughtCapture();
+      final popped = <bool?>[];
+      await _pumpReview(tester, h, popped: popped);
+
+      await _tap(tester, _key('sheet-review-looks-right'));
+
+      expect(find.text(kSheetReviewSaveFailedLine), findsOneWidget);
+      expect(popped, isEmpty);
+      expect(await h.status(_id), kSheetExtracting);
+      expect(h.files.types, isEmpty);
+      expect(caught.reasons, [kSheetReviewSaveReason]);
+      expect(caught.reports.single.error, isA<SheetNotInReview>());
+    });
+
+    testWidgets('with every word and sentence removed, Looks right is off',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final bare = _lean();
+      final sheet = (bare['sheets'] as List).single as Map<String, Object?>;
+      sheet['patterns'] = [];
+      h.files.files[sheetLeanPath(_uid, _id)] = _encode(bare);
+      await _pumpReview(tester, h);
+
+      for (var n = 3; n >= 0; n--) {
+        await _tap(tester, _key('sheet-review-remove item 0.$n'));
+      }
+      for (var n = 2; n >= 0; n--) {
+        await _tap(tester, _key('sheet-review-remove example 0.$n'));
+      }
+
+      expect(find.text(kSheetReviewNoLessonsLine), findsOneWidget);
+      expect(_enabled(tester, _key('sheet-review-looks-right')), isFalse);
+    });
+
+    testWidgets('a sheet that does not load offers Try again', (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      h.files.offline = true;
+      final caught = CaughtCapture();
+      await _pumpReview(tester, h);
+
+      expect(find.text(kSheetReviewLoadFailedLine), findsOneWidget);
+      expect(caught.reasons, [kSheetReviewLoadReason]);
+
+      h.files.offline = false;
+      await _tap(tester, find.text(kSheetReviewTryAgainLabel));
+      expect(find.text('水 · みず'), findsOneWidget);
+    });
+
+    testWidgets("the job view's Check your sheet opens the review at review",
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final uploader = SheetUploader(
+        uid: _uid,
+        firestore: h.firestore,
+        putPage: (_, __, ___) async {},
+        now: () => _t0,
+      );
+      _tall(tester);
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: SingleChildScrollView(
+                  child: SheetJobView(
+                      uploader: uploader,
+                      sheetId: _id,
+                      reviewer: h.reviewer)))));
+      await tester.pumpAndSettle();
+
+      expect(_key('sheet-review $_id'), findsNothing);
+      await _tap(tester, find.text(kCheckSheetLabel));
+      expect(_key('sheet-review $_id'), findsOneWidget);
+      await _tap(tester, _key('sheet-review-looks-right'));
+      expect(await h.status(_id), kSheetReady);
+      expect(find.text(kSheetReadyLine), findsOneWidget);
+      expect(find.text(kCheckSheetLabel), findsNothing);
+    });
+  });
+
+  group('Nothing joins the lessons before Looks right (PIN-3, End state 4)',
+      () {
+    test('the course source reads a sheet only once it is ready', () async {
+      final h = _Harness();
+      for (final status in [kSheetExtracting, kSheetReview, kSheetFailed]) {
+        await h.material(_id, status);
+        expect(await h.ready.sheets(), isEmpty, reason: status);
+        final sheets =
+            await withReadySheets(() async => _course, ready: h.ready.sheets);
+        expect([for (final s in sheets) s.id], ['L01'], reason: status);
+      }
+      // No lean file was read for a sheet that is not ready.
+      expect(h.files.reads, 0);
+
+      await h.material(_id, kSheetReview);
+      await h.reviewer.confirm(_id, _lean());
+
+      final sheets =
+          await withReadySheets(() async => _course, ready: h.ready.sheets);
+      expect([for (final s in sheets) s.id], ['L01', _id]);
+      final own = sheets.last;
+      // The lessons are plan 1's cut of the sheet's records.
+      final cut = buildLeanSheets(LeanDoc.fromJson(_lean())).single;
+      expect([for (final l in own.lessons) l.id],
+          [for (final l in cut.lessons) l.id]);
+      expect(own.title, 'At the cafe');
+      // An uploaded sheet carries no course lesson number, though its id ends in a letter
+      // or a digit.
+      expect(own.number, isNull);
+    });
+
+    test(
+        'an account whose only material is a sheet has no lessons before Looks right, '
+        'and the sheet alone after', () async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      Future<List<LessonSheet>> none() async => throw const CourseNoMaterial();
+
+      await expectLater(withReadySheets(none, ready: h.ready.sheets),
+          throwsA(isA<CourseNoMaterial>()));
+
+      await h.reviewer.confirm(_id, _lean());
+      final sheets = await withReadySheets(none, ready: h.ready.sheets);
+      expect([for (final s in sheets) s.id], [_id]);
+      expect(sheets.single.lessons, isNotEmpty);
+    });
+
+    test(
+        'ready sheets come oldest first, and a course sheet id is never replaced',
+        () async {
+      final h = _Harness();
+      h.files.files[sheetLeanPath(_uid, 'sheetB')] =
+          _encode(_lean(id: 'sheetB', title: 'At the shop'));
+      h.files.files[sheetLeanPath(_uid, 'L01')] =
+          _encode(_lean(id: 'L01', title: 'Not the course'));
+      await h.material(_id, kSheetReady,
+          addedAt: _t0.add(const Duration(days: 1)));
+      await h.material('sheetB', kSheetReady, addedAt: _t0);
+      await h.material('L01', kSheetReady, addedAt: _t0);
+      // A starter material is no sheet, ready or not.
+      await h.firestore
+          .doc('users/$_uid/jp_materials/starter')
+          .set({'kind': 'starter', 'status': kSheetReady});
+
+      final sheets =
+          await withReadySheets(() async => _course, ready: h.ready.sheets);
+      expect([for (final s in sheets) s.id], ['L01', 'sheetB', _id]);
+      expect(sheets.first.title, 'Greetings');
+    });
+
+    test('a ready sheet read once opens offline from the cache', () async {
+      final h = _Harness();
+      await h.material(_id, kSheetReady);
+      expect(await h.ready.sheets(), hasLength(1));
+      expect(h.cache.files.keys, contains(ReadySheets.cachePath(_id)));
+
+      h.files.offline = true;
+      final again = await h.ready.sheets();
+      expect([for (final s in again) s.id], [_id]);
+    });
+
+    test('a ready sheet whose file does not read is reported and left out',
+        () async {
+      final h = _Harness();
+      await h.material(_id, kSheetReady);
+      await h.material('sheetB', kSheetReady);
+      final caught = CaughtCapture();
+
+      final sheets = await h.ready.sheets();
+      expect([for (final s in sheets) s.id], [_id]);
+      expect(caught.reasons, ['ready sheet read']);
+    });
+  });
+
+  group('After Looks right, Your tree (End state 15)', () {
+    Future<void> pumpTree(WidgetTester tester, _Harness h,
+        {bool uploadReady = true}) async {
+      _tall(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: YourTree(
+            store: JpStoreMemory(clock: () => _t0),
+            loadSheets: () =>
+                withReadySheets(() async => _course, ready: h.ready.sheets),
+            lookup: (_) => null,
+            goals: const EmptyGoalSource(),
+            clock: FixedClock(_t0),
+            uploadReady: uploadReady,
+            reviewer: h.reviewer,
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        "a sheet in review shows as waiting, and after Looks right its lessons show on "
+        "its own branch", (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      await pumpTree(tester, h);
+
+      expect(_key('tree-sheet-waiting $_id'), findsOneWidget);
+      expect(_key('tree-branch $_id'), findsNothing);
+      expect(_key('tree-branch L01'), findsOneWidget);
+
+      await _tap(tester, _key('tree-sheet-check $_id'));
+      expect(_key('sheet-review $_id'), findsOneWidget);
+      await _tap(tester, _key('sheet-review-looks-right'));
+
+      expect(_key('sheet-review $_id'), findsNothing);
+      expect(_key('tree-sheet-waiting $_id'), findsNothing);
+      final branch = _key('tree-branch $_id');
+      expect(branch, findsOneWidget);
+      expect(find.descendant(of: branch, matching: find.text('At the cafe')),
+          findsOneWidget);
+      final cut = buildLeanSheets(LeanDoc.fromJson(_lean())).single;
+      for (final l in cut.lessons) {
+        expect(
+            find.descendant(
+                of: branch, matching: _key('tree-lesson-pill ${l.id}')),
+            findsOneWidget);
+      }
+      // The sheet has no course lesson number, so it carries no Studied switch.
+      expect(_key('tree-studied $_id'), findsNothing);
+    });
+
+    testWidgets('with upload off, no sheet shows as waiting', (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      await pumpTree(tester, h, uploadReady: false);
+
+      expect(_key('tree-sheet-waiting $_id'), findsNothing);
+      expect(_key('tree-branch $_id'), findsNothing);
+    });
+  });
+}
