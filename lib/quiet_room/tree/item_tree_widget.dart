@@ -84,7 +84,13 @@ String itemTreeStageLine(ItemGrowth g, ItemStage stage, {MasteryState? state}) {
             : kPassedEveryCheckLine,
         _ => 'One fruit per surprise check',
       },
-    ItemStage.blossom => '$kMasteredLabel, known for good',
+    // "For good" only while the item holds every check, as the page's rule line: a Mastered
+    // item that a miss sent back to its checks reads Mastered alone. A row not reached yet
+    // keeps the full line, since it names what the stage means.
+    ItemStage.blossom =>
+      g.stage == ItemStage.blossom && passed < kChecksToMaster
+          ? kMasteredLabel
+          : '$kMasteredLabel, known for good',
   };
 }
 
@@ -102,10 +108,12 @@ String itemSeedLine(
 }
 
 /// The window line of check [index] (0 is Check 1): its days after the step before it, from
-/// [kCheckWindows].
-String checkWindowLine(int index) {
+/// [kCheckWindows]. [afterMiss] marks a Mastered item whose checks a miss reset: its checks
+/// count again from the miss (mastery_rule.dart), so Check 1 reads "after the miss".
+String checkWindowLine(int index, {bool afterMiss = false}) {
   final w = kCheckWindows[index];
-  final after = index == 0 ? 'Learning ends' : 'check $index';
+  final after =
+      index == 0 ? (afterMiss ? 'the miss' : 'Learning ends') : 'check $index';
   return '${w.min} to ${w.max} days after $after';
 }
 
@@ -245,7 +253,11 @@ class _StageRow extends StatelessWidget {
           if (stage == ItemStage.petals)
             for (var i = kCheckWindows.length - 1; i >= 0; i--)
               _CheckRow(
-                  index: i, passed: i < checksPassedOf(growth, state: state)),
+                  index: i,
+                  passed: i < checksPassedOf(growth, state: state),
+                  afterMiss: growth.stage == ItemStage.blossom &&
+                      state != null &&
+                      state!.waitsForCheck),
           if (stage == ItemStage.leaves && growth.leaves.isNotEmpty) ...[
             const SizedBox(height: 6),
             if (pillsTrailing == null)
@@ -360,20 +372,24 @@ class _StageRow extends StatelessWidget {
 
 /// One check of the Fruit row: its mark, "Check N" and its window.
 class _CheckRow extends StatelessWidget {
-  const _CheckRow({required this.index, required this.passed});
+  const _CheckRow(
+      {required this.index, required this.passed, this.afterMiss = false});
 
   /// 0 is Check 1.
   final int index;
   final bool passed;
 
+  /// Whether the checks count from a miss after Mastered ([checkWindowLine]).
+  final bool afterMiss;
+
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final n = index + 1;
+    final window = checkWindowLine(index, afterMiss: afterMiss);
     return Semantics(
       container: true,
-      label:
-          'Check $n: ${passed ? 'passed' : 'to come'}, ${checkWindowLine(index)}',
+      label: 'Check $n: ${passed ? 'passed' : 'to come'}, $window',
       child: ExcludeSemantics(
         child: Padding(
           key: ValueKey('item-tree-check $n'),
@@ -402,8 +418,7 @@ class _CheckRow extends StatelessWidget {
                           size: 13,
                           weight: FontWeight.w600,
                           color: passed ? t.inkStrong : t.inkMuted)),
-                  Text(checkWindowLine(index),
-                      style: qrText(t, size: 12, color: t.inkMuted)),
+                  Text(window, style: qrText(t, size: 12, color: t.inkMuted)),
                 ],
               ),
             ),

@@ -1,12 +1,14 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// What the dots mean (plan 2026-12-11-onboarding, Task 16, #321). The item page and the cards
-// show a row of tick dots per format (progress_marks.dart, `FormatTickRow`), and a new learner
-// could not tell what they meant. One text explains them, in two places:
+// What the dots mean (plan 2026-12-11-onboarding, Task 16, #321). The cards show a row of tick
+// dots per format (progress_marks.dart, `FormatTickRow`), and the item page shows them in its
+// format pills (tree/item_tree_widget.dart, `FormatTickDots`). A new learner could not tell
+// what they meant. One text explains them, in two places:
 //   * [ProgressDotsInfoCard]: the card on the first practice step of onboarding
 //     (onboarding/first_day_step.dart), with an example row of dots;
-//   * [ProgressDotsInfoButton]: the "i" beside the dots line on the item page
-//     (item_detail_widget.dart). A tap opens the same text in a dialog.
+//   * [ProgressDotsInfoButton]: the "i" beside the format pills on the item page
+//     (item_detail_widget.dart passes it to the item tree). A tap opens the same text in a
+//     dialog.
 // The text is [kProgressDotsLines]: one dot is one right answer without help, each format
 // fills at most one dot a day, and Learning ends when every dot fills. It restates the
 // Learning rule in mastery_rule.dart and changes nothing in it.
