@@ -1,0 +1,584 @@
+{
+  "sheet": "gram-01-te-form-chart",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "gram-01-te-form-chart",
+        "title": "て-form chart",
+        "notes": [
+          "Watch out: る but Group 1. These end in る but take って, not て: 帰{かえ}る (to go home) → 帰{かえ}って; 入{はい}る (to enter) → 入{はい}って; 走{はし}る (to run) → 走{はし}って; 知{し}る (to know) → 知{し}って",
+          "Memory tip: sing the rows to a tune you know — \"u-tsu-ru tte, mu-bu-nu nde, ku ite, gu ide, su shite!\""
+        ],
+        "items": [
+          {
+            "kind": "word",
+            "surface": "会う",
+            "kana": "あう",
+            "en": "to meet",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "待つ",
+            "kana": "まつ",
+            "en": "to wait",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "帰る",
+            "kana": "かえる",
+            "en": "to go home",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "飲む",
+            "kana": "のむ",
+            "en": "to drink",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "遊ぶ",
+            "kana": "あそぶ",
+            "en": "to play",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "死ぬ",
+            "kana": "しぬ",
+            "en": "to die",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "書く",
+            "kana": "かく",
+            "en": "to write",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "行く",
+            "kana": "いく",
+            "en": "to go",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "泳ぐ",
+            "kana": "およぐ",
+            "en": "to swim",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "話す",
+            "kana": "はなす",
+            "en": "to speak",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "食べる",
+            "kana": "たべる",
+            "en": "to eat",
+            "class": "ru-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "見る",
+            "kana": "みる",
+            "en": "to see, to watch",
+            "class": "ru-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "起きる",
+            "kana": "おきる",
+            "en": "to get up",
+            "class": "ru-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "する",
+            "kana": "する",
+            "en": "to do",
+            "class": "irregular"
+          },
+          {
+            "kind": "word",
+            "surface": "来る",
+            "kana": "くる",
+            "en": "to come",
+            "class": "irregular"
+          },
+          {
+            "kind": "word",
+            "surface": "入る",
+            "kana": "はいる",
+            "en": "to enter",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "走る",
+            "kana": "はしる",
+            "en": "to run",
+            "class": "u-verb"
+          },
+          {
+            "kind": "word",
+            "surface": "知る",
+            "kana": "しる",
+            "en": "to know",
+            "class": "u-verb"
+          }
+        ],
+        "examples": [
+          {
+            "text": "ちょっと 待{ま}って ください。",
+            "en": "Please wait a moment."
+          },
+          {
+            "text": "手{て}を 洗{あら}って、 ご飯{はん}を 食{た}べます。",
+            "en": "I wash my hands and eat."
+          },
+          {
+            "text": "駅{えき}まで 歩{ある}いて 行{い}きます。",
+            "en": "I walk to the station."
+          },
+          {
+            "text": "公園{こうえん}へ 行{い}って、 テニスを しました。",
+            "en": "I went to the park and played tennis."
+          },
+          {
+            "text": "日本語{にほんご}で 話{はな}して ください。",
+            "en": "Please speak in Japanese."
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "U-verbs ending in う・つ・る: change the ending to って (会う → 会って)",
+            "explain": "For Group 1 verbs ending in う, つ or る, the て-form is made with って. Verbs like 帰る end in る but are Group 1, so they take って, not て.",
+            "key": "って"
+          },
+          {
+            "pattern": "U-verbs ending in む・ぶ・ぬ: change the ending to んで (飲む → 飲んで)",
+            "explain": "For Group 1 verbs ending in む, ぶ or ぬ, the て-form is made with んで.",
+            "key": "んで"
+          },
+          {
+            "pattern": "U-verbs ending in く: change the ending to いて (書く → 書いて)",
+            "explain": "For Group 1 verbs ending in く, the て-form is made with いて.",
+            "key": "いて"
+          },
+          {
+            "pattern": "行く exception: 行く → 行って",
+            "explain": "The verb 行く is an exception: it takes って, not いて.",
+            "key": "って"
+          },
+          {
+            "pattern": "U-verbs ending in ぐ: change the ending to いで (泳ぐ → 泳いで)",
+            "explain": "For Group 1 verbs ending in ぐ, the て-form is made with いで.",
+            "key": "いで"
+          },
+          {
+            "pattern": "U-verbs ending in す: change the ending to して (話す → 話して)",
+            "explain": "For Group 1 verbs ending in す, the て-form is made with して.",
+            "key": "して"
+          },
+          {
+            "pattern": "Ru-verbs: drop る, add て (食べる → 食べて)",
+            "explain": "For Group 2 verbs, drop the final る and add て.",
+            "key": "て"
+          },
+          {
+            "pattern": "Irregular verbs: する → して, 来る → 来て",
+            "explain": "The two irregular verbs (Group 3) must be memorized: する becomes して and 来る becomes 来て.",
+            "key": "て",
+            "keys": [
+              "して",
+              "来て"
+            ]
+          },
+          {
+            "pattern": "て-form + ください",
+            "explain": "Verb て-form followed by ください makes a polite request: Please do ... (待ってください: Please wait.)",
+            "key": "ください"
+          },
+          {
+            "pattern": "て-form, ... (linking actions)",
+            "explain": "The て-form joins actions in sequence: 洗って、食べます = I wash my hands and eat.",
+            "key": "て"
+          }
+        ],
+        "tables": [
+          {
+            "title": "Verb groups at a glance",
+            "cells": [
+              [
+                "Group",
+                "Ending",
+                "Rule",
+                "Dictionary form",
+                "て-form",
+                "Meaning"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "う",
+                "う・つ・る → って",
+                "会{あ}う",
+                "会{あ}って",
+                "to meet"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "つ",
+                "う・つ・る → って",
+                "待{ま}つ",
+                "待{ま}って",
+                "to wait"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "る",
+                "う・つ・る → って",
+                "帰{かえ}る *",
+                "帰{かえ}って",
+                "to go home"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "む",
+                "む・ぶ・ぬ → んで",
+                "飲{の}む",
+                "飲{の}んで",
+                "to drink"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "ぶ",
+                "む・ぶ・ぬ → んで",
+                "遊{あそ}ぶ",
+                "遊{あそ}んで",
+                "to play"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "ぬ",
+                "む・ぶ・ぬ → んで",
+                "死{し}ぬ",
+                "死{し}んで",
+                "to die"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "く",
+                "く → いて",
+                "書{か}く",
+                "書{か}いて",
+                "to write"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "く",
+                "★ exception 行{い}く → 行{い}って",
+                "行{い}く",
+                "行{い}って",
+                "to go"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "ぐ",
+                "ぐ → いで",
+                "泳{およ}ぐ",
+                "泳{およ}いで",
+                "to swim"
+              ],
+              [
+                "U-verbs (Group 1)",
+                "す",
+                "す → して",
+                "話{はな}す",
+                "話{はな}して",
+                "to speak"
+              ],
+              [
+                "Ru-verbs (Group 2)",
+                "る",
+                "drop る, add て",
+                "食{た}べる",
+                "食{た}べて",
+                "to eat"
+              ],
+              [
+                "Ru-verbs (Group 2)",
+                "る",
+                "drop る, add て",
+                "見{み}る",
+                "見{み}て",
+                "to see, to watch"
+              ],
+              [
+                "Ru-verbs (Group 2)",
+                "る",
+                "drop る, add て",
+                "起{お}きる",
+                "起{お}きて",
+                "to get up"
+              ],
+              [
+                "Irregular (Group 3)",
+                "—",
+                "memorize these two",
+                "する",
+                "して",
+                "to do"
+              ],
+              [
+                "Irregular (Group 3)",
+                "—",
+                "memorize these two",
+                "来{く}る",
+                "来{き}て",
+                "to come"
+              ]
+            ],
+            "labelRows": 1,
+            "labelCols": 3,
+            "marked": [
+              [
+                8,
+                3,
+                "exception"
+              ],
+              [
+                8,
+                4,
+                "exception"
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The chart gives 会う（あう）as a U-verb meaning “to meet.”"
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The chart gives 待つ（まつ）as a U-verb meaning “to wait.”"
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The chart gives 帰る（かえる）as a U-verb meaning “to go home.”"
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The chart gives 飲む（のむ）as a U-verb meaning “to drink.”"
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The chart gives 遊ぶ（あそぶ）as a U-verb meaning “to play.”"
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The chart gives 死ぬ（しぬ）as a U-verb meaning “to die.”"
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The chart gives 書く（かく）as a U-verb meaning “to write.”"
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The chart gives 行く（いく）as a U-verb meaning “to go.”"
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The chart gives 泳ぐ（およぐ）as a U-verb meaning “to swim.”"
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The chart gives 話す（はなす）as a U-verb meaning “to speak.”"
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The chart gives 食べる（たべる）as a Ru-verb meaning “to eat.”"
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "The chart gives 見る（みる）as a Ru-verb meaning “to see, to watch.”"
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "The chart gives 起きる（おきる）as a Ru-verb meaning “to get up.”"
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "The chart gives する as an irregular verb meaning “to do.”"
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The chart gives 来る（くる）as an irregular verb meaning “to come.”"
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "The warning box gives 入る（はいる）, “to enter,” as Group 1."
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "The warning box gives 走る（はしる）, “to run,” as Group 1."
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "The warning box gives 知る（しる）, “to know,” as Group 1."
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "Example 1 prints this sentence, reading, and translation."
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "Example 2 prints this sentence with matching readings and translation."
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "Example 3 prints this sentence with matching readings and translation."
+    },
+    {
+      "n": 22,
+      "verdict": "right",
+      "why": "Example 4 prints this sentence, with its matching translation continuing on page 2."
+    },
+    {
+      "n": 23,
+      "verdict": "right",
+      "why": "Example 5 prints this sentence with matching readings and translation."
+    },
+    {
+      "n": 24,
+      "verdict": "right",
+      "why": "The chart teaches う・つ・る → って and explicitly identifies 帰る as Group 1."
+    },
+    {
+      "n": 25,
+      "verdict": "right",
+      "why": "The chart teaches む・ぶ・ぬ → んで, including 飲む → 飲んで."
+    },
+    {
+      "n": 26,
+      "verdict": "right",
+      "why": "The chart teaches く → いて, including 書く → 書いて."
+    },
+    {
+      "n": 27,
+      "verdict": "right",
+      "why": "The chart explicitly marks 行く → 行って as an exception."
+    },
+    {
+      "n": 28,
+      "verdict": "right",
+      "why": "The chart teaches ぐ → いで, including 泳ぐ → 泳いで."
+    },
+    {
+      "n": 29,
+      "verdict": "right",
+      "why": "The chart teaches す → して, including 話す → 話して."
+    },
+    {
+      "n": 30,
+      "verdict": "right",
+      "why": "The Ru-verb section says to drop る and add て."
+    },
+    {
+      "n": 31,
+      "verdict": "right",
+      "why": "The irregular section prints both transformations and says to memorize them."
+    },
+    {
+      "n": 32,
+      "verdict": "right",
+      "why": "Examples 1 and 5 teach polite requests using the て-form followed by ください."
+    },
+    {
+      "n": 33,
+      "verdict": "right",
+      "why": "Examples 2 and 4 demonstrate linking successive actions with the て-form."
+    },
+    {
+      "n": 34,
+      "verdict": "right",
+      "why": "The table has the stated structure and highlights the 行く and 行って cells."
+    }
+  ],
+  "missing": [
+    "入る（はいる）→ 入って（はいって）",
+    "走る（はしる）→ 走って（はしって）",
+    "知る（しる）→ 知って（しって）"
+  ],
+  "lines": [
+    "1. item (word): 会う (あう) = to meet [class: u-verb]",
+    "2. item (word): 待つ (まつ) = to wait [class: u-verb]",
+    "3. item (word): 帰る (かえる) = to go home [class: u-verb]",
+    "4. item (word): 飲む (のむ) = to drink [class: u-verb]",
+    "5. item (word): 遊ぶ (あそぶ) = to play [class: u-verb]",
+    "6. item (word): 死ぬ (しぬ) = to die [class: u-verb]",
+    "7. item (word): 書く (かく) = to write [class: u-verb]",
+    "8. item (word): 行く (いく) = to go [class: u-verb]",
+    "9. item (word): 泳ぐ (およぐ) = to swim [class: u-verb]",
+    "10. item (word): 話す (はなす) = to speak [class: u-verb]",
+    "11. item (word): 食べる (たべる) = to eat [class: ru-verb]",
+    "12. item (word): 見る (みる) = to see, to watch [class: ru-verb]",
+    "13. item (word): 起きる (おきる) = to get up [class: ru-verb]",
+    "14. item (word): する (する) = to do [class: irregular]",
+    "15. item (word): 来る (くる) = to come [class: irregular]",
+    "16. item (word): 入る (はいる) = to enter [class: u-verb]",
+    "17. item (word): 走る (はしる) = to run [class: u-verb]",
+    "18. item (word): 知る (しる) = to know [class: u-verb]",
+    "19. example: ちょっと 待{ま}って ください。 = Please wait a moment.",
+    "20. example: 手{て}を 洗{あら}って、 ご飯{はん}を 食{た}べます。 = I wash my hands and eat.",
+    "21. example: 駅{えき}まで 歩{ある}いて 行{い}きます。 = I walk to the station.",
+    "22. example: 公園{こうえん}へ 行{い}って、 テニスを しました。 = I went to the park and played tennis.",
+    "23. example: 日本語{にほんご}で 話{はな}して ください。 = Please speak in Japanese.",
+    "24. pattern: U-verbs ending in う・つ・る: change the ending to って (会う → 会って): For Group 1 verbs ending in う, つ or る, the て-form is made with って. Verbs like 帰る end in る but are Group 1, so they take って, not て. [key: って]",
+    "25. pattern: U-verbs ending in む・ぶ・ぬ: change the ending to んで (飲む → 飲んで): For Group 1 verbs ending in む, ぶ or ぬ, the て-form is made with んで. [key: んで]",
+    "26. pattern: U-verbs ending in く: change the ending to いて (書く → 書いて): For Group 1 verbs ending in く, the て-form is made with いて. [key: いて]",
+    "27. pattern: 行く exception: 行く → 行って: The verb 行く is an exception: it takes って, not いて. [key: って]",
+    "28. pattern: U-verbs ending in ぐ: change the ending to いで (泳ぐ → 泳いで): For Group 1 verbs ending in ぐ, the て-form is made with いで. [key: いで]",
+    "29. pattern: U-verbs ending in す: change the ending to して (話す → 話して): For Group 1 verbs ending in す, the て-form is made with して. [key: して]",
+    "30. pattern: Ru-verbs: drop る, add て (食べる → 食べて): For Group 2 verbs, drop the final る and add て. [key: て]",
+    "31. pattern: Irregular verbs: する → して, 来る → 来て: The two irregular verbs (Group 3) must be memorized: する becomes して and 来る becomes 来て. [key: て / して / 来て]",
+    "32. pattern: て-form + ください: Verb て-form followed by ください makes a polite request: Please do ... (待ってください: Please wait.) [key: ください]",
+    "33. pattern: て-form, ... (linking actions): The て-form joins actions in sequence: 洗って、食べます = I wash my hands and eat. [key: て]",
+    "34. table: Verb groups at a glance, 16 rows, header Group | Ending | Rule | Dictionary form | て-form | Meaning; marked cells: 行{い}く (row 8, column 3), 行{い}って (row 8, column 4)"
+  ]
+}

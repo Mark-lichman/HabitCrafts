@@ -1,307 +1,56 @@
 {
   "id": "jlpt-02-counters",
   "title": "数え方 Counters — つ・枚・本・匹・人",
+  "notes": [
+    "red cells = the sound changes (っ, ぼ/ぽ, び/ぴ) or the reading is special: memorise these!"
+  ],
   "items": [
-    {
-      "kind": "counter",
-      "surface": "つ",
-      "kana": "つ",
-      "en": "general things (up to 10)"
-    },
-    {
-      "kind": "counter",
-      "surface": "枚",
-      "kana": "まい",
-      "en": "flat, thin things"
-    },
-    {
-      "kind": "counter",
-      "surface": "本",
-      "kana": "ほん",
-      "en": "long, thin things"
-    },
-    {
-      "kind": "counter",
-      "surface": "匹",
-      "kana": "ひき",
-      "en": "small animals"
-    },
-    {
-      "kind": "counter",
-      "surface": "人",
-      "kana": "にん",
-      "en": "people"
-    },
-    {
-      "kind": "word",
-      "surface": "りんご",
-      "kana": "りんご",
-      "en": "apple"
-    },
-    {
-      "kind": "word",
-      "surface": "箱",
-      "kana": "はこ",
-      "en": "box"
-    },
-    {
-      "kind": "word",
-      "surface": "紙",
-      "kana": "かみ",
-      "en": "paper"
-    },
-    {
-      "kind": "word",
-      "surface": "皿",
-      "kana": "さら",
-      "en": "plate"
-    },
-    {
-      "kind": "word",
-      "surface": "シャツ",
-      "kana": "シャツ",
-      "en": "shirt"
-    },
-    {
-      "kind": "word",
-      "surface": "えんぴつ",
-      "kana": "えんぴつ",
-      "en": "pencil"
-    },
-    {
-      "kind": "word",
-      "surface": "かさ",
-      "kana": "かさ",
-      "en": "umbrella"
-    },
-    {
-      "kind": "word",
-      "surface": "びん",
-      "kana": "びん",
-      "en": "bottle"
-    },
-    {
-      "kind": "word",
-      "surface": "ねこ",
-      "kana": "ねこ",
-      "en": "cat"
-    },
-    {
-      "kind": "word",
-      "surface": "魚",
-      "kana": "さかな",
-      "en": "fish"
-    }
+    {"kind": "counter", "surface": "つ", "kana": "つ", "en": "general things (up to 10)"},
+    {"kind": "counter", "surface": "枚", "kana": "まい", "en": "flat, thin things"},
+    {"kind": "counter", "surface": "本", "kana": "ほん", "en": "long, thin things"},
+    {"kind": "counter", "surface": "匹", "kana": "ひき", "en": "small animals"},
+    {"kind": "counter", "surface": "人", "kana": "にん", "en": "people"},
+    {"kind": "word", "surface": "りんご", "kana": "りんご", "en": "apple", "picture": {"page": 1, "box": [0.076, 0.668, 0.137, 0.708]}},
+    {"kind": "word", "surface": "箱", "kana": "はこ", "en": "box", "picture": {"page": 1, "box": [0.148, 0.668, 0.208, 0.708]}},
+    {"kind": "word", "surface": "紙", "kana": "かみ", "en": "paper", "picture": {"page": 1, "box": [0.255, 0.668, 0.315, 0.708]}},
+    {"kind": "word", "surface": "皿", "kana": "さら", "en": "plate", "picture": {"page": 1, "box": [0.327, 0.668, 0.387, 0.708]}},
+    {"kind": "word", "surface": "シャツ", "kana": "シャツ", "en": "shirt", "picture": {"page": 1, "box": [0.29, 0.729, 0.351, 0.77]}},
+    {"kind": "word", "surface": "えんぴつ", "kana": "えんぴつ", "en": "pencil", "picture": {"page": 1, "box": [0.434, 0.668, 0.494, 0.708]}},
+    {"kind": "word", "surface": "かさ", "kana": "かさ", "en": "umbrella", "picture": {"page": 1, "box": [0.506, 0.668, 0.566, 0.708]}},
+    {"kind": "word", "surface": "びん", "kana": "びん", "en": "bottle", "picture": {"page": 1, "box": [0.47, 0.728, 0.531, 0.768]}},
+    {"kind": "word", "surface": "ねこ", "kana": "ねこ", "en": "cat", "picture": {"page": 1, "box": [0.613, 0.668, 0.673, 0.708]}},
+    {"kind": "word", "surface": "魚", "kana": "さかな", "en": "fish", "picture": {"page": 1, "box": [0.685, 0.668, 0.745, 0.708]}}
   ],
   "examples": [
-    {
-      "text": "りんごを 三{みっ}つ ください。",
-      "en": "Three apples, please."
-    },
-    {
-      "text": "切手{きって}を 五枚{ごまい} ください。",
-      "en": "Five stamps, please."
-    },
-    {
-      "text": "かさが 二本{にほん} あります。",
-      "en": "There are two umbrellas."
-    },
-    {
-      "text": "ねこが 三匹{さんびき} います。",
-      "en": "There are three cats."
-    },
-    {
-      "text": "うちの 家族{かぞく}は 四人{よにん}です。",
-      "en": "There are four people in my family."
-    },
-    {
-      "text": "えんぴつは 何本{なんぼん} ありますか。",
-      "en": "How many pencils are there?"
-    }
+    {"text": "りんごを 三{みっ}つ ください。", "en": "Three apples, please."},
+    {"text": "切手{きって}を 五枚{ごまい} ください。", "en": "Five stamps, please."},
+    {"text": "かさが 二本{にほん} あります。", "en": "There are two umbrellas."},
+    {"text": "ねこが 三匹{さんびき} います。", "en": "There are three cats."},
+    {"text": "うちの 家族{かぞく}は 四人{よにん}です。", "en": "There are four people in my family."},
+    {"text": "えんぴつは 何本{なんぼん} ありますか。", "en": "How many pencils are there?"}
   ],
   "patterns": [
-    {
-      "pattern": "N を／が [number][counter] V",
-      "explain": "The number and its counter come after the noun and its particle, with no particle of their own.",
-      "key": "を"
-    },
-    {
-      "pattern": "何 + counter（なんぼん・なんまい…）／いくつ",
-      "explain": "Ask how many with 何 plus the counter; for つ things ask いくつ.",
-      "key": "何"
-    }
+    {"pattern": "N を／が [number][counter] V", "explain": "The number and its counter come after the noun and its particle, with no particle of their own.", "key": "を"},
+    {"pattern": "何 + counter（なんぼん・なんまい…）／いくつ", "explain": "Ask how many with 何 plus the counter; for つ things ask いくつ.", "key": "何"}
   ],
   "tables": [
     {
       "title": "Numbers by counter",
       "cells": [
-        [
-          "",
-          "〜つ",
-          "〜枚",
-          "〜本",
-          "〜匹",
-          "〜人"
-        ],
-        [
-          "1",
-          "ひとつ",
-          "いちまい",
-          "いっぽん",
-          "いっぴき",
-          "ひとり"
-        ],
-        [
-          "2",
-          "ふたつ",
-          "にまい",
-          "にほん",
-          "にひき",
-          "ふたり"
-        ],
-        [
-          "3",
-          "みっつ",
-          "さんまい",
-          "さんぼん",
-          "さんびき",
-          "さんにん"
-        ],
-        [
-          "4",
-          "よっつ",
-          "よんまい",
-          "よんほん",
-          "よんひき",
-          "よにん"
-        ],
-        [
-          "5",
-          "いつつ",
-          "ごまい",
-          "ごほん",
-          "ごひき",
-          "ごにん"
-        ],
-        [
-          "6",
-          "むっつ",
-          "ろくまい",
-          "ろっぽん",
-          "ろっぴき",
-          "ろくにん"
-        ],
-        [
-          "7",
-          "ななつ",
-          "ななまい",
-          "ななほん",
-          "ななひき",
-          "ななにん・しちにん"
-        ],
-        [
-          "8",
-          "やっつ",
-          "はちまい",
-          "はっぽん",
-          "はっぴき",
-          "はちにん"
-        ],
-        [
-          "9",
-          "ここのつ",
-          "きゅうまい",
-          "きゅうほん",
-          "きゅうひき",
-          "きゅうにん"
-        ],
-        [
-          "10",
-          "とお",
-          "じゅうまい",
-          "じゅっぽん",
-          "じゅっぴき",
-          "じゅうにん"
-        ],
-        [
-          "?",
-          "いくつ",
-          "なんまい",
-          "なんぼん",
-          "なんびき",
-          "なんにん"
-        ]
+        ["", "〜つ", "〜枚", "〜本", "〜匹", "〜人"],
+        ["1", "ひとつ", "いちまい", "いっぽん", "いっぴき", "ひとり"],
+        ["2", "ふたつ", "にまい", "にほん", "にひき", "ふたり"],
+        ["3", "みっつ", "さんまい", "さんぼん", "さんびき", "さんにん"],
+        ["4", "よっつ", "よんまい", "よんほん", "よんひき", "よにん"],
+        ["5", "いつつ", "ごまい", "ごほん", "ごひき", "ごにん"],
+        ["6", "むっつ", "ろくまい", "ろっぽん", "ろっぴき", "ろくにん"],
+        ["7", "ななつ", "ななまい", "ななほん", "ななひき", "ななにん・しちにん"],
+        ["8", "やっつ", "はちまい", "はっぽん", "はっぴき", "はちにん"],
+        ["9", "ここのつ", "きゅうまい", "きゅうほん", "きゅうひき", "きゅうにん"],
+        ["10", "とお", "じゅうまい", "じゅっぽん", "じゅっぴき", "じゅうにん"],
+        ["?", "いくつ", "なんまい", "なんぼん", "なんびき", "なんにん"]
       ],
-      "marked": [
-        [
-          1,
-          3
-        ],
-        [
-          1,
-          4
-        ],
-        [
-          1,
-          5
-        ],
-        [
-          2,
-          5
-        ],
-        [
-          3,
-          3
-        ],
-        [
-          3,
-          4
-        ],
-        [
-          4,
-          5
-        ],
-        [
-          6,
-          3
-        ],
-        [
-          6,
-          4
-        ],
-        [
-          8,
-          3
-        ],
-        [
-          8,
-          4
-        ],
-        [
-          10,
-          1
-        ],
-        [
-          10,
-          3
-        ],
-        [
-          10,
-          4
-        ],
-        [
-          11,
-          1
-        ],
-        [
-          11,
-          3
-        ],
-        [
-          11,
-          4
-        ]
-      ]
+      "marked": [[1, 3], [1, 4], [1, 5], [2, 5], [3, 3], [3, 4], [4, 5], [6, 3], [6, 4], [8, 3], [8, 4], [10, 1], [10, 3], [10, 4], [11, 1], [11, 3], [11, 4]]
     }
   ]
 }

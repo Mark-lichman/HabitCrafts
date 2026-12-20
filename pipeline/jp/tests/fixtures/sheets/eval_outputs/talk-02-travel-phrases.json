@@ -1,0 +1,289 @@
+{
+  "sheet": "talk-02-travel-phrases",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "talk-02-travel-phrases",
+        "title": "Japan Travel Survival Phrases",
+        "notes": [
+          "Pronunciation tips: ou and aa are long vowels: hold them for two beats (arigatou, kaado). The u in desu and -masu is almost silent: say \"dess\", \"mass\". wa in toire wa is the particle は, written ha but said wa. r is a light tap, between English r, l and d. Keep every syllable the same length. No strong stress."
+        ],
+        "items": [
+          {
+            "kind": "phrase",
+            "surface": "こんにちは",
+            "kana": "こんにちは",
+            "en": "Hello / Good afternoon",
+            "from": "romaji"
+          },
+          {
+            "kind": "phrase",
+            "surface": "すみません",
+            "kana": "すみません",
+            "en": "Excuse me / Sorry (to get attention)"
+          },
+          {
+            "kind": "phrase",
+            "surface": "ありがとう ございます",
+            "kana": "ありがとうございます",
+            "en": "Thank you very much",
+            "from": "romaji"
+          },
+          {
+            "kind": "phrase",
+            "surface": "わかりません",
+            "kana": "わかりません",
+            "en": "I don't understand",
+            "from": "romaji"
+          },
+          {
+            "kind": "phrase",
+            "surface": "だいじょうぶです",
+            "kana": "だいじょうぶです",
+            "en": "No thank you / I'm OK"
+          },
+          {
+            "kind": "phrase",
+            "surface": "ごめんなさい",
+            "kana": "ごめんなさい",
+            "en": "I'm sorry (apology)"
+          },
+          {
+            "kind": "phrase",
+            "surface": "えきは どこですか？",
+            "kana": "えきはどこですか？",
+            "en": "Where is the station?"
+          },
+          {
+            "kind": "phrase",
+            "surface": "トイレは どこですか？",
+            "kana": "トイレはどこですか？",
+            "en": "Where is the toilet?",
+            "from": "romaji"
+          },
+          {
+            "kind": "phrase",
+            "surface": "ここまで おねがいします",
+            "kana": "ここまでおねがいします",
+            "en": "To this place, please (show the taxi driver)"
+          },
+          {
+            "kind": "phrase",
+            "surface": "ゆっくり はなして ください",
+            "kana": "ゆっくりはなしてください",
+            "en": "Please speak slowly"
+          },
+          {
+            "kind": "phrase",
+            "surface": "もう いちど おねがいします",
+            "kana": "もういちどおねがいします",
+            "en": "One more time, please",
+            "from": "romaji"
+          },
+          {
+            "kind": "phrase",
+            "surface": "いくらですか？",
+            "kana": "いくらですか？",
+            "en": "How much is it?"
+          },
+          {
+            "kind": "phrase",
+            "surface": "これを ください",
+            "kana": "これをください",
+            "en": "This one, please"
+          },
+          {
+            "kind": "phrase",
+            "surface": "カードは つかえますか？",
+            "kana": "カードはつかえますか？",
+            "en": "Can I use a card?",
+            "from": "romaji"
+          },
+          {
+            "kind": "phrase",
+            "surface": "えいごが はなせますか？",
+            "kana": "えいごがはなせますか？",
+            "en": "Do you speak English?",
+            "from": "romaji"
+          },
+          {
+            "kind": "phrase",
+            "surface": "たすけて！",
+            "kana": "たすけて！",
+            "en": "Help!",
+            "from": "romaji"
+          },
+          {
+            "kind": "word",
+            "surface": "えき",
+            "kana": "えき",
+            "en": "station",
+            "from": "romaji"
+          },
+          {
+            "kind": "word",
+            "surface": "ホテル",
+            "kana": "ホテル",
+            "en": "hotel",
+            "from": "romaji"
+          },
+          {
+            "kind": "word",
+            "surface": "トイレ",
+            "kana": "トイレ",
+            "en": "toilet",
+            "from": "romaji"
+          },
+          {
+            "kind": "word",
+            "surface": "コンビニ",
+            "kana": "コンビニ",
+            "en": "convenience store",
+            "from": "romaji"
+          }
+        ],
+        "examples": [],
+        "patterns": [
+          {
+            "pattern": "○○は どこですか？",
+            "explain": "Swap the word: put a place word in the blank to ask \"Where is ___?\" (e.g. えき, ホテル, トイレ, コンビニ).",
+            "key": "は"
+          }
+        ],
+        "tables": []
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The kana faithfully represents “Konnichiwa” with the printed meaning."
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The phrase and meaning match the sheet."
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The kana faithfully represents “Arigatou gozaimasu” with the printed meaning."
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The kana faithfully represents “Wakarimasen” with the printed meaning."
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The phrase and both meanings match the sheet."
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The phrase and apology meaning match the sheet."
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The question and its meaning match the sheet."
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The kana faithfully represents “Toire wa doko desu ka?” with the printed meaning."
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The phrase and taxi-driver context match the sheet."
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The phrase and meaning match the sheet."
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The kana faithfully represents “Mou ichido onegaishimasu” with the printed meaning."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "The question and its meaning match the sheet."
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "The phrase and meaning match the sheet."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "The kana faithfully represents “Kaado wa tsukaemasu ka?” with the printed meaning."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The kana faithfully represents “Eigo ga hanasemasu ka?” with the printed meaning."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "The kana faithfully represents “Tasukete!” with the printed meaning."
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "The sheet explicitly pairs “eki” with “station.”"
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "The sheet explicitly pairs “hoteru” with “hotel.”"
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "The sheet explicitly pairs “toire” with “toilet.”"
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "The sheet explicitly pairs “konbini” with “convenience store.”"
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "The sheet teaches this substitution pattern with all four listed place words."
+    }
+  ],
+  "missing": [],
+  "lines": [
+    "1. item (phrase): こんにちは (こんにちは) = Hello / Good afternoon [from: romaji]",
+    "2. item (phrase): すみません (すみません) = Excuse me / Sorry (to get attention)",
+    "3. item (phrase): ありがとう ございます (ありがとうございます) = Thank you very much [from: romaji]",
+    "4. item (phrase): わかりません (わかりません) = I don't understand [from: romaji]",
+    "5. item (phrase): だいじょうぶです (だいじょうぶです) = No thank you / I'm OK",
+    "6. item (phrase): ごめんなさい (ごめんなさい) = I'm sorry (apology)",
+    "7. item (phrase): えきは どこですか？ (えきはどこですか？) = Where is the station?",
+    "8. item (phrase): トイレは どこですか？ (トイレはどこですか？) = Where is the toilet? [from: romaji]",
+    "9. item (phrase): ここまで おねがいします (ここまでおねがいします) = To this place, please (show the taxi driver)",
+    "10. item (phrase): ゆっくり はなして ください (ゆっくりはなしてください) = Please speak slowly",
+    "11. item (phrase): もう いちど おねがいします (もういちどおねがいします) = One more time, please [from: romaji]",
+    "12. item (phrase): いくらですか？ (いくらですか？) = How much is it?",
+    "13. item (phrase): これを ください (これをください) = This one, please",
+    "14. item (phrase): カードは つかえますか？ (カードはつかえますか？) = Can I use a card? [from: romaji]",
+    "15. item (phrase): えいごが はなせますか？ (えいごがはなせますか？) = Do you speak English? [from: romaji]",
+    "16. item (phrase): たすけて！ (たすけて！) = Help! [from: romaji]",
+    "17. item (word): えき (えき) = station [from: romaji]",
+    "18. item (word): ホテル (ホテル) = hotel [from: romaji]",
+    "19. item (word): トイレ (トイレ) = toilet [from: romaji]",
+    "20. item (word): コンビニ (コンビニ) = convenience store [from: romaji]",
+    "21. pattern: ○○は どこですか？: Swap the word: put a place word in the blank to ask \"Where is ___?\" (e.g. えき, ホテル, トイレ, コンビニ). [key: は]"
+  ]
+}

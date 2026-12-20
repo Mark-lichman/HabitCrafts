@@ -1,0 +1,272 @@
+{
+  "sheet": "gram-02-particle-worksheet",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "gram-02-particle-worksheet",
+        "title": "じょし Particle Practice ①",
+        "items": [],
+        "examples": [
+          {
+            "text": "田中{たなか}さんは 先生{せんせい}です。",
+            "en": "Mr. Tanaka is a teacher."
+          },
+          {
+            "text": "雨{あめ}が 降{ふ}って います。",
+            "en": "It is raining."
+          },
+          {
+            "text": "パンを 食{た}べます。",
+            "en": "I eat bread."
+          },
+          {
+            "text": "九時{くじ}に 寝{ね}ます。",
+            "en": "I go to bed at nine."
+          },
+          {
+            "text": "駅{えき}で 待{ま}ちます。",
+            "en": "I'll wait at the station."
+          },
+          {
+            "text": "日本{にほん}へ 行{い}きたいです。",
+            "en": "I want to go to Japan."
+          },
+          {
+            "text": "わたしは 学生{がくせい}です。",
+            "en": "I am a student."
+          },
+          {
+            "text": "毎朝{まいあさ} コーヒーを 飲{の}みます。",
+            "en": "I drink coffee every morning."
+          },
+          {
+            "text": "図書館{としょかん}で 本{ほん}を 読{よ}みます。",
+            "en": "I read books at the library."
+          },
+          {
+            "text": "来週{らいしゅう} 京都{きょうと}へ 行{い}きます。",
+            "en": "I will go to Kyoto next week."
+          },
+          {
+            "text": "机{つくえ}の 上{うえ}に ねこが います。",
+            "en": "There is a cat on the desk."
+          },
+          {
+            "text": "だれが 来{き}ましたか。",
+            "en": "Who came?"
+          },
+          {
+            "text": "七時{しちじ}に 起{お}きます。",
+            "en": "I get up at seven."
+          },
+          {
+            "text": "友{とも}だちに 手紙{てがみ}を 書{か}きます。",
+            "en": "I write a letter to my friend."
+          },
+          {
+            "text": "バスで 学校{がっこう}へ 行{い}きます。",
+            "en": "I go to school by bus."
+          },
+          {
+            "text": "兄{あに}は 医者{いしゃ}です。",
+            "en": "My older brother is a doctor."
+          },
+          {
+            "text": "公園{こうえん}で テニスを します。",
+            "en": "I play tennis in the park."
+          },
+          {
+            "text": "あそこに 大{おお}きい 犬{いぬ}が います。",
+            "en": "There is a big dog over there."
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "Xは",
+            "explain": "Topic. \"As for X…\". Said wa.",
+            "key": "は"
+          },
+          {
+            "pattern": "Xが",
+            "explain": "Subject. New information, \"who?\" answers, with います / あります.",
+            "key": "が"
+          },
+          {
+            "pattern": "Xを",
+            "explain": "Object: the thing you eat, drink, read… Said o.",
+            "key": "を"
+          },
+          {
+            "pattern": "Xに",
+            "explain": "Time (with a number), place where something is, the person you give to.",
+            "key": "に"
+          },
+          {
+            "pattern": "Xで",
+            "explain": "Place where an action happens; means (\"by bus\").",
+            "key": "で"
+          },
+          {
+            "pattern": "Xへ",
+            "explain": "Direction, \"toward\". Said e. に is OK here too.",
+            "key": "へ",
+            "keys": [
+              "に"
+            ]
+          }
+        ],
+        "tables": []
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The は rule box prints this sentence, reading, and meaning."
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The が rule box prints this sentence, reading, and meaning."
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The を rule box prints this sentence, reading, and meaning."
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The に rule box prints this sentence, reading, and meaning."
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The で rule box prints this sentence, reading, and meaning."
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The へ rule box prints this sentence, reading, and meaning."
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The answer key supplies は, and the exercise confirms the reading and meaning."
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The answer key supplies を, and the exercise confirms the reading and meaning."
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The answer key supplies で, and the exercise confirms the readings and meaning."
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The answer key supplies へ, and the exercise confirms the readings and meaning."
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The answer key supplies に, and the exercise confirms the readings and meaning."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "The answer key supplies が, and the exercise confirms the reading and meaning."
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "The answer key supplies に, and the exercise confirms the readings and meaning."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "The answer key supplies に, and the exercise confirms the readings and meaning."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The answer key supplies で, and the exercise confirms the readings and meaning."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "The answer key supplies は, and the exercise confirms the readings and meaning."
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "The answer key supplies で, and the exercise confirms the reading and meaning."
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "The answer key supplies が, and the exercise confirms the readings and meaning."
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "The は rule box teaches the topic function and pronunciation wa."
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "The が rule box teaches these subject and new-information uses."
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "The を rule box teaches the object function and pronunciation o."
+    },
+    {
+      "n": 22,
+      "verdict": "right",
+      "why": "The に rule box lists these three uses."
+    },
+    {
+      "n": 23,
+      "verdict": "right",
+      "why": "The で rule box teaches action location and means."
+    },
+    {
+      "n": 24,
+      "verdict": "right",
+      "why": "The へ rule box teaches direction, pronunciation e, and the alternative に."
+    }
+  ],
+  "missing": [],
+  "lines": [
+    "1. example: 田中{たなか}さんは 先生{せんせい}です。 = Mr. Tanaka is a teacher.",
+    "2. example: 雨{あめ}が 降{ふ}って います。 = It is raining.",
+    "3. example: パンを 食{た}べます。 = I eat bread.",
+    "4. example: 九時{くじ}に 寝{ね}ます。 = I go to bed at nine.",
+    "5. example: 駅{えき}で 待{ま}ちます。 = I'll wait at the station.",
+    "6. example: 日本{にほん}へ 行{い}きたいです。 = I want to go to Japan.",
+    "7. example: わたしは 学生{がくせい}です。 = I am a student.",
+    "8. example: 毎朝{まいあさ} コーヒーを 飲{の}みます。 = I drink coffee every morning.",
+    "9. example: 図書館{としょかん}で 本{ほん}を 読{よ}みます。 = I read books at the library.",
+    "10. example: 来週{らいしゅう} 京都{きょうと}へ 行{い}きます。 = I will go to Kyoto next week.",
+    "11. example: 机{つくえ}の 上{うえ}に ねこが います。 = There is a cat on the desk.",
+    "12. example: だれが 来{き}ましたか。 = Who came?",
+    "13. example: 七時{しちじ}に 起{お}きます。 = I get up at seven.",
+    "14. example: 友{とも}だちに 手紙{てがみ}を 書{か}きます。 = I write a letter to my friend.",
+    "15. example: バスで 学校{がっこう}へ 行{い}きます。 = I go to school by bus.",
+    "16. example: 兄{あに}は 医者{いしゃ}です。 = My older brother is a doctor.",
+    "17. example: 公園{こうえん}で テニスを します。 = I play tennis in the park.",
+    "18. example: あそこに 大{おお}きい 犬{いぬ}が います。 = There is a big dog over there.",
+    "19. pattern: Xは: Topic. \"As for X…\". Said wa. [key: は]",
+    "20. pattern: Xが: Subject. New information, \"who?\" answers, with います / あります. [key: が]",
+    "21. pattern: Xを: Object: the thing you eat, drink, read… Said o. [key: を]",
+    "22. pattern: Xに: Time (with a number), place where something is, the person you give to. [key: に]",
+    "23. pattern: Xで: Place where an action happens; means (\"by bus\"). [key: で]",
+    "24. pattern: Xへ: Direction, \"toward\". Said e. に is OK here too. [key: へ / に]"
+  ]
+}

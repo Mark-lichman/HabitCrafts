@@ -1,0 +1,515 @@
+{
+  "sheet": "gram-03-adjectives-blog",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "gram-03-adjectives-blog",
+        "title": "i-Adjectives vs na-Adjectives: the one rule that ends the mix-ups",
+        "notes": [
+          "The rebel: いい (good) borrows its forms from the old word よい. So it's よくないです and よかったです, never いくない. I highlighted those in yellow below.",
+          "Trap word: きれい ends in い but it's a na-adjective. The い is part of the word (綺麗), not an ending. Same story for きらい (disliked)."
+        ],
+        "items": [
+          {
+            "kind": "word",
+            "surface": "高い",
+            "kana": "たかい",
+            "en": "expensive, tall",
+            "class": "i-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "おいしい",
+            "kana": "おいしい",
+            "en": "tasty",
+            "class": "i-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "いい",
+            "kana": "いい",
+            "en": "good",
+            "class": "i-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "静か",
+            "kana": "しずか",
+            "en": "quiet",
+            "class": "na-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "きれい",
+            "kana": "きれい",
+            "en": "pretty, clean",
+            "class": "na-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "元気",
+            "kana": "げんき",
+            "en": "healthy, lively",
+            "class": "na-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "きらい",
+            "kana": "きらい",
+            "en": "disliked",
+            "class": "na-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "古い",
+            "kana": "ふるい",
+            "en": "old",
+            "class": "i-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "パン屋",
+            "kana": "パンや",
+            "en": "bakery"
+          },
+          {
+            "kind": "word",
+            "surface": "町",
+            "kana": "まち",
+            "en": "town"
+          },
+          {
+            "kind": "word",
+            "surface": "小さい",
+            "kana": "ちいさい",
+            "en": "small",
+            "class": "i-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "安い",
+            "kana": "やすい",
+            "en": "cheap",
+            "class": "i-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "天気",
+            "kana": "てんき",
+            "en": "weather"
+          },
+          {
+            "kind": "word",
+            "surface": "にぎやか",
+            "kana": "にぎやか",
+            "en": "lively",
+            "class": "na-adj"
+          },
+          {
+            "kind": "word",
+            "surface": "大好き",
+            "kana": "だいすき",
+            "en": "love, really like",
+            "class": "na-adj"
+          }
+        ],
+        "examples": [
+          {
+            "text": "古{ふる}い パン屋{や}",
+            "en": "an old bakery"
+          },
+          {
+            "text": "静{しず}かな 町{まち}",
+            "en": "a quiet town"
+          },
+          {
+            "text": "よくないです",
+            "en": "It is not good.",
+            "wrong": "いくない",
+            "why": "いい borrows its forms from the old word よい, so it is よくない, never いくない."
+          },
+          {
+            "text": "わたしの 町{まち}は 小{ちい}さいですが、 とても 静{しず}かです。",
+            "en": "My town is small, but it is very quiet."
+          },
+          {
+            "text": "駅{えき}の 前{まえ}に 古{ふる}い パン屋{や}が あります。",
+            "en": "In front of the station there is an old bakery."
+          },
+          {
+            "text": "そこの パンは 安{やす}くて、 おいしいです。",
+            "en": "The bread there is cheap and tasty."
+          },
+          {
+            "text": "きのうは 天気{てんき}が よかったです。",
+            "en": "Yesterday the weather was good."
+          },
+          {
+            "text": "でも、 公園{こうえん}は にぎやかじゃ ありませんでした。",
+            "en": "But the park was not lively."
+          },
+          {
+            "text": "わたしは この 静{しず}かな 町{まち}が 大好{だいす}きです。",
+            "en": "I love this quiet town."
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "い-adjective negative: swap the last い for くない (add です to stay polite)",
+            "explain": "An i-adjective bends its own ending: 高い becomes 高くない, and 高くないです in polite speech.",
+            "key": "くない"
+          },
+          {
+            "pattern": "い-adjective past: swap the last い for かった (add です to stay polite)",
+            "explain": "An i-adjective changes its ending for the past: 高い becomes 高かった, and 高かったです in polite speech.",
+            "key": "かった"
+          },
+          {
+            "pattern": "い-adjective past negative: くなかった (add です to stay polite)",
+            "explain": "The table shows 高くなかったです and おいしくなかったです for the past negative.",
+            "key": "くなかった"
+          },
+          {
+            "pattern": "いい (good) uses the forms of よい: よくない, よかった, よくなかった",
+            "explain": "いい borrows its forms from the old word よい, so it is よくないです and よかったです, never いくない.",
+            "key": "よく",
+            "keys": [
+              "よかった",
+              "よくなかった"
+            ]
+          },
+          {
+            "pattern": "い-adjective before a noun",
+            "explain": "Before a noun an i-adjective is put in front of it as it is: 古い パン屋, an old bakery.",
+            "key": "い"
+          },
+          {
+            "pattern": "な-adjective negative: じゃ ありません",
+            "explain": "A na-adjective never changes. It behaves like a noun, and です changes instead: 静かです becomes 静かじゃ ありません.",
+            "key": "じゃ ありません"
+          },
+          {
+            "pattern": "な-adjective past: でした",
+            "explain": "A na-adjective never changes. です changes to でした for the past: 静かでした.",
+            "key": "でした"
+          },
+          {
+            "pattern": "な-adjective past negative: じゃ ありませんでした",
+            "explain": "The table shows 静かじゃ ありませんでした for the past negative.",
+            "key": "じゃ ありませんでした"
+          },
+          {
+            "pattern": "な-adjective before a noun: adjective + な + noun",
+            "explain": "The な only shows up before a noun: 静かな 町, a quiet town.",
+            "key": "な"
+          }
+        ],
+        "tables": [
+          {
+            "title": "い-adjectives and な-adjectives",
+            "cells": [
+              [
+                "Adjective",
+                "Present",
+                "Negative",
+                "Past",
+                "Past negative"
+              ],
+              [
+                "い-adjectives",
+                "い-adjectives",
+                "い-adjectives",
+                "い-adjectives",
+                "い-adjectives"
+              ],
+              [
+                "高{たか}い (expensive)",
+                "高{たか}いです",
+                "高{たか}くないです",
+                "高{たか}かったです",
+                "高{たか}くなかったです"
+              ],
+              [
+                "おいしい (tasty)",
+                "おいしいです",
+                "おいしくないです",
+                "おいしかったです",
+                "おいしくなかったです"
+              ],
+              [
+                "いい (good)",
+                "いいです",
+                "よくないです",
+                "よかったです",
+                "よくなかったです"
+              ],
+              [
+                "な-adjectives",
+                "な-adjectives",
+                "な-adjectives",
+                "な-adjectives",
+                "な-adjectives"
+              ],
+              [
+                "静{しず}か (quiet)",
+                "静{しず}かです",
+                "静{しず}かじゃ ありません",
+                "静{しず}かでした",
+                "静{しず}かじゃ ありませんでした"
+              ],
+              [
+                "きれい (pretty, clean)",
+                "きれいです",
+                "きれいじゃ ありません",
+                "きれいでした",
+                "きれいじゃ ありませんでした"
+              ],
+              [
+                "元気{げんき} (healthy)",
+                "元気{げんき}です",
+                "元気{げんき}じゃ ありません",
+                "元気{げんき}でした",
+                "元気{げんき}じゃ ありませんでした"
+              ]
+            ],
+            "labelRows": 1,
+            "labelCols": 1,
+            "marked": [
+              [
+                4,
+                2,
+                "いい borrows its forms from よい"
+              ],
+              [
+                4,
+                3,
+                "いい borrows its forms from よい"
+              ],
+              [
+                4,
+                4,
+                "いい borrows its forms from よい"
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The sheet gives 高い with this reading, both meanings, and i-adjective classification."
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The sheet teaches おいしい as an i-adjective meaning tasty."
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The sheet teaches いい as an irregular i-adjective meaning good."
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The sheet gives 静か as しずか, meaning quiet, in the na-adjective family."
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The table gives both meanings and explicitly identifies きれい as a na-adjective."
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The explanation gives 元気 as げんき with both meanings and na-adjective classification."
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The trap-word note teaches きらい as a na-adjective meaning disliked."
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The vocabulary list gives 古い as ふるい, meaning old."
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The vocabulary list gives パン屋 with the reading パンや and meaning bakery."
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The vocabulary list gives 町 as まち, meaning town."
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The vocabulary list gives 小さい as ちいさい, meaning small."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "The vocabulary list gives 安い as やすい, meaning cheap."
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "The vocabulary list gives 天気 as てんき, meaning weather."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "The vocabulary list gives にぎやか(な) as lively."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The vocabulary list gives 大好き(な) as だいすき, meaning love or really like."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "The sheet prints 古い パン屋 with these readings and the translation an old bakery."
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "The sheet prints 静かな 町 with these readings and the translation a quiet town."
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "The irregular-adjective note prints よくないです and explicitly rejects いくない."
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "This is the first sentence of the passage with its supplied translation."
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "This is the second sentence of the passage with its supplied translation."
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "This is the third sentence of the passage with its supplied translation."
+    },
+    {
+      "n": 22,
+      "verdict": "right",
+      "why": "This is the fourth sentence of the passage with its supplied translation."
+    },
+    {
+      "n": 23,
+      "verdict": "right",
+      "why": "This is the fifth sentence of the passage with its supplied translation."
+    },
+    {
+      "n": 24,
+      "verdict": "right",
+      "why": "This is the sixth sentence of the passage with its supplied translation."
+    },
+    {
+      "n": 25,
+      "verdict": "right",
+      "why": "The explanation teaches replacing final い with くない and adding です for politeness."
+    },
+    {
+      "n": 26,
+      "verdict": "right",
+      "why": "The explanation teaches replacing final い with かった and adding です for politeness."
+    },
+    {
+      "n": 27,
+      "verdict": "right",
+      "why": "The table prints both cited past-negative forms."
+    },
+    {
+      "n": 28,
+      "verdict": "right",
+      "why": "The note and table teach the よい-based negative, past, and past-negative forms of いい."
+    },
+    {
+      "n": 29,
+      "verdict": "right",
+      "why": "The sheet teaches placing an unchanged i-adjective before a noun using 古い パン屋."
+    },
+    {
+      "n": 30,
+      "verdict": "right",
+      "why": "The explanation and table teach the na-adjective negative with じゃ ありません."
+    },
+    {
+      "n": 31,
+      "verdict": "right",
+      "why": "The explanation and table teach the na-adjective past with でした."
+    },
+    {
+      "n": 32,
+      "verdict": "right",
+      "why": "The table gives 静かじゃ ありませんでした as the past negative."
+    },
+    {
+      "n": 33,
+      "verdict": "right",
+      "why": "The sheet explicitly teaches adding な before a noun using 静かな 町."
+    },
+    {
+      "n": 34,
+      "verdict": "wrong",
+      "why": "The marked-cell list omits the pink warning cell containing きれい (pretty, clean)."
+    }
+  ],
+  "missing": [
+    "い形容詞（いけいようし）— i-adjectives.",
+    "な形容詞（なけいようし）— na-adjectives.",
+    "よい — the older word for good whose forms are used by いい.",
+    "きれい and きらい end in い, but that い is part of the word rather than an i-adjective ending.",
+    "Adjective て-forms: 安くて（やすくて）and 静かで（しずかで）."
+  ],
+  "lines": [
+    "1. item (word): 高い (たかい) = expensive, tall [class: i-adj]",
+    "2. item (word): おいしい (おいしい) = tasty [class: i-adj]",
+    "3. item (word): いい (いい) = good [class: i-adj]",
+    "4. item (word): 静か (しずか) = quiet [class: na-adj]",
+    "5. item (word): きれい (きれい) = pretty, clean [class: na-adj]",
+    "6. item (word): 元気 (げんき) = healthy, lively [class: na-adj]",
+    "7. item (word): きらい (きらい) = disliked [class: na-adj]",
+    "8. item (word): 古い (ふるい) = old [class: i-adj]",
+    "9. item (word): パン屋 (パンや) = bakery",
+    "10. item (word): 町 (まち) = town",
+    "11. item (word): 小さい (ちいさい) = small [class: i-adj]",
+    "12. item (word): 安い (やすい) = cheap [class: i-adj]",
+    "13. item (word): 天気 (てんき) = weather",
+    "14. item (word): にぎやか (にぎやか) = lively [class: na-adj]",
+    "15. item (word): 大好き (だいすき) = love, really like [class: na-adj]",
+    "16. example: 古{ふる}い パン屋{や} = an old bakery",
+    "17. example: 静{しず}かな 町{まち} = a quiet town",
+    "18. example: よくないです = It is not good. [wrong: いくない; why: いい borrows its forms from the old word よい, so it is よくない, never いくない.]",
+    "19. example: わたしの 町{まち}は 小{ちい}さいですが、 とても 静{しず}かです。 = My town is small, but it is very quiet.",
+    "20. example: 駅{えき}の 前{まえ}に 古{ふる}い パン屋{や}が あります。 = In front of the station there is an old bakery.",
+    "21. example: そこの パンは 安{やす}くて、 おいしいです。 = The bread there is cheap and tasty.",
+    "22. example: きのうは 天気{てんき}が よかったです。 = Yesterday the weather was good.",
+    "23. example: でも、 公園{こうえん}は にぎやかじゃ ありませんでした。 = But the park was not lively.",
+    "24. example: わたしは この 静{しず}かな 町{まち}が 大好{だいす}きです。 = I love this quiet town.",
+    "25. pattern: い-adjective negative: swap the last い for くない (add です to stay polite): An i-adjective bends its own ending: 高い becomes 高くない, and 高くないです in polite speech. [key: くない]",
+    "26. pattern: い-adjective past: swap the last い for かった (add です to stay polite): An i-adjective changes its ending for the past: 高い becomes 高かった, and 高かったです in polite speech. [key: かった]",
+    "27. pattern: い-adjective past negative: くなかった (add です to stay polite): The table shows 高くなかったです and おいしくなかったです for the past negative. [key: くなかった]",
+    "28. pattern: いい (good) uses the forms of よい: よくない, よかった, よくなかった: いい borrows its forms from the old word よい, so it is よくないです and よかったです, never いくない. [key: よく / よかった / よくなかった]",
+    "29. pattern: い-adjective before a noun: Before a noun an i-adjective is put in front of it as it is: 古い パン屋, an old bakery. [key: い]",
+    "30. pattern: な-adjective negative: じゃ ありません: A na-adjective never changes. It behaves like a noun, and です changes instead: 静かです becomes 静かじゃ ありません. [key: じゃ ありません]",
+    "31. pattern: な-adjective past: でした: A na-adjective never changes. です changes to でした for the past: 静かでした. [key: でした]",
+    "32. pattern: な-adjective past negative: じゃ ありませんでした: The table shows 静かじゃ ありませんでした for the past negative. [key: じゃ ありませんでした]",
+    "33. pattern: な-adjective before a noun: adjective + な + noun: The な only shows up before a noun: 静かな 町, a quiet town. [key: な]",
+    "34. table: い-adjectives and な-adjectives, 9 rows, header Adjective | Present | Negative | Past | Past negative; marked cells: よくないです (row 4, column 2), よかったです (row 4, column 3), よくなかったです (row 4, column 4)"
+  ]
+}

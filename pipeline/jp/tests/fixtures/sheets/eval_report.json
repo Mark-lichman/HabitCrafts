@@ -1,0 +1,396 @@
+{
+  "plan": "docs/plans/2026-12-16-sheet-upload-and-extraction.md, Task 16, D19, D20",
+  "bar": "miss",
+  "barValues": {
+    "itemRecall": 0.85,
+    "itemPrecision": 0.9,
+    "judgeWrong": 0.05,
+    "markedCells": 0.9
+  },
+  "extractor": "anthropic/claude-sonnet-5.5",
+  "judge": "openai/gpt-6.1-sol",
+  "heldOut": {
+    "sheets": [
+      "gram-03-adjectives-blog",
+      "jlpt-02-counters",
+      "talk-03-jikoshoukai",
+      "tutor-02-class-handout"
+    ],
+    "numbers": {
+      "itemRecall": 0.9412,
+      "itemPrecision": 0.9846,
+      "judgeWrong": 0.0084,
+      "markedCells": 0.68,
+      "exampleRecall": 1.0,
+      "examplePrecision": 0.7879,
+      "patternRecall": 0.9333,
+      "patternPrecision": 0.7778
+    }
+  },
+  "tuning": {
+    "sheets": [
+      "gram-01-te-form-chart",
+      "gram-02-particle-worksheet",
+      "jlpt-01-n5-kanji",
+      "jlpt-03-n4-flashcards",
+      "talk-01-restaurant-roleplay",
+      "talk-02-travel-phrases",
+      "tutor-01-lesson-notes",
+      "tutor-03-whiteboard-photo"
+    ],
+    "numbers": {
+      "itemRecall": 1.0,
+      "itemPrecision": 0.9921,
+      "judgeWrong": 0.0,
+      "markedCells": 1.0,
+      "exampleRecall": 0.9825,
+      "examplePrecision": 0.9825,
+      "patternRecall": 0.9565,
+      "patternPrecision": 0.8148
+    }
+  },
+  "perSheet": {
+    "gram-01-te-form-chart": {
+      "items": {
+        "key": 18,
+        "got": 18,
+        "matched": 18
+      },
+      "examples": {
+        "key": 5,
+        "got": 5,
+        "matched": 5
+      },
+      "patterns": {
+        "key": 9,
+        "got": 10,
+        "matched": 8
+      },
+      "marks": {
+        "key": 2,
+        "got": 2,
+        "matched": 2
+      },
+      "judge": {
+        "judged": 34,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "gram-02-particle-worksheet": {
+      "items": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "examples": {
+        "key": 18,
+        "got": 18,
+        "matched": 18
+      },
+      "patterns": {
+        "key": 6,
+        "got": 6,
+        "matched": 6
+      },
+      "marks": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 24,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "gram-03-adjectives-blog": {
+      "items": {
+        "key": 15,
+        "got": 15,
+        "matched": 15
+      },
+      "examples": {
+        "key": 8,
+        "got": 9,
+        "matched": 8
+      },
+      "patterns": {
+        "key": 8,
+        "got": 9,
+        "matched": 8
+      },
+      "marks": {
+        "key": 3,
+        "got": 3,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 34,
+        "wrong": 1,
+        "unsure": 0
+      }
+    },
+    "jlpt-01-n5-kanji": {
+      "items": {
+        "key": 30,
+        "got": 30,
+        "matched": 30
+      },
+      "examples": {
+        "key": 5,
+        "got": 5,
+        "matched": 5
+      },
+      "patterns": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "marks": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 35,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "jlpt-02-counters": {
+      "items": {
+        "key": 15,
+        "got": 15,
+        "matched": 15
+      },
+      "examples": {
+        "key": 6,
+        "got": 6,
+        "matched": 6
+      },
+      "patterns": {
+        "key": 2,
+        "got": 2,
+        "matched": 2
+      },
+      "marks": {
+        "key": 17,
+        "got": 17,
+        "matched": 17
+      },
+      "judge": {
+        "judged": 24,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "jlpt-03-n4-flashcards": {
+      "items": {
+        "key": 12,
+        "got": 12,
+        "matched": 12
+      },
+      "examples": {
+        "key": 4,
+        "got": 4,
+        "matched": 4
+      },
+      "patterns": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "marks": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 16,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "talk-01-restaurant-roleplay": {
+      "items": {
+        "key": 27,
+        "got": 27,
+        "matched": 27
+      },
+      "examples": {
+        "key": 16,
+        "got": 16,
+        "matched": 15
+      },
+      "patterns": {
+        "key": 3,
+        "got": 3,
+        "matched": 3
+      },
+      "marks": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 46,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "talk-02-travel-phrases": {
+      "items": {
+        "key": 20,
+        "got": 20,
+        "matched": 20
+      },
+      "examples": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "patterns": {
+        "key": 1,
+        "got": 1,
+        "matched": 1
+      },
+      "marks": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 21,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "talk-03-jikoshoukai": {
+      "items": {
+        "key": 20,
+        "got": 17,
+        "matched": 16
+      },
+      "examples": {
+        "key": 7,
+        "got": 7,
+        "matched": 7
+      },
+      "patterns": {
+        "key": 4,
+        "got": 5,
+        "matched": 4
+      },
+      "marks": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 29,
+        "wrong": 0,
+        "unsure": 1
+      }
+    },
+    "tutor-01-lesson-notes": {
+      "items": {
+        "key": 9,
+        "got": 10,
+        "matched": 9
+      },
+      "examples": {
+        "key": 6,
+        "got": 6,
+        "matched": 6
+      },
+      "patterns": {
+        "key": 2,
+        "got": 5,
+        "matched": 2
+      },
+      "marks": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 21,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "tutor-02-class-handout": {
+      "items": {
+        "key": 18,
+        "got": 18,
+        "matched": 18
+      },
+      "examples": {
+        "key": 5,
+        "got": 11,
+        "matched": 5
+      },
+      "patterns": {
+        "key": 1,
+        "got": 2,
+        "matched": 0
+      },
+      "marks": {
+        "key": 1,
+        "got": 1,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 32,
+        "wrong": 0,
+        "unsure": 0
+      }
+    },
+    "tutor-03-whiteboard-photo": {
+      "items": {
+        "key": 10,
+        "got": 10,
+        "matched": 10
+      },
+      "examples": {
+        "key": 3,
+        "got": 3,
+        "matched": 3
+      },
+      "patterns": {
+        "key": 2,
+        "got": 2,
+        "matched": 2
+      },
+      "marks": {
+        "key": 0,
+        "got": 0,
+        "matched": 0
+      },
+      "judge": {
+        "judged": 15,
+        "wrong": 0,
+        "unsure": 0
+      }
+    }
+  },
+  "prompt": "firebase/sheet_functions/prompt.md",
+  "promptSha256": "78ee919efd8b942f8136e1a68f254b2694c35e1e031682bb00256b82e1573e82",
+  "keySha256": {
+    "gram-01-te-form-chart": "2cc42e909aa13cb8c21d8ed5ed7e61952e8a91783ec6643452aeadd8fbd287c2",
+    "gram-02-particle-worksheet": "d4c0b8fd36d2f3508d5dabb6c3e3b8b3e4fa6ebfc2af6dfafe0af919c9b9f5e9",
+    "gram-03-adjectives-blog": "c93c9fc849e851d41d2ec551c98ea3fb0c3c21ed73e1b1222606f1420682f787",
+    "jlpt-01-n5-kanji": "34934045476fe062c7f68ca3983b1e042d1e32cc35ff7d1ada83d9736c207063",
+    "jlpt-02-counters": "91eba6622c2cba79ea7bc96b01fa73aabd47d254d1222d8d25bb36f21022e9cd",
+    "jlpt-03-n4-flashcards": "7b8fb02215b0c115bf321344b03208c1ae70e761f1ad5eabfcba12d0474abebd",
+    "talk-01-restaurant-roleplay": "717622efce134ec47115606be01bdd739724db4840dbeb7c18895abc2790ba6f",
+    "talk-02-travel-phrases": "c2f5d98743745d18ed184af52842c2030606e4c6ba3d443da8f2f2fe6fdc3091",
+    "talk-03-jikoshoukai": "93206a3d8fd795845604745c16ef26628e050a8e0049e9d0c99f83bac9f028d6",
+    "tutor-01-lesson-notes": "216f2e7c063150678a0996095f4193fe51f72b24a2c620422af12d156223e734",
+    "tutor-02-class-handout": "f7bff7a476a3f473a40f5112923b6791c11742e35a0228489db22378fc1c2b75",
+    "tutor-03-whiteboard-photo": "fe1567452a06df822ef5a7319153b44d79124ca9536db36a3984f309cb60547d"
+  },
+  "spentUsd": 2.8247,
+  "ranAt": "2026-12-20T05:29:44Z"
+}

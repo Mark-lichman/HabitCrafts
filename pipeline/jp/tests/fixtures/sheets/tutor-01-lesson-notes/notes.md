@@ -35,9 +35,9 @@ All names (Sam, Haruka) and all sentences are invented.
 - **Emoji and chat tone** (✏️ 👏 📝) mixed into headings.
 
 ## Contract gaps found
-- No field for a **correction** (wrong sentence, right sentence, reason). The pair is the core of
-  tutor notes; the lean record can keep only the right half as a plain example and loses the
-  reason and the error the student made.
-- No field to say an item's **surface was printed only in romaji** (`sugoku`). `surface` must
-  then be invented kana.
-- No place for **homework / tasks**.
+These were found against contract v1. Contract v2 (plan 2026-12-16-sheet-upload-and-extraction,
+D13) closed the first two, and gold now uses them:
+- A **correction** (wrong sentence, right sentence, reason) is an example with `wrong` and `why`.
+  Gold writes the five corrections that way.
+- An item **printed only in romaji** (`sugoku`) carries `from: romaji`.
+- Still open: no place for **homework / tasks**.

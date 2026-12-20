@@ -1,22 +1,26 @@
 {
   "id": "gram-03-adjectives-blog",
   "title": "i-Adjectives vs na-Adjectives: the one rule that ends the mix-ups",
+  "notes": [
+    "The rebel: いい (good) borrows its forms from the old word よい. So it's よくないです and よかったです, never いくない.",
+    "Trap word: きれい ends in い but it's a na-adjective. The い is part of the word (綺麗), not an ending. Same story for きらい (disliked)."
+  ],
   "items": [
-    {"kind": "i-adjective", "surface": "高い", "kana": "たかい", "en": "expensive, tall"},
-    {"kind": "i-adjective", "surface": "おいしい", "kana": "おいしい", "en": "tasty"},
-    {"kind": "i-adjective", "surface": "いい", "kana": "いい", "en": "good"},
-    {"kind": "na-adjective", "surface": "静か", "kana": "しずか", "en": "quiet"},
-    {"kind": "na-adjective", "surface": "きれい", "kana": "きれい", "en": "pretty, clean"},
-    {"kind": "na-adjective", "surface": "元気", "kana": "げんき", "en": "healthy, lively"},
-    {"kind": "na-adjective", "surface": "きらい", "kana": "きらい", "en": "disliked"},
+    {"kind": "i-adjective", "surface": "高い", "kana": "たかい", "en": "expensive, tall", "class": "i-adj"},
+    {"kind": "i-adjective", "surface": "おいしい", "kana": "おいしい", "en": "tasty", "class": "i-adj"},
+    {"kind": "i-adjective", "surface": "いい", "kana": "いい", "en": "good", "class": "i-adj"},
+    {"kind": "na-adjective", "surface": "静か", "kana": "しずか", "en": "quiet", "class": "na-adj"},
+    {"kind": "na-adjective", "surface": "きれい", "kana": "きれい", "en": "pretty, clean", "class": "na-adj"},
+    {"kind": "na-adjective", "surface": "元気", "kana": "げんき", "en": "healthy, lively", "class": "na-adj"},
+    {"kind": "na-adjective", "surface": "きらい", "kana": "きらい", "en": "disliked", "class": "na-adj"},
     {"kind": "word", "surface": "町", "kana": "まち", "en": "town"},
-    {"kind": "i-adjective", "surface": "小さい", "kana": "ちいさい", "en": "small"},
-    {"kind": "i-adjective", "surface": "古い", "kana": "ふるい", "en": "old"},
+    {"kind": "i-adjective", "surface": "小さい", "kana": "ちいさい", "en": "small", "class": "i-adj"},
+    {"kind": "i-adjective", "surface": "古い", "kana": "ふるい", "en": "old", "class": "i-adj"},
     {"kind": "word", "surface": "パン屋", "kana": "パンや", "en": "bakery"},
-    {"kind": "i-adjective", "surface": "安い", "kana": "やすい", "en": "cheap"},
+    {"kind": "i-adjective", "surface": "安い", "kana": "やすい", "en": "cheap", "class": "i-adj"},
     {"kind": "word", "surface": "天気", "kana": "てんき", "en": "weather"},
-    {"kind": "na-adjective", "surface": "にぎやか", "kana": "にぎやか", "en": "lively"},
-    {"kind": "na-adjective", "surface": "大好き", "kana": "だいすき", "en": "love, really like"}
+    {"kind": "na-adjective", "surface": "にぎやか", "kana": "にぎやか", "en": "lively", "class": "na-adj"},
+    {"kind": "na-adjective", "surface": "大好き", "kana": "だいすき", "en": "love, really like", "class": "na-adj"}
   ],
   "examples": [
     {"text": "古{ふる}い パン屋{や}", "en": "an old bakery"},

@@ -1,0 +1,507 @@
+{
+  "sheet": "jlpt-02-counters",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "jlpt-02-counters",
+        "title": "数え方 Counters — つ・枚・本・匹・人",
+        "notes": [
+          "red cells = the sound changes (っ, ぼ/ぽ, び/ぴ) or the reading is special — memorise these!"
+        ],
+        "items": [
+          {
+            "kind": "counter",
+            "surface": "〜つ",
+            "kana": "つ",
+            "en": "general things (up to 10)"
+          },
+          {
+            "kind": "counter",
+            "surface": "〜枚",
+            "kana": "まい",
+            "en": "flat, thin things"
+          },
+          {
+            "kind": "counter",
+            "surface": "〜本",
+            "kana": "ほん",
+            "en": "long, thin things",
+            "variants": [
+              "ぽん",
+              "ぼん"
+            ]
+          },
+          {
+            "kind": "counter",
+            "surface": "〜匹",
+            "kana": "ひき",
+            "en": "small animals",
+            "variants": [
+              "ぴき",
+              "びき"
+            ]
+          },
+          {
+            "kind": "counter",
+            "surface": "〜人",
+            "kana": "にん",
+            "en": "people"
+          },
+          {
+            "kind": "word",
+            "surface": "りんご",
+            "kana": "りんご",
+            "en": "apple",
+            "parent": "〜つ"
+          },
+          {
+            "kind": "word",
+            "surface": "箱",
+            "kana": "はこ",
+            "en": "box",
+            "parent": "〜つ"
+          },
+          {
+            "kind": "word",
+            "surface": "紙",
+            "kana": "かみ",
+            "en": "paper",
+            "parent": "〜枚"
+          },
+          {
+            "kind": "word",
+            "surface": "皿",
+            "kana": "さら",
+            "en": "plate",
+            "parent": "〜枚"
+          },
+          {
+            "kind": "word",
+            "surface": "シャツ",
+            "kana": "シャツ",
+            "en": "shirt",
+            "parent": "〜枚"
+          },
+          {
+            "kind": "word",
+            "surface": "えんぴつ",
+            "kana": "えんぴつ",
+            "en": "pencil",
+            "parent": "〜本"
+          },
+          {
+            "kind": "word",
+            "surface": "かさ",
+            "kana": "かさ",
+            "en": "umbrella",
+            "parent": "〜本"
+          },
+          {
+            "kind": "word",
+            "surface": "びん",
+            "kana": "びん",
+            "en": "bottle",
+            "parent": "〜本"
+          },
+          {
+            "kind": "word",
+            "surface": "ねこ",
+            "kana": "ねこ",
+            "en": "cat",
+            "parent": "〜匹"
+          },
+          {
+            "kind": "word",
+            "surface": "魚",
+            "kana": "さかな",
+            "en": "fish",
+            "parent": "〜匹"
+          }
+        ],
+        "examples": [
+          {
+            "text": "りんごを 三{みっ}つ ください。",
+            "en": "Three apples, please."
+          },
+          {
+            "text": "切手{きって}を 五枚{ごまい} ください。",
+            "en": "Five stamps, please."
+          },
+          {
+            "text": "かさが 二本{にほん} あります。",
+            "en": "There are two umbrellas."
+          },
+          {
+            "text": "ねこが 三匹{さんびき} います。",
+            "en": "There are three cats."
+          },
+          {
+            "text": "うちの 家族{かぞく}は 四人{よにん}です。",
+            "en": "There are four people in my family."
+          },
+          {
+            "text": "えんぴつは 何本{なんぼん} ありますか。",
+            "en": "How many pencils are there?"
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "Noun + particle + number + counter",
+            "explain": "The number plus counter usually comes after the noun and its particle, as in りんごを 三つ ください。 The counter depends on the shape or kind of thing.",
+            "key": "を",
+            "keys": [
+              "が"
+            ]
+          },
+          {
+            "pattern": "何 + counter",
+            "explain": "To ask how many, put 何 before the counter (なんぼん, なんまい, なんびき, なんにん); for 〜つ the word is いくつ. Example: えんぴつは 何本 ありますか。",
+            "key": "何"
+          }
+        ],
+        "tables": [
+          {
+            "title": "数え方 Counters",
+            "cells": [
+              [
+                "",
+                "〜つ",
+                "〜枚",
+                "〜本",
+                "〜匹",
+                "〜人"
+              ],
+              [
+                "1",
+                "ひとつ",
+                "いちまい",
+                "いっぽん",
+                "いっぴき",
+                "ひとり"
+              ],
+              [
+                "2",
+                "ふたつ",
+                "にまい",
+                "にほん",
+                "にひき",
+                "ふたり"
+              ],
+              [
+                "3",
+                "みっつ",
+                "さんまい",
+                "さんぼん",
+                "さんびき",
+                "さんにん"
+              ],
+              [
+                "4",
+                "よっつ",
+                "よんまい",
+                "よんほん",
+                "よんひき",
+                "よにん"
+              ],
+              [
+                "5",
+                "いつつ",
+                "ごまい",
+                "ごほん",
+                "ごひき",
+                "ごにん"
+              ],
+              [
+                "6",
+                "むっつ",
+                "ろくまい",
+                "ろっぽん",
+                "ろっぴき",
+                "ろくにん"
+              ],
+              [
+                "7",
+                "ななつ",
+                "ななまい",
+                "ななほん",
+                "ななひき",
+                "ななにん・しちにん"
+              ],
+              [
+                "8",
+                "やっつ",
+                "はちまい",
+                "はっぽん",
+                "はっぴき",
+                "はちにん"
+              ],
+              [
+                "9",
+                "ここのつ",
+                "きゅうまい",
+                "きゅうほん",
+                "きゅうひき",
+                "きゅうにん"
+              ],
+              [
+                "10",
+                "とお",
+                "じゅうまい",
+                "じゅっぽん",
+                "じゅっぴき",
+                "じゅうにん"
+              ],
+              [
+                "?",
+                "いくつ",
+                "なんまい",
+                "なんぼん",
+                "なんびき",
+                "なんにん"
+              ]
+            ],
+            "labelRows": 1,
+            "labelCols": 1,
+            "marked": [
+              [
+                1,
+                3,
+                "sound change"
+              ],
+              [
+                1,
+                4,
+                "sound change"
+              ],
+              [
+                1,
+                5,
+                "special reading"
+              ],
+              [
+                2,
+                5,
+                "special reading"
+              ],
+              [
+                3,
+                3,
+                "sound change"
+              ],
+              [
+                3,
+                4,
+                "sound change"
+              ],
+              [
+                4,
+                5,
+                "special reading"
+              ],
+              [
+                6,
+                3,
+                "sound change"
+              ],
+              [
+                6,
+                4,
+                "sound change"
+              ],
+              [
+                8,
+                3,
+                "sound change"
+              ],
+              [
+                8,
+                4,
+                "sound change"
+              ],
+              [
+                10,
+                1,
+                "special reading"
+              ],
+              [
+                10,
+                3,
+                "sound change"
+              ],
+              [
+                10,
+                4,
+                "sound change"
+              ],
+              [
+                11,
+                1,
+                "special reading"
+              ],
+              [
+                11,
+                3,
+                "sound change"
+              ],
+              [
+                11,
+                4,
+                "sound change"
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The table defines 〜つ as counting general things up to ten."
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The table defines 〜枚 as counting flat, thin things."
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The table defines 〜本 as counting long, thin things."
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The table defines 〜匹 as counting small animals."
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The table defines 〜人 as counting people."
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The sheet labels the apple picture りんご."
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The box picture is labeled 箱 with the reading はこ."
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The paper picture is labeled 紙 with the reading かみ."
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The plate picture is labeled 皿 with the reading さら."
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The shirt picture is labeled シャツ."
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The pencil picture is labeled えんぴつ."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "The umbrella picture is labeled かさ."
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "The bottle picture is labeled びん."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "The cat picture is labeled ねこ."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The fish picture is labeled 魚 with the reading さかな."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "Example 1 prints this sentence, reading, and translation."
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "Example 2 prints this sentence, readings, and translation."
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "Example 3 prints this sentence, reading, and translation."
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "Example 4 prints this sentence, reading, and translation."
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "Example 5 prints this sentence, readings, and translation."
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "Example 6 prints this sentence, reading, and translation."
+    },
+    {
+      "n": 22,
+      "verdict": "right",
+      "why": "The introduction explains this word order and how the counter is chosen."
+    },
+    {
+      "n": 23,
+      "verdict": "right",
+      "why": "The question row and example 6 teach these question forms and readings."
+    },
+    {
+      "n": 24,
+      "verdict": "right",
+      "why": "The table has the stated header and eleven data rows, with all listed cells marked red."
+    }
+  ],
+  "missing": [],
+  "lines": [
+    "1. item (counter): 〜つ (つ) = general things (up to 10)",
+    "2. item (counter): 〜枚 (まい) = flat, thin things",
+    "3. item (counter): 〜本 (ほん) = long, thin things",
+    "4. item (counter): 〜匹 (ひき) = small animals",
+    "5. item (counter): 〜人 (にん) = people",
+    "6. item (word): りんご (りんご) = apple",
+    "7. item (word): 箱 (はこ) = box",
+    "8. item (word): 紙 (かみ) = paper",
+    "9. item (word): 皿 (さら) = plate",
+    "10. item (word): シャツ (シャツ) = shirt",
+    "11. item (word): えんぴつ (えんぴつ) = pencil",
+    "12. item (word): かさ (かさ) = umbrella",
+    "13. item (word): びん (びん) = bottle",
+    "14. item (word): ねこ (ねこ) = cat",
+    "15. item (word): 魚 (さかな) = fish",
+    "16. example: りんごを 三{みっ}つ ください。 = Three apples, please.",
+    "17. example: 切手{きって}を 五枚{ごまい} ください。 = Five stamps, please.",
+    "18. example: かさが 二本{にほん} あります。 = There are two umbrellas.",
+    "19. example: ねこが 三匹{さんびき} います。 = There are three cats.",
+    "20. example: うちの 家族{かぞく}は 四人{よにん}です。 = There are four people in my family.",
+    "21. example: えんぴつは 何本{なんぼん} ありますか。 = How many pencils are there?",
+    "22. pattern: Noun + particle + number + counter: The number plus counter usually comes after the noun and its particle, as in りんごを 三つ ください。 The counter depends on the shape or kind of thing. [key: を / が]",
+    "23. pattern: 何 + counter: To ask how many, put 何 before the counter (なんぼん, なんまい, なんびき, なんにん); for 〜つ the word is いくつ. Example: えんぴつは 何本 ありますか。 [key: 何]",
+    "24. table: 数え方 Counters, 12 rows, header  | 〜つ | 〜枚 | 〜本 | 〜匹 | 〜人; marked cells: いっぽん (row 1, column 3), いっぴき (row 1, column 4), ひとり (row 1, column 5), ふたり (row 2, column 5), さんぼん (row 3, column 3), さんびき (row 3, column 4), よにん (row 4, column 5), ろっぽん (row 6, column 3), ろっぴき (row 6, column 4), はっぽん (row 8, column 3), はっぴき (row 8, column 4), とお (row 10, column 1), じゅっぽん (row 10, column 3), じゅっぴき (row 10, column 4), いくつ (row 11, column 1), なんぼん (row 11, column 3), なんびき (row 11, column 4)"
+  ]
+}
