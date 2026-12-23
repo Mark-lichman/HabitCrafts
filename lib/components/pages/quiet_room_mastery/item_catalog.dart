@@ -51,6 +51,7 @@
 // shows only English meanings to pick from ([wordHearOptions]). Its `text` is what it plays,
 // never what it shows. A word whose file has too few different meanings gets none.
 
+import '/quiet_room/course_source.dart' show CourseNoMaterial;
 import '/quiet_room/lesson_catalog.dart';
 import 'attempt.dart';
 import 'mastery_rule.dart';
@@ -427,6 +428,22 @@ class ItemCatalog {
     ]);
     _built = (grammar: grammar, lessons: lessons, catalog: catalog);
     return catalog;
+  }
+
+  /// The catalog of an account with no course: it holds no item.
+  static final ItemCatalog noCourse = ItemCatalog._(const []);
+
+  /// [load], or [noCourse] for an account whose only material is its own sheets
+  /// ([CourseNoMaterial]), so its ready sheets can still stand alone (#564). Any other
+  /// failure throws. A caller that keeps the course catalog must never keep [noCourse], so
+  /// a course added later loads on the next call.
+  static Future<ItemCatalog> loadOrNoCourse() async {
+    try {
+      return await load();
+    } on CourseNoMaterial {
+      // quiet: no course is a state of the account, and its ready sheets may stand alone
+      return noCourse;
+    }
   }
 
   ItemDef? byId(String id) => _byId[id];

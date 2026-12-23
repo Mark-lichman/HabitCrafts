@@ -17,7 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
-import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
+import '/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets, withOwnSheetItems;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'item_catalog.dart';
@@ -116,7 +117,8 @@ class QuietRoomReviewPage extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// Null loads the shipped catalog, or none for an account with no course
+  /// ([ItemCatalog.loadOrNoCourse]). Either way the items of the learner's own ready sheets
   /// follow (`withOwnSheetItems`).
   final ItemCatalog? catalog;
   final Clock clock;
@@ -128,7 +130,7 @@ class QuietRoomReviewPage extends StatefulWidget {
 class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
   JpStore? _store;
 
-  /// The course catalog, loaded once.
+  /// The course catalog, loaded once. [ItemCatalog.noCourse] is never kept here.
   ItemCatalog? _courseCatalog;
 
   /// [_courseCatalog] with the items of the learner's own ready sheets, per launch.
@@ -145,9 +147,23 @@ class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
   Future<void> _resolve() async {
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
-      final course =
-          _courseCatalog ??= widget.catalog ?? await ItemCatalog.load();
-      final lessons = await launchLessons();
+      final course = _courseCatalog ??
+          widget.catalog ??
+          await ItemCatalog.loadOrNoCourse();
+      // Only a real course catalog is kept, so a course added later loads (#564).
+      if (!identical(course, ItemCatalog.noCourse)) _courseCatalog = course;
+      Object? failure;
+      final lessons =
+          await launchLessons(courseLessonSheets, (e) => failure = e);
+      // An account with no course plans from its own ready sheets alone. With none, it has
+      // no material; with a failed read, the page shows the failure (noCourseError).
+      // launchLessons has reported it.
+      if (identical(course, ItemCatalog.noCourse) &&
+          (lessons == null || lessons.isEmpty)) {
+        final error = await noCourseError(failure);
+        if (mounted) setState(() => _error = error);
+        return;
+      }
       // The items of the learner's own ready sheets join, so the session can ask the ones
       // the plan holds (ownSheetItems, lesson_builder.dart).
       final catalog = _catalog = withOwnSheetItems(course, lessons);
