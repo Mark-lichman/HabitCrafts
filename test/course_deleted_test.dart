@@ -187,6 +187,36 @@ void main() {
         throwsA(isA<CourseNoMaterial>()));
   });
 
+  test('an account with no course writes no index on each load', () async {
+    final account = _Account()..hasCourse = false;
+    final materials = _Materials();
+    final cache = _CountingCache(MemoryCourseCache(keepsOffline: true));
+    final source = _source(account, materials, cache);
+
+    for (var i = 0; i < 3; i++) {
+      await expectLater(source.readFile(kCourseLessonsFile),
+          throwsA(isA<CourseNoMaterial>()));
+    }
+    expect(materials.reads, 3, reason: 'each failed load runs again');
+    expect(cache.indexWrites, 0);
+    expect(cache.inner.files.keys, isNot(contains('.index.json')));
+  });
+
+  test('a deleted course writes the index once, then not again', () async {
+    final account = _Account();
+    final materials = _Materials();
+    final cache = _CountingCache(await loaded(account, materials));
+
+    account.hasCourse = false;
+    final source = _source(account, materials, cache);
+    await expectLater(
+        source.readFile(kCourseLessonsFile), throwsA(isA<CourseNoMaterial>()));
+    expect(cache.indexWrites, 1);
+    await expectLater(
+        source.readFile(kCourseLessonsFile), throwsA(isA<CourseNoMaterial>()));
+    expect(cache.indexWrites, 1);
+  });
+
   group('the Firebase manifest read', () {
     test('a reply from the server reads as the manifest', () {
       expect(serverManifest(fromCache: false, data: null), isNull);
@@ -206,6 +236,29 @@ void main() {
           throwsA(isA<CourseUnavailable>()));
     });
   });
+}
+
+/// A cache that counts its writes of the index file.
+class _CountingCache implements CourseCache {
+  _CountingCache(this.inner);
+
+  final MemoryCourseCache inner;
+  int indexWrites = 0;
+
+  @override
+  bool get keepsOffline => inner.keepsOffline;
+
+  @override
+  Future<Uint8List?> read(String path) => inner.read(path);
+
+  @override
+  Future<void> write(String path, Uint8List bytes) {
+    if (path == '.index.json') indexWrites++;
+    return inner.write(path, bytes);
+  }
+
+  @override
+  Future<void> delete(String path) => inner.delete(path);
 }
 
 /// A cache whose every delete fails.
