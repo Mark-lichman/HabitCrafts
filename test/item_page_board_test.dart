@@ -9,6 +9,7 @@
 // added no tick as not counted. Rule numbers come from the code's constants, never from
 // literals.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -752,6 +753,92 @@ void main() {
       await _pump(tester, JpStoreMemory(), numeral);
       expect(find.byKey(const ValueKey('item-play')), findsNothing);
       expect(itemSpokenText(numeral), isNull);
+    });
+
+    group('a play failure on a reused route', () {
+      const failure = 'The voice did not play.';
+      final first = _catalog
+          .ofKind(ItemKind.grammar)
+          .firstWhere((i) => i.title == 'みえます／きこえます');
+      final second = _word();
+      final store = JpStoreMemory();
+      final play = find.byKey(const ValueKey('item-play'));
+
+      // One route, pumped again for another item, so the same state object serves both.
+      Future<void> pumpItem(WidgetTester tester, ItemDef item,
+          Future<String?> Function(String text) speak) async {
+        tester.view.physicalSize = const Size(1000, 6000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          home: ItemDetailWidget(
+            itemId: item.id,
+            store: store,
+            catalog: _catalog,
+            clock: FixedClock(_at(_today)),
+            probeBuilder: _noProbe,
+            speak: speak,
+          ),
+        ));
+        await _settle(tester);
+      }
+
+      testWidgets('the next item does not show the old message',
+          (tester) async {
+        expect(second.id, isNot(first.id));
+        expect(itemSpokenText(second), isNotNull);
+        Future<String?> fail(String text) async => failure;
+
+        await pumpItem(tester, first, fail);
+        final state = tester.state(find.byType(ItemDetailWidget));
+        await tester.tap(play);
+        await _settle(tester);
+        expect(find.text(failure), findsOneWidget);
+
+        // The same item pumped again keeps its message.
+        await pumpItem(tester, first, fail);
+        expect(find.text(failure), findsOneWidget);
+
+        await pumpItem(tester, second, fail);
+        expect(tester.state(find.byType(ItemDetailWidget)), same(state),
+            reason: 'the route was reused, not rebuilt');
+        // A word's heading is its own title.
+        expect(find.text(second.title), findsWidgets);
+        expect(find.text(failure), findsNothing);
+
+        // The next item still shows its own failure.
+        await tester.tap(play);
+        await _settle(tester);
+        expect(find.text(failure), findsOneWidget);
+      });
+
+      testWidgets('a play that fails after the route moved shows no message',
+          (tester) async {
+        final results = <Completer<String?>>[];
+        Future<String?> held(String text) {
+          results.add(Completer<String?>());
+          return results.last.future;
+        }
+
+        await pumpItem(tester, first, held);
+        await tester.tap(play);
+        await tester.pump();
+        expect(results, hasLength(1));
+
+        await pumpItem(tester, second, held);
+        results.single.complete(failure);
+        await _settle(tester);
+        // A word's heading is its own title.
+        expect(find.text(second.title), findsWidgets);
+        expect(find.text(failure), findsNothing);
+
+        // A play that fails while its own item still shows does show the message.
+        await tester.tap(play);
+        await tester.pump();
+        results.last.complete(failure);
+        await _settle(tester);
+        expect(find.text(failure), findsOneWidget);
+      });
     });
 
     testWidgets('the page reads in Nightfall too', (tester) async {

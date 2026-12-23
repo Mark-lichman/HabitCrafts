@@ -486,12 +486,17 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   /// Why the play button could not say the item; null when it could.
   String? _voiceError;
 
-  /// Says the item's title through the speech path, and shows why not when it fails.
+  /// Says the item's title through the speech path, and shows why not when it fails. A
+  /// result that lands after the route moved to another item is dropped, so it never shows
+  /// under that item's heading.
   Future<void> _say(String text) async {
     if (text.isEmpty) return;
+    final itemId = widget.itemId;
     final speak = widget.speak ?? SpeechService.instance.speak;
     final error = await speak(text);
-    if (mounted) setState(() => _voiceError = error);
+    if (mounted && itemId == widget.itemId) {
+      setState(() => _voiceError = error);
+    }
   }
 
   @override
@@ -531,6 +536,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       _word = null;
       _error = null;
       _skills = const [];
+      _voiceError = null;
       _load();
     }
   }
