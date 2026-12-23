@@ -115,7 +115,8 @@ defines `extractSheet`, which runs when the app adds a `sheet` material. It also
 `renderSheetVoices` from `voices.js` and `cropSheetPictures` from `pictures.js`, which run
 when the learner taps Looks right. Each trigger adds to the account's usage count in
 `users/{uid}/jp_usage/{yyyy-mm}`
-(`extractions`, `voices`, `crops`), and only these functions write it.
+(`extractions`, `countChecks`, `voices`, `crops`), and only these functions write it. The
+extraction trigger adds both `extractions` and, for its count check, `countChecks`.
 
 Deploy it after the rules above, in this order:
 
