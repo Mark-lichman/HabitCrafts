@@ -46,8 +46,9 @@ diff `storage.rules` against the live ruleset:
 2. Save it as `storage.live.rules` outside every git checkout, such as `~/storage.live.rules`.
 3. From `firebase/`, run `git diff --no-index ~/storage.live.rules storage.rules`.
 
-Expect only the lines the repo changed on purpose: the `signedIn()` helper, and the
-`users/{userId}/` match that gives each account its own folder. The shared read of the app
+Expect only the lines the repo changed on purpose: the `signedIn()` helper, the
+`top != 'users'` condition on the shared read, and the `users/{userId}/` match that gives
+each account its own folder. The shared read of the app
 files (`cms_uploads/`, `gifs/`, `icons/`, `videos/`) must be in both. If the live text
 holds a rule the file lacks, stop. Add the rule to the file, or write down why it goes,
 before you deploy.
@@ -109,10 +110,11 @@ every codebase in that array.
 
 ### The `sheet_functions` codebase
 
-`sheet_functions` reads a learner's uploaded study sheet. Its triggers sit in
-`sheet_functions/index.js`: `extractSheet` runs when the app adds a `sheet` material, and
-`renderSheetVoices` and `cropSheetPictures` run when the learner taps Looks right. Each
-one adds to the account's usage count in `users/{uid}/jp_usage/{yyyy-mm}`
+`sheet_functions` reads a learner's uploaded study sheet. `sheet_functions/index.js`
+defines `extractSheet`, which runs when the app adds a `sheet` material. It also loads
+`renderSheetVoices` from `voices.js` and `cropSheetPictures` from `pictures.js`, which run
+when the learner taps Looks right. Each trigger adds to the account's usage count in
+`users/{uid}/jp_usage/{yyyy-mm}`
 (`extractions`, `voices`, `crops`), and only these functions write it.
 
 Deploy it after the rules above, in this order:

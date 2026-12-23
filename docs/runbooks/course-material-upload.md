@@ -41,8 +41,12 @@ operator pipeline below is the only path.
 1. Deploy the rules, then the `sheet_functions` codebase, as `docs/deploy.md` says under
    "Diff the Storage rules against the console first" and "The `sheet_functions`
    codebase". The Storage rules need no change for sheets.
-2. Install a build with the switch on, and only after its CI is all green.
-3. Add one short sheet from a test account. The job view moves from reading to review.
+2. If the web build will review sheets, run the step "Let the web app read the bucket" below
+   once for the bucket. The review reads each sheet's `lean.json` from Storage, and a browser
+   refuses that read until the setting exists. The setting covers the whole bucket, so one
+   run serves the course and the sheets.
+3. Install a build with the switch on, and only after its CI is all green.
+4. Add one short sheet from a test account. The job view moves from reading to review.
    Tap Looks right, and the sheet's lessons show under the sheet on Your tree.
 
 ### Limits
