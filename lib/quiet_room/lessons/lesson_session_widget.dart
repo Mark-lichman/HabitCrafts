@@ -9,8 +9,9 @@
 //   2026-12-16-sheet-upload-and-extraction, Task 15, D13), each with its own heading and no
 //   voice. No avatars, no match pairs, no odd one out (PIN-7).
 // * After each answer the answer sheet shows right or wrong, the right answer and the gain:
-//   the fold's own step (`answerProgressOf`), or a line that says why nothing grew
-//   (lesson_tries.dart, [LessonGain]).
+//   the fold's step that counts (`countedProgressOf`, item_detail_widget.dart), or a line
+//   that says why nothing grew (lesson_tries.dart, [LessonGain]). A right answer in a format
+//   already full adds no tick, as on the item page and the daily practice (#486).
 // * The rule card is one tap away on every try (rule_card.dart). Opening it before an answer
 //   voids that try's tick: the answer logs as help (`Attempt.lookedAtLesson`), which earns
 //   nothing and is never a miss. A right answer after it logs hinted, as
@@ -55,6 +56,8 @@ import '../../components/pages/quiet_room_mastery/attempt.dart';
 import '../../components/pages/quiet_room_mastery/drill_recorder.dart'
     show kAnswerNotSaved;
 import '../../components/pages/quiet_room_mastery/fsrs.dart';
+import '../../components/pages/quiet_room_mastery/item_detail_widget.dart'
+    show countedProgressOf;
 import '../../components/pages/quiet_room_mastery/jp_store.dart';
 import '../../components/pages/quiet_room_mastery/local_day.dart';
 import '../../components/pages/quiet_room_mastery/mastery_rule.dart';
@@ -356,7 +359,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       logged = outcome.attempt;
       if (before != null) {
         final after = outcome.mastery;
-        progress = after == null ? null : answerProgressOf(before, after);
+        progress = after == null ? null : countedProgressOf(before, after);
       } else {
         final creditsAfter = formatCredits(
                 t.itemId, await store.attempts(itemId: t.itemId))[format] ??

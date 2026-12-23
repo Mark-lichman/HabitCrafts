@@ -10,7 +10,7 @@
 //   always reads the same way, and it never touches the fold.
 // * Whether an answer is right ([isRightAnswer]) and the text of the right answer.
 // * The gain line of the answer sheet ([LessonGain]): what the answer moved, read off the fold
-//   (`answerProgressOf`), or why it moved nothing.
+//   (`countedProgressOf`, item_detail_widget.dart), or why it moved nothing.
 // * The role label each voice carries (D17).
 // * The example line a voice says ([voiceLineOf]), so a try on the learner's own sheet plays
 //   its cached role voice (role_audio.dart, plan 2026-12-16-sheet-upload-and-extraction,
@@ -253,8 +253,9 @@ class LessonGain {
   String toString() => grew ? 'LessonGain($progress)' : 'LessonGain("$line")';
 }
 
-/// The gain of one answer. [progress] is what the fold moved (`answerProgressOf` over the
-/// item's states before and after). [repeat] marks a repeat, [ruleOpened] a try whose rule
+/// The gain of one answer. [progress] is what the fold moved that counts (`countedProgressOf`
+/// over the item's states before and after, so a credit in a format already full is null,
+/// #486). [repeat] marks a repeat, [ruleOpened] a try whose rule
 /// card was opened before the answer, and [round] the try's round. Pure.
 LessonGain lessonGainOf({
   required AnswerProgress? progress,
