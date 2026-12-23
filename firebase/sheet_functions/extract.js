@@ -360,7 +360,7 @@ async function dropOrphanResult(ref, bucket, uid, sheetId) {
 /**
  * Extracts the sheet [sheetId] of the account [uid].
  *
- * deps: { db, bucket, model, pdf, now, prompt?, readPrompt?, config? }
+ * deps: { db, bucket, model, pdf, now, prompt?, readPrompt?, countPrompt?, readCountPrompt?, config? }
  * - db: Firestore (doc(path), runTransaction(fn)), as the admin SDK gives it.
  * - bucket: the Storage bucket (getFiles({prefix}), file(name).save(data, opts),
  *   file(name).delete({ignoreNotFound})).
@@ -370,6 +370,7 @@ async function dropOrphanResult(ref, bucket, uid, sheetId) {
  * - prompt: the prompt text; else readPrompt() or prompt.md is read.
  * - countPrompt: the count-only call's prompt; else readCountPrompt() or count_prompt.md is
  *   read. With none, the count call is skipped.
+ * - config: overrides for config.js values and for RUN_BUDGET_MS.
  *
  * Returns { status, failure?, cutPages?, warnings? }, or { status: 'skipped' } when the
  * material is not a sheet waiting to start.
