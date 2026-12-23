@@ -5,10 +5,16 @@
 //
 // The cut walks a sheet's items in sheet order and fills a lesson toward the lesson
 // minutes target, [kLessonMinMinutes] to [kLessonMaxMinutes]. The estimate is the try count
-// times [kSecondsPerTry]. The target guides the cut and is not a hard limit:
-// * a pattern stays in one lesson with the words its examples use, so a block that ties
-//   them is never cut, even when it runs past the target;
-// * the last lesson of a sheet may run short, and stands.
+// times [kSecondsPerTry]. No lesson runs past the target (#568):
+// * a pattern stays in one lesson with the words its examples use, and a block that ties
+//   them stays whole while it fits the target;
+// * a block past the target splits: each pattern keeps only the words its own examples
+//   use, and every other word of the block stands alone;
+// * a pattern, sentence or table still past the target splits across lessons between
+//   its units: a table cell, or a pattern's example, its rule card with the first;
+// * a lesson under the target joins the next one when the two fit the target, else it
+//   stands, and the last lesson of a sheet may run short, and stands.
+// A split pattern or table is an item of each lesson that holds its tries.
 //
 // Each word gets a new card, pick the meaning, hear and pick, and say it. A `kanji` item
 // gets pick the reading among its on and kun readings in place of say it (contract v2, plan
@@ -418,14 +424,19 @@ List<_Word> _sameKanaRule(List<_Word> words) {
   ];
 }
 
-/// A pattern, sentence or table of a sheet: its item, its tries, and the texts whose words
-/// it must stay with.
+/// A pattern, sentence or table of a sheet: its item, its tries in units, and the texts
+/// whose words it must stay with.
 class _Extra {
-  const _Extra(this.item, this.tries, this.texts);
+  const _Extra(this.item, this.units, this.texts);
 
   final LessonItem item;
-  final List<LessonTry> tries;
+
+  /// The tries in the runs the cut never splits: a pattern's rule card with its first
+  /// example, then each further example's tries, or one table cell's try.
+  final List<List<LessonTry>> units;
   final List<String> texts;
+
+  List<LessonTry> get tries => [for (final u in units) ...u];
 }
 
 class _Sheet {
@@ -442,6 +453,20 @@ class _Sheet {
 class _Tries {
   final List<LessonTry> list = [];
   final Map<String, int> _counts = {};
+  final List<int> _starts = [0];
+
+  /// Starts a new unit at the next try ([units]).
+  void cut() {
+    if (list.length > _starts.last) _starts.add(list.length);
+  }
+
+  /// [list] in the units [cut] marks: the runs the lesson cut never splits.
+  List<List<LessonTry>> get units => [
+        for (final (k, s) in _starts.indexed)
+          if (s < list.length)
+            list.sublist(
+                s, k + 1 < _starts.length ? _starts[k + 1] : list.length),
+      ];
 
   void add({
     required TryKind kind,
@@ -521,6 +546,8 @@ _Sheet _fromLean(LeanSheet s) {
       if (attached.contains(n)) continue;
       final key = _keyOf(e, p.allKeys);
       if (key == null) continue;
+      // The rule card shares a unit with the first example, so no lesson holds it alone.
+      if (texts.isNotEmpty) tries.cut();
       attached.add(n);
       texts.addAll([e.plain, e.kana]);
       tries.add(
@@ -534,7 +561,7 @@ _Sheet _fromLean(LeanSheet s) {
     }
     extras.add(_Extra(
         LessonItem(id: id, kind: LessonItemKind.pattern, label: p.pattern),
-        tries.list,
+        tries.units,
         texts));
   }
   for (final (n, e) in s.examples.indexed) {
@@ -549,14 +576,15 @@ _Sheet _fromLean(LeanSheet s) {
             label: e.plain,
             kana: e.kana,
             en: e.en),
-        tries.list,
+        tries.units,
         [e.plain, e.kana]));
   }
   for (final (k, t) in s.tables.indexed) {
     final id = '${s.id}.t$k';
-    extras.add(_Extra(
-        LessonItem(id: id, kind: LessonItemKind.table, label: t.title),
-        _tableTries(id, t), const []));
+    extras.add(
+        _Extra(LessonItem(id: id, kind: LessonItemKind.table, label: t.title), [
+      for (final cell in _tableTries(id, t)) [cell]
+    ], const []));
   }
   return _Sheet(s.id, _numberOf(s.id), s.title, words, extras);
 }
@@ -802,6 +830,11 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
           format: null,
           prompt: p.pattern,
           answer: _explainOf(raw, p.id));
+    // Each question and each example is a unit, and the rule card joins the first.
+    void unit() {
+      if (tries.list.length > 1) tries.cut();
+    }
+
     for (final q in p.practice) {
       final options = q.raw['options'];
       final opts = options is List
@@ -810,6 +843,7 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
       // A choose question with fewer than two choices cannot be missed, so it is left out.
       final choose = q.kind == 'choose' && opts.length >= 2;
       if (q.kind != 'fill' && !choose) continue;
+      unit();
       tries.add(
         kind: TryKind.fillKey,
         itemId: p.id,
@@ -824,6 +858,7 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
     for (final e in p.examples) {
       final tiles = e.jp.split(' ').where((t) => t.isNotEmpty).toList();
       if (tiles.length < 2) continue;
+      unit();
       tries.add(
           kind: TryKind.buildTiles,
           itemId: p.id,
@@ -835,7 +870,7 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
     }
     extras.add(_Extra(
       LessonItem(id: p.id, kind: LessonItemKind.pattern, label: p.pattern),
-      tries.list,
+      tries.units,
       [...p.examples.map((e) => e.jp), ...p.practice.map((q) => q.prompt)],
     ));
   }
@@ -959,13 +994,22 @@ List<LessonTry> _wordTries(List<_Word> words, int k) {
 // ---------------------------------------------------------------------------
 // The cut
 
-/// A run of the sheet the cut never splits: one word, or a pattern with its words.
-class _Block {
-  _Block(this.items, this.tries);
+/// One item's run of tries that the cut never splits: a word's tries, or one unit of a
+/// pattern, sentence or table ([_Extra.units]).
+typedef _Unit = (LessonItem, List<LessonTry>);
 
-  final List<LessonItem> items;
-  final List<LessonTry> tries;
+/// A run of the sheet the cut keeps in one lesson when it fits in [_maxTries]: one word,
+/// or a pattern with its words.
+class _Block {
+  _Block(this.units);
+
+  final List<_Unit> units;
+
+  int get size => units.fold(0, (n, u) => n + u.$2.length);
 }
+
+/// The fewest tries a lesson takes before the cut lets it stand alone.
+const int _minTries = kLessonMinMinutes * 60 ~/ kSecondsPerTry;
 
 final RegExp _kanji = RegExp(r'[々㐀-䶿一-鿿]');
 
@@ -973,18 +1017,61 @@ final RegExp _kanji = RegExp(r'[々㐀-䶿一-鿿]');
 /// kana would match almost any sentence.
 bool _usable(String form) => form.length >= 2 || _kanji.hasMatch(form);
 
+/// True if [texts] use word [w]: they hold one of its usable forms.
+bool _uses(_Word w, List<String> texts) =>
+    w.forms.where(_usable).any((f) => texts.any((t) => t.contains(f)));
+
 /// The first and last word of [words] that [texts] use, or null when they use none.
 (int, int)? _span(List<_Word> words, List<String> texts) {
   int? first;
   int? last;
   for (final (i, w) in words.indexed) {
-    final used =
-        w.forms.where(_usable).any((f) => texts.any((t) => t.contains(f)));
-    if (!used) continue;
+    if (!_uses(w, texts)) continue;
     first ??= i;
     last = i;
   }
   return first == null ? null : (first, last!);
+}
+
+/// A block of the words [words] and the patterns [extras] that runs past [_maxTries], as
+/// smaller blocks (#568). Each pattern keeps only the words its own texts use. A pattern
+/// whose first such word an earlier pattern holds joins that pattern's block. Every other
+/// word stands alone. The blocks come in the order of their first word.
+List<_Block> _splitBlock(_Sheet s, List<List<LessonTry>> wordTries,
+    List<int> words, List<_Extra> extras) {
+  final groupOf = <int, int>{};
+  final groups = <(List<int>, List<_Extra>)>[];
+  for (final e in extras) {
+    final used = [
+      for (final w in words)
+        if (_uses(s.words[w], e.texts)) w
+    ];
+    final g = groupOf[used.first] ?? groups.length;
+    if (g == groups.length) groups.add(([], []));
+    groups[g].$2.add(e);
+    for (final w in used) {
+      if (groupOf.containsKey(w)) continue;
+      groupOf[w] = g;
+      groups[g].$1.add(w);
+    }
+  }
+  final out = <_Block>[];
+  final placed = <int>{};
+  for (final w in words) {
+    final g = groupOf[w];
+    if (g == null) {
+      out.add(_Block([(s.words[w].item, wordTries[w])]));
+      continue;
+    }
+    if (!placed.add(g)) continue;
+    final (ws, es) = groups[g];
+    out.add(_Block([
+      for (final v in ws..sort()) (s.words[v].item, wordTries[v]),
+      for (final e in es)
+        for (final u in e.units) (e.item, u),
+    ]));
+  }
+  return out;
 }
 
 LessonSheet _cut(_Sheet s) {
@@ -1008,52 +1095,100 @@ LessonSheet _cut(_Sheet s) {
   }
   if (start != null) ends[start] = end;
 
+  final wordTries = [
+    for (var w = 0; w < s.words.length; w++) _wordTries(s.words, w)
+  ];
   final blocks = <_Block>[];
   var i = 0;
   while (i < s.words.length) {
     final last = ends[i] ?? i;
-    final block = _Block([], []);
-    for (var w = i; w <= last; w++) {
-      block.items.add(s.words[w].item);
-      block.tries.addAll(_wordTries(s.words, w));
+    final words = [for (var w = i; w <= last; w++) w];
+    final tied = [
+      for (final (k, e) in extras.indexed)
+        if (spans[k] case (final a, _) when a >= i && a <= last) e
+    ];
+    final block = _Block([
+      for (final w in words) (s.words[w].item, wordTries[w]),
+      for (final e in tied)
+        for (final u in e.units) (e.item, u),
+    ]);
+    if (block.size > _maxTries && tied.isNotEmpty) {
+      blocks.addAll(_splitBlock(s, wordTries, words, tied));
+    } else {
+      blocks.add(block);
     }
-    for (final (k, e) in extras.indexed) {
-      final span = spans[k];
-      if (span != null && span.$1 >= i && span.$1 <= last) {
-        block.items.add(e.item);
-        block.tries.addAll(e.tries);
-      }
-    }
-    blocks.add(block);
     i = last + 1;
   }
   // A pattern, sentence or table that uses no word of the sheet follows the words.
   for (final (k, e) in extras.indexed) {
-    if (spans[k] == null) blocks.add(_Block([e.item], [...e.tries]));
+    if (spans[k] == null) {
+      blocks.add(_Block([for (final u in e.units) (e.item, u)]));
+    }
   }
 
-  final lessons = <Lesson>[];
+  final parts = <(List<LessonItem>, List<LessonTry>)>[];
   var items = <LessonItem>[];
   var tries = <LessonTry>[];
   void close() {
     if (tries.isEmpty) return;
-    lessons.add(Lesson(
-      sheetId: s.id,
-      number: lessons.length + 1,
-      items: List.unmodifiable(items),
-      tries: List.unmodifiable(tries),
-      minutes: tries.length * kSecondsPerTry / 60,
-    ));
+    parts.add((items, tries));
     items = [];
     tries = [];
   }
 
+  void add(_Unit u) {
+    final (item, unitTries) = u;
+    if (!items.any((i) => i.id == item.id)) items.add(item);
+    tries.addAll(unitTries);
+  }
+
   for (final b in blocks) {
-    if (tries.length + b.tries.length > _maxTries) close();
-    items.addAll(b.items);
-    tries.addAll(b.tries);
+    if (b.size <= _maxTries) {
+      if (tries.length + b.size > _maxTries) close();
+      b.units.forEach(add);
+      continue;
+    }
+    // A block still past the target, such as a big table or example set, splits across
+    // lessons between its units.
+    for (final u in b.units) {
+      if (tries.length + u.$2.length > _maxTries) close();
+      add(u);
+    }
   }
   close();
+
+  // A lesson under the target joins the next one when the two fit in [_maxTries]. Else it
+  // stands, as the last lesson does.
+  for (var k = 0; k + 1 < parts.length;) {
+    final (aItems, aTries) = parts[k];
+    final (bItems, bTries) = parts[k + 1];
+    if (aTries.length >= _minTries ||
+        aTries.length + bTries.length > _maxTries) {
+      k++;
+      continue;
+    }
+    parts
+      ..[k] = (
+        [
+          ...aItems,
+          for (final b in bItems)
+            if (!aItems.any((a) => a.id == b.id)) b
+        ],
+        [...aTries, ...bTries]
+      )
+      ..removeAt(k + 1);
+  }
+
+  final lessons = [
+    for (final (n, (items, tries)) in parts.indexed)
+      Lesson(
+        sheetId: s.id,
+        number: n + 1,
+        items: List.unmodifiable(items),
+        tries: List.unmodifiable(tries),
+        minutes: tries.length * kSecondsPerTry / 60,
+      ),
+  ];
   return LessonSheet(
       id: s.id,
       number: s.number,
