@@ -513,7 +513,8 @@ void main() {
   });
 
   group('typed answer boxes (operator ruling 2026-11-05)', () {
-    testWidgets('every typed answer box asks for hiragana in words',
+    testWidgets(
+        'every typed answer box of a course card asks for hiragana in words',
         (tester) async {
       for (final w in [
         TypedFillProbe(
