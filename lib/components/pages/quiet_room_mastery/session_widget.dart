@@ -589,6 +589,7 @@ SessionProbeBuilder standardProbeBuilder({
           state: r.state,
           checkItem: {'answer': probe.answer, 'accepted': probe.accepted},
           label: kTypeAnswerLabel,
+          placeholder: kTypeAnswerHint,
           onAnswer: r.onAnswer);
     }
     switch (item.kind) {
