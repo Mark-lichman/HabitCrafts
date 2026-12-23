@@ -616,7 +616,9 @@ credit and earns its credits only from real answers.
 
 The seed also imports the earlier study keys once (`migrateV2Keys` in `study_export.dart`): a
 grammar point marked Review is due today, and a grammar speaking score becomes a Say-it attempt.
-Those Say-it attempts never count toward mastery and never move the schedule.
+Those Say-it attempts never count toward mastery and never move the schedule. An account whose
+only material is its own sheets has no course grammar, so its seed skips this import, and its
+daily session builds its cards with no course grammar (`JpGrammarData.loadOrNoCourse`).
 
 ### Relaunch
 

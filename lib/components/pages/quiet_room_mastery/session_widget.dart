@@ -1048,8 +1048,11 @@ class _SessionWidgetState extends State<SessionWidget> {
   }
 
   Future<void> _start() async {
-    final grammar =
-        widget.probeBuilder == null ? await JpGrammarData.load() : null;
+    // An account with only its own sheets has no course grammar: its cards build over an
+    // empty grammar map, as a sheet item's probes need none.
+    final grammar = widget.probeBuilder == null
+        ? await JpGrammarData.loadOrNoCourse() ?? const <String, dynamic>{}
+        : null;
     if (!mounted) return;
     _builder = widget.probeBuilder ??
         standardProbeBuilder(
