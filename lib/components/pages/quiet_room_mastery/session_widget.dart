@@ -843,8 +843,8 @@ class SessionWidget extends StatefulWidget {
   final PronunciationService? pronunciation;
 
   /// Builds the teach card of a `teach` entry (plan 2026-11-30, Task 7). Null uses
-  /// [standardTeachBuilder], over the shipped grammar when the session loads its own probe
-  /// builder.
+  /// [standardTeachBuilder], over the shipped grammar, or over none for an account with no
+  /// course, when the session loads its own probe builder.
   final SessionTeachBuilder? teachBuilder;
 
   /// Says the teach card's audio and the session's own hear cards; null uses
