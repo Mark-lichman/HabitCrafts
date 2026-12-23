@@ -399,8 +399,14 @@ void main() {
       expect(find.descendant(of: card, matching: find.text('Start')),
           findsOneWidget);
       expect(find.text('Resume'), findsNothing);
-      expect(find.textContaining('minute'), findsNothing,
-          reason: 'no minutes anywhere');
+      // The home lesson card prints "N min" (homeLessonMinutesLine), so the guard is scoped
+      // to the practice card and matches the bare "min" form as well as "minute(s)".
+      expect(
+          find.descendant(
+              of: card,
+              matching: find.textContaining(RegExp(r'\bmin(ute)?s?\b'))),
+          findsNothing,
+          reason: 'the practice card shows no minutes');
     });
 
     test(
