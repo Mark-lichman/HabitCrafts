@@ -16,7 +16,8 @@
 //   voids that try's tick: the answer logs as help (`Attempt.lookedAtLesson`), which earns
 //   nothing and is never a miss. A right answer after it logs hinted, as
 //   `afterLessonReview` writes a look at the sheet. A rule opened while an answer is
-//   being written changes nothing.
+//   being written changes nothing. A later lesson of a split pattern reads that pattern's
+//   rule card from the sheet's lesson that holds it (`ruleCardsOf`, #568).
 // * Check on an empty fill-the-key field logs nothing and asks for an answer.
 // * A wrong answer returns once in the misses round at the end (`withMissesRound`).
 // * After an answer, each picture shows its word and meaning, so look-alike pictures teach
@@ -180,7 +181,8 @@ class LessonSessionWidget extends StatefulWidget {
   final ItemLookup lookup;
   final Clock clock;
 
-  /// The lesson's sheet, so a choice picture from another lesson of the sheet shows its word.
+  /// The lesson's sheet, so a choice picture from another lesson of the sheet shows its word,
+  /// and a later lesson of a split pattern shows that pattern's rule card.
   final LessonSheet? sheet;
   final Scheduler scheduler;
 
@@ -492,7 +494,8 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     // written is already given.
     final voids = t.answerable && _answered == null && !_saving;
     if (voids) setState(() => _ruleOpened = true);
-    await showRuleCards(context, ruleCardsFor(widget.lesson, t.itemId),
+    await showRuleCards(
+        context, ruleCardsFor(widget.lesson, t.itemId, sheet: widget.sheet),
         voids: voids);
   }
 
@@ -569,7 +572,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   }
 
   Widget _tryView(QuietRoomTokens t, LessonTry lt) {
-    final rules = ruleCardsOf(widget.lesson);
+    final rules = ruleCardsOf(widget.lesson, sheet: widget.sheet);
     final missesStart = lt.round == TryRound.misses &&
         _index == widget.lesson.tries.length &&
         _answered == null;

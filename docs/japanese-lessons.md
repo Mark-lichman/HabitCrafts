@@ -19,8 +19,10 @@ models the pipeline stage by stage. This file says how the lesson data got here.
   Both entries stay on the next-update sheet until the committed sheet eval passes its bar.
   `docs/runbooks/course-material-upload.md` covers the upload and the operator fallback, and
   `docs/deploy.md` covers the deploy and the caps.
-- **Short lessons from your own sheets:** the app cuts each sheet into short lessons, in sheet
-  order, and never splits a pattern across two lessons. A missing picture becomes a text try.
+- **Short lessons from your own sheets:** the app cuts each sheet into lessons of at most 15
+  minutes, in sheet order, and keeps a pattern with the words its examples use. Only a pattern,
+  table or example set too big for one lesson splits across lessons. A missing picture becomes
+  a text try.
 - **The lesson session:** a lesson runs its tries, shows the rule card, then a round of the
   misses, and each answer shows what it gained. A first-run answer can earn a tick, a repeat
   earns nothing, and a lesson answer never counts as a surprise check.

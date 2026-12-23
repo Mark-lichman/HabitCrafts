@@ -291,15 +291,32 @@ Map<String, LessonItem> picturesOf(Iterable<LessonItem> items) => {
         if (i.picture != null) i.picture!: i,
     };
 
-/// The rule cards of [lesson], in lesson order: the tries of kind [TryKind.ruleCard].
-List<LessonTry> ruleCardsOf(Lesson lesson) => [
-      for (final t in lesson.tries)
-        if (t.kind == TryKind.ruleCard) t
-    ];
+/// The rule cards of [lesson]: its tries of kind [TryKind.ruleCard], in lesson order.
+///
+/// A pattern split across lessons keeps its rule card in the lesson that starts it
+/// (`lesson_builder.dart`, #568). So with [sheet], the rule cards that the sheet's other
+/// lessons hold for an item of [lesson] follow, in sheet order. A card is listed once, by
+/// its try key. A card of an item that [lesson] does not hold is left out.
+List<LessonTry> ruleCardsOf(Lesson lesson, {LessonSheet? sheet}) {
+  final own = {for (final i in lesson.items) i.id};
+  final seen = <String>{};
+  return [
+    for (final t in lesson.tries)
+      if (t.kind == TryKind.ruleCard && seen.add(t.key)) t,
+    for (final l in sheet?.lessons ?? const <Lesson>[])
+      for (final t in l.tries)
+        if (t.kind == TryKind.ruleCard &&
+            own.contains(t.itemId) &&
+            seen.add(t.key))
+          t,
+  ];
+}
 
-/// The rule cards of [lesson] with [itemId]'s own first, so the card a try needs is on top.
-List<LessonTry> ruleCardsFor(Lesson lesson, String itemId) {
-  final all = ruleCardsOf(lesson);
+/// The rule cards of [lesson] ([ruleCardsOf], with [sheet]) with [itemId]'s own first, so
+/// the card a try needs is on top.
+List<LessonTry> ruleCardsFor(Lesson lesson, String itemId,
+    {LessonSheet? sheet}) {
+  final all = ruleCardsOf(lesson, sheet: sheet);
   return [
     ...all.where((t) => t.itemId == itemId),
     ...all.where((t) => t.itemId != itemId),

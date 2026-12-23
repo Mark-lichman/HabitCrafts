@@ -5,7 +5,9 @@
 // No network and no npm package (PIN-16): Firestore, Storage, the model and
 // the PDF reader are fakes, and the prompt is a fake prompt, because
 // prompt.md belongs to Task 16. The model's reply is the committed
-// fixtures/reply-te-form.json.
+// fixtures/reply-te-form.json. The count-only call (plan
+// 2026-12-19-navigation-and-journeys, Task 20) gets a fake count prompt and
+// COUNT_REPLY, the counts of that fixture.
 'use strict';
 
 const test = require('node:test');
@@ -16,14 +18,18 @@ const path = require('node:path');
 const config = require('./config.js');
 const lean = require('./lean.js');
 const {
+  COUNT_MAX_TOKENS,
+  COUNT_PROMPT_FILE,
   ExtractError,
   IMAGE_TYPES,
+  PROMPT_FILE,
   extractSheet,
   monthKey,
   openRouterModel,
   parseReply,
   readPages,
   readPromptFile,
+  RUN_BUDGET_MS,
   sureReads,
   systemMessage,
 } = require('./extract.js');
@@ -37,6 +43,9 @@ const NOW = new Date('2026-12-19T10:00:00Z');
 const USAGE = `users/${UID}/jp_usage/2026-12`;
 const FAKE_PROMPT = 'FAKE PROMPT: write the lean records for this sheet.';
 const REPLY = fs.readFileSync(path.join(__dirname, 'fixtures', 'reply-te-form.json'), 'utf8');
+const FAKE_COUNT_PROMPT = 'FAKE COUNT PROMPT: count what this sheet prints.';
+// What the fixture reply's one sheet record holds, so the default count finds no gap.
+const COUNT_REPLY = JSON.stringify({ sheets: [{ items: 5, examples: 2, tableRows: 4 }] });
 
 // ---- fakes ---------------------------------------------------------------
 
@@ -131,15 +140,27 @@ const fakePdf = {
   },
 };
 
-function fakeModel(reply = REPLY) {
+// The count-only call answers FAKE_COUNT_PROMPT with [countReply], or never answers when it
+// is 'hang'. Every other call is the extraction, answered with [reply].
+function fakeModel(reply = REPLY, countReply = COUNT_REPLY) {
   return {
     calls: [],
     async complete(args) {
       this.calls.push(args);
-      if (reply instanceof Error) throw reply;
-      return { text: reply };
+      const answer = args.system === FAKE_COUNT_PROMPT ? countReply : reply;
+      if (answer === 'hang') return new Promise(() => {});
+      if (answer instanceof Error) throw answer;
+      return { text: answer };
     },
   };
+}
+
+function extractionCalls(model) {
+  return model.calls.filter((c) => c.system !== FAKE_COUNT_PROMPT);
+}
+
+function countCalls(model) {
+  return model.calls.filter((c) => c.system === FAKE_COUNT_PROMPT);
 }
 
 function pdfFile(pages) {
@@ -150,7 +171,10 @@ function jpgFile(tag) {
   return { bytes: Buffer.from(`JPG ${tag}`), contentType: 'image/jpeg' };
 }
 
-function setup({ material = { kind: 'sheet', status: 'extracting' }, files, usage, reply, prompt } = {}) {
+function setup({
+  material = { kind: 'sheet', status: 'extracting' }, files, usage, reply, prompt,
+  countReply, countPrompt, config: cfg,
+} = {}) {
   const initial = {};
   if (material) initial[MATERIAL] = material;
   if (usage !== undefined) initial[USAGE] = usage;
@@ -159,11 +183,13 @@ function setup({ material = { kind: 'sheet', status: 'extracting' }, files, usag
     [`${FOLDER}page-1.jpg`]: jpgFile('one'),
     [`${FOLDER}page-2.pdf`]: pdfFile(2),
   });
-  const model = fakeModel(reply);
+  const model = fakeModel(reply, countReply);
   fakePdf.cuts = [];
   const deps = {
     db, bucket, model, pdf: fakePdf, now: () => NOW,
     prompt: prompt === undefined ? FAKE_PROMPT : prompt,
+    countPrompt: countPrompt === undefined ? FAKE_COUNT_PROMPT : countPrompt,
+    ...(cfg ? { config: cfg } : {}),
   };
   return { db, bucket, model, deps, run: () => extractSheet({ uid: UID, sheetId: SHEET }, deps) };
 }
@@ -184,7 +210,10 @@ test('the fixture pages give valid lean records at lean.json, and the sheet move
   const result = await run();
 
   assert.equal(result.status, 'review');
-  assert.equal(model.calls.length, 1);
+  // The extraction, then the count-only call.
+  assert.equal(model.calls.length, 2);
+  assert.equal(extractionCalls(model).length, 1);
+  assert.equal(model.calls[1].system, FAKE_COUNT_PROMPT);
   const call = model.calls[0];
   assert.equal(call.model, config.EXTRACTOR_MODEL);
   assert.equal(call.maxTokens, config.MAX_OUTPUT_TOKENS);
@@ -211,7 +240,129 @@ test('the fixture pages give valid lean records at lean.json, and the sheet move
   assert.equal(material.failure, undefined);
   assert.equal(material.cutPages, undefined);
   assert.deepEqual(material.extractedAt, NOW);
+  // The counts match the records, so no warning rides on the material.
+  assert.equal(material.warnings, undefined);
+  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
+});
+
+// ---- the count-only call ---------------------------------------------------
+
+test('the count-only call reads the same pages with the same model', async () => {
+  const { model, run } = setup();
+  assert.equal((await run()).status, 'review');
+  const [extraction] = extractionCalls(model);
+  const [count] = countCalls(model);
+  assert.equal(count.model, config.EXTRACTOR_MODEL);
+  assert.equal(count.model, extraction.model);
+  assert.deepEqual(pagesSent(count), pagesSent(extraction));
+  assert.equal(count.maxTokens, COUNT_MAX_TOKENS);
+  // It asks for counts only: the extraction prompt and the contract stay out.
+  assert.equal(count.system, FAKE_COUNT_PROMPT);
+  assert.ok(!count.system.includes(lean.CONTRACT));
+});
+
+test('a sheet that prints more than its records hold warns with count gap', async () => {
+  // #567: jlpt-02-counters.pdf lost 3 of its 6 example sentences and items, silently.
+  const countReply = JSON.stringify({ sheets: [{ items: 9, examples: 6, tableRows: 4 }] });
+  const { db, bucket, run } = setup({ countReply });
+  const result = await run();
+  assert.equal(result.status, 'review');
+  const expected = [
+    `count gap: sheet ${SHEET} items: the sheet prints 9, the record holds 5`,
+    `count gap: sheet ${SHEET} examples: the sheet prints 6, the record holds 2`,
+  ];
+  assert.deepEqual(result.warnings, expected);
+  assert.deepEqual(db.docs.get(MATERIAL).warnings, expected);
+  assert.ok(expected.every((w) => w.startsWith(lean.COUNT_GAP)));
+  // A gap never refuses the records.
+  assert.equal(bucket.store.has(RESULT), true);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
+});
+
+test('the count call adds to countChecks beside the month\'s other counts', async () => {
+  const { db, run } = setup({ usage: { extractions: 2, countChecks: 7, voices: 1 } });
+  assert.equal((await run()).status, 'review');
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 3, countChecks: 8, voices: 1 });
+});
+
+test('a count call that fails or sends no counts drops only the count gaps', async () => {
+  for (const countReply of [
+    new Error('socket hang up'),
+    'Here are the counts: 9 items.',
+    '{"items": 9}',
+    '{"sheets": {"items": 9}}',
+    '{"sheets": [{"items": "9"}]}',
+  ]) {
+    const { db, bucket, run } = setup({ countReply });
+    const result = await run();
+    assert.equal(result.status, 'review', String(countReply));
+    assert.deepEqual(result.warnings, [], String(countReply));
+    assert.equal(bucket.store.has(RESULT), true);
+    assert.equal(db.docs.get(MATERIAL).status, 'review');
+    // The call was made, so it counts.
+    assert.deepEqual(db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
+  }
+});
+
+test('a count call that runs past the budget is dropped and the sheet still reaches review', async () => {
+  const { db, run } = setup({ countReply: 'hang', config: { RUN_BUDGET_MS: 20 } });
+  const result = await run();
+  assert.equal(result.status, 'review');
+  assert.deepEqual(result.warnings, []);
+  assert.equal(db.docs.get(MATERIAL).status, 'review');
+});
+
+test('with no time left in the budget the count call is never made nor counted', async () => {
+  const { db, model, run } = setup({ config: { RUN_BUDGET_MS: 0 } });
+  assert.equal((await run()).status, 'review');
+  assert.equal(countCalls(model).length, 0);
   assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
+});
+
+test('with no count prompt the count call is skipped and nothing more is counted', async () => {
+  const { db, model, run } = setup({ countPrompt: '' });
+  assert.equal((await run()).status, 'review');
+  assert.equal(model.calls.length, 1);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
+});
+
+test('refused records make no count call', async () => {
+  const { db, model, run } = setup({ reply: '{"sheets": []}' });
+  assert.equal((await run()).failure, 'empty');
+  assert.equal(countCalls(model).length, 0);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
+});
+
+test('the count prompt sits beside prompt.md and asks for the three counts', () => {
+  assert.equal(path.dirname(COUNT_PROMPT_FILE), path.dirname(PROMPT_FILE));
+  const text = readPromptFile(COUNT_PROMPT_FILE);
+  assert.ok(text, 'count_prompt.md is missing or empty');
+  for (const field of ['items', 'examples', 'tableRows']) assert.ok(text.includes(`"${field}"`), field);
+});
+
+test('the count prompt counts a sentence whose blank sits beside it, as prompt.md records it', () => {
+  const flat = (file) => readPromptFile(file).replace(/\s+/g, ' ');
+  const rule = 'A whole sentence whose blank sits beside it, asking only for its reading or its translation,';
+  assert.ok(flat(PROMPT_FILE).includes(`${rule} is an example`), 'prompt.md lost the rule');
+  assert.ok(flat(COUNT_PROMPT_FILE).includes(`${rule} counts.`), 'count_prompt.md lacks the rule');
+});
+
+test('the extractSheet doc names every deps field the function reads', () => {
+  const source = fs.readFileSync(path.join(__dirname, 'extract.js'), 'utf8');
+  const line = source.match(/^ \* deps: \{([^}]*)\}$/m);
+  assert.ok(line, 'the deps signature line is missing');
+  const named = new Set(line[1].split(',').map((s) => s.trim().replace(/\?$/, '')));
+  const read = new Set([...extractSheet.toString().matchAll(/\bdeps\.(\w+)/g)].map((m) => m[1]));
+  const destructured = extractSheet.toString().match(/const \{([^}]*)\} = deps;/);
+  for (const name of destructured ? destructured[1].split(',') : []) read.add(name.trim());
+  assert.ok(read.size > 0);
+  for (const name of read) assert.ok(named.has(name), `deps.${name} is not in the doc's deps line`);
+  for (const name of named) {
+    if (name === 'config') continue;
+    assert.ok(source.includes(` * - ${name}:`) || source.includes(`${name}()`), `${name} has no doc bullet`);
+  }
+  assert.match(source, / \* - config:.*RUN_BUDGET_MS/);
 });
 
 test('a sheet record takes its id from the material, never from the model', async () => {
@@ -245,7 +396,8 @@ test('the warnings of valid records ride on the material', async () => {
       patterns: [{ pattern: '〜を ください', explain: 'asking', key: 'ください' }],
     }],
   };
-  const { db, run } = setup({ reply: JSON.stringify(warned) });
+  const countReply = JSON.stringify({ sheets: [{ items: 0, examples: 2, tableRows: 0 }] });
+  const { db, run } = setup({ reply: JSON.stringify(warned), countReply });
   const result = await run();
   assert.equal(result.status, 'review');
   assert.equal(db.docs.get(MATERIAL).warnings.length, 1);
@@ -316,6 +468,9 @@ test('a material deleted during the model call leaves no lean.json behind', asyn
   assert.equal(bucket.store.has(RESULT), false);
   assert.deepEqual(bucket.deletes, [RESULT]);
   assert.equal(db.docs.has(MATERIAL), false);
+  // countPrinted re-reads the material and skips both the count call and its usage write.
+  assert.equal(countCalls(model).length, 0);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
 });
 
 test('a material deleted before any result is written fails quietly', async () => {
@@ -464,6 +619,19 @@ test('the extraction function memory holds PAGE_CAP pages at the size cap', () =
   );
 });
 
+// A count call past the function timeout would strand the sheet in
+// `extracting`, so the run budget must end before index.js timeoutSeconds.
+test('RUN_BUDGET_MS ends inside the extraction function timeout', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+  const settings = [...src.matchAll(/timeoutSeconds:\s*(\d+)/g)];
+  assert.equal(settings.length, 1, 'index.js sets one timeoutSeconds value');
+  const timeoutMs = Number(settings[0][1]) * 1000;
+  assert.ok(
+    RUN_BUDGET_MS < timeoutMs,
+    `RUN_BUDGET_MS ${RUN_BUDGET_MS} is not below the ${timeoutMs} ms function timeout`,
+  );
+});
+
 test('a page file over the size cap is never downloaded and fails before the count', async () => {
   const files = {
     [`${FOLDER}page-1.jpg`]: jpgFile('one'),
@@ -542,7 +710,7 @@ test('a 4-page PDF fills the page cap, so an oversized second file is never size
   assert.deepEqual(result.cutPages, { read: 4 });
   assert.deepEqual(bucket.downloads, [`${FOLDER}page-1.pdf`]);
   assert.deepEqual(pagesSent(model.calls[0]).map(decoded), ['%PDF pages=4']);
-  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
 });
 
 test('an oversized file after a short PDF is refused after the count, never downloaded', async () => {
@@ -598,7 +766,7 @@ test('a page replaced by a larger file after the listing fails the sheet after t
 test('each extraction adds 1 to the month\'s usage count, beside other counts', async () => {
   const { db, run } = setup({ usage: { extractions: 3, voices: 12 } });
   assert.equal((await run()).status, 'review');
-  assert.deepEqual(db.docs.get(USAGE), { extractions: 4, voices: 12 });
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 4, voices: 12, countChecks: 1 });
 });
 
 test('at the monthly cap the model is never called and the sheet fails with cap', async () => {
@@ -617,8 +785,10 @@ test('the last extraction under the cap runs and reaches the cap', async () => {
   const cap = config.MONTHLY_EXTRACTION_CAP;
   const { db, model, run } = setup({ usage: { extractions: cap - 1 } });
   assert.equal((await run()).status, 'review');
-  assert.equal(model.calls.length, 1);
-  assert.deepEqual(db.docs.get(USAGE), { extractions: cap });
+  assert.equal(extractionCalls(model).length, 1);
+  // The count call rides on the extraction that passed the cap, so it runs too.
+  assert.equal(countCalls(model).length, 1);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: cap, countChecks: 1 });
 });
 
 test('a second delivery of the trigger neither calls the model again nor counts again', async () => {
@@ -627,8 +797,9 @@ test('a second delivery of the trigger neither calls the model again nor counts 
   // The material is in review now, and a redelivery of the create finds it so.
   const again = await extractSheet({ uid: UID, sheetId: SHEET }, deps);
   assert.deepEqual(again, { status: 'skipped' });
-  assert.equal(model.calls.length, 1);
-  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
+  assert.equal(extractionCalls(model).length, 1);
+  assert.equal(countCalls(model).length, 1);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
 });
 
 test('a claimed sheet still extracting is not claimed twice', async () => {

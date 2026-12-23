@@ -38,10 +38,14 @@ for (const c of CASES) {
   });
   if (!c.errors.length) {
     test(`warnings: ${c.name}`, () => {
-      assert.deepEqual(lean.warnings(c.doc), c.warnings || []);
+      assert.deepEqual(lean.warnings(c.doc, c.counts), c.warnings || []);
     });
   }
 }
+
+test('the shared cases hold a count gap', () => {
+  assert.ok(CASES.some((c) => (c.warnings || []).some((w) => w.startsWith('count gap:'))));
+});
 
 test('the made-up course lean file is valid', () => {
   assert.deepEqual(lean.errors(readJson(path.join(FIXTURES, 'course', lean.LEAN_FILE))), []);

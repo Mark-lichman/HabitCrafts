@@ -43,10 +43,11 @@ Daily Choosing picks the day's new items and home's lesson.
 ## Lessons (D2, D3)
 
 A lesson is a cut of one sheet's items, in the sheet's order. The cut aims at the lesson time
-target, `kLessonTargetMinutes` in `lib/quiet_room/lessons/lesson_builder.dart` (Task 4). The target
-is a guideline, not a rule:
+target, `kLessonTargetMinutes` in `lib/quiet_room/lessons/lesson_builder.dart` (Task 4). No lesson
+runs past 15 minutes, the top of the target (`kLessonMaxMinutes`, #568):
 
-- The cut keeps a pattern with its words. It never splits a lesson mid-pattern.
+- The cut keeps a pattern with the words its examples use while it fits one lesson.
+- The cut splits only a pattern, table or example set too big for one lesson, across lessons.
 - A short last lesson stands.
 - A big sheet gives a few lessons.
 

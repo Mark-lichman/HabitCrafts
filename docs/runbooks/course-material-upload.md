@@ -55,7 +55,7 @@ operator pipeline below is the only path.
 account and the largest page file. Read the values there. The function reads no page past
 the page cap, and the job view names the pages it read. Past the monthly cap,
 the job view shows the cap line, and the learner waits for the next calendar month (UTC).
-Each extraction, voice and picture crop adds to the account's count in
+Each extraction, extraction count check, voice and picture crop adds to the account's count in
 `users/<uid>/jp_usage/<yyyy-mm>`, which only the server writes.
 
 ### If an in-app sheet fails

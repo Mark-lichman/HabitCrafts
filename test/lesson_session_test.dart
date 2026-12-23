@@ -215,14 +215,51 @@ class _Run {
   LessonRun? finished;
 }
 
+/// A second pattern, and its rule card.
+const _p2 =
+    LessonItem(id: 'p2', kind: LessonItemKind.pattern, label: 'N を ください');
+const _rule2 = LessonTry(
+    kind: TryKind.ruleCard,
+    itemId: 'p2',
+    format: null,
+    prompt: 'N を ください',
+    answer: 'Asks for N.');
+
+/// The lesson that starts the split pattern p1: it holds p1's rule card and the fill try.
+const _splitFirst = Lesson(
+    sheetId: 'L01',
+    number: 1,
+    items: [_w1, _p1],
+    tries: [_pickMeaning, _rule, _fillKey],
+    minutes: 1);
+
+/// A later lesson of the split pattern p1: it holds p1's build try and no rule card of p1.
+/// [own] adds the pattern p2 with its rule card, before the build try.
+Lesson _splitLater({bool own = false}) => Lesson(
+    sheetId: 'L01',
+    number: 2,
+    items: [_p1, if (own) _p2],
+    tries: [if (own) _rule2, _build],
+    minutes: 1);
+
+/// A lesson of the same sheet that holds no item of the split pattern.
+const _noPattern = Lesson(
+    sheetId: 'L01', number: 3, items: [_w1], tries: [_hearPick], minutes: 1);
+
+LessonSheet _splitSheet(Lesson later) => LessonSheet(
+    id: 'L01',
+    number: 1,
+    title: 'Split sheet',
+    lessons: [_splitFirst, later, _noPattern]);
+
 Future<_Run> _pump(WidgetTester tester, Lesson lesson,
-    {JpStore? store, bool ownEnd = true}) async {
+    {JpStore? store, bool ownEnd = true, LessonSheet? sheet}) async {
   final run = _Run(store ?? JpStoreMemory(clock: () => _now));
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: LessonSessionWidget(
         lesson: lesson,
-        sheet: _sheet(lesson),
+        sheet: sheet ?? _sheet(lesson),
         store: run.store,
         lookup: _lookup,
         clock: FixedClock(_now),
@@ -929,6 +966,50 @@ void main() {
       await _next(tester);
       expect(find.byKey(const ValueKey('lesson-rule-button')), findsOneWidget);
     });
+
+    testWidgets(
+        'a later lesson of a split pattern shows the rule card of that pattern',
+        (tester) async {
+      final later = _splitLater();
+      final run = await _pump(tester, later, sheet: _splitSheet(later));
+      expect(find.byKey(const ValueKey('lesson-rule-button')), findsOneWidget);
+
+      await _tap(tester, const ValueKey('lesson-rule-button'));
+      expect(find.byKey(const ValueKey('rule-card p1')), findsOneWidget);
+      expect(find.text('が marks who is there.'), findsOneWidget);
+      expect(find.text(kRuleCardVoidsTick), findsOneWidget);
+      await _tap(tester, const ValueKey('rule-card-close'));
+
+      // The borrowed card voids the tick, as the lesson's own card does.
+      await _answer(tester, _build);
+      expect(_gainLine(tester), kRuleCardNoTick);
+      expect((await run.store.attempts()).single.lookedAtLesson, isTrue);
+    });
+
+    testWidgets('a later lesson shows the card of its try first, then its own',
+        (tester) async {
+      final later = _splitLater(own: true);
+      await _pump(tester, later, sheet: _splitSheet(later));
+      // The lesson's own rule card of p2 is on screen as a try.
+      expect(find.byKey(const ValueKey('lesson-rule-button')), findsNothing);
+      await _next(tester);
+
+      await _tap(tester, const ValueKey('lesson-rule-button'));
+      final cards = tester
+          .widgetList<RuleCard>(find.descendant(
+              of: find.byKey(const ValueKey('rule-card-sheet')),
+              matching: find.byType(RuleCard)))
+          .map((c) => c.rule.itemId);
+      expect(cards, ['p1', 'p2']);
+    });
+
+    testWidgets('a lesson shows no rule card of a pattern it does not hold',
+        (tester) async {
+      await _pump(tester, _noPattern, sheet: _splitSheet(_splitLater()));
+      // The try is on screen, so the button is absent from a built try row.
+      expect(find.byKey(const ValueKey('lesson-progress')), findsOneWidget);
+      expect(find.byKey(const ValueKey('lesson-rule-button')), findsNothing);
+    });
   });
 
   group('the misses round', () {
@@ -1353,6 +1434,29 @@ void main() {
       final lesson = _lesson(const [_rule, _pickMeaning, other]);
       expect(ruleCardsFor(lesson, 'p2').map((r) => r.itemId), ['p2', 'p1']);
       expect(ruleCardsFor(lesson, 'w1').map((r) => r.itemId), ['p1', 'p2']);
+    });
+
+    test('the rule cards of a lesson add the sheet cards of its own items', () {
+      final later = _splitLater(own: true);
+      final sheet = _splitSheet(later);
+      List<String> ids(Iterable<LessonTry> rules) =>
+          [for (final r in rules) r.itemId];
+      // With no sheet a lesson has only the cards it holds.
+      expect(ids(ruleCardsOf(later)), ['p2']);
+      // The lesson's own card comes first, then the sheet's card of the split pattern.
+      expect(ids(ruleCardsOf(later, sheet: sheet)), ['p2', 'p1']);
+      expect(ids(ruleCardsFor(later, 'p1', sheet: sheet)), ['p1', 'p2']);
+      expect(ids(ruleCardsFor(later, 'p2', sheet: sheet)), ['p2', 'p1']);
+      // The sheet lists the lesson itself, and each card still shows once.
+      expect(ids(ruleCardsOf(_splitFirst, sheet: sheet)), ['p1']);
+      // p2 is no item of the first lesson, and no pattern is an item of the last.
+      expect(ruleCardsOf(_noPattern, sheet: sheet), isEmpty);
+      // A sheet with no lessons adds nothing.
+      expect(
+          ids(ruleCardsOf(later,
+              sheet: const LessonSheet(
+                  id: 'L01', number: 1, title: '', lessons: []))),
+          ['p2']);
     });
   });
 }
