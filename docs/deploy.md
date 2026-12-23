@@ -35,6 +35,26 @@ What that does *not* catch is a rule that compiles and is semantically wrong —
 locks out real users while parsing perfectly. That is what the verification step below
 is for, and it is not optional.
 
+### Diff the Storage rules against the console first
+
+The repo holds no copy of the live Storage ruleset (see the note at the top of
+`firebase/storage.rules`). The rules deploy replaces the live ruleset with the file, so a
+live rule the file lacks is gone after it. Before every deploy that names `storage`,
+diff `storage.rules` against the live ruleset:
+
+1. Open the console: Storage → Rules. Copy the live text.
+2. Save it as `storage.live.rules` outside every git checkout, such as `~/storage.live.rules`.
+3. From `firebase/`, run `git diff --no-index ~/storage.live.rules storage.rules`.
+
+Expect only the lines the repo changed on purpose: the `signedIn()` helper, and the
+`users/{userId}/` match that gives each account its own folder. The shared read of the app
+files (`cms_uploads/`, `gifs/`, `icons/`, `videos/`) must be in both. If the live text
+holds a rule the file lacks, stop. Add the rule to the file, or write down why it goes,
+before you deploy.
+
+Study sheets need no Storage rule of their own. The app uploads a sheet under
+`users/{uid}/sheets/{id}/`, and the owner-only `users/{userId}/` match already covers it.
+
 ### Deploy
 
 Rules before functions, always. They are instant, reversible, and they are the half that
@@ -43,6 +63,11 @@ closes a data leak.
 ```sh
 firebase deploy --only firestore:rules,storage --project tiny-habits-jf61nl
 ```
+
+The Firestore rules carry the study sheet rules: the owner-only sheet material, its one
+status change from `review` to `ready`, and the usage count under
+`users/{uid}/jp_usage/`, which no client writes. Deploy them before `sheet_functions` and
+before any build that turns on the in-app upload.
 
 ### Verify, from outside
 
@@ -81,6 +106,71 @@ firebase deploy --only functions:custom_cloud_functions:deleteAllUserData --proj
 
 The `custom_cloud_functions:` in the middle is the codebase. Omit it and you deploy
 every codebase in that array.
+
+### The `sheet_functions` codebase
+
+`sheet_functions` reads a learner's uploaded study sheet. Its triggers sit in
+`sheet_functions/index.js`: `extractSheet` runs when the app adds a `sheet` material, and
+`renderSheetVoices` and `cropSheetPictures` run when the learner taps Looks right. Each
+one adds to the account's usage count in `users/{uid}/jp_usage/{yyyy-mm}`
+(`extractions`, `voices`, `crops`), and only these functions write it.
+
+Deploy it after the rules above, in this order:
+
+1. **Set the provider key once.** The extraction calls the model through OpenRouter. Its
+   key lives only in Secret Manager, under the name `PROVIDER_KEY_SECRET` in
+   `firebase/sheet_functions/config.js`. Paste the key when the CLI asks:
+
+   ```sh
+   firebase functions:secrets:set OPENROUTER_API_KEY --project tiny-habits-jf61nl
+   ```
+
+2. **Check the voice key.** The voices use the same Azure key as `speech_functions`,
+   the secret `AZURE_SPEECH_KEY`. A secret belongs to the project, so set it only if
+   `firebase functions:secrets:access AZURE_SPEECH_KEY --project tiny-habits-jf61nl`
+   finds none. The region is the plain param `AZURE_SPEECH_REGION`. At the first deploy
+   the CLI asks for it: give the region `speech_functions` uses. The CLI saves it in
+   `sheet_functions/.env.tiny-habits-jf61nl`, which git ignores.
+3. **Install, then deploy.** The CLI loads `index.js` before the upload, so it needs the
+   packages locally:
+
+   ```sh
+   npm install --prefix sheet_functions --no-audit --no-fund
+   firebase deploy --only functions:sheet_functions --project tiny-habits-jf61nl
+   ```
+
+4. **Read the list back.** `firebase functions:list --project tiny-habits-jf61nl` shows
+   `extractSheet`, `renderSheetVoices` and `cropSheetPictures`.
+
+The deploy is safe while the in-app upload is off. A build with the upload off adds no
+`sheet` material, so no extraction runs. `docs/runbooks/course-material-upload.md` says
+when the upload turns on.
+
+#### The model and the caps live in the config
+
+`firebase/sheet_functions/config.js` names the extraction model (`EXTRACTOR_MODEL`), the
+provider, the key's secret name, the page cap (`PAGE_CAP`), the monthly extraction cap per
+account (`MONTHLY_EXTRACTION_CAP`) and the largest page file (`MAX_PAGE_BYTES`). Read the
+values there. This doc does not restate them, so they cannot go stale here. The voice
+and picture limits sit beside their code: `MAX_VOICE_LINES` in `voices.js` and
+`MAX_CROPS_PER_SHEET` in `pictures.js`.
+
+To change a value, edit the file and redeploy `sheet_functions`. Three changes reach
+further:
+
+* **`PAGE_CAP` or `MAX_PAGE_BYTES`.** The app checks an upload against the same values
+  (`kSheetPageCap` and `kSheetMaxFileBytes` in `lib/quiet_room/sheets/sheet_upload.dart`).
+  Change both, and ship a new app build.
+* **`EXTRACTOR_MODEL` or `prompt.md`.** The committed eval report scores one model and one
+  prompt. `pipeline/jp/sheet_eval.py check` fails, and CI with it, until a new eval run
+  scores the new pair.
+* **The function's timeout.** The app shows a sheet still extracting past
+  `kExtractionTimeout` (in `sheet_upload.dart`) as failed. Keep it equal to
+  `timeoutSeconds` in `index.js`.
+
+A learner past the monthly cap sees the cap line in the job view, and the material fails
+with `failure: 'cap'`. The count resets with the calendar month (UTC). To read an account's
+use, open `users/{uid}/jp_usage/` in the console.
 
 ### Two things that will look like errors and are not
 
