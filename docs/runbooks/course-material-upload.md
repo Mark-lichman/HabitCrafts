@@ -82,8 +82,8 @@ repo. The course files sit in Storage under `users/<uid>/course/`. Their manifes
 Firestore document `users/<uid>/jp_course/manifest`. Only the owner can read them. The phone
 keeps a copy, so the course opens offline after the first load.
 
-Run these steps once before Task 20 merges. Task 20 deletes the course from the repo, so
-the copy in step 2 must exist first.
+Task 20 has merged, so the course is no longer in the repo. The copy in step 2 is the one
+you made then, and a later run starts from your two folders.
 
 ## What you need
 
