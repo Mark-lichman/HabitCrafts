@@ -475,6 +475,13 @@ class Lesson {
 
   /// The estimate: the try count times `kSecondsPerTry`.
   final double minutes;
+
+  /// The whole minutes every screen prints for [minutes]: rounded up, and never under 1.
+  /// Home's lesson card and the review's lesson cut read it, so they agree.
+  int get shownMinutes {
+    final m = minutes.ceil();
+    return m < 1 ? 1 : m;
+  }
 }
 
 /// What a lesson item is.
