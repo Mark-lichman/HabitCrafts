@@ -693,7 +693,8 @@ class _Synced {
 
   /// Deletes the cached course files, the pictures the index names, and their index
   /// entries. The cached samples stay. A failed delete or index write is reported and
-  /// skipped, so the learner still reads [CourseNoMaterial].
+  /// skipped, so the learner still reads [CourseNoMaterial]. The index is written only when
+  /// an entry left it, so an account with no course pays no index write per load.
   Future<void> dropCourse() async {
     final paths = {
       kCourseLessonsFile,
@@ -702,14 +703,16 @@ class _Synced {
       for (final k in have.keys)
         if (!k.startsWith('samples/')) k,
     };
+    var indexChanged = false;
     for (final path in paths) {
-      have.remove(path);
+      if (have.remove(path) != null) indexChanged = true;
       try {
         await cache.delete(path);
       } catch (e, s) {
         reportCaught(e, s, reason: 'deleted course file drop');
       }
     }
+    if (!indexChanged) return;
     try {
       await _saveIndex();
     } catch (e, s) {
