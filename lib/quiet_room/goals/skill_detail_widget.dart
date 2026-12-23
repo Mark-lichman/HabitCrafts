@@ -105,8 +105,8 @@ int alreadyYours(SmallGoal skill, Map<String, MasteryState> mastery) =>
 String alreadyYoursLine(int n) => '$n already yours';
 
 /// The words for [s]: the shared state labels in probe_widgets.dart, which the skill page and
-/// the lists show. The item page's band reads its own words (statusBandLine in
-/// tree/item_tree_widget.dart).
+/// the lists show. The item page's band shares kLearningLabel and kMasteredLabel and adds its
+/// own Left Learning and In checks words (statusBandLine in tree/item_tree_widget.dart).
 String skillItemLabel(SkillItemState s) => switch (s) {
       SkillItemState.mastered => kMasteredLabel,
       SkillItemState.waiting => kWaitingLabel,

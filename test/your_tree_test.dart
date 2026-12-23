@@ -824,7 +824,7 @@ void main() {
         of: stage(s), matching: find.byKey(const ValueKey('item-tree-now')));
 
     testWidgets(
-        'shows all five stages, blossom at the top and seed at the bottom',
+        'shows all five stages, Full tree at the top and Seed at the bottom',
         (tester) async {
       await pumpItemTree(tester, null);
       const stages = ItemStage.values;
