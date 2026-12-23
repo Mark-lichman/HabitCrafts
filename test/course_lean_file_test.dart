@@ -108,6 +108,9 @@ class _FullDiskCache implements CourseCache {
     }
     await inner.write(path, bytes);
   }
+
+  @override
+  Future<void> delete(String path) => inner.delete(path);
 }
 
 /// The course files of [dir], with the lean file when [withLean].

@@ -40,4 +40,10 @@ class DirectoryCourseCache implements CourseCache {
     await part.writeAsBytes(bytes, flush: true);
     await part.rename(file.path);
   }
+
+  @override
+  Future<void> delete(String path) async {
+    final file = _file(path);
+    if (await file.exists()) await file.delete();
+  }
 }

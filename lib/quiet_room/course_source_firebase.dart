@@ -62,19 +62,35 @@ String? _signedInUid() {
   }
 }
 
+/// The manifest in a manifest document read, or null when the server has none (plan
+/// 2026-12-19-navigation-and-journeys, Task 19, #566). A read that [fromCache] marks as
+/// Firestore's offline copy throws [CourseUnavailable]: the server was not asked, so the
+/// course source keeps its cached copy, as [FirebaseCourseRemote.manifests] skips such a
+/// snapshot.
+CourseManifest? serverManifest(
+    {required bool fromCache, required Map<String, dynamic>? data}) {
+  if (fromCache) {
+    throw const CourseUnavailable(
+        'the course manifest came from the offline cache');
+  }
+  return data == null ? null : CourseManifest.fromJson(data);
+}
+
 /// One account's course in Firestore and Storage.
 class FirebaseCourseRemote implements CourseRemote {
   FirebaseCourseRemote(this.uid);
 
   final String uid;
 
+  /// A reply from Firestore's offline cache throws, as offline does, so a missing manifest
+  /// there never reads as a course deleted on the server ([serverManifest]).
   @override
   Future<CourseManifest?> manifest() async {
     final snap = await FirebaseFirestore.instance
         .doc('users/$uid/jp_course/manifest')
         .get();
-    final data = snap.data();
-    return data == null ? null : CourseManifest.fromJson(data);
+    return serverManifest(
+        fromCache: snap.metadata.isFromCache, data: snap.data());
   }
 
   /// A snapshot listener on the manifest document (plan 2026-12-09-starter-tree, Task 1).
