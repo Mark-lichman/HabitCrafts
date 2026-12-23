@@ -168,7 +168,7 @@ you made then, and a later run starts from your two folders.
    - Open a lesson with pictures and wait for them to show.
    - Turn on airplane mode, close the app fully, and open it again. Words, grammar and
      pictures still show.
-   - If the first load is too slow on mobile data, say so before Task 20 merges.
+   - If the first load is too slow on mobile data, report it.
 10. **Check the web app.** Open the web build in a browser, sign in with the same account
     and open Words. The words show, and a lesson with pictures shows its pictures. The
     browser keeps no copy, so it loads the course again on every visit.
