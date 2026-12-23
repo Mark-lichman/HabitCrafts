@@ -11,12 +11,19 @@
 // JpGrammarData.loadOrNoCourse, which gives null for this account. The seed then skips the v2
 // import, and the session builds its cards over an empty grammar map.
 //
-// No test here passes a catalog: each screen loads its own, as the app's routes do.
+// The Today and review tests pass no catalog: each screen loads its own, as the app's routes
+// do. The seed and session tests pass the sheet catalog, because this account's course
+// catalog is empty.
+//
+// Only CourseNoMaterial means no course. Its parent CourseUnavailable is a failed read, so each
+// loadOrNoCourse rethrows it, and a test throws each of the two.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:habit_craft/components/pages/quiet_room_grammar/jp_study_kit.dart'
+    show JpGrammarData;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
@@ -105,15 +112,17 @@ class _NoMaterialSource implements CourseSource {
       const FixtureCourseSource().picture(file);
 }
 
-/// An account whose course read fails for a network reason.
+/// An account whose course read fails for a network reason with [error].
 class _OfflineSource implements CourseSource {
-  const _OfflineSource();
+  const _OfflineSource(this.error);
+
+  final Object error;
 
   @override
   Object? get owner => 'offline';
 
   @override
-  Future<String> readFile(String name) async => throw _offline;
+  Future<String> readFile(String name) async => throw error;
 
   @override
   ImageProvider picture(String file) =>
@@ -344,30 +353,39 @@ void main() {
       expect(caught.reports, isEmpty);
     });
 
-    testWidgets('a failed grammar read still fails the Confirm',
-        (tester) async {
-      LessonCatalog.useSourceForTest(const _OfflineSource());
-      final caught = CaughtCapture();
-      final store = JpStoreMemory(clock: () => _now);
-      final catalog = await sheetCatalog(tester);
-      var seeded = 0;
+    // The parent CourseUnavailable is a failed read too: a catch widened to it would seed
+    // with no grammar and, as the seed runs once per store, skip the v2 import for good.
+    for (final failure in <Object>[
+      _offline,
+      const CourseUnavailable('offline')
+    ]) {
+      testWidgets(
+          'a failed grammar read still fails the Confirm '
+          '(${failure.runtimeType})', (tester) async {
+        LessonCatalog.useSourceForTest(_OfflineSource(failure));
+        final caught = CaughtCapture();
+        final store = JpStoreMemory(clock: () => _now);
+        final catalog = await sheetCatalog(tester);
+        var seeded = 0;
 
-      await _pump(
-          tester,
-          SeedConfirmWidget(
-              store: store,
-              catalog: catalog,
-              clock: FixedClock(_now),
-              onSeeded: () => seeded++));
-      await _settle(tester);
-      await tapConfirm(tester);
+        await _pump(
+            tester,
+            SeedConfirmWidget(
+                store: store,
+                catalog: catalog,
+                clock: FixedClock(_now),
+                onSeeded: () => seeded++));
+        await _settle(tester);
+        await tapConfirm(tester);
 
-      expect(find.textContaining('Could not save the lessons'), findsOneWidget);
-      expect(seeded, 0);
-      expect(await tester.runAsync(() => store.meta(kSeedFlag)), isNull);
-      expect(caught.reports.where((r) => identical(r.error, _offline)),
-          hasLength(1));
-    });
+        expect(
+            find.textContaining('Could not save the lessons'), findsOneWidget);
+        expect(seeded, 0);
+        expect(await tester.runAsync(() => store.meta(kSeedFlag)), isNull);
+        expect(caught.reports.where((r) => identical(r.error, failure)),
+            hasLength(1));
+      });
+    }
 
     testWidgets('the daily session starts with no course grammar',
         (tester) async {
@@ -411,6 +429,28 @@ void main() {
       expect(find.textContaining('水'), findsWidgets);
       expect(caught.reports.where((r) => r.error is CourseNoMaterial), isEmpty);
     });
+  });
+
+  // Both loadOrNoCourse helpers take only CourseNoMaterial as no course. The oracle is the
+  // thrown instance, never the helper's own catch.
+  group('loadOrNoCourse takes only CourseNoMaterial as no course', () {
+    test('no material gives the empty course', () async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      expect(await ItemCatalog.loadOrNoCourse(), same(ItemCatalog.noCourse));
+      expect(await JpGrammarData.loadOrNoCourse(), isNull);
+    });
+
+    for (final failure in <Object>[
+      _offline,
+      const CourseUnavailable('offline')
+    ]) {
+      test('a ${failure.runtimeType} read failure throws', () async {
+        LessonCatalog.useSourceForTest(_OfflineSource(failure));
+        await expectLater(ItemCatalog.loadOrNoCourse(), throwsA(same(failure)));
+        await expectLater(
+            JpGrammarData.loadOrNoCourse(), throwsA(same(failure)));
+      });
+    }
   });
 
   group('Why a no-course account got no lesson (noCourseError)', () {
