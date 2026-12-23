@@ -1,26 +1,30 @@
 ---
 name: an-own-sheet-typed-card-still-hints-type-in-hiragana-because-the-hint-is-a-hard-coded-string-not-a-field-like-the-label
-description: The own-sheet typed card has its own label but its text box hint still says Type in hiragana
+description: The own-sheet typed card now has a hint field, and the own-sheet say card in type-it form still hints Type in hiragana
 metadata:
   type: project
-  keywords: [TypedFillProbe, Type in hiragana, kTypeAnswerLabel, hintText, own-sheet card, daily practice card, build tiles answer, typed fill, placeholder]
+  keywords: [TypedFillProbe, SayCardProbe, Type in hiragana, kTypeAnswerHint, placeholder, hintText, own-sheet card, daily practice card, type-it form, kSayCardTemplate]
   provenance: code-verified
   slug: an-own-sheet-typed-card-still-hints-type-in-hiragana-because-the-hint-is-a-hard-coded-string-not-a-field-like-the-label
-  phase: 6
+  phase: 7
   tags: [flutter, copy, own-sheet, open-ask]
   created: 2026-12-22
 ---
 
-The phase 6 polish task fixed the instruction line on own-sheet daily cards. `lib/components/pages/quiet_room_mastery/session_widget.dart` passes `kTypeAnswerLabel` ("Type the answer") to `TypedFillProbe`.
+Phase 6 fixed the instruction line on own-sheet daily cards but left the text box hint. Phase 7 task `seed-2` fixed the hint on the typed card. The phase 6 version of this lesson is stale on that part.
 
-The text box under it still shows a fixed hint. `TypedFillProbe` in `lib/components/pages/quiet_room_mastery/probe_widgets.dart` sets `InputDecoration(hintText: 'Type in hiragana')` (line 916). The widget has a `label` field and no hint field.
+What landed in `lib/components/pages/quiet_room_mastery/probe_widgets.dart`:
+- `TypedFillProbe` has a `placeholder` field with the default 'Type in hiragana'. Its `InputDecoration` reads `widget.placeholder`.
+- A new constant `kTypeAnswerHint` is 'Type the answer'.
+- `lib/components/pages/quiet_room_mastery/session_widget.dart` passes `placeholder: kTypeAnswerHint` from the own-sheet branch.
+- `test/own_sheet_items_test.dart` and `test/probe_widgets_test.dart` pin the two hints. The test title was renamed to 'every typed answer box of a course card asks for hiragana in words'.
 
-Why it matters: an own-sheet typed try can hold an answer that is not hiragana. A build-tiles try, for example, takes `tiles.join()` as its answer. The hint then tells the learner the wrong thing. The lesson session already says "Type the missing part".
+Still open, parked as an operator ask for the Checkpoint: the own-sheet say card. `session_widget.dart` returns `SayCardProbe` for any probe with `kSayCardTemplate` (line 558), before the own-sheet branch. `ownSheetItems` gives each own-sheet say try that template. Where the browser cannot record, `SayCardProbe` shows its type-it form, and that text box still has the fixed 'Type in hiragana' hint (line 1729). Two audit seats raised this, and the worker report wrongly called that site course-only.
 
-State at landed tip `66e120e`: audit seats marked it `absorb`, and the polish task left it for a ruling. It needs a new field and a test. No test pins the hint. `test/own_sheet_items_test.dart` asserts the label only.
+The fork:
+- Yes: add a `placeholder` field to `SayCardProbe`, pass `kTypeAnswerHint` from the own-sheet say card, and test it with a non-recording `SpeechService`.
+- No: the say card judges the probe's hiragana by sound, and a kanji or romaji answer already routes to Got it or Missed it.
 
-Fix idea: add a `placeholder` field to `TypedFillProbe` with the default 'Type in hiragana'. Pass a new `kTypeAnswerHint` from the own-sheet branch of `session_widget.dart`. Assert `hintText` in `test/own_sheet_items_test.dart`.
+The other literals are course-only: `WordRecallProbe` (line 1267), `SayItProbe` (line 1881) and `lib/components/pages/quiet_room_grammar/quiet_room_speak_widget.dart` (line 1003). The first sweep missed the say card because the worker judged it by the card name and not by the route. Sweep by the template route, as in [[a-new-item-source-merged-into-the-shared-catalog-reaches-every-catalog-consumer-so-sweep-them-by-grep-not-by-the-slice]].
 
-Sweep note: the same literal sits in three more places in `probe_widgets.dart` (lines 1257, 1719, 1871) and in `quiet_room_speak_widget.dart`. Decide per site whether an own-sheet card can reach it. See [[a-new-item-source-merged-into-the-shared-catalog-reaches-every-catalog-consumer-so-sweep-them-by-grep-not-by-the-slice]].
-
-Grounded on the `_refinery` worktree of this run, HEAD equal to the landed tip (rung 2). Verify still present before acting: Grep `Type in hiragana` in `lib/components/pages/quiet_room_mastery/probe_widgets.dart`.
+Grounded on the `_refinery` worktree of the phase 7 run, HEAD at the integration tip `b23ce64` (rung 2). The landed tip `ada0e63` merges that tip. Verify still present before acting: Grep `Type in hiragana` in `lib/components/pages/quiet_room_mastery/probe_widgets.dart`.
