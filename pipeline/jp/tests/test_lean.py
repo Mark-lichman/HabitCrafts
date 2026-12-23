@@ -435,6 +435,63 @@ def test_a_key_that_ends_only_some_examples_is_not_warned(doc):
     assert lean.warnings(fair) == []
 
 
+def _held(sheet: dict) -> dict:
+    """What a sheet record holds, as a count-only call would count it."""
+    return {"items": len(sheet.get("items", [])), "examples": len(sheet.get("examples", [])),
+            "tableRows": sum(len(t["cells"]) for t in sheet.get("tables", []))}
+
+
+def test_counts_that_match_each_record_give_no_count_gap(doc):
+    assert lean.warnings(doc, [_held(s) for s in doc["sheets"]]) == []
+
+
+def test_a_sheet_that_prints_more_than_its_record_holds_is_a_count_gap(doc):
+    # #567: jlpt-02-counters.pdf lost 3 of its 6 example sentences and 4 items, and the
+    # review gave no sign. The count-only call reads what the sheet prints.
+    counts = [_held(s) for s in doc["sheets"]]
+    first = doc["sheets"][0]
+    counts[0] = {**counts[0], "items": counts[0]["items"] + 4,
+                 "examples": counts[0]["examples"] + 3}
+    found = lean.warnings(doc, counts)
+    assert found == [
+        f"count gap: sheet {first['id']} items: the sheet prints {counts[0]['items']}, "
+        f"the record holds {counts[0]['items'] - 4}",
+        f"count gap: sheet {first['id']} examples: the sheet prints {counts[0]['examples']}, "
+        f"the record holds {counts[0]['examples'] - 3}",
+    ]
+    assert all(w.startswith(lean.COUNT_GAP) for w in found)
+    # A gap never refuses the records.
+    assert lean.errors(doc) == []
+    lean.build(doc)
+
+
+def test_a_table_row_gap_counts_label_rows_too():
+    doc = {"sheets": [{"id": "t", "tables": [
+        {"cells": [["", "polite"], ["drink", "飲{の}みます"]], "marked": [[1, 1]]}]}]}
+    assert lean.warnings(doc, [{"tableRows": 2}]) == []
+    assert lean.warnings(doc, [{"tableRows": 3}]) == [
+        "count gap: sheet t table rows: the sheet prints 3, the record holds 2"]
+
+
+@pytest.mark.parametrize("counts", [
+    None, {}, "6", [], [None], [{"items": "9"}], [{"items": 9.0}], [{"items": True}],
+    [{"items": -1}], [{"items": 0}],
+])
+def test_counts_that_are_absent_or_not_whole_numbers_give_no_gap(counts):
+    doc = {"sheets": [{"id": "s", "items": [
+        {"kind": "word", "surface": "かさ", "kana": "かさ", "en": "umbrella"}]}]}
+    assert lean.warnings(doc, counts) == []
+
+
+def test_count_gaps_follow_the_fixed_tail_warnings(doc):
+    fair = _fair(doc)
+    counts = [{"items": 999}]
+    found = lean.warnings(fair, counts)
+    assert "fixed tail" in found[0]
+    assert found[1].startswith("count gap: sheet L02 items: the sheet prints 999")
+    assert found[1:] == lean.count_gaps(fair, counts)
+
+
 def test_a_staff_lines_wrong_meanings_share_its_words_first(doc):
     # D20: "You should go to the hospital" was the only choice about a hospital. The staff
     # line takes its wrong meanings from sentences that share a word with it first, then the

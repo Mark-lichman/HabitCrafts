@@ -1,5 +1,5 @@
 {
- "about": "The shared lean cases (plan 2026-12-16-sheet-upload-and-extraction, Task 2, D10, PIN-10). pipeline/jp/tests/test_lean_cases.py runs each case through lean.py and firebase/sheet_functions/lean.test.js runs it through lean.js. Both must give exactly `errors`, and for a valid doc exactly `warnings`. lean.py is the source: when its rules change, change the expectations here and lean.js with them.",
+ "about": "The shared lean cases (plan 2026-12-16-sheet-upload-and-extraction, Task 2, D10, PIN-10). pipeline/jp/tests/test_lean_cases.py runs each case through lean.py and firebase/sheet_functions/lean.test.js runs it through lean.js. Both must give exactly `errors`, and for a valid doc exactly `warnings`. A case with `counts` passes them to warnings() as the printed counts per sheet record, in sheet order (plan 2026-12-19-navigation-and-journeys, Task 20). lean.py is the source: when its rules change, change the expectations here and lean.js with them.",
  "cases": [
   {"name": "a v1 sheet is valid",
    "doc": {"sheets": [{"id": "s1", "title": "Water",
@@ -316,6 +316,39 @@
                   "keys": ["ほうが いいです", "いいです", "ほうが いいです", "いいです"]}]}]},
    "errors": [],
    "warnings": ["sheet s1 pattern 0: key 'ほうが いいです' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes",
-                "sheet s1 pattern 0: key 'いいです' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes"]}
+                "sheet s1 pattern 0: key 'いいです' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes"]},
+
+  {"name": "a sheet that prints more than its record holds gives a count gap per kind",
+   "doc": {"sheets": [{"id": "s1", "title": "Counters",
+    "items": [{"kind": "counter", "surface": "本", "kana": "ほん", "en": "long things"},
+              {"kind": "word", "surface": "かさ", "kana": "かさ", "en": "umbrella"}],
+    "examples": [{"text": "かさが 二本{にほん} あります。", "en": "There are two umbrellas."}],
+    "tables": [{"cells": [["", "本"], ["1", "一本{いっぽん}"], ["2", "二本{にほん}"]], "marked": [[1, 1]]},
+               {"cells": [["", "匹"], ["1", "一匹{いっぴき}"]], "marked": [[1, 1]]}]}]},
+   "counts": [{"items": 4, "examples": 3, "tableRows": 6}],
+   "errors": [],
+   "warnings": ["count gap: sheet s1 items: the sheet prints 4, the record holds 2",
+                "count gap: sheet s1 examples: the sheet prints 3, the record holds 1",
+                "count gap: sheet s1 table rows: the sheet prints 6, the record holds 5"]},
+
+  {"name": "a count at or under the record, a count that is not a whole number, and a sheet with no counts give no gap",
+   "doc": {"sheets": [{"id": "s1",
+    "items": [{"kind": "word", "surface": "かさ", "kana": "かさ", "en": "umbrella"}],
+    "examples": [{"text": "かさが あります。", "en": "There is an umbrella."}]},
+                      {"id": "s2",
+    "items": [{"kind": "word", "surface": "ねこ", "kana": "ねこ", "en": "cat"}]}]},
+   "counts": [{"items": 1, "examples": "3", "tableRows": -1}],
+   "errors": [],
+   "warnings": []},
+
+  {"name": "a count gap follows the fixed-tail warnings",
+   "doc": {"sheets": [{"id": "s1",
+    "examples": [{"text": "水{みず}を ください。", "en": "Water, please."},
+                 {"text": "お茶{ちゃ}を ください。", "en": "Tea, please."}],
+    "patterns": [{"pattern": "〜を ください", "explain": "asking", "key": "ください"}]}]},
+   "counts": [{"items": 2, "examples": true, "tableRows": 0}, {"items": 9}],
+   "errors": [],
+   "warnings": ["sheet s1 pattern 0: key 'ください' is the fixed tail of every example, so its blank tests a fixed phrase; key the part the rule changes",
+                "count gap: sheet s1 items: the sheet prints 2, the record holds 0"]}
  ]
 }
