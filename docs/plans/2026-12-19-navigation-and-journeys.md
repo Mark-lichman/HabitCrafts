@@ -308,4 +308,22 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 
 ## Open decisions
 
-None.
+- **Design gaps join this plan (Mark, 2026-12-23).** The phone test of build 1.4.2-sheets found them:
+  - #559: Community still uses the old design style, and the new design has no Community entry.
+  - #560: the app gives no way to delete a lesson, a study sheet or a course.
+  - #562: the sheet upload waiting page has no animation.
+  - #563: the sheet review rows on Your tree do not name their sheet.
+  - #569: the upload flow has no step strip and no Crop step (board AddMaterial).
+  - #570: the sheet review is a flat list, not by page region with the page photo (board AddMaterial).
+  - #571: the sheet review shows no failed page inline (board AddMaterial).
+  - #572: Your tree drops Add a sheet after the first sheet (board LTSheets).
+  - #573: sheet branches do not name their source and date (board LTSheets).
+
+  Mark ruled the order: update the target design first, then the prototype, then implement. So no design gap gets a task yet. After the design and prototype updates, add their tasks here, then run the Files re-survey (A2) and `/red-team` before `/war`.
+
+- **Bugs from the sheet upload test (2026-12-23, build 81).** They need no design update, so each takes a task at the Files re-survey:
+  - #564: Home and Library never show uploaded sheets.
+  - #565: a failed sheet disappears, so Try again cannot be reached.
+  - #566: a deleted course stays on the phone from its saved copy.
+  - #567: sheet extraction drops sentences and items silently.
+  - #568: sheet lessons miss the 10 to 15 minute size.
