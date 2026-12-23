@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
@@ -343,6 +344,33 @@ Future<void> _runAll(WidgetTester tester, List<LessonTry> tries) async {
   for (final t in tries) {
     await _answer(tester, t);
     await _next(tester);
+  }
+}
+
+/// Logs one right answer to [t] on each earlier day in [daysAgo], oldest first, as daily
+/// practice did before the lesson. Each one earns a credit in the try's format.
+Future<void> _seedRight(JpStore store, LessonTry t,
+    {required List<int> daysAgo}) async {
+  for (final ago in daysAgo) {
+    final at = _now.subtract(Duration(days: ago));
+    await store.recordAnswer(
+      Attempt(
+        itemId: t.itemId,
+        probeId: t.key,
+        template: templateOf(t)!,
+        production: isProduction(t),
+        selfGraded: false,
+        atUtc: at.toUtc(),
+        localDay: localDay(at),
+        grade: Grade.clear,
+        rating: fsrsRatingFor(Grade.clear),
+        wasDue: true,
+        source: Source.review,
+        sessionId: 'earlier',
+      ),
+      item: _lookup(t.itemId),
+      scheduler: const FsrsScheduler(),
+    );
   }
 }
 
@@ -763,6 +791,49 @@ void main() {
       await _answer(tester, _build);
       expect(find.byKey(const ValueKey('answer-right')), findsOneWidget);
       expect(_gainLine(tester), kNoNewTick);
+    });
+
+    testWidgets(
+        'a right answer on a catalog item in a format already full shows no +1 (#486)',
+        (tester) async {
+      final store = JpStoreMemory(clock: () => _now);
+      await _seedRight(store, _pickMeaning, daysAgo: const [3]);
+      final need = kFormatCreditsNeeded[AttemptFormat.pick]!;
+      expect((await store.mastery('w1'))!.ticks(AttemptFormat.pick), need,
+          reason: 'the pick format is full before the lesson answer');
+
+      final run =
+          await _pump(tester, _lesson(const [_pickMeaning]), store: store);
+      await _answer(tester, _pickMeaning);
+
+      final after = (await store.mastery('w1'))!;
+      expect(after.status, MasteryStatus.learning);
+      expect(after.ticks(AttemptFormat.pick), need + 1,
+          reason: 'the fold kept the credit, so the raw fold step is a tick');
+      final gain = run.answered.single.gain;
+      expect(gain.grew, isFalse);
+      expect(gain.progress, isNull);
+      expect(gain.line, kNoNewTick);
+      expect(find.byKey(const ValueKey('answer-right')), findsOneWidget);
+      expect(_gainLine(tester), kNoNewTick);
+      expect(find.byKey(const ValueKey('progress-gain')), findsNothing);
+      expect(find.textContaining('+1'), findsNothing);
+    });
+
+    testWidgets('the right answer that fills a format still shows its +1',
+        (tester) async {
+      final store = JpStoreMemory(clock: () => _now);
+      final need = kFormatCreditsNeeded[AttemptFormat.hear]!;
+      await _seedRight(store, _hearPick,
+          daysAgo: [for (var d = need - 1; d >= 1; d--) d]);
+      expect((await store.mastery('w1'))!.ticks(AttemptFormat.hear), need - 1);
+
+      final run = await _pump(tester, _lesson(const [_hearPick]), store: store);
+      await _answer(tester, _hearPick);
+
+      expect(run.answered.single.gain.progress,
+          AnswerProgress.tick(AttemptFormat.hear, need));
+      expect(_progressGain(tester), '+1 toward Learning · Hear');
     });
   });
 

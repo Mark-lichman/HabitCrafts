@@ -23,16 +23,21 @@
 //     (`buildPlan(extra: true)`, [openExtraPractice]), New and Practice only, in the formats
 //     not earned today. It writes its answers and leaves the day's record to the daily practice
 //     (session_widget.dart). A tap that opens nothing says why ([extraPracticeEmptyLine]);
-//   * last, the home lesson card (plan 2026-12-16-lessons-and-learning-tree, Task 13, D11,
-//     PIN-11, End states 9 and 15): one lesson beside the daily practice. It names the oldest
-//     unfinished lesson ([LessonStanding.oldestUnfinished], daily_choosing.dart), its items and
-//     a small garden count: the course's items by stage ([gardenCountOf]). A tap on the card
-//     opens that lesson's session ([openLessonSession], the lesson session route). "Choose
-//     another" lists the other unfinished lessons, oldest first, and a tap opens one. With no
+//   * then the home lesson card (plan 2026-12-16-lessons-and-learning-tree, Task 13, D11,
+//     PIN-11, End states 9 and 15; plan 2026-12-16-sheet-upload-and-extraction, Task 14, board
+//     LTHome): one lesson beside the daily practice. It names the oldest unfinished lesson
+//     ([LessonStanding.oldestUnfinished], daily_choosing.dart), its items, its minutes and its
+//     source ([homeLessonMetaLine]). A tap on the card opens that lesson's session
+//     ([openLessonSession], the lesson session route). "Choose another" lists the other
+//     unfinished lessons, oldest first, and a tap opens one. With no
 //     sheet, or every lesson finished, the card says so and opens Your tree. The home lesson
 //     card is the way in to New: daily practice takes New from the lessons the learner added, and
 //     foundation items, which sit on no lesson, pass the filter, so a learner with no lesson
-//     answer and no studied lesson gets New from a first lesson here.
+//     answer and no studied lesson gets New from a first lesson here;
+//   * last, the Your tree card (Task 14, board LTHome, #492, D21): the course's items by stage
+//     ([gardenCountOf], the one count the core skills' studied count calls too), each count
+//     beside the stage's icon and name, and See your tree. It shows while the course holds a
+//     sheet.
 //
 // [TonightCard] only draws: the screen that shows it resolves the launch and hands it the
 // launch, what moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice,
@@ -59,15 +64,16 @@ import '/quiet_room/goals/milestone_reminder.dart';
 import '/quiet_room/lessons/daily_choosing.dart'
     show LessonStanding, readLessonStanding;
 import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
-import '/quiet_room/lessons/lesson_end_widget.dart' show stageIcon, stageName;
+import '/quiet_room/lessons/lesson_end_widget.dart'
+    show kSeeYourTree, stageIcon, stageName;
 import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
 import '/quiet_room/lessons/lesson_session_page.dart' show openLessonSession;
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/tree/learning_tree.dart'
-    show ItemStage, LearningTree, learningTreeOf;
+    show ItemStage, LearningTree, learningTreeOf, stageCountOf;
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
 import '/quiet_room/tree/your_tree_widget.dart'
-    show YourTreeWidget, sheetBranchTitle;
+    show YourTreeWidget, kYourTreeTitle, sheetBranchTitle;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
 import 'item_catalog.dart';
@@ -332,8 +338,10 @@ const String kChooseAnother = 'Choose another';
 /// The title of the list [kChooseAnother] opens.
 const String kChooseALesson = 'Choose a lesson';
 
-/// The home lesson card's line over the garden count.
-const String kYourGarden = 'Your garden';
+/// The title of Home's Your tree card, over the stage counts (plan
+/// 2026-12-16-sheet-upload-and-extraction, Task 14, D21: it was "Your garden").
+/// It is the Your tree page's own title, so a rename of the page moves both.
+const String kYourTree = kYourTreeTitle;
 
 /// The home lesson card's line when the course's lessons did not load (reported).
 const String kHomeLessonNotLoaded =
@@ -353,23 +361,37 @@ const String kHomeLessonAllDone =
 String homeLessonItemsLine(Lesson lesson) =>
     lesson.items.length == 1 ? '1 item' : '${lesson.items.length} items';
 
-/// The garden count: how many of [tree]'s items sit at each stage. An item on two lessons
-/// counts once. Every stage has an entry, zero when no item sits there.
-Map<ItemStage, int> gardenCountOf(LearningTree tree) {
-  final seen = <String>{};
-  final count = {for (final s in ItemStage.values) s: 0};
-  for (final b in tree.branches) {
-    for (final p in b.pills) {
-      for (final i in p.items) {
-        if (seen.add(i.itemId)) count[i.stage] = count[i.stage]! + 1;
-      }
-    }
-  }
-  return count;
-}
+/// "13 min": [lesson]'s estimate as [Lesson.shownMinutes], the same number the review shows.
+String homeLessonMinutesLine(Lesson lesson) => '${lesson.shownMinutes} min';
 
-/// What the home lesson card shows: the unfinished lessons, oldest first, and the garden
-/// count. Pure: it holds what [homeLessonOf] read.
+/// Where a lesson comes from: the learner's own [sheet], or the course. Empty for an unknown
+/// sheet.
+String homeLessonSourceLine(LessonSheet? sheet) => sheet == null
+    ? ''
+    : sheet.own
+        ? 'From your sheet'
+        : 'From the course';
+
+/// The home lesson card's line under the title (board LTHome): "3 items · 12 min · From your
+/// sheet". [sheet] is the lesson's sheet ([HomeLesson.sheetOf]).
+String homeLessonMetaLine(Lesson lesson, LessonSheet? sheet) => [
+      homeLessonItemsLine(lesson),
+      homeLessonMinutesLine(lesson),
+      homeLessonSourceLine(sheet),
+    ].where((s) => s.isNotEmpty).join(' · ');
+
+/// Your tree's stage counts: how many of [tree]'s items sit at each stage, by the one count
+/// function ([stageCountOf], learning_tree.dart) the core skills' studied count calls too
+/// (#488). An item on two lessons counts once. Every stage has an entry, zero when no item
+/// sits there.
+Map<ItemStage, int> gardenCountOf(LearningTree tree) => stageCountOf([
+      for (final b in tree.branches)
+        for (final p in b.pills)
+          for (final i in p.items) i.itemId,
+    ], (id) => tree.item(id)!.stage);
+
+/// What the home lesson card and the Your tree card show: the unfinished lessons, oldest
+/// first, and the stage counts. Pure: it holds what [homeLessonOf] read.
 class HomeLesson {
   const HomeLesson({
     required this.sheets,
@@ -395,14 +417,20 @@ class HomeLesson {
   /// The course holds no lesson.
   bool get noSheet => sheets.every((s) => s.lessons.isEmpty);
 
+  /// [lesson]'s sheet, or null when no sheet holds it.
+  LessonSheet? sheetOf(Lesson lesson) {
+    for (final s in sheets) {
+      if (s.id == lesson.sheetId) return s;
+    }
+    return null;
+  }
+
   /// [lesson]'s title: its sheet's branch title and its number, as its pill reads.
   String titleOf(Lesson lesson) {
-    for (final s in sheets) {
-      if (s.id == lesson.sheetId) {
-        return lessonPillLabel(lesson, sheetTitle: sheetBranchTitle(s));
-      }
-    }
-    return lessonPillLabel(lesson);
+    final s = sheetOf(lesson);
+    return s == null
+        ? lessonPillLabel(lesson)
+        : lessonPillLabel(lesson, sheetTitle: sheetBranchTitle(s));
   }
 }
 
@@ -501,8 +529,9 @@ Future<String?> openExtraPractice(
   return null;
 }
 
-/// The Tonight card: the practice card, on a finished day the Extra practice card under it, and
-/// last the home lesson card ([homeLesson]), whose taps call [onOpenLesson] and [onOpenTree].
+/// The Tonight card: the practice card, on a finished day the Extra practice card under it, then
+/// the home lesson card ([homeLesson]), whose taps call [onOpenLesson] and [onOpenTree], and
+/// last the Your tree card, whose See your tree calls [onOpenTree].
 /// It only draws; the screen that shows it resolves the launch (see the file comment).
 class TonightCard extends StatelessWidget {
   const TonightCard({
@@ -523,8 +552,8 @@ class TonightCard extends StatelessWidget {
     this.onOpenTree,
   });
 
-  /// The home lesson card's lessons and garden count. Null with [homeLessonFailed] false
-  /// shows no home lesson card: the lessons are still being read.
+  /// The home lesson card's lessons and the Your tree card's stage counts. Null with
+  /// [homeLessonFailed] false shows neither card: the lessons are still being read.
   final HomeLesson? homeLesson;
 
   /// The lessons did not load: the home lesson card says so.
@@ -534,7 +563,8 @@ class TonightCard extends StatelessWidget {
   /// another".
   final ValueChanged<Lesson>? onOpenLesson;
 
-  /// Opens Your tree: a tap on the home lesson card when no lesson is left to suggest.
+  /// Opens Your tree: See your tree on the Your tree card, or a tap on the home lesson card
+  /// when no lesson is left to suggest.
   final VoidCallback? onOpenTree;
 
   /// Today's launch. Null while it resolves, or when it failed ([error]).
@@ -584,14 +614,18 @@ class TonightCard extends StatelessWidget {
             const SizedBox(height: 12),
             _homeLessonCard(context, t),
           ],
+          if (homeLesson case final home? when !home.noSheet) ...[
+            const SizedBox(height: 12),
+            _treeCard(t, home),
+          ],
         ],
       ),
     );
   }
 
-  /// The home lesson card (Task 13, PIN-11): the oldest unfinished lesson, its items, the
-  /// garden count, and Choose another. The whole card is the tap target, so it adds no loud
-  /// object beside the practice card's Start.
+  /// The home lesson card (Task 13, PIN-11; Task 14, board LTHome): the oldest unfinished
+  /// lesson, its items, minutes and source ([homeLessonMetaLine]), and Choose another. The
+  /// whole card is the tap target, so it adds no loud object beside the practice card's Start.
   Widget _homeLessonCard(BuildContext context, QuietRoomTokens t) {
     final home = homeLesson;
     final lesson = home?.lesson;
@@ -628,14 +662,9 @@ class TonightCard extends StatelessWidget {
               style: qrText(t,
                   size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
           const SizedBox(height: 2),
-          Text(homeLessonItemsLine(lesson),
+          Text(homeLessonMetaLine(lesson, home.sheetOf(lesson)),
+              key: const ValueKey('home-lesson-meta'),
               style: qrText(t, size: 13, color: t.inkMuted)),
-        ],
-        if (home != null && !home.noSheet) ...[
-          const SizedBox(height: 10),
-          Text(kYourGarden, style: qrText(t, size: 12, color: t.inkMuted)),
-          const SizedBox(height: 4),
-          _garden(t, home.garden),
         ],
         if (others.isNotEmpty && onOpenLesson != null) ...[
           const SizedBox(height: 6),
@@ -651,26 +680,53 @@ class TonightCard extends StatelessWidget {
     );
   }
 
-  /// The garden count: one icon and count per stage, seed to blossom.
-  Widget _garden(QuietRoomTokens t, Map<ItemStage, int> garden) => Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        children: [
-          for (final s in ItemStage.values)
-            Semantics(
-              label: '${stageName(s)}: ${garden[s] ?? 0}',
-              excludeSemantics: true,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(stageIcon(s),
-                    size: 16,
-                    color: s == ItemStage.seed ? t.inkSubtle : t.sage600),
-                const SizedBox(width: 3),
-                Text('${garden[s] ?? 0}',
-                    key: ValueKey('home-garden ${s.name}'),
-                    style: qrText(t, size: 13, color: t.ink)),
-              ]),
+  /// Home's Your tree card (Task 14, board LTHome, #492, D21): its own card under the lesson
+  /// card, with the course's items by stage, each count beside the stage's icon and name
+  /// ([stageIcon], [stageName]), first stage to last, and See your tree.
+  Widget _treeCard(QuietRoomTokens t, HomeLesson home) => QrCard(
+        key: const ValueKey('home-tree-card'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(kYourTree,
+              style: qrText(t,
+                  size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              for (final s in ItemStage.values)
+                Semantics(
+                  key: ValueKey('home-stage ${s.name}'),
+                  container: true,
+                  label: '${stageName(s)}: ${home.garden[s] ?? 0}',
+                  excludeSemantics: true,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(stageIcon(s),
+                        size: 16,
+                        color: s == ItemStage.seed ? t.inkSubtle : t.sage600),
+                    const SizedBox(width: 4),
+                    Text(stageName(s),
+                        style: qrText(t, size: 13, color: t.inkMuted)),
+                    const SizedBox(width: 4),
+                    Text('${home.garden[s] ?? 0}',
+                        style: qrText(t,
+                            size: 13, weight: FontWeight.w600, color: t.ink)),
+                  ]),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const ValueKey('home-tree-see'),
+              onPressed: onOpenTree,
+              child: Text(kSeeYourTree,
+                  style: qrText(t,
+                      size: 13, weight: FontWeight.w600, color: t.sage700)),
             ),
-        ],
+          ),
+        ]),
       );
 
   /// "Choose another": the other unfinished lessons, oldest first. A tap opens that lesson.
@@ -1016,7 +1072,7 @@ class TonightPanelState extends State<TonightPanel>
   }
 
   /// Opens [lesson]'s session from the home lesson card, then reads the card again: the
-  /// lesson's answers move the garden, and a finished first run moves the suggestion on.
+  /// lesson's answers move the stage counts, and a finished first run moves the suggestion on.
   Future<void> _openLesson(Lesson lesson) async {
     await openLessonSession(context, lesson.id,
         store: _store,

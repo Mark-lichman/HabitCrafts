@@ -11,6 +11,14 @@ models the pipeline stage by stage. This file says how the lesson data got here.
 
 ## What is new
 
+- **Add your own sheet in the app:** "Add your study sheet" in onboarding and Add a sheet on
+  Your tree upload a PDF or pictures of a sheet. A cloud function (`firebase/sheet_functions`)
+  reads it into lean records. The learner reviews the items and the lesson cut, then taps
+  Looks right. Only then do its lessons join Your tree and practice. The learner can link the
+  sheet to a goal, and its example lines get role voices and its own pictures get cropped.
+  Both entries stay on the next-update sheet until the committed sheet eval passes its bar.
+  `docs/runbooks/course-material-upload.md` covers the upload and the operator fallback, and
+  `docs/deploy.md` covers the deploy and the caps.
 - **Short lessons from your own sheets:** the app cuts each sheet into short lessons, in sheet
   order, and never splits a pattern across two lessons. A missing picture becomes a text try.
 - **The lesson session:** a lesson runs its tries, shows the rule card, then a round of the
@@ -124,15 +132,18 @@ their own routes in `nav.dart`, so a deep link or a refresh lands on the same pa
 signed-in Today screen's daily practice card is the Japanese home's Tonight card (`TonightCard`
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
 session, and on a finished day "Done. Close the app." with what the practice moved and the Extra
-practice card. Under it both homes show one lesson card: the oldest unfinished lesson, a small
-garden count of the course's items by stage, and Choose another for the other unfinished
-lessons. A tap opens that lesson's session (`/quietRoomLessonSession`).
-`test/quiet_room_today_tonight_test.dart` holds that, and `test/lesson_launch_test.dart` holds
-the tap. The Library's Japanese vocabulary card opens the Review session. The Library's
-Lessons tab links to the lesson path and has no Week rows (`test/library_week_rows_test.dart`). Its Your tree tab shows each
-sheet with its lessons and its Studied switch, which asks for a confirm after a line of what
-moves, and a lesson pill opens that lesson's session (`test/library_lessons_open_test.dart`,
-`test/library_tree_test.dart`). The signed-in Today screen carries the same quiet links as
+practice card. Under it both homes show one lesson card: the oldest unfinished lesson with its
+items, minutes and source, and Choose another for the other unfinished lessons. A tap opens
+that lesson's session (`/quietRoomLessonSession`). Under the lesson card, a separate Your tree
+card shows the course's items by stage, each count beside its stage icon and name, with See
+your tree. The Your tree card shows while the course holds a sheet.
+`test/quiet_room_today_tonight_test.dart` and `test/home_board_test.dart` hold that,
+`test/lesson_launch_test.dart` holds the tap, and `test/home_cards_doc_test.dart` holds this
+paragraph to the card labels. The Library's Japanese vocabulary card opens the Review session.
+The Library's Lessons tab links to the lesson path and has no Week rows
+(`test/library_week_rows_test.dart`). Its Your tree tab shows each sheet with its lessons and
+its Studied switch, which asks for a confirm after a line of what moves, and a lesson pill opens
+that lesson's session (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). The signed-in Today screen carries the same quiet links as
 the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
 `nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
 `test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
@@ -148,7 +159,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and no date (only an item not yet queued says so), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
 | Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
 | Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
-| Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as the FFItemPath board draws it: its state chip; in Learning the tick dots per format and "One tick a day per format, only when you answer without help. N to go."; while it waits for a surprise check the check circles and "The next comes on a day you do not know."; once Mastered "You know (the word) for good." It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Say-it counts on a grammar point, its attempt history newest first, the Discuss with Mari toggle, and Practice now. On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
+| Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as board LTItem draws it: a play button beside the heading; the stage chip and the status band ("Learning, 7 of 10 ticks", `statusBandLine` in `tree/item_tree_widget.dart`); the rule line (in Learning the tick rule with the ticks to go, while it waits for a surprise check "The next comes on a day you do not know.", once Mastered "You know (the word) for good."); then the item's tree: Mastered, Check 1 to 3 with their windows, Left Learning, the format pills with their dots and the "i" that explains them, and the seed with its lesson and day. It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Discuss with Mari toggle and Practice now, then Still to do, the Say-it counts on a grammar point, and History, its attempt history newest first, where a right answer in a format already full reads "not counted". On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
 | Review session | `quiet_room_mastery/review_page.dart`, `session_widget.dart` | the day's review queue, one item per screen, then the end card (see "The study record and the daily review"). Every unanswered card shows Review the lesson, and every card shows the Discuss with Mari toggle |
 | Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Today's quiet links: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
 | Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items in today's practice, New paused, and Start |
@@ -357,8 +368,9 @@ surprise check.
 cards never say "Clear"; the stored grade is still `clear`. When the answer moved the item, a
 +1 line says how: `+1 toward Learning` with that format's tick dots, or `+1 toward Mastered` with
 the check count. The card reads it from the fold's state before and after the answer
-(`answerProgressOf` in `mastery_rule.dart`). A right early answer keeps the cheer and says it
-counts later, with no day (`Right again. It counts when it comes up in your daily practice.`).
+(`countedProgressOf` in `item_detail_widget.dart`, over the fold's `answerProgressOf` step). A
+right answer in a format already full adds no tick and shows no +1 line. A right early answer
+keeps the cheer and says it counts later, with no day (`Right again. It counts when it comes up in your daily practice.`).
 No result card names a next review (#324): a learning item shows no dates. A right answer after
 a hint or a look at the sheet says plainly that it earns no tick.
 

@@ -4,8 +4,10 @@
 // (spec docs/learning-and-mastery-pathways.md, "Points"). Listening and Conversation read as
 // N of 10. The quest list keeps the main goal first.
 //
-// The counting rules in core_skills.dart stay as they are: these tests read what the panel
-// shows. The goals and items are made up (D4).
+// The page is titled Progress (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #491,
+// D14), and keeps its goal list, Core skills and Study record. Studied counts the items past
+// Seed (#488, D15), as Home's Your tree card counts them (garden_counts_test.dart). These
+// tests read what the panel shows. The goals and items are made up (D4).
 
 import 'dart:async';
 
@@ -18,8 +20,6 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/core_skills.dart
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
-    show SeedLessons;
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
@@ -115,8 +115,10 @@ void main() {
     test('the course has no kanji items, so Kanji counts nothing', () {
       final s = coreSkillsOf(
         items: catalog.items,
-        mastery: const {},
-        studied: const SeedLessons(wordLessons: {1}, grammarLessons: {}),
+        mastery: {
+          for (final i in catalog.items)
+            i.id: MasteryState(itemId: i.id, status: MasteryStatus.learning)
+        },
       );
       expect(catalog.items.where((i) => i.kind == ItemKind.word), hasLength(3));
       expect((s.kanji.mastered, s.kanji.studied, s.kanji.total), (0, 0, 0));
@@ -176,10 +178,9 @@ void main() {
           'Next: every word on your sheets is Mastered');
     });
 
-    test('a Mastered item on an unstudied lesson does not hide a studied one',
-        () {
-      // Lesson 1 is studied and holds mizu, not yet Mastered. Lesson 2 is not studied, and its
-      // ocha reached Mastered as a goal item.
+    test('a Mastered item does not hide a studied one', () {
+      // Studied counts the items past Seed (#488). mizu on lesson 1 is in Learning, not yet
+      // Mastered. ocha on lesson 2 reached Mastered as a goal item.
       final twoLessons = ItemCatalog.fromDocs({
         'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
       }, {
@@ -204,48 +205,36 @@ void main() {
           masteredOn: 40,
           leftLearningOn: 20,
           checks: 3);
-      const lessonOne = SeedLessons(wordLessons: {1}, grammarLessons: {});
+      const learning =
+          MasteryState(itemId: 'mizu', status: MasteryStatus.learning);
       final s = coreSkillsOf(
         items: twoLessons.items,
-        mastery: {'ocha': mastered('ocha')},
-        studied: lessonOne,
+        mastery: {'mizu': learning, 'ocha': mastered('ocha')},
       );
-      expect((s.words.mastered, s.words.studied, s.words.total), (1, 1, 2));
+      expect((s.words.mastered, s.words.studied, s.words.total), (1, 2, 2));
       expect(s.words.waiting, 1);
       expect(sheetNext(s.words, 'word', 'words'),
           'Next: 1 studied word on the way to Mastered');
 
-      // The mirror: the Mastered item sits on the studied lesson, so none wait.
-      final both = coreSkillsOf(
-        items: twoLessons.items,
-        mastery: {'mizu': mastered('mizu')},
-        studied: lessonOne,
-      );
-      expect(both.words.waiting, 0);
-      expect(sheetNext(both.words, 'word', 'words'),
-          'Next: study a lesson for 1 more word');
-
-      // Both are Mastered, and ocha's lesson is not studied. Nothing is left to learn, so the
-      // line must not ask for a lesson.
+      // Both are Mastered. Nothing is left to learn, so the line must not ask for a lesson.
       final all = coreSkillsOf(
         items: twoLessons.items,
         mastery: {'mizu': mastered('mizu'), 'ocha': mastered('ocha')},
-        studied: lessonOne,
       );
       expect(
-          (all.words.mastered, all.words.studied, all.words.total), (2, 1, 2));
+          (all.words.mastered, all.words.studied, all.words.total), (2, 2, 2));
       expect(all.words.waiting, 0);
       expect(sheetNext(all.words, 'word', 'words'),
           'Next: every word on your sheets is Mastered');
 
-      // No lesson is studied and ocha is Mastered: mizu alone is left to study.
+      // mizu is still at Seed and ocha is Mastered: mizu alone is left to study.
       final none = coreSkillsOf(
         items: twoLessons.items,
         mastery: {'ocha': mastered('ocha')},
-        studied: const SeedLessons(wordLessons: {}, grammarLessons: {}),
       );
       expect((none.words.mastered, none.words.studied, none.words.total),
-          (1, 0, 2));
+          (1, 1, 2));
+      expect(none.words.waiting, 0);
       expect(sheetNext(none.words, 'word', 'words'),
           'Next: study a lesson for 1 more word');
     });
@@ -342,15 +331,16 @@ void main() {
           AllGoalsWidget(
               goals: FakeGoals(goals()), store: store, catalog: catalog));
 
-      expect(textOf(tester, 'core-value-words'), '1 Mastered · 0 of 3 studied');
+      // A Mastered word is past Seed, so it is studied too (#488).
+      expect(textOf(tester, 'core-value-words'), '1 Mastered · 1 of 3 studied');
       final bar =
           tester.getSemantics(find.byKey(const ValueKey('core-bar-words')));
       expect(bar.label, contains('1 Mastered'));
-      // The Mastered word is not left to study, though its lesson is not studied.
+      // The Mastered word is not left to study.
       expect(textOf(tester, 'core-next-words'),
           'Next: study a lesson for 2 more words');
 
-      // The fills are a share of the full track: Mastered is 1 of 3, studied is 0 of 3.
+      // The fills are a share of the full track: Mastered is 1 of 3, studied is 1 of 3.
       final track = find.byKey(const ValueKey('core-bar-words'));
       final fills = find.descendant(
           of: track, matching: find.byType(FractionallySizedBox));
@@ -358,7 +348,7 @@ void main() {
       expect(trackWidth,
           tester.getSize(find.byKey(const ValueKey('core-words'))).width);
       expect([for (final e in fills.evaluate()) e.size!.width],
-          [0.0, closeTo(trackWidth / 3, 1e-6)]);
+          [closeTo(trackWidth / 3, 1e-6), closeTo(trackWidth / 3, 1e-6)]);
     });
 
     testWidgets('every bar draws a full-width track, the empty ones included',
@@ -443,6 +433,24 @@ void main() {
         .style
         ?.color;
 
+    testWidgets(
+        'the page is titled Progress and keeps its goal list, Core skills and '
+        'Study record (#491, D14)', (tester) async {
+      await pumpLog(tester, FakeGoals(goals()));
+      expect(kQuestLogTitle, 'Progress');
+      final title = find.byKey(const ValueKey('goals-title'));
+      expect(find.descendant(of: title, matching: find.text('Progress')),
+          findsOneWidget);
+      expect(find.descendant(of: title, matching: find.text('Goals')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('goal-main')), findsOneWidget,
+          reason: 'the goal list stays');
+      expect(find.text('Other goals'), findsOneWidget);
+      expect(find.text('Core skills'), findsOneWidget);
+      expect(find.byKey(const ValueKey('core-skills')), findsOneWidget);
+      expect(find.byKey(const ValueKey('goals-study-record')), findsOneWidget);
+    });
+
     testWidgets('the title is a Quiet Room heading', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpLog(tester, FakeGoals(goals()));
@@ -450,7 +458,7 @@ void main() {
       expect(tester.widget(title), isA<QrHeading>());
       expect(find.descendant(of: title, matching: find.text(kQuestLogTitle)),
           findsOneWidget);
-      // The nav bar names its Goals tab too, so the title is read inside its heading.
+      // The nav bar names its Progress tab too, so the title is read inside its heading.
       final words =
           find.descendant(of: title, matching: find.text(kQuestLogTitle));
       final text = tester.widget<Text>(words);

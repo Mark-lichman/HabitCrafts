@@ -127,9 +127,8 @@ String _things(int n) => n == 1 ? '1 thing to learn' : '$n things to learn';
 
 /// The lesson cut's line for [lesson]: its number, its item count and its minutes.
 String lessonCutLine(Lesson lesson) {
-  final minutes = lesson.minutes.ceil().clamp(1, 1 << 20);
   return 'Lesson ${lesson.number} · ${_things(lesson.items.length)} · '
-      'about $minutes min';
+      'about ${lesson.shownMinutes} min';
 }
 
 /// Writes bytes to a Storage path with a content type.

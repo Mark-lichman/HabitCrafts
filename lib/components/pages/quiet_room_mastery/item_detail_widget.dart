@@ -27,21 +27,21 @@
 //   * "Part of: <skill>" for each open skill the item is a tool of ([openSkillsOf]), read from
 //     the loaded goals, each a link to that skill's detail. A goal load that fails is reported
 //     and shows no such line;
-//   * what remains: for an item in Learning, the right answers still needed in each format it
-//     has, each on its own day, then the 3 surprise checks; for an item that waits, the right
+//   * "no production probe yet" where the item has no production probe (A8), and "one question
+//     kind only" where its scored probes share one template (PIN-15), from [itemNotesOf];
+//   * the "Discuss with Mari" toggle (discuss_list_widget.dart, PIN-6), which sets or clears
+//     the item's Discuss mark and writes nothing else;
+//   * Practice now, a one-item [PracticeSessionWidget];
+//   * what remains (Still to do): for an item in Learning, the right answers still needed in
+//     each format it has, each on its own day, then the 3 surprise checks; for an item that waits, the right
 //     surprise checks left, with no date; for a Mastered item with all its checks, nothing;
 //   * the Say-it counts on a grammar point, which never count toward Mastered (D4); on a word,
 //     the practice screen's listens sit under their own heading, "Practice listens, not
 //     counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4);
-//   * "no production probe yet" where the item has no production probe (A8), and "one question
-//     kind only" where its scored probes share one template (PIN-15), from [itemNotesOf];
 //   * the attempt history, newest first: date, grade (a wrong reads Missed, ASK-9), hint level,
 //     probe (a lesson answer reads in a lesson or lesson repeat), and whether the answer
 //     counted: a tick, a right surprise check, or Mastered ([countedProgressOf]). A right
-//     answer in a format already full adds no tick, so it reads not counted (#486);
-//   * the "Discuss with Mari" toggle (discuss_list_widget.dart, PIN-6), which sets or clears
-//     the item's Discuss mark and writes nothing else;
-//   * Practice now, a one-item [PracticeSessionWidget].
+//     answer in a format already full adds no tick, so it reads not counted (#486).
 //
 // [itemDetailOf] is the pure read the page shows; the state is `masteryFromAttempts` over the
 // item's attempts in canonical replay order ([canonicalAttempts]), never the lesson number.
@@ -486,12 +486,17 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   /// Why the play button could not say the item; null when it could.
   String? _voiceError;
 
-  /// Says the item's title through the speech path, and shows why not when it fails.
+  /// Says the item's title through the speech path, and shows why not when it fails. A
+  /// result that lands after the route moved to another item is dropped, so it never shows
+  /// under that item's heading.
   Future<void> _say(String text) async {
     if (text.isEmpty) return;
+    final itemId = widget.itemId;
     final speak = widget.speak ?? SpeechService.instance.speak;
     final error = await speak(text);
-    if (mounted) setState(() => _voiceError = error);
+    if (mounted && itemId == widget.itemId) {
+      setState(() => _voiceError = error);
+    }
   }
 
   @override
@@ -531,6 +536,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       _word = null;
       _error = null;
       _skills = const [];
+      _voiceError = null;
       _load();
     }
   }

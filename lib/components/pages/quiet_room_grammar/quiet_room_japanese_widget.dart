@@ -13,8 +13,10 @@
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) with what the practice moved
 //     on the goal ([lessonMovedOf]), and the Extra practice card ([openExtraPractice]). Under
 //     them, the home lesson card (plan 2026-12-16-lessons-and-learning-tree, Task 13): the
-//     oldest unfinished lesson ([readHomeLesson]), its garden count and Choose another. A tap
-//     opens that lesson's session ([openLessonSession]);
+//     oldest unfinished lesson ([readHomeLesson]) with its items, minutes and source, and
+//     Choose another. A tap opens that lesson's session ([openLessonSession]). Under it, the
+//     Your tree card while the course holds a sheet, with the course's items by stage and See
+//     your tree;
 //   * over the Tonight card, the milestone reminders of the learner's goals
 //     (milestone_reminder.dart, plan 2026-11-30, Task 17), the same ones the signed-in Today
 //     shows;
@@ -469,7 +471,7 @@ class _QuietRoomJapaneseWidgetState extends State<QuietRoomJapaneseWidget>
   }
 
   /// Opens [lesson]'s session from the home lesson card (Task 13), then reads Today again:
-  /// the lesson's answers move the garden, and a finished first run moves the suggestion on.
+  /// the lesson's answers move the tree, and a finished first run moves the suggestion on.
   Future<void> _openLesson(Lesson lesson) async {
     await openLessonSession(context, lesson.id,
         store: _store,
