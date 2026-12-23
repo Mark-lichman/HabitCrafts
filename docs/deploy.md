@@ -120,7 +120,7 @@ when the learner taps Looks right. Each trigger adds to the account's usage coun
 Deploy it after the rules above, in this order:
 
 1. **Set the provider key once.** The extraction calls the model through OpenRouter. Its
-   key lives only in Secret Manager, under the name `PROVIDER_KEY_SECRET` in
+   key lives only in Secret Manager, under the name that `PROVIDER_KEY_SECRET` holds in
    `firebase/sheet_functions/config.js`. Paste the key when the CLI asks:
 
    ```sh
@@ -129,7 +129,7 @@ Deploy it after the rules above, in this order:
 
 2. **Check the voice key.** The voices use the same Azure key as `speech_functions`,
    the secret `AZURE_SPEECH_KEY`. A secret belongs to the project, so set it only if
-   `firebase functions:secrets:access AZURE_SPEECH_KEY --project tiny-habits-jf61nl`
+   `firebase functions:secrets:get AZURE_SPEECH_KEY --project tiny-habits-jf61nl`
    finds none. The region is the plain param `AZURE_SPEECH_REGION`. At the first deploy
    the CLI asks for it: give the region `speech_functions` uses. The CLI saves it in
    `sheet_functions/.env.tiny-habits-jf61nl`, which git ignores.
@@ -176,8 +176,8 @@ use, open `users/{uid}/jp_usage/` in the console.
 
 ### Two things that will look like errors and are not
 
-* **Node version.** The functions declare Node 20; your machine probably runs something
-  newer. The runtime in Google Cloud is Node 20 regardless, so a local version warning is
+* **Node version.** The functions declare Node 22; your machine may run another
+  version. The runtime in Google Cloud is Node 22 regardless, so a local version warning is
   about your install, not the deployed function.
 * **No `package-lock.json`.** `firebase-admin` is pinned as `^11.8.0` and resolves fresh
   at deploy, so two deploys a month apart can ship different minors. That is a real

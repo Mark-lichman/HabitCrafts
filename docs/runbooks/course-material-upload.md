@@ -60,12 +60,13 @@ Each extraction, voice and picture crop adds to the account's count in
 
 ### If an in-app sheet fails
 
-A failed sheet's material names why in its `failure` field. The job view offers Try again.
+A failed sheet's material names why in its `failure` field, and its `failureDetail` field
+names the specific cause when the function knows it. The job view offers Try again.
 
 - **`cap`**: the account reached the monthly cap. Wait for the next month, or raise the
   cap in `firebase/sheet_functions/config.js` and redeploy (`docs/deploy.md`).
-- **`no-pages`**: a page file is too large or of a type the function does not read. Ask
-  for a smaller PDF or pictures.
+- **`no-pages`**: a page file is too large, is of a type the function does not read,
+  or could not be read (a damaged PDF). Ask for a smaller or fresh PDF, or pictures.
 - **`model`**: the model call failed or timed out. Read the `extractSheet` log in the
   Functions console. Check the `OPENROUTER_API_KEY` secret, then try again.
 - **`no-prompt`**: the deploy left out `prompt.md`. Redeploy `sheet_functions`.
