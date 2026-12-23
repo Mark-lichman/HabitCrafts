@@ -158,7 +158,7 @@ Phase 1 (sheet fixes) → Phase 2 (sheet rows) → Phase 3 (shell) → Phase 4 (
 ### Task 20: Extraction reports content it may have missed
 - Files: `firebase/sheet_functions/prompt.md`, `firebase/sheet_functions/count_prompt.md`, `firebase/sheet_functions/lean.js`, `firebase/sheet_functions/extract.js`, `firebase/sheet_functions/lean.test.js`, `firebase/sheet_functions/extract.test.js`, `pipeline/jp/lean.py`, `pipeline/jp/tests/test_lean.py`, `pipeline/jp/tests/test_lean_cases.py`, `pipeline/jp/tests/fixtures/lean_cases.json`
 - Plan slice: the server half of #567. After extraction, `extract.js` makes a second, count-only model call on the same pages with the same model, and records it in the sheet's usage as extraction does (Mark, 2026-12-23). That call returns the example sentences, items and table rows printed per sheet record. A count-only prompt lives beside `prompt.md`. A count check in both `lean.js` and `lean.py` takes the lean doc and those counts, `{items, examples, tableRows}` per sheet record, compares them with what each record holds, and writes each gap as a warning that starts with `count gap:`, with the same text in both languages. Add a count-gap case to the shared `lean_cases.json`.
-- Done when: `(cd firebase/sheet_functions && npm test) && python -m pytest pipeline/jp/tests/test_lean.py pipeline/jp/tests/test_lean_cases.py -q`
+- Done when: `(cd firebase/sheet_functions && npm test) && pipeline/.venv/Scripts/python -m pytest pipeline/jp/tests/test_lean.py pipeline/jp/tests/test_lean_cases.py -q`
 - requiresTest: true
 - requiresPackaging: true
 - deps: []
