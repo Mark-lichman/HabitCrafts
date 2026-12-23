@@ -13,6 +13,8 @@ import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_tries.dart'
+    show ruleCardsOf;
 
 import 'course_fixture.dart';
 import 'course_fixture_io.dart' as disk;
@@ -706,6 +708,18 @@ void main() {
             mine.where((t) => t.kind == TryKind.buildTiles).length,
             reason: l.id);
       }
+      // Each lesson that holds the pattern reaches its rule card through the sheet, though
+      // only the first holds the card itself.
+      for (final l in holding) {
+        expect(
+            ruleCardsOf(l, sheet: sheet)
+                .where((t) => t.itemId == 'F01.p0')
+                .map((t) => t.kind),
+            [TryKind.ruleCard],
+            reason: l.id);
+      }
+      expect(ruleCardsOf(holding.last).where((t) => t.itemId == 'F01.p0'),
+          isEmpty);
     });
 
     test('keeps a short lesson that would run past the target with the next',
