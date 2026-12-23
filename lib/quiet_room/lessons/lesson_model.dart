@@ -466,7 +466,8 @@ class Lesson {
   /// `<sheet id>.<number>`, such as `L02.1`.
   String get id => '$sheetId.$number';
 
-  /// The items the lesson teaches, in sheet order.
+  /// The items the lesson teaches, in cut order. A pattern or table split across lessons
+  /// (`lesson_builder.dart`, #568) is an item of each lesson that holds its tries.
   final List<LessonItem> items;
 
   /// The tries of a first run, in order. The misses round is added at run time
