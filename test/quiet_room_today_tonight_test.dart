@@ -297,8 +297,19 @@ void main() {
       expect(find.text('Resume'), findsNothing);
       expect(extraCard, findsNothing);
       expect(find.text(kDoneCloseApp), findsNothing);
-      expect(find.textContaining('minute'), findsNothing,
-          reason: 'no minutes anywhere');
+      // The home lesson card prints "N min" (homeLessonMinutesLine), so the guard is scoped
+      // to the practice card and matches the bare "min" form as well as "minute(s)".
+      final minutes = RegExp(r'\bmin(ute)?s?\b');
+      expect(
+          find.descendant(
+              of: lessonCard, matching: find.textContaining(minutes)),
+          findsNothing,
+          reason: 'the practice card shows no minutes');
+      // The pattern is live: it finds the bare "N min" the home lesson card prints.
+      expect(
+          find.descendant(
+              of: homeLessonCard, matching: find.textContaining(minutes)),
+          findsWidgets);
     });
 
     testWidgets(
