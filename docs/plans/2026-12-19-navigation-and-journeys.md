@@ -84,8 +84,9 @@ Paths are counted in taps from signed-in Today.
 | D11 | Shaky (OD11) | Remove the Shaky filter and delete the Shaky status and field everywhere. | (user) 2026-12-19 | PIN-11→slice (T12) |
 | D12 | Today's lesson card | Keeps Start lesson, which opens the session, and adds All parts, which opens the lesson page. | AI-declared, from the prototype at `3dfeff4` | PIN-12→slice (T5) |
 | D13 | Discuss list at 0 | Today shows no Discuss link at 0. The list opens from Library's Practice tools. | AI-declared, from the prototype at `3dfeff4` | PIN-13→slice (T9, T10) |
-| D14 | Phases | Eight phases, so that tasks in one phase share no file. | (user) Q3 | PIN-14→context |
+| D14 | Phases | Ten phases, so that tasks in one phase share no file. Phases 1 and 2 fix the sheet upload bugs (#564 to #568) first. | (user) Q3, bugs added at the re-survey 2026-12-23 | PIN-14→context |
 | D15 | Sheet lesson parts | The Grammar and Words parts reuse `QuietRoomGrammarWidget` and `QuietRoomLessonWidget`, opened with the sheet's number. | [assumed: the numbered screens key on `LessonSheet.number` — if wrong: Task 4 adds a number map] | PIN-15→slice (T4) |
+| D17 | Sheet upload bugs | Each of #564 to #568 gets a task in Phases 1 and 2. A re-cut of sheet lessons may renumber them, which needs no migration because the app is not live. | (user) 2026-12-23 | PIN-17→slice (T17 to T21) |
 | D16 | "How your tree grows" | A short guide page, opened from each "i" note. | AI-declared, from the prototype's NJGuide board | PIN-16→slice (T13, T14) |
 
 ## Assumptions ledger
@@ -127,17 +128,67 @@ Paths are counted in taps from signed-in Today.
   10. Each tree term on Today and Your tree has an "i" that opens its note · check: `/c/src/flutter/bin/flutter test test/tree_terms_info_test.dart`.
   11. The profile page has no Devices and no Sign out · check: `/c/src/flutter/bin/flutter test test/profile_page_trim_test.dart`.
   12. Mark's account loads after each phase · backstop: row 1.
+  13. Sheet upload bugs #564 to #568 are fixed: Home shows sheet lessons with no course, a failed sheet keeps its row, a deleted course leaves the phone, extraction gaps warn, and sheet lessons fit 10 to 15 minutes · check: `/c/src/flutter/bin/flutter test test/home_sheets_only_test.dart test/sheet_failed_row_test.dart test/course_deleted_test.dart test/lesson_builder_test.dart && (cd firebase/sheet_functions && npm test) && echo SHEET-BUGS-FIXED`.
 
 ## Build order (for /war)
 
-Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phase 4 (retire the numbered lessons) → Phase 5 (items and Discuss) → Phase 6 (tidy and Shaky) → Phase 7 (start and help) → Phase 8 (ship).
+Phase 1 (sheet fixes) → Phase 2 (sheet rows) → Phase 3 (shell) → Phase 4 (retire the home) → Phase 5 (lesson page) → Phase 6 (retire the numbered lessons) → Phase 7 (items and Discuss) → Phase 8 (tidy and Shaky) → Phase 9 (start and help) → Phase 10 (ship).
 
-## Phase 1 — One shell
+## Phase 1 — Sheet fixes
+
+### Task 17: Home shows sheet lessons on an account with no course
+- Files: `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_mastery/review_page.dart`, `lib/components/pages/quiet_room_mastery/item_catalog.dart`, `test/own_sheet_items_test.dart`, `test/home_sheets_only_test.dart`
+- Plan slice: fixes #564 for Home. `TonightPanel._resolve` calls `ItemCatalog.load()` first, which throws `CourseNoMaterial` on an account with sheets and no course, so Home shows `kPickMaterialLine`. Add a load that gives an empty catalog on `CourseNoMaterial`, and use it in `tonight_card.dart` and `review_page.dart`. Show `kPickMaterialLine` only when `launchLessons()` also finds no sheet. The new `home_sheets_only_test.dart` injects no catalog, holds only ready sheets, and finds the lesson card. Library's half of #564 is Task 1's Lessons chip.
+- Done when: `/c/src/flutter/bin/flutter test test/home_sheets_only_test.dart test/own_sheet_items_test.dart`
+- requiresTest: true
+- requiresPackaging: true
+- deps: []
+- target repo: superproject
+
+### Task 19: A deleted course leaves the phone
+- Files: `lib/quiet_room/course_source.dart`, `lib/quiet_room/course_source_firebase.dart`, `test/course_deleted_test.dart`, `test/materials_test.dart`, `test/course_cache_hardening_test.dart`, `test/lesson_catalog_test.dart`
+- Plan slice: fixes #566. When the server answers that the manifest does not exist (`manifestRead` true, `manifest` null) and no material loads, delete the cached course files and their index entries, then throw `CourseNoMaterial`. Offline (`manifestRead` false) keeps the cached copy. `manifest()` treats a reply from Firestore's offline cache as offline, as `manifests()` does with `isFromCache`. The new `course_deleted_test.dart` covers both cases.
+- Done when: `/c/src/flutter/bin/flutter test test/course_deleted_test.dart test/materials_test.dart test/course_cache_hardening_test.dart test/lesson_catalog_test.dart`
+- requiresTest: true
+- requiresPackaging: true
+- deps: []
+- target repo: superproject
+
+### Task 20: Extraction reports content it may have missed
+- Files: `firebase/sheet_functions/prompt.md`, `firebase/sheet_functions/lean.js`, `firebase/sheet_functions/extract.js`, `firebase/sheet_functions/lean.test.js`, `firebase/sheet_functions/extract.test.js`, `pipeline/jp/lean.py`, `pipeline/jp/tests/test_lean.py`
+- Plan slice: the server half of #567. The prompt asks the model to count the example sentences, items and table rows printed on each page. A new count check in `lean.js` compares those counts with what the lean doc holds and writes each gap to `warnings`, as the answer-leak check does. Keep the CONTRACT text in `lean.py` the same as `lean.js`.
+- Done when: `(cd firebase/sheet_functions && npm test) && python -m pytest pipeline/jp/tests/test_lean.py -q`
+- requiresTest: true
+- requiresPackaging: true
+- deps: []
+- target repo: superproject
+
+### Task 21: Sheet lessons fit 10 to 15 minutes
+- Files: `lib/quiet_room/lessons/lesson_builder.dart`, `lib/quiet_room/lessons/lesson_model.dart`, `test/lesson_builder_test.dart`, `test/learning_tree_test.dart`, `test/lesson_session_fit_test.dart`, `test/home_board_test.dart`, `test/lesson_launch_test.dart`, `test/library_tree_test.dart`, `test/quiet_room_today_tonight_test.dart`, `test/sheet_review_test.dart`
+- Plan slice: fixes #568 in `_cut`. Split a block that runs past `_maxTries`: a pattern keeps only the words its own examples use, and a big table or example set splits across lessons. Merge a lesson under `kLessonMinMinutes` into the next one, and let the last lesson stand. Add `lesson_builder_test.dart` cases for the 4, 29, 3 split and the 1-item 16-minute lesson. Update the tests that assert lesson numbers or cut lines.
+- Done when: `/c/src/flutter/bin/flutter test test/lesson_builder_test.dart test/learning_tree_test.dart test/lesson_session_fit_test.dart test/home_board_test.dart test/lesson_launch_test.dart test/library_tree_test.dart test/quiet_room_today_tonight_test.dart test/sheet_review_test.dart`
+- requiresTest: true
+- requiresPackaging: true
+- deps: []
+- target repo: superproject
+
+## Phase 2 — Sheet rows
+
+### Task 18: Your tree and the review show failed and partial sheets
+- Files: `lib/quiet_room/sheets/sheet_review_widget.dart`, `lib/quiet_room/tree/your_tree_widget.dart`, `test/sheet_failed_row_test.dart`, `test/sheet_review_test.dart`, `test/your_tree_test.dart`
+- Plan slice: fixes #565 and the app half of #567. `SheetReviewer` also reads failed sheets (`kSheetFailed`). Your tree draws a row for each, with `kSheetFailedLine` and Try again. The review reads the sheet's `warnings` and shows a "Something may be missing" line when any count gap exists. The new `sheet_failed_row_test.dart` finds the failed row and its Try again.
+- Done when: `/c/src/flutter/bin/flutter test test/sheet_failed_row_test.dart test/sheet_review_test.dart test/your_tree_test.dart`
+- requiresTest: true
+- requiresPackaging: true
+- deps: []
+- target repo: superproject
+
+## Phase 3 — One shell
 
 ### Task 1: Library becomes the study hub
-- Files: `lib/components/pages/quiet_room_library/quiet_room_library_widget.dart`, `lib/components/pages/quiet_room_mastery/topics_widget.dart`, `test/library_hub_test.dart`, `test/library_tree_test.dart`, `test/library_lessons_open_test.dart`, `test/quiet_room_cards_test.dart`, `test/topics_widget_test.dart`, `test/course_live_sync_test.dart`
-- Plan slice: Library's chips become Your tree, Lessons and Search (PIN-2). Search embeds `QuietRoomTopicsWidget` with no back button. The Lessons chip lists the sheet lessons, the same lessons Your tree draws, and each row opens the lesson session for now (PIN-1). Remove `JapaneseLibraryCard` and the Lessons link to `LessonsPathWidget` (PIN-6). Update the tests that pump Library or check its chips, and drop `topics_widget_test.dart`'s `/quietRoomTopics` route check. The new `library_hub_test.dart` taps each chip.
-- Done when: `/c/src/flutter/bin/flutter test test/library_hub_test.dart test/library_tree_test.dart test/library_lessons_open_test.dart test/quiet_room_cards_test.dart test/topics_widget_test.dart test/course_live_sync_test.dart`
+- Files: `lib/components/pages/quiet_room_library/quiet_room_library_widget.dart`, `lib/components/pages/quiet_room_mastery/topics_widget.dart`, `test/library_hub_test.dart`, `test/library_tree_test.dart`, `test/library_lessons_open_test.dart`, `test/quiet_room_cards_test.dart`, `test/topics_widget_test.dart`, `test/course_live_sync_test.dart`, `test/library_week_rows_test.dart`
+- Plan slice: Library's chips become Your tree, Lessons and Search (PIN-2). Search embeds `QuietRoomTopicsWidget` with no back button. The Lessons chip lists the sheet lessons, the same lessons Your tree draws (`courseLessonSheets()`), so an account with sheets and no course lists them (#564), and each row opens the lesson session for now (PIN-1). Remove `JapaneseLibraryCard` and the Lessons link to `LessonsPathWidget` (PIN-6). Update the tests that pump Library or check its chips, and drop `topics_widget_test.dart`'s `/quietRoomTopics` route check. The new `library_hub_test.dart` taps each chip.
+- Done when: `/c/src/flutter/bin/flutter test test/library_hub_test.dart test/library_tree_test.dart test/library_lessons_open_test.dart test/quiet_room_cards_test.dart test/topics_widget_test.dart test/course_live_sync_test.dart test/library_week_rows_test.dart`
 - requiresTest: true
 - requiresPackaging: true
 - deps: []
@@ -152,18 +203,18 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 - deps: []
 - target repo: superproject
 
-## Phase 2 — Retire the old home
+## Phase 4 — Retire the old home
 
 ### Task 3: Welcome back moves to Today, and the home is deleted
-- Files: `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_mastery/welcome_back_widget.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart`, `lib/flutter_flow/nav/nav.dart`, `docs/architecture/adopted-files.md`, `docs/japanese-lessons.md`, `test/quiet_room_japanese_test.dart`, `test/today_welcome_back_test.dart`, `test/welcome_back_test.dart`, `test/discuss_test.dart`, `test/goal_source_seam_test.dart`, `test/lesson_launch_test.dart`, `test/lessons_path_test.dart`, `test/mastery_debug_test.dart`, `test/quiet_room_today_tonight_test.dart`, `test/signed_out_start_test.dart`, `test/quiet_room_today_links_test.dart`
-- Plan slice: `TonightPanel` shows `WelcomeBackWidget` when `onLaunch` returns `LaunchDecision.welcomeBack`, as the home did (PIN-3). Move any symbol a kept file or test still needs out of `quiet_room_japanese_widget.dart`, then delete that file and `test/quiet_room_japanese_test.dart`. Remove the routes `/quietRoomJapanese`, `/quietRoomTopics`, `/quietRoomWelcomeBack` and `/quietRoomSeedConfirm` from `nav.dart`, and keep its adopted-files row true. Rewrite each listed test that pumps the home. Fix the `docs/japanese-lessons.md` prose that `quiet_room_today_links_test.dart` reads. The new `today_welcome_back_test.dart` shows Welcome back on Today.
-- Done when: `/c/src/flutter/bin/flutter test test/today_welcome_back_test.dart test/welcome_back_test.dart test/discuss_test.dart test/goal_source_seam_test.dart test/lesson_launch_test.dart test/lessons_path_test.dart test/mastery_debug_test.dart test/quiet_room_today_tonight_test.dart test/signed_out_start_test.dart test/quiet_room_today_links_test.dart test/web_routes_smoke_test.dart`
+- Files: `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_mastery/welcome_back_widget.dart`, `lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart`, `lib/flutter_flow/nav/nav.dart`, `lib/components/pages/quiet_room_mastery/seed_confirm_widget.dart`, `docs/architecture/adopted-files.md`, `docs/japanese-lessons.md`, `test/quiet_room_japanese_test.dart`, `test/today_welcome_back_test.dart`, `test/welcome_back_test.dart`, `test/discuss_test.dart`, `test/goal_source_seam_test.dart`, `test/lesson_launch_test.dart`, `test/lessons_path_test.dart`, `test/mastery_debug_test.dart`, `test/quiet_room_today_tonight_test.dart`, `test/signed_out_start_test.dart`, `test/quiet_room_today_links_test.dart`, `test/own_sheet_items_test.dart`, `test/seed_confirm_test.dart`
+- Plan slice: `TonightPanel` shows `WelcomeBackWidget` when `onLaunch` returns `LaunchDecision.welcomeBack`, as the home did (PIN-3). Move any symbol a kept file or test still needs out of `quiet_room_japanese_widget.dart`, then delete that file and `test/quiet_room_japanese_test.dart`. Remove the routes `/quietRoomJapanese`, `/quietRoomTopics`, `/quietRoomWelcomeBack` and `/quietRoomSeedConfirm` from `nav.dart`, and keep its adopted-files row true. `SeedConfirmWidget` stays, shown in place by `review_page.dart`, but loses its `routeName` and `routePath`. Rewrite each listed test that pumps the home, including `own_sheet_items_test.dart`'s Japanese home cases. Fix the `docs/japanese-lessons.md` prose that `quiet_room_today_links_test.dart` reads. The new `today_welcome_back_test.dart` shows Welcome back on Today.
+- Done when: `/c/src/flutter/bin/flutter test test/today_welcome_back_test.dart test/welcome_back_test.dart test/discuss_test.dart test/goal_source_seam_test.dart test/lesson_launch_test.dart test/lessons_path_test.dart test/mastery_debug_test.dart test/quiet_room_today_tonight_test.dart test/signed_out_start_test.dart test/quiet_room_today_links_test.dart test/own_sheet_items_test.dart test/seed_confirm_test.dart test/web_routes_smoke_test.dart`
 - requiresTest: true
 - requiresPackaging: true
 - deps: []
 - target repo: superproject
 
-## Phase 3 — One lesson page
+## Phase 5 — One lesson page
 
 ### Task 4: The sheet lesson page
 - Files: `lib/quiet_room/lessons/sheet_lesson_page.dart`, `lib/flutter_flow/nav/nav.dart`, `docs/architecture/adopted-files.md`, `lib/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart`, `test/sheet_lesson_page_test.dart`, `test/quiet_room_grammar_test.dart`
@@ -183,18 +234,18 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 - deps: [4]
 - target repo: superproject
 
-## Phase 4 — Retire the numbered lessons
+## Phase 6 — Retire the numbered lessons
 
 ### Task 6: Delete the numbered lesson screens
-- Files: `lib/components/pages/quiet_room_mastery/lessons_path_widget.dart`, `lib/components/pages/quiet_room_mastery/lesson_page_widget.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, `lib/components/pages/quiet_room_mastery/studied_toggle.dart`, `lib/flutter_flow/nav/nav.dart`, `docs/architecture/adopted-files.md`, `test/lesson_page_test.dart`, `test/lessons_path_test.dart`, `test/class_notes_course_test.dart`, `test/goal_source_seam_test.dart`, `test/studied_test.dart`, `test/session_widget_test.dart`, `test/topics_widget_test.dart`, `test/web_routes_smoke_test.dart`
-- Plan slice: delete `LessonsPathWidget`, `LessonPageWidget`, their routes and the route use of `kPathFirstGrammarLesson` (PIN-1). `lessonTargetOf` moves to `session_widget.dart` and points at the sheet lesson page. `openLessonPageRoute` in `studied_toggle.dart` opens the sheet lesson page. Delete `lesson_page_test.dart` and `lessons_path_test.dart`, and rewrite the other listed tests.
+- Files: `lib/components/pages/quiet_room_mastery/lessons_path_widget.dart`, `lib/components/pages/quiet_room_mastery/lesson_page_widget.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, `lib/components/pages/quiet_room_mastery/studied_toggle.dart`, `lib/quiet_room/goals/goal_source.dart`, `lib/flutter_flow/nav/nav.dart`, `docs/architecture/adopted-files.md`, `test/lesson_page_test.dart`, `test/lessons_path_test.dart`, `test/class_notes_course_test.dart`, `test/goal_source_seam_test.dart`, `test/studied_test.dart`, `test/session_widget_test.dart`, `test/topics_widget_test.dart`, `test/web_routes_smoke_test.dart`
+- Plan slice: delete `LessonsPathWidget`, `LessonPageWidget`, their routes and the route use of `kPathFirstGrammarLesson` (PIN-1). `lessonTargetOf` moves to `session_widget.dart` and points at the sheet lesson page. `openLessonPageRoute` in `studied_toggle.dart` opens the sheet lesson page. Fix the `goal_source.dart` comment that names `LessonPageWidget`. Delete `lesson_page_test.dart` and `lessons_path_test.dart`, and rewrite the other listed tests.
 - Done when: `/c/src/flutter/bin/flutter test test/class_notes_course_test.dart test/goal_source_seam_test.dart test/studied_test.dart test/session_widget_test.dart test/topics_widget_test.dart test/web_routes_smoke_test.dart`
 - requiresTest: true
 - requiresPackaging: true
 - deps: []
 - target repo: superproject
 
-## Phase 5 — Items and Discuss with Mari
+## Phase 7 — Items and Discuss with Mari
 
 ### Task 7: Discuss toggle on lesson session cards
 - Files: `lib/quiet_room/lessons/lesson_session_widget.dart`, `test/lesson_session_discuss_test.dart`, `test/lesson_session_test.dart`
@@ -232,7 +283,7 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 - deps: []
 - target repo: superproject
 
-## Phase 6 — Tidy and Shaky
+## Phase 8 — Tidy and Shaky
 
 ### Task 11: You and the profile page lose their duplicates
 - Files: `lib/quiet_room/you_widget.dart`, `lib/components/pages/profile_page/profile_page_widget.dart`, `docs/architecture/adopted-files.md`, `test/profile_page_trim_test.dart`, `test/you_page_test.dart`, `test/delete_account_test.dart`, `test/jp_sync_host_test.dart`
@@ -244,20 +295,20 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 - target repo: superproject
 
 ### Task 12: Delete Shaky
-- Files: `lib/components/pages/quiet_room_mastery/mastery_rule.dart`, `lib/components/pages/quiet_room_mastery/check_scheduler.dart`, `lib/components/pages/quiet_room_mastery/jp_store.dart`, `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`, `lib/components/pages/quiet_room_mastery/probe_widgets.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_mastery/topic_index.dart`, `lib/components/pages/quiet_room_mastery/topic_page_widget.dart`, `lib/components/pages/quiet_room_mastery/topics_widget.dart`, `lib/components/pages/quiet_room_mastery/mastery_debug_widget.dart`, `lib/components/pages/quiet_room_mastery/welcome_back_widget.dart`, `lib/quiet_room/goals/goal_tree_widget.dart`, `lib/quiet_room/goals/skill_detail_widget.dart`, `lib/quiet_room/tree/learning_tree.dart`, `docs/japanese-lessons.md`, `test/mastery_rule_test.dart`, `test/topics_widget_test.dart`, `test/topic_index_test.dart`, `test/welcome_back_test.dart`, `test/mastery_debug_test.dart`, `test/item_detail_test.dart`, `test/probe_widgets_test.dart`, `test/session_widget_test.dart`, `test/goal_tree_test.dart`, `test/learning_tree_test.dart`, `test/lesson_source_fold_test.dart`, `test/support/synthetic_learner.dart`
-- Plan slice: delete `MasteryStatus.shaky`, `MasteryState.shakyOn`, its JSON key, `BrowseSet.shaky`, `TopicCounts.shaky` and every reader (PIN-11). The fold and the rule logic do not change. Fix the Shaky lines in `docs/japanese-lessons.md`. Grep `shaky` across `lib` and `test`, and handle every match, including files this list misses.
-- Done when: `/c/src/flutter/bin/flutter test test/mastery_rule_test.dart test/topics_widget_test.dart test/topic_index_test.dart test/welcome_back_test.dart test/mastery_debug_test.dart test/item_detail_test.dart test/probe_widgets_test.dart test/session_widget_test.dart test/goal_tree_test.dart test/learning_tree_test.dart test/lesson_source_fold_test.dart`
+- Files: `lib/components/pages/quiet_room_mastery/mastery_rule.dart`, `lib/components/pages/quiet_room_mastery/check_scheduler.dart`, `lib/components/pages/quiet_room_mastery/jp_store.dart`, `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`, `lib/components/pages/quiet_room_mastery/probe_widgets.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_mastery/topic_index.dart`, `lib/components/pages/quiet_room_mastery/topic_page_widget.dart`, `lib/components/pages/quiet_room_mastery/topics_widget.dart`, `lib/components/pages/quiet_room_mastery/mastery_debug_widget.dart`, `lib/components/pages/quiet_room_mastery/welcome_back_widget.dart`, `lib/quiet_room/goals/goal_tree_widget.dart`, `lib/quiet_room/goals/skill_detail_widget.dart`, `lib/quiet_room/tree/learning_tree.dart`, `docs/japanese-lessons.md`, `test/mastery_rule_test.dart`, `test/topics_widget_test.dart`, `test/topic_index_test.dart`, `test/welcome_back_test.dart`, `test/mastery_debug_test.dart`, `test/item_detail_test.dart`, `test/probe_widgets_test.dart`, `test/session_widget_test.dart`, `test/goal_tree_test.dart`, `test/learning_tree_test.dart`, `test/lesson_source_fold_test.dart`, `test/support/synthetic_learner.dart`, `test/item_page_board_test.dart`
+- Plan slice: delete `MasteryStatus.shaky`, `MasteryState.shakyOn`, its JSON key, `BrowseSet.shaky`, `TopicCounts.shaky` and every reader (PIN-11). The fold and the rule logic do not change. Fix the Shaky lines in `docs/japanese-lessons.md`. Grep `shaky` across `lib` and `test`, and handle every match, including files this list misses, such as plan 2's `item_page_board_test.dart`.
+- Done when: `/c/src/flutter/bin/flutter test test/mastery_rule_test.dart test/topics_widget_test.dart test/topic_index_test.dart test/welcome_back_test.dart test/mastery_debug_test.dart test/item_detail_test.dart test/probe_widgets_test.dart test/session_widget_test.dart test/goal_tree_test.dart test/learning_tree_test.dart test/lesson_source_fold_test.dart test/item_page_board_test.dart`
 - requiresTest: true
 - requiresPackaging: true
 - deps: []
 - target repo: superproject
 
-## Phase 7 — One-screen start and help in place
+## Phase 9 — One-screen start and help in place
 
 ### Task 13: One-screen start, ticks, and How your tree grows
-- Files: `lib/quiet_room/onboarding/onboarding_widget.dart`, `lib/quiet_room/onboarding/onboarding_state.dart`, `lib/quiet_room/onboarding/goal_steps.dart`, `lib/quiet_room/onboarding/first_day_step.dart`, `lib/quiet_room/progress_dots_info.dart`, `lib/quiet_room/tree/tree_guide_page.dart`, `lib/flutter_flow/nav/nav.dart`, `docs/architecture/adopted-files.md`, `test/one_screen_start_test.dart`, `test/onboarding_flow_test.dart`, `test/onboarding_gate_test.dart`, `test/onboarding_goal_steps_test.dart`, `test/onboarding_first_day_test.dart`, `test/nav_register_onboarding_steps_test.dart`
+- Files: `lib/quiet_room/onboarding/onboarding_widget.dart`, `lib/quiet_room/onboarding/onboarding_state.dart`, `lib/quiet_room/onboarding/goal_steps.dart`, `lib/quiet_room/onboarding/first_day_step.dart`, `lib/quiet_room/onboarding/material_step.dart`, `lib/quiet_room/progress_dots_info.dart`, `lib/quiet_room/tree/tree_guide_page.dart`, `lib/flutter_flow/nav/nav.dart`, `docs/architecture/adopted-files.md`, `test/one_screen_start_test.dart`, `test/onboarding_flow_test.dart`, `test/onboarding_gate_test.dart`, `test/onboarding_goal_steps_test.dart`, `test/onboarding_first_day_test.dart`, `test/nav_register_onboarding_steps_test.dart`, `test/sheet_upload_test.dart`
 - Plan slice: after sign-up, onboarding asks only What will you study?, then opens the first practice session (PIN-9). Delete the welcome, level and tree steps, and take the habit and goal steps out of the first run. Every learner string says ticks, not dots (PIN-10). Add the "How your tree grows" page and its route (PIN-16). Keep the `nav.dart` adopted-files row true.
-- Done when: `/c/src/flutter/bin/flutter test test/one_screen_start_test.dart test/onboarding_flow_test.dart test/onboarding_gate_test.dart test/onboarding_goal_steps_test.dart test/onboarding_first_day_test.dart test/nav_register_onboarding_steps_test.dart`
+- Done when: `/c/src/flutter/bin/flutter test test/one_screen_start_test.dart test/onboarding_flow_test.dart test/onboarding_gate_test.dart test/onboarding_goal_steps_test.dart test/onboarding_first_day_test.dart test/nav_register_onboarding_steps_test.dart test/sheet_upload_test.dart`
 - requiresTest: true
 - requiresPackaging: true
 - deps: []
@@ -265,14 +316,14 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 
 ### Task 14: Tree words and "i" notes on Today and Your tree
 - Files: `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/quiet_room/tree/your_tree_widget.dart`, `lib/quiet_room/tree/tree_term_info.dart`, `GLOSSARY.md`, `test/tree_terms_info_test.dart`, `test/quiet_room_today_tonight_test.dart`, `test/your_tree_test.dart`
-- Plan slice: Today's practice card reads "N to water" and "M to plant", each with its plain word beside it (PIN-8). Each tree term on Today and Your tree has an "i" that opens a short note with a link to How your tree grows (PIN-16). Today asks for the study habit once, as the prototype's "when" card does. One first-run tip shows once on Today. Replace any garden, bud, petal or blossom string that plan 2 Tasks 11, 13 and 14 left, and update `GLOSSARY.md`.
+- Plan slice: Today's practice card reads "N to water" and "M to plant", each with its plain word beside it (PIN-8). Each tree term on Today and Your tree has an "i" that opens a short note with a link to How your tree grows (PIN-16). Today asks for the study habit once, as the prototype's "when" card does. One first-run tip shows once on Today. Keep plan 2's stage words (bud, petals, blossom) as they are. Add the new terms to `GLOSSARY.md`.
 - Done when: `/c/src/flutter/bin/flutter test test/tree_terms_info_test.dart test/quiet_room_today_tonight_test.dart test/your_tree_test.dart`
 - requiresTest: true
 - requiresPackaging: true
 - deps: [13]
 - target repo: superproject
 
-## Phase 8 — Ship
+## Phase 10 — Ship
 
 ### Task 15: The journey walk test
 - Files: `test/journey_taps_test.dart`
@@ -295,7 +346,7 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 ## Deferred validations (backstops)
 
 - Mark's account loads on the phone and on the web after each phase · why deferred: needs his real data · runner: Mark, after each phase lands.
-- A phone walk of ranks 1 to 15 matches the target column · why deferred: needs a device · runner: Mark, after Phase 8.
+- A phone walk of ranks 1 to 15 matches the target column · why deferred: needs a device · runner: Mark, after Phase 10.
 
 ## Notes / conscious deviations
 
@@ -304,7 +355,7 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 - Task 9 carries `deps: [10]`, so the drills and the Discuss list reach Library before Today drops them.
 - Task 14 reads the guide page route that Task 13 adds, so it carries `deps: [13]`.
 - Task 16 de-mirrors the route count: the docs point at `nav.dart`, and its check asserts no count remains.
-- Files were measured at `58fc7c1`. Plan 2 changes some of them, so Files are re-surveyed when plan 2 lands, before `/war` (A2).
+- Files were measured at `58fc7c1` and re-surveyed at `c7c3c20`, after plan 2 landed (A2). The re-survey added `library_week_rows_test.dart` (T1), `seed_confirm_widget.dart`, `seed_confirm_test.dart` and `own_sheet_items_test.dart` (T3), `goal_source.dart` (T6), `item_page_board_test.dart` (T12), and `material_step.dart` and `sheet_upload_test.dart` (T13).
 
 ## Open decisions
 
@@ -321,9 +372,11 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 
   Mark ruled the order: update the target design first, then the prototype, then implement. So no design gap gets a task yet. After the design and prototype updates, add their tasks here, then run the Files re-survey (A2) and `/red-team` before `/war`.
 
-- **Bugs from the sheet upload test (2026-12-23, build 81).** They need no design update, so each takes a task at the Files re-survey:
+- **Bugs from the sheet upload test (2026-12-23, build 81): resolved at the re-survey.** Tasks 17 to 21 in Phases 1 and 2 fix them:
   - #564: Home and Library never show uploaded sheets.
   - #565: a failed sheet disappears, so Try again cannot be reached.
   - #566: a deleted course stays on the phone from its saved copy.
   - #567: sheet extraction drops sentences and items silently.
   - #568: sheet lessons miss the 10 to 15 minute size.
+
+- **Tree words against plan 2's stages: resolved (Mark, 2026-12-23).** Plan 2's stage words (bud, petals, blossom) stay for now, so Task 14 keeps them. The design is moving toward a tree and branch picture, so the target design's terms get updated before plan 4.
