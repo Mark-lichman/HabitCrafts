@@ -499,8 +499,10 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   Future<void> _say(String text) async {
     if (text.isEmpty) return;
     final speak = widget.speak ?? SpeechService.instance.speak;
+    // A play that ends after the learner moved on must not show its error on the new try.
+    final index = _index;
     final error = await speak(text);
-    if (mounted) setState(() => _voiceError = error);
+    if (mounted && index == _index) setState(() => _voiceError = error);
   }
 
   // --- building -----------------------------------------------------------------
