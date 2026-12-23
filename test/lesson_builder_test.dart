@@ -179,6 +179,63 @@ LeanSheet _fitSheet(int words, {List<List<int>> examples = const []}) =>
       'tables': [],
     });
 
+/// The keys of [_crossSheet]'s patterns, by pattern number: no [_fitKana] form holds one.
+const List<String> _crossKeys = ['を', 'が', 'に', 'で'];
+
+/// A made-up sheet of [words] words ([_fitKana]), then one pattern per entry of
+/// [patterns], pattern `p$k` keyed by `_crossKeys[k]` with one example using the words
+/// its entry lists.
+LeanSheet _crossSheet(int words, List<List<int>> patterns) =>
+    LeanSheet.fromJson({
+      'id': 'F01',
+      'title': 'Made-up crossed sheet',
+      'items': [
+        for (var i = 0; i < words; i++)
+          {
+            'id': 'F_$i',
+            'kind': 'vocabulary',
+            'surface': _fitKana(i),
+            'kana': _fitKana(i),
+            'en': 'word $i',
+          },
+      ],
+      'examples': [
+        for (final (k, used) in patterns.indexed)
+          {
+            'text': '${used.map(_fitKana).join(' ')} ${_crossKeys[k]} みます。',
+            'en': 'I see them, $k.',
+          },
+      ],
+      'patterns': [
+        for (final (k, _) in patterns.indexed)
+          {
+            'pattern': 'N ${_crossKeys[k]} みます',
+            'explain': '${_crossKeys[k]} marks it.',
+            'key': _crossKeys[k],
+          },
+      ],
+      'tables': [],
+    });
+
+/// Checks that no try of pattern `F01.p$k` runs in a lesson before the lesson that holds
+/// each word of [patterns]' entry k.
+void _expectWordsFirst(LessonSheet sheet, List<List<int>> patterns) {
+  final ls = sheet.lessons;
+  int lessonOf(String word) =>
+      ls.indexWhere((l) => l.items.any((i) => i.id == word));
+  for (final (k, used) in patterns.indexed) {
+    final first =
+        ls.indexWhere((l) => l.tries.any((t) => t.itemId == 'F01.p$k'));
+    expect(first, isNot(-1), reason: 'p$k has tries');
+    for (final w in used) {
+      final at = lessonOf('F_$w');
+      expect(at, isNot(-1), reason: 'F_$w is taught');
+      expect(at, lessThanOrEqualTo(first),
+          reason: 'p$k runs in lesson ${first + 1} before F_$w');
+    }
+  }
+}
+
 /// A made-up sheet that is one table and nothing else, with [marked] marked cells, each
 /// with other choices in its column: a 1-item sheet such as number.pdf (#568).
 LeanSheet _tableSheet(int marked) {
@@ -567,6 +624,48 @@ void main() {
       ];
       expect(words.toSet(), {for (var i = 0; i < 35; i++) 'F_$i'});
       expect(words, hasLength(35));
+    });
+
+    test('a split never runs a pattern before a shared word it uses', () {
+      // Pattern 0 uses words 20 and 30, and pattern 1 uses words 5 and 20: pattern 1's
+      // first word is not shared, its second word is.
+      for (final patterns in [
+        [
+          [20, 30],
+          [5, 20],
+        ],
+        // The mirror order, which shares on the first word.
+        [
+          [5, 20],
+          [20, 30],
+        ],
+        // A chain: pattern 2 shares a word with each of patterns 0 and 1.
+        [
+          [20, 30],
+          [10, 25],
+          [5, 10, 20],
+        ],
+        // A chain whose later shared word an unmerged lower set owns.
+        [
+          [10, 30],
+          [20, 25],
+          [5, 10, 20],
+        ],
+      ]) {
+        final sheet =
+            buildLeanSheets(LeanDoc(sheets: [_crossSheet(35, patterns)]))
+                .single;
+        expect(sheet.lessons.length, greaterThan(1), reason: '$patterns');
+        _expectNoneLong(sheet);
+        _expectWordsFirst(sheet, patterns);
+        final words = [
+          for (final l in sheet.lessons)
+            for (final i in l.items)
+              if (i.kind == LessonItemKind.word) i.id
+        ];
+        expect(words, hasLength(35), reason: '$patterns');
+        expect(words.toSet(), {for (var i = 0; i < 35; i++) 'F_$i'});
+      }
     });
 
     test('splits the 1-item 16 minute table of #568 across lessons', () {
