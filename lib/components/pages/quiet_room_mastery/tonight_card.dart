@@ -73,7 +73,7 @@ import '/quiet_room/tree/learning_tree.dart'
     show ItemStage, LearningTree, learningTreeOf, stageCountOf;
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
 import '/quiet_room/tree/your_tree_widget.dart'
-    show YourTreeWidget, sheetBranchTitle;
+    show YourTreeWidget, kYourTreeTitle, sheetBranchTitle;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
 import 'item_catalog.dart';
@@ -340,7 +340,8 @@ const String kChooseALesson = 'Choose a lesson';
 
 /// The title of Home's Your tree card, over the stage counts (plan
 /// 2026-12-16-sheet-upload-and-extraction, Task 14, D21: it was "Your garden").
-const String kYourTree = 'Your tree';
+/// It is the Your tree page's own title, so a rename of the page moves both.
+const String kYourTree = kYourTreeTitle;
 
 /// The home lesson card's line when the course's lessons did not load (reported).
 const String kHomeLessonNotLoaded =
