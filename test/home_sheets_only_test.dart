@@ -16,6 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart'
+    show launchLessons, noCourseError;
 import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
     show QuietRoomReviewPage;
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
@@ -36,6 +38,9 @@ import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
 const _sheetId = 'sheetA';
+
+/// A ready-sheet read that fails for a network reason.
+final StateError _offline = StateError('the ready sheets read is offline');
 final DateTime _now = DateTime.utc(2026, 12, 20, 9);
 
 /// A learner's ready sheet as the extraction writes it: three words and one pattern.
@@ -171,6 +176,25 @@ void main() {
           hasLength(1));
     });
 
+    testWidgets(
+        'a failed ready-sheet read shows the failure, not pick-material',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => throw _offline;
+      final caught = CaughtCapture();
+      final store = await _seeded(tester);
+
+      await _pump(tester, _panel(store));
+      await _settle(tester);
+
+      expect(find.text(kPickMaterialLine), findsNothing);
+      expect(
+          find.text("Could not load today's plan: $_offline"), findsOneWidget);
+      // The read's failure is reported once, by the ready-sheet read.
+      expect(caught.reports.where((r) => identical(r.error, _offline)),
+          hasLength(1));
+    });
+
     testWidgets('a course added later loads on the next resolution',
         (tester) async {
       LessonCatalog.useSourceForTest(const _NoMaterialSource());
@@ -229,6 +253,66 @@ void main() {
       await _settle(tester);
 
       expect(find.textContaining(kPickMaterialLine), findsOneWidget);
+    });
+
+    testWidgets(
+        'a failed ready-sheet read shows the failure, not pick-material',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => throw _offline;
+      final caught = CaughtCapture();
+      final store = await _seeded(tester);
+
+      await _pump(
+          tester, QuietRoomReviewPage(store: store, clock: FixedClock(_now)));
+      await _settle(tester);
+
+      expect(find.textContaining(kPickMaterialLine), findsNothing);
+      expect(find.textContaining('$_offline'), findsOneWidget);
+      expect(caught.reports.where((r) => identical(r.error, _offline)),
+          hasLength(1));
+    });
+  });
+
+  group('Why a no-course account got no lesson (noCourseError)', () {
+    // The oracle is each arm's input, never the panel's line.
+    test('another failure stands, and the sheets are not read again', () async {
+      var reads = 0;
+      final error = await noCourseError(_offline, () async {
+        reads++;
+        return const <LeanSheet>[];
+      });
+      expect(error, same(_offline));
+      expect(reads, 0);
+    });
+
+    for (final failure in const [null, CourseNoMaterial()]) {
+      test('$failure with no ready sheet is no material', () async {
+        expect(await noCourseError(failure, () async => const <LeanSheet>[]),
+            isA<CourseNoMaterial>());
+      });
+
+      test('$failure with a failed read is the read failure', () async {
+        expect(await noCourseError(failure, () async => throw _offline),
+            same(_offline));
+      });
+
+      test('$failure with sheets now is a course not loaded', () async {
+        final error = await noCourseError(failure, () async => [_lean()]);
+        expect(error, isA<CourseUnavailable>());
+        expect(error, isNot(isA<CourseNoMaterial>()));
+      });
+    }
+
+    test('launchLessons hands its caught error to onError', () async {
+      final caught = CaughtCapture();
+      Object? seen;
+      final lessons = await launchLessons(
+          () => Future<List<LessonSheet>>.error(_offline), (e) => seen = e);
+      expect(lessons, isNull);
+      expect(seen, same(_offline));
+      expect(caught.reports.where((r) => identical(r.error, _offline)),
+          hasLength(1));
     });
   });
 }

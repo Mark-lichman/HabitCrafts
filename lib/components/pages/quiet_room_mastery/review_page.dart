@@ -17,8 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
-import '/quiet_room/course_source.dart' show CourseNoMaterial;
-import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
+import '/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets, withOwnSheetItems;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'item_catalog.dart';
@@ -152,12 +152,16 @@ class _QuietRoomReviewPageState extends State<QuietRoomReviewPage> {
           await ItemCatalog.loadOrNoCourse();
       // Only a real course catalog is kept, so a course added later loads (#564).
       if (!identical(course, ItemCatalog.noCourse)) _courseCatalog = course;
-      final lessons = await launchLessons();
+      Object? failure;
+      final lessons =
+          await launchLessons(courseLessonSheets, (e) => failure = e);
       // An account with no course plans from its own ready sheets alone. With none, it has
-      // no material, and launchLessons has reported the CourseNoMaterial.
+      // no material; with a failed read, the page shows the failure (noCourseError).
+      // launchLessons has reported it.
       if (identical(course, ItemCatalog.noCourse) &&
           (lessons == null || lessons.isEmpty)) {
-        if (mounted) setState(() => _error = const CourseNoMaterial());
+        final error = await noCourseError(failure);
+        if (mounted) setState(() => _error = error);
         return;
       }
       // The items of the learner's own ready sheets join, so the session can ask the ones

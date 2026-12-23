@@ -63,7 +63,8 @@ import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
 import '/quiet_room/lessons/daily_choosing.dart'
     show LessonStanding, readLessonStanding;
-import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
+import '/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets, withOwnSheetItems;
 import '/quiet_room/lessons/lesson_end_widget.dart'
     show kSeeYourTree, stageIcon, stageName;
 import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
@@ -992,15 +993,16 @@ class TonightPanelState extends State<TonightPanel>
       // Only a real course catalog is kept, so a course added later loads (#564).
       if (!identical(course, ItemCatalog.noCourse)) _courseCatalog = course;
       final goals = await _loadGoals();
-      final lessons = await launchLessons();
-      // An account with no course plans from its own ready sheets alone. With none, it has
-      // no material: launchLessons has reported the CourseNoMaterial, and the card says to
-      // pick a sample or the starter course.
+      Object? failure;
+      final lessons =
+          await launchLessons(courseLessonSheets, (e) => failure = e);
+      // An account with no course plans from its own ready sheets alone. With none, the card
+      // says to pick a sample or the starter course; with a failed read, it shows the failure
+      // (noCourseError). launchLessons has reported it.
       if (identical(course, ItemCatalog.noCourse) &&
           (lessons == null || lessons.isEmpty)) {
-        if (mounted && run == _run) {
-          setState(() => _error = const CourseNoMaterial());
-        }
+        final error = await noCourseError(failure);
+        if (mounted && run == _run) setState(() => _error = error);
         return;
       }
       // The items of the learner's own ready sheets join, so the plan, the fold and the home
