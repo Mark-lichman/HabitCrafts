@@ -157,6 +157,21 @@ class _Harness {
           .data()?['status'];
 }
 
+/// A reviewer whose warnings read fails, as with no connection.
+class _NoWarnings extends SheetReviewer {
+  _NoWarnings(FirebaseFirestore firestore, _Files files)
+      : super(
+            uid: _uid,
+            firestore: firestore,
+            read: files.read,
+            write: files.write,
+            now: () => _t0);
+
+  @override
+  Future<List<String>> warnings(String sheetId) async =>
+      throw StateError('offline');
+}
+
 /// A course of one sheet, as the account's own course gives it.
 const List<LessonSheet> _course = [
   LessonSheet(id: 'L01', number: 1, title: 'Greetings', lessons: [
@@ -801,6 +816,75 @@ void main() {
       expect(await h.status(_id), kSheetReady);
       expect(find.text(kSheetReadyLine), findsOneWidget);
       expect(find.text(kCheckSheetLabel), findsNothing);
+    });
+  });
+
+  group('The review warns when the extraction may have missed content (#567)',
+      () {
+    Future<void> warn(_Harness h, List<Object?> warnings) => h.firestore
+        .doc('users/$_uid/jp_materials/$_id')
+        .update({'warnings': warnings});
+
+    testWidgets(
+        'a count gap warning on the material shows the Something may be missing line',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      await warn(h, [
+        'sheets[0] title: missing',
+        'count gap: sheets[0] examples: the page prints 6, the records hold 3',
+      ]);
+      await _pumpReview(tester, h);
+
+      expect(find.text(kSheetReviewTitle), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('sheet-review-missing'),
+              matching: find.text(kSheetReviewMissingLine),
+              matchRoot: true),
+          findsOneWidget);
+      expect(kSheetReviewMissingLine, startsWith('Something may be missing'));
+      // The line is a hint: Looks right stays on.
+      expect(_enabled(tester, _key('sheet-review-looks-right')), isTrue);
+    });
+
+    testWidgets('warnings with no count gap, or none, show no line',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      await warn(h, ['sheets[0] title: missing', 42, 'a count gap: inside']);
+      await _pumpReview(tester, h);
+
+      expect(find.text('At the cafe'), findsOneWidget);
+      expect(_key('sheet-review-missing'), findsNothing);
+      expect(await h.reviewer.warnings(_id),
+          ['sheets[0] title: missing', 'a count gap: inside']);
+    });
+
+    testWidgets('a failed warnings read is reported and never holds the review',
+        (tester) async {
+      final caught = CaughtCapture();
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      await _pumpReview(tester, h, reviewer: _NoWarnings(h.firestore, h.files));
+
+      expect(find.text('At the cafe'), findsOneWidget);
+      expect(_key('sheet-review-missing'), findsNothing);
+      expect(_enabled(tester, _key('sheet-review-looks-right')), isTrue);
+      expect(caught.reasons, [kSheetReviewWarningsReason]);
+    });
+
+    test('hasCountGap reads only warnings that start with count gap:', () {
+      expect(hasCountGap(const []), isFalse);
+      expect(hasCountGap(const ['sheets[0] title: missing']), isFalse);
+      expect(hasCountGap(const ['count gap: sheets[0] items']), isTrue);
+    });
+
+    test('the count gap prefix equals lean.js', () {
+      final src = File('firebase/sheet_functions/lean.js').readAsStringSync();
+      final js =
+          RegExp("const COUNT_GAP = '([^']*)';").firstMatch(src)!.group(1)!;
+      expect(kCountGapPrefix, js);
     });
   });
 

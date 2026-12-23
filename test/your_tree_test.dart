@@ -41,7 +41,7 @@ import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart'
 import 'package:habit_craft/quiet_room/onboarding/material_step.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
-    show kSheetUploadTitle;
+    show kSheetFailedLine, kSheetUploadTitle;
 import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
 import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
@@ -327,6 +327,34 @@ void main() {
           _top(tester, _pill('L02.1')), lessThan(_top(tester, _pill('L01.2'))));
       expect(find.text('Greetings'), findsOneWidget);
       expect(find.text('Food'), findsOneWidget);
+    });
+
+    testWidgets(
+        "a failed sheet's row shows above the limbs, which still draw (#565)",
+        (tester) async {
+      _tall(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: YourTreeView(
+            tree: learningTreeOf(
+                sheets: _sheets, mastery: const {}, formatsOf: (_) => null),
+            onOpenLesson: (_) {},
+            onAddSheet: () {},
+            failed: const ['tutor01'],
+            onRetry: (_) {},
+          ),
+        ),
+      ));
+
+      final row = find.byKey(const ValueKey('tree-sheet-failed tutor01'));
+      expect(row, findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text(kSheetFailedLine)),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-sheet-retry tutor01')),
+          findsOneWidget);
+      final limb = find.byKey(const ValueKey('tree-branch L01'));
+      expect(limb, findsOneWidget);
+      expect(_top(tester, row), lessThan(_top(tester, limb)));
     });
 
     testWidgets('with no goal the crown reads Your tree', (tester) async {
