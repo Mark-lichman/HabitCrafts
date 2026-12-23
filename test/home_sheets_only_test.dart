@@ -5,7 +5,8 @@
 // the review page load the course through ItemCatalog.loadOrNoCourse, which gives the empty
 // ItemCatalog.noCourse, and the ready sheets stand alone. kPickMaterialLine shows only when the
 // account has no ready sheet either. Neither screen keeps noCourse as its course catalog, so a
-// course added later loads on the next resolution.
+// course added later loads on the next resolution. Start on Today opens a session over the
+// sheet items: the session reads no course grammar for such an account.
 //
 // No test here passes a catalog: each screen loads its own, as the app's routes do.
 
@@ -13,6 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart'
+    show FsrsScheduler;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
@@ -20,6 +24,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart'
     show launchLessons, noCourseError;
 import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
     show QuietRoomReviewPage;
+import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart'
+    show SessionWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
     show kSeedFlag;
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart'
@@ -31,6 +37,8 @@ import 'package:habit_craft/quiet_room/course_source_firebase.dart'
     show debugReadySheetLeanOverride;
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show ownSheetItems, withReadySheets;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 
 import 'caught_capture.dart';
@@ -100,6 +108,34 @@ Future<JpStoreMemory> _seeded(WidgetTester tester) async =>
       await s.putMeta(kSeedFlag, _now.toIso8601String());
       return s;
     }))!;
+
+/// Records yesterday's right lesson pick of 水 in [store], as the lesson session records it.
+/// The sheet's lesson is then added, so today's practice takes its items.
+Future<void> _lessonPickYesterday(JpStoreMemory store) async {
+  final sheets =
+      await withReadySheets(() async => const [], ready: () async => [_lean()]);
+  final water = ownSheetItems(sheets).firstWhere((i) => i.id == _water);
+  final pick = water.probes.firstWhere((p) => p.format == AttemptFormat.pick);
+  final at = _now.subtract(const Duration(days: 1));
+  await store.recordAnswer(
+    Attempt(
+      itemId: _water,
+      probeId: pick.id,
+      template: pick.template,
+      production: false,
+      selfGraded: false,
+      atUtc: at,
+      localDay: localDay(at),
+      grade: Grade.clear,
+      rating: fsrsRatingFor(Grade.clear),
+      wasDue: false,
+      source: Source.lesson,
+      sessionId: 'lesson-yesterday',
+    ),
+    item: water,
+    scheduler: const FsrsScheduler(),
+  );
+}
 
 /// Pumps [screen] on a tall view. `pumpStudyScreen` loads the course grammar first, which
 /// this account has none of, so the screen pumps here with no shared load.
@@ -219,6 +255,37 @@ void main() {
       expect(find.text(kTonightCourseEmpty), findsNothing);
       final record = await tester.runAsync(() => store.day(localDay(_now)));
       expect(record, isNotNull, reason: 'the launch ran over the course');
+    });
+  });
+
+  group('Start on an account with sheets and no course', () {
+    // Start opens the review page, which opens the session. The session loads the course
+    // grammar, which this account has none of, so the load must not stop it.
+    testWidgets('opens a session card over the sheet items', (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => [_lean()];
+      // The oracle: the course grammar read throws for this account.
+      await tester.runAsync(() => expectLater(
+          LessonCatalog.grammar(), throwsA(isA<CourseNoMaterial>())));
+      final caught = CaughtCapture();
+      final store = await _seeded(tester);
+      await tester.runAsync(() => _lessonPickYesterday(store));
+
+      await _pump(tester, _panel(store));
+      await _settle(tester);
+      expect(find.text('Start'), findsOneWidget);
+
+      await tester.tap(find.text('Start'));
+      await _settle(tester);
+
+      expect(find.byType(SessionWidget), findsOneWidget);
+      final card = find.byWidgetPredicate((w) =>
+          w.key is ValueKey<String> &&
+          RegExp(r'^session-(teach|probe)-')
+              .hasMatch((w.key! as ValueKey<String>).value));
+      expect(card, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(caught.reports.where((r) => r.error is CourseNoMaterial), isEmpty);
     });
   });
 

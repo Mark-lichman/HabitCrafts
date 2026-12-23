@@ -176,6 +176,7 @@ import 'package:go_router/go_router.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart'
     show PointKind, SkillStatus, pointsAcrossGoals;
+import '/quiet_room/course_source.dart' show CourseNoMaterial;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
     show SkillBranch, goalTreeOf, mainGoalOf;
@@ -821,7 +822,8 @@ class SessionWidget extends StatefulWidget {
   /// entry a skip moved past it.
   final int position;
 
-  /// Null loads [standardProbeBuilder] over the shipped grammar.
+  /// Null loads [standardProbeBuilder] over the shipped grammar, or over none for an account
+  /// with no course (`_courseGrammar`).
   final SessionProbeBuilder? probeBuilder;
   final Scheduler scheduler;
 
@@ -1048,8 +1050,7 @@ class _SessionWidgetState extends State<SessionWidget> {
   }
 
   Future<void> _start() async {
-    final grammar =
-        widget.probeBuilder == null ? await JpGrammarData.load() : null;
+    final grammar = widget.probeBuilder == null ? await _courseGrammar() : null;
     if (!mounted) return;
     _builder = widget.probeBuilder ??
         standardProbeBuilder(
@@ -1063,6 +1064,18 @@ class _SessionWidgetState extends State<SessionWidget> {
     await _loadTree();
     if (!mounted) return;
     await _next();
+  }
+
+  /// The course grammar the standard probes read. An account whose only material is its own
+  /// sheets has no course ([CourseNoMaterial]), so it gets an empty map: its sheet items'
+  /// probes need no course grammar ([standardProbeBuilder]). Any other failure stands.
+  static Future<Map<String, dynamic>> _courseGrammar() async {
+    try {
+      return await JpGrammarData.load();
+    } on CourseNoMaterial {
+      // quiet: the account's own sheets stand alone, with no course grammar to read
+      return const {};
+    }
   }
 
   /// Grows the panel's items from the states in the store. A read that fails is reported and
