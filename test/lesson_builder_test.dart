@@ -1,8 +1,8 @@
 // Lesson building (plan 2026-12-16-lessons-and-learning-tree, Task 4, End state 2).
 //
 // Every made-up course sheet cuts into lessons in sheet order, each estimate aimed at the
-// lesson minutes target, no lesson split mid-pattern, and a text try in place of every
-// missing picture (PIN-2, PIN-8). The made-up course is the test course in
+// lesson minutes target, no lesson past 15 minutes, a pattern split only when it is too big
+// for one lesson (#568), and a text try in place of every missing picture (PIN-2, PIN-8). The made-up course is the test course in
 // test/fixtures/course/ and the lean records in pipeline/jp/tests/fixtures/course/.
 
 import 'dart:convert';
@@ -140,6 +140,150 @@ LeanSheet _bigSheet(int words, {List<int> patternWords = const []}) {
     ],
     'tables': [],
   });
+}
+
+/// The three-kana form of made-up word [i]: no form holds another, so an example uses a
+/// word only when it prints it.
+String _fitKana(int i) {
+  const k = 'あいうえおかきくけこさしすせそたちつてと';
+  return '${k[i ~/ k.length]}${k[i % k.length]}ぽ';
+}
+
+/// A made-up sheet of [words] words, each with its own form ([_fitKana]), then one pattern
+/// with one example per entry of [examples], each example using the words it lists.
+LeanSheet _fitSheet(int words, {List<List<int>> examples = const []}) =>
+    LeanSheet.fromJson({
+      'id': 'F01',
+      'title': 'Made-up fit sheet',
+      'items': [
+        for (var i = 0; i < words; i++)
+          {
+            'id': 'F_$i',
+            'kind': 'vocabulary',
+            'surface': _fitKana(i),
+            'kana': _fitKana(i),
+            'en': 'word $i',
+          },
+      ],
+      'examples': [
+        for (final (n, used) in examples.indexed)
+          {
+            'text': '${used.map(_fitKana).join(' ')} を みます。',
+            'en': 'I see them, $n.',
+          },
+      ],
+      'patterns': [
+        if (examples.isNotEmpty)
+          {'pattern': 'N を みます', 'explain': 'を marks the thing.', 'key': 'を'},
+      ],
+      'tables': [],
+    });
+
+/// The keys of [_crossSheet]'s patterns, by pattern number: no [_fitKana] form holds one.
+const List<String> _crossKeys = ['を', 'が', 'に', 'で'];
+
+/// A made-up sheet of [words] words ([_fitKana]), then one pattern per entry of
+/// [patterns], pattern `p$k` keyed by `_crossKeys[k]` with one example using the words
+/// its entry lists.
+LeanSheet _crossSheet(int words, List<List<int>> patterns) =>
+    LeanSheet.fromJson({
+      'id': 'F01',
+      'title': 'Made-up crossed sheet',
+      'items': [
+        for (var i = 0; i < words; i++)
+          {
+            'id': 'F_$i',
+            'kind': 'vocabulary',
+            'surface': _fitKana(i),
+            'kana': _fitKana(i),
+            'en': 'word $i',
+          },
+      ],
+      'examples': [
+        for (final (k, used) in patterns.indexed)
+          {
+            'text': '${used.map(_fitKana).join(' ')} ${_crossKeys[k]} みます。',
+            'en': 'I see them, $k.',
+          },
+      ],
+      'patterns': [
+        for (final (k, _) in patterns.indexed)
+          {
+            'pattern': 'N ${_crossKeys[k]} みます',
+            'explain': '${_crossKeys[k]} marks it.',
+            'key': _crossKeys[k],
+          },
+      ],
+      'tables': [],
+    });
+
+/// Checks that no try of pattern `F01.p$k` runs in a lesson before the lesson that holds
+/// each word of [patterns]' entry k.
+void _expectWordsFirst(LessonSheet sheet, List<List<int>> patterns) {
+  final ls = sheet.lessons;
+  int lessonOf(String word) =>
+      ls.indexWhere((l) => l.items.any((i) => i.id == word));
+  for (final (k, used) in patterns.indexed) {
+    final first =
+        ls.indexWhere((l) => l.tries.any((t) => t.itemId == 'F01.p$k'));
+    expect(first, isNot(-1), reason: 'p$k has tries');
+    for (final w in used) {
+      final at = lessonOf('F_$w');
+      expect(at, isNot(-1), reason: 'F_$w is taught');
+      expect(at, lessThanOrEqualTo(first),
+          reason: 'p$k runs in lesson ${first + 1} before F_$w');
+    }
+  }
+}
+
+/// A made-up sheet that is one table and nothing else, with [marked] marked cells, each
+/// with other choices in its column: a 1-item sheet such as number.pdf (#568).
+LeanSheet _tableSheet(int marked) {
+  final rows = marked;
+  return LeanSheet.fromJson({
+    'id': 'T01',
+    'title': 'Made-up table sheet',
+    'items': [],
+    'examples': [],
+    'patterns': [],
+    'tables': [
+      {
+        'title': 'Numbers',
+        'cells': [
+          ['', 'A', 'B'],
+          for (var i = 1; i <= rows; i++) ['r$i', 'a$i', 'b$i'],
+        ],
+        'marked': [
+          for (var i = 1; i <= marked; i++) [i, 1 + (i % 2)],
+        ],
+      },
+    ],
+  });
+}
+
+/// The fewest tries a lesson of the lesson minutes target holds.
+const int _minTries = kLessonMinMinutes * 60 ~/ kSecondsPerTry;
+
+/// The most tries a lesson of the lesson minutes target holds.
+const int _maxTries = kLessonMaxMinutes * 60 ~/ kSecondsPerTry;
+
+/// Checks the cut's merge rule on [sheet]: a lesson under the target that is not the last
+/// stands only because the next lesson would run past [_maxTries] with it.
+void _expectMergeRule(LessonSheet sheet) {
+  final ls = sheet.lessons;
+  for (var i = 0; i + 1 < ls.length; i++) {
+    if (ls[i].tries.length >= _minTries) continue;
+    expect(ls[i].tries.length + ls[i + 1].tries.length, greaterThan(_maxTries),
+        reason: '${ls[i].id} is short and fits into ${ls[i + 1].id}');
+  }
+}
+
+/// Checks that no lesson of [sheet] runs past the lesson minutes target.
+void _expectNoneLong(LessonSheet sheet) {
+  for (final l in sheet.lessons) {
+    expect(l.minutes, lessThanOrEqualTo(kLessonMaxMinutes), reason: l.id);
+    expect(l.shownMinutes, lessThanOrEqualTo(kLessonMaxMinutes), reason: l.id);
+  }
 }
 
 /// Every try of [sheet]'s lessons, lesson by lesson.
@@ -432,13 +576,163 @@ void main() {
           List.generate(30, (i) => 'B_$i'));
     });
 
-    test('lets a block past the target stand as one long lesson', () {
-      // One pattern ties all 20 words: past 15 minutes, and never cut.
+    test(
+        'splits a block past the target: a pattern keeps only the words it uses',
+        () {
+      // One pattern spans all 20 words, past 15 minutes as one block, and its
+      // example uses words 0 and 19 only.
       final sheet = buildLeanSheets(LeanDoc(sheets: [
         _bigSheet(20, patternWords: [0, 19])
       ])).single;
-      expect(sheet.lessons, hasLength(1));
-      expect(sheet.lessons.single.minutes, greaterThan(kLessonMaxMinutes));
+      expect(sheet.lessons.length, greaterThan(1));
+      _expectNoneLong(sheet);
+      final holding = sheet.lessons
+          .where((l) => l.items.any((i) => i.id == 'B01.p0'))
+          .toList();
+      expect(holding, hasLength(1));
+      final ids = holding.single.items.map((i) => i.id);
+      expect(ids, containsAll(['B_0', 'B_19']));
+      expect(_itemOrder(sheet).where((id) => id.startsWith('B_')).toSet(),
+          {for (var i = 0; i < 20; i++) 'B_$i'});
+    });
+
+    test('cuts the 4, 29, 3 sheet of #568 into lessons of the target', () {
+      // As talk-01: one pattern spans words 4 to 31, so the old cut gave lessons of
+      // 4, 29 and 3 items, the middle one about 40 minutes.
+      final sheet = buildLeanSheets(LeanDoc(sheets: [
+        _fitSheet(35, examples: [
+          [4, 31]
+        ])
+      ])).single;
+      _expectNoneLong(sheet);
+      for (final l in sheet.lessons.take(sheet.lessons.length - 1)) {
+        expect(l.minutes, greaterThanOrEqualTo(kLessonMinMinutes),
+            reason: l.id);
+      }
+      _expectMergeRule(sheet);
+      final holding = sheet.lessons
+          .where((l) => l.tries.any((t) => t.itemId == 'F01.p0'))
+          .toList();
+      expect(holding, hasLength(1), reason: 'the pattern is not split');
+      expect(
+          holding.single.items.map((i) => i.id), containsAll(['F_4', 'F_31']));
+      // Every word is taught once, in one lesson.
+      final words = [
+        for (final l in sheet.lessons)
+          for (final i in l.items)
+            if (i.kind == LessonItemKind.word) i.id
+      ];
+      expect(words.toSet(), {for (var i = 0; i < 35; i++) 'F_$i'});
+      expect(words, hasLength(35));
+    });
+
+    test('a split never runs a pattern before a shared word it uses', () {
+      // Pattern 0 uses words 20 and 30, and pattern 1 uses words 5 and 20: pattern 1's
+      // first word is not shared, its second word is.
+      for (final patterns in [
+        [
+          [20, 30],
+          [5, 20],
+        ],
+        // The mirror order, which shares on the first word.
+        [
+          [5, 20],
+          [20, 30],
+        ],
+        // A chain: pattern 2 shares a word with each of patterns 0 and 1.
+        [
+          [20, 30],
+          [10, 25],
+          [5, 10, 20],
+        ],
+        // A chain whose later shared word an unmerged lower set owns.
+        [
+          [10, 30],
+          [20, 25],
+          [5, 10, 20],
+        ],
+      ]) {
+        final sheet =
+            buildLeanSheets(LeanDoc(sheets: [_crossSheet(35, patterns)]))
+                .single;
+        expect(sheet.lessons.length, greaterThan(1), reason: '$patterns');
+        _expectNoneLong(sheet);
+        _expectWordsFirst(sheet, patterns);
+        final words = [
+          for (final l in sheet.lessons)
+            for (final i in l.items)
+              if (i.kind == LessonItemKind.word) i.id
+        ];
+        expect(words, hasLength(35), reason: '$patterns');
+        expect(words.toSet(), {for (var i = 0; i < 35; i++) 'F_$i'});
+      }
+    });
+
+    test('splits the 1-item 16 minute table of #568 across lessons', () {
+      // As number.pdf: one table of 48 marked cells, 16 minutes as one lesson.
+      final sheet = buildLeanSheets(LeanDoc(sheets: [_tableSheet(48)])).single;
+      expect(sheet.lessons.length, greaterThan(1));
+      _expectNoneLong(sheet);
+      _expectMergeRule(sheet);
+      for (final l in sheet.lessons) {
+        expect(l.items.map((i) => i.id), ['T01.t0'], reason: l.id);
+      }
+      final tries = _allTries(sheet);
+      expect(tries, hasLength(48));
+      expect(tries.map((t) => t.key).toSet(), hasLength(48));
+      expect(tries.every((t) => t.kind == TryKind.pickCell), isTrue);
+    });
+
+    test('splits a big example set across lessons, its rule card first', () {
+      // One pattern with 30 examples: its rule card, then a fill and a build each.
+      final sheet = buildLeanSheets(LeanDoc(sheets: [
+        _fitSheet(4, examples: List.generate(30, (_) => [0, 1]))
+      ])).single;
+      _expectNoneLong(sheet);
+      _expectMergeRule(sheet);
+      final holding = sheet.lessons
+          .where((l) => l.tries.any((t) => t.itemId == 'F01.p0'))
+          .toList();
+      expect(holding.length, greaterThan(1));
+      expect(holding.first.tries.where((t) => t.itemId == 'F01.p0').first.kind,
+          TryKind.ruleCard);
+      final pattern = _allTries(sheet).where((t) => t.itemId == 'F01.p0');
+      expect(pattern, hasLength(61));
+      expect(pattern.where((t) => t.kind == TryKind.ruleCard), hasLength(1));
+      // An example's fill and build sit in one lesson.
+      for (final l in holding) {
+        final mine = l.tries.where((t) => t.itemId == 'F01.p0').toList();
+        expect(mine.where((t) => t.kind == TryKind.fillKey).length,
+            mine.where((t) => t.kind == TryKind.buildTiles).length,
+            reason: l.id);
+      }
+    });
+
+    test('keeps a short lesson that would run past the target with the next',
+        () {
+      // Words 0 to 3 make 16 tries, and the pattern block of words 4 to 13 makes 43.
+      final sheet = buildLeanSheets(LeanDoc(sheets: [
+        _fitSheet(14, examples: [
+          [4, 13]
+        ])
+      ])).single;
+      expect(sheet.lessons, hasLength(2));
+      expect(sheet.lessons.first.minutes, lessThan(kLessonMinMinutes));
+      expect(sheet.lessons.first.items.map((i) => i.id),
+          ['F_0', 'F_1', 'F_2', 'F_3']);
+      _expectMergeRule(sheet);
+      _expectNoneLong(sheet);
+    });
+
+    test('every cut of the made-up course keeps the merge rule', () {
+      final (words, grammar) = _testCourse();
+      for (final s in [
+        ...buildLeanSheets(_leanFixture()),
+        ...buildCourseSheets(words, grammar),
+      ]) {
+        _expectMergeRule(s);
+        _expectNoneLong(s);
+      }
     });
 
     test('is pure: the same records give the same lessons', () {
