@@ -13,6 +13,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dar
 import 'package:habit_craft/quiet_room/lessons/lesson_end_widget.dart'
     show kSeeYourTree, stageIcon, stageName;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_review_widget.dart'
+    show lessonCutLine;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
 
 import 'jp_screen_harness.dart';
@@ -117,14 +119,14 @@ void main() {
       final h = home();
       final lesson = h.lesson!;
       expect(inCard(lessonCard, find.text(h.titleOf(lesson))), findsOneWidget);
-      expect(homeLessonMinutesLine(lesson), '12 min');
+      expect(homeLessonMinutesLine(lesson), '13 min');
       expect(homeLessonSourceLine(own), 'From your sheet');
       expect(homeLessonSourceLine(course), 'From the course');
       final line = tester
           .widget<Text>(inCard(
               lessonCard, find.byKey(const ValueKey('home-lesson-meta'))))
           .data!;
-      expect(line, '3 items · 12 min · From your sheet');
+      expect(line, '3 items · 13 min · From your sheet');
       expect(line, homeLessonMetaLine(lesson, h.sheetOf(lesson)));
     });
 
@@ -139,6 +141,28 @@ void main() {
 
     test('a short lesson reads at least 1 min', () {
       expect(homeLessonMinutesLine(own.lessons[1]), '1 min');
+      expect(
+          homeLessonMinutesLine(lessonOf('x', 1, ['a'], minutes: 0)), '1 min');
+    });
+
+    test('Home rounds a lesson up, the same number the review shows', () {
+      // Each row: the estimate, then the whole minutes both screens print.
+      const rows = <(double, int)>[
+        (0, 1),
+        (0.2, 1),
+        (1, 1),
+        (10, 10),
+        (10.01, 11),
+        (12.4, 13),
+        (12.5, 13),
+      ];
+      for (final (estimate, shown) in rows) {
+        final lesson = lessonOf('x', 1, ['a'], minutes: estimate);
+        expect(homeLessonMinutesLine(lesson), '$shown min',
+            reason: 'Home, estimate $estimate');
+        expect(lessonCutLine(lesson), endsWith('· about $shown min'),
+            reason: 'review, estimate $estimate');
+      }
     });
 
     testWidgets(

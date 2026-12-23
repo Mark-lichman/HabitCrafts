@@ -360,11 +360,8 @@ const String kHomeLessonAllDone =
 String homeLessonItemsLine(Lesson lesson) =>
     lesson.items.length == 1 ? '1 item' : '${lesson.items.length} items';
 
-/// "12 min": [lesson]'s estimate ([Lesson.minutes]), rounded, and never under 1.
-String homeLessonMinutesLine(Lesson lesson) {
-  final m = lesson.minutes.round();
-  return '${m < 1 ? 1 : m} min';
-}
+/// "13 min": [lesson]'s estimate as [Lesson.shownMinutes], the same number the review shows.
+String homeLessonMinutesLine(Lesson lesson) => '${lesson.shownMinutes} min';
 
 /// Where a lesson comes from: the learner's own [sheet], or the course. Empty for an unknown
 /// sheet.
