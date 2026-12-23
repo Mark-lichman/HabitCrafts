@@ -617,6 +617,11 @@ const String kFillLabel = 'Fill in the missing part';
 /// no blank.
 const String kTypeAnswerLabel = 'Type the answer';
 
+/// The answer field's hint on a typed card of the learner's own sheet
+/// ([TypedFillProbe.placeholder]). A try there may hold an answer that is not hiragana, so
+/// the hint names no script.
+const String kTypeAnswerHint = 'Type the answer';
+
 /// The key of the choice a second try rules out ([ChooseProbe]).
 const Key kRuledOutChoiceKey = ValueKey('choose-ruled-out');
 
@@ -796,6 +801,7 @@ class TypedFillProbe extends StatefulWidget {
     this.english,
     this.cue,
     this.label = kFillLabel,
+    this.placeholder = 'Type in hiragana',
   });
 
   final ItemDef item;
@@ -807,6 +813,10 @@ class TypedFillProbe extends StatefulWidget {
   /// The instruction line above the prompt. The default suits a prompt with a blank; a
   /// card of the learner's own sheet takes [kTypeAnswerLabel].
   final String label;
+
+  /// The hint inside the empty answer field. The default suits a course card; a card of
+  /// the learner's own sheet takes [kTypeAnswerHint].
+  final String placeholder;
 
   /// The whole sentence in English. Seeing it changes no grade.
   final String? english;
@@ -913,7 +923,7 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
       TextField(
         controller: _typed,
         enabled: open,
-        decoration: const InputDecoration(hintText: 'Type in hiragana'),
+        decoration: InputDecoration(hintText: widget.placeholder),
         onSubmitted: (_) => _check(),
       ),
       if (_empty) _quiet(t, 'Type an answer first.'),

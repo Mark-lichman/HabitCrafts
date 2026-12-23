@@ -11,7 +11,8 @@
 // reveal is clear and Missed it is wrong (PIN-13); unverified is never wrong before the
 // revealing rung (after it, a spoken unverified is wrong, plan 2026-11-06, ASK-3); an empty Check
 // is no attempt; a wrong never hides the answer, and a typed one shows the learner's too
-// (operator ruling 2026-11-05); every typed answer box reads "Type in hiragana".
+// (operator ruling 2026-11-05); every typed answer box of a course card reads "Type in
+// hiragana" (a typed card of the learner's own sheet reads "Type the answer").
 //
 // Look at the sheet (plan 2026-11-06, Task 2; plan 2026-11-30, Task 8, End state 9): every
 // draft after a look is marked `lookedAtLesson`, so a clear or a wrong after it earns nothing
@@ -512,7 +513,8 @@ void main() {
   });
 
   group('typed answer boxes (operator ruling 2026-11-05)', () {
-    testWidgets('every typed answer box asks for hiragana in words',
+    testWidgets(
+        'every typed answer box of a course card asks for hiragana in words',
         (tester) async {
       for (final w in [
         TypedFillProbe(
