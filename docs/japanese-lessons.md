@@ -132,11 +132,14 @@ their own routes in `nav.dart`, so a deep link or a refresh lands on the same pa
 signed-in Today screen's daily practice card is the Japanese home's Tonight card (`TonightCard`
 in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
 session, and on a finished day "Done. Close the app." with what the practice moved and the Extra
-practice card. Under it both homes show one lesson card: the oldest unfinished lesson, a small
-garden count of the course's items by stage, and Choose another for the other unfinished
-lessons. A tap opens that lesson's session (`/quietRoomLessonSession`).
-`test/quiet_room_today_tonight_test.dart` holds that, and `test/lesson_launch_test.dart` holds
-the tap. The Library's Japanese vocabulary card opens the Review session. The Library's
+practice card. Under it both homes show one lesson card: the oldest unfinished lesson with its
+items, minutes and source, and Choose another for the other unfinished lessons. A tap opens
+that lesson's session (`/quietRoomLessonSession`). Under the lesson card, a separate Your tree
+card shows the course's items by stage, each count beside its stage icon and name, with See
+your tree. The Your tree card shows while the course holds a sheet.
+`test/quiet_room_today_tonight_test.dart` and `test/home_board_test.dart` hold that,
+`test/lesson_launch_test.dart` holds the tap, and `test/home_cards_doc_test.dart` holds this
+paragraph to the card labels. The Library's Japanese vocabulary card opens the Review session. The Library's
 Lessons tab links to the lesson path and has no Week rows (`test/library_week_rows_test.dart`). Its Your tree tab shows each
 sheet with its lessons and its Studied switch, which asks for a confirm after a line of what
 moves, and a lesson pill opens that lesson's session (`test/library_lessons_open_test.dart`,

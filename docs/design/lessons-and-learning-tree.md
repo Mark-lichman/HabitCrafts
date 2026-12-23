@@ -69,12 +69,16 @@ Foundation items (conjugation ideas, verb pairs and table rows) sit on no lesson
 this filter (operator ruling 2026-12-17). The daily counts in `plan_builder.dart` stay. The daily
 new-item count is encouragement, not a cap on lessons.
 
-Home shows two cards (board LTHome):
+Home shows these cards (board LTHome):
 
 - the daily practice card
-- one lesson card: the oldest unfinished lesson, with "Choose another"
+- one lesson card: the oldest unfinished lesson with its items, minutes and source, and
+  "Choose another"
+- a separate Your tree card: the course's items by stage, each count beside its stage icon and
+  name, with "See your tree"
 
-A small garden count shows the items by stage. Tapping the lesson card opens that lesson's session.
+Tapping the lesson card opens that lesson's session. The Your tree card shows while the course
+holds a sheet.
 
 ## The tries (D7, D9)
 
