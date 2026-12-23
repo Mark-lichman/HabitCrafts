@@ -464,9 +464,46 @@ function fixedTail(sentence, key) {
   return !before || isSpace(lastChar(before, before.length));
 }
 
-/** What in the valid lean records [doc] would make a try give its answer away. A warning
- * never refuses the records. lean.warnings() in Python. */
-function warnings(doc) {
+// What a count check compares, in order: the count's field, its name in a warning, and how
+// many of it a sheet record holds (plan 2026-12-19-navigation-and-journeys, Task 20).
+const COUNTED = [
+  ['items', 'items', (sheet) => (sheet.items || []).length],
+  ['examples', 'examples', (sheet) => (sheet.examples || []).length],
+  ['tableRows', 'table rows', (sheet) => (sheet.tables || []).reduce((n, t) => n + t.cells.length, 0)],
+];
+// The start of every count check warning, which the app reads.
+const COUNT_GAP = 'count gap:';
+
+/** Where a sheet prints more than its record in the valid lean records [doc] holds.
+ * [counts] holds, per sheet record and in sheet order, what the count-only model call read
+ * on the pages: {items, examples, tableRows}. Table rows are every row of every table, label
+ * rows included. A count that is not a whole number from 0 is skipped, as is a sheet with no
+ * count. lean.count_gaps() in Python. */
+function countGaps(doc, counts) {
+  if (!Array.isArray(counts)) return [];
+  const found = [];
+  const sheets = doc.sheets || [];
+  for (let n = 0; n < Math.min(sheets.length, counts.length); n += 1) {
+    const sheet = sheets[n];
+    const count = counts[n];
+    if (!isObject(count)) continue;
+    for (const [field, name, heldOf] of COUNTED) {
+      const printed = count[field];
+      if (!isInt(printed) || printed < 0) continue;
+      const held = heldOf(sheet);
+      if (printed > held) {
+        found.push(`${COUNT_GAP} sheet ${sheet.id} ${name}: the sheet prints ${printed}, `
+          + `the record holds ${held}`);
+      }
+    }
+  }
+  return found;
+}
+
+/** What in the valid lean records [doc] would make a try give its answer away, or may be
+ * missing from them. A warning never refuses the records. With [counts], the count gaps of
+ * countGaps() follow the fixed-tail warnings. lean.warnings() in Python. */
+function warnings(doc, counts = null) {
   const found = [];
   for (const sheet of doc.sheets || []) {
     const printed = (sheet.examples || []).map((e) => plainOf(e.text));
@@ -484,7 +521,7 @@ function warnings(doc) {
       }
     });
   }
-  return found;
+  return found.concat(countGaps(doc, counts));
 }
 
 // The contract text from lean.py's module docstring, from "The model copies"
@@ -544,11 +581,13 @@ const CONTRACT = [
 module.exports = {
   CLASSES,
   CONTRACT,
+  COUNT_GAP,
   FROM_VALUES,
   KANJI,
   LABEL_DEFAULT,
   LEAN_FILE,
   SPEAKERS,
+  countGaps,
   errors,
   hiragana,
   isKana,

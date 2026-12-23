@@ -26,6 +26,16 @@
 //   users/{uid}/jp_usage/{yyyy-mm}, which only the server writes. The count
 //   comes before the pages are read, so a page that cannot be read still
 //   counts. At MONTHLY_EXTRACTION_CAP the function stops before the count.
+// - After the model's records pass lean.errors(), a second, count-only call
+//   reads the same pages with the same model and count_prompt.md (plan
+//   2026-12-19-navigation-and-journeys, Task 20). It adds 1 to `countChecks`
+//   on the same usage document before it starts. Its counts reach
+//   lean.warnings(), which names each gap in a warning that starts with
+//   `count gap:` (lean.COUNT_GAP). The count call is best effort: a failed,
+//   unreadable or late reply only drops the count gaps, never the sheet. It
+//   must end within RUN_BUDGET_MS of the claim, inside the function timeout.
+// - The material's `warnings`, when there are any, list what may give a try's
+//   answer away and what the records may have missed.
 // - A page is a PDF or an image of a type in IMAGE_TYPES, at most
 //   MAX_PAGE_BYTES. An upload with a larger file among the files the page
 //   cap surely reads (sureReads: in name order, up to PAGE_CAP files or the
@@ -50,7 +60,13 @@ const config = require('./config.js');
 const lean = require('./lean.js');
 
 const PROMPT_FILE = path.join(__dirname, 'prompt.md');
+const COUNT_PROMPT_FILE = path.join(__dirname, 'count_prompt.md');
 const RESULT_FILE = 'lean.json';
+// The count reply is one small JSON object per sheet record.
+const COUNT_MAX_TOKENS = 1000;
+// The time from the claim by which the count call must end: index.js gives the function a
+// 300 s timeout, and the result still has to be written after the call.
+const RUN_BUDGET_MS = 280000;
 
 const STATUS = Object.freeze({
   extracting: 'extracting',
@@ -288,6 +304,48 @@ async function fail(ref, failure, extra = {}) {
   return { status: STATUS.failed, failure };
 }
 
+/** [promise], or a rejection once [ms] pass first. */
+function withDeadline(promise, ms) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new ExtractError('model', 'the call ran past its deadline')), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The count-only call: what the sheet prints, per sheet record, as the model counts it on
+ * the same [parts] the extraction read: [{items, examples, tableRows}], in sheet order.
+ * Adds 1 to `countChecks` on [usageRef] before the call, as the extraction counts itself.
+ * Returns null, and never throws, when there is no count prompt, no time left in [left] ms,
+ * no material at [ref], or no readable reply. lean.warnings() reads the counts.
+ */
+async function countPrinted({ db, ref, usageRef, model, cfg, parts, prompt, left }) {
+  if (!prompt || !String(prompt).trim() || !(left > 0)) return null;
+  try {
+    const counted = await db.runTransaction(async (tx) => {
+      const material = await tx.get(ref);
+      if (!material.exists) return false;
+      const usage = await tx.get(usageRef);
+      const used = (usage.exists && Number(usage.data().countChecks)) || 0;
+      tx.set(usageRef, { countChecks: used + 1 }, { merge: true });
+      return true;
+    });
+    if (!counted) return null;
+    const reply = await withDeadline(model.complete({
+      model: cfg.EXTRACTOR_MODEL,
+      system: String(prompt).trim(),
+      content: [{ type: 'text', text: 'Count what this sheet prints.' }, ...parts],
+      maxTokens: COUNT_MAX_TOKENS,
+    }), left);
+    const value = parseReply(reply.text);
+    return value && Array.isArray(value.sheets) ? value.sheets : null;
+  } catch {
+    // The count check only adds warnings: the extraction stands without it.
+    return null;
+  }
+}
+
 /** Deletes the sheet's lean.json when its material no longer exists, so a material deleted
  * during the model call leaves no extracted text behind. Best effort. */
 async function dropOrphanResult(ref, bucket, uid, sheetId) {
@@ -310,6 +368,8 @@ async function dropOrphanResult(ref, bucket, uid, sheetId) {
  * - pdf: { pageCount(bytes), firstPages(bytes, n) }, used only for a PDF.
  * - now: () => Date.
  * - prompt: the prompt text; else readPrompt() or prompt.md is read.
+ * - countPrompt: the count-only call's prompt; else readCountPrompt() or count_prompt.md is
+ *   read. With none, the count call is skipped.
  *
  * Returns { status, failure?, cutPages?, warnings? }, or { status: 'skipped' } when the
  * material is not a sheet waiting to start.
@@ -386,7 +446,19 @@ async function extractSheet({ uid, sheetId }, deps) {
     if (!doc.sheets.length || !recordCount(doc)) {
       throw new ExtractError('empty', 'the model found nothing to learn on the sheet');
     }
-    const warned = lean.warnings(doc);
+    const countPrompt = deps.countPrompt !== undefined ? deps.countPrompt
+      : (deps.readCountPrompt || (() => readPromptFile(COUNT_PROMPT_FILE)))();
+    const counts = await countPrinted({
+      db,
+      ref,
+      usageRef,
+      model,
+      cfg,
+      parts: pages.parts,
+      prompt: countPrompt,
+      left: (cfg.RUN_BUDGET_MS ?? RUN_BUDGET_MS) - (now() - started),
+    });
+    const warned = lean.warnings(doc, counts);
     await bucket.file(resultPath(uid, sheetId)).save(JSON.stringify(doc, null, 2), {
       contentType: 'application/json',
       resumable: false,
@@ -405,10 +477,13 @@ async function extractSheet({ uid, sheetId }, deps) {
 }
 
 module.exports = {
+  COUNT_MAX_TOKENS,
+  COUNT_PROMPT_FILE,
   ExtractError,
   PDF_TYPE,
   PROMPT_FILE,
   RESULT_FILE,
+  RUN_BUDGET_MS,
   STATUS,
   IMAGE_TYPES,
   extractSheet,

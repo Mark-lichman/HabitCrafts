@@ -5,6 +5,7 @@ The extraction function validates the model's output with lean.js, a port of lea
 tests/fixtures/lean_cases.json binds the two: this file runs every case through lean.py, and
 firebase/sheet_functions/lean.test.js runs the same cases through lean.js. Each case names the
 exact errors, and for a valid doc the exact warnings, so the two validators agree word for word.
+A case with `counts` passes them to warnings(), so the count gaps agree too.
 Both suites also check the made-up course's lean file and the 12 sheet answer keys, each
 wrapped as {"sheets": [key]}, against the validator: when one side refuses a key and the other
 passes it, one suite goes red.
@@ -46,7 +47,11 @@ def test_lean_py_gives_the_case_errors(case):
 @pytest.mark.parametrize("case", [c for c in CASES if not c["errors"]],
                          ids=[c["name"] for c in CASES if not c["errors"]])
 def test_lean_py_gives_the_case_warnings(case):
-    assert lean.warnings(case["doc"]) == case.get("warnings", [])
+    assert lean.warnings(case["doc"], case.get("counts")) == case.get("warnings", [])
+
+
+def test_the_cases_hold_a_count_gap():
+    assert any(w.startswith("count gap:") for c in CASES for w in c.get("warnings", []))
 
 
 def test_the_course_lean_file_is_valid():
