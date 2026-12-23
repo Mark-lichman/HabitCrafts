@@ -308,4 +308,8 @@ Phase 1 (shell) → Phase 2 (retire the home) → Phase 3 (lesson page) → Phas
 
 ## Open decisions
 
-None.
+- **Two design gaps join this plan (Mark, 2026-12-23).** The phone test of build 1.4.2-sheets found them:
+  - #559: Community still uses the old design style, and the new design has no Community entry.
+  - #560: the app gives no way to delete a lesson, a study sheet or a course.
+
+  Mark ruled the order: update the target design first, then the prototype, then implement. So neither gap gets a task yet. After the design and prototype updates, add their tasks here, then run the Files re-survey (A2) and `/red-team` before `/war`.
