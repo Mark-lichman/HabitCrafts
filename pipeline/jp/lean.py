@@ -78,6 +78,10 @@ D20). lib/quiet_room/lessons/lesson_builder.dart keeps the same rules:
   its row and its column.
 - A `kanji` item is never merged with an item of another kind: the kanji 水 and the word 水
   stay two.
+
+A sheet's extraction may miss content it prints (plan 2026-12-19-navigation-and-journeys,
+Task 20). With the counts a second, count-only model call reads, warnings() names each count
+gap: a sheet that prints more items, examples or table rows than its record holds.
 """
 
 from __future__ import annotations
@@ -123,9 +127,9 @@ _END_MARKS = "。、？！"
 # the app's builder.
 _KANJI_RUN = re.compile(r"[々㐀-䶿一-鿿]+")
 
-__all__ = ["CHOICES", "CLASSES", "FROM_VALUES", "HAS_KANJI", "KANJI", "LABEL_DEFAULT",
-           "LEAN_FILE", "LeanRefused", "MEANING_JOIN", "SPEAKERS", "build", "errors",
-           "hiragana", "load", "romaji_of", "warnings"]
+__all__ = ["CHOICES", "CLASSES", "COUNT_GAP", "FROM_VALUES", "HAS_KANJI", "KANJI",
+           "LABEL_DEFAULT", "LEAN_FILE", "LeanRefused", "MEANING_JOIN", "SPEAKERS", "build",
+           "count_gaps", "errors", "hiragana", "load", "romaji_of", "warnings"]
 
 
 class LeanRefused(Exception):
@@ -387,16 +391,55 @@ def _fixed_tail(sentence: str, key: str) -> bool:
     return not before or before[-1].isspace()
 
 
-def warnings(doc: dict) -> list[str]:
-    """What in the valid lean records [doc] would make a try give its answer away. A
-    warning never refuses the records: the upload prints it and goes on.
+# What a count check compares, in order: the count's field, its name in a warning, and how
+# many of it a sheet record holds (plan 2026-12-19-navigation-and-journeys, Task 20).
+_COUNTED = (
+    ("items", "items", lambda sheet: len(sheet.get("items", []))),
+    ("examples", "examples", lambda sheet: len(sheet.get("examples", []))),
+    ("tableRows", "table rows", lambda sheet: sum(len(t["cells"]) for t in sheet.get("tables", []))),
+)
+# The start of every count check warning, which the app reads.
+COUNT_GAP = "count gap:"
+
+
+def count_gaps(doc: dict, counts) -> list[str]:
+    """Where a sheet prints more than its record in the valid lean records [doc] holds.
+
+    [counts] holds, per sheet record and in sheet order, what a second, count-only model call
+    read on the pages: {"items": n, "examples": n, "tableRows": n}. Table rows are every row
+    of every table, label rows included. Each count above what the record holds is named,
+    with both numbers. A count that is not a whole number from 0 is skipped, as is a sheet
+    with no count. A record that holds more than the count gives no gap."""
+    if not isinstance(counts, list):
+        return []
+    found = []
+    for sheet, count in zip(doc.get("sheets", []), counts):
+        if not isinstance(count, dict):
+            continue
+        for field, name, held_of in _COUNTED:
+            printed = count.get(field)
+            if not _int(printed) or printed < 0:
+                continue
+            held = held_of(sheet)
+            if printed > held:
+                found.append(f"{COUNT_GAP} sheet {sheet['id']} {name}: the sheet prints "
+                             f"{printed}, the record holds {held}")
+    return found
+
+
+def warnings(doc: dict, counts=None) -> list[str]:
+    """What in the valid lean records [doc] would make a try give its answer away, or
+    may be missing from them. A warning never refuses the records: the upload prints it and
+    goes on.
 
     A pattern whose key or one of its keys is the fixed tail of every example that holds it
     is named, once per such key: its blank would fall on a phrase every example ends with,
     such as いいです after ほうが, and not on the part the rule changes (D19). The app's
     builder blanks any of them, so each is checked. The builder blanks one key per example
     (`_keyOf` takes the first match), so a repeated key adds no second blank, and it is
-    named once."""
+    named once.
+
+    With [counts], the count gaps of count_gaps() follow, each starting with COUNT_GAP."""
     found = []
     for sheet in doc.get("sheets", []):
         printed = [plain_of(e["text"]) for e in sheet.get("examples", [])]
@@ -407,7 +450,7 @@ def warnings(doc: dict) -> list[str]:
                     found.append(f"sheet {sheet['id']} pattern {k}: key {key!r} is the fixed "
                                  "tail of every example, so its blank tests a fixed phrase; "
                                  "key the part the rule changes")
-    return found
+    return found + count_gaps(doc, counts)
 
 
 # ───────────── building ─────────────
