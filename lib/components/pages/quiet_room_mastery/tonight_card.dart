@@ -27,8 +27,9 @@
 //     PIN-11, End states 9 and 15; plan 2026-12-16-sheet-upload-and-extraction, Task 14, board
 //     LTHome): one lesson beside the daily practice. It names the oldest unfinished lesson
 //     ([LessonStanding.oldestUnfinished], daily_choosing.dart), its items, its minutes and its
-//     source ([homeLessonMetaLine]). A tap on the card opens that lesson's session ([openLessonSession], the lesson session route). "Choose
-//     another" lists the other unfinished lessons, oldest first, and a tap opens one. With no
+//     source ([homeLessonMetaLine]). A tap on the card opens that lesson's session
+//     ([openLessonSession], the lesson session route). "Choose another" lists the other
+//     unfinished lessons, oldest first, and a tap opens one. With no
 //     sheet, or every lesson finished, the card says so and opens Your tree. The home lesson
 //     card is the way in to New: daily practice takes New from the lessons the learner added, and
 //     foundation items, which sit on no lesson, pass the filter, so a learner with no lesson
