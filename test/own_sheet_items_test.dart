@@ -656,7 +656,18 @@ void main() {
             expect(find.text('Choose the answer'), findsOneWidget, reason: why);
           }
           if (expected == TypedFillProbe) {
-            expect(find.text('Type the answer'), findsOneWidget, reason: why);
+            // The instruction line and the empty field's hint both read it.
+            expect(find.text('Type the answer'), findsNWidgets(2), reason: why);
+            // A typed try may hold an answer that is not hiragana (a build-tiles try
+            // joins its tiles), so the field hint names no script.
+            final hint = tester
+                .widget<TextField>(find.descendant(
+                    of: find.byType(TypedFillProbe),
+                    matching: find.byType(TextField)))
+                .decoration
+                ?.hintText;
+            expect(hint, isNot('Type in hiragana'), reason: why);
+            expect(hint, 'Type the answer', reason: why);
           }
           if (expected == ChooseProbe || expected == TypedFillProbe) {
             expect(find.text('Choose the missing part'), findsNothing,
