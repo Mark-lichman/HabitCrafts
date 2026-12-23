@@ -1,0 +1,234 @@
+// Home on an account whose only material is its own ready sheets (#564, plan
+// 2026-12-19-navigation-and-journeys, Task 17).
+//
+// Such an account has no course, so ItemCatalog.load throws CourseNoMaterial. Today's panel and
+// the review page load the course through ItemCatalog.loadOrNoCourse, which gives the empty
+// ItemCatalog.noCourse, and the ready sheets stand alone. kPickMaterialLine shows only when the
+// account has no ready sheet either. Neither screen keeps noCourse as its course catalog, so a
+// course added later loads on the next resolution.
+//
+// No test here passes a catalog: each screen loads its own, as the app's routes do.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
+    show QuietRoomReviewPage;
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
+    show kSeedFlag;
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart'
+    show SeedConfirmWidget;
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show TonightPanel, TonightPanelState, kTonightCourseEmpty;
+import 'package:habit_craft/quiet_room/course_source.dart';
+import 'package:habit_craft/quiet_room/course_source_firebase.dart'
+    show debugReadySheetLeanOverride;
+import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+
+import 'caught_capture.dart';
+import 'course_fixture.dart';
+import 'jp_screen_harness.dart' show holdHttpRequests;
+
+const _sheetId = 'sheetA';
+final DateTime _now = DateTime.utc(2026, 12, 20, 9);
+
+/// A learner's ready sheet as the extraction writes it: three words and one pattern.
+LeanSheet _lean() => LeanDoc.fromJson({
+      'sheets': [
+        {
+          'id': _sheetId,
+          'title': 'At the cafe',
+          'items': [
+            {'kind': 'vocabulary', 'surface': '水', 'kana': 'みず', 'en': 'water'},
+            {'kind': 'vocabulary', 'surface': 'お茶', 'kana': 'おちゃ', 'en': 'tea'},
+            {
+              'kind': 'vocabulary',
+              'surface': 'パン',
+              'kana': 'ぱん',
+              'en': 'bread'
+            },
+          ],
+          'examples': [
+            {'text': '水{みず}を ください。', 'en': 'Water, please.'},
+          ],
+          'patterns': [
+            {
+              'pattern': '〜を ください',
+              'explain': 'Asks for a thing.',
+              'key': 'を',
+            },
+          ],
+          'tables': [],
+        },
+      ],
+    }).sheets.single;
+
+/// The id of the word 水 on the sheet: minted from the sheet id.
+const _water = '$_sheetId.水';
+
+/// An account whose only material is its own sheets: every course file read finds no
+/// material.
+class _NoMaterialSource implements CourseSource {
+  const _NoMaterialSource();
+
+  @override
+  Object? get owner => 'sheet-only';
+
+  @override
+  Future<String> readFile(String name) async => throw const CourseNoMaterial();
+
+  @override
+  ImageProvider picture(String file) =>
+      const FixtureCourseSource().picture(file);
+}
+
+/// A store whose seed is done, so the launch builds today's plan instead of the first launch.
+Future<JpStoreMemory> _seeded(WidgetTester tester) async =>
+    (await tester.runAsync(() async {
+      final s = JpStoreMemory(clock: () => _now);
+      await s.putMeta(kSeedFlag, _now.toIso8601String());
+      return s;
+    }))!;
+
+/// Pumps [screen] on a tall view. `pumpStudyScreen` loads the course grammar first, which
+/// this account has none of, so the screen pumps here with no shared load.
+Future<void> _pump(WidgetTester tester, Widget screen) async {
+  SharedPreferences.setMockInitialValues(const {});
+  tester.view.physicalSize = const Size(1200, 12000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(home: screen));
+}
+
+/// Lets the screen's loads finish.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+}
+
+Widget _panel(JpStoreMemory store, {Key? key}) => Scaffold(
+      body: ListView(children: [
+        TonightPanel(
+            key: key,
+            store: store,
+            clock: FixedClock(_now),
+            goals: const EmptyGoalSource()),
+      ]),
+    );
+
+void main() {
+  setUpAll(holdHttpRequests);
+
+  tearDown(() {
+    debugReadySheetLeanOverride = null;
+    LessonCatalog.useSourceForTest(const FixtureCourseSource());
+  });
+
+  group('Today on an account with sheets and no course', () {
+    testWidgets('shows the sheet lesson card and no pick-material line',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => [_lean()];
+      // The oracle: the course catalog throws for this account.
+      await tester.runAsync(() =>
+          expectLater(ItemCatalog.load(), throwsA(isA<CourseNoMaterial>())));
+      final caught = CaughtCapture();
+      final store = await _seeded(tester);
+
+      await _pump(tester, _panel(store));
+      await _settle(tester);
+
+      expect(find.byKey(const ValueKey('home-lesson-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-lesson-title')), findsOneWidget);
+      expect(find.text(kPickMaterialLine), findsNothing);
+      expect(caught.reports.where((r) => r.error is CourseNoMaterial), isEmpty);
+      // The launch ran over the sheet's items alone, and stored today's record.
+      final record = await tester.runAsync(() => store.day(localDay(_now)));
+      expect(record, isNotNull);
+    });
+
+    testWidgets('with no ready sheet either, says to pick a material',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => const [];
+      final caught = CaughtCapture();
+      final store = await _seeded(tester);
+
+      await _pump(tester, _panel(store));
+      await _settle(tester);
+
+      expect(find.text(kPickMaterialLine), findsOneWidget);
+      // launchLessons reports the CourseNoMaterial once, and the panel adds no second report.
+      expect(caught.reports.where((r) => r.error is CourseNoMaterial),
+          hasLength(1));
+    });
+
+    testWidgets('a course added later loads on the next resolution',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => const [];
+      final store = await _seeded(tester);
+      final key = GlobalKey<TonightPanelState>();
+
+      await _pump(tester, _panel(store, key: key));
+      await _settle(tester);
+      expect(find.text(kPickMaterialLine), findsOneWidget);
+
+      // The learner picks the starter course.
+      LessonCatalog.useSourceForTest(const FixtureCourseSource());
+      final refreshed = key.currentState!.refresh();
+      await _settle(tester);
+      await tester.runAsync(() => refreshed);
+      await tester.pump();
+
+      expect(find.text(kPickMaterialLine), findsNothing);
+      // A kept noCourse would leave the catalog with no item, and the card would say the
+      // course is empty.
+      expect(find.text(kTonightCourseEmpty), findsNothing);
+      final record = await tester.runAsync(() => store.day(localDay(_now)));
+      expect(record, isNotNull, reason: 'the launch ran over the course');
+    });
+  });
+
+  group('The review page on an account with sheets and no course', () {
+    // A first launch, so the page shows the seed step over the sheet's items and opens no
+    // session.
+    testWidgets('opens the seed step over the sheet items', (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => [_lean()];
+      final caught = CaughtCapture();
+      final store = JpStoreMemory(clock: () => _now);
+
+      await _pump(
+          tester, QuietRoomReviewPage(store: store, clock: FixedClock(_now)));
+      await _settle(tester);
+
+      expect(find.textContaining(kPickMaterialLine), findsNothing);
+      final seed =
+          tester.widget<SeedConfirmWidget>(find.byType(SeedConfirmWidget));
+      expect(seed.catalog?.byId(_water), isNotNull);
+      expect(caught.reports.where((r) => r.error is CourseNoMaterial), isEmpty);
+    });
+
+    testWidgets('with no ready sheet either, says to pick a material',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      debugReadySheetLeanOverride = () async => const [];
+      final store = await _seeded(tester);
+
+      await _pump(
+          tester, QuietRoomReviewPage(store: store, clock: FixedClock(_now)));
+      await _settle(tester);
+
+      expect(find.textContaining(kPickMaterialLine), findsOneWidget);
+    });
+  });
+}

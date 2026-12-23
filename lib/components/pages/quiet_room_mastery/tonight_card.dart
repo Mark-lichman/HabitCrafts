@@ -911,7 +911,8 @@ class TonightPanel extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// Null loads the shipped catalog, or none for an account with no course
+  /// ([ItemCatalog.loadOrNoCourse]). Either way the items of the learner's own ready sheets
   /// follow (`withOwnSheetItems`).
   final ItemCatalog? catalog;
   final Clock clock;
@@ -933,7 +934,7 @@ class TonightPanelState extends State<TonightPanel>
     with WidgetsBindingObserver {
   JpStore? _store;
 
-  /// The course catalog, loaded once.
+  /// The course catalog, loaded once. [ItemCatalog.noCourse] is never kept here.
   ItemCatalog? _courseCatalog;
 
   /// [_courseCatalog] with the items of the learner's own ready sheets, per resolution.
@@ -985,10 +986,23 @@ class TonightPanelState extends State<TonightPanel>
     final run = ++_run;
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
-      final course =
-          _courseCatalog ??= widget.catalog ?? await ItemCatalog.load();
+      final course = _courseCatalog ??
+          widget.catalog ??
+          await ItemCatalog.loadOrNoCourse();
+      // Only a real course catalog is kept, so a course added later loads (#564).
+      if (!identical(course, ItemCatalog.noCourse)) _courseCatalog = course;
       final goals = await _loadGoals();
       final lessons = await launchLessons();
+      // An account with no course plans from its own ready sheets alone. With none, it has
+      // no material: launchLessons has reported the CourseNoMaterial, and the card says to
+      // pick a sample or the starter course.
+      if (identical(course, ItemCatalog.noCourse) &&
+          (lessons == null || lessons.isEmpty)) {
+        if (mounted && run == _run) {
+          setState(() => _error = const CourseNoMaterial());
+        }
+        return;
+      }
       // The items of the learner's own ready sheets join, so the plan, the fold and the home
       // lesson card know them (ownSheetItems, lesson_builder.dart).
       final catalog = _catalog = withOwnSheetItems(course, lessons);
