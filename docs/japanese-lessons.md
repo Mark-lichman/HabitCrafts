@@ -11,6 +11,14 @@ models the pipeline stage by stage. This file says how the lesson data got here.
 
 ## What is new
 
+- **Add your own sheet in the app:** "Add your study sheet" in onboarding and Add a sheet on
+  Your tree upload a PDF or pictures of a sheet. A cloud function (`firebase/sheet_functions`)
+  reads it into lean records. The learner reviews the items and the lesson cut, then taps
+  Looks right. Only then do its lessons join Your tree and practice. The learner can link the
+  sheet to a goal, and its example lines get role voices and its own pictures get cropped.
+  Both entries stay on the next-update sheet until the committed sheet eval passes its bar.
+  `docs/runbooks/course-material-upload.md` covers the upload and the operator fallback, and
+  `docs/deploy.md` covers the deploy and the caps.
 - **Short lessons from your own sheets:** the app cuts each sheet into short lessons, in sheet
   order, and never splits a pattern across two lessons. A missing picture becomes a text try.
 - **The lesson session:** a lesson runs its tries, shows the rule card, then a round of the

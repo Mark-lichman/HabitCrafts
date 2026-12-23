@@ -1,15 +1,89 @@
 # Upload your course material to your account
 
 Plan 2026-11-30-learning-mastery-build, Tasks 19 and 28 (D4, End state 12, backstops 3
-and 6).
+and 6). Plan 2026-12-16-sheet-upload-and-extraction, Task 8 (the in-app upload).
+
+There are two ways to get a study sheet into an account:
+
+- **The main path: the learner adds the sheet in the app.** See "Add a sheet in the app"
+  below. It needs no operator step for each sheet.
+- **The fallback: the operator pipeline.** You publish a course folder and upload it to
+  one account, as the rest of this runbook says. Use it while the in-app upload is off,
+  for a whole course, or for a sheet the in-app upload cannot read.
+
+## Add a sheet in the app
+
+Plan 2026-12-16-sheet-upload-and-extraction (D3 to D8, D20). The learner picks a PDF or
+pictures of the sheet's pages. The app uploads them under `users/<uid>/sheets/<id>/` and
+adds the material `users/<uid>/jp_materials/<id>` with kind `sheet`. Adding the material
+starts the `extractSheet` function, which writes the lean records to
+`users/<uid>/sheets/<id>/lean.json`. The learner then reviews the items and the lesson cut,
+fixes or removes items, and taps Looks right. Nothing from the sheet joins practice before
+Looks right. After it, the app offers the learner's goals and stores the chosen links on
+the sheet's material. The voices and the sheet's own pictures render then too, and cache
+under the sheet.
+
+### When it is on
+
+Two entries open the upload: "Add your study sheet" in onboarding and Add a sheet on Your
+tree. Both open it only while `kSheetUploadReady` in
+`lib/quiet_room/onboarding/material_step.dart` is true. While it is false, both show the
+next-update sheet and upload nothing.
+
+The switch follows the committed sheet eval. To read the eval's result, run
+`pipeline/.venv/Scripts/python pipeline/jp/sheet_eval.py check pipeline/jp/tests/fixtures/sheets/eval_report.json`.
+On a recorded miss it prints `MISS: upload stays off`, and the switch must stay false. A
+later eval run that passes the bar turns the switch on, in its own change. Until then, the
+operator pipeline below is the only path.
+
+### Before the first in-app upload
+
+1. Deploy the rules, then the `sheet_functions` codebase, as `docs/deploy.md` says under
+   "Diff the Storage rules against the console first" and "The `sheet_functions`
+   codebase". The Storage rules need no change for sheets.
+2. If the web build will review sheets, run the step "Let the web app read the bucket" below
+   once for the bucket. The review reads each sheet's `lean.json` from Storage, and a browser
+   refuses that read until the setting exists. The setting covers the whole bucket, so one
+   run serves the course and the sheets.
+3. Install a build with the switch on, and only after its CI is all green.
+4. Add one short sheet from a test account. The job view moves from reading to review.
+   Tap Looks right, and the sheet's lessons show under the sheet on Your tree.
+
+### Limits
+
+`firebase/sheet_functions/config.js` sets the page cap, the monthly extraction cap per
+account and the largest page file. Read the values there. The function reads no page past
+the page cap, and the job view names the pages it read. Past the monthly cap,
+the job view shows the cap line, and the learner waits for the next calendar month (UTC).
+Each extraction, voice and picture crop adds to the account's count in
+`users/<uid>/jp_usage/<yyyy-mm>`, which only the server writes.
+
+### If an in-app sheet fails
+
+A failed sheet's material names why in its `failure` field, and its `failureDetail` field
+names the specific cause when the function knows it. The job view offers Try again.
+
+- **`cap`**: the account reached the monthly cap. Wait for the next month, or raise the
+  cap in `firebase/sheet_functions/config.js` and redeploy (`docs/deploy.md`).
+- **`no-pages`**: a page file is too large, is of a type the function does not read,
+  or could not be read (a damaged PDF). Ask for a smaller or fresh PDF, or pictures.
+- **`model`**: the model call failed or timed out. Read the `extractSheet` log in the
+  Functions console. Check the `OPENROUTER_API_KEY` secret, then try again.
+- **`no-prompt`**: the deploy left out `prompt.md`. Redeploy `sheet_functions`.
+- **`malformed`, `invalid` or `empty`**: the model returned no usable lean records. Try
+  again once. If it fails again, use the operator pipeline for this sheet.
+- **The job stays on reading past the function timeout**: the run was killed. The job
+  view shows it as failed and offers Try again.
+
+## The operator pipeline (the fallback)
 
 The app loads an account's own Japanese course from the signed-in account, not from the
 repo. The course files sit in Storage under `users/<uid>/course/`. Their manifest is the
 Firestore document `users/<uid>/jp_course/manifest`. Only the owner can read them. The phone
 keeps a copy, so the course opens offline after the first load.
 
-Run these steps once before Task 20 merges. Task 20 deletes the course from the repo, so
-the copy in step 2 must exist first.
+Task 20 has merged, so the course is no longer in the repo. The copy in step 2 is the one
+you made then, and a later run starts from your two folders.
 
 ## What you need
 
@@ -94,7 +168,7 @@ the copy in step 2 must exist first.
    - Open a lesson with pictures and wait for them to show.
    - Turn on airplane mode, close the app fully, and open it again. Words, grammar and
      pictures still show.
-   - If the first load is too slow on mobile data, say so before Task 20 merges.
+   - If the first load is too slow on mobile data, report it.
 10. **Check the web app.** Open the web build in a browser, sign in with the same account
     and open Words. The words show, and a lesson with pictures shows its pictures. The
     browser keeps no copy, so it loads the course again on every visit.
