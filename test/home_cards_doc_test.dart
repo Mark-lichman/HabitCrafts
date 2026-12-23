@@ -1,0 +1,81 @@
+// The Home passages of the docs against the cards Home draws (plan
+// 2026-12-16-sheet-upload-and-extraction, Task 14, board LTHome, #492, D21). Home shows the
+// lesson card with its items, minutes and source, and a separate Your tree card with the
+// course's items by stage and See your tree. The docs said the lesson card held "a small
+// garden count", which is the card Task 14 split and the word D21 replaced. Each passage must
+// name the labels the code holds, read from the code, and must hold no flower word.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show kChooseAnother, kYourTree;
+import 'package:habit_craft/quiet_room/lessons/lesson_end_widget.dart'
+    show kSeeYourTree;
+
+String _read(String path) =>
+    File(path).readAsStringSync().replaceAll('\r\n', '\n');
+
+String _oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
+
+/// The paragraph of docs/japanese-lessons.md that describes the Japanese home, on one line.
+String _lessonsDocHome() {
+  final text = _read('docs/japanese-lessons.md');
+  final start = text.indexOf('\nThe Japanese home is **Today**');
+  expect(start, isNot(-1),
+      reason: 'docs/japanese-lessons.md has no Japanese home paragraph');
+  final end = text.indexOf('\n\n', start + 1);
+  return _oneLine(text.substring(start, end == -1 ? text.length : end));
+}
+
+/// The Home part of the design doc's daily practice section, on one line: from "Home shows"
+/// to the next level 2 heading.
+String _designDocHome() {
+  final text = _read('docs/design/lessons-and-learning-tree.md');
+  final section = text.indexOf('\n## Daily practice and the home pair');
+  expect(section, isNot(-1),
+      reason: 'the design doc has no daily practice and home section');
+  final start = text.indexOf('\nHome shows', section);
+  final end = text.indexOf('\n## ', section + 1);
+  expect(start, isNot(-1), reason: 'the section has no Home shows passage');
+  expect(end == -1 || start < end, isTrue,
+      reason: 'the Home shows passage sits outside the section');
+  return _oneLine(text.substring(start, end == -1 ? text.length : end));
+}
+
+/// The words the tree (D21) replaces on screen, as test/home_board_test.dart bans them.
+final _flowerWord = RegExp(
+    r'\b(garden|gardens|bud|buds|petal|petals|blossom|blossoms)\b',
+    caseSensitive: false);
+
+void main() {
+  final passages = <String, String Function()>{
+    'docs/japanese-lessons.md': _lessonsDocHome,
+    'docs/design/lessons-and-learning-tree.md': _designDocHome,
+  };
+
+  for (final entry in passages.entries) {
+    group('the Home passage of ${entry.key}', () {
+      test('holds no garden, bud, petal or blossom word (D21)', () {
+        expect(_flowerWord.allMatches(entry.value()).map((m) => m.group(0)),
+            isEmpty);
+      });
+
+      test(
+          'gives the lesson card its items, minutes, source and Choose another',
+          () {
+        final home = entry.value();
+        expect(home, contains('lesson card'));
+        expect(home, contains('with its items, minutes and source'));
+        expect(home, contains(kChooseAnother));
+      });
+
+      test('gives the stage counts to a separate Your tree card', () {
+        final home = entry.value();
+        expect(home, contains('separate $kYourTree card'));
+        expect(home, contains('by stage'));
+        expect(home, contains('stage icon and name'));
+        expect(home, contains(kSeeYourTree));
+      });
+    });
+  }
+}

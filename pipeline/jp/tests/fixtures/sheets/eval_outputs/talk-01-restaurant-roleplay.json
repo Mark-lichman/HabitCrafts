@@ -1,0 +1,561 @@
+{
+  "sheet": "talk-01-restaurant-roleplay",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "talk-01-restaurant-roleplay",
+        "title": "ロールプレイ：レストランで Role-play: At the restaurant",
+        "items": [
+          {
+            "kind": "word",
+            "surface": "店員",
+            "kana": "てんいん",
+            "en": "staff"
+          },
+          {
+            "kind": "word",
+            "surface": "お客さん",
+            "kana": "おきゃくさん",
+            "en": "customer"
+          },
+          {
+            "kind": "phrase",
+            "surface": "○○を ください。",
+            "kana": "○○をください。",
+            "en": "X, please."
+          },
+          {
+            "kind": "phrase",
+            "surface": "○○は ありますか。",
+            "kana": "○○はありますか。",
+            "en": "Do you have X?"
+          },
+          {
+            "kind": "phrase",
+            "surface": "○○を △つ ください。",
+            "kana": "○○を△つください。",
+            "en": "N of X, please."
+          },
+          {
+            "kind": "phrase",
+            "surface": "すみません。",
+            "kana": "すみません。",
+            "en": "Excuse me. (to call staff)"
+          },
+          {
+            "kind": "phrase",
+            "surface": "おすすめは 何ですか。",
+            "kana": "おすすめはなんですか。",
+            "en": "What do you recommend?"
+          },
+          {
+            "kind": "phrase",
+            "surface": "お会計 お願いします。",
+            "kana": "おかいけいおねがいします。",
+            "en": "The bill, please."
+          },
+          {
+            "kind": "phrase",
+            "surface": "ごちそうさまでした。",
+            "kana": "ごちそうさまでした。",
+            "en": "Thank you for the meal."
+          },
+          {
+            "kind": "phrase",
+            "surface": "いらっしゃいませ",
+            "kana": "いらっしゃいませ",
+            "en": "welcome"
+          },
+          {
+            "kind": "phrase",
+            "surface": "何名様ですか",
+            "kana": "なんめいさまですか",
+            "en": "how many?"
+          },
+          {
+            "kind": "phrase",
+            "surface": "少々 お待ちください",
+            "kana": "しょうしょうおまちください",
+            "en": "one moment"
+          },
+          {
+            "kind": "word",
+            "surface": "お食事",
+            "kana": "おしょくじ",
+            "en": "Food"
+          },
+          {
+            "kind": "word",
+            "surface": "お飲み物",
+            "kana": "おのみもの",
+            "en": "Drinks"
+          },
+          {
+            "kind": "word",
+            "surface": "ラーメン",
+            "kana": "ラーメン",
+            "en": "ramen"
+          },
+          {
+            "kind": "word",
+            "surface": "カレーライス",
+            "kana": "カレーライス",
+            "en": "curry rice"
+          },
+          {
+            "kind": "word",
+            "surface": "うどん",
+            "kana": "うどん",
+            "en": "udon noodles"
+          },
+          {
+            "kind": "word",
+            "surface": "焼き鳥",
+            "kana": "やきとり",
+            "en": "grilled chicken"
+          },
+          {
+            "kind": "word",
+            "surface": "おにぎり",
+            "kana": "おにぎり",
+            "en": "rice ball"
+          },
+          {
+            "kind": "word",
+            "surface": "お茶",
+            "kana": "おちゃ",
+            "en": "green tea"
+          },
+          {
+            "kind": "word",
+            "surface": "コーヒー",
+            "kana": "コーヒー",
+            "en": "coffee"
+          },
+          {
+            "kind": "word",
+            "surface": "ジュース",
+            "kana": "ジュース",
+            "en": "juice"
+          },
+          {
+            "kind": "word",
+            "surface": "一つ",
+            "kana": "ひとつ",
+            "en": "1 thing"
+          },
+          {
+            "kind": "word",
+            "surface": "二つ",
+            "kana": "ふたつ",
+            "en": "2 things"
+          },
+          {
+            "kind": "word",
+            "surface": "三つ",
+            "kana": "みっつ",
+            "en": "3 things"
+          },
+          {
+            "kind": "word",
+            "surface": "一人",
+            "kana": "ひとり",
+            "en": "1 person"
+          },
+          {
+            "kind": "word",
+            "surface": "二人",
+            "kana": "ふたり",
+            "en": "2 people"
+          }
+        ],
+        "examples": [
+          {
+            "text": "いらっしゃいませ。 何{なん}名{めい}様{さま}ですか。",
+            "en": "Welcome. How many people?",
+            "speaker": "staff"
+          },
+          {
+            "text": "二人{ふたり}です。",
+            "en": "Two.",
+            "speaker": "you"
+          },
+          {
+            "text": "こちらへ どうぞ。",
+            "en": "This way, please.",
+            "speaker": "staff"
+          },
+          {
+            "text": "ご注文{ちゅうもん}は お決{き}まりですか。",
+            "en": "Are you ready to order?",
+            "speaker": "staff"
+          },
+          {
+            "text": "すみません、 天{てん}ぷらうどんは ありますか。",
+            "en": "Excuse me, do you have tempura udon?",
+            "speaker": "you"
+          },
+          {
+            "text": "申{もう}し訳{わけ}ありません。 天{てん}ぷらうどんは ありません。",
+            "en": "I'm sorry. We don't have tempura udon.",
+            "speaker": "staff"
+          },
+          {
+            "text": "じゃあ、 カレーライスと ラーメンを ください。",
+            "en": "Then curry rice and ramen, please.",
+            "speaker": "you"
+          },
+          {
+            "text": "それから、 お茶{ちゃ}を 二{ふた}つ ください。",
+            "en": "And two green teas, please.",
+            "speaker": "you"
+          },
+          {
+            "text": "カレーライスと ラーメンと、 お茶{ちゃ}を 二{ふた}つですね。 少々{しょうしょう} お待{ま}ちください。",
+            "en": "Curry rice, ramen and two teas. One moment, please.",
+            "speaker": "staff"
+          },
+          {
+            "text": "すみません、 お会計{かいけい} お願{ねが}いします。",
+            "en": "Excuse me, the bill, please.",
+            "speaker": "you"
+          },
+          {
+            "text": "はい、 2,100円{えん}です。",
+            "en": "Yes, that's 2,100 yen.",
+            "speaker": "staff"
+          },
+          {
+            "text": "ごちそうさまでした。",
+            "en": "Thank you for the meal.",
+            "speaker": "you"
+          },
+          {
+            "text": "ありがとうございました。",
+            "en": "Thank you very much.",
+            "speaker": "staff"
+          },
+          {
+            "text": "ラーメンと、 コーヒーを 二{ふた}つ ください。",
+            "en": "Ramen and two coffees, please.",
+            "speaker": "you"
+          },
+          {
+            "text": "はい、 1,500円{えん}です。",
+            "en": "Yes, that's 1,500 yen.",
+            "speaker": "staff"
+          },
+          {
+            "text": "焼{や}き鳥{とり}は ありますか。",
+            "en": "Do you have grilled chicken?",
+            "speaker": "you"
+          }
+        ],
+        "patterns": [
+          {
+            "pattern": "○○を ください",
+            "explain": "X, please.",
+            "key": "を"
+          },
+          {
+            "pattern": "○○は ありますか",
+            "explain": "Do you have X?",
+            "key": "は"
+          },
+          {
+            "pattern": "○○を △つ ください",
+            "explain": "N of X, please.",
+            "key": "つ"
+          }
+        ],
+        "tables": []
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The sheet gives 店員（てんいん） as staff."
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The sheet gives お客さん（おきゃくさん） as customer."
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The useful phrases list prints this request and meaning."
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The useful phrases list prints this availability question and meaning."
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The sheet prints this quantity request with the same meaning."
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The sheet glosses すみません as calling staff with 'Excuse me.'"
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The sheet prints this recommendation question with the matching reading and meaning."
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The sheet prints this request for the bill with the matching reading."
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "The sheet translates this phrase as 'Thank you for the meal.'"
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "The staff phrases list gives いらっしゃいませ as 'welcome.'"
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "The staff phrases list gives this question and its reading and meaning."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "The staff phrases list gives this phrase as 'one moment.'"
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "The menu explicitly glosses お食事（おしょくじ） as Food."
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "The menu explicitly glosses お飲み物（おのみもの） as Drinks."
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "The menu lists ラーメン as ramen."
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "The menu lists カレーライス as curry rice."
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "The menu lists うどん as udon noodles."
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "The menu gives 焼き鳥（やきとり） as grilled chicken."
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "The menu lists おにぎり as rice ball."
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "The menu gives お茶（おちゃ） as green tea."
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "The menu lists コーヒー as coffee."
+    },
+    {
+      "n": 22,
+      "verdict": "right",
+      "why": "The menu lists ジュース as juice."
+    },
+    {
+      "n": 23,
+      "verdict": "right",
+      "why": "The counting box gives 一つ（ひとつ） as 1 thing."
+    },
+    {
+      "n": 24,
+      "verdict": "right",
+      "why": "The counting box gives 二つ（ふたつ） as 2 things."
+    },
+    {
+      "n": 25,
+      "verdict": "right",
+      "why": "The counting box gives 三つ（みっつ） as 3 things."
+    },
+    {
+      "n": 26,
+      "verdict": "right",
+      "why": "The counting box gives 一人（ひとり） as 1 person."
+    },
+    {
+      "n": 27,
+      "verdict": "right",
+      "why": "The counting box gives 二人（ふたり） as 2 people."
+    },
+    {
+      "n": 28,
+      "verdict": "right",
+      "why": "The dialogue prints this staff greeting and question with the same translation."
+    },
+    {
+      "n": 29,
+      "verdict": "right",
+      "why": "The dialogue prints 二人です with the reading ふたり and translation 'Two.'"
+    },
+    {
+      "n": 30,
+      "verdict": "right",
+      "why": "The dialogue prints this staff direction and translation."
+    },
+    {
+      "n": 31,
+      "verdict": "right",
+      "why": "The dialogue prints this ordering question with the matching readings and translation."
+    },
+    {
+      "n": 32,
+      "verdict": "right",
+      "why": "The dialogue prints this customer question about tempura udon."
+    },
+    {
+      "n": 33,
+      "verdict": "right",
+      "why": "The dialogue prints this staff apology and statement that tempura udon is unavailable."
+    },
+    {
+      "n": 34,
+      "verdict": "right",
+      "why": "The dialogue prints this customer order for curry rice and ramen."
+    },
+    {
+      "n": 35,
+      "verdict": "right",
+      "why": "The dialogue prints this request for two green teas with the matching readings."
+    },
+    {
+      "n": 36,
+      "verdict": "right",
+      "why": "The dialogue prints this staff confirmation and request to wait."
+    },
+    {
+      "n": 37,
+      "verdict": "right",
+      "why": "The dialogue prints this customer request for the bill."
+    },
+    {
+      "n": 38,
+      "verdict": "right",
+      "why": "The dialogue prints this staff response giving a total of 2,100 yen."
+    },
+    {
+      "n": 39,
+      "verdict": "right",
+      "why": "The dialogue prints this customer phrase and translation."
+    },
+    {
+      "n": 40,
+      "verdict": "right",
+      "why": "The dialogue prints this staff thanks and translation."
+    },
+    {
+      "n": 41,
+      "verdict": "right",
+      "why": "The answer key prints this order for ramen and two coffees."
+    },
+    {
+      "n": 42,
+      "verdict": "right",
+      "why": "The printed exercise supplies はい and the answer key supplies 1,500円です."
+    },
+    {
+      "n": 43,
+      "verdict": "right",
+      "why": "The answer key prints this question about grilled chicken."
+    },
+    {
+      "n": 44,
+      "verdict": "right",
+      "why": "The useful phrases list explicitly teaches this request pattern using を."
+    },
+    {
+      "n": 45,
+      "verdict": "right",
+      "why": "The useful phrases list explicitly teaches this availability pattern using は."
+    },
+    {
+      "n": 46,
+      "verdict": "right",
+      "why": "The useful phrases list explicitly teaches this quantity request pattern using つ."
+    }
+  ],
+  "missing": [
+    "メニューを見ます。 = They look at the menu.",
+    "食べた後で（たべたあとで） = After eating.",
+    "税込（ぜいこみ） = tax included."
+  ],
+  "lines": [
+    "1. item (word): 店員 (てんいん) = staff",
+    "2. item (word): お客さん (おきゃくさん) = customer",
+    "3. item (phrase): ○○を ください。 (○○をください。) = X, please.",
+    "4. item (phrase): ○○は ありますか。 (○○はありますか。) = Do you have X?",
+    "5. item (phrase): ○○を △つ ください。 (○○を△つください。) = N of X, please.",
+    "6. item (phrase): すみません。 (すみません。) = Excuse me. (to call staff)",
+    "7. item (phrase): おすすめは 何ですか。 (おすすめはなんですか。) = What do you recommend?",
+    "8. item (phrase): お会計 お願いします。 (おかいけいおねがいします。) = The bill, please.",
+    "9. item (phrase): ごちそうさまでした。 (ごちそうさまでした。) = Thank you for the meal.",
+    "10. item (phrase): いらっしゃいませ (いらっしゃいませ) = welcome",
+    "11. item (phrase): 何名様ですか (なんめいさまですか) = how many?",
+    "12. item (phrase): 少々 お待ちください (しょうしょうおまちください) = one moment",
+    "13. item (word): お食事 (おしょくじ) = Food",
+    "14. item (word): お飲み物 (おのみもの) = Drinks",
+    "15. item (word): ラーメン (ラーメン) = ramen",
+    "16. item (word): カレーライス (カレーライス) = curry rice",
+    "17. item (word): うどん (うどん) = udon noodles",
+    "18. item (word): 焼き鳥 (やきとり) = grilled chicken",
+    "19. item (word): おにぎり (おにぎり) = rice ball",
+    "20. item (word): お茶 (おちゃ) = green tea",
+    "21. item (word): コーヒー (コーヒー) = coffee",
+    "22. item (word): ジュース (ジュース) = juice",
+    "23. item (word): 一つ (ひとつ) = 1 thing",
+    "24. item (word): 二つ (ふたつ) = 2 things",
+    "25. item (word): 三つ (みっつ) = 3 things",
+    "26. item (word): 一人 (ひとり) = 1 person",
+    "27. item (word): 二人 (ふたり) = 2 people",
+    "28. example: いらっしゃいませ。 何{なん}名{めい}様{さま}ですか。 = Welcome. How many people? [speaker: staff]",
+    "29. example: 二人{ふたり}です。 = Two. [speaker: you]",
+    "30. example: こちらへ どうぞ。 = This way, please. [speaker: staff]",
+    "31. example: ご注文{ちゅうもん}は お決{き}まりですか。 = Are you ready to order? [speaker: staff]",
+    "32. example: すみません、 天{てん}ぷらうどんは ありますか。 = Excuse me, do you have tempura udon? [speaker: you]",
+    "33. example: 申{もう}し訳{わけ}ありません。 天{てん}ぷらうどんは ありません。 = I'm sorry. We don't have tempura udon. [speaker: staff]",
+    "34. example: じゃあ、 カレーライスと ラーメンを ください。 = Then curry rice and ramen, please. [speaker: you]",
+    "35. example: それから、 お茶{ちゃ}を 二{ふた}つ ください。 = And two green teas, please. [speaker: you]",
+    "36. example: カレーライスと ラーメンと、 お茶{ちゃ}を 二{ふた}つですね。 少々{しょうしょう} お待{ま}ちください。 = Curry rice, ramen and two teas. One moment, please. [speaker: staff]",
+    "37. example: すみません、 お会計{かいけい} お願{ねが}いします。 = Excuse me, the bill, please. [speaker: you]",
+    "38. example: はい、 2,100円{えん}です。 = Yes, that's 2,100 yen. [speaker: staff]",
+    "39. example: ごちそうさまでした。 = Thank you for the meal. [speaker: you]",
+    "40. example: ありがとうございました。 = Thank you very much. [speaker: staff]",
+    "41. example: ラーメンと、 コーヒーを 二{ふた}つ ください。 = Ramen and two coffees, please. [speaker: you]",
+    "42. example: はい、 1,500円{えん}です。 = Yes, that's 1,500 yen. [speaker: staff]",
+    "43. example: 焼{や}き鳥{とり}は ありますか。 = Do you have grilled chicken? [speaker: you]",
+    "44. pattern: ○○を ください: X, please. [key: を]",
+    "45. pattern: ○○は ありますか: Do you have X? [key: は]",
+    "46. pattern: ○○を △つ ください: N of X, please. [key: つ]"
+  ]
+}

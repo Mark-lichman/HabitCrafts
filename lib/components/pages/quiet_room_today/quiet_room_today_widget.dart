@@ -23,8 +23,10 @@
 // practice card. Signed in, nav.dart serves this screen, not the Japanese home, so the card is
 // the signed-in learner's only view of daily practice. It never opens a fixed vocabulary
 // lesson. Under it the same panel shows the home lesson card, as the Japanese home does (plan
-// 2026-12-16-lessons-and-learning-tree, Task 13): the oldest unfinished lesson with its garden
-// count and Choose another, and a tap opens that lesson's session.
+// 2026-12-16-lessons-and-learning-tree, Task 13): the oldest unfinished lesson with its items,
+// minutes and source and Choose another, and a tap opens that lesson's session. Under the
+// lesson card, the Your tree card while the course holds a sheet shows the course's items by
+// stage and See your tree.
 //
 // Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
 // the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
@@ -84,7 +86,8 @@ class QuietRoomTodayWidget extends StatefulWidget {
   /// app's shared store.
   final JpStore? store;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// follow (`withOwnSheetItems`, in the panel).
   final ItemCatalog? catalog;
   final Clock clock;
 
@@ -414,7 +417,9 @@ class DailyPracticeCard extends StatelessWidget {
   static const String label = 'DAILY PRACTICE';
   static const String title = 'Japanese review';
 
-  /// The Japanese record. Null uses the app's shared store and the shipped catalog.
+  /// The Japanese record. Null uses the app's shared store and the shipped catalog. Either
+  /// way the items of the learner's own ready sheets follow (`withOwnSheetItems`, in the
+  /// panel).
   final JpStore? store;
   final ItemCatalog? catalog;
   final Clock clock;

@@ -25,10 +25,11 @@
 //
 // A right answer pops a check in, taps a light haptic and plays a soft chime, and shows a +1
 // line when the answer earned a tick toward Learning or a right surprise check toward Mastered
-// (right_answer.dart, #319). What moved is `answerProgressOf` over the item's mastery before
-// the answer and the state the store wrote, so the card reads the fold and never a rule of
-// its own. A right answer that moved nothing (a second tick in a format on one day, a due
-// answer before its check window) shows the cheer with no +1.
+// (right_answer.dart, #319). What moved is `countedProgressOf` (item_detail_widget.dart) over
+// the item's mastery before the answer and the state the store wrote, the rule the item
+// page's History and Practice now read. A right answer that moved nothing (a second tick in a
+// format on one day, a due answer before its check window, a tick in a format already full,
+// #486) shows the cheer with no +1, on the card and in the tree panel's newest gains.
 //
 // A say card's verdict card offers [kPlayRecordingLabel] when its check kept a recording, so
 // the learner hears themselves (plan 2026-11-30, Task 9, Learning rule 6).
@@ -198,6 +199,7 @@ import 'core_skills.dart'
         levelOf,
         onWordSheet;
 import 'discuss_list_widget.dart' show DiscussToggle;
+import 'item_detail_widget.dart' show countedProgressOf;
 import 'drill_recorder.dart' show DrillAnswer, kAnswerNotSaved;
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -391,10 +393,16 @@ Future<void> openLessonTarget(BuildContext context, ItemDef item) async {
   await context.pushNamed(target.routeName, queryParameters: target.query);
 }
 
-/// The opener a card's "Look at the sheet" uses: [injected], else [openLessonTarget] under
-/// the app's router, else null, and the card shows no link (never a dead one).
-LessonOpener? lessonOpenerFor(BuildContext context, LessonOpener? injected) =>
-    injected ?? (GoRouter.maybeOf(context) != null ? openLessonTarget : null);
+/// The opener a card's "Look at the sheet" uses for [item]: [injected], else
+/// [openLessonTarget] under the app's router, else null, and the card shows no link (never a
+/// dead one). An item of the learner's own sheet ([ItemDef.sheetId]) gets no
+/// [openLessonTarget]: its id is minted from the sheet id, so no course screen holds it.
+LessonOpener? lessonOpenerFor(
+        BuildContext context, ItemDef item, LessonOpener? injected) =>
+    injected ??
+    (item.sheetId == null && GoRouter.maybeOf(context) != null
+        ? openLessonTarget
+        : null);
 
 /// The different days a sentence's clears fall on before the session moves off it (plan
 /// 2026-11-06, D11).
@@ -559,6 +567,29 @@ SessionProbeBuilder standardProbeBuilder({
             _ => null,
           },
           picture: item.kind == ItemKind.word ? wordPicture(item.id) : null,
+          onAnswer: r.onAnswer);
+    }
+    // An item of the learner's own sheet has no course data: its probes are its lesson
+    // tries, which carry their choices and answers (ownSheetItems, lesson_builder.dart).
+    // A try may prompt with a bare word or a whole sentence, so the instruction line
+    // names no missing part.
+    if (item.sheetId != null) {
+      if (probe.options.isNotEmpty) {
+        return ChooseProbe(
+            item: item,
+            probe: probe,
+            state: r.state,
+            options: probe.options,
+            label: kChooseAnswerLabel,
+            onAnswer: r.onAnswer);
+      }
+      return TypedFillProbe(
+          item: item,
+          probe: probe,
+          state: r.state,
+          checkItem: {'answer': probe.answer, 'accepted': probe.accepted},
+          label: kTypeAnswerLabel,
+          placeholder: kTypeAnswerHint,
           onAnswer: r.onAnswer);
     }
     switch (item.kind) {
@@ -925,7 +956,8 @@ class _SessionWidgetState extends State<SessionWidget> {
   /// surprise check.
   bool _regained = false;
 
-  /// What the answer on screen moved: a tick or a right surprise check (#319); null for none.
+  /// What the answer on screen moved: a tick or a right surprise check (#319); null for none,
+  /// and null for a credit in a format already full (#486).
   AnswerProgress? _progress;
 
   /// The heading of the item answered on screen, for the Mastered line that names it.
@@ -1324,7 +1356,7 @@ class _SessionWidgetState extends State<SessionWidget> {
       _lost = outcome == null;
       _justMastered = justMastered;
       _regained = justMastered && before.status == MasteryStatus.shaky;
-      _progress = mastery == null ? null : answerProgressOf(before, mastery);
+      _progress = mastery == null ? null : countedProgressOf(before, mastery);
       _answeredHeading = itemHeading(item);
       _index = nextIndex;
       _heldItem = hold ? item : null;
@@ -1334,11 +1366,12 @@ class _SessionWidgetState extends State<SessionWidget> {
   }
 
   /// Grows [item] on the panel from the state the store wrote, [after], and adds the gain
-  /// when the answer moved one. Nothing grows when the write failed.
+  /// when the answer moved one ([countedProgressOf]: a credit in a format already full adds
+  /// no gain, #486). Nothing grows when the write failed.
   void _growTree(ItemDef item, MasteryState before, MasteryState? after) {
     if (after == null || !mounted) return;
     _tree.grow({item.id: itemGrowthOf(item.id, after, item.formats)});
-    final progress = answerProgressOf(before, after);
+    final progress = countedProgressOf(before, after);
     if (progress != null) {
       _tree.addGain(TreePanelGain(label: _listLabel(item), progress: progress));
     }
@@ -1573,7 +1606,7 @@ class _SessionWidgetState extends State<SessionWidget> {
     final item = held ? _heldItem! : widget.catalog.byId(_entry.itemId)!;
     final open = held || _phase != _Phase.asking
         ? null
-        : lessonOpenerFor(context, widget.openLesson);
+        : lessonOpenerFor(context, item, widget.openLesson);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

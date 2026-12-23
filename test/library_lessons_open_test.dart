@@ -17,8 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:habit_craft/backend/backend.dart'
-    show ArticlesRecord, LessonsRecord;
+import 'package:habit_craft/backend/backend.dart' show ArticlesRecord;
 import 'package:habit_craft/components/pages/quiet_room_library/quiet_room_library_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
@@ -55,7 +54,6 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 QuietRoomLibraryWidget library() => QuietRoomLibraryWidget(
-      lessons: Stream<List<LessonsRecord>>.value(const []),
       articles: Stream<List<ArticlesRecord>>.value(const []),
     );
 

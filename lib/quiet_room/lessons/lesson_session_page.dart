@@ -17,6 +17,9 @@
 //   once the first run has ended. See your tree shows Your tree (your_tree_widget.dart),
 //   see `_seeTree`: a session that a lesson pill opened (`from=tree`) pops back to that
 //   tree, and the tree then rereads the record. Any other session opens the Your tree route.
+// * A lesson on the learner's own sheet plays the sheet's cached role voices, and device
+//   speech for a line with none (role_audio.dart, plan 2026-12-16-sheet-upload-and-extraction,
+//   Task 6, D6). A course lesson keeps device speech.
 
 import 'dart:async';
 
@@ -25,7 +28,6 @@ import 'package:go_router/go_router.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart'
     show QrStudyScaffold;
-import '/components/pages/quiet_room_mastery/item_catalog.dart';
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
@@ -36,10 +38,12 @@ import '/quiet_room/report_caught.dart';
 import '../tree/learning_tree.dart' show LessonPill;
 import '../tree/session_layout.dart' show LessonSessionScreen;
 import '../tree/your_tree_widget.dart' show YourTreeWidget;
-import 'lesson_builder.dart' show courseLessonSheets;
+import 'lesson_builder.dart'
+    show courseItemLookup, courseLessonSheets, lookupWithOwnSheets;
 import 'lesson_end_widget.dart';
 import 'lesson_model.dart';
 import 'lesson_session_widget.dart' show LessonPictureBuilder, LessonRun;
+import 'role_audio.dart' show lessonSpeak;
 
 /// The route's query parameter that names the lesson.
 const String kLessonParam = 'lesson';
@@ -139,7 +143,8 @@ class LessonSessionPage extends StatefulWidget {
   /// Null reads the course's lessons (`courseLessonSheets`).
   final List<LessonSheet>? sheets;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// follow (`lookupWithOwnSheets`).
   final ItemLookup? lookup;
   final Clock clock;
 
@@ -158,6 +163,10 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
   Lesson? _lesson;
   LessonSheet? _sheet;
   Object? _error;
+
+  /// The voice of a lesson on the learner's own sheet: its cached role voices
+  /// (role_audio.dart, `lessonSpeak`). Null keeps the session's device speech.
+  SpeakText? _roleSpeak;
 
   /// The lesson's pill before the run on screen; null until it is read, or when the read
   /// failed.
@@ -179,7 +188,11 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
     try {
       final store = _store = widget.store ?? await sharedJpStore();
       final sheets = _sheets = widget.sheets ?? await courseLessonSheets();
-      _lookup = widget.lookup ?? (await ItemCatalog.load()).byId;
+      // The learner's own sheets add their items, so an answer on one folds (ownSheetItems).
+      // An account whose only material is its own ready sheets has no course catalog, so
+      // the course lookup knows no item (courseItemLookup).
+      _lookup = lookupWithOwnSheets(
+          widget.lookup ?? await courseItemLookup(), sheets);
       final found = findLesson(sheets, widget.lessonId);
       if (found == null) {
         throw StateError('no lesson ${widget.lessonId} in your course');
@@ -190,6 +203,7 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         _lesson = found.$1;
         _sheet = found.$2;
         _before = before;
+        if (widget.speak == null) _roleSpeak = lessonSpeak(found.$1, found.$2);
       });
     } catch (e, s) {
       reportCaught(e, s,
@@ -281,7 +295,7 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         store: _store!,
         lookup: _lookup!,
         clock: widget.clock,
-        speak: widget.speak,
+        speak: widget.speak ?? _roleSpeak,
         picture: widget.picture,
         onFinished: (run) => unawaited(_onFinished(run)),
       );

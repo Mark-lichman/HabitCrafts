@@ -69,12 +69,16 @@ Foundation items (conjugation ideas, verb pairs and table rows) sit on no lesson
 this filter (operator ruling 2026-12-17). The daily counts in `plan_builder.dart` stay. The daily
 new-item count is encouragement, not a cap on lessons.
 
-Home shows two cards (board LTHome):
+Home shows these cards (board LTHome):
 
 - the daily practice card
-- one lesson card: the oldest unfinished lesson, with "Choose another"
+- one lesson card: the oldest unfinished lesson with its items, minutes and source, and
+  "Choose another"
+- a separate Your tree card: the course's items by stage, each count beside its stage icon and
+  name, with "See your tree"
 
-A small garden count shows the items by stage. Tapping the lesson card opens that lesson's session.
+Tapping the lesson card opens that lesson's session. The Your tree card shows while the course
+holds a sheet.
 
 ## The tries (D7, D9)
 
@@ -87,7 +91,9 @@ A lesson runs these tries, by item kind (boards R3New to R3Role):
 | Hear and pick | Hears the word and picks its picture or meaning |
 | Build with tiles | Builds the example sentence from its phrase tiles |
 | Fill the key | Types the key part of a pattern |
-| Say it | Says the word or sentence aloud |
+| Say it | Says the word or sentence aloud (a kanji gets Pick the reading instead) |
+| Pick the reading | A kanji picks its reading among its on and kun readings, in place of Say it. It plays no voice |
+| Pick the correction | Picks the right sentence over the sheet's wrong one. It plays no voice |
 | Pick the marked cell | Picks the cell the sheet's table marks |
 | Role-play | Answers a line, with each voice labeled by its role |
 | Rule card | Reads the pattern's rule, one tap away |
@@ -135,7 +141,8 @@ no store.
 ## Your tree (D13, D14)
 
 Your tree (board LTSheets) replaces the Sheets tab and the course rows of the Lessons tab in
-Library. The Week rows and Resources stay.
+Library. Resources stays. The Week rows stayed here too, until plan
+2026-12-16-sheet-upload-and-extraction (D11, Task 10, #425) removed them.
 
 - The goal blossom sits at the top.
 - Each sheet is one branch. Its lessons are pills, oldest at the bottom.

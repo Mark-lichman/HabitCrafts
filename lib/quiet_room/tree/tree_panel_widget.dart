@@ -5,10 +5,14 @@
 //
 // The panel shows, top to bottom:
 // * the sheet's lesson pill in a lesson session, filled by its items' Learning ticks (D5,
-//   [LessonPill]); daily practice spans many lessons, so its panel shows none;
+//   [LessonPill]); daily practice spans many lessons, so its panel shows none. The pill reads
+//   one label with no bare percent (plan 2026-12-16-sheet-upload-and-extraction, Task 13,
+//   #490);
 // * the newest gains, newest first;
-// * the items of the session, each with its stage track (seed, leaves, bud, petals,
-//   blossom) and its leaves, one per format, as tick dots;
+// * the items of the session, each with its stage track and its D21 stage name and icon
+//   (`stageName` and `stageIcon` in lesson_end_widget.dart: Seed, Sapling, Young tree, Fruit,
+//   Full tree), and its leaves, one per format, as tick dots in the one board order
+//   (`kBoardFormatOrder` in progress_marks.dart, #489);
 // * a "now" mark on the item and the leaf of the try on screen.
 //
 // A plan can hold dozens of items (operator ruling (a), 2026-12-17). So the newest gains sit
@@ -36,7 +40,8 @@ import '/components/pages/quiet_room_mastery/probe_widgets.dart'
 import '/components/pages/quiet_room_mastery/right_answer.dart'
     show progressGainLabel;
 import '/flutter_flow/quiet_room.dart';
-import '/quiet_room/progress_marks.dart' show FormatTickDots;
+import '/quiet_room/progress_marks.dart' show FormatTickDots, kBoardFormatOrder;
+import '../lessons/lesson_end_widget.dart' show stageIcon, stageName;
 import '../lessons/lesson_model.dart' show Lesson;
 import 'learning_tree.dart';
 
@@ -58,23 +63,19 @@ const int kTreePanelGains = 3;
 /// The most of a bounded panel's height its header takes, so the item list keeps the rest.
 const double kTreePanelHeaderShare = 0.5;
 
-/// The learner-facing name of each stage (D6, GLOSSARY.md).
-const Map<ItemStage, String> kStageNames = {
-  ItemStage.seed: 'Seed',
-  ItemStage.leaves: 'Leaves',
-  ItemStage.bud: 'Bud',
-  ItemStage.petals: 'Petals',
-  ItemStage.blossom: 'Blossom',
-};
+/// [leaves] in the one board order ([kBoardFormatOrder], #489).
+List<TreeLeaf> leavesInBoardOrder(Iterable<TreeLeaf> leaves) {
+  final byFormat = {for (final l in leaves) l.format: l};
+  return [
+    for (final f in kBoardFormatOrder)
+      if (byFormat[f] case final TreeLeaf l) l
+  ];
+}
 
-/// The icon of each stage.
-const Map<ItemStage, IconData> kStageIcons = {
-  ItemStage.seed: Icons.grain,
-  ItemStage.leaves: Icons.eco_outlined,
-  ItemStage.bud: Icons.spa_outlined,
-  ItemStage.petals: Icons.local_florist_outlined,
-  ItemStage.blossom: Icons.local_florist,
-};
+/// The one label a screen reader hears for the panel's pill: "Lesson 1, 27 of 110 ticks",
+/// with no bare percent before it (#490).
+String panelPillSemanticsLabel(String label, LessonPill pill) =>
+    '$label, ${pill.ticks} of ${pill.need} ticks';
 
 /// The label of [lesson]'s pill: the sheet's title, when known, and the lesson's number.
 String lessonPillLabel(Lesson lesson, {String? sheetTitle}) =>
@@ -395,23 +396,26 @@ class _PillRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final fill = pill.fill.clamp(0.0, 1.0);
-    return Container(
-      key: const ValueKey('tree-panel-pill'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: t.sage100,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(label,
-              style:
-                  qrText(t, size: 14, weight: FontWeight.w600, color: t.ink)),
-          const SizedBox(height: 6),
-          Semantics(
-            label: '$label: ${pill.ticks} of ${pill.need} ticks',
-            child: ClipRRect(
+    // One label, read once: the fill's own percent value would come before it (#490).
+    return Semantics(
+      container: true,
+      label: panelPillSemanticsLabel(label, pill),
+      excludeSemantics: true,
+      child: Container(
+        key: const ValueKey('tree-panel-pill'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: t.sage100,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(label,
+                style:
+                    qrText(t, size: 14, weight: FontWeight.w600, color: t.ink)),
+            const SizedBox(height: 6),
+            ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 key: const ValueKey('tree-panel-pill-fill'),
@@ -421,8 +425,8 @@ class _PillRow extends StatelessWidget {
                 backgroundColor: t.surface,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -455,7 +459,7 @@ class _ItemRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(kStageIcons[g.stage],
+            Icon(stageIcon(g.stage),
                 key: ValueKey('tree-stage $id ${g.stage.name}'),
                 size: 18,
                 color: g.stage == ItemStage.seed ? t.inkSubtle : t.sage600),
@@ -484,7 +488,7 @@ class _ItemRow extends StatelessWidget {
           if (g.leaves.isNotEmpty) ...[
             const SizedBox(height: 4),
             Wrap(spacing: 8, runSpacing: 4, children: [
-              for (final l in g.leaves)
+              for (final l in leavesInBoardOrder(g.leaves))
                 Container(
                   key: ValueKey(nowFormat == l.format
                       ? 'tree-now-leaf $id ${l.format.name}'
@@ -506,7 +510,8 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
-/// The five stages in a row, the item's own one marked, with its petal count past Learning.
+/// The five stages in a row, the item's own one marked, with its D21 stage name and, at
+/// Fruit, its checks passed.
 class _StageTrack extends StatelessWidget {
   const _StageTrack(
       {required this.itemId, required this.stage, required this.petals});
@@ -519,7 +524,7 @@ class _StageTrack extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     return Semantics(
-      label: 'Stage: ${kStageNames[stage]}',
+      label: 'Stage: ${stageName(stage)}',
       child: ExcludeSemantics(
         child: Row(children: [
           for (final s in ItemStage.values) ...[
@@ -538,8 +543,8 @@ class _StageTrack extends StatelessWidget {
           Flexible(
             child: Text(
                 stage == ItemStage.petals
-                    ? '${kStageNames[stage]} · ${checksLabel(petals)}'
-                    : kStageNames[stage]!,
+                    ? '${stageName(stage)} · ${checksLabel(petals)}'
+                    : stageName(stage),
                 key: ValueKey('tree-stage-name $itemId'),
                 style: qrText(t, size: 12, color: t.inkMuted)),
           ),

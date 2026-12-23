@@ -11,8 +11,11 @@ Looked at:
 
 ## Traps
 - Picture-only cards: a camera (写真), a film strip (映画), a guitar (ギター) and a chef's hat (シェフ or 料理人?)
-  carry no text at all, only a blank line. The sheet never prints the word, so gold has no item for them; an
-  extractor that names the pictures invents items. The chef's hat is ambiguous on purpose.
+  carry no text at all, only a blank line. The sheet never prints the word. Under D17 (contract v2) the
+  extraction gives the Japanese the picture cues, with `from: picture`, so gold holds 写真, 映画, ギター and
+  シェフ that way. The chef's hat is ambiguous on purpose: 料理人 or コック would also be faithful, and
+  scores as a miss and an extra against the key.
+- Every card prints its picture, so each card item carries its `picture` box.
 - The fill-in template (section 2) repeats the model with blanks: none of its lines are examples or items.
 - The English gloss sits in a separate column beside the Japanese, not line by line in one cell; each line's
   English must be paired by position.

@@ -27,6 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show replayLookup;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
@@ -377,9 +378,16 @@ class _MasteryDebugWidgetState extends State<MasteryDebugWidget> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// The lookup of a replay this page starts: the page's catalog, then the items of the
+  /// learner's own ready sheets (`replayLookup`), so Rebuild from log and Import keep the
+  /// mastery of an uploaded sheet. A ready-sheet read that fails stops the action.
+  Future<ItemLookup> _replayLookup() {
+    final catalog = _catalog!;
+    return replayLookup(course: () async => catalog.byId);
+  }
+
   Future<void> _rebuild() => _run(() async {
-        final catalog = _catalog!;
-        await _store!.rebuild(catalog.byId, widget.scheduler);
+        await _store!.rebuild(await _replayLookup(), widget.scheduler);
         final log = await _store!.exportLog();
         return 'Rebuilt from ${_counts(log.attempts.length, log.seeds.length)}.';
       });
@@ -421,7 +429,7 @@ class _MasteryDebugWidgetState extends State<MasteryDebugWidget> {
       final text = await widget.files.open();
       if (text == null) return 'Import cancelled.';
       await importStudy(_store!, text,
-          lookup: _catalog!.byId, scheduler: widget.scheduler);
+          lookup: await _replayLookup(), scheduler: widget.scheduler);
       final log = await _store!.exportLog();
       return 'Imported ${_counts(log.attempts.length, log.seeds.length)}.';
     });

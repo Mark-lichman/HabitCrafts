@@ -51,22 +51,24 @@ const String kDoItAgain = 'Do it again';
 /// The label of the button that opens Your tree.
 const String kSeeYourTree = 'See your tree';
 
-/// The learner's name of [stage] (D6).
+/// The learner's name of [stage]: the one D21 stage name every screen reads (plan
+/// 2026-12-16-sheet-upload-and-extraction, Task 11). The item grows as a tree, so the
+/// [ItemStage] values keep their stored names and the screen shows the tree words.
 String stageName(ItemStage stage) => switch (stage) {
       ItemStage.seed => 'Seed',
-      ItemStage.leaves => 'Leaves',
-      ItemStage.bud => 'Bud',
-      ItemStage.petals => 'Petals',
-      ItemStage.blossom => 'Blossom',
+      ItemStage.leaves => 'Sapling',
+      ItemStage.bud => 'Young tree',
+      ItemStage.petals => 'Fruit',
+      ItemStage.blossom => 'Full tree',
     };
 
-/// The icon of [stage]: one per stage, so each item reads at a glance.
+/// The icon of [stage] (D21): one tree icon per stage, so each item reads at a glance.
 IconData stageIcon(ItemStage stage) => switch (stage) {
       ItemStage.seed => Icons.grain,
       ItemStage.leaves => Icons.eco_outlined,
-      ItemStage.bud => Icons.spa_outlined,
-      ItemStage.petals => Icons.local_florist_outlined,
-      ItemStage.blossom => Icons.local_florist,
+      ItemStage.bud => Icons.nature_outlined,
+      ItemStage.petals => Icons.park_outlined,
+      ItemStage.blossom => Icons.park,
     };
 
 /// The pill's line: its Learning ticks over its need.

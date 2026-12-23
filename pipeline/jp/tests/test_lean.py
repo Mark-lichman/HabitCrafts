@@ -12,6 +12,7 @@ fixed here, not read from JP_COURSE_DIR, so a real course folder never changes t
 from __future__ import annotations
 
 import copy
+import html
 import json
 import re
 import shutil
@@ -184,13 +185,15 @@ def test_word_choices_come_from_the_same_sheet(doc):
 
 
 def test_table_tries_come_from_the_marked_cells(doc):
+    # Contract v2 (D13): the other choices come from the marked cell's own column only, so
+    # いちまい and さんまい of the まい column never stand beside a ほん answer.
     built = lean.build(doc)
     tries = _sheet(built, "L02")["tableTries"]
     assert tries == [
         {"table": 0, "row": 1, "col": 1, "prompt": ["1", "ほん"], "answer": "いっぽん",
-         "choices": ["いっぽん", "いちまい", "にほん"]},
+         "choices": ["いっぽん", "にほん"]},
         {"table": 0, "row": 3, "col": 1, "prompt": ["3", "ほん"], "answer": "さんぼん",
-         "choices": ["さんぼん", "さんまい", "にほん"]},
+         "choices": ["さんぼん", "にほん"]},
     ]
     assert _sheet(built, "L03")["tableTries"] == []
 
@@ -200,8 +203,12 @@ def test_table_tries_come_from_the_marked_cells(doc):
     ([["", "ほん"], ["1", "いっぽん"]], [[1, 1]]),
     # The other body cells of the row and column are marked too.
     ([["", "ほん", "まい"], ["1", "いっぽん", "いちまい"]], [[1, 1], [1, 2]]),
-    # The other body cell repeats the answer.
-    ([["", "ほん", "まい"], ["1", "いっぽん", "いっぽん"]], [[1, 1]]),
+    # The other body cell of the column repeats the answer.
+    ([["", "ほん"], ["1", "いっぽん"], ["2", "いっぽん"]], [[1, 1]]),
+    # The other body cell of the column repeats the answer once its braces are dropped.
+    ([["", "本"], ["1", "一本{いっぽん}"], ["2", "一本"]], [[1, 1]]),
+    # The only other choices sit in the marked cell's row, in another column.
+    ([["", "ほん", "まい"], ["1", "いっぽん", "いちまい"]], [[1, 1]]),
 ])
 def test_a_marked_cell_with_no_other_choice_gets_no_try(doc, cells, marked):
     doc["sheets"][0]["tables"] = [{"cells": cells, "marked": marked}]
@@ -210,11 +217,12 @@ def test_a_marked_cell_with_no_other_choice_gets_no_try(doc, cells, marked):
 
 
 def test_a_marked_cell_with_one_other_choice_gets_a_try(doc):
-    doc["sheets"][0]["tables"] = [{"cells": [["", "ほん", "まい"], ["1", "いっぽん", "いちまい"]],
+    doc["sheets"][0]["tables"] = [{"cells": [["", "ほん", "まい"], ["1", "いっぽん", "いちまい"],
+                                             ["2", "にほん", "にまい"]],
                                    "marked": [[1, 1]]}]
     assert lean.build(doc)["sheets"][0]["tableTries"] == [
         {"table": 0, "row": 1, "col": 1, "prompt": ["1", "ほん"], "answer": "いっぽん",
-         "choices": ["いっぽん", "いちまい"]},
+         "choices": ["いっぽん", "にほん"]},
     ]
 
 
@@ -389,6 +397,37 @@ def test_the_fixed_tail_check_reads_whole_phrases(doc, key, warned):
     assert bool(lean.warnings(fair)) == warned, key
 
 
+def test_an_alternative_in_keys_that_is_the_fixed_tail_of_every_example_is_warned(doc):
+    # The app's builder blanks a key or any of its keys (p.allKeys), so an alternative that is
+    # the fixed tail of every example that holds it gives the same answer away.
+    fair = _fair(doc)
+    fair["sheets"][0]["patterns"][2].update({"key": "ほうが", "keys": ["た", "いいです"]})
+    found = lean.warnings(fair)
+    assert len(found) == 1, found
+    assert "sheet L02 pattern 2" in found[0]
+    assert "'いいです'" in found[0]
+    assert "'ほうが'" not in found[0]
+    assert lean.errors(fair) == []
+    # With no alternative on the tail, nothing is warned.
+    fair["sheets"][0]["patterns"][2]["keys"] = ["た"]
+    assert lean.warnings(fair) == []
+
+
+@pytest.mark.parametrize("key,keys", [
+    ("いいです", ["いいです"]),               # `keys` lists the key again
+    ("た", ["いいです", "いいです"]),          # `keys` lists one alternative twice
+    ("いいです", ["た", "いいです", "いいです"]),
+])
+def test_a_fixed_tail_key_that_keys_repeats_is_warned_once(doc, key, keys):
+    # The app's builder blanks one key per example (_keyOf takes the first match), so a
+    # repeated key adds no second blank, and one warning names it.
+    fair = _fair(doc)
+    fair["sheets"][0]["patterns"][2].update({"key": key, "keys": keys})
+    assert lean.errors(fair) == []
+    found = lean.warnings(fair)
+    assert [w.count("'いいです'") for w in found] == [1], found
+
+
 def test_a_key_that_ends_only_some_examples_is_not_warned(doc):
     fair = _fair(doc)
     fair["sheets"][0]["examples"].append(
@@ -410,6 +449,234 @@ def test_a_staff_lines_wrong_meanings_share_its_words_first(doc):
     # Only a staff line picks a meaning, so only it carries choices.
     assert "choices" not in _example(built, "水{みず}を ください。")
     assert "choices" not in _example(built, "水{みず}を 飲{の}みます。")
+
+
+# Contract v2 (plan 2026-12-16-sheet-upload-and-extraction, Task 15, D13, PIN-13, End state 13).
+# The made-up course gains a kanji item, a correction and a table with three label columns.
+# test/lesson_builder_test.dart adds the same records and pins the same choices.
+
+V2_KANJI = {"id": "L02_k_hi", "kind": "kanji", "surface": "日", "kana": "ひ", "en": "sun; day",
+            "on": ["ニチ", "ジツ"], "kun": ["ひ", "か"], "strokes": 4}
+V2_CORRECTION = {"text": "映画館{えいがかん}へ 行{い}きました。", "en": "I went to the cinema.",
+                 "wrong": "映画館{えいがかん}を 行{い}きました。",
+                 "why": "行く takes へ or に, not を."}
+V2_TABLE = {
+    "title": "The te form",
+    "labelCols": 3,
+    "cells": [
+        ["Group", "Ending", "Verb", "て form", "た form"],
+        ["u-verb", "う・つ・る", "かう", "かって", "かった"],
+        ["u-verb", "む・ぶ・ぬ", "のむ", "のんで", "のんだ"],
+        ["u-verb", "く", "かく", "かいて", "かいた"],
+        ["exception", "く", "行{い}く", "行{い}って", "行{い}った"],
+    ],
+    "marked": [[4, 3, "行く is the one く verb that takes って"]],
+}
+
+
+def _v2(doc: dict) -> dict:
+    """The made-up course with the contract v2 records added to its sheet L02."""
+    doc = copy.deepcopy(doc)
+    sheet = doc["sheets"][0]
+    sheet["notes"] = ["を marks the object."]
+    sheet["items"].append(copy.deepcopy(V2_KANJI))
+    sheet["items"][2].update({"class": "u-verb", "from": "page"})
+    sheet["items"][5].update({"variants": ["ぽん", "ぼん"]})
+    sheet["items"][4].update({"parent": "水", "picture": {"page": 1, "box": [0.1, 0.2, 0.4, 0.5]}})
+    sheet["examples"].append(copy.deepcopy(V2_CORRECTION))
+    sheet["patterns"][0]["keys"] = ["で"]
+    sheet["tables"].append(copy.deepcopy(V2_TABLE))
+    return doc
+
+
+def test_the_v2_records_are_valid_and_every_v1_record_stays_valid(doc):
+    assert lean.errors(_v2(doc)) == []
+    # The made-up course writes no v2 field, and stays valid.
+    assert lean.errors(doc) == []
+
+
+def test_a_table_try_takes_its_choices_from_the_marked_cells_column_only(doc):
+    # TRIAL-2: the 行って try offered the Ending and Meaning cells of its row, so it gave its
+    # answer away. Its choices now come from its column, read without braces.
+    tries = [t for t in _sheet(lean.build(_v2(doc)), "L02")["tableTries"] if t["table"] == 1]
+    assert tries == [
+        {"table": 1, "row": 4, "col": 3, "prompt": ["exception", "く", "行く", "て form"],
+         "answer": "行って", "choices": ["行って", "かって", "のんで", "かいて"]},
+    ]
+
+
+def test_a_table_with_two_label_rows_skips_both_for_choices_and_joins_both_in_the_prompt(doc):
+    doc["sheets"][0]["tables"] = [{
+        "labelRows": 2,
+        "cells": [["", "long"], ["", "ほん"], ["1", "いっぽん"], ["2", "にほん"]],
+        "marked": [[2, 1]]}]
+    assert lean.errors(doc) == []
+    assert lean.build(doc)["sheets"][0]["tableTries"] == [
+        {"table": 0, "row": 2, "col": 1, "prompt": ["1", "long", "ほん"], "answer": "いっぽん",
+         "choices": ["いっぽん", "にほん"]},
+    ]
+
+
+def test_a_kanji_item_gets_its_reading_choices_and_reads_one_reading(doc):
+    items = {i["id"]: i for i in _sheet(lean.build(_v2(doc)), "L02")["items"]}
+    kanji = items["L02_k_hi"]
+    assert kanji["readingChoices"] == ["ひ", "ニチ", "ジツ", "か"]
+    assert kanji["romaji"] == "hi"
+    # Only a kanji item gets reading choices.
+    assert "readingChoices" not in items["L02_mizu"]
+
+
+def test_a_kanji_kana_in_katakana_or_hiragana_is_one_reading(doc):
+    doc["sheets"][0]["items"].append({**V2_KANJI, "kana": "にち"})
+    assert lean.errors(doc) == []
+    kanji = lean.build(doc)["sheets"][0]["items"][-1]
+    assert kanji["readingChoices"] == ["にち", "ジツ", "ひ", "か"]
+
+
+def test_a_kanji_with_one_reading_gets_no_reading_choices(doc):
+    doc["sheets"][0]["items"].append({**V2_KANJI, "on": [], "kun": ["ひ"]})
+    assert "readingChoices" not in lean.build(doc)["sheets"][0]["items"][-1]
+
+
+def test_a_kanji_with_no_on_and_no_kun_is_valid_and_skips_the_reading_check(doc):
+    # PIN-13: a kanji whose readings the page does not print stays a valid item.
+    kanji = {k: v for k, v in V2_KANJI.items() if k not in ("on", "kun")}
+    doc["sheets"][0]["items"].append({**kanji, "kana": "ひ"})
+    assert lean.errors(doc) == []
+    assert "readingChoices" not in lean.build(doc)["sheets"][0]["items"][-1]
+
+
+def test_a_kanji_and_a_word_of_one_surface_and_kana_stay_two(doc):
+    doc["sheets"][0]["items"].append({"id": "L02_k_mizu", "kind": "kanji", "surface": "水",
+                                      "kana": "みず", "en": "water (kanji)", "on": ["スイ"],
+                                      "kun": ["みず"]})
+    ids = [i["id"] for i in lean.build(doc)["sheets"][0]["items"]]
+    assert "L02_mizu" in ids and "L02_k_mizu" in ids
+
+
+def test_a_correction_gets_its_right_and_wrong_sentence_as_choices(doc):
+    built = _example(lean.build(_v2(doc)), V2_CORRECTION["text"])
+    assert built["correctionChoices"] == ["映画館へ 行きました。", "映画館を 行きました。"]
+    assert built["why"] == V2_CORRECTION["why"]
+    assert "correctionChoices" not in _example(lean.build(doc), "水{みず}を 飲{の}みます。")
+
+
+@pytest.mark.parametrize("kana", ["○○を△する", "はい！", "はい、そうです。"])
+def test_item_kana_allows_the_v2_marks(doc, kana):
+    doc["sheets"][0]["items"].append(_phrase(kana))
+    assert lean.errors(doc) == []
+
+
+def test_a_mark_may_carry_a_reason(doc):
+    doc["sheets"][0]["tables"][0]["marked"] = [[1, 1, "ぽん after い"], [3, 1]]
+    assert lean.errors(doc) == []
+    assert len(lean.build(doc)["sheets"][0]["tableTries"]) == 2
+
+
+def test_a_v2_field_passes_through_the_build(doc):
+    sheet = lean.build(_v2(doc))["sheets"][0]
+    assert sheet["notes"] == ["を marks the object."]
+    assert sheet["patterns"][0]["keys"] == ["で"]
+    items = {i["id"]: i for i in sheet["items"]}
+    assert items["w.nomu"]["class"] == "u-verb"
+    assert items["L02_hon"]["variants"] == ["ぽん", "ぼん"]
+    assert items["L02_mizu"]["picture"] == {"page": 1, "box": [0.1, 0.2, 0.4, 0.5]}
+    assert sheet["tables"][1]["marked"][0][2] == V2_TABLE["marked"][0][2]
+
+
+@pytest.mark.parametrize("path, value, reason", [
+    ("sheets.0.notes", "a tip", "'notes'"),
+    ("sheets.0.notes", ["a tip", ""], "'notes'"),
+    ("sheets.0.items.0.from", "ocr", "'from'"),
+    ("sheets.0.items.0.class", "verb", "'class'"),
+    ("sheets.0.items.0.on", "ニチ", "'on'"),
+    ("sheets.0.items.0.kun", ["hi"], "not kana"),
+    ("sheets.0.items.0.strokes", 0, "'strokes'"),
+    ("sheets.0.items.0.strokes", "4", "'strokes'"),
+    ("sheets.0.items.0.strokes", True, "'strokes'"),
+    ("sheets.0.items.0.variants", ["pon"], "not kana"),
+    ("sheets.0.items.0.parent", "", "'parent'"),
+    ("sheets.0.items.0.picture", "p1", "'picture'"),
+    ("sheets.0.items.0.picture", {"page": 0, "box": [0, 0, 1, 1]}, "'page'"),
+    ("sheets.0.items.0.picture", {"page": 1, "box": [0, 0, 1]}, "'box'"),
+    ("sheets.0.items.0.picture", {"page": 1, "box": [0, 0, 1.5, 1]}, "'box'"),
+    ("sheets.0.items.0.picture", {"page": 1, "box": [0.5, 0, 0.2, 1]}, "left, top"),
+    ("sheets.0.items.6.kana", "みず", "not one of its 'on' or 'kun'"),
+    ("sheets.0.examples.0.from", "ocr", "'from'"),
+    ("sheets.0.examples.5.wrong", "", "'wrong'"),
+    ("sheets.0.examples.5.wrong", "映画館を 行{い}きました。", "no reading"),
+    ("sheets.0.examples.5.wrong", "映画館{えいがかん}へ 行{い}きました。", "same sentence"),
+    ("sheets.0.examples.5.why", 3, "'why'"),
+    ("sheets.0.patterns.0.keys", "で", "'keys'"),
+    ("sheets.0.tables.1.labelCols", 5, "'labelCols'"),
+    ("sheets.0.tables.1.labelCols", 0, "'labelCols'"),
+    ("sheets.0.tables.1.labelRows", 5, "'labelRows'"),
+    ("sheets.0.tables.1.marked", [[4, 2]], "label"),
+    ("sheets.0.tables.1.marked", [[4, 3, ""]], "reason"),
+    ("sheets.0.tables.1.marked", [[4, 3, "why", "more"]], "row and column"),
+    ("sheets.0.tables.1.cells.4.3", "行{itte}って", "not kana"),
+    ("sheets.0.tables.1.cells.4.3", "{いって}", "does not follow a kanji"),
+    ("sheets.0.tables.1.cells.4.3", "行{}って", "no reading"),
+])
+def test_a_broken_v2_record_is_named(doc, path, value, reason):
+    found = lean.errors(_edit(_v2(doc), path, value))
+    assert found, f"{path}={value!r} passed"
+    assert any(reason in e for e in found), found
+    with pytest.raises(lean.LeanRefused):
+        lean.build(_edit(_v2(doc), path, value))
+
+
+def test_lean_docstring_names_every_v2_field_and_value():
+    # The OPM points at this docstring for the fields and their values (drift-guard rule 8).
+    doc = lean.__doc__
+    for name in ("notes", "from", "class", "on", "kun", "strokes", "variants", "parent",
+                 "picture", "wrong", "why", "keys", "labelCols", "labelRows", *lean.FROM_VALUES,
+                 *lean.CLASSES):
+        assert f"`{name}`" in doc, name
+
+
+_CONTRACT_NAMES = ("surface", "kana", "speaker", "staff", "key", "marked", "labelCols", "wrong",
+                   "kanji", "braces", *lean.FROM_VALUES[1:], *lean.CLASSES)
+
+
+def test_the_opm_restates_no_contract_field():
+    # De-mirror: the OPM's contract bullet points at lean.py and names no field or value.
+    opm = (JP.parents[1] / "docs" / "opm-sheet-extraction.md").read_text(encoding="utf-8")
+    raw = re.search(r"^- \*\*Raw Items\*\*.*?(?=^- )", opm, flags=re.S | re.M).group()
+    assert "pipeline/jp/lean.py" in raw
+    for name in _CONTRACT_NAMES:
+        assert name not in raw, name
+
+
+def test_the_opm_diagram_restates_no_contract_field():
+    # De-mirror: the drawn Raw Items box points at lean.py too, and names no field or value.
+    drawio = (JP.parents[1] / "docs" / "opm-sheet-extraction.drawio").read_text(encoding="utf-8")
+    value = re.search(r'<mxCell id="RIT" value="([^"]*)"', drawio).group(1)
+    box = html.unescape(html.unescape(value))
+    assert box.startswith("<b>Raw Items</b>"), box
+    assert "pipeline/jp/lean.py" in box
+    for name in _CONTRACT_NAMES:
+        assert name not in box, name
+
+
+def test_the_opm_item_mining_bullet_carries_the_picture_cue_exception():
+    # The oracle is the contract docstring: its copy rule carries the picture-only exception
+    # of the sheet upload plan's D17, and the OPM's Item Mining bullet restates that rule.
+    rule = "invents nothing, except a picture-only cue, which the model writes and marks"
+    assert rule in " ".join(lean.__doc__.split())
+    docs = JP.parents[1] / "docs"
+    opm = (docs / "opm-sheet-extraction.md").read_text(encoding="utf-8")
+    mining = re.search(r"^- \*\*Item Mining\*\*.*?(?=^- )", opm, flags=re.S | re.M).group()
+    mining = " ".join(mining.split())
+    assert rule in mining, mining
+    # Two plans carry the date 2026-12-16 and each has its own D17, so the bullet names the plan.
+    cite = re.search(r"\(plan (2026-12-16) ([a-z-]+), D17\)", mining)
+    assert cite, mining
+    plan = docs / "plans" / f"{cite.group(1)}-{cite.group(2)}.md"
+    assert "| D17 | Picture-only cues |" in plan.read_text(encoding="utf-8"), plan.name
+    # No other line of the OPM states the copy rule without the exception.
+    flat = " ".join(opm.split())
+    assert flat.count("invents nothing") == flat.count(rule)
 
 
 # The upload: course_upload.py publishes the lean file per account, beside the course files.

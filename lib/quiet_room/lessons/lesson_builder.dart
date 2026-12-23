@@ -10,12 +10,16 @@
 //   them is never cut, even when it runs past the target;
 // * the last lesson of a sheet may run short, and stands.
 //
-// Each word gets a new card, pick the meaning, hear and pick, and say it. Each pattern gets
-// its rule card, then fill the key and build with tiles (or role-play, for a line with a
-// speaker) per example. A pick try with fewer than two choices is left out. Each marked
-// table cell gets pick the marked cell. With no picture, the new card shows the word large
-// and hear and pick shows English choices (D8). No match pairs and no odd one out (PIN-7).
-// The misses round is added at run time ([withMissesRound]).
+// Each word gets a new card, pick the meaning, hear and pick, and say it. A `kanji` item
+// gets pick the reading among its on and kun readings in place of say it (contract v2, plan
+// 2026-12-16-sheet-upload-and-extraction, Task 15, D13). Each pattern gets its rule card,
+// then fill the key and build with tiles (or role-play, for a line with a speaker) per
+// example; an example joins a pattern when it holds the pattern's key or one of its `keys`.
+// A correction also gets pick the correction, between its right and its wrong sentence. A
+// pick try with fewer than two choices is left out. Each marked table cell gets pick the
+// marked cell. With no picture, the new card shows the word large and hear and pick shows
+// English choices (D8). No match pairs and no odd one out (PIN-7). The misses round is added
+// at run time ([withMissesRound]).
 //
 // No try gives its answer away (Task 25, D18 to D20), by the rules `lean.py` keeps:
 // * two words of a sheet with the same kana and the same surface are one item, its meanings
@@ -24,18 +28,36 @@
 // * a fill-the-key try is typed, so it offers no endings of other patterns; `lean.warnings`
 //   names a key that is a fixed tail of every example;
 // * a `staff` line's wrong meanings come from sentences that share a word with it first,
-//   then the rest of the sheet.
+//   then the rest of the sheet;
+// * a table try's wrong choices come from the marked cell's own column only, and its prompt
+//   joins every label cell of its row and column (D13, TRIAL-2);
+// * a `kanji` item never merges with an item of another kind (D13).
 //
 // The course gives the lean records when it has them (`jp_lessons_lean.json`), else the
-// existing words and grammar files: [loadLessonSheets]. The build is pure: the same
-// records always give the same lessons, with no clock and no random source.
+// existing words and grammar files: [loadLessonSheets]. The learner's own sheets follow,
+// once each is ready (Looks right): [withReadySheets]. The course catalog holds none of
+// their items, so [ownSheetItems] makes them, and [withOwnSheetItems] and
+// [lookupWithOwnSheets] add them to the catalog that the fold, the tree, the daily plan and
+// the core skills read. A replay of the study record erases the mastery of an id its lookup does not know,
+// so every replay reads [replayLookup], which holds the same items. The build is pure: the
+// same records always give the same lessons, with no clock and no random source.
 
 import 'dart:convert';
 
 import '../../components/pages/quiet_room_mastery/attempt.dart'
-    show AttemptFormat;
+    show AttemptFormat, ItemKind;
+import '../../components/pages/quiet_room_mastery/item_catalog.dart'
+    show ItemCatalog, ItemDef, ProbeDef;
+import '../../components/pages/quiet_room_mastery/jp_store.dart'
+    show ItemLookup;
+import '../course_source.dart' show CourseNoMaterial;
+import '../course_source_firebase.dart'
+    show readySheetLean, readySheetLeanStrict;
 import '../lesson_catalog.dart';
+import '../report_caught.dart';
 import 'lesson_model.dart';
+import 'lesson_tries.dart'
+    show choiceOrder, isProduction, isSelfGraded, templateOf;
 
 /// The lesson minutes target: a lesson aims at this many minutes or more (D2).
 const int kLessonMinMinutes = 10;
@@ -110,12 +132,192 @@ Future<List<LessonSheet>> loadLessonSheets({
   return buildCourseSheets(await words(), await grammar());
 }
 
-/// [loadLessonSheets] over the signed-in account's course ([LessonCatalog]).
-Future<List<LessonSheet>> courseLessonSheets() => loadLessonSheets(
-      readFile: LessonCatalog.source.readFile,
-      words: LessonCatalog.lessons,
-      grammar: LessonCatalog.grammar,
+/// [loadLessonSheets] over the signed-in account's course ([LessonCatalog]), then the
+/// learner's ready sheets ([withReadySheets], [readySheetLean]).
+Future<List<LessonSheet>> courseLessonSheets() => withReadySheets(
+      () => loadLessonSheets(
+        readFile: LessonCatalog.source.readFile,
+        words: LessonCatalog.lessons,
+        grammar: LessonCatalog.grammar,
+      ),
+      ready: readySheetLean,
     );
+
+/// The sheets of [course], then the sheets of the learner's own ready sheets [ready], each
+/// cut into lessons (plan 2026-12-16-sheet-upload-and-extraction, Task 4, D3, PIN-3).
+///
+/// [ready] gives only sheets the learner confirmed with Looks right, so a sheet in review
+/// adds nothing. An uploaded sheet carries no course lesson number, so it never stands in for
+/// a course lesson. A ready sheet whose id a course sheet already holds is left out. An
+/// account whose only material is its sheets has no course ([CourseNoMaterial]): its ready
+/// sheets stand alone, and with none the error stands. A ready sheet the builder throws on
+/// is reported and left out.
+Future<List<LessonSheet>> withReadySheets(
+  Future<List<LessonSheet>> Function() course, {
+  required Future<List<LeanSheet>> Function() ready,
+}) async {
+  List<LessonSheet> base;
+  CourseNoMaterial? none;
+  StackTrace? noneAt;
+  try {
+    base = await course();
+  } on CourseNoMaterial catch (e, s) {
+    // quiet: no course is a state of the account; its ready sheets may still stand alone
+    base = const [];
+    none = e;
+    noneAt = s;
+  }
+  final own = await ready();
+  final taken = {for (final s in base) s.id};
+  // Each ready sheet builds alone, so one the builder cannot read is reported and left
+  // out, and the course and the other sheets still open, as ReadySheets does for a read.
+  final built = <LessonSheet>[];
+  for (final sheet in own) {
+    if (!taken.add(sheet.id)) continue;
+    try {
+      built.addAll(buildLeanSheets(LeanDoc(sheets: [sheet])));
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'ready sheet build');
+    }
+  }
+  if (none != null && built.isEmpty) Error.throwWithStackTrace(none, noneAt!);
+  return [
+    ...base,
+    for (final s in built)
+      LessonSheet(
+          id: s.id,
+          number: null,
+          title: s.title,
+          lessons: s.lessons,
+          own: true),
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// The items of the learner's own sheets
+
+/// The mastery items of the learner's own ready sheets among [sheets] ([LessonSheet.own]),
+/// one per lesson item, in sheet and lesson order. A course sheet adds none: the course
+/// catalog holds its items.
+///
+/// The course catalog holds no item of an uploaded sheet, whose ids [buildLeanSheets] mints
+/// from the sheet id. These items let an answer on such a lesson fold into mastery, fill its
+/// lesson pill and grow its leaves. Each item keeps its lesson item id. Its probes are its
+/// answerable tries, each under its try key, with the template the answer logs
+/// ([templateOf]), so the item's formats are the formats its tries ask. A try lists its right
+/// choice first, and the daily session shows a probe's options as given, so each probe's
+/// options are the try's choices in the order the lesson screen shows them ([choiceOrder]).
+/// A word is a word, a table a table row, and a pattern or a sentence a grammar point. None
+/// of them has a course lesson number. Pure.
+List<ItemDef> ownSheetItems(Iterable<LessonSheet> sheets) {
+  final out = <ItemDef>[];
+  final seen = <String>{};
+  for (final sheet in sheets) {
+    if (!sheet.own) continue;
+    final probes = <String, Map<String, ProbeDef>>{};
+    for (final lesson in sheet.lessons) {
+      for (final t in lesson.tries) {
+        final template = templateOf(t);
+        if (template == null) continue;
+        (probes[t.itemId] ??= {})[t.key] ??= ProbeDef(
+          id: t.key,
+          template: template,
+          text: t.prompt,
+          answer: t.answer,
+          production: isProduction(t),
+          selfGraded: isSelfGraded(t),
+          options: [for (final i in choiceOrder(t)) t.choices[i]],
+          accepted: t.accepted,
+        );
+      }
+    }
+    for (final lesson in sheet.lessons) {
+      for (final item in lesson.items) {
+        if (!seen.add(item.id)) continue;
+        final (kind, level) = switch (item.kind) {
+          LessonItemKind.word => (ItemKind.word, 1),
+          LessonItemKind.table => (ItemKind.tableRow, 2),
+          LessonItemKind.pattern || LessonItemKind.sentence => (
+              ItemKind.grammar,
+              2
+            ),
+        };
+        out.add(ItemDef(
+          id: item.id,
+          kind: kind,
+          title: item.label,
+          prereqLevel: level,
+          probes: [...?probes[item.id]?.values],
+          sheetId: sheet.id,
+        ));
+      }
+    }
+  }
+  return out;
+}
+
+/// [catalog] with the items of the learner's own ready sheets among [sheets]
+/// ([ownSheetItems]). Null [sheets], as after a failed lesson load, adds none.
+ItemCatalog withOwnSheetItems(
+        ItemCatalog catalog, Iterable<LessonSheet>? sheets) =>
+    catalog.withItems(ownSheetItems(sheets ?? const []));
+
+/// [lookup], then the items of the learner's own ready sheets among [sheets]
+/// ([ownSheetItems]) for an id [lookup] does not know.
+ItemLookup lookupWithOwnSheets(
+    ItemLookup lookup, Iterable<LessonSheet> sheets) {
+  final own = {for (final i in ownSheetItems(sheets)) i.id: i};
+  if (own.isEmpty) return lookup;
+  return (id) => lookup(id) ?? own[id];
+}
+
+/// The lookup of an account with no course: it knows no item. [courseItemLookup] gives it
+/// for [CourseNoMaterial].
+ItemDef? noCourseLookup(String id) => null;
+
+/// The lookup of the catalog the signed-in account's course gives ([ItemCatalog.load]). An
+/// account whose only material is its own ready sheets has no course catalog
+/// ([CourseNoMaterial]), so it gets [noCourseLookup], and its items come from its sheets
+/// alone ([lookupWithOwnSheets]). Any other failure throws.
+Future<ItemLookup> courseItemLookup() async {
+  try {
+    return (await ItemCatalog.load()).byId;
+  } on CourseNoMaterial {
+    // quiet: the account's own sheets stand alone, with no course catalog to read
+    return noCourseLookup;
+  }
+}
+
+/// The lookup every replay of the study record reads: the course catalog ([course]), then
+/// the items of the learner's own ready sheets ([ready], [ownSheetItems]).
+///
+/// A replay keeps no mastery for an id its lookup does not know, and then replaces the
+/// whole mastery table (`replayLog`, `JpStore.replaceDerived`). So a lookup without the
+/// own-sheet items erases what the learner earned on an uploaded sheet. The readers are the
+/// sync's replay and the kept-record join (`JpSyncHost`), the mastery rule rebuild
+/// (`upgradeMasteryRule`), and Rebuild from log and Import on the study record page.
+///
+/// The sheets come from a read that throws when it fails ([readySheetLeanStrict]), never
+/// from [readySheetLean], which gives none. A failed read then stops the replay before it
+/// writes: the sync's replay flag stays set, and the next sync tries again. A ready sheet
+/// the builder throws on is reported and left out ([withReadySheets]), as the lesson load
+/// leaves it out. An account with no course and no ready sheet has nothing to replay
+/// against, so its [CourseNoMaterial] stands, as [ItemCatalog.load] throws it.
+///
+/// The course's lesson sheets are not read: only the own sheets add items. So a ready sheet
+/// under a course sheet's id still adds its items here, each only where the course knows no
+/// item of that id.
+Future<ItemLookup> replayLookup({
+  Future<ItemLookup> Function() course = courseItemLookup,
+  Future<List<LeanSheet>> Function() ready = readySheetLeanStrict,
+}) async {
+  final base = await course();
+  final own = await withReadySheets(() async => const [], ready: ready);
+  if (identical(base, noCourseLookup) && own.isEmpty) {
+    throw const CourseNoMaterial();
+  }
+  return lookupWithOwnSheets(base, own);
+}
 
 /// The misses round of [missed]: each answerable try once, in the order given, marked as
 /// the misses round. A try with no answer (a new card, a rule card) is left out.
@@ -143,7 +345,8 @@ List<LessonTry> withMissesRound(
 
 /// A word of a sheet, with the forms an example may spell it with.
 class _Word {
-  const _Word(this.item, this.kind, this.forms, this.surface);
+  const _Word(this.item, this.kind, this.forms, this.surface,
+      {this.readings = const []});
 
   final LessonItem item;
 
@@ -154,6 +357,11 @@ class _Word {
   /// The word as the sheet prints it: the lean surface, or the course word's kanji forms
   /// (its kana when it has none). Two words merge only when it is the same (D18).
   final String surface;
+
+  /// A `kanji` item's on, then kun readings, as printed (v2). Empty for any other word.
+  final List<String> readings;
+
+  bool get isKanji => kind == kLeanKanjiKind;
 
   /// This word with [item]'s meaning set to [en] and its same-kana flag to [sameKana].
   _Word copyWith({String? en, bool? sameKana}) => _Word(
@@ -168,7 +376,8 @@ class _Word {
       ),
       kind,
       forms,
-      surface);
+      surface,
+      readings: readings);
 }
 
 /// What joins the meanings of two merged words (`lean.MEANING_JOIN`, D18).
@@ -176,15 +385,17 @@ const String kMeaningJoin = '; ';
 
 /// The same-kana rule of [words] (D18), as `lean._merged` keeps it: a word with the kana and
 /// the surface of an earlier word joins it, its meaning added once with [kMeaningJoin]. A
-/// word whose kana another word still shares is marked [LessonItem.sameKana].
+/// `kanji` item joins only a `kanji` item (D13). A word whose kana another word still shares
+/// is marked [LessonItem.sameKana].
 List<_Word> _sameKanaRule(List<_Word> words) {
   final out = <_Word>[];
-  final first = <(String, String), int>{};
+  final first = <(String, String, bool), int>{};
   for (final w in words) {
     final kana = w.item.kana;
-    final at = kana.isEmpty ? null : first[(kana, w.surface)];
+    final key = (kana, w.surface, w.isKanji);
+    final at = kana.isEmpty ? null : first[key];
     if (at == null) {
-      if (kana.isNotEmpty) first[(kana, w.surface)] = out.length;
+      if (kana.isNotEmpty) first[key] = out.length;
       out.add(w);
       continue;
     }
@@ -289,6 +500,7 @@ _Sheet _fromLean(LeanSheet s) {
         i.kind,
         [i.surface, i.kana],
         i.surface,
+        readings: i.isKanji ? [...i.on, ...i.kun] : const [],
       ),
   ]);
   final sentenceWords = [for (final e in s.examples) _sentenceWords(e, words)];
@@ -306,15 +518,17 @@ _Sheet _fromLean(LeanSheet s) {
           answer: p.explain);
     final texts = <String>[];
     for (final (n, e) in s.examples.indexed) {
-      if (attached.contains(n) || !e.plain.contains(p.key)) continue;
+      if (attached.contains(n)) continue;
+      final key = _keyOf(e, p.allKeys);
+      if (key == null) continue;
       attached.add(n);
       texts.addAll([e.plain, e.kana]);
       tries.add(
           kind: TryKind.fillKey,
           itemId: id,
           format: AttemptFormat.write,
-          prompt: _blankKey(e, p.key),
-          answer: p.key,
+          prompt: _blankKey(e, key),
+          answer: key,
           en: e.en);
       _exampleTry(tries, id, e, meanings(n));
     }
@@ -348,6 +562,21 @@ _Sheet _fromLean(LeanSheet s) {
 }
 
 final RegExp _endMarks = RegExp(r'[。、？！]+$');
+
+/// The key of [keys] that [e] holds, or null when it holds none: the first that ends a
+/// phrase (end marks aside), else the first the sentence holds. With one key this is that key
+/// whenever the sentence holds it.
+String? _keyOf(LeanExample e, List<String> keys) {
+  for (final key in keys) {
+    if (e.tiles.any((t) => t.replaceFirst(_endMarks, '').endsWith(key))) {
+      return key;
+    }
+  }
+  for (final key in keys) {
+    if (e.plain.contains(key)) return key;
+  }
+  return null;
+}
 
 /// The fill-the-key prompt of [e]: the first phrase that ends with [key] (end marks aside)
 /// gets its ending blanked, so a key that also sits inside an earlier word is not the one
@@ -407,12 +636,36 @@ List<String> _meaningChoices(
   return picked;
 }
 
-/// A lean example's try: role-play for a line with a speaker, else build with tiles when it
-/// has two or more phrases. A `staff` line picks its meaning from [meanings]
-/// ([_meaningChoices]); with fewer than two to pick from it gets no try, as a pick that
-/// cannot be missed would earn a free tick.
+/// A lean example's tries: [_lineTry], then pick the correction for a correction.
 void _exampleTry(
     _Tries tries, String id, LeanExample e, List<String> meanings) {
+  _lineTry(tries, id, e, meanings);
+  _correctionTry(tries, id, e);
+}
+
+/// A correction's try (v2, D13): its meaning as the prompt, and its right sentence and its
+/// wrong one as the choices, the right one first, both as printed. The page's reason rides
+/// in `en`. A wrong sentence that prints the same as the right one gets no try: the pipeline
+/// refuses it, so only a hand-edited file reaches this.
+void _correctionTry(_Tries tries, String id, LeanExample e) {
+  final wrong = e.wrongPlain;
+  if (wrong == null || wrong.trim().isEmpty || wrong == e.plain) return;
+  tries.add(
+    kind: TryKind.pickCorrection,
+    itemId: id,
+    format: AttemptFormat.pick,
+    prompt: e.en,
+    answer: e.plain,
+    en: e.why ?? '',
+    choices: [e.plain, wrong],
+  );
+}
+
+/// A lean example's line try: role-play for a line with a speaker, else build with tiles
+/// when it has two or more phrases. A `staff` line picks its meaning from [meanings]
+/// ([_meaningChoices]); with fewer than two to pick from it gets no try, as a pick that
+/// cannot be missed would earn a free tick.
+void _lineTry(_Tries tries, String id, LeanExample e, List<String> meanings) {
   final speaker = e.speaker;
   if (speaker != null) {
     final you = speaker == 'you';
@@ -444,18 +697,29 @@ void _exampleTry(
       tiles: tiles);
 }
 
-/// One try per marked cell: its row and column labels as the prompt, the marked cell as the
-/// answer, and the unmarked cells of its row, then of its column, as the other choices. A
-/// cell with no other choice gets no try, as in `lean._table_tries`. A marked cell outside
-/// its row or past the label row, or a blank marked cell, gets no try: the pipeline refuses
-/// both, so only a hand-edited file reaches this.
+/// What joins the label cells of a table try's prompt.
+const String kTableLabelJoin = ' · ';
+
+/// One try per marked cell: every label cell of its row, then of its column, joined with
+/// [kTableLabelJoin] as the prompt, the marked cell as the answer, and the unmarked body
+/// cells of its own column as the other choices (D13, TRIAL-2). Cells read without their
+/// braces, and two cells that print the same are one choice. A cell with no other choice
+/// gets no try, as in `lean._table_tries`. A marked cell on a label, outside its row or past
+/// the first row's width, or a blank marked cell, gets no try: the pipeline refuses each, so
+/// only a hand-edited file reaches this.
 List<LessonTry> _tableTries(String id, LeanTable t) {
-  final cells = t.cells;
+  final cells = [
+    for (final row in t.cells) [for (final c in row) plainOf(c)]
+  ];
+  final rows = t.labelRows;
+  final cols = t.labelCols;
   final marked = t.marked.toSet();
   final tries = _Tries();
+  String? cell(int i, int j) =>
+      i < cells.length && j < cells[i].length ? cells[i][j] : null;
   for (final (r, c) in t.marked) {
-    if (r <= 0 ||
-        c <= 0 ||
+    if (r < rows ||
+        c < cols ||
         r >= cells.length ||
         c >= cells[r].length ||
         c >= cells[0].length ||
@@ -464,25 +728,25 @@ List<LessonTry> _tableTries(String id, LeanTable t) {
     }
     final answer = cells[r][c];
     final choices = [answer];
-    final body = [
-      for (var j = 1; j < cells[r].length; j++) (r, j),
-      for (var i = 1; i < cells.length; i++) (i, c),
-    ];
-    for (final (i, j) in body) {
-      if (j >= cells[i].length) continue;
-      final text = cells[i][j];
-      if (!marked.contains((i, j)) &&
+    for (var i = rows; i < cells.length; i++) {
+      final text = cell(i, c);
+      if (text != null &&
+          !marked.contains((i, c)) &&
           text.trim().isNotEmpty &&
           !choices.contains(text)) {
         choices.add(text);
       }
     }
     if (choices.length < 2) continue;
+    final labels = [
+      for (var j = 0; j < cols; j++) cell(r, j),
+      for (var i = 0; i < rows; i++) cell(i, c),
+    ].whereType<String>().where((l) => l.trim().isNotEmpty);
     tries.add(
         kind: TryKind.pickCell,
         itemId: id,
         format: AttemptFormat.pick,
-        prompt: '${cells[r][0]} · ${cells[0][c]}',
+        prompt: labels.join(kTableLabelJoin),
         answer: answer,
         choices: choices);
   }
@@ -602,6 +866,21 @@ List<LessonItem> _choiceWords(List<_Word> words, int k) {
   return picked;
 }
 
+/// A `kanji` word's reading choices: its kana, then its other on and kun readings in that
+/// order, none twice once katakana folds to hiragana, as `lean._reading_choices` picks them.
+List<String> _readingChoices(_Word w) {
+  final picked = [w.item.kana];
+  final seen = {hiraganaOf(w.item.kana)};
+  for (final r in w.readings) {
+    if (seen.add(hiraganaOf(r))) picked.add(r);
+  }
+  return picked;
+}
+
+/// [text] with its katakana folded to hiragana, as `lean.hiragana` folds it.
+String hiraganaOf(String text) => String.fromCharCodes(
+    [for (final c in text.runes) c >= 0x30A1 && c <= 0x30F6 ? c - 0x60 : c]);
+
 List<LessonTry> _wordTries(List<_Word> words, int k) {
   final item = words[k].item;
   final choices = _choiceWords(words, k);
@@ -645,6 +924,24 @@ List<LessonTry> _wordTries(List<_Word> words, int k) {
         choiceMode: allPictures ? ChoiceMode.picture : ChoiceMode.english,
         picture: item.picture,
       );
+  }
+  if (words[k].isKanji) {
+    // A kanji picks its reading in place of say it: its readings are not words to say
+    // (D13). A kanji with one reading gets no pick, as a pick that cannot be missed would
+    // earn a free tick.
+    final readings = _readingChoices(words[k]);
+    if (readings.length >= 2) {
+      tries.add(
+        kind: TryKind.pickReading,
+        itemId: item.id,
+        format: AttemptFormat.pick,
+        prompt: item.label,
+        answer: item.kana,
+        en: item.en,
+        choices: readings,
+      );
+    }
+    return tries.list;
   }
   return (tries
         ..add(

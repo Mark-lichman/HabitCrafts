@@ -171,8 +171,9 @@ class LegacyEventIds {
       _next(JpEventKind.discuss, [_time(m.atUtc), m.itemId, null, m.note]);
 }
 
-/// The item definitions the replay needs: the catalog's `byId`. Null for an id the catalog no
-/// longer knows; its attempts stay in the log and still move its schedule.
+/// The item definitions the replay needs: the catalog's `byId`, and in the app also the items
+/// of the learner's own ready sheets (`replayLookup`, lesson_builder.dart). Null for an id the
+/// lookup does not know; its attempts stay in the log and still move its schedule.
 typedef ItemLookup = ItemDefLike? Function(String itemId);
 
 /// One seeded item: due on [dueDay] with no FSRS state and no attempt (D26, PIN-7).
@@ -1242,8 +1243,8 @@ abstract class JpStore {
   /// under a new rule replays the log ([rebuild]) and then records [kMasteryRuleVersion] under
   /// [kMasteryRuleMetaKey]. The flag is written last, so a rebuild cut short runs again on the
   /// next open. A store with no attempt has nothing to replay and only takes the flag, so
-  /// [lookup] (the catalog, which loads its files) is called only when there is a log to
-  /// replay. Runs on the [recordAnswer] chain. Returns whether it rebuilt.
+  /// [lookup] (in the app `replayLookup`: the catalog's files, then a read of the learner's
+  /// ready sheets) is called only when there is a log to replay. Runs on the [recordAnswer] chain. Returns whether it rebuilt.
   Future<bool> rebuildForMasteryRule(
           Future<ItemLookup> Function() lookup, Scheduler scheduler) =>
       _serialized(() async {

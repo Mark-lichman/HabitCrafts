@@ -71,7 +71,9 @@
 // card before any answer shows (plan 2026-11-30, Task 8, Learning rule 5; session_widget.dart).
 //
 // Every widget shows the item's state pill: its ticks per format while Learning, then its
-// checks while it waits, never a date ([ProbeStatePill], plan 2026-11-30, Task 10).
+// checks while it waits, never a date ([ProbeStatePill], plan 2026-11-30, Task 10). The
+// pill lists the formats in the one board order, `kBoardFormatOrder` (progress_marks.dart,
+// #489), as the item page and the tree panel do.
 //
 // Type-it where the browser cannot record (plan 2026-11-19, Task 9, PIN-6; operator ruling
 // 2026-11-21). The three spoken cards ([WordRecallProbe], [SayCardProbe], [SayItProbe]) score a
@@ -108,6 +110,7 @@ import 'package:flutter/material.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_catalog.dart' show coursePicture, wordPicture;
 import '/quiet_room/lesson_label.dart';
+import '/quiet_room/progress_marks.dart' show kBoardFormatOrder;
 import '/quiet_room/quiet_room_controls.dart' show QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/word_gloss.dart' show GlossedText, WordGlossScope;
@@ -162,9 +165,10 @@ String checksLabel(int checks) =>
     '${checks < kChecksToMaster ? checks : kChecksToMaster} of $kChecksToMaster checks';
 
 /// The state pill's text (plan 2026-11-30, Task 10). A New or Learning item shows its ticks
-/// per format, one format at a time, for each of [formats] the item has, in [AttemptFormat]
-/// order: "Pick ✓ · Hear ✓○○ · Say ○○○ · Write ✓✓○". It shows no state word, so the chip never
-/// clashes with the session's section line (operator ruling 2026-11-05). A Waiting item shows
+/// per format, one format at a time, for each of [formats] the item has, in
+/// [kBoardFormatOrder] (#489): "Write ✓✓○ · Say ○○○ · Hear ✓○○ · Pick ✓". It shows no state
+/// word, so the chip never clashes with the session's section line (operator ruling
+/// 2026-11-05). A Waiting item shows
 /// its checks. A Mastered item shows Mastered, with its checks while a miss after Mastered has
 /// reset them. A cached old-rule Shaky item folds as Mastered (mastery_rule.dart), so it reads
 /// as Mastered. No label ever shows a date.
@@ -173,7 +177,7 @@ String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
     case MasteryStatus.neu:
     case MasteryStatus.learning:
       final parts = [
-        for (final f in AttemptFormat.values)
+        for (final f in kBoardFormatOrder)
           if (formats.contains(f))
             '${kFormatNames[f]} ${formatTicks(s.ticks(f), kFormatCreditsNeeded[f]!)}'
       ];
@@ -191,8 +195,9 @@ String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
   }
 }
 
-/// The item's state word on its item page: Mastered, waiting for a surprise check, Learning
-/// or New. Never a date.
+/// The plain state word of a mastery state: Mastered, waiting for a surprise check, Learning
+/// or New. Never a date. The item page reads its band from statusBandLine
+/// (tree/item_tree_widget.dart), not from here.
 String itemStateLabel(MasteryState s) => switch (s.status) {
       MasteryStatus.mastered || MasteryStatus.shaky => kMasteredLabel,
       MasteryStatus.waiting => kWaitingLabel,
@@ -578,6 +583,7 @@ class ChooseProbe extends StatefulWidget {
     required this.options,
     required this.onAnswer,
     this.english,
+    this.label = kChooseLabel,
   });
 
   final ItemDef item;
@@ -589,9 +595,32 @@ class ChooseProbe extends StatefulWidget {
   /// The whole sentence in English. Seeing it changes no grade.
   final String? english;
 
+  /// The instruction line above the prompt. The default suits a prompt with a blank; a
+  /// prompt with no blank takes [kChooseAnswerLabel].
+  final String label;
+
   @override
   State<ChooseProbe> createState() => _ChooseProbeState();
 }
+
+/// The instruction line of a choice card whose prompt has a blank ([ChooseProbe.label]).
+const String kChooseLabel = 'Choose the missing part';
+
+/// The instruction line of a choice card whose prompt has no blank: a pick try of the
+/// learner's own sheet asks a word or a sentence whole.
+const String kChooseAnswerLabel = 'Choose the answer';
+
+/// The instruction line of a typed card whose prompt has a blank ([TypedFillProbe.label]).
+const String kFillLabel = 'Fill in the missing part';
+
+/// The instruction line of a typed card of the learner's own sheet, whose prompt may have
+/// no blank.
+const String kTypeAnswerLabel = 'Type the answer';
+
+/// The answer field's hint on a typed card of the learner's own sheet
+/// ([TypedFillProbe.placeholder]). A try there may hold an answer that is not hiragana, so
+/// the hint names no script.
+const String kTypeAnswerHint = 'Type the answer';
 
 /// The key of the choice a second try rules out ([ChooseProbe]).
 const Key kRuledOutChoiceKey = ValueKey('choose-ruled-out');
@@ -684,7 +713,7 @@ class _ChooseProbeState extends State<ChooseProbe> {
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     return _ProbeFrame(item: widget.item, state: widget.state, children: [
-      _label(t, 'Choose the missing part'),
+      _label(t, widget.label),
       _prompt(t, widget.probe.text),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final o in widget.options)
@@ -771,6 +800,8 @@ class TypedFillProbe extends StatefulWidget {
     this.hint,
     this.english,
     this.cue,
+    this.label = kFillLabel,
+    this.placeholder = 'Type in hiragana',
   });
 
   final ItemDef item;
@@ -778,6 +809,14 @@ class TypedFillProbe extends StatefulWidget {
   final MasteryState state;
   final ProbeAnswered onAnswer;
   final String? hint;
+
+  /// The instruction line above the prompt. The default suits a prompt with a blank; a
+  /// card of the learner's own sheet takes [kTypeAnswerLabel].
+  final String label;
+
+  /// The hint inside the empty answer field. The default suits a course card; a card of
+  /// the learner's own sheet takes [kTypeAnswerHint].
+  final String placeholder;
 
   /// The whole sentence in English. Seeing it changes no grade.
   final String? english;
@@ -871,7 +910,7 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
     final t = QuietRoomTokens.of(context);
     final open = _grade == null && !_selfCheck;
     return _ProbeFrame(item: widget.item, state: widget.state, children: [
-      _label(t, 'Fill in the missing part'),
+      _label(t, widget.label),
       if (widget.cue != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -884,7 +923,7 @@ class _TypedFillProbeState extends State<TypedFillProbe> {
       TextField(
         controller: _typed,
         enabled: open,
-        decoration: const InputDecoration(hintText: 'Type in hiragana'),
+        decoration: InputDecoration(hintText: widget.placeholder),
         onSubmitted: (_) => _check(),
       ),
       if (_empty) _quiet(t, 'Type an answer first.'),

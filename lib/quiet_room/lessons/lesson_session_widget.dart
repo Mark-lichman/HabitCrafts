@@ -4,11 +4,14 @@
 // Task 8, D3, D4, D7, D9, D17, PIN-3, PIN-7).
 //
 // * The tries run in the lesson's order (lesson_builder.dart): new card, pick the meaning,
-//   hear and pick, build with tiles, fill the key, say it, pick the marked cell, role-play and
-//   the rule card. No avatars, no match pairs, no odd one out (PIN-7).
+//   hear and pick, build with tiles, fill the key, say it, pick the marked cell, role-play,
+//   the rule card, and pick the reading and pick the correction (contract v2, plan
+//   2026-12-16-sheet-upload-and-extraction, Task 15, D13), each with its own heading and no
+//   voice. No avatars, no match pairs, no odd one out (PIN-7).
 // * After each answer the answer sheet shows right or wrong, the right answer and the gain:
-//   the fold's own step (`answerProgressOf`), or a line that says why nothing grew
-//   (lesson_tries.dart, [LessonGain]).
+//   the fold's step that counts (`countedProgressOf`, item_detail_widget.dart), or a line
+//   that says why nothing grew (lesson_tries.dart, [LessonGain]). A right answer in a format
+//   already full adds no tick, as on the item page and the daily practice (#486).
 // * The rule card is one tap away on every try (rule_card.dart). Opening it before an answer
 //   voids that try's tick: the answer logs as help (`Attempt.lookedAtLesson`), which earns
 //   nothing and is never a miss. A right answer after it logs hinted, as
@@ -18,6 +21,12 @@
 // * A wrong answer returns once in the misses round at the end (`withMissesRound`).
 // * After an answer, each picture shows its word and meaning, so look-alike pictures teach
 //   the difference (D9).
+// * Each picture choice is a button for a screen reader. Before the answer its label names
+//   only its place ("Picture 1 of 4"), so the label gives no answer away. After the answer
+//   it adds the word and meaning the picture shows (plan 2026-12-16-sheet-upload-and-
+//   extraction, Task 9, #484).
+// * After an answer, the answer sheet and Next scroll into view, so a small phone shows them
+//   without a manual scroll. With reduced motion the scroll jumps (Task 9, #485, PIN-11).
 // * Each voice carries its role label (D17), and plays through the existing speech path.
 // * A say try and a You role-play line are self-graded: Got it logs `Grade.self`, as the say
 //   card does, so it earns no Say tick. This plan scores no speech in a lesson.
@@ -47,6 +56,8 @@ import '../../components/pages/quiet_room_mastery/attempt.dart';
 import '../../components/pages/quiet_room_mastery/drill_recorder.dart'
     show kAnswerNotSaved;
 import '../../components/pages/quiet_room_mastery/fsrs.dart';
+import '../../components/pages/quiet_room_mastery/item_detail_widget.dart'
+    show countedProgressOf;
 import '../../components/pages/quiet_room_mastery/jp_store.dart';
 import '../../components/pages/quiet_room_mastery/local_day.dart';
 import '../../components/pages/quiet_room_mastery/mastery_rule.dart';
@@ -83,6 +94,12 @@ const String kMissesRoundStarts = 'Now the ones you missed, once more.';
 /// The line under an empty fill-the-key field after Check. The typed probes show the same
 /// words (probe_widgets.dart).
 const String kTypeAnswerFirst = 'Type an answer first.';
+
+/// The heading of a pick the reading try (contract v2, D13).
+const String kPickReadingHeading = 'Pick the reading.';
+
+/// The heading of a pick the correction try (contract v2, D13).
+const String kPickCorrectionHeading = 'Pick the right sentence.';
 
 /// The line of a lesson whose start could not be read.
 const String kLessonNotStarted = 'This lesson could not start.';
@@ -201,6 +218,9 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   ]);
 
   final TextEditingController _typed = TextEditingController();
+
+  /// The answer sheet and Next, which scroll into view after an answer (#485).
+  final GlobalKey _afterAnswer = GlobalKey();
 
   /// Null while the session reads whether the lesson is a repeat.
   bool? _repeat;
@@ -339,7 +359,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       logged = outcome.attempt;
       if (before != null) {
         final after = outcome.mastery;
-        progress = after == null ? null : answerProgressOf(before, after);
+        progress = after == null ? null : countedProgressOf(before, after);
       } else {
         final creditsAfter = formatCredits(
                 t.itemId, await store.attempts(itemId: t.itemId))[format] ??
@@ -375,6 +395,20 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       _answered = answered;
       _lost = logged == null;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showAfterAnswer());
+  }
+
+  /// Scrolls the answer sheet and Next into view. Reduced motion jumps, with no animation.
+  void _showAfterAnswer() {
+    final target = _afterAnswer.currentContext;
+    if (!mounted || target == null) return;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    unawaited(Scrollable.ensureVisible(
+      target,
+      duration: still ? Duration.zero : const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    ));
   }
 
   Future<void> _next() async {
@@ -465,8 +499,10 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   Future<void> _say(String text) async {
     if (text.isEmpty) return;
     final speak = widget.speak ?? SpeechService.instance.speak;
+    // A play that ends after the learner moved on must not show its error on the new try.
+    final index = _index;
     final error = await speak(text);
-    if (mounted) setState(() => _voiceError = error);
+    if (mounted && index == _index) setState(() => _voiceError = error);
   }
 
   // --- building -----------------------------------------------------------------
@@ -582,13 +618,19 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                 style: qrText(t, size: 13, color: t.clay600)),
           ],
           const SizedBox(height: 16),
-          if (_answered != null) _answerSheet(t, lt, _answered!),
-          if (!lt.answerable || _answered != null)
-            FilledButton(
-              key: const ValueKey('lesson-next'),
-              onPressed: _saving ? null : _next,
-              child: Text(_isLastIndex ? 'Finish' : 'Next'),
-            ),
+          Column(
+            key: _afterAnswer,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_answered != null) _answerSheet(t, lt, _answered!),
+              if (!lt.answerable || _answered != null)
+                FilledButton(
+                  key: const ValueKey('lesson-next'),
+                  onPressed: _saving ? null : _next,
+                  child: Text(_isLastIndex ? 'Finish' : 'Next'),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -637,6 +679,23 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       case TryKind.pickCell:
         return [
           _line(t, 'Pick the marked cell.', muted: true),
+          _big(t, lt.prompt),
+          const SizedBox(height: 8),
+          ..._choices(t, lt),
+        ];
+      case TryKind.pickReading:
+        return [
+          _line(t, kPickReadingHeading,
+              muted: true, key: const ValueKey('try-heading pickReading')),
+          _big(t, lt.prompt),
+          _line(t, lt.en, muted: true),
+          const SizedBox(height: 8),
+          ..._choices(t, lt),
+        ];
+      case TryKind.pickCorrection:
+        return [
+          _line(t, kPickCorrectionHeading,
+              muted: true, key: const ValueKey('try-heading pickCorrection')),
           _big(t, lt.prompt),
           const SizedBox(height: 8),
           ..._choices(t, lt),
@@ -704,12 +763,14 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                 size: 24, weight: FontWeight.w600, color: t.inkStrong)),
       );
 
-  Widget _line(QuietRoomTokens t, String text, {bool muted = false}) =>
+  Widget _line(QuietRoomTokens t, String text,
+          {bool muted = false, Key? key}) =>
       text.isEmpty
           ? const SizedBox.shrink()
           : Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(text,
+                  key: key,
                   style:
                       qrText(t, size: 15, color: muted ? t.inkMuted : t.ink)),
             );
@@ -747,11 +808,16 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
       );
 
   /// The word and meaning a picture shows once the try is answered (D9).
-  Widget _pictureLabel(QuietRoomTokens t, String file, {String? meaning}) {
+  String _pictureText(String file, {String? meaning}) {
     final word = _pictures[file];
-    final text = word == null
+    return word == null
         ? (meaning ?? '')
         : '${word.label} · ${meaning ?? word.en}';
+  }
+
+  /// The word and meaning a picture shows once the try is answered (D9).
+  Widget _pictureLabel(QuietRoomTokens t, String file, {String? meaning}) {
+    final text = _pictureText(file, meaning: meaning);
     if (text.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -796,18 +862,40 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
           ),
       ];
 
-  Widget _pictureChoices(QuietRoomTokens t, LessonTry lt) => Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          for (final i in choiceOrder(lt))
-            SizedBox(
-              width: 140,
+  /// The screen reader label of the picture choice at [place] (1-based) of [count]. Before
+  /// the answer it names only the place, so it gives no answer away. After the answer it
+  /// adds the word and meaning the picture shows (#484).
+  String _pictureChoiceLabel(LessonTry lt, int i,
+      {required int place, required int count}) {
+    final where = 'Picture $place of $count';
+    if (_answered == null) return where;
+    final shows = _pictureText(lt.choicePictures[i]!, meaning: lt.choices[i]);
+    return shows.isEmpty ? where : '$where, $shows';
+  }
+
+  Widget _pictureChoices(QuietRoomTokens t, LessonTry lt) {
+    final order = choiceOrder(lt);
+    final open = _answered == null && !_saving;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final (place, i) in order.indexed)
+          SizedBox(
+            width: 140,
+            // One button node per picture. The node carries the tap, since excludeSemantics
+            // drops the InkWell's own tap action.
+            child: Semantics(
+              container: true,
+              button: true,
+              enabled: open,
+              excludeSemantics: true,
+              label: _pictureChoiceLabel(lt, i,
+                  place: place + 1, count: order.length),
+              onTap: open ? () => _answer(lt.choices[i]) : null,
               child: InkWell(
                 key: ValueKey('picture-choice ${lt.choicePictures[i]}'),
-                onTap: _answered != null || _saving
-                    ? null
-                    : () => _answer(lt.choices[i]),
+                onTap: open ? () => _answer(lt.choices[i]) : null,
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -824,8 +912,10 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                 ),
               ),
             ),
-        ],
-      );
+          ),
+      ],
+    );
+  }
 
   Widget _typedAnswer(QuietRoomTokens t) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

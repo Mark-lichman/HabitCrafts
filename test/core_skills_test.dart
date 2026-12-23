@@ -1,6 +1,8 @@
 // Tests for the core skill counts (plan 2026-11-30, Task 12, End state 15; spec
 // docs/learning-and-mastery-pathways.md, "Points"): Words and Grammar show Mastered (the points)
-// and studied, out of everything on the sheets, and more sheets raise the totals. Listening and
+// and studied, out of everything on the sheets, and more sheets raise the totals. Studied counts
+// the items past Seed (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #488, D15), by the
+// count Home's Your tree card uses (garden_counts_test.dart). Listening and
 // Conversation run to a named level. The points come from the goal model's rules (Task 23): a
 // unit counts once, on the day it reached Mastered, and a can-do on the day its skill is done.
 //
@@ -19,16 +21,11 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
 import 'package:habit_craft/components/pages/quiet_room_mastery/core_skills.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
-    show SeedLessons;
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 
 import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
-
-/// No lesson studied.
-const none = SeedLessons(wordLessons: {}, grammarLessons: {});
 
 /// A made-up word on word lesson [lesson], with a hear card when [hear] is set.
 ItemDef word(String id, int? lesson, {bool hear = true}) => ItemDef(
@@ -148,12 +145,13 @@ void main() {
           'g2': masteredOn('g2', 41),
           // A table row is on no sheet: its Mastered is no word and no pattern.
           't1': masteredOn('t1', 42),
+          'p1':
+              const MasteryState(itemId: 'p1', status: MasteryStatus.learning),
         },
-        studied: const SeedLessons(wordLessons: {1}, grammarLessons: {2}),
       );
 
       expect(skills.words.mastered, 1);
-      expect(skills.words.studied, 2);
+      expect(skills.words.studied, 2, reason: 'w1 and w3 are past Seed');
       expect(skills.words.total, 4);
       expect(skills.grammar.mastered, 1);
       expect(skills.grammar.studied, 2, reason: 'g2 and the particle p1');
@@ -164,7 +162,6 @@ void main() {
       final skills = coreSkillsOf(
         items: sheets,
         mastery: {'w1': resetAfterMastered('w1', 40)},
-        studied: none,
       );
       expect(skills.words.mastered, 1);
     });
@@ -177,18 +174,16 @@ void main() {
           'w2':
               const MasteryState(itemId: 'w2', status: MasteryStatus.learning),
         },
-        studied: none,
       );
       expect(skills.words.mastered, 0);
     });
 
-    test('studying a lesson adds to studied and never adds a point', () {
-      final before =
-          coreSkillsOf(items: sheets, mastery: const {}, studied: none);
-      final after = coreSkillsOf(
-          items: sheets,
-          mastery: const {},
-          studied: const SeedLessons(wordLessons: {1, 2}, grammarLessons: {1}));
+    test('meeting items adds to studied and never adds a point', () {
+      final before = coreSkillsOf(items: sheets, mastery: const {});
+      final after = coreSkillsOf(items: sheets, mastery: {
+        for (final id in ['w1', 'w2', 'w3', 'w4', 'g1'])
+          id: MasteryState(itemId: id, status: MasteryStatus.learning),
+      });
 
       expect(before.words.studied, 0);
       expect(after.words.studied, 4);
@@ -197,10 +192,17 @@ void main() {
       expect(after.grammar.mastered, 0);
     });
 
+    test('an item still New is not studied', () {
+      final skills = coreSkillsOf(items: sheets, mastery: {
+        'w1': const MasteryState(itemId: 'w1', status: MasteryStatus.neu),
+      });
+      expect(skills.words.studied, 0);
+    });
+
     test('more sheets raise the totals', () {
-      final two = coreSkillsOf(items: sheets, mastery: const {}, studied: none);
-      final three = coreSkillsOf(
-          items: [...sheets, ...sheetThree], mastery: const {}, studied: none);
+      final two = coreSkillsOf(items: sheets, mastery: const {});
+      final three =
+          coreSkillsOf(items: [...sheets, ...sheetThree], mastery: const {});
 
       expect(two.words.total, 4);
       expect(three.words.total, 6);
@@ -248,7 +250,6 @@ void main() {
           'w4': masteredOn('w4', 40),
           'g1': masteredOn('g1', 40),
         },
-        studied: none,
       );
       expect(skills.listening.units, 1);
       expect(skills.listening.level, 1);
@@ -297,7 +298,6 @@ void main() {
       final skills = coreSkillsOf(
         items: course.items,
         mastery: {for (final i in hearItems) i.id: masteredOn(i.id, 40)},
-        studied: none,
       );
       expect(skills.listening.units, hearItems.length);
     });
@@ -313,7 +313,6 @@ void main() {
       final skills = coreSkillsOf(
         items: course.items,
         mastery: {for (final i in hearItems) i.id: masteredOn(i.id, 40)},
-        studied: none,
       );
       expect(skills.listening.units, hearItems.length);
       expect(skills.listening.level, kLevelTop);
@@ -329,8 +328,8 @@ void main() {
         small('ask'),
         small('chat', doneDay: 32, big: 'c'),
       ]);
-      final skills = coreSkillsOf(
-          items: sheets, mastery: const {}, studied: none, goals: goals);
+      final skills =
+          coreSkillsOf(items: sheets, mastery: const {}, goals: goals);
       expect(skills.conversation.units, 3);
       expect(skills.conversation.level, 2);
     });
@@ -370,5 +369,40 @@ void main() {
       expect(find.text('Listening 6 / 10: slow, clear talk'), findsOneWidget);
       expect(find.text('Conversation 0 / 10: $kNotStarted'), findsOneWidget);
     });
+  });
+
+  test(
+      'docs/japanese-lessons.md names Home and All goals as core skills readers of the '
+      'merged own-sheet catalog, as their sources do', () {
+    // The oracle is the widget sources: each loads the core skills over the catalog it
+    // merged with withOwnSheetItems. Line breaks are folded, so a rewrap does not move this.
+    const sources = {
+      'Home':
+          'lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart',
+      'All goals': 'lib/quiet_room/goals/all_goals_widget.dart',
+    };
+    for (final entry in sources.entries) {
+      final code = File(entry.value).readAsStringSync();
+      expect(code, contains('withOwnSheetItems(course, lessons)'),
+          reason: '${entry.key} merges the own-sheet items');
+      expect(code, contains('loadCoreSkills(store, catalog'),
+          reason: '${entry.key} loads the core skills over the merged catalog');
+    }
+
+    final doc = File('docs/japanese-lessons.md').readAsStringSync();
+    const heading = '### Items and the record';
+    final start = doc.indexOf(heading);
+    expect(start, isNonNegative, reason: 'the items section heading');
+    final end = doc.indexOf('\n### ', start + heading.length);
+    expect(end, greaterThan(start), reason: 'the heading after it');
+    final section = doc.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
+    expect(
+        section,
+        contains('Home and All goals load the core skills over that merged '
+            'catalog, and only Listening counts an own-sheet item (a Mastered '
+            'one with a hear card). Words and Grammar count items on a course '
+            'lesson, so an own-sheet item adds to neither.'));
+    expect(section, isNot(contains('count them too')),
+        reason: 'the old sentence said every core skill counts them');
   });
 }

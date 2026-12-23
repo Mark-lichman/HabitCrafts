@@ -83,12 +83,11 @@ stage (the asynchrony rule of opm-lesson-extraction).
 - **Romaji Converting** runs only when the script is romaji. It affects **Canonical Page**.
 - **Item Mining** requires **Canonical Page**, **Extraction Spec** and **LLM Engine**, and yields
   **Raw Items**. The sheet's shape picks the prompt. It uses the lean contract (see the extraction
-  test below): it copies what the page prints and invents nothing.
-- **Raw Items** consist of items (kind, surface, kana, English), examples, patterns and tables.
-  An example is one string: phrases split by spaces, each kanji word followed by its reading in
-  braces (`田中{たなか}さんは トムさんに 本{ほん}を あげます。`), with its English and a speaker
-  (staff or you) when the page shows a question and its reply. A pattern carries its key, the
-  particle or ending it teaches. A table carries its cells and the cells the page marks.
+  test below): it copies what the page prints and invents nothing, except a picture-only cue,
+  which the model writes and marks for review (plan 2026-12-16 sheet-upload-and-extraction, D17).
+- **Raw Items** are the lean records of the sheet. The module docstring of `pipeline/jp/lean.py`
+  defines their fields and the values each may take, and it is the only place that lists them.
+  This bullet names none, so the two never drift apart.
 - **Item Typing** consumes **Raw Items**, requires **Item Taxonomy**, and yields **Typed Items**.
 - **Validating** (no model) requires **Typed Items**, **Course + Learner Items** and **Conjugation
   Engine**, and yields **Validation Result** (pass, fix or drop per item, with the reason).
@@ -133,9 +132,10 @@ All in our own code. No AI model runs here.
   item and example, with a slow copy. It retries from the job.
 - **Try Building** runs on the device at lesson start. It requires **Lessons**, **Audio Files** and
   **Conjugation Engine**, and yields **Tries**: a new card, pick, hear and pick, build with tiles,
-  fill the key, say, pick the marked cell, and a rule card for each pattern. Tiles are the
-  example split at its spaces, kana come from the braces, romaji from the kana, and choices from
-  the same lesson's items and the key's particle set.
+  fill the key, say, pick the reading (a kanji picks its reading in place of say), pick the
+  correction, pick the marked cell, role-play (a line with a speaker), and a rule card for each
+  pattern. Tiles are the example split at its spaces, kana come from the braces, romaji from the
+  kana, and choices from the same lesson's items and the key's particle set.
 - **Try Building** uses the sheet's own picture for an item when the sheet has one. With none,
   the new card shows the word large and hear and pick shows English choices. Generated pictures
   wait for plan 2 (plan 2026-12-16, D8).
@@ -158,7 +158,7 @@ items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12
 
 - **Learner** handles **Goal Connecting** after Looks right: a skill, a big goal, or Not now. It
   requires **Found Items** and **Small Goals**, and yields **Sheet Link**
-  (`users/{uid}/jp_sheets/{sheetId}`).
+  (`users/{uid}/jp_materials/{id}`, field `goalIds`).
 - **Goal Connecting** invokes **Tool Matching** when a goal is picked.
 - **Tool Matching** yields **Tool Links**: a goal tool to a sheet item, by kana and then by
   meaning.

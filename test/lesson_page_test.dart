@@ -329,7 +329,7 @@ void main() {
       expect(
           find.descendant(
               of: word,
-              matching: find.text('Pick ○ · Hear ○○○ · Say ○○○ · Write ○○○')),
+              matching: find.text('Write ○○○ · Say ○○○ · Hear ○○○ · Pick ○')),
           findsOneWidget);
       expect(
           find.descendant(

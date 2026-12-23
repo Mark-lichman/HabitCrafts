@@ -27,8 +27,8 @@ and the marker tray at the bottom. All content is original.
 - **Homework line** in romaji (~ga suki desu) and a smiley drawing: neither is content.
 
 ## Contract gaps found
-- No way to mark an item or example as **printed only in romaji**. The gold must convert, so
-  `surface` and `text` hold kana the page never showed, and a judge cannot tell a faithful
-  conversion from an invention.
+- Found against contract v1: no way to mark an item or example as **printed only in romaji**.
+  Contract v2 (D13) adds `from: romaji`, and gold marks the three romaji lines with it, so a
+  judge can tell a faithful conversion from an invention.
 - No **antonym / pair** link: the title teaches すき and きらい as a pair (likes / dislikes);
   the lean record keeps them as two unrelated words.

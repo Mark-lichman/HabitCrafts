@@ -1,0 +1,520 @@
+{
+  "sheet": "jlpt-01-n5-kanji",
+  "extraction": {
+    "sheets": [
+      {
+        "id": "jlpt-01-n5-kanji",
+        "title": "JLPT N5 漢字 Study Sheet",
+        "notes": [
+          "学校 is がっこう, not がくこう. 三日 is みっか — dates have special readings. 四月 is しがつ (not よんがつ)."
+        ],
+        "items": [
+          {
+            "kind": "kanji",
+            "surface": "日",
+            "kana": "ニチ",
+            "en": "sun; day",
+            "on": [
+              "ニチ",
+              "ジツ"
+            ],
+            "kun": [
+              "ひ",
+              "か"
+            ],
+            "strokes": 4
+          },
+          {
+            "kind": "kanji",
+            "surface": "月",
+            "kana": "ゲツ",
+            "en": "moon; month",
+            "on": [
+              "ゲツ",
+              "ガツ"
+            ],
+            "kun": [
+              "つき"
+            ],
+            "strokes": 4
+          },
+          {
+            "kind": "kanji",
+            "surface": "水",
+            "kana": "スイ",
+            "en": "water",
+            "on": [
+              "スイ"
+            ],
+            "kun": [
+              "みず"
+            ],
+            "strokes": 4
+          },
+          {
+            "kind": "kanji",
+            "surface": "山",
+            "kana": "サン",
+            "en": "mountain",
+            "on": [
+              "サン"
+            ],
+            "kun": [
+              "やま"
+            ],
+            "strokes": 3
+          },
+          {
+            "kind": "kanji",
+            "surface": "学",
+            "kana": "ガク",
+            "en": "study; learning",
+            "on": [
+              "ガク"
+            ],
+            "kun": [
+              "まなぶ"
+            ],
+            "strokes": 8
+          },
+          {
+            "kind": "kanji",
+            "surface": "食",
+            "kana": "ショク",
+            "en": "eat; food",
+            "on": [
+              "ショク"
+            ],
+            "kun": [
+              "たべる"
+            ],
+            "strokes": 9
+          },
+          {
+            "kind": "kanji",
+            "surface": "見",
+            "kana": "ケン",
+            "en": "see; look",
+            "on": [
+              "ケン"
+            ],
+            "kun": [
+              "みる",
+              "みせる"
+            ],
+            "strokes": 7
+          },
+          {
+            "kind": "kanji",
+            "surface": "行",
+            "kana": "コウ",
+            "en": "go; carry out",
+            "on": [
+              "コウ",
+              "ギョウ"
+            ],
+            "kun": [
+              "いく",
+              "おこなう"
+            ],
+            "strokes": 6
+          },
+          {
+            "kind": "word",
+            "surface": "毎日",
+            "kana": "まいにち",
+            "en": "every day",
+            "parent": "日"
+          },
+          {
+            "kind": "word",
+            "surface": "日曜日",
+            "kana": "にちようび",
+            "en": "Sunday",
+            "parent": "日"
+          },
+          {
+            "kind": "word",
+            "surface": "三日",
+            "kana": "みっか",
+            "en": "the 3rd (of the month); three days",
+            "parent": "日"
+          },
+          {
+            "kind": "word",
+            "surface": "月曜日",
+            "kana": "げつようび",
+            "en": "Monday",
+            "parent": "月"
+          },
+          {
+            "kind": "word",
+            "surface": "四月",
+            "kana": "しがつ",
+            "en": "April",
+            "parent": "月"
+          },
+          {
+            "kind": "word",
+            "surface": "毎月",
+            "kana": "まいつき",
+            "en": "every month",
+            "parent": "月"
+          },
+          {
+            "kind": "word",
+            "surface": "水",
+            "kana": "みず",
+            "en": "water",
+            "parent": "水"
+          },
+          {
+            "kind": "word",
+            "surface": "水曜日",
+            "kana": "すいようび",
+            "en": "Wednesday",
+            "parent": "水"
+          },
+          {
+            "kind": "word",
+            "surface": "山",
+            "kana": "やま",
+            "en": "mountain",
+            "parent": "山"
+          },
+          {
+            "kind": "word",
+            "surface": "富士山",
+            "kana": "ふじさん",
+            "en": "Mount Fuji",
+            "parent": "山"
+          },
+          {
+            "kind": "word",
+            "surface": "学生",
+            "kana": "がくせい",
+            "en": "student",
+            "parent": "学"
+          },
+          {
+            "kind": "word",
+            "surface": "大学",
+            "kana": "だいがく",
+            "en": "university",
+            "parent": "学"
+          },
+          {
+            "kind": "word",
+            "surface": "学校",
+            "kana": "がっこう",
+            "en": "school",
+            "parent": "学"
+          },
+          {
+            "kind": "word",
+            "surface": "食べる",
+            "kana": "たべる",
+            "en": "to eat",
+            "parent": "食"
+          },
+          {
+            "kind": "word",
+            "surface": "食堂",
+            "kana": "しょくどう",
+            "en": "cafeteria; dining hall",
+            "parent": "食"
+          },
+          {
+            "kind": "word",
+            "surface": "食べ物",
+            "kana": "たべもの",
+            "en": "food",
+            "parent": "食"
+          },
+          {
+            "kind": "word",
+            "surface": "見る",
+            "kana": "みる",
+            "en": "to see; to watch",
+            "parent": "見"
+          },
+          {
+            "kind": "word",
+            "surface": "見せる",
+            "kana": "みせる",
+            "en": "to show",
+            "parent": "見"
+          },
+          {
+            "kind": "word",
+            "surface": "花見",
+            "kana": "はなみ",
+            "en": "cherry-blossom viewing",
+            "parent": "見"
+          },
+          {
+            "kind": "word",
+            "surface": "行く",
+            "kana": "いく",
+            "en": "to go",
+            "parent": "行"
+          },
+          {
+            "kind": "word",
+            "surface": "銀行",
+            "kana": "ぎんこう",
+            "en": "bank",
+            "parent": "行"
+          },
+          {
+            "kind": "word",
+            "surface": "旅行",
+            "kana": "りょこう",
+            "en": "trip; travel",
+            "parent": "行"
+          }
+        ],
+        "examples": [
+          {
+            "text": "毎日{まいにち} 水{みず}を 飲{の}みます。",
+            "en": "I drink water every day."
+          },
+          {
+            "text": "日曜日{にちようび}に 山{やま}へ 行{い}きます。",
+            "en": "On Sunday I go to the mountain."
+          },
+          {
+            "text": "大学{だいがく}の 食堂{しょくどう}で 昼{ひる}ごはんを 食{た}べます。",
+            "en": "I eat lunch at the university cafeteria."
+          },
+          {
+            "text": "四月{しがつ}に 花見{はなみ}を します。",
+            "en": "In April I go cherry-blossom viewing."
+          },
+          {
+            "text": "友{とも}だちと 旅行{りょこう}に 行{い}きました。",
+            "en": "I went on a trip with a friend."
+          }
+        ],
+        "patterns": [],
+        "tables": []
+      }
+    ]
+  },
+  "errors": [],
+  "verdicts": [
+    {
+      "n": 1,
+      "verdict": "right",
+      "why": "The sheet gives 日 these readings and the meanings “sun; day.”"
+    },
+    {
+      "n": 2,
+      "verdict": "right",
+      "why": "The sheet gives 月 these readings and the meanings “moon; month.”"
+    },
+    {
+      "n": 3,
+      "verdict": "right",
+      "why": "The sheet gives 水 these readings and the meaning “water.”"
+    },
+    {
+      "n": 4,
+      "verdict": "right",
+      "why": "The sheet gives 山 these readings and the meaning “mountain.”"
+    },
+    {
+      "n": 5,
+      "verdict": "right",
+      "why": "The sheet gives 学 these readings and the meanings “study; learning.”"
+    },
+    {
+      "n": 6,
+      "verdict": "right",
+      "why": "The sheet gives 食 these readings and the meanings “eat; food.”"
+    },
+    {
+      "n": 7,
+      "verdict": "right",
+      "why": "The sheet gives 見 these readings and the meanings “see; look.”"
+    },
+    {
+      "n": 8,
+      "verdict": "right",
+      "why": "The sheet gives 行 these readings and the meanings “go; carry out.”"
+    },
+    {
+      "n": 9,
+      "verdict": "right",
+      "why": "毎日 is printed with まいにち and “every day.”"
+    },
+    {
+      "n": 10,
+      "verdict": "right",
+      "why": "日曜日 is printed with にちようび and “Sunday.”"
+    },
+    {
+      "n": 11,
+      "verdict": "right",
+      "why": "三日 is printed with みっか and both listed meanings."
+    },
+    {
+      "n": 12,
+      "verdict": "right",
+      "why": "月曜日 is printed with げつようび and “Monday.”"
+    },
+    {
+      "n": 13,
+      "verdict": "right",
+      "why": "四月 is printed with しがつ and “April.”"
+    },
+    {
+      "n": 14,
+      "verdict": "right",
+      "why": "毎月 is printed with まいつき and “every month.”"
+    },
+    {
+      "n": 15,
+      "verdict": "right",
+      "why": "水 is printed with みず and “water.”"
+    },
+    {
+      "n": 16,
+      "verdict": "right",
+      "why": "水曜日 is printed with すいようび and “Wednesday.”"
+    },
+    {
+      "n": 17,
+      "verdict": "right",
+      "why": "山 is printed with やま and “mountain.”"
+    },
+    {
+      "n": 18,
+      "verdict": "right",
+      "why": "富士山 is printed with ふじさん and “Mount Fuji.”"
+    },
+    {
+      "n": 19,
+      "verdict": "right",
+      "why": "学生 is printed with がくせい and “student.”"
+    },
+    {
+      "n": 20,
+      "verdict": "right",
+      "why": "大学 is printed with だいがく and “university.”"
+    },
+    {
+      "n": 21,
+      "verdict": "right",
+      "why": "学校 is printed with がっこう and “school.”"
+    },
+    {
+      "n": 22,
+      "verdict": "right",
+      "why": "食べる is printed with the reading たべる and “to eat.”"
+    },
+    {
+      "n": 23,
+      "verdict": "right",
+      "why": "食堂 is printed with しょくどう and “cafeteria; dining hall.”"
+    },
+    {
+      "n": 24,
+      "verdict": "right",
+      "why": "食べ物 is printed with たべもの and “food.”"
+    },
+    {
+      "n": 25,
+      "verdict": "right",
+      "why": "見る is printed with the reading みる and “to see; to watch.”"
+    },
+    {
+      "n": 26,
+      "verdict": "right",
+      "why": "見せる is printed with the reading みせる and “to show.”"
+    },
+    {
+      "n": 27,
+      "verdict": "right",
+      "why": "花見 is printed with はなみ and “cherry-blossom viewing.”"
+    },
+    {
+      "n": 28,
+      "verdict": "right",
+      "why": "行く is printed with the reading いく and “to go.”"
+    },
+    {
+      "n": 29,
+      "verdict": "right",
+      "why": "銀行 is printed with ぎんこう and “bank.”"
+    },
+    {
+      "n": 30,
+      "verdict": "right",
+      "why": "旅行 is printed with りょこう and “trip; travel.”"
+    },
+    {
+      "n": 31,
+      "verdict": "right",
+      "why": "The first reading-check sentence matches, with correct readings and meaning."
+    },
+    {
+      "n": 32,
+      "verdict": "right",
+      "why": "The second reading-check sentence matches, with correct readings and meaning."
+    },
+    {
+      "n": 33,
+      "verdict": "right",
+      "why": "The third reading-check sentence matches, with correct readings and meaning."
+    },
+    {
+      "n": 34,
+      "verdict": "right",
+      "why": "The fourth reading-check sentence matches, with correct readings and meaning."
+    },
+    {
+      "n": 35,
+      "verdict": "right",
+      "why": "The fifth reading-check sentence matches, with correct readings and meaning."
+    }
+  ],
+  "missing": [],
+  "lines": [
+    "1. item (kanji): 日 (ニチ) = sun; day [on: ニチ・ジツ; kun: ひ・か]",
+    "2. item (kanji): 月 (ゲツ) = moon; month [on: ゲツ・ガツ; kun: つき]",
+    "3. item (kanji): 水 (スイ) = water [on: スイ; kun: みず]",
+    "4. item (kanji): 山 (サン) = mountain [on: サン; kun: やま]",
+    "5. item (kanji): 学 (ガク) = study; learning [on: ガク; kun: まなぶ]",
+    "6. item (kanji): 食 (ショク) = eat; food [on: ショク; kun: たべる]",
+    "7. item (kanji): 見 (ケン) = see; look [on: ケン; kun: みる・みせる]",
+    "8. item (kanji): 行 (コウ) = go; carry out [on: コウ・ギョウ; kun: いく・おこなう]",
+    "9. item (word): 毎日 (まいにち) = every day",
+    "10. item (word): 日曜日 (にちようび) = Sunday",
+    "11. item (word): 三日 (みっか) = the 3rd (of the month); three days",
+    "12. item (word): 月曜日 (げつようび) = Monday",
+    "13. item (word): 四月 (しがつ) = April",
+    "14. item (word): 毎月 (まいつき) = every month",
+    "15. item (word): 水 (みず) = water",
+    "16. item (word): 水曜日 (すいようび) = Wednesday",
+    "17. item (word): 山 (やま) = mountain",
+    "18. item (word): 富士山 (ふじさん) = Mount Fuji",
+    "19. item (word): 学生 (がくせい) = student",
+    "20. item (word): 大学 (だいがく) = university",
+    "21. item (word): 学校 (がっこう) = school",
+    "22. item (word): 食べる (たべる) = to eat",
+    "23. item (word): 食堂 (しょくどう) = cafeteria; dining hall",
+    "24. item (word): 食べ物 (たべもの) = food",
+    "25. item (word): 見る (みる) = to see; to watch",
+    "26. item (word): 見せる (みせる) = to show",
+    "27. item (word): 花見 (はなみ) = cherry-blossom viewing",
+    "28. item (word): 行く (いく) = to go",
+    "29. item (word): 銀行 (ぎんこう) = bank",
+    "30. item (word): 旅行 (りょこう) = trip; travel",
+    "31. example: 毎日{まいにち} 水{みず}を 飲{の}みます。 = I drink water every day.",
+    "32. example: 日曜日{にちようび}に 山{やま}へ 行{い}きます。 = On Sunday I go to the mountain.",
+    "33. example: 大学{だいがく}の 食堂{しょくどう}で 昼{ひる}ごはんを 食{た}べます。 = I eat lunch at the university cafeteria.",
+    "34. example: 四月{しがつ}に 花見{はなみ}を します。 = In April I go cherry-blossom viewing.",
+    "35. example: 友{とも}だちと 旅行{りょこう}に 行{い}きました。 = I went on a trip with a friend."
+  ]
+}

@@ -1,25 +1,28 @@
 {
   "id": "gram-01-te-form-chart",
   "title": "て-form chart: verb groups at a glance",
+  "notes": [
+    "Memory tip: sing the rows to a tune you know: \"u-tsu-ru tte, mu-bu-nu nde, ku ite, gu ide, su shite!\""
+  ],
   "items": [
-    {"kind": "verb", "surface": "会う", "kana": "あう", "en": "to meet"},
-    {"kind": "verb", "surface": "待つ", "kana": "まつ", "en": "to wait"},
-    {"kind": "verb", "surface": "帰る", "kana": "かえる", "en": "to go home"},
-    {"kind": "verb", "surface": "飲む", "kana": "のむ", "en": "to drink"},
-    {"kind": "verb", "surface": "遊ぶ", "kana": "あそぶ", "en": "to play"},
-    {"kind": "verb", "surface": "死ぬ", "kana": "しぬ", "en": "to die"},
-    {"kind": "verb", "surface": "書く", "kana": "かく", "en": "to write"},
-    {"kind": "verb", "surface": "行く", "kana": "いく", "en": "to go"},
-    {"kind": "verb", "surface": "泳ぐ", "kana": "およぐ", "en": "to swim"},
-    {"kind": "verb", "surface": "話す", "kana": "はなす", "en": "to speak"},
-    {"kind": "verb", "surface": "食べる", "kana": "たべる", "en": "to eat"},
-    {"kind": "verb", "surface": "見る", "kana": "みる", "en": "to see, to watch"},
-    {"kind": "verb", "surface": "起きる", "kana": "おきる", "en": "to get up"},
-    {"kind": "verb", "surface": "する", "kana": "する", "en": "to do"},
-    {"kind": "verb", "surface": "来る", "kana": "くる", "en": "to come"},
-    {"kind": "verb", "surface": "入る", "kana": "はいる", "en": "to enter"},
-    {"kind": "verb", "surface": "走る", "kana": "はしる", "en": "to run"},
-    {"kind": "verb", "surface": "知る", "kana": "しる", "en": "to know"}
+    {"kind": "verb", "surface": "会う", "kana": "あう", "en": "to meet", "class": "u-verb"},
+    {"kind": "verb", "surface": "待つ", "kana": "まつ", "en": "to wait", "class": "u-verb"},
+    {"kind": "verb", "surface": "帰る", "kana": "かえる", "en": "to go home", "class": "u-verb"},
+    {"kind": "verb", "surface": "飲む", "kana": "のむ", "en": "to drink", "class": "u-verb"},
+    {"kind": "verb", "surface": "遊ぶ", "kana": "あそぶ", "en": "to play", "class": "u-verb"},
+    {"kind": "verb", "surface": "死ぬ", "kana": "しぬ", "en": "to die", "class": "u-verb"},
+    {"kind": "verb", "surface": "書く", "kana": "かく", "en": "to write", "class": "u-verb"},
+    {"kind": "verb", "surface": "行く", "kana": "いく", "en": "to go", "class": "u-verb"},
+    {"kind": "verb", "surface": "泳ぐ", "kana": "およぐ", "en": "to swim", "class": "u-verb"},
+    {"kind": "verb", "surface": "話す", "kana": "はなす", "en": "to speak", "class": "u-verb"},
+    {"kind": "verb", "surface": "食べる", "kana": "たべる", "en": "to eat", "class": "ru-verb"},
+    {"kind": "verb", "surface": "見る", "kana": "みる", "en": "to see, to watch", "class": "ru-verb"},
+    {"kind": "verb", "surface": "起きる", "kana": "おきる", "en": "to get up", "class": "ru-verb"},
+    {"kind": "verb", "surface": "する", "kana": "する", "en": "to do", "class": "irregular"},
+    {"kind": "verb", "surface": "来る", "kana": "くる", "en": "to come", "class": "irregular"},
+    {"kind": "verb", "surface": "入る", "kana": "はいる", "en": "to enter", "class": "u-verb"},
+    {"kind": "verb", "surface": "走る", "kana": "はしる", "en": "to run", "class": "u-verb"},
+    {"kind": "verb", "surface": "知る", "kana": "しる", "en": "to know", "class": "u-verb"}
   ],
   "examples": [
     {"text": "ちょっと 待{ま}って ください。", "en": "Please wait a moment."},
@@ -42,6 +45,7 @@
   "tables": [
     {
       "title": "て-form chart",
+      "labelCols": 3,
       "cells": [
         ["Group", "Ending", "Rule", "Dictionary form", "て-form", "Meaning"],
         ["U-verbs (Group 1)", "う", "う・つ・る → って", "会う", "会って", "to meet"],

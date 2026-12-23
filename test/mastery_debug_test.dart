@@ -489,7 +489,7 @@ void main() {
           reason: 'the fixture word has every format');
       expect(
           find.text(
-              'Pick ✓ · Hear ○○○ · Say ○○○ · Write ○○○ · due ${dueLabel(due, today)}'),
+              'Write ○○○ · Say ○○○ · Hear ○○○ · Pick ✓ · due ${dueLabel(due, today)}'),
           findsOneWidget);
       expect(find.textContaining(' of 4'), findsNothing,
           reason: 'the old rule\'s n of 4 is gone');

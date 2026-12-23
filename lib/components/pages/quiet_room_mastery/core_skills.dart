@@ -9,8 +9,11 @@
 // - Words and Grammar show two numbers, out of everything on the learner's sheets: Mastered (the
 //   points) and studied. "Words: 4 Mastered. Studied: 547 of the 632 words on your sheets."
 //   A word is on a sheet when it has a word lesson. A grammar point or a particle is on a sheet
-//   when it has a grammar lesson. Loading more sheets raises the totals. Studying a lesson moves
-//   studied ([metItems], studied.dart) and never adds a point.
+//   when it has a grammar lesson. Loading more sheets raises the totals. Studied counts the items
+//   past Seed, met in a lesson or practice (plan 2026-12-16-sheet-upload-and-extraction, Task 14,
+//   #488, D15, PIN-15). It calls the one stage count ([stageCountOf], learning_tree.dart) that
+//   Your tree's stage counts on Home call, so the two count by one rule. Marking a lesson studied
+//   moves it only once the learner meets the lesson's items, and studied never adds a point.
 // - Listening and Conversation run to a named level out of [kLevelTop]: "Listening 6 / 10: slow,
 //   clear talk". Listening counts the Mastered items that have a hear card: the hear format
 //   feeds Listening. Conversation counts the can-dos of the small goals marked done.
@@ -36,8 +39,8 @@ import 'attempt.dart' show AttemptFormat, ItemKind;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'mastery_rule.dart';
-import 'seed.dart' show SeedLessons;
-import 'studied.dart' show metItems, studiedLessons;
+import '/quiet_room/tree/learning_tree.dart'
+    show ItemStage, stageCountOf, stageOf, itemsPastSeed;
 
 /// The top of each named level ladder.
 const int kLevelTop = 10;
@@ -101,8 +104,8 @@ class SheetCount {
   final int total;
   final int? _waiting;
 
-  /// The studied items with no point yet. A Mastered item can sit on an unstudied lesson, so
-  /// [coreSkillsOf] counts this itself. Without that count it reads [studied] less [mastered].
+  /// The studied items with no point yet. [coreSkillsOf] counts this itself, item by item.
+  /// Without that count it reads [studied] less [mastered].
   int get waiting => _waiting ?? (studied - mastered).clamp(0, studied);
 }
 
@@ -167,34 +170,31 @@ SkillLevel levelOf(int units, List<LevelStep> ladder) {
   return SkillLevel(units: units, level: level, name: name);
 }
 
-/// The core skills over [items], the mastery states [mastery], the studied lessons [studied]
-/// and the learner's [goals]. Pure.
+/// The core skills over [items], the mastery states [mastery] and the learner's [goals]. An
+/// item is studied once it is past Seed ([stageCountOf], #488). Pure.
 CoreSkills coreSkillsOf({
   required Iterable<ItemDef> items,
   required Map<String, MasteryState> mastery,
-  required SeedLessons studied,
   GoalSnapshot goals = GoalSnapshot.empty,
 }) {
   final all = items.toList();
   final points = {for (final p in masteredPoints(mastery)) p.unit};
-  final met = metItems(all, studied);
+  ItemStage stage(String id) => stageOf(mastery[id]);
 
   SheetCount count(bool Function(ItemDef) onSheet) {
-    var mastered = 0, studiedCount = 0, waiting = 0, total = 0;
-    for (final i in all) {
-      if (!onSheet(i)) continue;
-      total++;
-      final hasPoint = points.contains(i.id);
-      if (hasPoint) mastered++;
-      if (met.contains(i.id)) {
-        studiedCount++;
-        if (!hasPoint) waiting++;
-      }
-    }
+    final ids = {
+      for (final i in all)
+        if (onSheet(i)) i.id
+    };
+    // A studied item with no point waits for Mastered. A point outlives a miss, so it is
+    // counted from the point, not the stage.
+    final waiting = ids
+        .where((id) => stage(id) != ItemStage.seed && !points.contains(id))
+        .length;
     return SheetCount(
-        mastered: mastered,
-        studied: studiedCount,
-        total: total,
+        mastered: ids.where(points.contains).length,
+        studied: itemsPastSeed(stageCountOf(ids, stage)),
+        total: ids.length,
         waiting: waiting);
   }
 
@@ -226,7 +226,6 @@ Future<CoreSkills> loadCoreSkills(JpStore store, ItemCatalog catalog,
     coreSkillsOf(
       items: catalog.items,
       mastery: await store.allMastery(),
-      studied: await studiedLessons(store),
       goals: goals,
     );
 
@@ -243,8 +242,8 @@ String levelLine(String skill, SkillLevel l) =>
     '$skill ${l.level} / $kLevelTop: ${l.name}';
 
 /// The Next line of a sheet count: the studied [plural] still on the way to Mastered first, then
-/// the ones neither studied nor Mastered. A Mastered item on an unstudied lesson is not left to
-/// study, so it is not in that count. [singular] names one.
+/// the ones neither studied nor Mastered. A Mastered item is not left to study, so it is not in
+/// that count. [singular] names one.
 String sheetNext(SheetCount c, String singular, String plural) {
   String noun(int n) => n == 1 ? singular : plural;
   if (c.total == 0) return 'Next: load a sheet with $plural';

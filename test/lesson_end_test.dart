@@ -253,13 +253,33 @@ void main() {
   });
 
   group('stage icons', () {
-    test('each stage has its own icon and name', () {
+    test('each stage has its own icon and its D21 tree name', () {
       final icons = {for (final s in ItemStage.values) stageIcon(s)};
       final names = {for (final s in ItemStage.values) stageName(s)};
       expect(icons, hasLength(ItemStage.values.length));
       expect(names, hasLength(ItemStage.values.length));
       expect(stageName(ItemStage.seed), 'Seed');
-      expect(stageName(ItemStage.blossom), 'Blossom');
+      expect(stageName(ItemStage.leaves), 'Sapling');
+      expect(stageName(ItemStage.bud), 'Young tree');
+      expect(stageName(ItemStage.petals), 'Fruit');
+      expect(stageName(ItemStage.blossom), 'Full tree');
+      // The tree icons replace the flower (D21).
+      for (final flower in [
+        Icons.spa_outlined,
+        Icons.local_florist_outlined,
+        Icons.local_florist
+      ]) {
+        expect(icons, isNot(contains(flower)));
+      }
+    });
+
+    testWidgets('a repeat names each item by its D21 stage, no flower word',
+        (tester) async {
+      await _pump(tester, _repeatRun());
+      expect(find.text(stageName(ItemStage.leaves)), findsOneWidget);
+      for (final flower in ['Leaves', 'Bud', 'Petals', 'Blossom']) {
+        expect(find.text(flower), findsNothing, reason: flower);
+      }
     });
   });
 

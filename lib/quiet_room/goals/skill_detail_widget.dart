@@ -83,8 +83,8 @@ SkillItemState skillItemStateOf(MasteryState? state) => switch (state?.status) {
       _ => SkillItemState.learning,
     };
 
-/// The section an item in [state] shows in, split as the item page splits its chip: an item
-/// that waits for a surprise check ([MasteryState.waitsForCheck], a Mastered item after a miss
+/// The section an item in [state] shows in, split by [MasteryState.waitsForCheck], as the item
+/// page's rule line is: an item that waits for a surprise check (a Mastered item after a miss
 /// included) sits under Waiting for a check. It never moves an item in or out of Learning, so
 /// the gate reads [skillItemStateOf] and agrees.
 SkillItemState skillItemPlaceOf(MasteryState? state) =>
@@ -104,7 +104,9 @@ int alreadyYours(SmallGoal skill, Map<String, MasteryState> mastery) =>
 /// "N already yours".
 String alreadyYoursLine(int n) => '$n already yours';
 
-/// The words for [s]: the item page's own state words.
+/// The words for [s]: the shared state labels in probe_widgets.dart, which the skill page and
+/// the lists show. The item page's band shares kLearningLabel and kMasteredLabel and adds its
+/// own Left Learning and In checks words (statusBandLine in tree/item_tree_widget.dart).
 String skillItemLabel(SkillItemState s) => switch (s) {
       SkillItemState.mastered => kMasteredLabel,
       SkillItemState.waiting => kWaitingLabel,

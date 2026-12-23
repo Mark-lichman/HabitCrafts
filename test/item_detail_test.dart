@@ -4,9 +4,9 @@
 // injected clock. The cases: the pure `itemDetailOf` (the state from the item's own attempts,
 // PIN-1; the probes seen clear; what remains: the right answers still needed per format, then
 // the surprise checks, with no date (plan 2026-11-30, Task 10); the Say-it counts; the
-// history newest first with whether each answer counted), the page's state word (Mastered,
-// waiting for a surprise check, Learning or New), its tick dots per format while Learning,
-// then its check circles and state chip while it waits (plan 2026-12-06, Task 5; the path
+// history newest first with whether each answer counted), the page's status band (the stage
+// chip and its count), its tick dots per format in the tree's pills while Learning, then its
+// check rows while it waits (plan 2026-12-06, Task 5; the path
 // itself is in item_path_marks_test.dart), never a review date and never "Seen clear",
 // history rows, a word's practice listens under their own heading and a grammar
 // point's Say-it counts with the never-counts line (plan 2026-11-06, ASK-4), the two notes
@@ -48,8 +48,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.da
         reviewLessonDetail;
 import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
-import 'package:habit_craft/quiet_room/progress_marks.dart'
-    show CheckCircles, FormatTickDots, StateChip;
+import 'package:habit_craft/quiet_room/progress_marks.dart' show FormatTickDots;
 import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
 
@@ -293,8 +292,11 @@ void main() {
       ]);
       expect([for (final r in d.history) r.attempt.localDay],
           [today - 6, today - 7, today - 8, today - 9, today - 9]);
+      // The first clear fills pick, which needs one, so the later pick clear adds no tick
+      // and reads not counted (#486).
+      expect(kFormatCreditsNeeded[AttemptFormat.pick], 1);
       expect([for (final r in d.history) r.counted],
-          [true, false, false, false, true]);
+          [false, false, false, false, true]);
     });
 
     test(
@@ -329,8 +331,9 @@ void main() {
         expect(d.state, want);
         expect([for (final r in d.history) r.attempt.localDay],
             [today - 5, today - 6, today - 7, today - 8, today - 9]);
+        // The day -6 pick clear finds pick full, so it adds no tick (#486).
         expect([for (final r in d.history) r.counted],
-            [false, true, false, false, true]);
+            [false, false, false, false, true]);
         expect(d.remaining, remainingFor(word, want));
       }
     });
@@ -419,12 +422,12 @@ void main() {
       final word = firstOf(ItemKind.word);
       ProbeDef of(String template) =>
           word.scoredProbes.firstWhere((p) => p.template == template);
-      // Nothing yet: every format, in pick, hear, say, write order.
+      // Nothing yet: every format, in the one board order (kBoardFormatOrder, #489).
       expect(itemDetailOf(word, const []).remaining, [
-        '1 more right answer in pick',
-        '3 more right answers in hear, each on its own day',
-        '3 more right answers in say, each on its own day',
         '3 more right answers in write, each on its own day',
+        '3 more right answers in say, each on its own day',
+        '3 more right answers in hear, each on its own day',
+        '1 more right answer in pick',
         'then 3 right surprise checks, on days the app picks',
       ]);
       expect(kThenChecksLine,
@@ -436,9 +439,9 @@ void main() {
         answer(word, today - 5, Grade.clear, probe: of('typed')),
       ]);
       expect(d.remaining, [
-        '3 more right answers in hear, each on its own day',
-        '3 more right answers in say, each on its own day',
         '1 more right answer in write',
+        '3 more right answers in say, each on its own day',
+        '3 more right answers in hear, each on its own day',
         kThenChecksLine,
       ]);
       // A conjugation idea has no pick card, so the page never asks for one.
@@ -674,7 +677,7 @@ void main() {
     });
 
     testWidgets(
-        'shows the state word, the tick dots per format, no review date, no probes '
+        'shows the status band, the tick dots per format, no review date, no probes '
         'seen clear, and the history (plan 2026-11-30, Task 10; plan 2026-12-06, Task 5)',
         (tester) async {
       final store = JpStoreMemory();
@@ -686,7 +689,10 @@ void main() {
       await pumpItem(tester, store, word);
 
       expect(shows(word.title), isTrue);
-      expect(shows('Learning'), isTrue);
+      // The status band names the stage's state and its ticks (board LTItem, #487).
+      final need =
+          word.formats.fold<int>(0, (n, f) => n + kFormatCreditsNeeded[f]!);
+      expect(shows('Learning, 2 of $need ticks'), isTrue);
       expect(
           showsTicks({AttemptFormat.pick: 1, AttemptFormat.write: 1}), isTrue);
       expect(find.textContaining(' of 4'), findsNothing);
@@ -731,7 +737,9 @@ void main() {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
       await pumpItem(tester, store, word);
-      expect(shows('New'), isTrue);
+      // A never-answered item is a seed in its band and its tree alike (#487).
+      expect(shows(kSeedNotMetLine), isTrue);
+      expect(shows('New'), isFalse);
       expect(showsNoTicks(), isTrue);
       // The literal, not the constant: the screen must name the two ways in (starting the
       // item's lesson, marking it studied), so a reworded constant cannot pass by matching
@@ -751,8 +759,10 @@ void main() {
     });
 
     testWidgets(
-        "the item page shows the item's tree from seed to blossom, its own stage marked "
-        '(plan 2026-12-16-lessons-and-learning-tree, Task 11)', (tester) async {
+        "the item page shows the item's tree from Seed to Full tree, its own stage marked "
+        '(plan 2026-12-16-lessons-and-learning-tree, Task 11; '
+        'plan 2026-12-16-sheet-upload-and-extraction, Task 11)',
+        (tester) async {
       final store = JpStoreMemory();
       final word = firstOf(ItemKind.word);
       await pumpItem(tester, store, word);
@@ -767,10 +777,17 @@ void main() {
           findsOneWidget);
       expect(find.byKey(const ValueKey('item-tree-stage blossom')),
           findsOneWidget);
-      // The path draws the tick dots, so the tree draws none of its own.
-      expect(tester.widget<ItemTreeWidget>(tree).leafDots, isFalse);
-      expect(find.descendant(of: tree, matching: find.byType(FormatTickDots)),
-          findsNothing);
+      // The tree draws the tick dots in its format pills (board LTItem, plan
+      // 2026-12-16-sheet-upload-and-extraction, Task 11), one row per format.
+      for (final f in word.formats) {
+        expect(
+            find.descendant(
+                of: tree,
+                matching: find.byWidgetPredicate(
+                    (w) => w is FormatTickDots && w.format == f)),
+            findsOneWidget,
+            reason: f.name);
+      }
       // One leaf per format the item has.
       expect(
           tester
@@ -808,14 +825,15 @@ void main() {
           reason: 'a due day exists, so only the Waiting guard hides it');
       await pumpItem(tester, store, word);
 
-      expect(shows('Waiting for a surprise check'), isTrue,
-          reason: 'the state word');
-      expect(shows('0 of 3 checks'), isTrue,
-          reason: 'the state chip shows the checks');
-      expect(find.byType(StateChip), findsOneWidget);
-      expect(find.byWidgetPredicate((w) => w is CheckCircles && w.checks == 0),
-          findsOneWidget,
-          reason: 'the check circles, all still to come');
+      expect(shows('Left Learning, 0 of 3 checks'), isTrue,
+          reason: 'the status band names the state and its checks');
+      expect(find.byType(StageChip), findsOneWidget);
+      expect(tester.widget<StageChip>(find.byType(StageChip)).stage,
+          ItemStage.bud);
+      for (var n = 1; n <= kChecksToMaster; n++) {
+        expect(find.byKey(ValueKey('item-tree-check-ahead $n')), findsOneWidget,
+            reason: 'check $n is still to come');
+      }
       expect(find.textContaining('Next review'), findsNothing);
       expect(shows(kNotQueuedLine), isFalse);
       expect(
@@ -871,11 +889,10 @@ void main() {
           reason: 'a due day exists, so only the check guard hides it');
       await pumpItem(tester, store, word);
 
-      expect(stateWord(tester), 'Mastered');
-      expect(shows('0 of 3 checks'), isTrue,
-          reason: 'the state chip shows the checks it waits for');
-      expect(find.byWidgetPredicate((w) => w is CheckCircles && w.checks == 0),
-          findsOneWidget);
+      expect(stateWord(tester), 'Mastered, 0 of 3 checks',
+          reason: 'the status band shows the checks it waits for');
+      expect(tester.widget<StageChip>(find.byType(StageChip)).stage,
+          ItemStage.blossom);
       expect(find.textContaining('Next review'), findsNothing);
       expect(
           shows('3 more right surprise checks, on days the app picks'), isTrue);

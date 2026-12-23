@@ -1,14 +1,18 @@
 // Your tree and the item's tree (plan 2026-12-16-lessons-and-learning-tree, Task 11,
 // End state 7).
 //
-// Your tree draws the goal blossom at the top, one branch per sheet with its lessons as
-// pills (oldest at the bottom), a dashed gap for a goal with no sheet, and Add a sheet when
-// the tree is empty, which opens the next-update sheet until plan 2. A lesson pill opens
-// that lesson's session: the lesson session route under the app's router, else the page
+// Your tree draws the goal as the crown at the top, one limb per sheet with its lessons as
+// leaf clusters on twigs (oldest at the bottom), a dashed gap for a goal with no sheet, and
+// Add a sheet when the tree is empty (drawn from board LTSheets under D21: plan
+// 2026-12-16-sheet-upload-and-extraction, Task 13; tree_board_test.dart covers the board's
+// cluster states, legend, halo, bands and labels). Add a sheet opens the sheet upload while
+// `kSheetUploadReady` is true, and the next-update sheet while it is false (plan
+// 2026-12-16-sheet-upload-and-extraction, Task 4, PIN-7, D20). A lesson pill opens that
+// lesson's session: the lesson session route under the app's router, else the page
 // itself. The page runs the lesson, then shows What grew, whose See your tree shows Your
 // tree with the run's growth: it pops back to the tree whose pill opened the session, and
 // opens the Your tree route for any other session. The item's tree shows the five stages
-// from seed to blossom, its own stage marked.
+// from Seed to Full tree, its own stage marked.
 //
 // Tick counts come from kFormatCreditsNeeded and check counts from kChecksToMaster, never
 // from literals: code owns every rule number.
@@ -16,6 +20,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -35,6 +40,9 @@ import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart'
     show LessonSessionWidget;
 import 'package:habit_craft/quiet_room/onboarding/material_step.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
+    show kSheetUploadTitle;
+import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
 import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
@@ -144,7 +152,9 @@ void _tall(WidgetTester tester) {
 Future<JpStoreMemory> _pumpTree(WidgetTester tester,
     {List<LessonSheet>? sheets,
     GoalSource? goals,
-    JpStoreMemory? store}) async {
+    JpStoreMemory? store,
+    bool uploadReady = kSheetUploadReady,
+    SheetUploader? uploader}) async {
   _tall(tester);
   final s = store ?? JpStoreMemory(clock: () => _now);
   await tester.pumpWidget(MaterialApp(
@@ -155,6 +165,8 @@ Future<JpStoreMemory> _pumpTree(WidgetTester tester,
         lookup: _lookup,
         goals: goals ?? _goals,
         clock: FixedClock(_now),
+        uploadReady: uploadReady,
+        uploader: uploader,
       ),
     ),
   ));
@@ -276,14 +288,16 @@ String _location(GoRouter router) =>
 void main() {
   group('Your tree (End state 7)', () {
     testWidgets(
-        'shows one branch per sheet under the goal blossom, its lessons as pills, oldest '
-        'at the bottom', (tester) async {
+        'shows one limb per sheet under the goal crown, its lessons as leaf clusters, '
+        'oldest at the bottom', (tester) async {
       await _pumpTree(tester);
 
       expect(find.byKey(const ValueKey('tree-branch L01')), findsOneWidget);
       expect(find.byKey(const ValueKey('tree-branch L02')), findsOneWidget);
       expect(find.byKey(const ValueKey('your-tree-empty')), findsNothing);
+      // Add a sheet shows only on the goal gap, not as the empty tree's button.
       expect(find.text(kAddASheet), findsNothing);
+      expect(find.text(kGapAddSheet), findsOneWidget);
       for (final id in ['L01.1', 'L01.2', 'L02.1']) {
         expect(_pill(id), findsOneWidget, reason: id);
       }
@@ -299,11 +313,11 @@ void main() {
               matching: _pill('L01.1')),
           findsNothing);
 
-      // The blossom names the main goal and sits at the top.
-      final blossom = find.byKey(const ValueKey('tree-blossom'));
-      expect(find.descendant(of: blossom, matching: find.text(_big.endState)),
+      // The crown names the main goal and sits at the top.
+      final crown = find.byKey(const ValueKey('tree-crown'));
+      expect(find.descendant(of: crown, matching: find.text(_big.endState)),
           findsOneWidget);
-      expect(_top(tester, blossom), lessThan(_top(tester, _pill('L02.1'))));
+      expect(_top(tester, crown), lessThan(_top(tester, _pill('L02.1'))));
 
       // Oldest at the bottom: a sheet's first lesson below its second, and the first sheet
       // below the second.
@@ -315,17 +329,17 @@ void main() {
       expect(find.text('Food'), findsOneWidget);
     });
 
-    testWidgets('with no goal the blossom reads Your tree', (tester) async {
+    testWidgets('with no goal the crown reads Your tree', (tester) async {
       await _pumpTree(tester, goals: const EmptyGoalSource());
       expect(
           find.descendant(
-              of: find.byKey(const ValueKey('tree-blossom')),
+              of: find.byKey(const ValueKey('tree-crown')),
               matching: find.text(kYourTreeTitle)),
           findsOneWidget);
       expect(find.text(_big.endState), findsNothing);
     });
 
-    testWidgets("a lesson pill fills by its items' Learning ticks (D5)",
+    testWidgets("a lesson's twig fills by its items' Learning ticks (D5)",
         (tester) async {
       final store = JpStoreMemory(clock: () => _now);
       await store.putMastery(MasteryState(
@@ -361,9 +375,18 @@ void main() {
     });
 
     testWidgets(
-        'an empty tree offers Add a sheet, which opens the next-update sheet with no '
-        'button that leads nowhere', (tester) async {
-      await _pumpTree(tester, sheets: const []);
+        'an empty tree offers Add a sheet, which opens the sheet upload while upload is on '
+        '(PIN-7)', (tester) async {
+      final firestore = FakeFirebaseFirestore();
+      final uploader = SheetUploader(
+        uid: 'u1',
+        firestore: firestore,
+        putPage: (_, __, ___) async {},
+        pick: () async => null,
+        now: () => _now,
+      );
+      await _pumpTree(tester,
+          sheets: const [], uploadReady: true, uploader: uploader);
 
       expect(find.byKey(const ValueKey('your-tree-empty')), findsOneWidget);
       expect(find.byKey(const ValueKey('tree-branch L01')), findsNothing);
@@ -372,11 +395,51 @@ void main() {
 
       await tester.tap(find.text(kAddASheet));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-upload')), findsOneWidget);
+      expect(find.text(kSheetUploadTitle), findsOneWidget);
+      expect(find.text(kNextUpdateOnlyLine), findsNothing);
+
+      // Back from the upload, the tree shows again.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-upload')), findsNothing);
+      expect(find.byKey(const ValueKey('your-tree-empty')), findsOneWidget);
+    });
+
+    testWidgets(
+        'with upload off (an eval miss, D20), Add a sheet opens the next-update sheet with '
+        'no button that leads nowhere', (tester) async {
+      await _pumpTree(tester, sheets: const [], uploadReady: false);
+
+      expect(find.byKey(const ValueKey('your-tree-empty')), findsOneWidget);
+
+      await tester.tap(find.text(kAddASheet));
+      await tester.pumpAndSettle();
       expect(find.text(kNextUpdateOnlyLine), findsOneWidget);
       expect(find.text(kNextUpdateTrySample), findsNothing);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(find.text(kNextUpdateOnlyLine), findsNothing);
+      expect(find.byKey(const ValueKey('sheet-upload')), findsNothing);
+    });
+
+    testWidgets('the committed switch decides which one Add a sheet opens',
+        (tester) async {
+      final uploader = SheetUploader(
+        uid: 'u1',
+        firestore: FakeFirebaseFirestore(),
+        putPage: (_, __, ___) async {},
+        pick: () async => null,
+        now: () => _now,
+      );
+      await _pumpTree(tester, sheets: const [], uploader: uploader);
+
+      await tester.tap(find.text(kAddASheet));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-upload')),
+          kSheetUploadReady ? findsOneWidget : findsNothing);
+      expect(find.text(kNextUpdateOnlyLine),
+          kSheetUploadReady ? findsNothing : findsOneWidget);
     });
 
     testWidgets("a lesson pill opens that lesson's session", (tester) async {
@@ -743,7 +806,7 @@ void main() {
     });
   });
 
-  group("The item's tree, seed to blossom", () {
+  group("The item's tree, Seed to Full tree", () {
     Future<void> pumpItemTree(WidgetTester tester, MasteryState? state,
         {Set<AttemptFormat> formats = const {_pick, _hear}}) async {
       _tall(tester);
@@ -761,7 +824,7 @@ void main() {
         of: stage(s), matching: find.byKey(const ValueKey('item-tree-now')));
 
     testWidgets(
-        'shows all five stages, blossom at the top and seed at the bottom',
+        'shows all five stages, Full tree at the top and Seed at the bottom',
         (tester) async {
       await pumpItemTree(tester, null);
       const stages = ItemStage.values;
@@ -802,7 +865,7 @@ void main() {
       expect(find.byKey(const ValueKey('item-tree-ahead bud')), findsOneWidget);
     });
 
-    testWidgets('a Mastered item reaches every stage and blooms',
+    testWidgets('a Mastered item reaches every stage and reaches the Full tree',
         (tester) async {
       await pumpItemTree(
           tester,
@@ -818,12 +881,12 @@ void main() {
             find.byKey(ValueKey('item-tree-reached ${s.name}')), findsOneWidget,
             reason: s.name);
       }
-      // A Mastered item has no check count to show, as on the item page's path.
-      expect(find.text('Passed every surprise check'), findsOneWidget);
+      // A Mastered item has no check count to show, as on the item page's band.
+      expect(find.text(kPassedEveryCheckLine), findsOneWidget);
       expect(find.textContaining('checks'), findsNothing);
     });
 
-    testWidgets('an item between checks counts its petals', (tester) async {
+    testWidgets('an item between checks counts its checks', (tester) async {
       await pumpItemTree(
           tester,
           MasteryState(

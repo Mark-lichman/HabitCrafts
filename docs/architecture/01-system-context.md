@@ -20,7 +20,7 @@ flowchart TB
         AUTH["Authentication<br/>email + Google Sign-In<br/>+ hidden anonymous sign-in for scoring"]
         FS["Cloud Firestore<br/>22 collections"]
         ST["Cloud Storage"]
-        FN["Cloud Functions<br/>custom_cloud_functions · functions<br/>speech_functions"]
+        FN["Cloud Functions<br/>custom_cloud_functions · functions<br/>speech_functions · sheet_functions"]
         FCM["Cloud Messaging"]
         OBS["Analytics · Crashlytics<br/>Performance"]
     end
@@ -34,8 +34,11 @@ flowchart TB
 
     ALG["Algolia<br/>user and group search"]
     APP --> ALG
-    AZ["Azure Speech<br/>pronunciation scoring"]
+    AZ["Azure Speech<br/>pronunciation scoring · role voices"]
     FN -->|"scorePronunciation"| AZ
+    FN -->|"renders role voices"| AZ
+    OR["OpenRouter<br/>sheet extraction"]
+    FN -->|"extractSheet"| OR
     FN -->|"denormalises searchTerms"| FS
     FN -->|"scheduled reminders"| FCM
 

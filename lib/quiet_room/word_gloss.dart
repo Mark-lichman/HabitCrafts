@@ -125,10 +125,15 @@ class WordGlossary {
     }
   }
 
-  /// The glossary of every word item of [catalog]: its kana and the meaning its card asks.
+  /// The glossary of every course word item of [catalog]: its kana and the meaning its card
+  /// asks.
+  ///
+  /// A word of the learner's own sheet ([ItemDef.sheetId]) is left out. Its title is the
+  /// word as the sheet writes it, and its probes ask with that same word, so it holds no
+  /// English to show.
   factory WordGlossary.fromCatalog(ItemCatalog catalog) => WordGlossary([
         for (final item in catalog.ofKind(ItemKind.word))
-          if (item.probes.isNotEmpty)
+          if (item.sheetId == null && item.probes.isNotEmpty)
             (
               kana: item.title,
               gloss:
