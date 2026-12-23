@@ -212,6 +212,9 @@ abstract class CourseCache {
   /// Saves [bytes] as [path]. A failed write keeps the old copy.
   Future<void> write(String path, Uint8List bytes);
 
+  /// Removes [path]. A path the cache does not hold is no error.
+  Future<void> delete(String path);
+
   /// True when the copy outlives the app run (a folder on the phone). The source fetches
   /// every picture in the background only into a cache that keeps them.
   bool get keepsOffline;
@@ -232,6 +235,9 @@ class MemoryCourseCache implements CourseCache {
 
   @override
   Future<void> write(String path, Uint8List bytes) async => files[path] = bytes;
+
+  @override
+  Future<void> delete(String path) async => files.remove(path);
 }
 
 /// The path of the cache's own record of which hash each cached path holds.
@@ -533,6 +539,13 @@ class AccountCourseSource implements CourseSource, CourseChanges {
       materials = await _loadMaterials(synced, readMaterials(uid));
     }
 
+    // The server answered with no course and no material: the course was deleted, so its
+    // cached copy leaves the device (#566). Offline, or a failed materials read, keeps it.
+    if (manifestRead && manifest == null && materials == _MaterialsLoad.none) {
+      await synced.dropCourse();
+      throw const CourseNoMaterial();
+    }
+
     for (final name in const [kCourseLessonsFile, kCourseGrammarFile]) {
       if (await cache.read(name) == null) {
         if (manifest == null && materials == _MaterialsLoad.none) {
@@ -677,6 +690,32 @@ class _Synced {
 
   /// Saves the record of which hash each cached path holds.
   Future<void> saveIndex() => _saveIndex();
+
+  /// Deletes the cached course files, the pictures the index names, and their index
+  /// entries. The cached samples stay. A failed delete or index write is reported and
+  /// skipped, so the learner still reads [CourseNoMaterial].
+  Future<void> dropCourse() async {
+    final paths = {
+      kCourseLessonsFile,
+      kCourseGrammarFile,
+      kCourseLeanFile,
+      for (final k in have.keys)
+        if (!k.startsWith('samples/')) k,
+    };
+    for (final path in paths) {
+      have.remove(path);
+      try {
+        await cache.delete(path);
+      } catch (e, s) {
+        reportCaught(e, s, reason: 'deleted course file drop');
+      }
+    }
+    try {
+      await _saveIndex();
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'deleted course index drop');
+    }
+  }
 
   /// The sample [id]'s course files and its pictures' hashes. Each file is cached under
   /// `samples/<id>/` and downloaded again only when the sample's manifest names a new hash.
