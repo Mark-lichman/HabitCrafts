@@ -76,9 +76,10 @@ Mark set these rules on 2026-12-16. The design doc `docs/design/lessons-and-lear
 shows the screens.
 
 1. **What a lesson is.** A lesson is a cut of one sheet's items, in the sheet's order, aimed at
-   the lesson time target (`kLessonTargetMinutes`). The target guides the cut and is not a rule.
-   The cut keeps a pattern with its words, so a lesson may run shorter or longer. A big sheet
-   gives a few lessons.
+   the lesson time target (`kLessonTargetMinutes`). No lesson runs past the top of the target (`kLessonMaxMinutes`).
+   The cut keeps a pattern with the words its examples use while it fits one lesson. Only a
+   pattern, table or example set too big for one lesson splits across lessons (#568). A short
+   last lesson stands. A big sheet gives a few lessons.
 2. **Lessons feed Learning.** A lesson teaches new items. A first-run lesson answer earns Learning
    ticks by the same rule as daily practice (Learning rules 2 and 3).
 3. **Never a check.** A lesson answer never counts as a surprise check, right or wrong.
