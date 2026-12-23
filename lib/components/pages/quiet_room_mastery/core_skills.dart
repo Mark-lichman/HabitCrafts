@@ -12,8 +12,8 @@
 //   when it has a grammar lesson. Loading more sheets raises the totals. Studied counts the items
 //   past Seed, met in a lesson or practice (plan 2026-12-16-sheet-upload-and-extraction, Task 14,
 //   #488, D15, PIN-15). It calls the one stage count ([stageCountOf], learning_tree.dart) that
-//   Your tree's stage counts on Home call, so the two agree. Marking a lesson studied moves it
-//   only once the learner meets the lesson's items, and studied never adds a point.
+//   Your tree's stage counts on Home call, so the two count by one rule. Marking a lesson studied
+//   moves it only once the learner meets the lesson's items, and studied never adds a point.
 // - Listening and Conversation run to a named level out of [kLevelTop]: "Listening 6 / 10: slow,
 //   clear talk". Listening counts the Mastered items that have a hear card: the hear format
 //   feeds Listening. Conversation counts the can-dos of the small goals marked done.

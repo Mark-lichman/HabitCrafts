@@ -3,7 +3,7 @@
 // both Your tree's stage counts on Home (`gardenCountOf`, tonight_card.dart) and the core
 // skills' studied count (`coreSkillsOf`, core_skills.dart) call it. "Studied" counts the items
 // past Seed: met in a lesson or practice, whether or not their lesson was marked studied. So
-// Home and Progress agree on one learner.
+// Home and Progress count by one rule.
 //
 // The items are a small made-up course (D4).
 
