@@ -7,6 +7,10 @@
 // account has no ready sheet either. Neither screen keeps noCourse as its course catalog, so a
 // course added later loads on the next resolution.
 //
+// The seed step's Confirm and the daily session read the course grammar through
+// JpGrammarData.loadOrNoCourse, which gives null for this account. The seed then skips the v2
+// import, and the session builds its cards over an empty grammar map.
+//
 // No test here passes a catalog: each screen loads its own, as the app's routes do.
 
 import 'package:flutter/material.dart';
@@ -20,8 +24,14 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart'
     show launchLessons, noCourseError;
 import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
     show QuietRoomReviewPage;
+import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart'
+    show DayPlan, NewSkip, PlanSection, QueueEntry;
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
     show kSeedFlag;
+import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart'
+    show SessionWidget;
+import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
+    show kV2MigrationFlag;
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart'
     show SeedConfirmWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
@@ -31,6 +41,8 @@ import 'package:habit_craft/quiet_room/course_source_firebase.dart'
     show debugReadySheetLeanOverride;
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show withOwnSheetItems, withReadySheets;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 
 import 'caught_capture.dart';
@@ -87,6 +99,21 @@ class _NoMaterialSource implements CourseSource {
 
   @override
   Future<String> readFile(String name) async => throw const CourseNoMaterial();
+
+  @override
+  ImageProvider picture(String file) =>
+      const FixtureCourseSource().picture(file);
+}
+
+/// An account whose course read fails for a network reason.
+class _OfflineSource implements CourseSource {
+  const _OfflineSource();
+
+  @override
+  Object? get owner => 'offline';
+
+  @override
+  Future<String> readFile(String name) async => throw _offline;
 
   @override
   ImageProvider picture(String file) =>
@@ -271,6 +298,118 @@ void main() {
       expect(find.textContaining('$_offline'), findsOneWidget);
       expect(caught.reports.where((r) => identical(r.error, _offline)),
           hasLength(1));
+    });
+  });
+
+  // The seed step and the daily session read the course grammar. This account has none, so
+  // each goes on without it (JpGrammarData.loadOrNoCourse). Any other failure still stands.
+  group('Seeding and practice on an account with sheets and no course', () {
+    /// The course catalog of this account (none) with the sheet's items.
+    Future<ItemCatalog> sheetCatalog(WidgetTester tester) async =>
+        withOwnSheetItems(
+            ItemCatalog.noCourse,
+            (await tester.runAsync(() => withReadySheets(() async => const [],
+                ready: () async => [_lean()]))));
+
+    Future<void> tapConfirm(WidgetTester tester) async {
+      final confirm = find.text('Confirm');
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await _settle(tester);
+    }
+
+    testWidgets('the seed step Confirm seeds with no course grammar',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      final caught = CaughtCapture();
+      final store = JpStoreMemory(clock: () => _now);
+      final catalog = await sheetCatalog(tester);
+      var seeded = 0;
+
+      await _pump(
+          tester,
+          SeedConfirmWidget(
+              store: store,
+              catalog: catalog,
+              clock: FixedClock(_now),
+              onSeeded: () => seeded++));
+      await _settle(tester);
+      await tapConfirm(tester);
+
+      expect(find.textContaining('Could not save the lessons'), findsNothing);
+      expect(seeded, 1);
+      expect(await tester.runAsync(() => store.meta(kSeedFlag)), isNotNull);
+      // The v2 keys name course grammar points, so the import does not run.
+      expect(await tester.runAsync(() => store.meta(kV2MigrationFlag)), isNull);
+      expect(caught.reports, isEmpty);
+    });
+
+    testWidgets('a failed grammar read still fails the Confirm',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _OfflineSource());
+      final caught = CaughtCapture();
+      final store = JpStoreMemory(clock: () => _now);
+      final catalog = await sheetCatalog(tester);
+      var seeded = 0;
+
+      await _pump(
+          tester,
+          SeedConfirmWidget(
+              store: store,
+              catalog: catalog,
+              clock: FixedClock(_now),
+              onSeeded: () => seeded++));
+      await _settle(tester);
+      await tapConfirm(tester);
+
+      expect(find.textContaining('Could not save the lessons'), findsOneWidget);
+      expect(seeded, 0);
+      expect(await tester.runAsync(() => store.meta(kSeedFlag)), isNull);
+      expect(caught.reports.where((r) => identical(r.error, _offline)),
+          hasLength(1));
+    });
+
+    testWidgets('the daily session starts with no course grammar',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      final caught = CaughtCapture();
+      final store = await _seeded(tester);
+      final catalog = await sheetCatalog(tester);
+      final water = catalog.byId(_water)!;
+      final day = localDay(_now);
+      final plan = DayPlan(
+        day: day,
+        builtAtUtc: _now,
+        entries: [
+          QueueEntry(
+              itemId: water.id,
+              kind: water.kind,
+              section: PlanSection.practice,
+              costSeconds: 10,
+              wasDue: true),
+        ],
+        daysMissed: 0,
+        targetSeconds: 600,
+        ceilingSeconds: 900,
+        newSkip: NewSkip.none,
+      );
+
+      await _pump(
+          tester,
+          Scaffold(
+              body: SessionWidget(
+                  plan: plan,
+                  store: store,
+                  clock: FixedClock(_now),
+                  catalog: catalog,
+                  goals: const EmptyGoalSource(),
+                  speak: (_) async => null)));
+      await _settle(tester);
+
+      // The session leaves its loading spinner and asks the sheet word.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.textContaining('水'), findsWidgets);
+      expect(caught.reports.where((r) => r.error is CourseNoMaterial), isEmpty);
     });
   });
 
