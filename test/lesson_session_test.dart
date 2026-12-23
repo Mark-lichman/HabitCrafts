@@ -1116,6 +1116,31 @@ void main() {
       await _tap(tester, const ValueKey('voice Narrator'));
       expect(find.text('No Japanese voice on this device.'), findsOneWidget);
     });
+
+    testWidgets('a voice that fails after the next try shows no error there',
+        (tester) async {
+      final held = Completer<String?>();
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: LessonSessionWidget(
+            lesson: _lesson(const [_newCard, _newCard]),
+            store: JpStoreMemory(clock: () => _now),
+            lookup: _lookup,
+            clock: FixedClock(_now),
+            speak: (_) => held.future,
+            picture: (context, file) => Text('[$file]'),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await _tap(tester, const ValueKey('voice Narrator'));
+      await _next(tester);
+      expect(find.text('Try 2 of 2'), findsOneWidget);
+      held.complete('No Japanese voice on this device.');
+      await tester.pumpAndSettle();
+      // The play belonged to the first try, so its error does not land on the second.
+      expect(find.text('No Japanese voice on this device.'), findsNothing);
+    });
   });
 
   group('the tries (PIN-7)', () {
