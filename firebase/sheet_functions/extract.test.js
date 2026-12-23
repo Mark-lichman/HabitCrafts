@@ -341,6 +341,30 @@ test('the count prompt sits beside prompt.md and asks for the three counts', () 
   for (const field of ['items', 'examples', 'tableRows']) assert.ok(text.includes(`"${field}"`), field);
 });
 
+test('the count prompt counts a sentence whose blank sits beside it, as prompt.md records it', () => {
+  const flat = (file) => readPromptFile(file).replace(/\s+/g, ' ');
+  const rule = 'A whole sentence whose blank sits beside it, asking only for its reading or its translation,';
+  assert.ok(flat(PROMPT_FILE).includes(`${rule} is an example`), 'prompt.md lost the rule');
+  assert.ok(flat(COUNT_PROMPT_FILE).includes(`${rule} counts.`), 'count_prompt.md lacks the rule');
+});
+
+test('the extractSheet doc names every deps field the function reads', () => {
+  const source = fs.readFileSync(path.join(__dirname, 'extract.js'), 'utf8');
+  const line = source.match(/^ \* deps: \{([^}]*)\}$/m);
+  assert.ok(line, 'the deps signature line is missing');
+  const named = new Set(line[1].split(',').map((s) => s.trim().replace(/\?$/, '')));
+  const read = new Set([...extractSheet.toString().matchAll(/\bdeps\.(\w+)/g)].map((m) => m[1]));
+  const destructured = extractSheet.toString().match(/const \{([^}]*)\} = deps;/);
+  for (const name of destructured ? destructured[1].split(',') : []) read.add(name.trim());
+  assert.ok(read.size > 0);
+  for (const name of read) assert.ok(named.has(name), `deps.${name} is not in the doc's deps line`);
+  for (const name of named) {
+    if (name === 'config') continue;
+    assert.ok(source.includes(` * - ${name}:`) || source.includes(`${name}()`), `${name} has no doc bullet`);
+  }
+  assert.match(source, / \* - config:.*RUN_BUDGET_MS/);
+});
+
 test('a sheet record takes its id from the material, never from the model', async () => {
   const two = JSON.parse(REPLY);
   two.sheets.push({ ...two.sheets[0], id: 'whatever' });

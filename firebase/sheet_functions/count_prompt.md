@@ -18,8 +18,9 @@ boxes, margins, and an answer key, even one printed upside down or folded away.
   a word once, even when the sheet prints it twice.
 - `examples`: each example sentence the sheet prints, such as a sentence on its own line, a
   line of a dialog, and a question and its reply as two. A sentence printed with a blank counts
-  only when the sheet prints its answer. A sentence the sheet marks wrong, beside its corrected
-  sentence, counts as one with it.
+  only when the sheet prints its answer. A whole sentence whose blank sits beside it, asking
+  only for its reading or its translation, counts. A sentence the sheet marks wrong, beside its
+  corrected sentence, counts as one with it.
 - `tableRows`: each row of each chart, conjugation table or grid, its header rows included. A
   word list laid out in columns is items, not a table.
 
