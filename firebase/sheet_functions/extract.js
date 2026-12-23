@@ -64,8 +64,8 @@ const COUNT_PROMPT_FILE = path.join(__dirname, 'count_prompt.md');
 const RESULT_FILE = 'lean.json';
 // The count reply is one small JSON object per sheet record.
 const COUNT_MAX_TOKENS = 1000;
-// The time from the claim by which the count call must end: index.js gives the function a
-// 300 s timeout, and the result still has to be written after the call.
+// The time from the claim by which the count call must end. It stays below timeoutSeconds
+// in index.js (extract.test.js checks it), because the result is written after the call.
 const RUN_BUDGET_MS = 280000;
 
 const STATUS = Object.freeze({

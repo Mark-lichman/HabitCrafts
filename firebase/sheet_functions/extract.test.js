@@ -29,6 +29,7 @@ const {
   parseReply,
   readPages,
   readPromptFile,
+  RUN_BUDGET_MS,
   sureReads,
   systemMessage,
 } = require('./extract.js');
@@ -588,6 +589,19 @@ test('the extraction function memory holds PAGE_CAP pages at the size cap', () =
   assert.ok(
     mib >= peakMiB + baselineMiB,
     `memory ${mib}MiB is below the estimated peak ${Math.ceil(peakMiB + baselineMiB)}MiB`,
+  );
+});
+
+// A count call past the function timeout would strand the sheet in
+// `extracting`, so the run budget must end before index.js timeoutSeconds.
+test('RUN_BUDGET_MS ends inside the extraction function timeout', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
+  const settings = [...src.matchAll(/timeoutSeconds:\s*(\d+)/g)];
+  assert.equal(settings.length, 1, 'index.js sets one timeoutSeconds value');
+  const timeoutMs = Number(settings[0][1]) * 1000;
+  assert.ok(
+    RUN_BUDGET_MS < timeoutMs,
+    `RUN_BUDGET_MS ${RUN_BUDGET_MS} is not below the ${timeoutMs} ms function timeout`,
   );
 });
 
