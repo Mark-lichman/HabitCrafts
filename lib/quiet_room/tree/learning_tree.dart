@@ -67,7 +67,8 @@ ItemStage stageOf(MasteryState? state) => switch (state?.status) {
 /// id listed twice counts once. Every stage has an entry, zero when no item sits there.
 ///
 /// Your tree's stage counts on Home (`gardenCountOf`, tonight_card.dart) and the core skills'
-/// studied count (`coreSkillsOf`, core_skills.dart) both call it, so the two agree. Pure.
+/// studied count (`coreSkillsOf`, core_skills.dart) both call it, so the two count by one rule.
+/// Pure.
 Map<ItemStage, int> stageCountOf(
     Iterable<String> itemIds, ItemStage Function(String itemId) stage) {
   final seen = <String>{};
