@@ -468,6 +468,9 @@ test('a material deleted during the model call leaves no lean.json behind', asyn
   assert.equal(bucket.store.has(RESULT), false);
   assert.deepEqual(bucket.deletes, [RESULT]);
   assert.equal(db.docs.has(MATERIAL), false);
+  // countPrinted re-reads the material and skips both the count call and its usage write.
+  assert.equal(countCalls(model).length, 0);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
 });
 
 test('a material deleted before any result is written fails quietly', async () => {
