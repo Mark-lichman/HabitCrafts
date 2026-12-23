@@ -9,7 +9,8 @@
 // * a pattern stays in one lesson with the words its examples use, and a block that ties
 //   them stays whole while it fits the target;
 // * a block past the target splits: each pattern keeps only the words its own examples
-//   use, and every other word of the block stands alone;
+//   use, patterns that share a used word stay together, and every other word of the
+//   block stands alone;
 // * a pattern, sentence or table still past the target splits across lessons between
 //   its units: a table cell, or a pattern's example, its rule card with the first;
 // * a lesson under the target joins the next one when the two fit the target, else it
@@ -1034,41 +1035,56 @@ bool _uses(_Word w, List<String> texts) =>
 }
 
 /// A block of the words [words] and the patterns [extras] that runs past [_maxTries], as
-/// smaller blocks (#568). Each pattern keeps only the words its own texts use. A pattern
-/// whose first such word an earlier pattern holds joins that pattern's block. Every other
-/// word stands alone. The blocks come in the order of their first word.
+/// smaller blocks (#568). Each pattern keeps only the words its own texts use. Patterns
+/// that share any such word join one block, through a chain of shared words too, so no
+/// pattern runs before a word it uses. Every other word stands alone. The blocks come in
+/// the order of their lowest word.
 List<_Block> _splitBlock(_Sheet s, List<List<LessonTry>> wordTries,
     List<int> words, List<_Extra> extras) {
-  final groupOf = <int, int>{};
-  final groups = <(List<int>, List<_Extra>)>[];
-  for (final e in extras) {
-    final used = [
-      for (final w in words)
-        if (_uses(s.words[w], e.texts)) w
-    ];
-    final g = groupOf[used.first] ?? groups.length;
-    if (g == groups.length) groups.add(([], []));
-    groups[g].$2.add(e);
-    for (final w in used) {
-      if (groupOf.containsKey(w)) continue;
-      groupOf[w] = g;
-      groups[g].$1.add(w);
+  // Union-find over the patterns: [owner] maps a word to the first pattern that uses it.
+  final parent = [for (var k = 0; k < extras.length; k++) k];
+  int find(int k) {
+    while (parent[k] != k) {
+      k = parent[k] = parent[parent[k]];
+    }
+    return k;
+  }
+
+  final owner = <int, int>{};
+  for (final (k, e) in extras.indexed) {
+    for (final w in words) {
+      if (!_uses(s.words[w], e.texts)) continue;
+      final o = owner[w];
+      if (o == null) {
+        owner[w] = k;
+        continue;
+      }
+      final (a, b) = (find(o), find(k));
+      // The lower pattern number roots the merged set.
+      if (a < b) {
+        parent[b] = a;
+      } else if (b < a) {
+        parent[a] = b;
+      }
     }
   }
   final out = <_Block>[];
   final placed = <int>{};
   for (final w in words) {
-    final g = groupOf[w];
-    if (g == null) {
+    final o = owner[w];
+    if (o == null) {
       out.add(_Block([(s.words[w].item, wordTries[w])]));
       continue;
     }
+    final g = find(o);
     if (!placed.add(g)) continue;
-    final (ws, es) = groups[g];
     out.add(_Block([
-      for (final v in ws..sort()) (s.words[v].item, wordTries[v]),
-      for (final e in es)
-        for (final u in e.units) (e.item, u),
+      for (final v in words)
+        if (owner[v] case final p? when find(p) == g)
+          (s.words[v].item, wordTries[v]),
+      for (final (k, e) in extras.indexed)
+        if (find(k) == g)
+          for (final u in e.units) (e.item, u),
     ]));
   }
   return out;
