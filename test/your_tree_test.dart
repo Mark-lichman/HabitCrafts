@@ -12,7 +12,7 @@
 // itself. The page runs the lesson, then shows What grew, whose See your tree shows Your
 // tree with the run's growth: it pops back to the tree whose pill opened the session, and
 // opens the Your tree route for any other session. The item's tree shows the five stages
-// from seed to blossom, its own stage marked.
+// from Seed to Full tree, its own stage marked.
 //
 // Tick counts come from kFormatCreditsNeeded and check counts from kChecksToMaster, never
 // from literals: code owns every rule number.
@@ -806,7 +806,7 @@ void main() {
     });
   });
 
-  group("The item's tree, seed to blossom", () {
+  group("The item's tree, Seed to Full tree", () {
     Future<void> pumpItemTree(WidgetTester tester, MasteryState? state,
         {Set<AttemptFormat> formats = const {_pick, _hear}}) async {
       _tall(tester);
@@ -865,7 +865,7 @@ void main() {
       expect(find.byKey(const ValueKey('item-tree-ahead bud')), findsOneWidget);
     });
 
-    testWidgets('a Mastered item reaches every stage and blooms',
+    testWidgets('a Mastered item reaches every stage and reaches the Full tree',
         (tester) async {
       await pumpItemTree(
           tester,
@@ -886,7 +886,7 @@ void main() {
       expect(find.textContaining('checks'), findsNothing);
     });
 
-    testWidgets('an item between checks counts its petals', (tester) async {
+    testWidgets('an item between checks counts its checks', (tester) async {
       await pumpItemTree(
           tester,
           MasteryState(

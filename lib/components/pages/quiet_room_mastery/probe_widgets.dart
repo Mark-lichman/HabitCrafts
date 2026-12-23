@@ -195,8 +195,9 @@ String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
   }
 }
 
-/// The item's state word on its item page: Mastered, waiting for a surprise check, Learning
-/// or New. Never a date.
+/// The plain state word of a mastery state: Mastered, waiting for a surprise check, Learning
+/// or New. Never a date. The item page reads its band from statusBandLine
+/// (tree/item_tree_widget.dart), not from here.
 String itemStateLabel(MasteryState s) => switch (s.status) {
       MasteryStatus.mastered || MasteryStatus.shaky => kMasteredLabel,
       MasteryStatus.waiting => kWaitingLabel,

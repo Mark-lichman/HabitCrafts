@@ -65,9 +65,7 @@ void main() {
           () {
         final home = entry.value();
         expect(home, contains('lesson card'));
-        expect(home, contains('items'));
-        expect(home, contains('minutes'));
-        expect(home, contains('source'));
+        expect(home, contains('with its items, minutes and source'));
         expect(home, contains(kChooseAnother));
       });
 
