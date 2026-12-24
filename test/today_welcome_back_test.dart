@@ -4,7 +4,9 @@
 // on its Daily practice card, in place of the Tonight card, inside the app shell: the MAIN
 // QUEST card above it and the nav bar under it stay. Start opens the session on the return
 // plan, Not now shows the Tonight card for the rest of the day, and a learner with no break
-// sees the Tonight card. The return plan, its rule and the summary lines are
+// sees the Tonight card. The passed day belongs to the account that passed it, and a failed
+// refresh shows its error line over the Welcome back card (operator rulings, 2026-12-23,
+// Task 5). The return plan, its rule and the summary lines are
 // test/welcome_back_test.dart's.
 
 import 'dart:convert';
@@ -16,6 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart'
+    show DayRecord;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
@@ -58,6 +62,17 @@ class _SummaryFailStore extends JpStoreMemory {
       return Future.error(StateError('store read failed'));
     }
     return super.allMastery();
+  }
+}
+
+/// A memory store whose day read fails once [fail] is set, so a refresh of the launch fails.
+class _FailLaterStore extends JpStoreMemory {
+  bool fail = false;
+
+  @override
+  Future<DayRecord?> day(int day) {
+    if (fail) return Future.error(StateError('day read failed'));
+    return super.day(day);
   }
 }
 
@@ -109,6 +124,27 @@ Future<void> pumpToday(
         catalog: catalog,
         clock: clock,
         goals: const EmptyGoalSource(),
+      ));
+  await settle(tester);
+}
+
+/// Pumps the Daily practice panel alone on [store] with [clock], signed in as [uid].
+Future<void> pumpPanel(
+    WidgetTester tester, JpStoreMemory store, FixedClock clock, String uid,
+    {GlobalKey<TonightPanelState>? key}) async {
+  await pumpStudyScreen(
+      tester,
+      Scaffold(
+        body: SingleChildScrollView(
+          child: TonightPanel(
+            key: key,
+            store: store,
+            catalog: catalog,
+            clock: clock,
+            goals: const EmptyGoalSource(),
+            uid: () => uid,
+          ),
+        ),
       ));
   await settle(tester);
 }
@@ -274,6 +310,59 @@ void main() {
     expect(
         find.textContaining('Could not load the return plan:'), findsOneWidget);
     expect(find.text(kWelcomeBackNotNow), findsNothing);
+  });
+
+  // Operator ruling (2026-12-23): the passed day belongs to the account that passed it.
+  testWidgets(
+      'Not now by one account does not skip Welcome back for another account '
+      'on the same day', (tester) async {
+    final clock = FixedClock(at(back));
+    final storeA = await awayStore();
+    await pumpPanel(tester, storeA, clock, 'account-a');
+    expect(welcomeCard, findsOneWidget);
+    await tester.tap(find.text(kWelcomeBackNotNow));
+    await settle(tester);
+    expect(welcomeCard, findsNothing);
+    expect(tonightCard, findsOneWidget);
+
+    // Account B signs in on the same local day, after its own break.
+    await pumpStudyScreen(tester, const SizedBox.shrink());
+    final storeB = await awayStore();
+    await pumpPanel(tester, storeB, clock, 'account-b');
+    expect(welcomeCard, findsOneWidget,
+        reason: "account A's Not now is not account B's");
+    expect(tonightCard, findsNothing);
+
+    // Account A again on the same day: its own Not now still holds.
+    await pumpStudyScreen(tester, const SizedBox.shrink());
+    await pumpPanel(tester, storeA, clock, 'account-a');
+    expect(welcomeCard, findsNothing);
+    expect(tonightCard, findsOneWidget);
+  });
+
+  // Operator ruling (2026-12-23): a failed refresh shows its error over the Welcome back card.
+  testWidgets(
+      'a refresh that fails after a Welcome back launch shows the error line, '
+      'not the Welcome back card', (tester) async {
+    final store = await awayStore(_FailLaterStore()) as _FailLaterStore;
+    final key = GlobalKey<TonightPanelState>();
+    await pumpPanel(tester, store, FixedClock(at(back)), 'account-a', key: key);
+    expect(welcomeCard, findsOneWidget);
+
+    store.fail = true;
+    // The refresh awaits the lessons this test's zone cached, so it runs in the test's zone.
+    final refreshed = key.currentState!.refresh();
+    await settle(tester);
+    await tester.runAsync(() => refreshed);
+    await tester.pump();
+
+    expect(welcomeCard, findsNothing);
+    expect(tonightCard, findsOneWidget);
+    expect(
+        find.descendant(
+            of: tonightCard,
+            matching: find.textContaining("Could not load today's plan:")),
+        findsOneWidget);
   });
 
   testWidgets('one missed day is no return: Today shows the Tonight card',

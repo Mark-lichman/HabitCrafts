@@ -5,10 +5,11 @@
 // to the lesson path, the Library's Lessons rows took no tap, and a Sheets row held only its
 // Studied switch. Since Task 12, Your tree holds the course lessons in place of the Sheets tab
 // and the Lessons tab's course rows. Since plan 2026-12-19-navigation-and-journeys, Task 1, the
-// Lessons chip lists the sheet lessons and has no link to the lesson path (PIN-6). The cases:
-// a row on the Lessons chip opens that lesson's session, under the app router by its route
-// name and with no router as a page; a lesson pill on the Library's Your tree opens that
-// lesson's session;
+// Lessons chip lists the sheet lessons and has no link to the lesson path (PIN-6). Since Task 5
+// of that plan, each lesson row opens the sheet lesson page (PIN-1). The cases:
+// a row on the Lessons chip opens that lesson's sheet lesson page, under the app router by its
+// route name and with no router as a page; a lesson pill on the Library's Your tree opens that
+// lesson's sheet lesson page;
 // the Library has no course row and no Sheets tab left; and on the Sheets list, which the
 // Library no longer shows, a row opens its lesson's page (hosted alone and under the app
 // router) and the Studied switch keeps its own tap.
@@ -30,6 +31,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/studied_toggle.d
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart'
     show LessonSessionPage, kLessonParam;
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 
 import 'jp_screen_harness.dart' show holdHttpRequests, pumpStudyScreen;
 
@@ -71,18 +74,18 @@ void main() {
   setUpAll(holdHttpRequests);
 
   testWidgets(
-      'a row on the Lessons chip pushes that lesson\'s session route, '
+      'a row on the Lessons chip pushes that lesson\'s sheet lesson route, '
       'and the chip has no lesson path link', (tester) async {
     await preloadCourse(tester);
     String? pushed;
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => library()),
       GoRoute(
-        name: LessonSessionPage.routeName,
-        path: LessonSessionPage.routePath,
+        name: SheetLessonPage.routeName,
+        path: SheetLessonPage.routePath,
         builder: (_, state) {
           pushed = state.uri.queryParameters[kLessonParam];
-          return const Text('the lesson session');
+          return const Text('the sheet lesson page');
         },
       ),
     ]);
@@ -99,11 +102,12 @@ void main() {
     await tester.ensureVisible(row);
     await tester.tap(row);
     await settle(tester);
-    expect(find.text('the lesson session'), findsOneWidget);
+    expect(find.text('the sheet lesson page'), findsOneWidget);
     expect(pushed, 'L30.1');
   });
 
-  testWidgets('a row on the Lessons chip with no router opens the session page',
+  testWidgets(
+      'a row on the Lessons chip with no router opens the sheet lesson page',
       (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
@@ -117,23 +121,24 @@ void main() {
     await settle(tester);
     expect(
         find.byWidgetPredicate(
-            (w) => w is LessonSessionPage && w.lessonId == 'L02.1'),
+            (w) => w is SheetLessonPage && w.lessonId == 'L02.1'),
         findsOneWidget);
+    expect(find.byType(LessonSessionPage), findsNothing);
   });
 
   testWidgets(
-      'a lesson pill on the Library\'s Your tree pushes that lesson\'s session route',
-      (tester) async {
+      'a lesson pill on the Library\'s Your tree pushes that lesson\'s sheet lesson '
+      'route', (tester) async {
     await preloadCourse(tester);
     String? pushed;
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => library()),
       GoRoute(
-        name: LessonSessionPage.routeName,
-        path: LessonSessionPage.routePath,
+        name: SheetLessonPage.routeName,
+        path: SheetLessonPage.routePath,
         builder: (_, state) {
           pushed = state.uri.queryParameters[kLessonParam];
-          return const Text('the lesson session');
+          return const Text('the sheet lesson page');
         },
       ),
     ]);
@@ -148,7 +153,7 @@ void main() {
     await tester.ensureVisible(pill);
     await tester.tap(pill);
     await settle(tester);
-    expect(find.text('the lesson session'), findsOneWidget);
+    expect(find.text('the sheet lesson page'), findsOneWidget);
     expect(pushed, 'L30.1');
   });
 

@@ -18,7 +18,8 @@
 //   and reads one label with no bare percent (#490). The lesson just done (the latest
 //   `lesson_done` event) wears a gold halo. When it ended today, the next lesson of its sheet
 //   reads "suggested tomorrow" while it is not started. A tap on a cluster opens that
-//   lesson's session ([openLessonSession]);
+//   lesson's sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys,
+//   Task 5, PIN-1), whose Start lesson opens the session;
 // * under the trunk, a legend of the four cluster states ([ClusterState]);
 // * with no sheet, Add a sheet. While `kSheetUploadReady` is true it opens the sheet upload
 //   (plan 2026-12-16-sheet-upload-and-extraction, Task 4, D7, PIN-7, sheet_job_widget.dart).
@@ -41,10 +42,9 @@
 //
 // [YourTreeView] only draws. [YourTree] reads the course's lessons, the study record, the
 // goals and the goal links, and draws the view: Library hosts it (Task 12). [YourTreeWidget]
-// is the route, `/quietRoomYourTree`. A return from a lesson rereads the record, so the
-// cluster shows its new fill and the halo moves to it. The return is a pop: the session's
-// back control, or its See your tree, which pops because the cluster opened the session with
-// `fromTree` (lesson_session_page.dart).
+// is the route, `/quietRoomYourTree`. A return from a lesson's page rereads the record, so the
+// cluster shows its new fill and the halo moves to it. The return is a pop of the page: its
+// back control.
 
 import 'dart:async';
 
@@ -92,7 +92,7 @@ import '../lessons/lesson_builder.dart'
 import '../lessons/lesson_end_widget.dart'
     show pillTicksLine, stageIcon, stageName;
 import '../lessons/lesson_model.dart';
-import '../lessons/lesson_session_page.dart' show openLessonSession;
+import '../lessons/sheet_lesson_page.dart' show openSheetLessonPage;
 import 'learning_tree.dart';
 
 /// The screen's title, and the crown's words with no goal.
@@ -344,7 +344,7 @@ class YourTreeView extends StatelessWidget {
   /// The goal the crown names; null shows [kYourTreeTitle] alone.
   final BigGoal? goal;
 
-  /// Opens a lesson's session: a tap on its cluster.
+  /// Opens a lesson's sheet lesson page: a tap on its cluster.
   final ValueChanged<Lesson> onOpenLesson;
 
   /// Add a sheet, on an empty tree and on each goal gap.
@@ -1028,9 +1028,6 @@ class _YourTreeState extends State<YourTree> {
 
   /// The course catalog's lookup, read once.
   ItemLookup? _courseLookup;
-
-  /// [_courseLookup] with the items of the learner's own sheets in [_sheets].
-  ItemLookup? _lookup;
   LearningTree? _tree;
   BigGoal? _goal;
   Object? _error;
@@ -1075,9 +1072,9 @@ class _YourTreeState extends State<YourTree> {
       // read anew with the sheets, so a sheet made ready brings its items.
       final lookup = sheets.isEmpty
           ? (String _) => null
-          : (_lookup = lookupWithOwnSheets(
+          : lookupWithOwnSheets(
               _courseLookup ??= widget.lookup ?? await courseItemLookup(),
-              sheets));
+              sheets);
       final goals = await _goals();
       // The two materials reads run together, so two stalled reads cost one bound.
       final jobsRead = _sheetJobs();
@@ -1211,13 +1208,11 @@ class _YourTreeState extends State<YourTree> {
     }
   }
 
+  /// Opens [lesson]'s sheet lesson page, then rereads the record when it returns: the page's
+  /// parts may have moved the lesson's fill.
   Future<void> _open(Lesson lesson) async {
-    await openLessonSession(context, lesson.id,
-        fromTree: true,
-        store: _store,
-        sheets: _sheets,
-        lookup: _lookup,
-        clock: widget.clock);
+    await openSheetLessonPage(context, lesson.id,
+        store: _store, sheets: _sheets, clock: widget.clock);
     if (mounted) await _load();
   }
 

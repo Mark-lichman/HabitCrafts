@@ -1,10 +1,12 @@
 // Opening a lesson (plan 2026-12-16-lessons-and-learning-tree, Task 13, End state 15).
 //
-// Tapping the home lesson card, or a lesson pill on Your tree, opens that lesson's session.
-// The home card names the oldest unfinished lesson (PIN-11, daily_choosing.dart), on the
-// signed-in Today, and "Choose another" opens one of the other
-// unfinished lessons. Under the app's router each tap pushes the lesson session route with
-// the lesson's id. With no router, as in a widget test, it pushes the session page itself.
+// Tapping the home lesson card opens that lesson's session. A lesson pill on Your tree opens
+// that lesson's sheet lesson page (plan 2026-12-19-navigation-and-journeys, Task 5, PIN-1),
+// whose Start lesson opens the session. The home card names the oldest unfinished lesson
+// (PIN-11, daily_choosing.dart), on the signed-in Today, and "Choose another" opens one of the
+// other unfinished lessons. Under the app's router each tap pushes its route with the lesson's
+// id. With no router, as in a widget test, it pushes the page itself. The card's All parts is
+// test/lesson_rows_open_page_test.dart's.
 //
 // Each test reads the made-up test course (course_fixture.dart) through the screens' own
 // loads, and derives the lesson it expects from the same lessons and record.
@@ -31,6 +33,8 @@ import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart';
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart'
     show ItemStage, stageOf;
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
@@ -188,7 +192,8 @@ void main() {
   });
 
   group('a lesson pill on Your tree opens its lesson (End state 15)', () {
-    testWidgets("a tap on a pill opens that lesson's session", (tester) async {
+    testWidgets("a tap on a pill opens that lesson's sheet lesson page",
+        (tester) async {
       final store = await seededStore();
       final sheets = (await tester.runAsync(courseLessonSheets))!;
       final lesson = sheets.last.lessons.last;
@@ -210,19 +215,16 @@ void main() {
       await settle(tester);
       await tester.pumpAndSettle();
 
-      expect(openedLesson(tester), lesson.id);
       expect(
-          tester
-              .widget<LessonSessionPage>(find.byType(LessonSessionPage))
-              .fromTree,
-          isTrue,
-          reason:
-              'See your tree pops back to the tree the pill opened it from');
+          tester.widget<SheetLessonPage>(find.byType(SheetLessonPage)).lessonId,
+          lesson.id);
+      expect(find.byType(LessonSessionPage), findsNothing,
+          reason: "the page's Start lesson opens the session (PIN-1)");
     });
 
     testWidgets(
-        'under the router a pill pushes the lesson session route with its id and '
-        'the tree marker', (tester) async {
+        'under the router a pill pushes the sheet lesson route with its id',
+        (tester) async {
       final store = await seededStore();
       final sheets = (await tester.runAsync(courseLessonSheets))!;
       final lesson = sheets.first.lessons.first;
@@ -239,11 +241,11 @@ void main() {
           ),
         ),
         GoRoute(
-          name: LessonSessionPage.routeName,
-          path: LessonSessionPage.routePath,
+          name: SheetLessonPage.routeName,
+          path: SheetLessonPage.routePath,
           builder: (_, state) => Scaffold(
-              body: Text('session ${state.uri.queryParameters[kLessonParam]} '
-                  'from ${state.uri.queryParameters[kLessonFromParam]}')),
+              body: Text(
+                  'sheet lesson page ${state.uri.queryParameters[kLessonParam]}')),
         ),
       ]);
       addTearDown(router.dispose);
@@ -254,8 +256,7 @@ void main() {
       await tester.ensureVisible(pill);
       await tester.tap(pill);
       await tester.pumpAndSettle();
-      expect(find.text('session ${lesson.id} from $kLessonFromTree'),
-          findsOneWidget);
+      expect(find.text('sheet lesson page ${lesson.id}'), findsOneWidget);
     });
   });
 
