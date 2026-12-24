@@ -80,7 +80,7 @@ Future<JpStoreMemory> awayStore() async {
         item: item, scheduler: scheduler);
   }
   await store.putDay(first.record!.copyWith(position: 6, completed: true));
-  // A Shaky badge here comes only from a cached old-rule state; the screen only reads it.
+  // A Shaky badge here comes only from a cached old-rule state; the card only reads it.
   await store.putMastery(
       MasteryState(itemId: shakyItem.id, status: MasteryStatus.shaky));
   return store;
@@ -244,7 +244,7 @@ void main() {
     expect(find.text('Welcome back'), findsNothing);
     expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
 
-    // The next day, still no session: the return plan and its screen come back.
+    // The next day, still no session: the return plan and its card come back.
     clock.set(at(back + 1));
     await resume(tester);
     expect(find.text('Welcome back'), findsOneWidget);

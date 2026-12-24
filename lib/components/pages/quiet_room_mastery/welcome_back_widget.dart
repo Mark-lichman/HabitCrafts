@@ -8,7 +8,7 @@
 // cached old-rule Shaky items with what the rule does with them, and one loud Start. It has no
 // route of its own: it is a card on Today, never a screen.
 //
-// 🚨 IT READS, NEVER WRITES. The screen reads the stored return plan and the record; it writes
+// 🚨 IT READS, NEVER WRITES. The card reads the stored return plan and the record; it writes
 // no attempt, no `SrsState` and no `MasteryState`. A break changes what the plan shows first,
 // never an item (PIN-9). A Shaky badge here comes only from a cached old-rule state, never
 // from the break.
