@@ -330,8 +330,8 @@ class QuietRoomLoginWidget extends StatefulWidget {
   /// Debug only: sign in as soon as the screen mounts, so a design pass costs no typing.
   final bool autoSubmit;
 
-  /// The route name to go to after sign-in, from the `next` query parameter. The Japanese
-  /// home's Sign in to sync link passes its own name, so the learner lands back on study.
+  /// The route name to go to after sign-in, from the `next` query parameter. No app link sets
+  /// it now. A link that opens this screen with `next` set returns the learner to that route.
   /// Absent, sign-in goes to `homePage`, as the generated page did. That is Today, and it is
   /// how the signed-out start screen hands on: nav.dart opens this screen with no `next` at
   /// `/`, `/homePage` and the error route (plan 2026-11-30, Task 29).
