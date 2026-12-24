@@ -5,7 +5,8 @@
 // keep the events, sync and export write them back, and an unreadable body never throws.
 //
 // The widget part (Task 13, End state 14): each word list and grammar lesson has a Studied
-// toggle, on the Sheets list, the lesson page and the grammar screen. A toggle writes one
+// toggle, on the Sheets list and the grammar screen (the numbered lesson page and its toggles
+// are gone: plan 2026-12-19-navigation-and-journeys, Task 6). A toggle writes one
 // `studied` event and says what it moved ("3 goal words move from new to practice"): the
 // untouched items whose "met" changed, never an item already in Learning. Grammar headings
 // show plain English names for terms such as ふつうForm.
@@ -20,8 +21,6 @@ import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_gramm
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
     show ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lesson_page_widget.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
     show MasteryState, MasteryStatus;
 import 'package:habit_craft/components/pages/quiet_room_mastery/studied_toggle.dart';
@@ -882,34 +881,6 @@ void main() {
           find.byKey(const ValueKey('studied-notice-words-5')), findsNothing);
       final set = await tester.runAsync(() => studiedLessons(store));
       expect(set!.wordLessons, {2, 3});
-    });
-
-    testWidgets(
-        'the lesson page has a Studied toggle for its word list and its grammar '
-        'lesson, and plain English grammar headings', (tester) async {
-      final store = JpStoreMemory();
-      await pumpStudyScreen(
-          tester,
-          LessonPageWidget(
-            lesson: 26,
-            store: store,
-            catalog: course,
-            grammar: courseGrammar,
-            clock: FixedClock(DateTime(2026, 12, 4, 10)),
-          ));
-      await settle(tester);
-      expect(
-          find.byKey(studiedSwitchKey(StudiedKind.words, 26)), findsOneWidget);
-      expect(find.byKey(studiedSwitchKey(StudiedKind.grammar, 26)),
-          findsOneWidget);
-      expect(find.text('plain form (ふつう)＋んです（explanation）'), findsOneWidget);
-      expect(find.text('ふつうForm＋んです（explanation）'), findsNothing);
-
-      await tester.tap(find.byKey(studiedSwitchKey(StudiedKind.grammar, 26)));
-      await settle(tester);
-      expect(find.textContaining('from new to practice.'), findsOneWidget);
-      final set = await tester.runAsync(() => studiedLessons(store));
-      expect(set!.grammarLessons, {26});
     });
 
     testWidgets(

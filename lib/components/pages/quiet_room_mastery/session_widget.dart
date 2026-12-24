@@ -55,6 +55,9 @@
 // card shows a quiet [ReviewLessonLink] naming the lesson ([reviewLessonDetail]), never the
 // card's answer. It pushes the item kind's lesson target ([openLessonTarget], D20) with the
 // item marked; Back returns to the same card, unanswered, marked "Lesson reviewed".
+// [lessonTargetOf] names each kind's target. A particle that a Mari lesson teaches opens that
+// lesson's sheet lesson page ([courseSheetLessonId], plan 2026-12-19-navigation-and-journeys,
+// Task 6), since the numbered lesson page is gone.
 // `_onAnswer` passes the draft of a reviewed card through `afterLessonReview`, which marks it
 // `lookedAtLesson`: help, so it earns nothing and is never a miss, a wrong included. A clear is
 // written hinted and a spoken close loses its close mark. A second try keeps the mark of a
@@ -185,8 +188,15 @@ import '/quiet_room/tree/learning_tree.dart' show itemGrowthOf;
 import '/quiet_room/tree/session_layout.dart' show SessionLayout;
 import '/quiet_room/tree/tree_panel_widget.dart';
 import '/quiet_room/word_gloss.dart';
+import '/quiet_room/lessons/lesson_session_page.dart' show kLessonParam;
+import '/quiet_room/lessons/sheet_lesson_page.dart' show SheetLessonPage;
 import '../quiet_room_grammar/jp_study_kit.dart';
-import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
+import '../quiet_room_grammar/quiet_room_drills_widget.dart'
+    show JpDrill, QuietRoomDrillsWidget;
+import '../quiet_room_grammar/quiet_room_grammar_widget.dart'
+    show QuietRoomGrammarWidget, itemHeading;
+import '../quiet_room_lesson/quiet_room_lesson_widget.dart'
+    show QuietRoomLessonWidget;
 import '../quiet_room_practice/pronunciation_service.dart';
 import 'attempt.dart';
 import 'core_skills.dart'
@@ -204,7 +214,6 @@ import 'drill_recorder.dart' show DrillAnswer, kAnswerNotSaved;
 import 'fsrs.dart';
 import 'item_catalog.dart';
 import 'jp_store.dart';
-import 'lesson_page_widget.dart' show lessonTargetOf;
 import 'local_day.dart';
 import 'mastery_rule.dart';
 import 'plan_builder.dart';
@@ -212,6 +221,7 @@ import '/quiet_room/lesson_catalog.dart' show wordPicture;
 import 'probe_widgets.dart';
 import 'right_answer.dart';
 import 'scheduler.dart';
+import 'topic_page_widget.dart' show TopicPageWidget;
 
 /// Entries one tap of "One more" adds, inside the ceiling.
 const int kOneMoreBlock = 10;
@@ -385,23 +395,116 @@ SessionTeachBuilder standardTeachBuilder({
 typedef LessonOpener = Future<void> Function(
     BuildContext context, ItemDef item);
 
-/// The app's [LessonOpener]: pushes the item kind's lesson target (`lessonTargetOf`, D20)
-/// under the app's router. The card's route stays mounted underneath, so Back returns to the
-/// same card in the same state (A2).
-Future<void> openLessonTarget(BuildContext context, ItemDef item) async {
-  final target = lessonTargetOf(item);
-  await context.pushNamed(target.routeName, queryParameters: target.query);
+/// Where "Review the lesson" on a card over an item goes: a route name and its query (D20).
+typedef LessonTarget = ({String routeName, Map<String, String> query});
+
+/// The id of the first sheet lesson of the course's 第[lesson]課, such as `L02.1` for 2: the
+/// course sheet of a lesson number is `L` and the number in two digits (`lesson_builder.dart`),
+/// and its lessons count from 1. Pure.
+String courseSheetLessonId(int lesson) =>
+    'L${lesson.toString().padLeft(2, '0')}.1';
+
+/// True when the course has a sheet lesson for 第[lesson]課: [catalog] holds a course grammar
+/// point or word of that number, so the course sheet of it has items (`buildCourseSheets`).
+/// Pure.
+bool courseHasSheetLesson(ItemCatalog catalog, int lesson) =>
+    catalog.items.any((i) =>
+        i.sheetId == null &&
+        i.lesson == lesson &&
+        (i.kind == ItemKind.grammar || i.kind == ItemKind.word));
+
+/// The lesson screen of [item], opened at the item (D20, PIN-5). Pure.
+///
+/// | kind        | screen                                  | query                          |
+/// |-------------|-----------------------------------------|--------------------------------|
+/// | grammar     | the grammar screen                      | `point`, `from`                |
+/// | word        | the word cards                          | `word`, `from`                 |
+/// | conjugation | the conjugation drill                   | `mode`, `form`, `from`         |
+/// | pair        | the pairs drill                         | `mode`, `pair`, `from`         |
+/// | tableRow    | the reference drill                     | `mode`, `table`, `row`, `from` |
+/// | particle    | its Mari lesson's sheet lesson page     | `lesson` ([courseSheetLessonId]) |
+/// |             | else its topic page                     | `particle`, `from`             |
+///
+/// A particle opens its Mari lesson's sheet lesson page only where [catalog] shows the course
+/// has a sheet lesson of that number ([courseHasSheetLesson]). A particle taught by no lesson,
+/// or by one the course has no sheet for, opens its topic page, which shows the particle on
+/// top. `from=card` shows the "Back to practice" bar on each screen that has one. The sheet
+/// lesson page has none (plan 2026-12-19-navigation-and-journeys, Task 6).
+LessonTarget lessonTargetOf(ItemDef item, {required ItemCatalog catalog}) {
+  const from = {'from': kFromCard};
+  final id = item.id;
+  switch (item.kind) {
+    case ItemKind.grammar:
+      return (
+        routeName: QuietRoomGrammarWidget.routeName,
+        query: {'point': id, ...from}
+      );
+    case ItemKind.word:
+      return (
+        routeName: QuietRoomLessonWidget.routeName,
+        query: {'word': id, ...from}
+      );
+    case ItemKind.conjugation:
+      // `conj.<form>.g<group>`; a form name holds no dot.
+      final form = id.split('.')[1];
+      return (
+        routeName: QuietRoomDrillsWidget.routeName,
+        query: {'mode': JpDrill.conjugation.name, 'form': form, ...from}
+      );
+    case ItemKind.pair:
+      return (
+        routeName: QuietRoomDrillsWidget.routeName,
+        query: {'mode': JpDrill.pairs.name, 'pair': id, ...from}
+      );
+    case ItemKind.tableRow:
+      // `ref.<table>.<row>`; a table id holds no dot, a row may.
+      final rest = id.substring('ref.'.length);
+      final dot = rest.indexOf('.');
+      return (
+        routeName: QuietRoomDrillsWidget.routeName,
+        query: {
+          'mode': JpDrill.reference.name,
+          'table': rest.substring(0, dot),
+          'row': rest.substring(dot + 1),
+          ...from
+        }
+      );
+    case ItemKind.particle:
+      final lesson = item.lesson;
+      return lesson != null && courseHasSheetLesson(catalog, lesson)
+          ? (
+              routeName: SheetLessonPage.routeName,
+              query: {kLessonParam: courseSheetLessonId(lesson)}
+            )
+          : (
+              routeName: TopicPageWidget.routeName,
+              query: {'particle': id, ...from}
+            );
+  }
 }
 
+/// The app's [LessonOpener] over [catalog]: pushes the item kind's lesson target
+/// ([lessonTargetOf], D20) under the app's router. The card's route stays mounted underneath,
+/// so Back returns to the same card in the same state (A2). One catalog always gets the same
+/// opener, so a rebuild hands the card an equal one.
+LessonOpener openLessonTarget(ItemCatalog catalog) =>
+    _lessonOpeners[catalog] ??= (BuildContext context, ItemDef item) async {
+      final target = lessonTargetOf(item, catalog: catalog);
+      await context.pushNamed(target.routeName, queryParameters: target.query);
+    };
+
+final Expando<LessonOpener> _lessonOpeners = Expando('lesson openers');
+
 /// The opener a card's "Look at the sheet" uses for [item]: [injected], else
-/// [openLessonTarget] under the app's router, else null, and the card shows no link (never a
-/// dead one). An item of the learner's own sheet ([ItemDef.sheetId]) gets no
+/// [openLessonTarget] over [catalog] under the app's router, else null, and the card shows no
+/// link (never a dead one). An item of the learner's own sheet ([ItemDef.sheetId]) gets no
 /// [openLessonTarget]: its id is minted from the sheet id, so no course screen holds it.
 LessonOpener? lessonOpenerFor(
-        BuildContext context, ItemDef item, LessonOpener? injected) =>
+        BuildContext context, ItemDef item, LessonOpener? injected,
+        {required ItemCatalog catalog}) =>
     injected ??
     (item.sheetId == null && GoRouter.maybeOf(context) != null
-        ? openLessonTarget
+        ? openLessonTarget(catalog)
         : null);
 
 /// The different days a sentence's clears fall on before the session moves off it (plan
@@ -1611,7 +1714,8 @@ class _SessionWidgetState extends State<SessionWidget> {
     final item = held ? _heldItem! : widget.catalog.byId(_entry.itemId)!;
     final open = held || _phase != _Phase.asking
         ? null
-        : lessonOpenerFor(context, item, widget.openLesson);
+        : lessonOpenerFor(context, item, widget.openLesson,
+            catalog: widget.catalog);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

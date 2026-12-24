@@ -35,7 +35,10 @@
 // that fails leaves the card unreviewed, so a clear after it stays clear, and a failure after
 // an earlier open of the same card keeps that mark; every item kind's link, and both a taught
 // and an untaught particle's, pushes its own target and query through the router and Back
-// returns to its card.
+// returns to its card. `lessonTargetOf` names each kind's screen and query. A taught
+// particle's target is its lesson's sheet lesson page where the course holds that lesson,
+// else its topic page (plan 2026-12-19-navigation-and-journeys, Task 6; the numbered lesson
+// page is gone).
 //
 // Spoken answers through Azure (plan 2026-11-06, Task 5, End state 4, PIN-2, PIN-10, D10):
 // with the real spoken probe and a fake PronunciationService, a word's spoken card is scored
@@ -90,8 +93,12 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.d
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lesson_page_widget.dart'
-    show lessonTargetOf;
+import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
+    show QuietRoomDrillsWidget;
+import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart'
+    show QuietRoomGrammarWidget;
+import 'package:habit_craft/components/pages/quiet_room_lesson/quiet_room_lesson_widget.dart'
+    show QuietRoomLessonWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
@@ -100,9 +107,15 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/scheduler.dart'
     show SrsState;
 import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart'
+    show TopicPageWidget;
 import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_service.dart'
     show Judgement;
 import 'package:habit_craft/quiet_room/item_label.dart' show itemListLabel;
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets;
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 
 import 'jp_screen_harness.dart'
     show ReportCapture, holdHttpRequests, kReportCaughtLibrary;
@@ -2252,6 +2265,122 @@ void main() {
         ['New', 'Practice', 'Keep']);
   });
 
+  // Moved here from lesson_page_test.dart with `lessonTargetOf` (plan
+  // 2026-12-19-navigation-and-journeys, Task 6).
+  group('lessonTargetOf (D20)', () {
+    final grammar = _read('test/fixtures/course/jp_grammar.json');
+    ItemDef first(ItemKind kind, [bool Function(ItemDef)? where]) =>
+        catalog.ofKind(kind).firstWhere(where ?? (_) => true);
+    LessonTarget target(ItemDef item) => lessonTargetOf(item, catalog: catalog);
+
+    test('names the screen and query each kind opens at', () {
+      final point = first(ItemKind.grammar);
+      expect(target(point).routeName, QuietRoomGrammarWidget.routeName);
+      expect(target(point).query, {'point': point.id, 'from': 'card'});
+
+      final word = first(ItemKind.word);
+      expect(target(word).routeName, QuietRoomLessonWidget.routeName);
+      expect(target(word).query, {'word': word.id, 'from': 'card'});
+
+      final conj = catalog.byId('conj.causative_passive.g1')!;
+      expect(target(conj).routeName, QuietRoomDrillsWidget.routeName);
+      expect(target(conj).query,
+          {'mode': 'conjugation', 'form': 'causative_passive', 'from': 'card'});
+
+      final pair = first(ItemKind.pair);
+      expect(target(pair).routeName, QuietRoomDrillsWidget.routeName);
+      expect(target(pair).query,
+          {'mode': 'pairs', 'pair': pair.id, 'from': 'card'});
+
+      final row = catalog.byId('ref.dates.31')!;
+      expect(target(row).routeName, QuietRoomDrillsWidget.routeName);
+      expect(target(row).query,
+          {'mode': 'reference', 'table': 'dates', 'row': '31', 'from': 'card'});
+
+      final taught = first(ItemKind.particle,
+          (i) => i.lesson != null && courseHasSheetLesson(catalog, i.lesson!));
+      expect(target(taught).routeName, SheetLessonPage.routeName,
+          reason: 'a taught particle opens its lesson\'s sheet lesson page');
+      expect(target(taught).query,
+          {'lesson': courseSheetLessonId(taught.lesson!)});
+
+      final noSheet = first(ItemKind.particle,
+          (i) => i.lesson != null && !courseHasSheetLesson(catalog, i.lesson!));
+      expect(target(noSheet).routeName, TopicPageWidget.routeName,
+          reason: 'its lesson has no sheet, so the topic page, never a dead '
+              'sheet lesson page');
+      expect(target(noSheet).query, {'particle': noSheet.id, 'from': 'card'});
+
+      final untaught = first(ItemKind.particle, (i) => i.lesson == null);
+      expect(target(untaught).routeName, TopicPageWidget.routeName);
+      expect(target(untaught).query, {'particle': untaught.id, 'from': 'card'});
+    });
+
+    test('a course lesson number names its sheet\'s first lesson', () {
+      expect(courseSheetLessonId(2), 'L02.1');
+      expect(courseSheetLessonId(39), 'L39.1');
+      expect(courseSheetLessonId(100), 'L100.1');
+    });
+
+    test(
+        'a particle opens a sheet lesson exactly where the course holds one, '
+        'and each such lesson is one the course holds', () async {
+      final ids = {
+        for (final s in await courseLessonSheets())
+          for (final l in s.lessons) l.id
+      };
+      final taught = [
+        for (final p in catalog.ofKind(ItemKind.particle))
+          if (p.lesson != null) p
+      ];
+      expect(
+          taught.where((p) => target(p).routeName == SheetLessonPage.routeName),
+          isNotEmpty);
+      expect(
+          taught.where((p) => target(p).routeName == TopicPageWidget.routeName),
+          isNotEmpty,
+          reason: 'the test course teaches a particle in a lesson it has no '
+              'sheet for');
+      for (final p in taught) {
+        final held = ids.contains(courseSheetLessonId(p.lesson!));
+        expect(target(p).routeName,
+            held ? SheetLessonPage.routeName : TopicPageWidget.routeName,
+            reason: p.id);
+        if (held) {
+          expect(target(p).query['lesson'], courseSheetLessonId(p.lesson!));
+        }
+      }
+    });
+
+    test('every table row id splits into a table and a row of the asset', () {
+      final tables = {
+        for (final t
+            in (grammar['reference'] as List).cast<Map<String, dynamic>>())
+          t['id'] as String: (t['rows'] as List).cast<String>()
+      };
+      for (final r in catalog.ofKind(ItemKind.tableRow)) {
+        final q = target(r).query;
+        expect(tables[q['table']], contains(q['row']), reason: r.id);
+      }
+    });
+
+    // The two receivers below read their key from the asset lists the drills screen
+    // itself reads, so an id the catalog mints that the screen cannot open fails here.
+    test('every conjugation id names a form the conjugation drill offers', () {
+      final forms = (grammar['conjugation']['forms'] as List).cast<String>();
+      for (final c in catalog.ofKind(ItemKind.conjugation)) {
+        expect(forms, contains(target(c).query['form']), reason: c.id);
+      }
+    });
+
+    test('every pair id is one the pairs drill lists', () {
+      final ids = pairItemIds(grammar);
+      for (final p in catalog.ofKind(ItemKind.pair)) {
+        expect(ids, contains(target(p).query['pair']), reason: p.id);
+      }
+    });
+  });
+
   group('Look at the sheet (plan 2026-11-06, Task 2; plan 2026-11-30, Task 8)',
       () {
     final grammar = catalog.ofKind(ItemKind.grammar).first;
@@ -2268,7 +2397,7 @@ void main() {
       final names = {
         for (final kind in ItemKind.values)
           for (final item in catalog.ofKind(kind))
-            lessonTargetOf(item).routeName
+            lessonTargetOf(item, catalog: catalog).routeName
       };
       final router = GoRouter(routes: [
         GoRoute(
@@ -2320,7 +2449,7 @@ void main() {
 
       await tester.tap(find.text(kReviewTheLesson));
       await tester.pumpAndSettle();
-      final target = lessonTargetOf(grammar);
+      final target = lessonTargetOf(grammar, catalog: catalog);
       expect(target.query['point'], grammar.id);
       expect(find.text('lesson ${target.routeName} ${target.query}'),
           findsOneWidget);
@@ -2360,11 +2489,13 @@ void main() {
     testWidgets(
         'the link pushes the lesson target of every item kind through the router, '
         'and Back returns to the same card', (tester) async {
-      // The first of each kind, plus a taught particle: the first particle has no
-      // lesson, so both particle arms of lessonTargetOf go through the router.
+      // The first of each kind, plus a particle whose lesson has a sheet: the first
+      // particle has no lesson, so both particle arms of lessonTargetOf go through the
+      // router.
       final items = [
         for (final kind in ItemKind.values) catalog.ofKind(kind).first,
-        catalog.ofKind(ItemKind.particle).firstWhere((i) => i.lesson != null),
+        catalog.ofKind(ItemKind.particle).firstWhere((i) =>
+            i.lesson != null && courseHasSheetLesson(catalog, i.lesson!)),
       ];
       for (final item in items) {
         final kind = item.kind.name;
@@ -2375,7 +2506,7 @@ void main() {
 
         await tester.tap(find.text(kReviewTheLesson));
         await tester.pumpAndSettle();
-        final target = lessonTargetOf(item);
+        final target = lessonTargetOf(item, catalog: catalog);
         expect(find.text('lesson ${target.routeName} ${target.query}'),
             findsOneWidget,
             reason: '$kind: the route and query of ${item.id}');

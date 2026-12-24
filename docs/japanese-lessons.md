@@ -129,9 +129,10 @@ the login, and the Firestore and Storage rules refuse it through their `signedIn
 
 The home is **Today**, the signed-in Today screen (`quiet_room_today_widget.dart`), inside the app
 shell with its nav bar. The old Japanese home, with its Lessons and Topics tabs, is deleted with
-its route, and so are the Topics, Welcome back and seed confirmation routes. The lesson path, the
-lesson page, the topic page and the item page keep their own routes in `nav.dart`, so a deep
-link or a refresh lands on the same page. Today's daily practice card is the Tonight card
+its route, and so are the Topics, Welcome back and seed confirmation routes. The numbered lesson
+path and lesson page are deleted with their routes (`/quietRoomLessons`, `/quietRoomLessonPage`),
+with no redirect. The sheet lesson page, the topic page and the item page keep their own routes in
+`nav.dart`, so a deep link or a refresh lands on the same page. Today's daily practice card is the Tonight card
 (`TonightCard` in `tonight_card.dart`): the card count and its parts with Start or Resume into
 the Review session, and on a finished day "Done. Close the app." with what the practice moved
 and the Extra practice card. After a break of `kReturnModeDaysMissed` or more missed days, the
@@ -165,20 +166,20 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | Screen | File | What it does |
 | --- | --- | --- |
 | Today | `quiet_room_today/quiet_room_today_widget.dart` | the MAIN QUEST card, then the daily practice card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by `TonightPanel`: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the practice moved on the goal, and the Extra practice card. After a break, the Welcome back card in its place. Over it the goals' milestone reminders. Under it the lesson card and the Your tree card. While Welcome back shows, the lesson card and the Your tree card wait behind it, and Not now or Start brings them back. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in the Library's Search chip. The core skills show on All goals |
-| Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path over the lessons the course really has (`courseLessonNumbers`, no fixed range): one row per grammar lesson (第26課 and up) with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before 第26課, starter lessons under their starter label: a lesson with a word sheet shows its words and counts, and one the course names without a sheet says it has no word sheet. A row opens the lesson page |
-| Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and no date (only an item not yet queued says so), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
+| Lessons | `quiet_room_library/quiet_room_library_widget.dart` | the Library's Lessons chip, with no route of its own: the sheet lessons Your tree draws (`courseLessonSheets`), one row per lesson naming its sheet and its number. A row opens that lesson's sheet lesson page. The numbered lesson path is deleted with its route |
+| Sheet lesson page | `lib/quiet_room/lessons/sheet_lesson_page.dart` | one sheet lesson, such as `L02.1`, at `/quietRoomSheetLesson?lesson=<lesson id>`: its title, its item count and minutes, then its parts as a guided path, Start lesson, Grammar, Words, Speak this lesson and Review these, with a Next after each part and a row per part. Grammar opens the Grammar screen, Words the Vocabulary screen and Speak this lesson the Grammar speaking drill, each on the sheet's number and only where the course holds that material, so an uploaded sheet shows only Start lesson and Review these. Review these runs the lesson's due items and is off when nothing is due. Under the parts, its items, each by its list label and meaning. A particle's Review the lesson opens the sheet lesson page of its Mari lesson, where the course has that lesson. The numbered lesson page is deleted with its route |
 | Topics | `quiet_room_mastery/topics_widget.dart` | the Library's Search chip, with no route of its own: one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
-| Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
+| Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, or when the course has no sheet lesson for the lesson that does, under the Back to practice bar |
 | Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as board LTItem draws it: a play button beside the heading; the stage chip and the status band ("Learning, 7 of 10 ticks", `statusBandLine` in `tree/item_tree_widget.dart`); the rule line (in Learning the tick rule with the ticks to go, while it waits for a surprise check "The next comes on a day you do not know.", once Mastered "You know (the word) for good."); then the item's tree: Mastered, Check 1 to 3 with their windows, Left Learning, the format pills with their dots and the "i" that explains them, and the seed with its lesson and day. It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Discuss with Mari toggle and Practice now, then Still to do, the Say-it counts on a grammar point, and History, its attempt history newest first, where a right answer in a format already full reads "not counted". On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
 | Review session | `quiet_room_mastery/review_page.dart`, `session_widget.dart` | the day's review queue, one item per screen, then the end card (see "The study record and the daily review"). Every unanswered card shows Review the lesson, and every card shows the Discuss with Mari toggle |
 | Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Today's quiet links: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
 | Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | a card on Today in place of the Tonight card, after a break: the days away, the items in today's practice, New paused, Start, and Not now for the rest of the day. No route of its own |
 | Seed confirmation | `quiet_room_mastery/seed_confirm_widget.dart` | on a first launch, shown in place by the Review session (`review_page.dart`) when Today's Start opens it: one tick per lesson already studied, then Confirm. No route of its own |
 | Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, shown only while it is not waiting for a surprise check (never a check date), the coming days' load, answer times and session lengths; rebuild, export and import |
-| Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a lesson page's Read the whole lesson and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. The grammar speaking drill opens from the sheet lesson page's "Speak this lesson", not from this screen |
+| Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a sheet lesson page's Grammar part and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. The grammar speaking drill opens from the sheet lesson page's "Speak this lesson", not from this screen |
 | Grammar speaking drill | `quiet_room_grammar/quiet_room_speak_widget.dart` | one grammar lesson's sentences, point by point, each point's examples then its practice items with the answer filled in: play the sentence, speak it once, and get a score by sound from Azure Pronunciation Assessment. Needs the internet. Signs in anonymously in the background to score. Anything it cannot score falls back to self-check (below) |
 | Drills | `quiet_room_grammar/quiet_room_drills_widget.dart` | opened from Today's quiet links and from a card's Review the lesson, at the idea: number tables (sound-change cells in amber, special readings in blue), verb pairs, conjugation |
-| Vocabulary | `quiet_room_lesson/quiet_room_lesson_widget.dart` | opened from a lesson page's Word cards and from a card's Review the lesson, at the idea: recall-first word cards, each word with its context; English hidden until tapped, then Knew it or Not yet; tap to hear |
+| Vocabulary | `quiet_room_lesson/quiet_room_lesson_widget.dart` | opened from a sheet lesson page's Words part and from a card's Review the lesson, at the idea: recall-first word cards, each word with its context; English hidden until tapped, then Knew it or Not yet; tap to hear |
 | Vocabulary speaking | `quiet_room_practice/quiet_room_practice_widget.dart` | reached from the Vocabulary screen: show the illustration, say the word, and see what was heard |
 
 Grammar drafts ship marked as drafts until a person reviews them, and the screen says so.
@@ -458,15 +459,18 @@ Every unanswered card in the Review session and in Practice now shows a quiet **
 lesson** link (`ReviewLessonLink` in `probe_widgets.dart`). It names the lesson, and the idea
 where naming it would not show a card's answer. A grammar card's link names the lesson alone
 (plan 2026-11-06, ASK-1). A tap opens the screen for the item's kind at the idea, under a "Back
-to practice" bar (`lessonTargetOf` in `lesson_page_widget.dart`, which holds the table of
-targets):
+to practice" bar where the screen has one (`lessonTargetOf` in `session_widget.dart`, which holds
+the table of targets):
 
 - a grammar point opens the Grammar screen at that point;
 - a word opens the Vocabulary screen at that word;
 - a conjugation, a verb pair or a table row opens the Drills at its form, pair or row;
-- a particle opens a block for it (meaning and form) at the top of its Mari lesson's page, or
-  on its topic page when no Mari lesson teaches it. The block never shows the particle's
-  example sentence, because that sentence is a card's answer.
+- a particle opens the sheet lesson page of its Mari lesson (`L` and the lesson number in two
+  digits, its first lesson, such as `L26.1`), with no Back to practice bar, where the course has
+  a sheet lesson for that number. When no Mari lesson teaches it, or the course has no sheet
+  lesson for the one that does, it opens its topic page with a block for it (meaning and form)
+  at the top. The block never shows the particle's example sentence, because that sentence is a
+  card's answer.
 
 Back returns to the same card, unanswered, marked **Lesson reviewed**. 🚨 **A right answer after
 a lesson review is hinted** (plan 2026-11-06, PIN-5): the host passes the answer through
