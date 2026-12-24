@@ -152,6 +152,7 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         clock: widget.clock,
         goals: widget.goals,
         panelKey: _lesson,
+        onDiscussReturn: () => _quest.currentState?.refresh(),
       );
 
   Widget _wordmark(QuietRoomTokens t) => Row(
@@ -400,6 +401,7 @@ class DailyPracticeCard extends StatelessWidget {
     this.clock = const SystemClock(),
     this.goals = const SharedGoalSource(),
     this.panelKey,
+    this.onDiscussReturn,
   });
 
   static const String label = 'DAILY PRACTICE';
@@ -418,6 +420,9 @@ class DailyPracticeCard extends StatelessWidget {
   /// The panel's key, so the screen can call [TonightPanelState.refresh].
   final GlobalKey<TonightPanelState>? panelKey;
 
+  /// Passed to [TonightPanel.onDiscussReturn].
+  final VoidCallback? onDiscussReturn;
+
   @override
   Widget build(BuildContext context) => TonightPanel(
         key: panelKey,
@@ -427,5 +432,6 @@ class DailyPracticeCard extends StatelessWidget {
         goals: goals,
         label: label,
         title: title,
+        onDiscussReturn: onDiscussReturn,
       );
 }

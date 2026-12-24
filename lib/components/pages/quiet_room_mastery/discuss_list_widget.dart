@@ -6,7 +6,8 @@
 //   * [DiscussToggle]: the quiet "Discuss with Mari" toggle on each session card
 //     (session_widget.dart, item_detail_widget.dart's practice cards) and on the item page. A
 //     tap sets the item's mark (`JpStore.setDiscuss`); a tap on a marked item clears it.
-//   * [DiscussListWidget]: the list, reached from Today's quiet links. Each row names its item
+//   * [DiscussListWidget]: the list, reached from Library's Practice tools and from Today's
+//     "Discuss with Mari (N)" on the practice card. Each row names its item
 //     and opens the item page; "Discussed" clears the mark once the item was raised.
 //
 // A mark is never an attempt (jp_store.dart): setting or clearing one writes no grade, moves no
@@ -169,7 +170,8 @@ List<DiscussMark> discussOrder(Iterable<DiscussMark> marks) => marks.toList()
     return at != 0 ? at : a.itemId.compareTo(b.itemId);
   });
 
-/// The "Discuss with Mari" list, reached from Today's quiet links.
+/// The "Discuss with Mari" list, reached from Library's Practice tools and from Today's
+/// "Discuss with Mari (N)" on the practice card.
 class DiscussListWidget extends StatefulWidget {
   const DiscussListWidget({
     super.key,

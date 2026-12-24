@@ -205,6 +205,31 @@ class _PendingGoals extends GoalSource {
   Future<GoalSnapshot> load() => _never.future;
 }
 
+/// Pumps Today on [store] at [day0] under a router whose Discuss list route shows a stub, and
+/// returns the router so a test can pop the list.
+Future<GoRouter> pumpTodayWithDiscussList(WidgetTester tester, JpStore store,
+    {GoalSource goals = const SharedGoalSource()}) async {
+  final router = GoRouter(routes: [
+    GoRoute(
+      path: '/',
+      builder: (_, __) => QuietRoomTodayWidget(
+        store: store,
+        catalog: catalog,
+        clock: FixedClock(at(day0)),
+        goals: goals,
+      ),
+    ),
+    GoRoute(
+        name: DiscussListWidget.routeName,
+        path: DiscussListWidget.routePath,
+        builder: (_, __) => const Text('opened the Discuss list')),
+  ]);
+  addTearDown(router.dispose);
+  await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
+  await settle(tester);
+  return router;
+}
+
 /// Pumps the signed-in Today on [store] at [day0], with no goals unless [goals] says.
 Future<void> pumpToday(WidgetTester tester, JpStore store,
     {GoalSource goals = const EmptyGoalSource()}) async {
@@ -666,23 +691,7 @@ void main() {
       await doneStore(into: store);
       await store.setDiscuss(item.id, atUtc: at(day0 - 1).toUtc());
 
-      final router = GoRouter(routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, __) => QuietRoomTodayWidget(
-            store: store,
-            catalog: catalog,
-            clock: FixedClock(at(day0)),
-          ),
-        ),
-        GoRoute(
-            name: DiscussListWidget.routeName,
-            path: DiscussListWidget.routePath,
-            builder: (_, __) => const Text('opened the Discuss list')),
-      ]);
-      addTearDown(router.dispose);
-      await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
-      await settle(tester);
+      final router = await pumpTodayWithDiscussList(tester, store);
       const before = 'Nothing left Learning today.';
       expect(movedLine(const LessonMoved()), before);
       expect(find.text(before), findsOneWidget);
@@ -708,6 +717,46 @@ void main() {
       expect(find.text(before), findsNothing);
       expect(find.byKey(kTonightDiscussKey), findsNothing,
           reason: 'the list holds no mark now');
+    });
+
+    // The list opens item pages whose Practice now writes answers, which the MAIN QUEST card
+    // reads (store.allMastery), so the list's return reads that card again too.
+    testWidgets('the Discuss list return reads the MAIN QUEST card again',
+        (tester) async {
+      final store = JpStoreMemory();
+      final item = catalog.ofKind(ItemKind.word).first;
+      for (final d in [day0 - 2, day0 - 1]) {
+        for (final p in item.scoredProbes) {
+          await record(store, answer(item, d, Grade.clear, probe: p));
+        }
+      }
+      await doneStore(into: store);
+      await store.setDiscuss(item.id, atUtc: at(day0 - 1).toUtc());
+
+      final router = await pumpTodayWithDiscussList(tester, store,
+          goals: _FixedGoals(goalOver([item.id], canDo: 'I can say hi.')));
+      final quest = find.byKey(const ValueKey('quest-card'));
+      final ready = find.descendant(
+          of: quest, matching: find.text(readyLine('I can say hi.')));
+      expect(quest, findsOneWidget);
+      expect(ready, findsNothing, reason: 'the item is still Learning');
+
+      final link = find.widgetWithText(TextButton, discussCountLabel(1));
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('opened the Discuss list'), findsOneWidget);
+
+      // While the list is up, the item leaves Learning, so its skill is ready.
+      for (final p in item.scoredProbes) {
+        await record(store, answer(item, day0, Grade.clear, probe: p));
+      }
+      router.pop();
+      await tester.pumpAndSettle();
+      await settle(tester);
+
+      expect(ready, findsOneWidget,
+          reason: 'the MAIN QUEST card read the store again');
     });
   });
 

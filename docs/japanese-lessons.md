@@ -179,7 +179,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, shown only while it is not waiting for a surprise check (never a check date), the coming days' load, answer times and session lengths; rebuild, export and import |
 | Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a sheet lesson page's Grammar part and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. The grammar speaking drill opens from the sheet lesson page's "Speak this lesson", not from this screen |
 | Grammar speaking drill | `quiet_room_grammar/quiet_room_speak_widget.dart` | one grammar lesson's sentences, point by point, each point's examples then its practice items with the answer filled in: play the sentence, speak it once, and get a score by sound from Azure Pronunciation Assessment. Needs the internet. Signs in anonymously in the background to score. Anything it cannot score falls back to self-check (below) |
-| Drills | `quiet_room_grammar/quiet_room_drills_widget.dart` | opened from Today's quiet links and from a card's Review the lesson, at the idea: number tables (sound-change cells in amber, special readings in blue), verb pairs, conjugation |
+| Drills | `quiet_room_grammar/quiet_room_drills_widget.dart` | opened from Library's Practice tools and from a card's Review the lesson, at the idea: number tables (sound-change cells in amber, special readings in blue), verb pairs, conjugation |
 | Vocabulary | `quiet_room_lesson/quiet_room_lesson_widget.dart` | opened from a sheet lesson page's Words part and from a card's Review the lesson, at the idea: recall-first word cards, each word with its context; English hidden until tapped, then Knew it or Not yet; tap to hear |
 | Vocabulary speaking | `quiet_room_practice/quiet_room_practice_widget.dart` | reached from the Vocabulary screen: show the illustration, say the word, and see what was heard |
 
@@ -306,8 +306,7 @@ number.
 names the constant that holds its number, and each constant lives in exactly one Dart file under
 `lib/components/pages/quiet_room_mastery/`. Change the constant, not this doc. The counts (items
 per state, items due, the coming days' load, answer times, session lengths) are on the **Study
-record** page, `mastery_debug_widget.dart`, reached from the quiet Study record link at the foot
-of Today. That page computes them from the store each time it opens.
+record** page, `mastery_debug_widget.dart`, reached from Progress. That page computes them from the store each time it opens.
 
 ### Items and the record
 

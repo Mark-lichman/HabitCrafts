@@ -1,6 +1,6 @@
 // The study record debug page (Task 13, A2): the summary it reads off the store, the page
-// itself with its Rebuild from log, Export and Import actions, the quiet "Study record" link at
-// the bottom of Today, and the route the app registers for it. Rows show
+// itself with its Rebuild from log, Export and Import actions, Today with no "Study record" link
+// (only Progress opens the page), and the route the app registers for it. Rows show
 // ticks per format while Learning and checks while an item waits, never a check date (plan
 // 2026-11-30, Task 10).
 

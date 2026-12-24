@@ -992,7 +992,12 @@ class TonightPanel extends StatefulWidget {
     this.label = kTonightLabel,
     this.title,
     this.uid = signedInUid,
+    this.onDiscussReturn,
   });
+
+  /// Called after the Discuss with Mari list returns and the card reads again, so the screen
+  /// can read its other cards again: the list's item pages may write answers.
+  final VoidCallback? onDiscussReturn;
 
   /// The uid of the signed-in account, or null when nobody is. A passed Welcome back holds only
   /// for the account that passed it.
@@ -1147,7 +1152,9 @@ class TonightPanelState extends State<TonightPanel>
   /// list's Discussed and the item pages it opens change the marks and may write answers.
   Future<void> _openDiscuss() async {
     await context.pushNamed<void>(DiscussListWidget.routeName);
-    if (mounted) await _resolve();
+    if (!mounted) return;
+    await _resolve();
+    if (mounted) widget.onDiscussReturn?.call();
   }
 
   /// The learner's goals, or none when they fail to load. The failure is reported (S4), and
