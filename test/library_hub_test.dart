@@ -426,9 +426,9 @@ void main() {
       final text = File('docs/japanese-lessons.md')
           .readAsStringSync()
           .replaceAll('\r\n', '\n');
-      final start = text.indexOf('\nThe Japanese home is **Today**');
+      final start = text.indexOf('\nThe home is **Today**');
       expect(start, isNot(-1),
-          reason: 'docs/japanese-lessons.md has no Japanese home paragraph');
+          reason: 'docs/japanese-lessons.md has no Today home paragraph');
       final end = text.indexOf('\n\n', start + 1);
       home = text
           .substring(start, end == -1 ? text.length : end)

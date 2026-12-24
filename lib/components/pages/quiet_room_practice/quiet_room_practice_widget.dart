@@ -549,7 +549,7 @@ class _QuietRoomPracticeWidgetState extends State<QuietRoomPracticeWidget>
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: t.ink, size: 22),
-          // With no screen below (a direct load), go to the Japanese home (#266).
+          // With no screen below (a direct load), go to the start screen `/` (#266).
           onPressed: () => popOrGo(context, '/'),
           tooltip: 'Back',
         ),

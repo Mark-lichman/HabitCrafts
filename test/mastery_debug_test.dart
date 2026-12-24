@@ -1,6 +1,6 @@
 // The study record debug page (Task 13, A2): the summary it reads off the store, the page
 // itself with its Rebuild from log, Export and Import actions, the quiet "Study record" link at
-// the bottom of Today, the Japanese home, and the route the app registers for it. Rows show
+// the bottom of Today, and the route the app registers for it. Rows show
 // ticks per format while Learning and checks while an item waits, never a check date (plan
 // 2026-11-30, Task 10).
 
@@ -11,7 +11,6 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -26,7 +25,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart'
     show kReviewSessionPrefix;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart';
+import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart'
+    show EmptyGoalSource;
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'jp_screen_harness.dart';
@@ -761,13 +763,17 @@ void main() {
   });
 
   group('reaching the page', () {
-    // The hub resolves the launch before it builds (Task 20), so it gets a store whose seed
-    // already ran and the catalog from disk: an unseeded store opens the seed confirmation.
-    Future<QuietRoomJapaneseWidget> seededHub() async {
+    // The signed-in Today, on a store whose seed already ran, so the Daily practice card shows
+    // the day's plan. The old Japanese home that also held the link is deleted (plan
+    // 2026-12-19-navigation-and-journeys, Task 3).
+    Future<QuietRoomTodayWidget> seededHub() async {
       final store = JpStoreMemory();
       await seedFromLessons(today, store, catalog, nowUtc: noonOf(today));
-      return QuietRoomJapaneseWidget(
-          store: store, catalog: catalog, clock: FixedClock(noonOf(today)));
+      return QuietRoomTodayWidget(
+          store: store,
+          catalog: catalog,
+          clock: FixedClock(noonOf(today)),
+          goals: const EmptyGoalSource());
     }
 
     Future<void> settle(WidgetTester tester) async {
@@ -794,28 +800,15 @@ void main() {
 
       final link = find.text('Study record');
       expect(link, findsOneWidget);
-      // At the bottom: below the daily practice card and the study nights line.
+      // Under the daily practice card.
       expect(
           tester.getTopLeft(link).dy,
           greaterThan(
-              tester.getTopLeft(find.byKey(const ValueKey('home-nights'))).dy));
+              tester.getTopLeft(find.byKey(const ValueKey('today-card'))).dy));
 
       await tester.tap(link);
       await tester.pumpAndSettle();
       expect(find.text('the study record page'), findsOneWidget);
-    });
-
-    testWidgets('the link sits on Today only, not on the Lessons tab',
-        (tester) async {
-      await pumpStudyScreen(tester, await seededHub());
-      await settle(tester);
-      expect(find.text('Study record'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('tab-lessons')));
-      await settle(tester);
-      expect(find.text('Study record'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('tab-today')));
-      await settle(tester);
-      expect(find.text('Study record'), findsOneWidget);
     });
 
     test('the app router registers the page by name', () {

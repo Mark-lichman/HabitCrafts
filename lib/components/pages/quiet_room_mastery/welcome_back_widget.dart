@@ -1,12 +1,14 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The Welcome back screen (plan 2026-11-02, Task 20, D9, PIN-9; plan 2026-11-30, Task 6). After
-// two or more missed local days, `onLaunch` builds the Welcome back plan (the daily practice with
-// New paused) and the app opens here before Today: the days away, the items in today's
-// practice, New paused for today, any cached old-rule Shaky items with what the rule does with
-// them, and one loud Start.
+// The Welcome back card (plan 2026-11-02, Task 20, D9, PIN-9; plan 2026-11-30, Task 6; plan
+// 2026-12-19-navigation-and-journeys, Task 3, D3, PIN-3). After two or more missed local days,
+// `onLaunch` builds the Welcome back plan (the daily practice with New paused), and Today's
+// Daily practice card shows this card in place of the Tonight card ([TonightPanel],
+// tonight_card.dart): the days away, the items in today's practice, New paused for today, any
+// cached old-rule Shaky items with what the rule does with them, and one loud Start. It has no
+// route of its own: it is a card on Today, never a screen.
 //
-// 🚨 IT READS, NEVER WRITES. The screen reads the stored return plan and the record; it writes
+// 🚨 IT READS, NEVER WRITES. The card reads the stored return plan and the record; it writes
 // no attempt, no `SrsState` and no `MasteryState`. A break changes what the plan shows first,
 // never an item (PIN-9). A Shaky badge here comes only from a cached old-rule state, never
 // from the break.
@@ -27,7 +29,7 @@ import 'plan_builder.dart';
 import 'relaunch.dart';
 import 'review_page.dart';
 
-/// What the Welcome back screen says.
+/// What the Welcome back card says.
 class WelcomeBackSummary {
   const WelcomeBackSummary({
     required this.daysAway,
@@ -49,7 +51,7 @@ class WelcomeBackSummary {
   final List<String> shaky;
 }
 
-/// Reads [launch]'s Welcome back plan and the record into the screen's summary. Writes nothing.
+/// Reads [launch]'s Welcome back plan and the record into the card's summary. Writes nothing.
 Future<WelcomeBackSummary> welcomeBackSummary(
     Launch launch, JpStore store, ItemCatalog catalog) async {
   final plan = launch.plan!;
@@ -69,6 +71,12 @@ Future<WelcomeBackSummary> welcomeBackSummary(
 String welcomeBackLessonLine(int items) => items == 0
     ? 'Nothing to practice today.'
     : "Today's practice has ${_plural(items, 'item')}.";
+
+/// The card's title.
+const String kWelcomeBack = 'Welcome back';
+
+/// The quiet way past the card to the Tonight card, for the rest of the day.
+const String kWelcomeBackNotNow = 'Not now';
 
 /// The line when New is paused: only for today, never until a backlog clears.
 const String kWelcomeBackNewPaused =
@@ -97,9 +105,6 @@ class WelcomeBackWidget extends StatefulWidget {
     this.onLater,
   });
 
-  static String routeName = 'quietRoomWelcomeBack';
-  static String routePath = '/quietRoomWelcomeBack';
-
   /// Today's launch. Null runs `onLaunch` here.
   final Launch? launch;
 
@@ -114,7 +119,7 @@ class WelcomeBackWidget extends StatefulWidget {
   /// Start. Null opens the Review session.
   final VoidCallback? onStart;
 
-  /// The quiet way past the screen to Today. Null hides it.
+  /// The quiet way past the card to the Tonight card ([kWelcomeBackNotNow]). Null hides it.
   final VoidCallback? onLater;
 
   @override
@@ -172,71 +177,75 @@ class _WelcomeBackWidgetState extends State<WelcomeBackWidget> {
     }
   }
 
+  /// A card that sizes to its lines, so it sits in Today's scrolling column.
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
     final s = _summary;
+    Widget card(List<Widget> children) => QrCard(
+          key: const ValueKey('welcome-back-card'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: children,
+          ),
+        );
+    Widget notNow() => Center(
+          child: TextButton(
+            onPressed: widget.onLater,
+            child: Text(kWelcomeBackNotNow,
+                style: qrText(t, size: 12.5, color: t.inkSubtle)),
+          ),
+        );
     if (s == null) {
-      return QrStudyScaffold(
-          showBack: false,
-          child:
-              qrLoadingOr(context, _error, 'Could not load the return plan:'));
+      // A failed summary load keeps Not now, so the learner still reaches the Tonight card
+      // for the day: the panel keeps this card's State until the next local day.
+      return card([
+        qrLoadingOr(context, _error, 'Could not load the return plan:'),
+        if (_error != null && widget.onLater != null) notNow(),
+      ]);
     }
     Widget line(String text) => Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Text(text, style: qrText(t, size: 15)),
         );
-    return QrStudyScaffold(
-      showBack: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-        children: [
-          Text('Welcome back', style: qrTitle(t, size: 30)),
-          const SizedBox(height: 14),
-          line('You were away ${_plural(s.daysAway, 'day')}.'),
-          line(welcomeBackLessonLine(s.items)),
-          if (s.newPaused) line(kWelcomeBackNewPaused),
-          const SizedBox(height: 4),
-          Text(kWelcomeBackNothingReset, style: qrText(t, color: t.inkMuted)),
-          if (s.shaky.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Text('Now Shaky',
-                style: qrText(t,
-                    size: 13, weight: FontWeight.w600, color: t.amber700)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: [
-                for (final title in s.shaky)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: t.amberSurface,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(title,
-                        style: qrText(t, size: 13, color: t.amber700)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(regainRuleLine(),
-                style: qrText(t, size: 13, color: t.inkMuted)),
-          ],
-          const SizedBox(height: 24),
-          QrLoudButton(label: 'Start', onPressed: _start),
-          if (widget.onLater != null)
-            Center(
-              child: TextButton(
-                onPressed: widget.onLater,
-                child: Text('Not now',
-                    style: qrText(t, size: 12.5, color: t.inkSubtle)),
+    return card([
+      Text(kWelcomeBack, style: qrTitle(t, size: 26)),
+      const SizedBox(height: 14),
+      line('You were away ${_plural(s.daysAway, 'day')}.'),
+      line(welcomeBackLessonLine(s.items)),
+      if (s.newPaused) line(kWelcomeBackNewPaused),
+      const SizedBox(height: 4),
+      Text(kWelcomeBackNothingReset, style: qrText(t, color: t.inkMuted)),
+      if (s.shaky.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        Text('Now Shaky',
+            style: qrText(t,
+                size: 13, weight: FontWeight.w600, color: t.amber700)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            for (final title in s.shaky)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: t.amberSurface,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child:
+                    Text(title, style: qrText(t, size: 13, color: t.amber700)),
               ),
-            ),
-        ],
-      ),
-    );
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(regainRuleLine(), style: qrText(t, size: 13, color: t.inkMuted)),
+      ],
+      const SizedBox(height: 24),
+      QrLoudButton(label: 'Start', onPressed: _start),
+      if (widget.onLater != null) notNow(),
+    ]);
   }
 }

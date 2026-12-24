@@ -1,7 +1,7 @@
 // Tests for the Topics screen and the topic page (plan 2026-11-02, Task 23, End state 9).
 //
 // Both screens read a `TopicIndex` over the test course catalog and a memory store, with an
-// injected clock. The cases: the Topics tab has one search box and the browse sets; a search
+// injected clock. The cases: the Topics screen has one search box and the browse sets; a search
 // result row shows the item's state pill and no date (operator, 2026-12-07); a browse set lists
 // its topics with counts by state and a pill; a topic page shows its counts, its items with
 // state and no date, Related topics, and one loud Practice this topic; Practice this topic asks
@@ -219,7 +219,7 @@ void main() {
     });
   });
 
-  group('the Topics tab', () {
+  group('the Topics screen', () {
     testWidgets('has one search box and the browse sets, By use first',
         (tester) async {
       await pumpTopics(tester, JpStoreMemory());
@@ -941,7 +941,7 @@ void main() {
 }
 
 /// Nobody signed in, with the app's splash off: `createRouter` then builds each route's own
-/// screen instead of the splash image (as in quiet_room_japanese_test.dart).
+/// screen instead of the splash image (as in signed_out_start_test.dart).
 class _SignedOut extends BaseAuthUser {
   @override
   bool get loggedIn => false;

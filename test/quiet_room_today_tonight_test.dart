@@ -1,11 +1,10 @@
 // Tests for the Tonight card on the signed-in Today screen (plan 2026-11-30, Task 25). Signed
-// in, nav.dart serves QuietRoomTodayWidget at `/` and `/homePage`, not the Japanese home, so the
-// Daily practice card on Today must carry the same Tonight card: one card count and its parts,
-// Start or Resume, "Done. Close the app." with what the practice moved, and the Extra practice
-// card. A quiet link's screen that returns makes the card read the record again, as on the
-// Japanese home. Both screens build the one shared widget (tonight_card.dart), and the group
-// 'one shared card on both screens' pins that the two show the same card for the same store.
-// Under the practice card both homes show one lesson card (plan
+// in, nav.dart serves QuietRoomTodayWidget at `/` and `/homePage`, and the old Japanese home is
+// deleted (plan 2026-12-19-navigation-and-journeys, Task 3), so the Daily practice card on Today
+// carries the Tonight card: one card count and its parts, Start or Resume, "Done. Close the
+// app." with what the practice moved, and the Extra practice card. A quiet link's screen that
+// returns makes the card read the record again. Today builds the shared widget
+// (tonight_card.dart). Under the practice card Today shows one lesson card (plan
 // 2026-12-16-lessons-and-learning-tree, Task 13, End state 9): the oldest unfinished lesson
 // and Choose another. test/lesson_launch_test.dart covers its tap. Under it sits the Your tree
 // card with the stage counts (plan 2026-12-16-sheet-upload-and-extraction, Task 14, board
@@ -24,7 +23,6 @@ import 'package:go_router/go_router.dart';
 
 import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
     show QuietRoomDrillsWidget;
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/discuss_list_widget.dart'
     show DiscussListWidget, kDiscussWithMari;
@@ -220,15 +218,6 @@ Future<void> pumpToday(WidgetTester tester, JpStore store,
         clock: FixedClock(at(day0)),
         goals: goals,
       ));
-  await settle(tester);
-}
-
-/// Pumps the Japanese home on [store] at [day0].
-Future<void> pumpHome(WidgetTester tester, JpStore store) async {
-  await pumpStudyScreen(
-      tester,
-      QuietRoomJapaneseWidget(
-          store: store, catalog: catalog, clock: FixedClock(at(day0))));
   await settle(tester);
 }
 
@@ -681,25 +670,19 @@ void main() {
     }
   });
 
-  group('one shared card on both screens', () {
+  group('Today builds the shared Tonight card', () {
     for (final (name, build) in [
       ('a day under way', seededStore),
       ('a finished day', doneStore),
     ]) {
-      testWidgets(
-          '$name: Today shows the same Tonight card as the Japanese home',
+      testWidgets('$name: one Tonight card with the practice and lesson cards',
           (tester) async {
         final store = await build();
-        await pumpHome(tester, store);
-        expect(find.byType(TonightCard), findsOneWidget);
-        final home = tonightTexts(tester);
-        expect(home, isNotEmpty);
-
         await pumpToday(tester, store);
         expect(find.byType(TonightCard), findsOneWidget);
-        expect(tonightTexts(tester), home);
-        expect(homeLessonCard, findsOneWidget,
-            reason: 'both homes show the same pair');
+        expect(tonightTexts(tester), isNotEmpty);
+        expect(lessonCard, findsOneWidget);
+        expect(homeLessonCard, findsOneWidget);
       });
     }
   });
@@ -716,7 +699,6 @@ void main() {
 
     for (final (name, pump) in [
       ('the signed-in Today', pumpToday),
-      ('the Japanese home', pumpHome),
     ]) {
       testWidgets(
           '$name: the practice card, then one lesson card with the oldest unfinished '

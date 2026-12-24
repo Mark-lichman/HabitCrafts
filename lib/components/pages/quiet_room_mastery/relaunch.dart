@@ -12,7 +12,7 @@
 //     with no plan yet); today's daily practice is built and stored.
 //   * welcomeBack: two or more local days were missed since the last session; the Welcome back
 //     plan (the daily practice with New paused, plan_builder.dart) is built and stored behind the
-//     Welcome back screen. Relaunched the same day before its first answer, it shows Welcome
+//     Welcome back card on Today. Relaunched the same day before its first answer, it shows Welcome
 //     back again.
 //
 // The practice reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):

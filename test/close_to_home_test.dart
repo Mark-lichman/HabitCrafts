@@ -3,7 +3,7 @@
 //
 // A screen loaded directly (a web reload or a link) is the only route, so a pop has nothing
 // to return to. The session's Done, the item practice's Done and the speaking practice's back
-// arrow then go to the Japanese home (`/`). With a screen below, each still pops to it.
+// arrow then go to the start screen (`/`). With a screen below, each still pops to it.
 
 import 'dart:convert';
 import 'dart:io';
@@ -37,7 +37,7 @@ final catalog = ItemCatalog.fromDocs(
     _read('test/fixtures/course/jp_lessons.json'));
 
 const int today = 300;
-const String home = 'the Japanese home';
+const String home = 'the start screen';
 const String screenPath = '/screen';
 
 /// A plan with nothing left to ask: the session opens on its end card.
@@ -55,7 +55,7 @@ DayPlan emptyPlan() => DayPlan(
       catchUpEntries: const [],
     );
 
-/// The router: the Japanese home at `/` and [screen] at [screenPath]. The home can push the
+/// The router: the start screen at `/` and [screen] at [screenPath]. It can push the
 /// screen, so a case can put a screen below it.
 GoRouter routerFor(Widget Function() screen, {String initial = screenPath}) =>
     GoRouter(
@@ -155,7 +155,7 @@ void main() {
   });
   tearDown(() => debugSetSharedJpStore(null));
 
-  testWidgets('the session\'s Done on the only route goes to the Japanese home',
+  testWidgets('the session\'s Done on the only route goes to the start screen',
       (tester) async {
     final router = await pumpRouter(tester, await sessionScreen());
     expect(find.text(home), findsNothing);
@@ -175,7 +175,7 @@ void main() {
   });
 
   testWidgets(
-      'the item practice\'s Done on the only route goes to the Japanese home',
+      'the item practice\'s Done on the only route goes to the start screen',
       (tester) async {
     final router = await pumpRouter(tester, practiceScreen());
     expect(find.text('Practice done'), findsOneWidget);
@@ -184,7 +184,7 @@ void main() {
   });
 
   testWidgets(
-      'the speaking practice\'s back arrow on the only route goes to the Japanese home',
+      'the speaking practice\'s back arrow on the only route goes to the start screen',
       (tester) async {
     final router = await pumpRouter(tester, speakingScreen());
     expect(find.text(home), findsNothing);
