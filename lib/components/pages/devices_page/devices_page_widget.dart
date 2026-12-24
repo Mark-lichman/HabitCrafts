@@ -19,7 +19,7 @@ import '../quiet_room_mastery/jp_remote.dart';
 import '../quiet_room_mastery/jp_remote_firestore.dart';
 import '../quiet_room_mastery/review_page.dart' show qrLoadingOr;
 
-/// The page title, and the profile page's entry to it.
+/// The page title.
 const String kDevicesTitle = 'Signed-in devices';
 
 /// The list with no device in it.

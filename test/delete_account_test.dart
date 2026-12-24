@@ -654,6 +654,23 @@ void main() {
         [run < delete, delete < forget, forget < launch], everyElement(isTrue));
     expect(source, contains('askDeletePassword('));
   });
+
+  test(
+      'sign-out runs from You and Delete Account from the profile page, so each '
+      'has one home (navigation plan Task 11)', () {
+    final profile =
+        File('lib/components/pages/profile_page/profile_page_widget.dart')
+            .readAsStringSync();
+    final you = File('lib/quiet_room/you_widget.dart').readAsStringSync();
+    expect(you, contains('JpSyncHost.instance.signOut'));
+    expect(you, isNot(contains('runDeleteAccount(')));
+    expect(profile, isNot(contains('JpSyncHost.instance.signOut(')));
+    expect(profile, contains('JpSyncHost.instance.forget()'));
+    // The launch screen opens once on the profile page: after a deleted account.
+    final launch = profile.indexOf('InitialPageWidget.routeName');
+    expect(launch, greaterThan(profile.indexOf('runDeleteAccount(')));
+    expect(profile.indexOf('InitialPageWidget.routeName', launch + 1), -1);
+  });
 }
 
 /// The manager no longer reads the context, so any value serves.

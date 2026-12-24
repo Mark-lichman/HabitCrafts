@@ -1,18 +1,17 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The You page (plan 2026-12-06 design update, Task 2, D3): the nav bar's You tab, at
-// `/quietRoomYou`. It shows the account name and four rows:
+// `/quietRoomYou`. It shows the account name and three rows:
 //   * Devices: the signed-in devices page (devices_page_widget.dart);
-//   * Study record: `/quietRoomStudyRecord` (mastery_debug_widget.dart);
 //   * Sign out;
 //   * Account and community: the old profile page, which keeps every setting this page lacks.
-// It shows the shared Quiet Room nav bar ([QuietRoomNavBar]) with You current.
+// It shows the shared Quiet Room nav bar ([QuietRoomNavBar]) with You current. The Study
+// record opens from Progress only (plan 2026-12-19 navigation and journeys, Task 11, PIN-5).
 //
-// Sign out (D7, PIN-7) runs the old profile page's calls in the same order, with the same
-// dialogs: the "Logout?" confirm, then `JpSyncHost.instance.signOut` (the last sync, with the
+// Sign out (D7, PIN-7) is the app's one sign-out: the profile page has none since Task 11. It
+// runs the "Logout?" confirm, then `JpSyncHost.instance.signOut` (the last sync, with the
 // unsynced and store-unavailable dialogs), then the router's auth-event guard, then
-// `authManager.signOut`, then the initial page. It is never a second sign-out path:
-// test/you_page_test.dart checks that the profile page still runs the same order.
+// `authManager.signOut`, then the initial page. test/you_page_test.dart checks that order.
 
 import 'package:flutter/material.dart';
 
@@ -26,8 +25,6 @@ import '/components/pages/profile_page/profile_page_widget.dart'
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
 import '/components/pages/quiet_room_mastery/jp_sync_host_service.dart'
     show JpSyncHost, confirmStoreUnavailableSignOut, confirmUnsyncedSignOut;
-import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
-    show MasteryDebugWidget;
 import '/flutter_flow/nav/nav.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
@@ -37,11 +34,10 @@ const String kYouTitle = 'You';
 
 /// The row labels.
 const String kYouDevices = 'Devices';
-const String kYouStudyRecord = 'Study record';
 const String kYouSignOut = 'Sign out';
 const String kYouAccount = 'Account and community';
 
-/// The sign-out confirm, word for word the old profile page's.
+/// The sign-out confirm, word for word the one the profile page showed before Task 11.
 const String kLogOutTitle = 'Logout?';
 const String kLogOutBody = 'Are you sure you\'d like to logout?';
 
@@ -63,7 +59,7 @@ class YouSignOutCalls {
   final Future<void> Function() authSignOut;
 }
 
-/// Asks whether to sign out, with the old profile page's dialog. True means Confirm.
+/// Asks whether to sign out. True means Confirm.
 Future<bool> confirmLogOut(BuildContext context) async =>
     await showDialog<bool>(
       context: context,
@@ -114,7 +110,7 @@ class _YouWidgetState extends State<YouWidget> {
     }
   }
 
-  /// The old profile page's steps after its confirm, in its order.
+  /// The sign-out steps after the confirm, in order.
   Future<void> _runSignOut(YouSignOutCalls calls) async {
     // Push the answers not yet synced, then wipe this browser's study record. A failed push
     // asks wait or sign out anyway (ruling a). A web store that will not open asks stay or
@@ -156,12 +152,6 @@ class _YouWidgetState extends State<YouWidget> {
             const SizedBox(height: 18),
             _row(t, 'you-devices', Icons.devices_outlined, kYouDevices,
                 () => context.pushNamed(DevicesPageWidget.routeName)),
-            _row(
-                t,
-                'you-study-record',
-                Icons.history_edu_outlined,
-                kYouStudyRecord,
-                () => context.pushNamed(MasteryDebugWidget.routeName)),
             _row(t, 'you-account', Icons.people_outline, kYouAccount,
                 () => context.pushNamed(ProfilePageWidget.routeName)),
             _row(t, 'you-sign-out', Icons.logout, kYouSignOut, _signOut,
