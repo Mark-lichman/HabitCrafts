@@ -63,4 +63,20 @@ void main() {
     expect(row, contains('runDeleteAccount'));
     expect(row, contains('Task 11'));
   });
+
+  test(
+      'the nav.dart row and the register intro send Devices and sign-out to You',
+      () {
+    final lines = File('docs/architecture/adopted-files.md').readAsLinesSync();
+    final navRows = lines
+        .where((line) => line.startsWith('| `lib/flutter_flow/nav/nav.dart`'))
+        .toList();
+    expect(navRows, hasLength(1), reason: 'one adopted-files row for nav.dart');
+    final nav = navRows.single;
+    expect(nav, isNot(contains('so the profile entry would open')));
+    expect(nav, contains("so You's Devices row would open the error page"));
+    final text = lines.join(' ');
+    expect(text, isNot(contains('Task 16 adds a sign-out fallback')));
+    expect(text, contains("The fallback moved to You's sign-out"));
+  });
 }
