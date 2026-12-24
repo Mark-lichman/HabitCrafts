@@ -30,6 +30,11 @@
 //
 // Your tree, the Lessons list and Search reload when a new course upload arrives while the
 // Library is open ([LessonCatalog.changes], plan 2026-12-09-starter-tree, Task 1).
+//
+// That notifier does not change when a sheet becomes ready or a sheet read is retried. Your
+// tree and Search are built again on each chip tap, so they read again then. The Lessons list
+// is held by this screen, so a tap on the Lessons chip reads it again (`_showChip`). That tap
+// is also how the learner retries a read that failed.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -157,6 +162,14 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
     _loadSheets();
   }
 
+  /// Shows [chip]'s view. A tap on the Lessons chip also reads the lessons again, because a
+  /// sheet approved or retried in Your tree does not change [LessonCatalog.changes]. The
+  /// list on screen stays until that read ends.
+  void _showChip(LibraryChip chip) {
+    setState(() => _chip = chip);
+    if (chip == LibraryChip.lessons) _loadSheets();
+  }
+
   Future<void> _loadSheets() async {
     final read = ++_sheetReads;
     List<LessonSheet> sheets;
@@ -237,7 +250,7 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
       child: InkWell(
         key: libraryChipKey(chip),
         borderRadius: BorderRadius.circular(999),
-        onTap: () => setState(() => _chip = chip),
+        onTap: () => _showChip(chip),
         child: Container(
           decoration: BoxDecoration(
             color: on ? t.surfaceTinted : t.surface,

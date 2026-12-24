@@ -438,8 +438,10 @@ void main() {
 
     expect(find.text(kLibraryLessonsNotLoaded), findsOneWidget);
     final read = caught.stop().where((r) => r.reason == lessonsReason).toList();
-    expect(read, hasLength(1));
-    expect(read.single.error, isA<StateError>());
+    // The read at the Library's start and the read of the Lessons tap each failed, and each
+    // failed read is reported (#594).
+    expect(read, hasLength(2));
+    expect(read.map((r) => r.error), everyElement(isA<StateError>()));
     expect(kLibraryLessonsReason, lessonsReason);
   });
 

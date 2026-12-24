@@ -197,8 +197,10 @@ void main() {
     expect(find.text(kLibraryLessonsEmpty), findsNothing);
     final reports =
         caught.stop().where((r) => r.reason == kLibraryLessonsReason).toList();
-    expect(reports, hasLength(1), reason: 'the failure is still reported');
-    expect(reports.single.error, isA<StateError>());
+    // The read at the Library's start and the read of the Lessons tap both wait on the held
+    // course read, so both fail, and each failed read is reported (#594).
+    expect(reports, hasLength(2), reason: 'each failed read is reported');
+    expect(reports.map((r) => r.error), everyElement(isA<StateError>()));
   });
 
   test('the Library source names no Firestore lessons collection or Week row',

@@ -6,7 +6,10 @@
 // its lesson session; the topic search with no back button, in place of the old search box;
 // and the Resources articles. An account with sheets and no course lists its sheet lessons
 // on the Lessons chip, and its Search opens with no error. The Japanese vocabulary card and
-// the link to the lesson path are gone.
+// the link to the lesson path are gone. A tap on the Lessons chip reads the lessons again, so
+// a sheet that became ready shows and a read that failed is retried (#594).
+
+import 'dart:async';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -220,6 +223,141 @@ void main() {
     await settle(tester);
     await tapChip(tester, kLibraryResourcesTabKey);
     expect(find.text(kLibraryResourcesEmpty), findsOneWidget);
+  });
+
+  group('a tap on the Lessons chip reads the lessons again (#594)', () {
+    /// One course sheet, read outside the seam under test.
+    Future<LessonSheet> oneSheet(WidgetTester tester) async {
+      await preloadCourse(tester);
+      final all = (await tester.runAsync(courseLessonSheets))!;
+      final sheet = all.firstWhere((s) => s.lessons.isNotEmpty);
+      return sheet;
+    }
+
+    Future<void> pumpWith(WidgetTester tester,
+            Future<List<LessonSheet>> Function() loadSheets) =>
+        pumpStudyScreen(
+            tester,
+            QuietRoomLibraryWidget(
+              articles: Stream<List<ArticlesRecord>>.value(const []),
+              loadSheets: loadSheets,
+            ));
+
+    void expectRows(LessonSheet sheet) {
+      for (final l in sheet.lessons) {
+        expect(find.byKey(libraryLessonRowKey(l.id)), findsOneWidget,
+            reason: 'one row for ${l.id}');
+      }
+    }
+
+    testWidgets('a sheet that became ready in Your tree shows on the next tap',
+        (tester) async {
+      final sheet = await oneSheet(tester);
+      var ready = false;
+      var reads = 0;
+      await pumpWith(tester, () async {
+        reads++;
+        return ready ? [sheet] : const [];
+      });
+      await settle(tester);
+
+      await tapChip(tester, kLibraryLessonsTabKey);
+      expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
+
+      await tapChip(tester, kLibraryTreeTabKey);
+      final before = reads;
+      await tapChip(tester, kLibrarySearchTabKey);
+      await tapChip(tester, kLibraryResourcesTabKey);
+      await tapChip(tester, kLibraryTreeTabKey);
+      expect(reads, before, reason: 'only the Lessons chip reads the lessons');
+
+      ready = true;
+      await tapChip(tester, kLibraryLessonsTabKey);
+      expect(reads, before + 1);
+      expectRows(sheet);
+      expect(find.text(kLibraryLessonsEmpty), findsNothing);
+    });
+
+    testWidgets('a read that failed is tried again on the next tap',
+        (tester) async {
+      final sheet = await oneSheet(tester);
+      var online = false;
+      final caught = CaughtCapture();
+      await pumpWith(tester, () async {
+        if (!online) throw StateError('offline');
+        return [sheet];
+      });
+      await settle(tester);
+
+      await tapChip(tester, kLibraryLessonsTabKey);
+      expect(find.text(kLibraryLessonsNotLoaded), findsOneWidget);
+      // The first read and the read of this tap each failed, and each is reported (S4).
+      expect(caught.reasons, [kLibraryLessonsReason, kLibraryLessonsReason]);
+
+      // The learner is on the Lessons chip already: the same chip, tapped, retries.
+      online = true;
+      await tapChip(tester, kLibraryLessonsTabKey);
+      expectRows(sheet);
+      expect(find.text(kLibraryLessonsNotLoaded), findsNothing);
+      expect(caught.stop().length, 2, reason: 'the good read reports nothing');
+    });
+
+    testWidgets('a later read that fails says so, in place of the old list',
+        (tester) async {
+      final sheet = await oneSheet(tester);
+      var online = true;
+      final caught = CaughtCapture();
+      await pumpWith(tester, () async {
+        if (!online) throw StateError('offline');
+        return [sheet];
+      });
+      await settle(tester);
+      await tapChip(tester, kLibraryLessonsTabKey);
+      expectRows(sheet);
+
+      online = false;
+      await tapChip(tester, kLibraryLessonsTabKey);
+      expect(find.text(kLibraryLessonsNotLoaded), findsOneWidget);
+      expect(find.byKey(libraryLessonRowKey(sheet.lessons.first.id)),
+          findsNothing);
+      expect(caught.stop().map((r) => r.reason), [kLibraryLessonsReason]);
+    });
+
+    testWidgets(
+        'the list on screen stays while a read runs, '
+        'and a slow read that a newer one overtook changes nothing',
+        (tester) async {
+      final sheet = await oneSheet(tester);
+      final pending = <Completer<List<LessonSheet>>>[];
+      await pumpWith(tester, () {
+        pending.add(Completer<List<LessonSheet>>());
+        return pending.last.future;
+      });
+      await settle(tester);
+
+      // The first read ends empty.
+      pending[0].complete(const []);
+      await tapChip(tester, kLibraryLessonsTabKey);
+      expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
+
+      // The read of that tap still runs: the empty line stays, with no spinner.
+      expect(pending, hasLength(2));
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      // A newer tap starts a newer read, which ends first, with the sheet.
+      await tapChip(tester, kLibraryLessonsTabKey);
+      expect(pending, hasLength(3));
+      expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
+      pending[2].complete([sheet]);
+      await settle(tester);
+      expectRows(sheet);
+
+      // The older read ends late, empty. It must not put the empty line back.
+      pending[1].complete(const []);
+      await settle(tester);
+      expectRows(sheet);
+      expect(find.text(kLibraryLessonsEmpty), findsNothing);
+    });
   });
 
   group('an account with sheets and no course (#564)', () {
