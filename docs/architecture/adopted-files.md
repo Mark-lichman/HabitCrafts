@@ -30,7 +30,7 @@ hand-written code is added to this list in the change that creates it.
 | --- | --- | --- |
 | `lib/custom_code/` | Custom actions and widgets, the seam between the app and FlutterFlow. | It holds the seam file, `analysis_options.yaml`, which sets the rules for every folder below. |
 | `lib/components/pages/quiet_room_auth/` | The Quiet Room launch, login, password reset and sign-up screens. | A one-line `analysis_options.yaml` that includes the seam file. |
-| `lib/components/pages/quiet_room_grammar/` | Quiet Room Japanese, grammar, drills and speaking screens. | Same. |
+| `lib/components/pages/quiet_room_grammar/` | Quiet Room grammar, drills and speaking screens. | Same. |
 | `lib/components/pages/quiet_room_lesson/` | Quiet Room lesson screen. | Same. |
 | `lib/components/pages/quiet_room_library/` | Quiet Room library screen. | Same. |
 | `lib/components/pages/quiet_room_mastery/` | Quiet Room study record, scheduling, sync and review screens. | Same. |

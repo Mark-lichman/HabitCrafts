@@ -103,6 +103,8 @@ final Finder tonightCard = find.byKey(const ValueKey('today-card'));
 
 void main() {
   setUpAll(holdHttpRequests);
+  // The passed Welcome back day outlives Today, so each test starts with none.
+  tearDown(resetWelcomePassedDay);
 
   testWidgets(
       'a returning learner sees Welcome back on Today, in place of the Tonight card, '
@@ -174,6 +176,49 @@ void main() {
     expect(welcomeCard, findsOneWidget);
     expect(find.text('You were away 4 days.'), findsOneWidget);
     expect(tonightCard, findsNothing);
+  });
+
+  testWidgets(
+      'Not now holds when a tab switch rebuilds Today on the same day, '
+      'and a later day asks again', (tester) async {
+    final store = await awayStore();
+    final clock = FixedClock(at(back));
+    await pumpToday(tester, store, clock);
+    await tester.tap(find.text(kWelcomeBackNotNow));
+    await settle(tester);
+    expect(tonightCard, findsOneWidget);
+
+    // A tab switch disposes Today and its panel (goToQuietRoomTab calls goNamed): a plain
+    // page in between, then a fresh Today on the same store and day.
+    await pumpStudyScreen(tester, const SizedBox.shrink());
+    expect(find.byType(TonightPanel), findsNothing);
+    await pumpToday(tester, store, clock);
+    expect(welcomeCard, findsNothing);
+    expect(tonightCard, findsOneWidget);
+
+    // A fresh Today on the next day asks again.
+    clock.set(at(back + 1));
+    await pumpStudyScreen(tester, const SizedBox.shrink());
+    await pumpToday(tester, store, clock);
+    expect(welcomeCard, findsOneWidget);
+    expect(tonightCard, findsNothing);
+  });
+
+  testWidgets('Start holds when a tab switch rebuilds Today on the same day',
+      (tester) async {
+    final store = await awayStore();
+    final clock = FixedClock(at(back));
+    await pumpToday(tester, store, clock);
+    await tester
+        .tap(find.descendant(of: welcomeCard, matching: find.text('Start')));
+    await settle(tester);
+    expect(find.byType(SessionWidget), findsOneWidget);
+
+    // The session is left with no answer, then a tab switch rebuilds Today.
+    await pumpStudyScreen(tester, const SizedBox.shrink());
+    await pumpToday(tester, store, clock);
+    expect(welcomeCard, findsNothing);
+    expect(tonightCard, findsOneWidget);
   });
 
   testWidgets('one missed day is no return: Today shows the Tonight card',

@@ -31,8 +31,8 @@
 //
 // Under the card sit the quiet links ([JapaneseQuietLinks], #265): the drills, the Discuss with
 // Mari list and the Study record. When a link's screen returns, the cards read the record
-// again. Neither card
-// waits on the other: the Daily practice card and the links show while the goals load.
+// again. Neither card waits on the other: the Daily practice card and the links show while the
+// goals load.
 
 import 'dart:async';
 

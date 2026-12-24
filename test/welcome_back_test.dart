@@ -115,6 +115,8 @@ Future<void> resume(WidgetTester tester) async {
 
 void main() {
   setUpAll(holdHttpRequests);
+  // The passed Welcome back day outlives Today, so each test starts with none.
+  tearDown(resetWelcomePassedDay);
 
   testWidgets(
       'after two or more missed days Today opens on Welcome back with the days '

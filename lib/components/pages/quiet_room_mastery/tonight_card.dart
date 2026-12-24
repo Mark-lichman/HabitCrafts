@@ -45,7 +45,7 @@
 // PIN-9), [TonightPanel] shows the Welcome back card (welcome_back_widget.dart) in place of the
 // Tonight card (plan 2026-12-19-navigation-and-journeys, Task 3, PIN-3). Its Start opens the
 // session on the return plan, and Not now shows the Tonight card for the rest of that local
-// day. A later day asks again.
+// day, also after a tab switch rebuilds Today. A later day asks again.
 //
 // Over the card, [TonightPanel] shows the milestone reminders of the goals it loaded (Task 17,
 // milestone_reminder.dart): the key phrase the day before a milestone, "Did it happen?" on the
@@ -253,10 +253,10 @@ bool _pastLearning(MasteryState? state) => switch (state?.status) {
 /// What [today]'s answers moved, from the attempt log [attempts]. Pure.
 ///
 /// Each item's attempts are replayed through the mastery rule (`masteryAfter`) in the
-/// canonical replay order ([canonicalAttempts]), as the kept rate does, so two devices that
-/// hold the same attempts show the same counts. Only attempts on or before [today] count. With
-/// an open small goal in [goals], only its items count, and a small goal that is ready now and
-/// was not before today's first answer is named. An item [lookup] does not know is skipped.
+/// canonical replay order ([canonicalAttempts]), so two devices that hold the same attempts
+/// show the same counts. Only attempts on or before [today] count. With an open small goal in
+/// [goals], only its items count, and a small goal that is ready now and was not before today's
+/// first answer is named. An item [lookup] does not know is skipped.
 LessonMoved lessonMovedOf(List<Attempt> attempts, ItemLookup lookup, int today,
     {GoalSnapshot goals = GoalSnapshot.empty}) {
   final open = goals.openSmallGoals();
@@ -893,13 +893,24 @@ class _Loaded extends GoalSource {
   Future<GoalSnapshot> load() async => snapshot;
 }
 
+/// The local day whose Welcome back the learner passed, with Not now or Start. It lives outside
+/// [TonightPanelState], because a tab switch disposes Today and its panel (`goToQuietRoomTab`
+/// calls `goNamed`), and the choice must hold for the rest of that local day. Welcome back
+/// shows again on a later day, so a return after a break is never skipped.
+int? _welcomePassedDay;
+
+/// Clears the passed Welcome back day, so each test starts with none.
+@visibleForTesting
+void resetWelcomePassedDay() => _welcomePassedDay = null;
+
 /// The [TonightCard] on the signed-in Today. It resolves today's launch (`onLaunch`, which
 /// writes only today's `DayRecord`), reads what the practice moved, opens the Review session
 /// for Start and the extra practice for its card, and reads both again when they close. On a
 /// return after a break it shows the Welcome back card in place of the Tonight card (see the
 /// file comment). A warm app resumed on a later local day resolves the launch again, so the
-/// card never keeps yesterday's done state, and a return after a break is never skipped. A screen that pushes another
-/// screen that writes attempts calls [TonightPanelState.refresh] when that screen returns.
+/// card never keeps yesterday's done state, and a return after a break is never skipped. A
+/// screen that pushes another screen that writes attempts calls [TonightPanelState.refresh]
+/// when that screen returns.
 class TonightPanel extends StatefulWidget {
   const TonightPanel({
     super.key,
@@ -957,10 +968,6 @@ class TonightPanelState extends State<TonightPanel>
 
   /// The home lesson was read, so a null [_home] means it failed.
   bool _homeLessonRead = false;
-
-  /// The local day whose Welcome back the learner passed, with Not now or Start. Welcome back
-  /// shows again on a later day, so a return after a break is never skipped.
-  int? _pastWelcomeDay;
 
   /// Only the latest resolution lands.
   int _run = 0;
@@ -1065,7 +1072,7 @@ class TonightPanelState extends State<TonightPanel>
   /// Start on the Welcome back card: the session on the return plan. A session left with no
   /// answer leaves a return plan, so Welcome back stays passed for the rest of that day.
   Future<void> _startFromWelcome(int day) async {
-    _pastWelcomeDay = day;
+    _welcomePassedDay = day;
     await _start();
   }
 
@@ -1074,7 +1081,7 @@ class TonightPanelState extends State<TonightPanel>
       launch != null &&
       launch.decision == LaunchDecision.welcomeBack &&
       launch.plan != null &&
-      _pastWelcomeDay != launch.day;
+      _welcomePassedDay != launch.day;
 
   Future<void> _extra() async {
     final launch = _launch;
@@ -1146,7 +1153,7 @@ class TonightPanelState extends State<TonightPanel>
             catalog: _catalog,
             clock: widget.clock,
             onStart: () => unawaited(_startFromWelcome(launch.day)),
-            onLater: () => setState(() => _pastWelcomeDay = launch.day),
+            onLater: () => setState(() => _welcomePassedDay = launch.day),
           )
         : _tonightCard();
     // The milestone reminders (Task 17) sit over the card, from the goals already loaded.

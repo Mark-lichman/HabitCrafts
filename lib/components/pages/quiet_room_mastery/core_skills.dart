@@ -3,8 +3,9 @@
 // The core skill counts (plan 2026-11-30, Task 12, End state 15; spec
 // docs/learning-and-mastery-pathways.md, "Points"). [CoreSkillsPanel] draws them as quiet
 // text; the old Japanese home that showed it under the daily practice card is deleted (plan
-// 2026-12-19-navigation-and-journeys, Task 3). The quest log, All goals, draws them as bars with Kanji and a "Next: …" line per skill ([CoreSkillBars], design update
-// plan 2026-12-06, Task 7, board MTQuestLog). The bars read the counts and add no counting rule.
+// 2026-12-19-navigation-and-journeys, Task 3). The quest log, All goals, draws them as bars
+// with Kanji and a "Next: …" line per skill ([CoreSkillBars], design update plan 2026-12-06,
+// Task 7, board MTQuestLog). The bars read the counts and add no counting rule.
 //
 // - Words and Grammar show two numbers, out of everything on the learner's sheets: Mastered (the
 //   points) and studied. "Words: 4 Mastered. Studied: 547 of the 632 words on your sheets."

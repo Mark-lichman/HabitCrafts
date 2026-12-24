@@ -7,7 +7,8 @@
 // the `CourseUnavailable` type name.
 //
 // The pages are built through the app's own router with the splash off, because a pumped
-// route page starts the push handler, which needs Firebase. test/web_routes_smoke_test.dart opens the same routes in Chrome.
+// route page starts the push handler, which needs Firebase. test/web_routes_smoke_test.dart
+// opens the same routes in Chrome.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

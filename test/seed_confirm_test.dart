@@ -155,7 +155,8 @@ void main() {
   }
 
   // The default ticks and the seed Confirm writes, which the old Japanese home's test held
-  // before plan 2026-12-19-navigation-and-journeys, Task 3 deleted the home and that test. Today opens this page through the Review session (review_page.dart).
+  // before plan 2026-12-19-navigation-and-journeys, Task 3 deleted the home and that test.
+  // Today opens this page through the Review session (review_page.dart).
   group('the defaults and Confirm', () {
     testWidgets(
         'the default ticks are word lessons 2 to 30 and grammar lessons 26 to 31, '

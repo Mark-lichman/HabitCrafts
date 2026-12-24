@@ -29,7 +29,7 @@ import 'plan_builder.dart';
 import 'relaunch.dart';
 import 'review_page.dart';
 
-/// What the Welcome back screen says.
+/// What the Welcome back card says.
 class WelcomeBackSummary {
   const WelcomeBackSummary({
     required this.daysAway,
@@ -51,7 +51,7 @@ class WelcomeBackSummary {
   final List<String> shaky;
 }
 
-/// Reads [launch]'s Welcome back plan and the record into the screen's summary. Writes nothing.
+/// Reads [launch]'s Welcome back plan and the record into the card's summary. Writes nothing.
 Future<WelcomeBackSummary> welcomeBackSummary(
     Launch launch, JpStore store, ItemCatalog catalog) async {
   final plan = launch.plan!;

@@ -7,8 +7,9 @@
 // plan, so opening this page from Today never builds a second plan or takes a second intake.
 //
 // A first launch here (the seed has never run) shows the seed confirmation first, in place: it
-// has no route of its own, and Today's Start opens it through this page. A done day never reopens the session: it shows a quiet done card, so the stored
-// position and completion stay as the session left them.
+// has no route of its own, and Today's Start opens it through this page. A done day never
+// reopens the session: it shows a quiet done card, so the stored position and completion stay
+// as the session left them.
 //
 // [openReviewSession] is the one way the entry points open it: by route name under the app's
 // router, or as a plain page where no router is present (widget tests).
