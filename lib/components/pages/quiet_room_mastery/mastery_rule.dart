@@ -19,8 +19,7 @@
 //
 // The fold does not keep a Mastered state from the old clears rule (the final clear 21 or more
 // days after the review before it): no item reached it (plan 2026-11-30, A1), so a replay
-// re-derives every item under this rule. [MasteryStatus.shaky] stays readable for a cached
-// state written before the rule changed; this fold never makes an item Shaky.
+// re-derives every item under this rule.
 //
 // Unscored changes nothing. The Say-it track never counts. An attempt with a grade, source or
 // template a later build writes (`Attempt.hasUnknownValue`, plan 2026-11-30, D3) changes
@@ -158,19 +157,14 @@ int transferProbesNeeded(ItemDefLike item) {
   return need < item.probeCount ? need : item.probeCount;
 }
 
-/// New · Learning · Waiting · Mastered, plus the old rule's Shaky. `neu` because `new` is a
-/// keyword.
+/// New · Learning · Waiting · Mastered. `neu` because `new` is a keyword.
 enum MasteryStatus {
   neu,
   learning,
 
   /// Past Learning, waiting for its next surprise check (plan 2026-11-30, Task 3).
   waiting,
-  mastered,
-
-  /// The old rule's Shaky. This fold never makes it; a cached state from before the rule
-  /// changed can still read as it until the store rebuilds (jp_store.dart).
-  shaky;
+  mastered;
 
   /// The status named [name]. A name this build does not know reads as [learning], so a
   /// cached state never throws.
@@ -230,7 +224,6 @@ class MasteryState {
     this.credits = const [],
     this.lastScoredDay,
     this.masteredOn,
-    this.shakyOn,
     this.keptReviews = 0,
     this.keptClear = 0,
     this.leftLearningOn,
@@ -244,7 +237,6 @@ class MasteryState {
         credits = const [],
         lastScoredDay = null,
         masteredOn = null,
-        shakyOn = null,
         keptReviews = 0,
         keptClear = 0,
         leftLearningOn = null,
@@ -264,9 +256,6 @@ class MasteryState {
 
   /// The day the item first reached Mastered. A later reset of its checks keeps it.
   final int? masteredOn;
-
-  /// The day an old-rule state turned Shaky. This fold never sets it.
-  final int? shakyOn;
 
   /// Due reviews of the item while Mastered, and answers with the legacy `Source.keepSharp`
   /// source, and how many of them were clear (the kept rate).
@@ -295,13 +284,10 @@ class MasteryState {
           if (ticks(f) > 0) f: ticks(f)
       };
 
-  /// Whether the item waits for a surprise check: Waiting, or Mastered (an old-rule Shaky
-  /// included) after a miss reset its checks. Its next review day is then never shown: a check
-  /// date is a surprise.
+  /// Whether the item waits for a surprise check: Waiting, or Mastered after a miss reset its
+  /// checks. Its next review day is then never shown: a check date is a surprise.
   bool get waitsForCheck =>
-      (status == MasteryStatus.waiting ||
-          status == MasteryStatus.mastered ||
-          status == MasteryStatus.shaky) &&
+      (status == MasteryStatus.waiting || status == MasteryStatus.mastered) &&
       checks < kChecksToMaster;
 
   /// A copy with the given fields. A nullable day is passed as a function so it can be set to
@@ -311,7 +297,6 @@ class MasteryState {
     List<ClearRef>? credits,
     int? lastScoredDay,
     int? masteredOn,
-    int? Function()? shakyOn,
     int? keptReviews,
     int? keptClear,
     int? Function()? leftLearningOn,
@@ -324,7 +309,6 @@ class MasteryState {
         credits: credits ?? this.credits,
         lastScoredDay: lastScoredDay ?? this.lastScoredDay,
         masteredOn: masteredOn ?? this.masteredOn,
-        shakyOn: shakyOn != null ? shakyOn() : this.shakyOn,
         keptReviews: keptReviews ?? this.keptReviews,
         keptClear: keptClear ?? this.keptClear,
         leftLearningOn:
@@ -339,7 +323,6 @@ class MasteryState {
         'credits': [for (final c in credits) c.toJson()],
         'lastScoredDay': lastScoredDay,
         'masteredOn': masteredOn,
-        'shakyOn': shakyOn,
         'keptReviews': keptReviews,
         'keptClear': keptClear,
         'leftLearningOn': leftLearningOn,
@@ -360,7 +343,6 @@ class MasteryState {
         ],
         lastScoredDay: j['lastScoredDay'] as int?,
         masteredOn: j['masteredOn'] as int?,
-        shakyOn: j['shakyOn'] as int?,
         keptReviews: (j['keptReviews'] as int?) ?? 0,
         keptClear: (j['keptClear'] as int?) ?? 0,
         leftLearningOn: j['leftLearningOn'] as int?,
@@ -380,7 +362,6 @@ class MasteryState {
         other.status == status &&
         other.lastScoredDay == lastScoredDay &&
         other.masteredOn == masteredOn &&
-        other.shakyOn == shakyOn &&
         other.keptReviews == keptReviews &&
         other.keptClear == keptClear &&
         other.leftLearningOn == leftLearningOn &&
@@ -395,7 +376,6 @@ class MasteryState {
       Object.hashAll(credits),
       lastScoredDay,
       masteredOn,
-      shakyOn,
       keptReviews,
       keptClear,
       leftLearningOn,
@@ -457,8 +437,7 @@ MasteryState masteryAfter(
 
   final day = attempt.localDay;
   final credit = creditOf(attempt);
-  final wasMastered = state.status == MasteryStatus.mastered ||
-      state.status == MasteryStatus.shaky;
+  final wasMastered = state.status == MasteryStatus.mastered;
   // An answer with the legacy `Source.keepSharp` source (D18) is a kept review though its
   // item is not due. It is never a check: [_check] still requires wasDue. A lesson answer is
   // no review, so it is never a kept one either (PIN-3).
@@ -481,8 +460,6 @@ MasteryState masteryAfter(
     case MasteryStatus.waiting:
       return _check(base, attempt, credit, mastered: false);
     case MasteryStatus.mastered:
-    case MasteryStatus.shaky:
-      // A cached old-rule Shaky item was Mastered once: it folds as Mastered.
       return _check(
           base.copyWith(status: MasteryStatus.mastered), attempt, credit,
           mastered: true);

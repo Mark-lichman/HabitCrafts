@@ -12,7 +12,7 @@
 //     state and its roll-up pill. A query with more than kSearchMax hits lists the first
 //     kSearchMax and ends with a line that says so.
 //   * The browse sets (By use, Verb forms, Verb groups, Counters and tables, Words by lesson,
-//     Due today, Shaky, Not yet known) as one row of choices; the chosen set lists its topics.
+//     Due today, Not yet known) as one row of choices; the chosen set lists its topics.
 //   * A topic row opens the topic page (topic_page_widget.dart), where Practice this topic
 //     runs the session over its items. An item row opens the item page.
 //

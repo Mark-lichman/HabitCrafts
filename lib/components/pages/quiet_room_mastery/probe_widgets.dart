@@ -170,8 +170,7 @@ String checksLabel(int checks) =>
 /// word, so the chip never clashes with the session's section line (operator ruling
 /// 2026-11-05). A Waiting item shows
 /// its checks. A Mastered item shows Mastered, with its checks while a miss after Mastered has
-/// reset them. A cached old-rule Shaky item folds as Mastered (mastery_rule.dart), so it reads
-/// as Mastered. No label ever shows a date.
+/// reset them. No label ever shows a date.
 String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
   switch (s.status) {
     case MasteryStatus.neu:
@@ -188,7 +187,6 @@ String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
     case MasteryStatus.waiting:
       return '$kWaitingLabel · ${checksLabel(s.checks)}';
     case MasteryStatus.mastered:
-    case MasteryStatus.shaky:
       return s.checks >= kChecksToMaster
           ? kMasteredLabel
           : '$kMasteredLabel · ${checksLabel(s.checks)}';
@@ -199,7 +197,7 @@ String probeStateLabel(MasteryState s, {required Set<AttemptFormat> formats}) {
 /// or New. Never a date. The item page reads its band from statusBandLine
 /// (tree/item_tree_widget.dart), not from here.
 String itemStateLabel(MasteryState s) => switch (s.status) {
-      MasteryStatus.mastered || MasteryStatus.shaky => kMasteredLabel,
+      MasteryStatus.mastered => kMasteredLabel,
       MasteryStatus.waiting => kWaitingLabel,
       MasteryStatus.learning => kLearningLabel,
       MasteryStatus.neu => kNewLabel,
@@ -223,8 +221,7 @@ class ProbeStatePill extends StatelessWidget {
           t.surfaceTinted,
           t.brand600
         ),
-      // A cached old-rule Shaky item folds as Mastered.
-      MasteryStatus.mastered || MasteryStatus.shaky => (t.sage100, t.sage700),
+      MasteryStatus.mastered => (t.sage100, t.sage700),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

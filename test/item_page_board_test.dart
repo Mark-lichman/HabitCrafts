@@ -617,7 +617,7 @@ void main() {
         'checksPassedOf, the band and the Fruit line give one count for every Mastered '
         'state', () {
       final formats = AttemptFormat.values.toSet();
-      for (final status in [MasteryStatus.mastered, MasteryStatus.shaky]) {
+      for (final status in [MasteryStatus.mastered]) {
         for (var checks = 0; checks <= kChecksToMaster; checks++) {
           final state = held(status, checks);
           final g = itemGrowthOf('w1', state, formats);

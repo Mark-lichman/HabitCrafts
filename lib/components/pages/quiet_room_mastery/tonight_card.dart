@@ -12,8 +12,9 @@
 //     practice, 3 surprise checks", [todaySectionsLine]; one part names the count once, "4
 //     cards: 2 new items to learn"), and Start or Resume. No minutes. While the Discuss with
 //     Mari list holds N marks, the card ends with "Discuss with Mari (N)" ([discussCountLabel],
-//     plan 2026-12-19-navigation-and-journeys, Task 9, D13, PIN-13), which opens the list. At
-//     0 it shows no link: the list opens from Library's Practice tools.
+//     plan 2026-12-19-navigation-and-journeys, Task 9, D13, PIN-13), which opens the list. On
+//     a Welcome back day the same link sits under the Welcome back card (Task 12). At 0 it
+//     shows no link: the list opens from Library's Practice tools.
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the practice moved
 //     on the goal ([lessonMovedOf]). A day whose plan held nothing is never done (#322): the
 //     card says the course is empty ([kTonightCourseEmpty]) or that nothing is due
@@ -259,10 +260,7 @@ class LessonMoved {
 
 /// Whether [state] is past Learning: waiting for a surprise check, or Mastered.
 bool _pastLearning(MasteryState? state) => switch (state?.status) {
-      MasteryStatus.waiting ||
-      MasteryStatus.mastered ||
-      MasteryStatus.shaky =>
-        true,
+      MasteryStatus.waiting || MasteryStatus.mastered => true,
       _ => false,
     };
 
@@ -1272,15 +1270,7 @@ class TonightPanelState extends State<TonightPanel>
     final Widget card = welcome && _error != null
         ? _tonightCard(launch: null)
         : welcome
-            ? WelcomeBackWidget(
-                key: ValueKey('welcome-${launch!.day}'),
-                launch: launch,
-                store: _store,
-                catalog: _catalog,
-                clock: widget.clock,
-                onStart: () => unawaited(_startFromWelcome(launch.day)),
-                onLater: () => setState(() => _passWelcome(launch.day)),
-              )
+            ? _welcomeBackCard(launch!)
             : _tonightCard(launch: launch);
     // The milestone reminders (Task 17) sit over the card, from the goals already loaded.
     final reminders =
@@ -1299,6 +1289,41 @@ class TonightPanelState extends State<TonightPanel>
           onClosed: _afterReminder,
         ),
         card,
+      ],
+    );
+  }
+
+  /// The Welcome back card on [launch]. While the Discuss with Mari list holds N marks, the
+  /// same "Discuss with Mari (N)" link the practice card ends with sits under it, so the list
+  /// stays 1 tap from Today (operator ruling 2026-12-24). At 0 it shows no link.
+  Widget _welcomeBackCard(Launch launch) {
+    final welcome = WelcomeBackWidget(
+      key: ValueKey('welcome-${launch.day}'),
+      launch: launch,
+      store: _store,
+      catalog: _catalog,
+      clock: widget.clock,
+      onStart: () => unawaited(_startFromWelcome(launch.day)),
+      onLater: () => setState(() => _passWelcome(launch.day)),
+    );
+    if (_discuss <= 0) return welcome;
+    final t = QuietRoomTokens.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        welcome,
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: kTonightDiscussKey,
+            onPressed: () => unawaited(_openDiscuss()),
+            child: Text(discussCountLabel(_discuss),
+                style: qrText(t,
+                    size: 13, weight: FontWeight.w600, color: t.sage700)),
+          ),
+        ),
       ],
     );
   }

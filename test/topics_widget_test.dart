@@ -191,9 +191,9 @@ void main() {
     });
 
     test(
-        'a Mastered or Shaky row whose checks a miss reset has no line: it waits '
+        'a Mastered row whose checks a miss reset has no line: it waits '
         'for a surprise check', () {
-      for (final s in [MasteryStatus.mastered, MasteryStatus.shaky]) {
+      for (final s in [MasteryStatus.mastered]) {
         for (var checks = 0; checks < 3; checks++) {
           expect(
               nextReviewLine(today + 3, today, of(s, checks: checks)), isNull,
@@ -211,7 +211,6 @@ void main() {
         of(MasteryStatus.neu),
         of(MasteryStatus.learning),
         of(MasteryStatus.mastered, checks: 3),
-        of(MasteryStatus.shaky, checks: 3),
       ];
       for (final s in others) {
         expect(nextReviewLine(today + 1, today, s), isNull, reason: '$s');
@@ -427,11 +426,11 @@ void main() {
       expect(find.byType(TopicPageWidget), findsOneWidget);
     });
 
-    testWidgets('Shaky is a record set with its own page', (tester) async {
+    testWidgets('Due today is a record set with its own page', (tester) async {
       final store = JpStoreMemory();
       await pumpTopics(tester, store);
-      await tapText(tester, browseSetLabel(BrowseSet.shaky));
-      await tapKey(tester, 'topic-shaky');
+      await tapText(tester, browseSetLabel(BrowseSet.dueToday));
+      await tapKey(tester, 'topic-due');
       await settle(tester);
       expect(find.byType(TopicPageWidget), findsOneWidget);
       expect(shows(kEmptyTopicLine), isTrue);
@@ -604,7 +603,7 @@ void main() {
       expect(practiceOrder(none, none.byId('form.te')!), teIds);
     });
 
-    test('topicOf resolves the record sets due, shaky and notYet by id', () {
+    test('topicOf resolves the record sets due and notYet by id', () {
       final index = TopicIndex(
         catalog: catalog,
         grammar: grammar,
@@ -615,7 +614,6 @@ void main() {
       final notYet = topicOf(index, 'notYet')!.itemIds;
       expect(notYet, contains(teIds[0]));
       expect(notYet, isNot(contains(teIds[1])));
-      expect(topicOf(index, 'shaky')!.itemIds, isEmpty);
       expect(topicOf(index, 'use.nope'), isNull);
       // Every id the browse sets hand out resolves back to that topic, so a record-set id in
       // topicOf cannot drift from the one browse() mints.
@@ -693,7 +691,7 @@ void main() {
     });
 
     testWidgets('a topic with no items has no practice to run', (tester) async {
-      await pumpTopic(tester, JpStoreMemory(), 'shaky');
+      await pumpTopic(tester, JpStoreMemory(), 'due');
       final button = tester.widget<FilledButton>(find.ancestor(
           of: find.text(kPracticeThisTopic),
           matching: find.byType(FilledButton)));

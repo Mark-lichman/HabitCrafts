@@ -464,7 +464,7 @@ void main() {
 
     test(
         'a Mastered item needs nothing; after a miss reset its checks, it names the '
-        'checks left; a cached Shaky item reads as Mastered', () {
+        'checks left', () {
       final word = firstOf(ItemKind.word);
       final mastered = MasteryState.initial(word.id).copyWith(
           status: MasteryStatus.mastered,
@@ -474,12 +474,6 @@ void main() {
           checkFrom: () => today - 4);
       expect(remainingFor(word, mastered), [kMasteredRemains]);
       expect(remainingFor(word, mastered.copyWith(checks: 0)),
-          ['3 more right surprise checks, on days the app picks']);
-      final shaky = MasteryState.initial(word.id)
-          .copyWith(status: MasteryStatus.shaky, credits: const [
-        ClearRef(day: 1, template: 'card', production: false, probeId: 'card')
-      ]);
-      expect(remainingFor(word, shaky),
           ['3 more right surprise checks, on days the app picks']);
     });
   });

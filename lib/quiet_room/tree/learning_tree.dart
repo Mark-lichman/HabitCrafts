@@ -58,8 +58,7 @@ ItemStage stageOf(MasteryState? state) => switch (state?.status) {
       MasteryStatus.learning => ItemStage.leaves,
       MasteryStatus.waiting =>
         state!.checks > 0 ? ItemStage.petals : ItemStage.bud,
-      // An old-rule Shaky item was Mastered once (mastery_rule.dart).
-      MasteryStatus.mastered || MasteryStatus.shaky => ItemStage.blossom,
+      MasteryStatus.mastered => ItemStage.blossom,
     };
 
 /// The one stage count (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #488, D15,

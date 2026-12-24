@@ -4,8 +4,8 @@
 // anonymous or signed-out user. On the web, sign-out, account delete, and losing the user when
 // nothing is unsynced empty this browser's study record through the store wipe, which also
 // clears the sync cursor and the replay flag. A browser record that belongs to another account is wiped before
-// it can reach the new account. The profile page's "Signed-in devices" entry opens the
-// devices page.
+// it can reach the new account. The devices page opens from You's Devices row
+// (test/you_page_test.dart); the profile page has no entry since the navigation plan's Task 11.
 //
 // The two operator rulings (Checkpoint 2026-11-20): (a) on the web, a failed last sync with
 // answers left to push stops sign-out until the user picks "wait" or "sign out anyway", and
@@ -27,13 +27,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
-import 'package:habit_craft/components/pages/devices_page/devices_page_widget.dart';
-import 'package:habit_craft/components/pages/profile_page/profile_page_widget.dart'
-    show ProfileDevicesEntry;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -1442,28 +1438,6 @@ void main() {
           'Android phone');
       expect(
           jpDeviceName(isWeb: false, platform: TargetPlatform.iOS), 'iPhone');
-    });
-  });
-
-  group('the profile page entry', () {
-    testWidgets('"Signed-in devices" opens the devices page', (tester) async {
-      final router = GoRouter(routes: [
-        GoRoute(
-            path: '/',
-            builder: (_, __) => const Scaffold(body: ProfileDevicesEntry())),
-        GoRoute(
-            name: DevicesPageWidget.routeName,
-            path: DevicesPageWidget.routePath,
-            builder: (_, __) => const Scaffold(body: Text('devices page'))),
-      ]);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-
-      expect(find.text(kDevicesTitle), findsOneWidget);
-      await tester.tap(find.text(kDevicesTitle));
-      await tester.pumpAndSettle();
-
-      expect(find.text('devices page'), findsOneWidget);
     });
   });
 }
