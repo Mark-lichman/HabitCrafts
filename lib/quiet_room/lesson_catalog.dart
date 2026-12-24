@@ -191,7 +191,7 @@ class JpLessonsDoc {
     );
   }
 
-  /// The course name from the words file header.
+  /// The course name the word-card screen shows under the lesson title.
   final String course;
 
   /// The word count from the words file header, or the sum of the lesson items when the header
