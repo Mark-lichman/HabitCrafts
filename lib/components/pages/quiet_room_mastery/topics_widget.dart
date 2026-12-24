@@ -1,7 +1,7 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The Topics tab (plan 2026-11-02, Task 23, End state 9): every way to look an idea up and
-// practise it now (PIN-1).
+// The topic search (plan 2026-11-02, Task 23, End state 9), the Library's Search chip:
+// every way to look an idea up and practise it now (PIN-1).
 //   * One search box over the topic index (topic_index.dart `search`): a use, a pattern, a
 //     word, an English meaning, a conjugation form or a counter. While a query is typed, the
 //     results replace the browse sets: an item row shows its own state pill and no date

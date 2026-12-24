@@ -190,9 +190,19 @@ class _WelcomeBackWidgetState extends State<WelcomeBackWidget> {
             children: children,
           ),
         );
+    Widget notNow() => Center(
+          child: TextButton(
+            onPressed: widget.onLater,
+            child: Text(kWelcomeBackNotNow,
+                style: qrText(t, size: 12.5, color: t.inkSubtle)),
+          ),
+        );
     if (s == null) {
+      // A failed summary load keeps Not now, so the learner still reaches the Tonight card
+      // for the day: the panel keeps this card's State until the next local day.
       return card([
         qrLoadingOr(context, _error, 'Could not load the return plan:'),
+        if (_error != null && widget.onLater != null) notNow(),
       ]);
     }
     Widget line(String text) => Padding(
@@ -235,14 +245,7 @@ class _WelcomeBackWidgetState extends State<WelcomeBackWidget> {
       ],
       const SizedBox(height: 24),
       QrLoudButton(label: 'Start', onPressed: _start),
-      if (widget.onLater != null)
-        Center(
-          child: TextButton(
-            onPressed: widget.onLater,
-            child: Text(kWelcomeBackNotNow,
-                style: qrText(t, size: 12.5, color: t.inkSubtle)),
-          ),
-        ),
+      if (widget.onLater != null) notNow(),
     ]);
   }
 }

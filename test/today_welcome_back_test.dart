@@ -18,6 +18,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart'
+    show MasteryState;
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
@@ -47,9 +49,22 @@ const int back = day0 + 4;
 /// 10:00 local on [day].
 DateTime at(int day) => dayStart(day).add(const Duration(hours: 6));
 
-/// A store seeded on [day0], with a finished daily practice that day.
-Future<JpStoreMemory> awayStore() async {
-  final store = JpStoreMemory();
+/// A memory store whose mastery read fails only inside `welcomeBackSummary`: the panel's own
+/// launch and Today's other reads still succeed, so only the card's summary load fails.
+class _SummaryFailStore extends JpStoreMemory {
+  @override
+  Future<Map<String, MasteryState>> allMastery() {
+    if (StackTrace.current.toString().contains('welcomeBackSummary')) {
+      return Future.error(StateError('store read failed'));
+    }
+    return super.allMastery();
+  }
+}
+
+/// A store seeded on [day0], with a finished daily practice that day. [store] defaults to a
+/// plain memory store.
+Future<JpStoreMemory> awayStore([JpStoreMemory? store]) async {
+  store ??= JpStoreMemory();
   await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
   final first = await onLaunch(at(day0), store, catalog);
   for (final e in first.plan!.entries.take(6)) {
@@ -219,6 +234,46 @@ void main() {
     await pumpToday(tester, store, clock);
     expect(welcomeCard, findsNothing);
     expect(tonightCard, findsOneWidget);
+  });
+
+  testWidgets(
+      'a failed summary load keeps Not now, and Not now shows the Tonight card',
+      (tester) async {
+    final failing = await awayStore(_SummaryFailStore());
+    await pumpToday(tester, failing, FixedClock(at(back)));
+
+    expect(welcomeCard, findsOneWidget);
+    Finder inCard(Finder f) => find.descendant(of: welcomeCard, matching: f);
+    expect(inCard(find.textContaining('Could not load the return plan:')),
+        findsOneWidget);
+    expect(inCard(find.text('Start')), findsNothing);
+    expect(inCard(find.text(kWelcomeBackNotNow)), findsOneWidget);
+    expect(tonightCard, findsNothing);
+
+    await tester.tap(inCard(find.text(kWelcomeBackNotNow)));
+    await settle(tester);
+    expect(welcomeCard, findsNothing);
+    expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
+  });
+
+  testWidgets(
+      'a failed summary load with no Not now callback shows only the error',
+      (tester) async {
+    final failing = await awayStore(_SummaryFailStore());
+    final launch = await onLaunch(at(back), failing, catalog);
+    expect(launch.decision, LaunchDecision.welcomeBack);
+    await pumpStudyScreen(
+        tester,
+        WelcomeBackWidget(
+            launch: launch,
+            store: failing,
+            catalog: catalog,
+            clock: FixedClock(at(back))));
+    await settle(tester);
+
+    expect(
+        find.textContaining('Could not load the return plan:'), findsOneWidget);
+    expect(find.text(kWelcomeBackNotNow), findsNothing);
   });
 
   testWidgets('one missed day is no return: Today shows the Tonight card',
