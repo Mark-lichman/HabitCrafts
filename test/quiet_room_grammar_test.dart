@@ -932,6 +932,9 @@ void main() {
     addTearDown(router.dispose);
     await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
 
+    // The positive control: the lesson heading proves the screen rendered, so
+    // the absences below mean something.
+    expect(find.text('第$lesson課'), findsOneWidget);
     expect(find.text('Speak this lesson'), findsNothing);
     expect(find.byIcon(Icons.mic_none), findsNothing);
     expect(find.textContaining('drill for'), findsNothing);
