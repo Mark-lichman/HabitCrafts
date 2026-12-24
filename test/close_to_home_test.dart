@@ -55,7 +55,7 @@ DayPlan emptyPlan() => DayPlan(
       catchUpEntries: const [],
     );
 
-/// The router: the start screen at `/` and [screen] at [screenPath]. The home can push the
+/// The router: the start screen at `/` and [screen] at [screenPath]. It can push the
 /// screen, so a case can put a screen below it.
 GoRouter routerFor(Widget Function() screen, {String initial = screenPath}) =>
     GoRouter(
