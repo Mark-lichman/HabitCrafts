@@ -171,8 +171,7 @@ void main() {
         DiscussMark(itemId: id, atUtc: DateTime.utc(2026, 11, 6, 10, minute));
     expect(discussOrder([m('c', 2), m('b', 1), m('a', 2)]).map((x) => x.itemId),
         ['b', 'a', 'c']);
-    expect(discussLinkLabel(0), kDiscussWithMari);
-    expect(discussLinkLabel(3), '$kDiscussWithMari · 3');
+    expect(discussCountLabel(3), '$kDiscussWithMari (3)');
   });
 
   group('the toggle on a session card', () {

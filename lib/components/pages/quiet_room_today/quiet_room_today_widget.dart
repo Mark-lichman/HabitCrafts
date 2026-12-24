@@ -51,7 +51,7 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/local_day.dart'
     show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/tonight_card.dart'
-    show TonightPanel, TonightPanelState, readyLine;
+    show TonightPanel, readyLine;
 import '/quiet_room/goals/all_goals_widget.dart' show AllGoalsWidget;
 import '/quiet_room/goals/big_goal_widget.dart' show BigGoalWidget;
 import '/quiet_room/goals/goal_model.dart' show SkillStatus;
@@ -99,9 +99,6 @@ class QuietRoomTodayWidget extends StatefulWidget {
 }
 
 class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
-  /// The Daily practice card's panel.
-  final _lesson = GlobalKey<TonightPanelState>();
-
   /// The MAIN QUEST card, read again when a screen it opened returns.
   final _quest = GlobalKey<_MainQuestCardState>();
 
@@ -151,7 +148,6 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         catalog: widget.catalog,
         clock: widget.clock,
         goals: widget.goals,
-        panelKey: _lesson,
         onDiscussReturn: () => _quest.currentState?.refresh(),
       );
 
@@ -400,7 +396,6 @@ class DailyPracticeCard extends StatelessWidget {
     this.catalog,
     this.clock = const SystemClock(),
     this.goals = const SharedGoalSource(),
-    this.panelKey,
     this.onDiscussReturn,
   });
 
@@ -417,15 +412,11 @@ class DailyPracticeCard extends StatelessWidget {
   /// The learner's goals, which the daily practice draws from.
   final GoalSource goals;
 
-  /// The panel's key, so the screen can call [TonightPanelState.refresh].
-  final GlobalKey<TonightPanelState>? panelKey;
-
   /// Passed to [TonightPanel.onDiscussReturn].
   final VoidCallback? onDiscussReturn;
 
   @override
   Widget build(BuildContext context) => TonightPanel(
-        key: panelKey,
         store: store,
         catalog: catalog,
         clock: clock,

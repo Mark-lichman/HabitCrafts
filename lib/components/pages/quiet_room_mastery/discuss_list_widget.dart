@@ -27,7 +27,7 @@ import 'jp_store_sqlite.dart' show sharedJpStore;
 import 'local_day.dart';
 import 'review_page.dart' show qrLoadingOr;
 
-/// The toggle's label, the list's title and Today's quiet link.
+/// The toggle's label, the list's title and the practice card's link.
 const String kDiscussWithMari = 'Discuss with Mari';
 
 /// The toggle's label on a marked item.
@@ -39,10 +39,6 @@ const String kDiscussed = 'Discussed';
 /// The list with no mark in it.
 const String kDiscussEmpty =
     'Nothing to discuss yet. Mark a card with "Discuss with Mari" to add it here.';
-
-/// Today's quiet link: the plain label, with the count when the list holds any.
-String discussLinkLabel(int count) =>
-    count > 0 ? '$kDiscussWithMari · $count' : kDiscussWithMari;
 
 /// The quiet "Discuss with Mari" toggle for [itemId]. Reads the item's mark from [store] and
 /// sets or clears it on a tap. Writes nothing else (PIN-6).
