@@ -26,13 +26,12 @@
 //     ([LessonStanding.oldestUnfinished], daily_choosing.dart), its items, its minutes and its
 //     source ([homeLessonMetaLine]). Start lesson, or a tap on the card, opens that lesson's
 //     session ([openLessonSession], the lesson session route). All parts opens that lesson's
-//     sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys,
-//     Task 5, D12, PIN-12). "Choose another" lists the other
-//     unfinished lessons, oldest first, and a tap opens one. With no
-//     sheet, or every lesson finished, the card says so and opens Your tree. The home lesson
-//     card is the way in to New: daily practice takes New from the lessons the learner added, and
-//     foundation items, which sit on no lesson, pass the filter, so a learner with no lesson
-//     answer and no studied lesson gets New from a first lesson here;
+//     sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys, Task 5,
+//     D12, PIN-12). "Choose another" lists the other unfinished lessons, oldest first, and a tap
+//     opens one. With no sheet, or every lesson finished, the card says so and opens Your tree.
+//     The home lesson card is the way in to New: daily practice takes New from the lessons the
+//     learner added, and foundation items, which sit on no lesson, pass the filter, so a learner
+//     with no lesson answer and no studied lesson gets New from a first lesson here;
 //   * last, the Your tree card (Task 14, board LTHome, #492, D21): the course's items by stage
 //     ([gardenCountOf], the one count the core skills' studied count calls too), each count
 //     beside the stage's icon and name, and See your tree. It shows while the course holds a
@@ -40,8 +39,8 @@
 //
 // [TonightCard] only draws: [TonightPanel] resolves the launch and hands it the launch, what
 // moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice, `onOpenLesson`,
-// `onOpenLessonPage` and `onOpenTree`. The panel opens the Review session for Start, which shows the seed
-// confirmation itself on a first launch (review_page.dart).
+// `onOpenLessonPage` and `onOpenTree`. The panel opens the Review session for Start, which shows
+// the seed confirmation itself on a first launch (review_page.dart).
 //
 // When the launch is a return after a break (`LaunchDecision.welcomeBack`, relaunch.dart, D9,
 // PIN-9), [TonightPanel] shows the Welcome back card (welcome_back_widget.dart) in place of the

@@ -3,10 +3,10 @@
 //
 // Its chips are Your tree, Lessons, Search and Resources, in that order, and it opens on Your
 // tree. Each chip, tapped, shows its own view: Your tree; the sheet lessons, each row opening
-// its sheet lesson page (Task 5); the topic search with no back button, in place of the old search box;
-// and the Resources articles. An account with sheets and no course lists its sheet lessons
-// on the Lessons chip, and its Search opens with no error. The Japanese vocabulary card and
-// the link to the lesson path are gone. A tap on the Lessons chip reads the lessons again, so
+// its sheet lesson page (Task 5); the topic search with no back button, in place of the old
+// search box; and the Resources articles. An account with sheets and no course lists its sheet
+// lessons on the Lessons chip, and its Search opens with no error. The Japanese vocabulary card
+// and the link to the lesson path are gone. A tap on the Lessons chip reads the lessons again, so
 // a sheet that became ready shows and a read that failed is retried (#594).
 // docs/japanese-lessons.md says the same of the chips, and the last group holds it to that.
 
