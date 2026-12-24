@@ -2,7 +2,7 @@
 name: an-account-whose-only-material-is-a-sheet-has-no-item-catalog-so-the-lesson-session-and-the-onboarding-tree-step-throw-coursenomaterial
 description: "A learner whose only material is an uploaded sheet gets CourseNoMaterial from ItemCatalog.load, so pills and the tree step dead-end."
 metadata:
-  promoted: dev/2026-12-18-sheet-upload-and-extraction@phase-3
+  promoted: dev/2026-12-23-navigation-and-journeys@phase-1
   type: project
   keywords: [CourseNoMaterial, ItemCatalog.load, sheets-only account, lesson_session_page, TreeStep, goal_steps, CourseMaterial.loadable, uploaded items, ready sheet, kSheetUploadReady, Your tree, no mastery]
   provenance: agent-unverified
@@ -38,5 +38,10 @@ Update, navigation-and-journeys phase 1 (Task 17, #564; audit-sourced, one const
 - Home now builds its Tonight plan over the ready-sheet items, so a sheets-only account sees Start and Extra practice where it saw the pick-material line. Start opens `SessionWidget`, and `SessionWidget._start` in `lib/components/pages/quiet_room_mastery/session_widget.dart` still awaits `JpGrammarData.load()` with no `CourseNoMaterial` arm. The session never starts, and `initState` does not await `_start`. `SeedConfirmWidget._confirm` calls the same load. The audit parked this as an ask: absorb a catch with an empty grammar, or file a task. No ruling was threaded at land.
 - `launchLessons` in `lib/components/pages/quiet_room_mastery/relaunch.dart` returns null on any failure. A failed ready-sheet read therefore looked the same as no sheet and showed the pick-material line. Task 17 added an optional `onError` and a `noCourseError` helper so a caller can tell the two apart. The root cause sits in `readySheetLean` and `courseLessonSheets`, which turn a failed read into no sheet. A fence kept the task out of both files, so they are left for a ruling.
 - Task 17 edited `relaunch.dart` though no plan Files row named it. The change is backward compatible.
+
+Update, navigation-and-journeys phase 2 (seed-1, #589; read at the landed tip):
+- The Start and Confirm gap named above is fixed. `JpGrammarData.loadOrNoCourse` in `lib/components/pages/quiet_room_grammar/jp_study_kit.dart` catches only `CourseNoMaterial` and returns null. `SessionWidget._start` builds its cards over an empty grammar map for null. `SeedConfirmWidget._confirm` passes null prefs and null grammar for null. See [[a-seed-confirm-with-no-course-grammar-skips-the-v2-import-instead-of-running-it-over-an-empty-grammar]].
+- The narrow catch matters: `CourseNoMaterial` extends `CourseUnavailable`, so a catch widened to the parent would fail open on an offline read. `test/home_sheets_only_test.dart` now throws the parent `CourseUnavailable` as well, after an audit Nit asked for it.
+- `ItemCatalog.loadOrNoCourse` is in `lib/components/pages/quiet_room_mastery/item_catalog.dart` and is used by `review_page.dart` and `tonight_card.dart`. The other `ItemCatalog.load()` callers listed above were not swept in this phase.
 
 Grounding at phase 2: rung 2 (the `_refinery` worktree of this run, tip d746cff). The session page line was read there. The tree step claim and the mastery claim rest on audit rationale and were not re-read. Verify still present before acting: Grep `courseItemLookup` in `lib/quiet_room/lessons/lesson_session_page.dart` (it replaced `ItemCatalog.load` at line 187 in phase 3), and Grep `ItemCatalog.load` in `lib/quiet_room/onboarding/goal_steps.dart` for item 2.
