@@ -783,8 +783,9 @@ void main() {
       }
     }
 
-    testWidgets('Today ends with a quiet Study record link that opens it',
-        (tester) async {
+    // Only Progress opens the Study record (plan 2026-12-19-navigation-and-journeys, Task 9,
+    // D5, PIN-5). test/quiet_room_nav_test.dart covers Progress's link.
+    testWidgets('Today has no Study record link', (tester) async {
       final hub = await seededHub();
       final router = GoRouter(routes: [
         GoRoute(path: '/', builder: (_, __) => hub),
@@ -798,17 +799,9 @@ void main() {
       await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
       await settle(tester);
 
-      final link = find.text('Study record');
-      expect(link, findsOneWidget);
-      // Under the daily practice card.
-      expect(
-          tester.getTopLeft(link).dy,
-          greaterThan(
-              tester.getTopLeft(find.byKey(const ValueKey('today-card'))).dy));
-
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(find.text('the study record page'), findsOneWidget);
+      expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
+      expect(find.text('Study record'), findsNothing);
+      expect(find.text('the study record page'), findsNothing);
     });
 
     test('the app router registers the page by name', () {

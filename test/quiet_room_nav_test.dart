@@ -248,9 +248,11 @@ void main() {
       expect(find.textContaining('days kept'), findsNothing);
       expect(find.text('Your habits did not load.'), findsNothing);
       expect(find.textContaining('left today'), findsNothing);
-      // The Daily practice card and the quiet links stay.
+      // The Daily practice card stays. The quiet links are gone (plan
+      // 2026-12-19-navigation-and-journeys, Task 9, PIN-5): only Progress opens the Study record.
       expect(find.byType(DailyPracticeCard), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Study record'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Study record'), findsNothing);
+      expect(find.text('Study record'), findsNothing);
     });
 
     testWidgets(
