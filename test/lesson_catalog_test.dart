@@ -229,7 +229,7 @@ void main() {
       expect(doc.itemCount, words.length);
     });
 
-    test('the library card fields: course, lesson count, item count', () {
+    test('the words file header fields: course, lesson count, item count', () {
       expect(doc.course, isNotEmpty);
       expect(doc.course, rawLessons['course']);
       expect(doc.itemCount, rawLessons['itemCount']);
