@@ -17,7 +17,10 @@
 //     its lessons as pills, and each sheet's Studied switch with a preview line and a confirm
 //     (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13, D14). A lesson pill opens that
 //     lesson's sheet lesson page. An account with no material sees the empty tree with Add a
-//     sheet.
+//     sheet. Over the tree sits Practice tools ([kLibraryPracticeTools], plan
+//     2026-12-19-navigation-and-journeys, Task 10, PIN-4, PIN-13): the Conjugation, Verb
+//     pairs and Numbers and counters drills and the Discuss with Mari list. When a tool
+//     returns, Your tree reads the record again.
 //   * Lessons: every sheet lesson, the same lessons Your tree draws (`courseLessonSheets`), so
 //     an account with sheets and no course lists them too (#564). A row opens that lesson's
 //     sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys,
@@ -45,6 +48,10 @@ import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/library_detail_page/library_detail_page_widget.dart';
+import '/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
+    show QuietRoomDrillsWidget;
+import '/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussListWidget, kDiscussWithMari;
 import '/components/pages/quiet_room_mastery/topics_widget.dart'
     show QuietRoomTopicsWidget;
 import '/quiet_room/course_source.dart' show CourseNoMaterial;
@@ -77,6 +84,50 @@ class QuietRoomLibraryWidget extends StatefulWidget {
   @override
   State<QuietRoomLibraryWidget> createState() => _QuietRoomLibraryWidgetState();
 }
+
+/// The title of the Practice tools section on Your tree's view (PIN-4).
+const String kLibraryPracticeToolsTitle = 'Practice tools';
+
+/// The key of the Practice tools section.
+const ValueKey<String> kLibraryPracticeToolsKey =
+    ValueKey('library-practice-tools');
+
+/// One Practice tool: its button's label, and the route and query it opens.
+typedef LibraryPracticeTool = ({
+  String label,
+  String route,
+  Map<String, String> params,
+});
+
+/// The Practice tools, in the order the section shows them: the Conjugation, Verb pairs and
+/// Numbers and counters drills, then the Discuss with Mari list (PIN-4, PIN-13).
+final List<LibraryPracticeTool> kLibraryPracticeTools = [
+  (
+    label: 'Conjugation',
+    route: QuietRoomDrillsWidget.routeName,
+    params: const {'mode': 'conjugation'},
+  ),
+  (
+    label: 'Verb pairs',
+    route: QuietRoomDrillsWidget.routeName,
+    params: const {'mode': 'pairs'},
+  ),
+  (
+    label: 'Numbers and counters',
+    route: QuietRoomDrillsWidget.routeName,
+    params: const {'mode': 'reference'},
+  ),
+  (
+    label: kDiscussWithMari,
+    route: DiscussListWidget.routeName,
+    params: const {},
+  ),
+];
+
+/// The share of the space under the chips that Practice tools may take. The rest stays
+/// Your tree's, and the section scrolls inside its share on a short screen or a large text
+/// scale.
+const double kLibraryPracticeToolsMaxShare = 0.4;
 
 /// The Library's chips, in the order the bar shows them.
 enum LibraryChip { tree, lessons, search, resources }
@@ -142,6 +193,9 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   bool _sheetsFailed = false;
   // Counts the reads, so a slow read that a newer one overtook changes nothing.
   int _sheetReads = 0;
+  // Counts the Practice tools that returned. Your tree is keyed by it, so it reads the
+  // record again after a drill.
+  int _toolReturns = 0;
 
   @override
   void initState() {
@@ -232,8 +286,10 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
             Expanded(
                 child: switch (_chip) {
               // A new course upload gives a new key, so the tree reads the new course.
-              LibraryChip.tree =>
-                YourTree(key: ValueKey('library-tree $changes')),
+              LibraryChip.tree => _treeView(
+                  t,
+                  YourTree(
+                      key: ValueKey('library-tree $changes $_toolReturns'))),
               LibraryChip.lessons => _lessons(t),
               LibraryChip.search => QuietRoomTopicsWidget(
                   key: ValueKey('library-search $changes'), showBack: false),
@@ -269,6 +325,72 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
         ),
       ),
     );
+  }
+
+  /// The first view: Practice tools over [tree]. The section takes at most
+  /// [kLibraryPracticeToolsMaxShare] of the height and scrolls inside it.
+  Widget _treeView(QuietRoomTokens t, Widget tree) => LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: box.maxHeight * kLibraryPracticeToolsMaxShare),
+              child: SingleChildScrollView(child: _practiceTools(t)),
+            ),
+            Expanded(child: tree),
+          ],
+        ),
+      );
+
+  /// The Practice tools section: the three drills and the Discuss with Mari list.
+  Widget _practiceTools(QuietRoomTokens t) => Padding(
+        key: kLibraryPracticeToolsKey,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(kLibraryPracticeToolsTitle,
+                style: GoogleFonts.schibstedGrotesk(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 11.5 * 0.04,
+                    color: t.inkSubtle)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final tool in kLibraryPracticeTools) _toolButton(t, tool),
+            ]),
+          ],
+        ),
+      );
+
+  Widget _toolButton(QuietRoomTokens t, LibraryPracticeTool tool) => Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _openTool(tool),
+          child: Container(
+            constraints:
+                const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
+            decoration: BoxDecoration(
+              color: t.surface,
+              border: Border.all(color: t.border, width: 1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Text(tool.label,
+                style: GoogleFonts.schibstedGrotesk(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: t.inkStrong)),
+          ),
+        ),
+      );
+
+  /// Opens [tool], then has Your tree read the record again when it returns.
+  Future<void> _openTool(LibraryPracticeTool tool) async {
+    await context.pushNamed(tool.route, queryParameters: tool.params);
+    if (mounted) setState(() => _toolReturns++);
   }
 
   Widget _lessons(QuietRoomTokens t) {
