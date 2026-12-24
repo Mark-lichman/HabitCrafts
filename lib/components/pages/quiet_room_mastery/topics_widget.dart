@@ -67,10 +67,12 @@ class QuietRoomTopicsWidget extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog, or an empty one for an account with no course
+  /// (`ItemCatalog.loadOrNoCourse`).
   final ItemCatalog? catalog;
 
-  /// Null loads the shipped grammar file.
+  /// Null loads the shipped grammar file, or an empty map for an account with no course
+  /// (`JpGrammarData.loadOrNoCourse`).
   final Map<String, dynamic>? grammar;
   final Clock clock;
 
