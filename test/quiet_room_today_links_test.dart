@@ -195,4 +195,22 @@ void main() {
     expect(doc, isNot(contains('serves the Japanese home')));
     expect(doc, isNot(contains('The Japanese home is **Today**')));
   });
+
+  // Task 9 deletes Today's quiet links, so no comment in lib may still name them as a way in.
+  // The Discuss list opens from Library's Practice tools and from Today's practice card.
+  test('no lib comment names Today\'s quiet links as a way in', () {
+    final stale = <String>[];
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      // Line breaks and comment markers are folded, so a rewrapped comment still matches.
+      final text = entity
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s*\n\s*(///?)?\s*'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      if (RegExp(r"Today's quiet links?\b").hasMatch(text)) {
+        stale.add(entity.path);
+      }
+    }
+    expect(stale, isEmpty);
+  });
 }
