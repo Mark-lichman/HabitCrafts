@@ -913,11 +913,15 @@ void main() {
     });
   });
 
-  testWidgets('Speak this lesson opens the drill for the lesson shown',
+  // Speak this lesson left the grammar screen for the sheet lesson page (plan
+  // 2026-12-19-navigation-and-journeys, Task 4, sheet_lesson_page_test.dart).
+  testWidgets('the grammar screen has no Speak this lesson and opens no drill',
       (tester) async {
     final lesson = firstLesson()['lesson'] as int;
     final router = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, __) => const QuietRoomGrammarWidget()),
+      GoRoute(
+          path: '/',
+          builder: (_, __) => QuietRoomGrammarWidget(initialLesson: lesson)),
       GoRoute(
         name: QuietRoomSpeakWidget.routeName,
         path: QuietRoomSpeakWidget.routePath,
@@ -928,10 +932,9 @@ void main() {
     addTearDown(router.dispose);
     await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
 
-    await tester.tap(find.text('Speak this lesson'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('drill for $lesson'), findsOneWidget);
+    expect(find.text('Speak this lesson'), findsNothing);
+    expect(find.byIcon(Icons.mic_none), findsNothing);
+    expect(find.textContaining('drill for'), findsNothing);
   });
 
   group('the attempts the screen writes (Task 9: D17, PIN-3, PIN-14)', () {
