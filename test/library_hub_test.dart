@@ -3,7 +3,7 @@
 //
 // Its chips are Your tree, Lessons, Search and Resources, in that order, and it opens on Your
 // tree. Each chip, tapped, shows its own view: Your tree; the sheet lessons, each row opening
-// its lesson session; the topic search with no back button, in place of the old search box;
+// its sheet lesson page (Task 5); the topic search with no back button, in place of the old search box;
 // and the Resources articles. An account with sheets and no course lists its sheet lessons
 // on the Lessons chip, and its Search opens with no error. The Japanese vocabulary card and
 // the link to the lesson path are gone. A tap on the Lessons chip reads the lessons again, so
@@ -31,8 +31,8 @@ import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
-import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart'
-    show LessonSessionPage;
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart'
     show YourTree, kYourTreeTitle;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -202,7 +202,8 @@ void main() {
     expect(find.text('Reading tips'), findsNothing);
   });
 
-  testWidgets('a row on the Lessons chip opens that lesson\'s session',
+  testWidgets(
+      'a row on the Lessons chip opens that lesson\'s sheet lesson page',
       (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
@@ -215,7 +216,7 @@ void main() {
     await settle(tester);
     expect(
         find.byWidgetPredicate(
-            (w) => w is LessonSessionPage && w.lessonId == 'L30.1'),
+            (w) => w is SheetLessonPage && w.lessonId == 'L30.1'),
         findsOneWidget);
   });
 
@@ -448,7 +449,8 @@ void main() {
       expect(
           home,
           contains('The Lessons chip lists the sheet lessons Your tree draws '
-              '(`courseLessonSheets`), and a row opens that lesson\'s session.'));
+              '(`courseLessonSheets`), and a row opens that lesson\'s sheet '
+              'lesson page.'));
       expect(home, contains('It has no Week rows and no vocabulary card'));
       expect(
           home,

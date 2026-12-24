@@ -138,8 +138,10 @@ and the Extra practice card. After a break of `kReturnModeDaysMissed` or more mi
 Welcome back card (`welcome_back_widget.dart`) stands in for the Tonight card, with its Start
 and Not now (`test/today_welcome_back_test.dart`). Under the practice card Today shows one
 lesson card: the oldest unfinished lesson with its
-items, minutes and source, and Choose another for the other unfinished lessons. A tap opens
-that lesson's session (`/quietRoomLessonSession`). Under the lesson card, a separate Your tree
+items, minutes and source, then Start lesson, All parts and Choose another for the other
+unfinished lessons. Start lesson, or a tap on the card, opens that lesson's session
+(`/quietRoomLessonSession`), and All parts opens its sheet lesson page
+(`/quietRoomSheetLesson`, `test/lesson_rows_open_page_test.dart`). Under the lesson card, a separate Your tree
 card shows the course's items by stage, each count beside its stage icon and name, with See
 your tree. The Your tree card shows while the course holds a sheet. While Welcome back shows,
 the lesson card and the Your tree card wait behind it, and Not now or Start brings them back.
@@ -147,11 +149,11 @@ the lesson card and the Your tree card wait behind it, and Not now or Start brin
 `test/lesson_launch_test.dart` holds the tap, and `test/home_cards_doc_test.dart` holds this
 paragraph to the card labels. The Library's chips are Your tree, Lessons, Search and Resources,
 and it opens on Your tree. The Lessons chip lists the sheet lessons Your tree draws
-(`courseLessonSheets`), and a row opens that lesson's session. It has no Week rows and no
+(`courseLessonSheets`), and a row opens that lesson's sheet lesson page. It has no Week rows and no
 vocabulary card (`test/library_hub_test.dart`, `test/library_week_rows_test.dart`). The Search
 chip embeds the topic search with no back button. The Your tree chip shows each sheet with its lessons and
 its Studied switch, which asks for a confirm after a line of what moves, and a lesson pill opens
-that lesson's session (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). Today
+that lesson's sheet lesson page (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). Today
 carries the quiet links (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`): the drills,
 the Discuss with Mari list and the Study record. `nav.dart` serves Today at `/` and
 `/homePage` signed in, and the login signed out. `test/quiet_room_today_links_test.dart` holds
