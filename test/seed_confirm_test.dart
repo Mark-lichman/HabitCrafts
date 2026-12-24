@@ -18,9 +18,13 @@ import 'package:habit_craft/components/pages/quiet_room_grammar/jp_study_kit.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
     show ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart'
+    show kNoteCanUseIt;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
+    show kV2CanUseIt, kV2MigrationFlag, kV2ReviewNeeded, kV2SelfCheckPrefix;
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -82,8 +86,10 @@ class Page {
       find.text('$n lessons ticked').evaluate().isNotEmpty;
 }
 
-Future<Page> pumpConfirm(WidgetTester tester) async {
-  SharedPreferences.setMockInitialValues({});
+/// [prefs] is what the device's `SharedPreferences` holds before the page opens.
+Future<Page> pumpConfirm(WidgetTester tester,
+    {Map<String, Object> prefs = const {}}) async {
+  SharedPreferences.setMockInitialValues({...prefs});
   tester.view.physicalSize = const Size(1000, 4000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -166,6 +172,47 @@ void main() {
 
     expect(p.seeded, 1);
     expect(await p.store.seeds(), isEmpty);
+    expect(await p.store.attempts(), isEmpty, reason: 'PIN-7');
+  });
+
+  // A course account has course grammar (the fixture course, flutter_test_config.dart), so
+  // Confirm passes the device's prefs and the grammar file to the seed, and the v2 keys
+  // import. The account with sheets and no course is the other arm (home_sheets_only_test.dart).
+  // No lesson is ticked here, so the seed itself writes nothing: every seed and note in the
+  // store came from the v2 keys.
+  testWidgets(
+      'Confirm on a course account imports the v2 keys from the device prefs: '
+      'review_needed is due today, can_use_it is a note, and the import flag is set',
+      (tester) async {
+    final points = catalog.ofKind(ItemKind.grammar).toList();
+    final due = points.first;
+    final noted = points.last;
+    expect(due.id, isNot(noted.id));
+    final p = await pumpConfirm(tester, prefs: {
+      '$kV2SelfCheckPrefix${due.id}': kV2ReviewNeeded,
+      '$kV2SelfCheckPrefix${noted.id}': kV2CanUseIt,
+    });
+    for (final key in ['word', 'grammar']) {
+      if (p.toggleLabel(key) == kSeedSelectAll) await p.tapToggle(key);
+      await p.tapToggle(key);
+    }
+    expect(p.showsCount(0), isTrue);
+    expect(await p.store.meta(kV2MigrationFlag), isNull,
+        reason: 'nothing imports before Confirm');
+
+    final confirm = find.text('Confirm');
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await p.settle();
+    await p.settle();
+
+    expect(find.textContaining('Could not save the lessons'), findsNothing);
+    expect(p.seeded, 1);
+    expect(await p.store.meta(kV2MigrationFlag), isNotNull);
+    final seeds = await p.store.seeds();
+    expect([for (final s in seeds) s.itemId], [due.id]);
+    expect(seeds.single.dueDay, localDay(DateTime(2026, 11, 5, 10)));
+    expect((await p.store.item(noted.id))!.note, kNoteCanUseIt);
     expect(await p.store.attempts(), isEmpty, reason: 'PIN-7');
   });
 
