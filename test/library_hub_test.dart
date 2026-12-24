@@ -8,8 +8,10 @@
 // on the Lessons chip, and its Search opens with no error. The Japanese vocabulary card and
 // the link to the lesson path are gone. A tap on the Lessons chip reads the lessons again, so
 // a sheet that became ready shows and a read that failed is retried (#594).
+// docs/japanese-lessons.md says the same of the chips, and the last group holds it to that.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -411,6 +413,70 @@ void main() {
       expect(find.textContaining('Could not open Topics'), findsNothing);
       expect(caught.stop().where((r) => r.reason == 'while loading the topics'),
           isEmpty);
+    });
+  });
+
+  // docs/japanese-lessons.md taught the removed vocabulary card and the removed link to the
+  // lesson path. Its Library sentences must name the chips the code holds, read from the
+  // code, and must not bring either removed entry back.
+  group('docs/japanese-lessons.md on the Library', () {
+    late String home;
+
+    setUpAll(() {
+      final text = File('docs/japanese-lessons.md')
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
+      final start = text.indexOf('\nThe Japanese home is **Today**');
+      expect(start, isNot(-1),
+          reason: 'docs/japanese-lessons.md has no Japanese home paragraph');
+      final end = text.indexOf('\n\n', start + 1);
+      home = text
+          .substring(start, end == -1 ? text.length : end)
+          .replaceAll(RegExp(r'\s+'), ' ');
+    });
+
+    test('names the chips in the bar\'s order, and the opening chip', () {
+      final labels = LibraryChip.values.map(libraryChipLabel).toList();
+      final named = '${labels.sublist(0, labels.length - 1).join(', ')} '
+          'and ${labels.last}';
+      expect(home, contains('The Library\'s chips are $named,'));
+      expect(
+          home, contains('it opens on ${libraryChipLabel(LibraryChip.tree)}.'));
+    });
+
+    test('says what the Lessons, Search and Your tree chips hold', () {
+      expect(
+          home,
+          contains('The Lessons chip lists the sheet lessons Your tree draws '
+              '(`courseLessonSheets`), and a row opens that lesson\'s session.'));
+      expect(home, contains('It has no Week rows and no vocabulary card'));
+      expect(
+          home,
+          contains('The Search chip embeds the topic search with no back '
+              'button.'));
+      expect(
+          home,
+          contains('The Your tree chip shows each sheet with its lessons and '
+              'its Studied switch'));
+    });
+
+    test('names the tests that hold those sentences, and each exists', () {
+      for (final path in const [
+        'test/library_hub_test.dart',
+        'test/library_week_rows_test.dart',
+        'test/library_lessons_open_test.dart',
+        'test/library_tree_test.dart',
+      ]) {
+        expect(home, contains('`$path`'));
+        expect(File(path).existsSync(), isTrue, reason: '$path is missing');
+      }
+    });
+
+    test('does not bring back the vocabulary card or the lesson path link', () {
+      expect(home, isNot(contains('vocabulary card opens')));
+      expect(home, isNot(contains('links to the lesson path')));
+      expect(home, isNot(contains('Lessons tab')));
+      expect(home, isNot(contains('Your tree tab')));
     });
   });
 }

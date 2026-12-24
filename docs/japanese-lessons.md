@@ -141,9 +141,11 @@ card shows the course's items by stage, each count beside its stage icon and nam
 your tree. The Your tree card shows while the course holds a sheet.
 `test/quiet_room_today_tonight_test.dart` and `test/home_board_test.dart` hold that,
 `test/lesson_launch_test.dart` holds the tap, and `test/home_cards_doc_test.dart` holds this
-paragraph to the card labels. The Library's Japanese vocabulary card opens the Review session.
-The Library's Lessons tab links to the lesson path and has no Week rows
-(`test/library_week_rows_test.dart`). Its Your tree tab shows each sheet with its lessons and
+paragraph to the card labels. The Library's chips are Your tree, Lessons, Search and Resources,
+and it opens on Your tree. The Lessons chip lists the sheet lessons Your tree draws
+(`courseLessonSheets`), and a row opens that lesson's session. It has no Week rows and no
+vocabulary card (`test/library_hub_test.dart`, `test/library_week_rows_test.dart`). The Search
+chip embeds the topic search with no back button. The Your tree chip shows each sheet with its lessons and
 its Studied switch, which asks for a confirm after a line of what moves, and a lesson pill opens
 that lesson's session (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). The signed-in Today screen carries the same quiet links as
 the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
