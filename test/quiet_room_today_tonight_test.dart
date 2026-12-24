@@ -208,14 +208,14 @@ class _PendingGoals extends GoalSource {
 /// Pumps Today on [store] at [day0] under a router whose Discuss list route shows a stub, and
 /// returns the router so a test can pop the list.
 Future<GoRouter> pumpTodayWithDiscussList(WidgetTester tester, JpStore store,
-    {GoalSource goals = const SharedGoalSource()}) async {
+    {GoalSource goals = const SharedGoalSource(), int day = day0}) async {
   final router = GoRouter(routes: [
     GoRoute(
       path: '/',
       builder: (_, __) => QuietRoomTodayWidget(
         store: store,
         catalog: catalog,
-        clock: FixedClock(at(day0)),
+        clock: FixedClock(at(day)),
         goals: goals,
       ),
     ),
@@ -757,6 +757,49 @@ void main() {
 
       expect(ready, findsOneWidget,
           reason: 'the MAIN QUEST card read the store again');
+    });
+  });
+
+  // A Welcome back day shows the Welcome back card in place of the practice card, so the
+  // Discuss link sits under it (operator ruling 2026-12-24): rank 10 stays 1 tap from Today.
+  group('a Welcome back day keeps the Discuss link (PIN-13)', () {
+    tearDown(resetWelcomePassedDay);
+
+    // Four days after the finished day0 session: three missed days, so Welcome back.
+    const back = day0 + 4;
+    final welcomeCard = find.byKey(const ValueKey('welcome-back-card'));
+
+    testWidgets(
+        '"Discuss with Mari (2)" under the Welcome back card opens the list',
+        (tester) async {
+      final store = await doneStore();
+      final words = catalog.ofKind(ItemKind.word).toList();
+      await store.setDiscuss(words[0].id, atUtc: at(day0 - 1).toUtc());
+      await store.setDiscuss(words[1].id, atUtc: at(day0).toUtc());
+
+      await pumpTodayWithDiscussList(tester, store,
+          goals: const EmptyGoalSource(), day: back);
+      expect(welcomeCard, findsOneWidget);
+      expect(lessonCard, findsNothing, reason: 'Welcome back stands in for it');
+      final link = find.widgetWithText(TextButton, 'Discuss with Mari (2)');
+      expect(link, findsOneWidget);
+      expect(find.byKey(kTonightDiscussKey), findsOneWidget);
+
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('opened the Discuss list'), findsOneWidget,
+          reason: 'one tap from Today opens the list');
+    });
+
+    testWidgets('no Discuss link under the Welcome back card at 0 marks',
+        (tester) async {
+      final store = await doneStore();
+      await pumpTodayWithDiscussList(tester, store,
+          goals: const EmptyGoalSource(), day: back);
+      expect(welcomeCard, findsOneWidget);
+      expect(find.byKey(kTonightDiscussKey), findsNothing);
+      expect(find.textContaining(kDiscussWithMari), findsNothing);
     });
   });
 

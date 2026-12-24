@@ -3,10 +3,10 @@
 // page (Task 23) read it; it writes nothing.
 //
 // A `Topic` is any set of items: a use, a verb form, a verb group, a reference table, the
-// words of a lesson, or one of the record's sets (Due today, Shaky, Not yet known). It shows
-// counts by state, "7 of 9 mastered · 1 shaky", never a bare percentage, and one pill by the
-// roll-up of D16 ([rollUp]): Mastered when every item is Mastered, Shaky when any is Shaky,
-// Learning when any has an attempt, New otherwise. An item's state is its own (PIN-1): the
+// words of a lesson, or one of the record's sets (Due today, Not yet known). It shows counts
+// by state, "7 of 9 mastered · 1 learning", never a bare percentage, and one pill by the
+// roll-up of D16 ([rollUp]): Mastered when every item is Mastered, Learning when any has an
+// attempt, New otherwise. An item's state is its own (PIN-1): the
 // index reads `MasteryState`, never a lesson number.
 //
 // Search covers the catalog rows' titles, the grammar points' plain English headings
@@ -38,7 +38,6 @@ enum BrowseSet {
   countersAndTables,
   wordsByLesson,
   dueToday,
-  shaky,
   notYetKnown,
 }
 
@@ -50,17 +49,15 @@ String browseSetLabel(BrowseSet s) => switch (s) {
       BrowseSet.countersAndTables => 'Counters and tables',
       BrowseSet.wordsByLesson => 'Words by lesson',
       BrowseSet.dueToday => 'Due today',
-      BrowseSet.shaky => 'Shaky',
       BrowseSet.notYetKnown => 'Not yet known',
     };
 
-/// The topic pill (D16 roll-up): Mastered when every item is Mastered, Shaky when any is
-/// Shaky, Learning when any has an attempt, New otherwise. An empty topic is New.
+/// The topic pill (D16 roll-up): Mastered when every item is Mastered, Learning when any has
+/// an attempt, New otherwise. An empty topic is New.
 MasteryStatus rollUp(Iterable<MasteryStatus> states) {
   var any = false, attempted = false, allMastered = true;
   for (final s in states) {
     any = true;
-    if (s == MasteryStatus.shaky) return MasteryStatus.shaky;
     if (s != MasteryStatus.neu) attempted = true;
     if (s != MasteryStatus.mastered) allMastered = false;
   }
@@ -74,21 +71,18 @@ class TopicCounts {
     this.neu = 0,
     this.learning = 0,
     this.mastered = 0,
-    this.shaky = 0,
   });
 
   final int neu;
   final int learning;
   final int mastered;
-  final int shaky;
 
-  int get total => neu + learning + mastered + shaky;
+  int get total => neu + learning + mastered;
 
-  /// "7 of 9 mastered · 1 shaky · 1 learning": always with its denominator, never a
+  /// "7 of 9 mastered · 1 learning · 1 new": always with its denominator, never a
   /// percentage; a state with no item is left out.
   String get label => [
         '$mastered of $total mastered',
-        if (shaky > 0) '$shaky shaky',
         if (learning > 0) '$learning learning',
         if (neu > 0) '$neu new',
       ].join(' · ');
@@ -106,7 +100,7 @@ class Topic {
   });
 
   /// Stable: `use.<id>`, `form.<form>`, `group.<n>`, `table.<id>`, `lesson.<n>.words`,
-  /// `due`, `shaky`, `notYet`.
+  /// `due`, `notYet`.
   final String id;
   final String title;
   final String? subtitle;
@@ -261,7 +255,7 @@ class TopicIndex {
       for (final i in itemIds)
         if (catalog.byId(i) != null) i
     ];
-    var neu = 0, learning = 0, mastered = 0, shaky = 0;
+    var neu = 0, learning = 0, mastered = 0;
     final states = [for (final i in ids) statusOf(i)];
     for (final s in states) {
       switch (s) {
@@ -274,8 +268,6 @@ class TopicIndex {
           learning++;
         case MasteryStatus.mastered:
           mastered++;
-        case MasteryStatus.shaky:
-          shaky++;
       }
     }
     return Topic(
@@ -283,8 +275,7 @@ class TopicIndex {
       title: title,
       subtitle: subtitle,
       itemIds: List.unmodifiable(ids),
-      counts: TopicCounts(
-          neu: neu, learning: learning, mastered: mastered, shaky: shaky),
+      counts: TopicCounts(neu: neu, learning: learning, mastered: mastered),
       pill: rollUp(states),
     );
   }
@@ -303,12 +294,6 @@ class TopicIndex {
             topic('due', browseSetLabel(set), [
               for (final i in catalog.items)
                 if ((nextDue(i.id) ?? today + 1) <= today) i.id
-            ])
-          ],
-        BrowseSet.shaky => [
-            topic('shaky', browseSetLabel(set), [
-              for (final i in catalog.items)
-                if (statusOf(i.id) == MasteryStatus.shaky) i.id
             ])
           ],
         BrowseSet.notYetKnown => [

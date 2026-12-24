@@ -12,7 +12,7 @@
 //
 // | grade                  | card                                                   |
 // |------------------------|--------------------------------------------------------|
-// | clear, the item's third right surprise check, or a cached Shaky item's regain | Mastered |
+// | clear, the item's third right surprise check | Mastered                              |
 // | clear                  | 正解! Nice., a +1 when it moved the item, no review date (#324) |
 // | hinted                 | Right with a hint, no tick (PIN-3); a spoken close shows Close, no credit (PIN-10) |
 // | self                   | Marked as got it, no credit (PIN-3)                    |
@@ -1057,10 +1057,6 @@ class _SessionWidgetState extends State<SessionWidget> {
   bool _lost = false;
   bool _justMastered = false;
 
-  /// The Mastered just shown is a cached old-rule Shaky item's regain, not the third right
-  /// surprise check.
-  bool _regained = false;
-
   /// What the answer on screen moved: a tick or a right surprise check (#319); null for none,
   /// and null for a credit in a format already full (#486).
   AnswerProgress? _progress;
@@ -1463,7 +1459,6 @@ class _SessionWidgetState extends State<SessionWidget> {
       _comesBack = comesBack;
       _lost = outcome == null;
       _justMastered = justMastered;
-      _regained = justMastered && before.status == MasteryStatus.shaky;
       _progress = mastery == null ? null : countedProgressOf(before, mastery);
       _answeredHeading = itemHeading(item);
       _index = nextIndex;
@@ -1840,14 +1835,9 @@ class _SessionWidgetState extends State<SessionWidget> {
       lines = [
         const RightAnswerBadge(),
         _title(t, 'Mastered', color: t.sage700),
-        if (!_regained && heading != null)
-          _line(t, masteredForGoodLine(heading)),
+        if (heading != null) _line(t, masteredForGoodLine(heading)),
         if (progress != null) ProgressGainLine(progress: progress),
-        _line(
-            t,
-            _regained
-                ? 'Back to mastered. It still comes back to keep it sharp.'
-                : kMasteredLine),
+        _line(t, kMasteredLine),
       ];
     } else {
       final progress = _progress;

@@ -2,7 +2,7 @@
 //
 // The study record debug page (Task 13, A2). A plain read of the store, for Mark and for tuning:
 //   * every catalog item under its state (New, Learning with its ticks per format, Waiting and
-//     Mastered with their checks, Shaky) with its next due day, soonest first. An item that
+//     Mastered with their checks) with its next due day, soonest first. An item that
 //     waits for a surprise check shows no day: a check date is never shown;
 //   * the load of the next 14 days, today first, and the overdue count apart;
 //   * the attempt count;
@@ -250,7 +250,6 @@ String _counts(int attempts, int seeds) =>
 const Map<MasteryStatus, String> _statusName = {
   MasteryStatus.learning: 'Learning',
   MasteryStatus.waiting: 'Waiting',
-  MasteryStatus.shaky: 'Shaky',
   MasteryStatus.mastered: 'Mastered',
   MasteryStatus.neu: 'New',
 };
