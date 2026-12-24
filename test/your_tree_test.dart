@@ -846,6 +846,22 @@ void main() {
       expect(row, contains('`/quietRoomLessonSession`'));
       expect(row, contains('`$kLessonFromParam=$kLessonFromTree`'));
     });
+
+    // With the `from` read dropped, `_seeTree` pops the session and pushes Your tree over the
+    // tree that opened it. The pop completes that tree's await, so its fill is fresh.
+    test(
+        'the nav.dart row names a second Your tree, not a stale fill, as the '
+        'cost of a dropped from read', () {
+      final row = File('docs/architecture/adopted-files.md')
+          .readAsLinesSync()
+          .firstWhere(
+              (l) => l.startsWith('| `lib/flutter_flow/nav/nav.dart` |'));
+      expect(
+          row,
+          contains('dropped its `from` read would make See your tree push a '
+              'second Your tree over the first'));
+      expect(row, isNot(contains('fill from before the lesson')));
+    });
   });
 
   group("The item's tree, Seed to Full tree", () {
