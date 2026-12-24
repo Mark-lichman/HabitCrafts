@@ -1,9 +1,9 @@
 ---
 name: stale-tab-answer-computes-srs-and-mastery-before-the-locked-reread
-description: A stale web tab writes srs and mastery derived from its old copy because recordAnswer computes them before the locked re-read
+description: A stale web tab acts on its old copy before the locked re-read, in recordAnswer states and the unsynced check before a wipe
 metadata:
   type: project
-  keywords: [JpStoreWeb, recordAnswer, _locked, _reread, stale tab, two tabs, IndexedDB, srs, mastery, appendAttempt, open question]
+  keywords: [JpStoreWeb, recordAnswer, _locked, _reread, stale tab, two tabs, IndexedDB, srs, mastery, appendAttempt, open question, _lost, ruling d, wipeUnlessUnpushed, check then act]
   provenance: code-verified
   slug: stale-tab-answer-computes-srs-and-mastery-before-the-locked-reread
   phase: 2
@@ -29,3 +29,7 @@ Operator fork:
 2. Accept it, because the next sync rebuild repairs the states.
 
 Verify still present before acting: no `recordAnswer` override in `lib/components/pages/quiet_room_mastery/jp_store_web.dart` @ phase 2 (read on the integration tip 91f7f18, the second parent of landed tip 3280a2d).
+
+Merged from [[ruling-d-keep-check-reads-a-stale-tab-copy-before-the-wipe]] (task 16): the same stale-copy defect hits `JpSyncHost._lost`. It calls `store.unpushedEvents()` on this tab copy, then `_wipe(store)` as a separate step. A second tab with a stale copy sees nothing unpushed and wipes the shared record, including another tab unsynced answers, which breaks ruling d. The audit fix: a `wipeUnlessUnpushed()` on `JpStoreMemory`, overridden in `JpStoreWeb` as `_locked(() => super.wipeUnlessUnpushed())`, plus a `jp_sync_host_test` case over two `JpStoreWeb.open(storage: shared)` stores.
+Rule: anything derived from a web tab copy, whether answer states or a check before a wipe, must run inside `_locked` after the re-read.
+Verify still present before acting: `_lost` in `lib/components/pages/quiet_room_mastery/jp_sync_host_service.dart`, and no `wipeUnlessUnpushed` under `lib/`.

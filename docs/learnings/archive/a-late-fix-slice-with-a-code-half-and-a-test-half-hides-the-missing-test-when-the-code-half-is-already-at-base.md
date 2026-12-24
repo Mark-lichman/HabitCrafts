@@ -28,3 +28,7 @@ Related: [[task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-trans
 The missing-test pattern also fits [[a-widget-with-an-optional-dependency-needs-a-test-that-passes-null-because-the-route-builder-passes-none]].
 
 Grounding: not read at the landed tip. No rung reached it: the cwd HEAD was branch exp/extraction-lab, the run worktrees were reaped, and the landed branch had a ref with no worktree. The claims rest on pinned audit rationale and merge records. Verify still present before acting: Grep `_NoMaterialSource` in `test/own_sheet_items_test.dart`.
+
+merged into [[task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer]]
+
+> archived 2026-12-24: resolved — moved to archive
