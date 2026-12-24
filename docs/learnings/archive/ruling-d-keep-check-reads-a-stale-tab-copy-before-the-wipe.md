@@ -32,3 +32,7 @@ Rule: a check-then-act on shared browser storage must run inside the store lock,
 Verify still present before acting: `_lost` (reads `unpushedEvents` then `_wipe`) in `lib/components/pages/quiet_room_mastery/jp_sync_host_service.dart`, and no `wipeUnlessUnpushed` anywhere under `lib/` @ phase 4 landed tip dcd890e.
 Grounding: read in the refinery worktree whose HEAD was the landed tip.
 Related: [[stale-tab-answer-computes-srs-and-mastery-before-the-locked-reread]], [[web-sign-out-and-phone-account-switch-edges-await-an-operator-decision]].
+
+merged into [[stale-tab-answer-computes-srs-and-mastery-before-the-locked-reread]]
+
+> archived 2026-12-24: resolved — moved to archive
