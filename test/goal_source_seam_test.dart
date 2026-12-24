@@ -15,7 +15,6 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
     show ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lesson_page_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
@@ -178,7 +177,6 @@ void main() {
             const StudiedLessonToggle(kind: StudiedKind.words, lesson: 2).goals,
         'StudiedSheetsList': const StudiedSheetsList().goals,
         'SheetStudiedSwitch': const SheetStudiedSwitch(lesson: 2).goals,
-        'LessonPageWidget': const LessonPageWidget(lesson: 2).goals,
         'QuietRoomGrammarWidget': const QuietRoomGrammarWidget().goals,
       };
       for (final e in defaults.entries) {

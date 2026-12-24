@@ -838,6 +838,9 @@ void main() {
       final water = ownSheetItems((await tester.runAsync(_ownSheets))!)
           .firstWhere((i) => i.id == _water);
       final word = courseWord(water);
+      // The catalog the opener reads a particle's lesson from (plan
+      // 2026-12-19-navigation-and-journeys, Task 6). Neither item here is a particle.
+      final course = ItemCatalog.noCourse.withItems([word]);
       Future<void> injected(BuildContext context, ItemDef item) async {}
 
       late BuildContext routed;
@@ -851,17 +854,19 @@ void main() {
       ]);
       addTearDown(router.dispose);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      expect(lessonOpenerFor(routed, water, null), isNull);
-      expect(lessonOpenerFor(routed, word, null), equals(openLessonTarget));
+      expect(lessonOpenerFor(routed, water, null, catalog: course), isNull);
+      expect(lessonOpenerFor(routed, word, null, catalog: course),
+          same(openLessonTarget(course)));
       final LessonOpener given = injected;
-      expect(lessonOpenerFor(routed, water, given), same(given));
+      expect(
+          lessonOpenerFor(routed, water, given, catalog: course), same(given));
 
       late BuildContext plain;
       await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
         plain = context;
         return const SizedBox();
       })));
-      expect(lessonOpenerFor(plain, word, null), isNull,
+      expect(lessonOpenerFor(plain, word, null, catalog: course), isNull,
           reason: 'no router, no link');
     });
 

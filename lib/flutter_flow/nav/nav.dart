@@ -32,8 +32,6 @@ import '/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart';
 import '/components/pages/quiet_room_grammar/quiet_room_speak_widget.dart';
 import '/components/pages/quiet_room_mastery/discuss_list_widget.dart';
 import '/components/pages/quiet_room_mastery/item_detail_widget.dart';
-import '/components/pages/quiet_room_mastery/lesson_page_widget.dart';
-import '/components/pages/quiet_room_mastery/lessons_path_widget.dart';
 import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart';
 import '/components/pages/quiet_room_mastery/topic_page_widget.dart';
@@ -291,23 +289,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: DiscussListWidget.routeName,
           path: DiscussListWidget.routePath,
           builder: (context, params) => const DiscussListWidget(),
-        ),
-        // The lesson path and the lesson page (plan 2026-11-02, Task 26). Each reads the record
-        // itself, so a deep link or a refresh lands on the same list or lesson.
-        FFRoute(
-          name: LessonsPathWidget.routeName,
-          path: LessonsPathWidget.routePath,
-          builder: (context, params) => const LessonsPathWidget(),
-        ),
-        FFRoute(
-          name: LessonPageWidget.routeName,
-          path: LessonPageWidget.routePath,
-          builder: (context, params) => LessonPageWidget(
-            lesson: params.getParam('lesson', ParamType.int) ??
-                kPathFirstGrammarLesson,
-            particleId: params.getParam('particle', ParamType.String),
-            fromCard: _fromCard(params),
-          ),
         ),
         // Your tree and the lesson session (plan 2026-12-16-lessons-and-learning-tree, Task
         // 11). Each reads the course's lessons and the record itself, so a link or a web
