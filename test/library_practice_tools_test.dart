@@ -125,6 +125,7 @@ void main() {
   testWidgets('a drill that returns leaves Practice tools on the Library',
       (tester) async {
     await pumpLibrary(tester);
+    final keyBefore = tester.widget<YourTree>(find.byType(YourTree)).key;
     await tester.tap(tool('Conjugation'));
     await tester.pumpAndSettle();
     final context =
@@ -133,6 +134,9 @@ void main() {
     await settle(tester);
     expect(find.byKey(kLibraryPracticeToolsKey), findsOneWidget);
     expect(find.byType(YourTree), findsOneWidget);
+    expect(tester.widget<YourTree>(find.byType(YourTree)).key,
+        isNot(equals(keyBefore)),
+        reason: 'Your tree reads the record again when a tool returns');
   });
 
   testWidgets('the other chips do not carry Practice tools', (tester) async {
@@ -163,11 +167,17 @@ void main() {
     await pumpLibrary(tester, size: const Size(640, 360));
     expect(tester.takeException(), isNull);
     expect(find.byKey(kLibraryPracticeToolsKey), findsOneWidget);
-    expect(tester.getSize(find.byType(YourTree)).height, greaterThan(0));
+    final treeHeight = tester.getSize(find.byType(YourTree)).height;
+    expect(treeHeight, greaterThan(0));
     final shown = tester.getRect(find.ancestor(
         of: find.byKey(kLibraryPracticeToolsKey),
         matching: find.byType(SingleChildScrollView)));
-    expect(shown.height, lessThanOrEqualTo(360 * kLibraryPracticeToolsMaxShare),
-        reason: 'the section keeps to its share of the height');
+    // The section and Your tree fill the box under the chips, so their sum is
+    // the height the cap is a share of.
+    expect(
+        shown.height,
+        lessThanOrEqualTo(
+            (shown.height + treeHeight) * kLibraryPracticeToolsMaxShare + 0.01),
+        reason: 'the section keeps to its share of the space under the chips');
   });
 }
