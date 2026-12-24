@@ -7,7 +7,7 @@
 // state and no date, Related topics, and one loud Practice this topic; Practice this topic asks
 // the due items first and writes early answers per PIN-14 (a clear changes nothing, a wrong
 // counts); a row opens the item page; a query past kSearchMax ends with a line that says the
-// list is cut; the app router resolves the Topics, topic page and item page routes by name with
+// list is cut; the app router resolves the topic page and item page routes by name with
 // their query keys; and under a router a topic row pushes the topic route with its id. A fake
 // probe builder stands in for the probe widgets, as in item_detail_test.dart.
 //
@@ -698,11 +698,11 @@ void main() {
     });
   });
 
-  test('nav.dart registers the Topics, topic page and item page routes', () {
+  // The Topics screen has no route of its own to check: the Library's Search chip embeds it
+  // (plan 2026-12-19-navigation-and-journeys, Task 1).
+  test('nav.dart registers the topic page and item page routes', () {
     final router = createRouter(AppStateNotifier.instance);
     addTearDown(router.dispose);
-    expect(router.namedLocation(QuietRoomTopicsWidget.routeName),
-        '/quietRoomTopics');
     expect(
         router.namedLocation(TopicPageWidget.routeName,
             queryParameters: {'topic': 'form.te'}),
@@ -711,7 +711,6 @@ void main() {
         router.namedLocation(ItemDetailWidget.routeName,
             queryParameters: {'item': 'L02_00'}),
         '/quietRoomItem?item=L02_00');
-    expect(QuietRoomTopicsWidget.routePath, '/quietRoomTopics');
     expect(TopicPageWidget.routePath, '/quietRoomTopic');
     expect(ItemDetailWidget.routePath, '/quietRoomItem');
   });

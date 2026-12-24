@@ -11,29 +11,30 @@
 // rest [§4.3], Fraunces for the page title and Schibsted Grotesk for everything else.
 // If an artboard appears later, it wins over this.
 //
-// The bundled Japanese vocabulary is surfaced here as a first-class entry, because a
-// library that omits the only content actually shipped with the app is a library in name
-// only. The card ([JapaneseLibraryCard]) opens the Japanese Review session
-// (`openReviewSession`, plan 2026-11-02, Task 27, D20), not a fixed vocabulary lesson.
-//
-// The Your tree tab shows Your tree ([YourTree], your_tree_widget.dart): one branch per sheet,
-// its lessons as pills, and each sheet's Studied switch with a preview line and a confirm
-// (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13, D14). It took the place of the
-// Sheets tab and of the course lesson rows the Lessons tab held. A lesson pill opens that
-// lesson's session. An account with no material sees the empty tree with Add a sheet. The
-// search box hides while Your tree is open (operator ruling 2026-12-18, Task 27). The
-// Lessons and Resources tabs keep it, and its text comes back with it and still filters.
-//
-// The Lessons tab holds the vocabulary card and a Lessons link to the lesson path
-// (`LessonsPathWidget`, by its route name; onboarding plan 2026-12-11, Task 22, issue #424).
-// It reads no Firestore collection: the rows of the older `lessons` collection are gone
-// (plan 2026-12-16-sheet-upload-and-extraction, Task 10, D11, issue #425).
+// The Library is the study hub (plan 2026-12-19-navigation-and-journeys, Task 1, PIN-2). Its
+// four chips, in order:
+//   * Your tree ([YourTree], your_tree_widget.dart), the first view: one branch per sheet,
+//     its lessons as pills, and each sheet's Studied switch with a preview line and a confirm
+//     (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13, D14). A lesson pill opens that
+//     lesson's session. An account with no material sees the empty tree with Add a sheet.
+//   * Lessons: every sheet lesson, the same lessons Your tree draws (`courseLessonSheets`), so
+//     an account with sheets and no course lists them too (#564). A row opens that lesson's
+//     session ([openLessonSession], PIN-1). The Japanese vocabulary card and the link to the
+//     numbered lesson path are gone (PIN-6).
+//   * Search: the topic search ([QuietRoomTopicsWidget]), embedded with no back button. It
+//     replaces the Library's old search box.
+//   * Resources: the Firestore articles, ordered, each opening its detail page.
 //
 // The Library is the Library tab (plan 2026-12-06 design update, Task 1): it shows the shared
 // Quiet Room nav bar ([QuietRoomNavBar]). nav.dart serves it at `libraryPage`.
 //
-// The vocabulary card and Your tree reload when a new course upload arrives while the
+// Your tree, the Lessons list and Search reload when a new course upload arrives while the
 // Library is open ([LessonCatalog.changes], plan 2026-12-09-starter-tree, Task 1).
+//
+// That notifier does not change when a sheet becomes ready or a sheet read is retried. Your
+// tree and Search are built again on each chip tap, so they read again then. The Lessons list
+// is held by this screen, so a tap on the Lessons chip reads it again (`_showChip`). That tap
+// is also how the learner retries a read that failed.
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -42,23 +43,31 @@ import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/library_detail_page/library_detail_page_widget.dart';
-import '/components/pages/quiet_room_mastery/lessons_path_widget.dart'
-    show LessonsPathWidget;
-import '/components/pages/quiet_room_mastery/review_page.dart'
-    show openReviewSession;
+import '/components/pages/quiet_room_mastery/topics_widget.dart'
+    show QuietRoomTopicsWidget;
 import '/quiet_room/course_source.dart' show CourseNoMaterial;
 import '/quiet_room/lesson_catalog.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show courseLessonSheets;
+import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
+import '/quiet_room/lessons/lesson_session_page.dart' show openLessonSession;
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
-import '/quiet_room/tree/your_tree_widget.dart' show YourTree, kYourTreeTitle;
+import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
+import '/quiet_room/tree/your_tree_widget.dart'
+    show YourTree, kYourTreeTitle, sheetBranchTitle;
 
 class QuietRoomLibraryWidget extends StatefulWidget {
-  const QuietRoomLibraryWidget({super.key, this.articles});
+  const QuietRoomLibraryWidget({super.key, this.articles, this.loadSheets});
 
   /// The resources to show in place of the Firestore query. Tests only: a widget test
   /// cannot open Firestore. Null reads Firestore.
   @visibleForTesting
   final Stream<List<ArticlesRecord>>? articles;
+
+  /// Reads the sheet lessons the Lessons chip lists. Null reads the course's lessons and
+  /// the learner's ready sheets (`courseLessonSheets`), as Your tree does.
+  @visibleForTesting
+  final Future<List<LessonSheet>> Function()? loadSheets;
 
   static String routeName = 'quietRoomLibrary';
   static String routePath = '/quietRoomLibrary';
@@ -67,38 +76,75 @@ class QuietRoomLibraryWidget extends StatefulWidget {
   State<QuietRoomLibraryWidget> createState() => _QuietRoomLibraryWidgetState();
 }
 
-/// The key of the Lessons tab's link to the lesson path.
-const ValueKey<String> kLibraryLessonsLinkKey =
-    ValueKey('library-lessons-link');
+/// The Library's chips, in the order the bar shows them.
+enum LibraryChip { tree, lessons, search, resources }
 
-/// The title and line of the Lessons tab's link to the lesson path.
-const String kLibraryLessonsLinkTitle = 'Lessons';
-const String kLibraryLessonsLinkLine = 'Every lesson in your course, in order';
+/// The label of [chip].
+String libraryChipLabel(LibraryChip chip) => switch (chip) {
+      LibraryChip.tree => kYourTreeTitle,
+      LibraryChip.lessons => 'Lessons',
+      LibraryChip.search => 'Search',
+      LibraryChip.resources => 'Resources',
+    };
 
-/// The Lessons tab's line when it has no row: no material, or a search that matches nothing.
-const String kLibraryLessonsEmpty = 'Nothing here yet.';
-const String kLibraryNothingMatches = 'Nothing matches that.';
+/// The key of [chip]'s button.
+ValueKey<String> libraryChipKey(LibraryChip chip) => switch (chip) {
+      LibraryChip.tree => kLibraryTreeTabKey,
+      LibraryChip.lessons => kLibraryLessonsTabKey,
+      LibraryChip.search => kLibrarySearchTabKey,
+      LibraryChip.resources => kLibraryResourcesTabKey,
+    };
 
-/// The key of the Lessons tab chip.
-const ValueKey<String> kLibraryLessonsTabKey = ValueKey('library-tab-lessons');
-
-/// The key of the Your tree tab chip.
+/// The key of the Your tree chip.
 const ValueKey<String> kLibraryTreeTabKey = ValueKey('library-tab-tree');
 
+/// The key of the Lessons chip.
+const ValueKey<String> kLibraryLessonsTabKey = ValueKey('library-tab-lessons');
+
+/// The key of the Search chip.
+const ValueKey<String> kLibrarySearchTabKey = ValueKey('library-tab-search');
+
+/// The key of the Resources chip.
+const ValueKey<String> kLibraryResourcesTabKey =
+    ValueKey('library-tab-resources');
+
+/// The key of the Lessons chip's row for the lesson [lessonId], such as `L02.1`.
+ValueKey<String> libraryLessonRowKey(String lessonId) =>
+    ValueKey('library-lesson-row $lessonId');
+
+/// The Lessons chip's line when the account holds no lesson.
+const String kLibraryLessonsEmpty = 'Nothing here yet.';
+
+/// The Lessons chip's line when the lessons did not load (reported).
+const String kLibraryLessonsNotLoaded =
+    'Could not load your lessons. Check that you are signed in and online.';
+
+/// The Resources chip's line when there is no article.
+const String kLibraryResourcesEmpty = 'No resources yet.';
+
+/// The reason the Library reports a lessons read that failed.
+const String kLibraryLessonsReason = 'library: could not load the lessons';
+
+/// "3 items · 12 min": the line under a Lessons row.
+String libraryLessonLine(Lesson lesson) => [
+      lesson.items.length == 1 ? '1 item' : '${lesson.items.length} items',
+      '${lesson.shownMinutes} min',
+    ].join(' · ');
+
 class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
-  int _tab = 0; // 0 lessons, 1 resources, 2 Your tree
-  String _query = '';
-  // The search box is not built while Your tree is open, so its text lives here.
-  final TextEditingController _searchText = TextEditingController();
-  JpLessonsDoc? _jp;
-  // False until the first course read ends, on success, no material or an error. Until
-  // then a null _jp means "still loading", not "no material", so no empty line shows.
-  bool _jpSettled = false;
+  LibraryChip _chip = LibraryChip.tree;
+
+  // The sheet lessons of the Lessons chip. Null until the first read ends.
+  List<LessonSheet>? _sheets;
+  // True when the last read failed for a reason other than no material.
+  bool _sheetsFailed = false;
+  // Counts the reads, so a slow read that a newer one overtook changes nothing.
+  int _sheetReads = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadJp();
+    _loadSheets();
     // A new course upload seen while the Library is open (plan 2026-12-09, Task 1).
     LessonCatalog.changes.addListener(_courseChanged);
   }
@@ -106,53 +152,50 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   @override
   void dispose() {
     LessonCatalog.changes.removeListener(_courseChanged);
-    _searchText.dispose();
     super.dispose();
   }
 
-  /// Reloads the vocabulary card, and rebuilds so Your tree, keyed by the change count,
-  /// reads the new course.
+  /// Reloads the Lessons list, and rebuilds so Your tree and Search, keyed by the change
+  /// count, read the new course.
   void _courseChanged() {
     if (mounted) setState(() {});
-    _loadJp();
+    _loadSheets();
   }
 
-  Future<void> _loadJp() async {
+  /// Shows [chip]'s view. A tap on the Lessons chip also reads the lessons again, because a
+  /// sheet approved or retried in Your tree does not change [LessonCatalog.changes]. The
+  /// list on screen stays until that read ends.
+  void _showChip(LibraryChip chip) {
+    setState(() => _chip = chip);
+    if (chip == LibraryChip.lessons) _loadSheets();
+  }
+
+  Future<void> _loadSheets() async {
+    final read = ++_sheetReads;
+    List<LessonSheet> sheets;
+    var failed = false;
     try {
-      final doc = await LessonCatalog.lessons();
-      if (mounted) {
-        setState(() => _jp = doc);
-      }
+      sheets = await (widget.loadSheets ?? courseLessonSheets)();
     } on CourseNoMaterial {
-      // quiet: no material is a state of the account, not a fault; the card stays absent
+      // quiet: no material is a state of the account, not a fault; the list is empty
+      sheets = const [];
     } catch (e, s) {
-      // One absent card, not a broken screen. The failure is still reported (S4).
-      reportCaught(e, s, reason: 'library: could not load the vocabulary card');
-    } finally {
-      if (mounted && !_jpSettled) setState(() => _jpSettled = true);
+      // One line that says so, not a broken screen. The failure is still reported (S4).
+      reportCaught(e, s, reason: kLibraryLessonsReason);
+      sheets = const [];
+      failed = true;
     }
-  }
-
-  /// The lesson path, by its route name under the app's router, else as a plain page.
-  Future<void> _openPath() async {
-    if (GoRouter.maybeOf(context) != null) {
-      await context.pushNamed(LessonsPathWidget.routeName);
-    } else {
-      await Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const LessonsPathWidget()));
-    }
-  }
-
-  bool _matches(String? a, String? b) {
-    if (_query.isEmpty) return true;
-    final q = _query.toLowerCase();
-    return (a ?? '').toLowerCase().contains(q) ||
-        (b ?? '').toLowerCase().contains(q);
+    if (!mounted || read != _sheetReads) return;
+    setState(() {
+      _sheets = sheets;
+      _sheetsFailed = failed;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
+    final changes = LessonCatalog.changes.value;
     return Scaffold(
       backgroundColor: t.canvas,
       bottomNavigationBar: const QuietRoomNavBar(current: QuietRoomTab.library),
@@ -177,30 +220,22 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  // Your tree has no search: the box hides there (operator ruling
-                  // 2026-12-18, Task 27).
-                  if (_tab != 2) ...[
-                    _search(t),
-                    const SizedBox(height: 14),
-                  ],
-                  Row(children: [
-                    _tabChip(t, 'Lessons', 0, key: kLibraryLessonsTabKey),
-                    const SizedBox(width: 8),
-                    _tabChip(t, 'Resources', 1),
-                    const SizedBox(width: 8),
-                    _tabChip(t, kYourTreeTitle, 2, key: kLibraryTreeTabKey),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final c in LibraryChip.values) _chipButton(t, c),
                   ]),
                 ],
               ),
             ),
             const SizedBox(height: 14),
             Expanded(
-                child: switch (_tab) {
-              0 => _lessons(t),
-              1 => _resources(t),
+                child: switch (_chip) {
               // A new course upload gives a new key, so the tree reads the new course.
-              _ => YourTree(
-                  key: ValueKey('library-tree ${LessonCatalog.changes.value}')),
+              LibraryChip.tree =>
+                YourTree(key: ValueKey('library-tree $changes')),
+              LibraryChip.lessons => _lessons(t),
+              LibraryChip.search => QuietRoomTopicsWidget(
+                  key: ValueKey('library-search $changes'), showBack: false),
+              LibraryChip.resources => _resources(t),
             }),
           ],
         ),
@@ -208,41 +243,14 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
     );
   }
 
-  Widget _search(QuietRoomTokens t) => TextField(
-        controller: _searchText,
-        onChanged: (v) => setState(() => _query = v.trim()),
-        style: GoogleFonts.schibstedGrotesk(fontSize: 15, color: t.ink),
-        cursorColor: t.brand600,
-        decoration: InputDecoration(
-          hintText: 'Search',
-          hintStyle:
-              GoogleFonts.schibstedGrotesk(fontSize: 15, color: t.inkSubtle),
-          prefixIcon: Icon(Icons.search, size: 20, color: t.inkMuted),
-          filled: true,
-          fillColor: t.surface,
-          isDense: true,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          enabledBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: t.border, width: 1),
-            borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusSm),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderSide: BorderSide(
-                color: t.borderFocus, width: QuietRoomMetrics.strokeFocus),
-            borderRadius: BorderRadius.circular(QuietRoomMetrics.radiusSm),
-          ),
-        ),
-      );
-
-  Widget _tabChip(QuietRoomTokens t, String label, int value, {Key? key}) {
-    final on = _tab == value;
+  Widget _chipButton(QuietRoomTokens t, LibraryChip chip) {
+    final on = _chip == chip;
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        key: key,
+        key: libraryChipKey(chip),
         borderRadius: BorderRadius.circular(999),
-        onTap: () => setState(() => _tab = value),
+        onTap: () => _showChip(chip),
         child: Container(
           decoration: BoxDecoration(
             color: on ? t.surfaceTinted : t.surface,
@@ -250,7 +258,7 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
             borderRadius: BorderRadius.circular(999),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-          child: Text(label,
+          child: Text(libraryChipLabel(chip),
               style: GoogleFonts.schibstedGrotesk(
                 fontSize: 13.5,
                 fontWeight: on ? FontWeight.w600 : FontWeight.w500,
@@ -262,34 +270,31 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   }
 
   Widget _lessons(QuietRoomTokens t) {
-    final card =
-        _jp != null && _matches('Japanese vocabulary', 'Minna no Nihongo');
-    // The lesson path (onboarding plan 2026-12-11, Task 22): on the phone no other
-    // signed-in screen reaches it. The course lessons themselves are on Your tree.
-    final link = _jp != null &&
-        _matches(kLibraryLessonsLinkTitle, kLibraryLessonsLinkLine);
+    final sheets = _sheets;
+    if (sheets == null) return _spinner(t);
+    if (_sheetsFailed) return _empty(t, kLibraryLessonsNotLoaded);
+    final rows = [
+      for (final sheet in sheets)
+        for (final lesson in sheet.lessons) (sheet: sheet, lesson: lesson),
+    ];
+    if (rows.isEmpty) return _empty(t, kLibraryLessonsEmpty);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
-        if (card)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 9),
-            child: _jpCard(t),
-          ),
-        if (link)
+        for (final r in rows)
           Padding(
             padding: const EdgeInsets.only(bottom: 9),
             child: _row(
               t,
-              key: kLibraryLessonsLinkKey,
-              title: kLibraryLessonsLinkTitle,
-              subtitle: kLibraryLessonsLinkLine,
-              onTap: _openPath,
+              key: libraryLessonRowKey(r.lesson.id),
+              title: lessonPillLabel(r.lesson,
+                  sheetTitle: sheetBranchTitle(r.sheet)),
+              subtitle: libraryLessonLine(r.lesson),
+              meta: r.sheet.own ? 'Your sheet' : null,
+              onTap: () => openLessonSession(context, r.lesson.id,
+                  sheets: widget.loadSheets == null ? null : sheets),
             ),
           ),
-        if (_jpSettled && !card && !link)
-          _empty(
-              t, _jp == null ? kLibraryLessonsEmpty : kLibraryNothingMatches),
       ],
     );
   }
@@ -299,24 +304,9 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
       stream: widget.articles ??
           queryArticlesRecord(queryBuilder: (q) => q.orderBy('order')),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return Center(
-            child: SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(t.inkSubtle)),
-            ),
-          );
-        }
-        final articles = snapshot.data!
-            .where((a) => _matches(a.title, a.description))
-            .toList();
-        if (articles.isEmpty) {
-          return _empty(
-              t, _query.isEmpty ? 'No resources yet.' : kLibraryNothingMatches);
-        }
+        if (!snapshot.hasData) return _spinner(t);
+        final articles = snapshot.data!;
+        if (articles.isEmpty) return _empty(t, kLibraryResourcesEmpty);
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           children: articles
@@ -342,11 +332,14 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
     );
   }
 
-  /// The vocabulary that actually ships with the app.
-  Widget _jpCard(QuietRoomTokens t) => JapaneseLibraryCard(
-        course: _jp!.course,
-        lessons: _jp!.lessons.length,
-        words: _jp!.itemCount,
+  Widget _spinner(QuietRoomTokens t) => Center(
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(t.inkSubtle)),
+        ),
       );
 
   Widget _row(
@@ -418,67 +411,9 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
         padding: const EdgeInsets.symmetric(vertical: 40),
         child: Center(
           child: Text(message,
+              textAlign: TextAlign.center,
               style: GoogleFonts.schibstedGrotesk(
                   fontSize: 14, color: t.inkMuted)),
         ),
       );
-}
-
-/// The Library's Japanese vocabulary card: opens today's Japanese Review session.
-class JapaneseLibraryCard extends StatelessWidget {
-  const JapaneseLibraryCard(
-      {super.key,
-      required this.course,
-      required this.lessons,
-      required this.words});
-
-  static const String title = 'Japanese vocabulary';
-
-  final String course;
-  final int lessons;
-  final int words;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = QuietRoomTokens.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => openReviewSession(context),
-        child: Container(
-          decoration: BoxDecoration(
-            color: t.surfaceTinted,
-            border: Border.all(color: t.border, width: 1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: GoogleFonts.schibstedGrotesk(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
-                            height: 1.3,
-                            color: t.inkStrong)),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$course · $lessons lessons · $words words',
-                      style: GoogleFonts.schibstedGrotesk(
-                          fontSize: 12.5, color: t.inkMuted),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, size: 18, color: t.brand600),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
