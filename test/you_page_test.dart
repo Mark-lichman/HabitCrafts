@@ -1,11 +1,11 @@
 // Tests for the You page (plan 2026-12-06 design update, Task 2, D3 and D7).
 //
-// The page shows the account name, Devices, Study record, Sign out and "Account and community",
-// which opens the old profile page. It shows the shared Quiet Room nav bar with You current.
-// Sign out runs the old profile page's calls in the same order with the same dialogs: the
-// "Logout?" confirm, the host's last sync (JpSyncHost.signOut, with the unsynced and
-// store-unavailable dialogs), the router's auth-event guard, the auth sign-out, then the
-// initial page.
+// The page shows the account name, Devices, Sign out and "Account and community", which opens
+// the old profile page. It shows the shared Quiet Room nav bar with You current. It has no
+// Study record row: Progress holds the only one (plan 2026-12-19 navigation and journeys,
+// Task 11, PIN-5). Sign out is the app's one sign-out, and runs in order: the "Logout?"
+// confirm, the host's last sync (JpSyncHost.signOut, with the unsynced and store-unavailable
+// dialogs), the router's auth-event guard, the auth sign-out, then the initial page.
 //
 // One router holds the You page and stubs for every screen it opens, so a tap lands on a route
 // by name. The sign-out calls are fakes that log what ran.
@@ -29,8 +29,6 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_sync_host_ser
         kUnsyncedSignOutAnyway,
         kUnsyncedTitle,
         kUnsyncedWait;
-import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
-    show MasteryDebugWidget;
 import 'package:habit_craft/flutter_flow/nav/nav.dart'
     show AppStateNotifier, createRouter;
 import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
@@ -108,7 +106,6 @@ Future<YouApp> pumpYou(WidgetTester tester,
         ),
       ),
       stub(DevicesPageWidget.routeName, DevicesPageWidget.routePath),
-      stub(MasteryDebugWidget.routeName, MasteryDebugWidget.routePath),
       stub(ProfilePageWidget.routeName, ProfilePageWidget.routePath),
       stub(InitialPageWidget.routeName, InitialPageWidget.routePath),
       for (final tab in QuietRoomTab.values)
@@ -155,13 +152,12 @@ void main() {
   });
 
   testWidgets(
-      'shows the account name, Devices, Study record, Sign out, Account and community, '
+      'shows the account name, Devices, Sign out, Account and community, '
       'and the nav bar with You current', (tester) async {
     await pumpYou(tester);
 
     expect(find.text(name), findsOneWidget);
     expect(find.text(kYouDevices), findsOneWidget);
-    expect(find.text(kYouStudyRecord), findsOneWidget);
     expect(find.text(kYouSignOut), findsOneWidget);
     expect(find.text(kYouAccount), findsOneWidget);
     expect(find.byType(QuietRoomNavBar), findsOneWidget);
@@ -182,10 +178,12 @@ void main() {
     expect(app.opened, [DevicesPageWidget.routeName]);
   });
 
-  testWidgets('Study record opens the Study record', (tester) async {
-    final app = await pumpYou(tester);
-    await tapKey(tester, 'you-study-record');
-    expect(app.opened, [MasteryDebugWidget.routeName]);
+  testWidgets('You has no Study record row (PIN-5)', (tester) async {
+    await pumpYou(tester);
+    expect(find.text('Study record'), findsNothing);
+    expect(find.byKey(const ValueKey('you-study-record')), findsNothing);
+    final source = File('lib/quiet_room/you_widget.dart').readAsStringSync();
+    expect(source, isNot(contains('MasteryDebugWidget')));
   });
 
   testWidgets('Account and community opens the old profile page',
@@ -268,20 +266,21 @@ void main() {
   });
 
   test(
-      'the old profile page keeps the same confirm and call order, so the two sign-outs '
-      'do not drift', () {
-    final source =
-        File('lib/components/pages/profile_page/profile_page_widget.dart')
-            .readAsStringSync();
-    expect(source, contains("Text('$kLogOutTitle')"));
-    expect(source, contains(r"'Are you sure you\'d like to logout?'"));
+      'You\'s sign-out keeps the confirm and the call order: last sync, auth-event guard, '
+      'auth sign-out, redirect clear, initial page', () {
+    final source = File('lib/quiet_room/you_widget.dart').readAsStringSync();
+    expect(source, contains('Text(kLogOutTitle)'));
+    expect(source, contains('Text(kLogOutBody)'));
+    expect(kLogOutTitle, 'Logout?');
     expect(kLogOutBody, "Are you sure you'd like to logout?");
-    final host = source.indexOf('JpSyncHost.instance.signOut(');
-    final prepare = source.indexOf('prepareAuthEvent()');
-    final auth = source.indexOf('authManager.signOut()');
-    final clear = source.indexOf('clearRedirectLocation()');
-    final initial = source.indexOf('InitialPageWidget.routeName');
-    expect(host, greaterThan(0));
+    final run = source.indexOf('Future<void> _runSignOut(');
+    final host = source.indexOf('calls.hostSignOut(', run);
+    final prepare = source.indexOf('prepareAuthEvent()', run);
+    final auth = source.indexOf('calls.authSignOut()', run);
+    final clear = source.indexOf('clearRedirectLocation()', run);
+    final initial = source.indexOf('InitialPageWidget.routeName', run);
+    expect(run, greaterThan(0));
+    expect(host, greaterThan(run));
     expect([host < prepare, prepare < auth, auth < clear, clear < initial],
         everyElement(isTrue));
     expect(source, contains('confirmUnsyncedSignOut('));

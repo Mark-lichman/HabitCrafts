@@ -12,7 +12,7 @@
 //     resume while that user stays signed in. An anonymous user, or nobody, never syncs: the
 //     host opens no remote for them.
 //   * The same user reported again (a token refresh) starts nothing new.
-//   * Sign-out from the profile page ([JpSyncHost.signOut]) first runs a last sync, so the
+//   * Sign-out from the You page ([JpSyncHost.signOut]) first runs a last sync, so the
 //     answers this device has not pushed yet reach the account, then on the web wipes the
 //     store. If that last sync fails and answers are still unpushed, sign-out stops and asks
 //     the user to wait or sign out anyway (operator ruling a, Checkpoint 2026-11-20). Nothing
@@ -263,7 +263,7 @@ class JpSyncHost with WidgetsBindingObserver {
         _clearPrefs = clearPrefs ?? clearJpPrefs;
 
   /// The app's host. main.dart feeds it the auth stream and app resumes and sets its
-  /// [askOwner]; the profile page calls its [signOut]. It syncs live ([kJpLiveSyncDebounce]).
+  /// [askOwner]; the You page calls its [signOut]. It syncs live ([kJpLiveSyncDebounce]).
   static final JpSyncHost instance =
       JpSyncHost(liveDebounce: kJpLiveSyncDebounce);
 
