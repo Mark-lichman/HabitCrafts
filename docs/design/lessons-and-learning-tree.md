@@ -149,7 +149,7 @@ Library. Resources stays. The Week rows stayed here too, until plan
 - Each sheet is one branch. Its lessons are pills, oldest at the bottom.
 - A goal with no sheet shows a dashed gap.
 - With no material, the tree is empty and shows Add a sheet.
-- A lesson pill opens that lesson's session.
+- A lesson pill opens that lesson's sheet lesson page, whose Start lesson opens the session.
 - The Studied switch sits on each sheet, with a one-line preview of what changes and a confirm.
 
 The item page shows the item's own tree, from seed to blossom (board LTItem).

@@ -47,6 +47,7 @@ import '/quiet_room/goals/skill_detail_widget.dart';
 import '/quiet_room/goals/starter_tree_widget.dart';
 import '/quiet_room/lessons/lesson_session_page.dart'
     show LessonSessionPage, kLessonFromParam, kLessonParam, lessonFromTree;
+import '/quiet_room/lessons/sheet_lesson_page.dart' show SheetLessonPage;
 import '/quiet_room/tree/your_tree_widget.dart' show YourTreeWidget;
 import '/quiet_room/onboarding/first_day_step.dart'
     show onboardingFirstDaySteps;
@@ -323,6 +324,16 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
             lessonId: params.getParam(kLessonParam, ParamType.String) ?? '',
             fromTree: lessonFromTree(
                 params.getParam(kLessonFromParam, ParamType.String)),
+          ),
+        ),
+        // The sheet lesson page (plan 2026-12-19-navigation-and-journeys, Task 4). It reads
+        // the course's lessons and the record itself, so a link or a web reload lands on the
+        // same lesson.
+        FFRoute(
+          name: SheetLessonPage.routeName,
+          path: SheetLessonPage.routePath,
+          builder: (context, params) => SheetLessonPage(
+            lessonId: params.getParam(kLessonParam, ParamType.String) ?? '',
           ),
         ),
         // The signed-in devices list (plan 2026-11-19, Task 7), from the profile page. It reads

@@ -138,8 +138,10 @@ and the Extra practice card. After a break of `kReturnModeDaysMissed` or more mi
 Welcome back card (`welcome_back_widget.dart`) stands in for the Tonight card, with its Start
 and Not now (`test/today_welcome_back_test.dart`). Under the practice card Today shows one
 lesson card: the oldest unfinished lesson with its
-items, minutes and source, and Choose another for the other unfinished lessons. A tap opens
-that lesson's session (`/quietRoomLessonSession`). Under the lesson card, a separate Your tree
+items, minutes and source, then Start lesson, All parts and Choose another for the other
+unfinished lessons. Start lesson, or a tap on the card, opens that lesson's session
+(`/quietRoomLessonSession`), and All parts opens its sheet lesson page
+(`/quietRoomSheetLesson`, `test/lesson_rows_open_page_test.dart`). Under the lesson card, a separate Your tree
 card shows the course's items by stage, each count beside its stage icon and name, with See
 your tree. The Your tree card shows while the course holds a sheet. While Welcome back shows,
 the lesson card and the Your tree card wait behind it, and Not now or Start brings them back.
@@ -147,11 +149,11 @@ the lesson card and the Your tree card wait behind it, and Not now or Start brin
 `test/lesson_launch_test.dart` holds the tap, and `test/home_cards_doc_test.dart` holds this
 paragraph to the card labels. The Library's chips are Your tree, Lessons, Search and Resources,
 and it opens on Your tree. The Lessons chip lists the sheet lessons Your tree draws
-(`courseLessonSheets`), and a row opens that lesson's session. It has no Week rows and no
+(`courseLessonSheets`), and a row opens that lesson's sheet lesson page. It has no Week rows and no
 vocabulary card (`test/library_hub_test.dart`, `test/library_week_rows_test.dart`). The Search
 chip embeds the topic search with no back button. The Your tree chip shows each sheet with its lessons and
 its Studied switch, which asks for a confirm after a line of what moves, and a lesson pill opens
-that lesson's session (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). Today
+that lesson's sheet lesson page (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). Today
 carries the quiet links (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`): the drills,
 the Discuss with Mari list and the Study record. `nav.dart` serves Today at `/` and
 `/homePage` signed in, and the login signed out. `test/quiet_room_today_links_test.dart` holds
@@ -173,7 +175,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | a card on Today in place of the Tonight card, after a break: the days away, the items in today's practice, New paused, Start, and Not now for the rest of the day. No route of its own |
 | Seed confirmation | `quiet_room_mastery/seed_confirm_widget.dart` | on a first launch, shown in place by the Review session (`review_page.dart`) when Today's Start opens it: one tick per lesson already studied, then Confirm. No route of its own |
 | Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, shown only while it is not waiting for a surprise check (never a check date), the coming days' load, answer times and session lengths; rebuild, export and import |
-| Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a lesson page's Read the whole lesson and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. "Speak this lesson" opens the grammar speaking drill |
+| Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a lesson page's Read the whole lesson and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. The grammar speaking drill opens from the sheet lesson page's "Speak this lesson", not from this screen |
 | Grammar speaking drill | `quiet_room_grammar/quiet_room_speak_widget.dart` | one grammar lesson's sentences, point by point, each point's examples then its practice items with the answer filled in: play the sentence, speak it once, and get a score by sound from Azure Pronunciation Assessment. Needs the internet. Signs in anonymously in the background to score. Anything it cannot score falls back to self-check (below) |
 | Drills | `quiet_room_grammar/quiet_room_drills_widget.dart` | opened from Today's quiet links and from a card's Review the lesson, at the idea: number tables (sound-change cells in amber, special readings in blue), verb pairs, conjugation |
 | Vocabulary | `quiet_room_lesson/quiet_room_lesson_widget.dart` | opened from a lesson page's Word cards and from a card's Review the lesson, at the idea: recall-first word cards, each word with its context; English hidden until tapped, then Knew it or Not yet; tap to hear |

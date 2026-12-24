@@ -8,11 +8,13 @@
 // cluster states, legend, halo, bands and labels). Add a sheet opens the sheet upload while
 // `kSheetUploadReady` is true, and the next-update sheet while it is false (plan
 // 2026-12-16-sheet-upload-and-extraction, Task 4, PIN-7, D20). A lesson pill opens that
-// lesson's session: the lesson session route under the app's router, else the page
-// itself. The page runs the lesson, then shows What grew, whose See your tree shows Your
-// tree with the run's growth: it pops back to the tree whose pill opened the session, and
-// pushes Your tree over the screen beneath any other session, so Back returns to that
-// screen (a go to the Your tree route only when nothing is beneath). The item's tree
+// lesson's sheet lesson page (plan 2026-12-19-navigation-and-journeys, Task 5, PIN-1): the
+// sheet lesson route under the app's router, else the page itself, and a return from it
+// rereads the record. The lesson session page runs the lesson, then shows What grew, whose
+// See your tree shows Your tree with the run's growth: it pops back to the tree beneath a
+// session marked from the tree, and pushes Your tree over the screen beneath any other
+// session, so Back returns to that screen (a go to the Your tree route only when nothing is
+// beneath). The item's tree
 // shows the five stages from Seed to Full tree, its own stage marked.
 //
 // Tick counts come from kFormatCreditsNeeded and check counts from kChecksToMaster, never
@@ -39,6 +41,8 @@ import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart'
     show LessonSessionWidget;
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 import 'package:habit_craft/quiet_room/onboarding/material_step.dart';
 import 'package:habit_craft/quiet_room/report_caught.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
@@ -471,25 +475,43 @@ void main() {
           kSheetUploadReady ? findsNothing : findsOneWidget);
     });
 
-    testWidgets("a lesson pill opens that lesson's session", (tester) async {
+    testWidgets("a lesson pill opens that lesson's sheet lesson page",
+        (tester) async {
       await _pumpTree(tester);
 
       await tester.tap(_pill('L01.2'));
       await tester.pumpAndSettle();
 
       expect(
-          tester
-              .widget<LessonSessionPage>(find.byType(LessonSessionPage))
-              .lessonId,
+          tester.widget<SheetLessonPage>(find.byType(SheetLessonPage)).lessonId,
           'L01.2');
-      final session =
-          tester.widget<LessonSessionWidget>(find.byType(LessonSessionWidget));
-      expect(session.lesson.id, 'L01.2');
-      expect(find.text('こんばんは'), findsWidgets);
+      expect(find.byType(LessonSessionPage), findsNothing,
+          reason: "the page's Start lesson opens the session (PIN-1)");
     });
 
     testWidgets(
-        'under the router a lesson pill pushes the lesson session route with its id',
+        'a return from the sheet lesson page rereads the record, so the halo moves to '
+        'the lesson just done', (tester) async {
+      final store = await _pumpTree(tester);
+      final treeState = tester.state(find.byType(YourTree));
+      expect(find.byKey(const ValueKey('tree-just-done L01.2')), findsNothing);
+
+      await tester.tap(_pill('L01.2'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SheetLessonPage), findsOneWidget);
+      // A part of the page ends the lesson while the page is open.
+      await store.markLessonDone('L01.2', atUtc: _now);
+
+      Navigator.of(tester.element(find.byType(SheetLessonPage))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(SheetLessonPage), findsNothing);
+      expect(tester.state(find.byType(YourTree)), same(treeState));
+      expect(
+          find.byKey(const ValueKey('tree-just-done L01.2')), findsOneWidget);
+    });
+
+    testWidgets(
+        'under the router a lesson pill pushes the sheet lesson route with its id',
         (tester) async {
       _tall(tester);
       final store = JpStoreMemory(clock: () => _now);
@@ -506,10 +528,11 @@ void main() {
           ),
         ),
         GoRoute(
-          name: LessonSessionPage.routeName,
-          path: LessonSessionPage.routePath,
+          name: SheetLessonPage.routeName,
+          path: SheetLessonPage.routePath,
           builder: (context, state) => Scaffold(
-              body: Text('session ${state.uri.queryParameters[kLessonParam]}')),
+              body: Text(
+                  'sheet lesson page ${state.uri.queryParameters[kLessonParam]}')),
         ),
       ]);
       addTearDown(router.dispose);
@@ -518,17 +541,20 @@ void main() {
 
       await tester.tap(_pill('L02.1'));
       await tester.pumpAndSettle();
-      expect(find.text('session L02.1'), findsOneWidget);
+      expect(find.text('sheet lesson page L02.1'), findsOneWidget);
     });
   });
 
   // See your tree must show the tree with the run's growth. The router completes a pushed
-  // route only on a pop, so a session opened from Your tree pops back to it, and the tree
-  // rereads the record. Each test names one arm of `_seeTree` (lesson_session_page.dart).
+  // route only on a pop, so a session marked as opened from Your tree pops back to it. A pill
+  // opens the sheet lesson page, not the session (plan 2026-12-19-navigation-and-journeys,
+  // Task 5), so these tests open a marked session from the tree's own context, and the tree's
+  // reread on a return is the page's (see 'a return from the sheet lesson page rereads the
+  // record'). Each test names one arm of `_seeTree` (lesson_session_page.dart).
   group('See your tree after a lesson', () {
     testWidgets(
-        'under the router, a session opened from a pill pops back to Your tree, and the '
-        'pill shows the new tick fill', (tester) async {
+        'under the router, a session marked from the tree pops back to the Your tree '
+        'beneath it', (tester) async {
       _tall(tester);
       final store = JpStoreMemory(clock: () => _now);
       final router = _gradedRouter(store, YourTreeWidget.routePath);
@@ -537,7 +563,9 @@ void main() {
       expect(_gradedFill(tester), 0);
       final treeState = tester.state(find.byType(YourTree));
 
-      await tester.tap(_pill(_gradedId));
+      unawaited(openLessonSession(
+          tester.element(find.byType(YourTree)), _gradedId,
+          fromTree: true));
       await tester.pumpAndSettle();
       final page =
           tester.widget<LessonSessionPage>(find.byType(LessonSessionPage));
@@ -556,9 +584,9 @@ void main() {
 
       expect(find.byType(LessonSessionPage), findsNothing);
       expect(_location(router), YourTreeWidget.routePath);
-      // The same tree as before the lesson, reread: the push it awaited has completed.
+      // The same tree as before the lesson: the session popped back to it.
       expect(tester.state(find.byType(YourTree)), same(treeState));
-      expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+      expect(await store.lessonsDone(), contains(_gradedId));
       expect(router.canPop(), isFalse);
     });
 
@@ -632,13 +660,18 @@ void main() {
     });
 
     testWidgets(
-        'with no router, a session opened from a pill pops back to the same tree, and the '
-        'pill shows the new tick fill', (tester) async {
-      await _pumpTree(tester, sheets: _gradedSheets);
-      expect(_gradedFill(tester), 0);
+        'with no router, a session marked from the tree pops back to the same tree',
+        (tester) async {
+      final store = await _pumpTree(tester, sheets: _gradedSheets);
       final treeState = tester.state(find.byType(YourTree));
 
-      await tester.tap(_pill(_gradedId));
+      unawaited(openLessonSession(
+          tester.element(find.byType(YourTree)), _gradedId,
+          fromTree: true,
+          store: store,
+          sheets: _gradedSheets,
+          lookup: _lookup,
+          clock: FixedClock(_now)));
       await tester.pumpAndSettle();
       expect(
           tester
@@ -653,7 +686,7 @@ void main() {
       // A pop to the host's tree: no Your tree route is pushed over it.
       expect(find.byType(YourTreeWidget), findsNothing);
       expect(tester.state(find.byType(YourTree)), same(treeState));
-      expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+      expect(await store.lessonsDone(), contains(_gradedId));
     });
 
     testWidgets(

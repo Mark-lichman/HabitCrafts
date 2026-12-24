@@ -16,11 +16,13 @@
 //   * Your tree ([YourTree], your_tree_widget.dart), the first view: one branch per sheet,
 //     its lessons as pills, and each sheet's Studied switch with a preview line and a confirm
 //     (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13, D14). A lesson pill opens that
-//     lesson's session. An account with no material sees the empty tree with Add a sheet.
+//     lesson's sheet lesson page. An account with no material sees the empty tree with Add a
+//     sheet.
 //   * Lessons: every sheet lesson, the same lessons Your tree draws (`courseLessonSheets`), so
 //     an account with sheets and no course lists them too (#564). A row opens that lesson's
-//     session ([openLessonSession], PIN-1). The Japanese vocabulary card and the link to the
-//     numbered lesson path are gone (PIN-6).
+//     sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys,
+//     Task 5, PIN-1). The Japanese vocabulary card and the link to the numbered lesson path
+//     are gone (PIN-6).
 //   * Search: the topic search ([QuietRoomTopicsWidget]), embedded with no back button. It
 //     replaces the Library's old search box.
 //   * Resources: the Firestore articles, ordered, each opening its detail page.
@@ -49,7 +51,7 @@ import '/quiet_room/course_source.dart' show CourseNoMaterial;
 import '/quiet_room/lesson_catalog.dart';
 import '/quiet_room/lessons/lesson_builder.dart' show courseLessonSheets;
 import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
-import '/quiet_room/lessons/lesson_session_page.dart' show openLessonSession;
+import '/quiet_room/lessons/sheet_lesson_page.dart' show openSheetLessonPage;
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
@@ -291,7 +293,7 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
                   sheetTitle: sheetBranchTitle(r.sheet)),
               subtitle: libraryLessonLine(r.lesson),
               meta: r.sheet.own ? 'Your sheet' : null,
-              onTap: () => openLessonSession(context, r.lesson.id,
+              onTap: () => openSheetLessonPage(context, r.lesson.id,
                   sheets: widget.loadSheets == null ? null : sheets),
             ),
           ),

@@ -2,8 +2,10 @@
 //
 // The lesson session route (plan 2026-12-16-lessons-and-learning-tree, Task 11, D12,
 // End state 15). `/quietRoomLessonSession?lesson=<lesson id>` opens one lesson, such as
-// `L02.1`. A lesson pill on Your tree opens it, and so does the home lesson card (Task 13),
-// through [openLessonSession].
+// `L02.1`. The home lesson card's Start lesson opens it (Task 13), and so does the sheet lesson
+// page's Start lesson (plan 2026-12-19-navigation-and-journeys, Task 4), through
+// [openLessonSession]. A lesson pill on Your tree opens the sheet lesson page (Task 5 of that
+// plan).
 //
 // The page reads the course's lessons itself (`courseLessonSheets`), so a link or a web
 // reload lands on the same lesson. A lesson id the course does not hold says so (S4).
@@ -15,9 +17,11 @@
 // * At the run's end the page shows What grew (lesson_end_widget.dart), with the lesson
 //   pill's fill before and after the run. Do it again starts a new run, which is a repeat
 //   once the first run has ended. See your tree shows Your tree (your_tree_widget.dart),
-//   see `_seeTree`: a session that a lesson pill opened (`from=tree`) pops back to that
-//   tree, and the tree then rereads the record. Any other session under the router pushes
-//   Your tree over the screen beneath it, so Back returns to that screen, such as Today.
+//   see `_seeTree`: a session marked as opened from Your tree (`from=tree`) pops back to that
+//   tree. Since a pill opens the sheet lesson page (Task 5), no in-app tap sets the marker,
+//   and a link or a web reload with it still reaches this arm. Any other session under the
+//   router pushes Your tree over the screen beneath it, so Back returns to that screen, such
+//   as Today.
 // * A lesson on the learner's own sheet plays the sheet's cached role voices, and device
 //   speech for a line with none (role_audio.dart, plan 2026-12-16-sheet-upload-and-extraction,
 //   Task 6, D6). A course lesson keeps device speech.
@@ -52,7 +56,8 @@ const String kLessonParam = 'lesson';
 /// The route's query parameter that names the screen that opened the session.
 const String kLessonFromParam = 'from';
 
-/// [kLessonFromParam]'s value when a lesson pill on Your tree opened the session.
+/// [kLessonFromParam]'s value when the session was opened from Your tree. No in-app tap sets it
+/// since Task 5, so only a link or a web reload carries it.
 const String kLessonFromTree = 'tree';
 
 /// Whether [from], the route's [kLessonFromParam] value, names Your tree.
@@ -80,8 +85,8 @@ const String kLessonNotOpened = 'Could not open the lesson:';
 /// lesson. With no router, as in a widget test, it pushes [LessonSessionPage] with what the
 /// caller already holds.
 ///
-/// Your tree passes [fromTree], so See your tree pops back to it and this future completes
-/// (see [LessonSessionPage.fromTree]).
+/// A caller on Your tree may pass [fromTree], so See your tree pops back to it and this future
+/// completes (see [LessonSessionPage.fromTree]).
 Future<void> openLessonSession(
   BuildContext context,
   String lessonId, {
@@ -131,7 +136,7 @@ class LessonSessionPage extends StatefulWidget {
   /// The lesson's id, such as `L02.1`.
   final String lessonId;
 
-  /// Whether a lesson pill on Your tree opened this session, so that tree waits beneath it.
+  /// Whether this session was opened from Your tree, so that tree waits beneath it.
   /// See your tree then pops back to it. The pop completes the push that
   /// [openLessonSession] awaits, and Your tree rereads the record. The router completes a
   /// push only on a pop: a `go` to the Your tree route would keep the old tree's State with
