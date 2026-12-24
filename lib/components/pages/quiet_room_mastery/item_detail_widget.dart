@@ -272,9 +272,8 @@ String formatLeftLine(AttemptFormat format, int left) =>
 List<String> remainingFor(ItemDef item, MasteryState state) {
   switch (state.status) {
     case MasteryStatus.mastered:
-    case MasteryStatus.shaky:
-      // A cached old-rule Shaky item folds as Mastered. A miss after Mastered keeps the label
-      // and resets the checks, so it waits for them again.
+      // A miss after Mastered keeps the label and resets the checks, so it waits for them
+      // again.
       return state.waitsForCheck
           ? [_checksLeftLine(state)]
           : const [kMasteredRemains];
@@ -778,8 +777,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     final String line;
     if (s.waitsForCheck) {
       line = kNextCheckLine;
-    } else if (s.status == MasteryStatus.mastered ||
-        s.status == MasteryStatus.shaky) {
+    } else if (s.status == MasteryStatus.mastered) {
       line = masteredForGoodLine(itemHeading(item));
     } else {
       line = tickRuleLine(ticksToGo(item, s));

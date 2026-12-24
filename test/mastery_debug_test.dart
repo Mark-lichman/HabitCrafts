@@ -154,23 +154,6 @@ class SeedlessStore extends JpStoreMemory {
       throw StateError('summarizeRecord read the seed rows');
 }
 
-/// A cached old-rule Shaky [item] with one credit per day of [days]; no due day, so its row
-/// shows only its checks.
-MasteryState shakyWith(ItemDef item, List<int> days) {
-  final p = item.scoredProbes.first;
-  return MasteryState.initial(item.id).copyWith(
-    status: MasteryStatus.shaky,
-    credits: [
-      for (final d in days)
-        ClearRef(
-            day: d,
-            template: p.template,
-            production: p.production,
-            probeId: p.id),
-    ],
-  );
-}
-
 Future<void> pumpDebug(WidgetTester tester, JpStore store,
     {StudyRecordFiles? files}) async {
   tester.view.physicalSize = const Size(1200, 20000);
@@ -482,7 +465,9 @@ void main() {
       expect(find.text('Learning · 1'), findsOneWidget);
       expect(find.text('New · ${catalog.items.length - 1}'), findsOneWidget);
       expect(find.text('Mastered · 0'), findsOneWidget);
-      expect(find.text('Shaky · 0'), findsOneWidget);
+      expect(find.text('Waiting · 0'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^\w+ · \d+$')), findsNWidgets(4),
+          reason: 'one header per state: New, Learning, Waiting, Mastered');
       final due = (await tester.runAsync(() => store.srs(word.id)))!.dueDay;
       expect(find.text(word.title), findsOneWidget);
       // A Learning row shows its ticks per format, then its due day (plan 2026-11-30,
@@ -526,25 +511,6 @@ void main() {
               matching: find.text(word.title)),
           findsOneWidget,
           reason: 'a word keeps its own title');
-    });
-
-    testWidgets(
-        'a cached old-rule Shaky row shows its checks, as Mastered does, and no regain '
-        'count (plan 2026-11-30, Task 10)', (tester) async {
-      final store = JpStoreMemory();
-      final words = catalog.ofKind(ItemKind.word);
-      final two = shakyWith(words[0], [today - 3, today - 1]);
-      final one = shakyWith(words[1], [today - 1]);
-      await tester.runAsync(() async {
-        await store.putMastery(two);
-        await store.putMastery(one);
-      });
-      await pumpDebug(tester, store);
-
-      expect(find.text('Shaky · 2'), findsOneWidget);
-      expect(find.text('0 of 3 checks'), findsNWidgets(2));
-      expect(find.textContaining('regaining'), findsNothing,
-          reason: 'the old rule\'s regain count is gone');
     });
 
     testWidgets(

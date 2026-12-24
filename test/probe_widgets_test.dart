@@ -348,8 +348,8 @@ void main() {
     });
 
     test(
-        'a Mastered item says Mastered, with its checks while a miss has reset them; a '
-        'cached Shaky item reads as Mastered', () {
+        'a Mastered item says Mastered, with its checks while a miss has reset them',
+        () {
       const mastered = MasteryState(
           itemId: 'x',
           status: MasteryStatus.mastered,
@@ -360,24 +360,6 @@ void main() {
       expect(probeStateLabel(mastered, formats: all), 'Mastered');
       expect(probeStateLabel(mastered.copyWith(checks: 0), formats: all),
           'Mastered · 0 of 3 checks');
-      expect(
-          probeStateLabel(
-              const MasteryState(
-                  itemId: 'x',
-                  status: MasteryStatus.shaky,
-                  credits: [
-                    ClearRef(
-                        day: 3, template: 't', production: false, probeId: 'p')
-                  ]),
-              formats: all),
-          'Mastered · 0 of 3 checks');
-      for (final s in MasteryStatus.values) {
-        expect(
-            probeStateLabel(const MasteryState.initial('x').copyWith(status: s),
-                formats: all),
-            isNot(contains('Shaky')),
-            reason: '$s: the old rule\'s labels are gone');
-      }
     });
 
     test(
@@ -388,7 +370,6 @@ void main() {
       expect(itemStateLabel(of(MasteryStatus.mastered, checks: 3)), 'Mastered');
       expect(itemStateLabel(of(MasteryStatus.mastered)), 'Mastered',
           reason: 'a miss after Mastered keeps the label');
-      expect(itemStateLabel(of(MasteryStatus.shaky)), 'Mastered');
       expect(itemStateLabel(of(MasteryStatus.waiting, checks: 1)),
           'Waiting for a surprise check');
       expect(itemStateLabel(of(MasteryStatus.learning)), 'Learning');

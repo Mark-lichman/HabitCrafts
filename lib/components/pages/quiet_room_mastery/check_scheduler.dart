@@ -134,8 +134,7 @@ class CheckDue {
 /// Learning, or Mastered with all its checks (FSRS spaces it then, [resurfacesByFsrs]).
 CheckDue? nextCheck(MasteryState state, ItemDefLike item) {
   final waits = state.status == MasteryStatus.waiting ||
-      state.status == MasteryStatus.mastered ||
-      state.status == MasteryStatus.shaky;
+      state.status == MasteryStatus.mastered;
   if (!waits || state.checks >= kChecksToMaster) return null;
   final left = state.leftLearningOn;
   if (left == null) return null;
@@ -214,14 +213,9 @@ Map<int, int> checksAskedByDay(
     final after = masteryAfter(before, a, item);
     states[a.itemId] = after;
     final waited = (before.status == MasteryStatus.waiting ||
-            before.status == MasteryStatus.mastered ||
-            before.status == MasteryStatus.shaky) &&
+            before.status == MasteryStatus.mastered) &&
         before.checks < kChecksToMaster;
-    // A cached old-rule Shaky item folds as Mastered: that relabel alone is no check.
-    final was = before.status == MasteryStatus.shaky
-        ? MasteryStatus.mastered
-        : before.status;
-    final moved = after.status != was ||
+    final moved = after.status != before.status ||
         after.checks != before.checks ||
         after.checkFrom != before.checkFrom;
     final day = a.localDay;

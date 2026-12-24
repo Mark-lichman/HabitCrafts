@@ -2,7 +2,7 @@
 // seeded and answered on day0, then launched after a break: Today's Daily practice card shows
 // Welcome back (plan 2026-12-19-navigation-and-journeys, Task 3, PIN-3; the old Japanese home
 // that showed it is deleted) with the days away, the items in today's practice, New paused for
-// today, the items now Shaky with the regain rule, and one loud Start. The Welcome back plan
+// today, and one loud Start; it names no item. The Welcome back plan
 // keeps its rule (2 or more missed days, New paused) and has no warm-up wording. The card
 // resets no item, Start opens the session, and Not now shows the Tonight card.
 
@@ -65,11 +65,11 @@ Attempt answerOn(ItemDef item, int day, Grade grade) {
   );
 }
 
-/// The item made Shaky in [awayStore].
-final ItemDef shakyItem = catalog.items.firstWhere(
+/// The item made Mastered in [awayStore].
+final ItemDef masteredItem = catalog.items.firstWhere(
     (i) => i.kind == ItemKind.particle && i.scoredProbes.isNotEmpty);
 
-/// A store seeded on [day0], with a finished session that day and one item now Shaky.
+/// A store seeded on [day0], with a finished session that day and one item Mastered.
 Future<JpStoreMemory> awayStore() async {
   final store = JpStoreMemory();
   await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
@@ -80,9 +80,10 @@ Future<JpStoreMemory> awayStore() async {
         item: item, scheduler: scheduler);
   }
   await store.putDay(first.record!.copyWith(position: 6, completed: true));
-  // A Shaky badge here comes only from a cached old-rule state; the card only reads it.
-  await store.putMastery(
-      MasteryState(itemId: shakyItem.id, status: MasteryStatus.shaky));
+  await store.putMastery(MasteryState(
+      itemId: masteredItem.id,
+      status: MasteryStatus.mastered,
+      masteredOn: day0));
   return store;
 }
 
@@ -120,7 +121,7 @@ void main() {
 
   testWidgets(
       'after two or more missed days Today opens on Welcome back with the days '
-      'away, the practice size, New paused and the Shaky badges, and no warm-up',
+      'away, the practice size and New paused, no item badge and no warm-up',
       (tester) async {
     final store = await awayStore();
     await pumpHub(tester, store, back);
@@ -143,13 +144,14 @@ void main() {
     expect(find.textContaining('warm-up'), findsNothing);
     expect(find.textContaining('backlog'), findsNothing);
     expect(find.textContaining('minutes'), findsNothing);
-    expect(find.text('Now Shaky'), findsOneWidget);
-    expect(find.text(shakyItem.title), findsOneWidget);
-    expect(find.text(regainRuleLine()), findsOneWidget);
-    // The old regain rule (clears on days some days apart) is gone: the line names the checks.
+    // The card names no item: a Mastered item gets no badge (Task 12 deleted the old
+    // status badges).
     expect(
-        regainRuleLine(), contains('$kChecksToMaster right surprise checks'));
-    expect(regainRuleLine(), isNot(contains('days apart')));
+        find.descendant(
+            of: find.byKey(const ValueKey('welcome-back-card')),
+            matching: find.text(masteredItem.title)),
+        findsNothing);
+    expect(find.textContaining('surprise checks'), findsNothing);
     expect(find.text('Start'), findsOneWidget);
     // The Tonight card waits behind it.
     expect(find.byKey(const ValueKey('today-card')), findsNothing);
@@ -261,37 +263,19 @@ void main() {
     expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
   });
 
-  test('the summary reads the return plan and the record, and writes nothing',
-      () async {
+  test('the summary reads the return plan, and writes nothing', () async {
     final store = await awayStore();
     final launch = await onLaunch(at(back), store, catalog);
     expect(launch.decision, LaunchDecision.welcomeBack);
     final log = await store.exportLog();
 
-    final s = await welcomeBackSummary(launch, store, catalog);
+    final s = welcomeBackSummary(launch);
     expect(s.daysAway, 3);
     expect(s.items, launch.plan!.entries.length);
     expect(s.newPaused, isTrue);
-    expect(s.shaky, [shakyItem.title]);
 
     final after = await store.exportLog();
     expect(after.attempts.length, log.attempts.length);
     expect(after.seeds.length, log.seeds.length);
-  });
-
-  test(
-      'a Shaky grammar point is named in plain English, and a particle by its own '
-      'title (plan 2026-11-30, Task 13)', () async {
-    final store = await awayStore();
-    await store.putMastery(
-        const MasteryState(itemId: 'mari.L26.1', status: MasteryStatus.shaky));
-    final launch = await onLaunch(at(back), store, catalog);
-
-    final s = await welcomeBackSummary(launch, store, catalog);
-    expect(s.shaky, hasLength(2));
-    expect(s.shaky, contains('plain form (ふつう)＋んです（explanation）'));
-    expect(s.shaky.where((t) => t.contains('ふつうForm')), isEmpty,
-        reason: 'the raw term is never a badge');
-    expect(s.shaky, contains(shakyItem.title));
   });
 }

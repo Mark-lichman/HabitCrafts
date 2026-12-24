@@ -75,10 +75,10 @@ const String kPracticeThemNow = 'Practice them now';
 /// Where one item of a skill stands.
 enum SkillItemState { mastered, waiting, learning }
 
-/// The state of an item in [state], for the skill's gate and its "past Learning" count. A
-/// cached old-rule Shaky item reads as Mastered. No state yet, or New, reads as learning.
+/// The state of an item in [state], for the skill's gate and its "past Learning" count. No
+/// state yet, or New, reads as learning.
 SkillItemState skillItemStateOf(MasteryState? state) => switch (state?.status) {
-      MasteryStatus.mastered || MasteryStatus.shaky => SkillItemState.mastered,
+      MasteryStatus.mastered => SkillItemState.mastered,
       MasteryStatus.waiting => SkillItemState.waiting,
       _ => SkillItemState.learning,
     };

@@ -377,7 +377,6 @@ Future<SimRun> simulate(SimConfig config, ItemCatalog catalog,
         case MasteryStatus.waiting:
           record.waiting++;
         case MasteryStatus.mastered:
-        case MasteryStatus.shaky:
           record.mastered++;
         case MasteryStatus.neu:
           break;

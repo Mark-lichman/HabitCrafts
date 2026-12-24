@@ -164,11 +164,6 @@ void main() {
       expect(itemGrowthOf('a', reset, _wordFormats).petals, kChecksToMaster);
     });
 
-    test('an old-rule Shaky state reads as a blossom', () {
-      expect(stageOf(_past('a', _wordFormats, status: MasteryStatus.shaky)),
-          ItemStage.blossom);
-    });
-
     test('a missed check sends the item back to leaves, all empty', () {
       const s = MasteryState(itemId: 'a', status: MasteryStatus.learning);
       final g = itemGrowthOf('a', s, _wordFormats);

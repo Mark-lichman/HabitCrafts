@@ -39,8 +39,8 @@
 //     (`Attempt.hasUnknownValue`, plan 2026-11-30, D3): no change (D4, D17);
 //   * an answer in a repeated lesson (`Source.lessonRepeat`, plan 2026-12-16, PIN-3): no
 //     change. A lesson's first-run answer (`Source.lesson`) on a New or Learning item
-//     schedules as any other answer. On an item past Learning (Waiting or Mastered, a cached Shaky
-//     included, by its mastery before the answer) it follows the early-practice rule below (operator ruling
+//     schedules as any other answer. On an item past Learning (Waiting or Mastered, by its
+//     mastery before the answer) it follows the early-practice rule below (operator ruling
 //     2026-12-17), so a lesson never spends the surprise check's schedule;
 //   * early practice (PIN-14, D23): a clear, a hinted or a self answer changes nothing; a wrong
 //     counts as a real Again and the item is due tomorrow;
@@ -629,7 +629,7 @@ class AnswerOutcome {
 /// the live writer and the replay spread due days alike.
 ///
 /// [pastLearning] is true when the item's mastery before [attempt] is Waiting or Mastered,
-/// a cached Shaky state included ([isPastLearning]). A first-run lesson answer on such an item follows the early-practice
+/// ([isPastLearning]). A first-run lesson answer on such an item follows the early-practice
 /// rule (operator ruling 2026-12-17): only a wrong moves the due day.
 SrsState? srsAfter(Scheduler scheduler, SrsState? state, Attempt attempt,
     Map<int, int> loadByDay,
@@ -658,12 +658,10 @@ SrsState? srsAfter(Scheduler scheduler, SrsState? state, Attempt attempt,
 }
 
 /// Whether [state], the item's mastery before an answer, is past Learning: Waiting or
-/// Mastered. A cached old-rule Shaky state reads as Mastered, as [masteryAfter] folds it. A
-/// null state (an item the catalog does not know, or one never answered) is not.
+/// Mastered. A null state (an item the catalog does not know, or one never answered) is not.
 bool isPastLearning(MasteryState? state) =>
     state?.status == MasteryStatus.waiting ||
-    state?.status == MasteryStatus.mastered ||
-    state?.status == MasteryStatus.shaky;
+    state?.status == MasteryStatus.mastered;
 
 void _bump(Map<int, int> load, int? day, int by) {
   if (day == null) return;

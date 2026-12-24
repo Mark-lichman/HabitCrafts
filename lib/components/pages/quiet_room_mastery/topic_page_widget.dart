@@ -1,8 +1,7 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
 // The topic page (plan 2026-11-02, Task 23, End state 9). One `Topic` of the topic index (a
-// use, a verb form, a verb group, a table, a lesson's words, or Due today, Shaky or Not yet
-// known):
+// use, a verb form, a verb group, a table, a lesson's words, or Due today or Not yet known):
 //   * its title, its counts by state ("0 of 3 mastered · 1 learning · 2 new", never a
 //     percentage) and its roll-up pill (D16, topic_index.dart `rollUp`);
 //   * one loud Practice this topic, which runs a [PracticeSessionWidget] over the topic's
@@ -51,7 +50,7 @@ const String kPracticeThisTopic = 'Practice this topic';
 /// The heading over the related topics.
 const String kRelatedTopics = 'Related topics';
 
-/// The page of a topic with no items (an empty Shaky or Due today).
+/// The page of a topic with no items (an empty Due today).
 const String kEmptyTopicLine = 'Nothing here right now.';
 
 /// The line of a row whose item has no schedule and no seed.
@@ -66,15 +65,13 @@ String topicPillLabel(MasteryStatus s) => switch (s) {
       MasteryStatus.learning => 'Learning',
       MasteryStatus.waiting => 'Waiting',
       MasteryStatus.mastered => 'Mastered',
-      MasteryStatus.shaky => 'Shaky',
     };
 
 /// The topic of [topicId] in [index]: a static topic, or one of the record's sets (`due`,
-/// `shaky`, `notYet`); null when there is none.
+/// `notYet`); null when there is none.
 Topic? topicOf(TopicIndex index, String topicId) {
   final set = switch (topicId) {
     'due' => BrowseSet.dueToday,
-    'shaky' => BrowseSet.shaky,
     'notYet' => BrowseSet.notYetKnown,
     _ => null,
   };
@@ -235,7 +232,7 @@ class ParticleBlock extends StatelessWidget {
   }
 }
 
-/// A topic's roll-up pill: New, Learning, Mastered or Shaky.
+/// A topic's roll-up pill: New, Learning or Mastered.
 class TopicPill extends StatelessWidget {
   const TopicPill({super.key, required this.status});
 
@@ -251,7 +248,6 @@ class TopicPill extends StatelessWidget {
           t.brand600
         ),
       MasteryStatus.mastered => (t.sage100, t.sage700),
-      MasteryStatus.shaky => (t.amberSurface, t.amber700),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
