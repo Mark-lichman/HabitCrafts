@@ -144,8 +144,9 @@ class LessonSessionPage extends StatefulWidget {
   /// Null reads the course's lessons (`courseLessonSheets`).
   final List<LessonSheet>? sheets;
 
-  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
-  /// follow (`lookupWithOwnSheets`).
+  /// Null loads the shipped catalog, or none for an account with no course
+  /// (`courseItemLookup`). Either way the items of the learner's own ready sheets follow
+  /// (`lookupWithOwnSheets`).
   final ItemLookup? lookup;
   final Clock clock;
 
