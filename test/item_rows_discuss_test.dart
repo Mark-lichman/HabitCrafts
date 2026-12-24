@@ -239,6 +239,65 @@ void main() {
       expect(tester.widget<ItemDetailWidget>(page).itemId, id);
     });
 
+    /// Opens [id]'s item page from its row, runs [change] on the store, and pops back.
+    Future<void> changeOnItemPage(WidgetTester tester, Lesson lesson, String id,
+        Future<void> Function() change) async {
+      await tapAndSettle(
+          tester,
+          find.descendant(
+              of: find.byKey(sheetLessonItemKey(id)),
+              matching: find
+                  .text(lesson.items.firstWhere((i) => i.id == id).listLabel)));
+      expect(find.byType(ItemDetailWidget), findsOneWidget);
+      await tester.runAsync(change);
+      Navigator.of(tester.element(find.byType(ItemDetailWidget))).pop();
+      await transition(tester);
+      expect(find.byType(ItemDetailWidget), findsNothing);
+    }
+
+    testWidgets(
+        'a mark made on the item page shows on the row after the return',
+        (tester) async {
+      final sheets = await loadSheets(tester);
+      final lesson = l26(sheets);
+      final id = knownIds(lesson).first;
+      final store = JpStoreMemory();
+      await pumpLessonPage(tester, store, sheets, lesson.id);
+      expect(
+          find.descendant(
+              of: toggleOf(id), matching: find.text(kDiscussWithMari)),
+          findsOneWidget);
+
+      await changeOnItemPage(tester, lesson, id,
+          () => store.setDiscuss(id, atUtc: clock.now().toUtc()));
+      expect(
+          find.descendant(
+              of: toggleOf(id), matching: find.text(kDiscussMarked)),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'a mark cleared on the item page leaves the row after the return',
+        (tester) async {
+      final sheets = await loadSheets(tester);
+      final lesson = l26(sheets);
+      final id = knownIds(lesson).first;
+      final store = JpStoreMemory();
+      await tester
+          .runAsync(() => store.setDiscuss(id, atUtc: clock.now().toUtc()));
+      await pumpLessonPage(tester, store, sheets, lesson.id);
+      expect(
+          find.descendant(
+              of: toggleOf(id), matching: find.text(kDiscussMarked)),
+          findsOneWidget);
+
+      await changeOnItemPage(tester, lesson, id, () => store.clearDiscuss(id));
+      expect(
+          find.descendant(
+              of: toggleOf(id), matching: find.text(kDiscussWithMari)),
+          findsOneWidget);
+    });
+
     testWidgets(
         'under the app router a course item pushes the item route, and an '
         "uploaded sheet's item opens the page over the sheet's items",
