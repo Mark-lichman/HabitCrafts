@@ -56,7 +56,8 @@ const String kLessonParam = 'lesson';
 /// The route's query parameter that names the screen that opened the session.
 const String kLessonFromParam = 'from';
 
-/// [kLessonFromParam]'s value when a lesson pill on Your tree opened the session.
+/// [kLessonFromParam]'s value when the session was opened from Your tree. No in-app tap sets it
+/// since Task 5, so only a link or a web reload carries it.
 const String kLessonFromTree = 'tree';
 
 /// Whether [from], the route's [kLessonFromParam] value, names Your tree.
