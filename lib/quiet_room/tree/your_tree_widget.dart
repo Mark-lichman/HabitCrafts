@@ -29,6 +29,10 @@
 //   it opens the review (sheet_review_widget.dart). After Looks right the tree loads again,
 //   and the sheet's lessons show on its own limb (D3, PIN-3): the course's lessons include
 //   a sheet only once it is ready (`withReadySheets` in lesson_builder.dart);
+// * while upload is on, a row for each sheet the extraction could not read (`failed`), with
+//   the job view's failed line and Try again (plan 2026-12-19-navigation-and-journeys,
+//   Task 18, #565). Try again starts the extraction once more (`SheetUploader.retry`), then
+//   the tree loads again. A retry that does not start keeps the row and says so;
 // * each limb with a course lesson number carries that sheet's Studied switch, with a
 //   preview line and a confirm (Task 12, D14, `SheetStudiedSwitch` in studied_toggle.dart).
 //
@@ -74,7 +78,13 @@ import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/sheets/goal_linking_widget.dart'
     show SheetGoalLinks, kGoalLinksReadReason;
-import '/quiet_room/sheets/sheet_job_widget.dart' show openSheetUpload;
+import '/quiet_room/sheets/sheet_job_widget.dart'
+    show
+        kSheetFailedLine,
+        kSheetRetryFailedLine,
+        kSheetRetryFailedReason,
+        kSheetTryAgainLabel,
+        openSheetUpload;
 import '/quiet_room/sheets/sheet_review_widget.dart';
 import '/quiet_room/sheets/sheet_upload.dart' show SheetUploader;
 import '../lessons/lesson_builder.dart'
@@ -298,6 +308,10 @@ class YourTreeView extends StatelessWidget {
     this.sheetControls,
     this.waiting = const [],
     this.onReview,
+    this.failed = const [],
+    this.onRetry,
+    this.retrying = const {},
+    this.retryFailed = const {},
     this.dates = TreeLessonDates.none,
     this.suggested,
   });
@@ -309,6 +323,19 @@ class YourTreeView extends StatelessWidget {
 
   /// Opens a waiting sheet's review. Null shows no waiting row.
   final ValueChanged<String>? onReview;
+
+  /// The ids of the sheets the extraction could not read, each shown as a row with
+  /// Try again (#565).
+  final List<String> failed;
+
+  /// Starts a failed sheet's extraction again. Null shows its row with Try again off.
+  final ValueChanged<String>? onRetry;
+
+  /// The failed sheets whose Try again runs: their button is off.
+  final Set<String> retrying;
+
+  /// The failed sheets whose last Try again did not start: their rows say so.
+  final Set<String> retryFailed;
 
   /// The controls a sheet's limb shows in its band, such as its Studied switch, or null for
   /// none. Null shows none on any limb.
@@ -342,6 +369,14 @@ class YourTreeView extends StatelessWidget {
         if (onReview != null)
           for (final id in waiting)
             _WaitingRow(sheetId: id, onCheck: () => onReview!(id)),
+        for (final id in failed)
+          _FailedRow(
+            sheetId: id,
+            onRetry: onRetry == null || retrying.contains(id)
+                ? null
+                : () => onRetry!(id),
+            retryFailed: retryFailed.contains(id),
+          ),
         for (final g in tree.gaps)
           _OnTrunk(
             trunk: trunk,
@@ -836,6 +871,55 @@ class _WaitingRow extends StatelessWidget {
   }
 }
 
+/// A sheet the extraction could not read, with Try again (#565).
+class _FailedRow extends StatelessWidget {
+  const _FailedRow(
+      {required this.sheetId,
+      required this.onRetry,
+      required this.retryFailed});
+
+  final String sheetId;
+
+  /// Null shows Try again off: a retry runs, or no account can start one.
+  final VoidCallback? onRetry;
+
+  /// Whether the last Try again did not start.
+  final bool retryFailed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return Container(
+      key: ValueKey('tree-sheet-failed $sheetId'),
+      margin: const EdgeInsets.only(bottom: QuietRoomMetrics.space16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.border),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(kSheetFailedLine, style: qrText(t, size: 14, color: t.ink)),
+          const SizedBox(height: QuietRoomMetrics.space8),
+          QrSecondaryButton(
+            key: ValueKey('tree-sheet-retry $sheetId'),
+            label: kSheetTryAgainLabel,
+            onPressed: onRetry,
+          ),
+          if (retryFailed) ...[
+            const SizedBox(height: QuietRoomMetrics.space8),
+            Text(kSheetRetryFailedLine,
+                key: ValueKey('tree-sheet-retry-failed $sheetId'),
+                style: qrText(t, size: 13, color: t.clay600)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// A goal with no sheet: a dashed outline with its can-do and Add a sheet for it.
 class _GapRow extends StatelessWidget {
   const _GapRow({required this.gap, required this.onAddSheet});
@@ -897,9 +981,9 @@ class YourTree extends StatefulWidget {
     this.waitingTimeout = kSheetReadTimeout,
   });
 
-  /// How long the read of the sheets waiting for a check, and the read of the goal links, may
-  /// take before the tree draws without them: [kSheetReadTimeout], the bound of the
-  /// ready-sheet read.
+  /// How long the read of the sheets waiting for a check or failed, and the read of the goal
+  /// links, may take before the tree draws without them: [kSheetReadTimeout], the bound of
+  /// the ready-sheet read.
   final Duration waitingTimeout;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
@@ -918,8 +1002,8 @@ class YourTree extends StatefulWidget {
   /// The upload Add a sheet opens. Null uses the signed-in account on Firebase.
   final SheetUploader? uploader;
 
-  /// Reads the sheets waiting for a check and opens their review. Its account also reads the
-  /// goal links. Null uses the signed-in account on Firebase.
+  /// Reads the sheets waiting for a check and the failed sheets, and opens a review. Its
+  /// account also reads the goal links. Null uses the signed-in account on Firebase.
   final SheetReviewer? reviewer;
 
   /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
@@ -950,6 +1034,13 @@ class _YourTreeState extends State<YourTree> {
   BigGoal? _goal;
   Object? _error;
   List<String> _waiting = const [];
+  List<String> _failed = const [];
+
+  /// The failed sheets whose Try again runs, so their button is off.
+  final Set<String> _retrying = {};
+
+  /// The failed sheets whose last Try again did not start.
+  final Set<String> _retryFailed = {};
   TreeLessonDates _dates = TreeLessonDates.none;
   String? _suggested;
 
@@ -988,9 +1079,9 @@ class _YourTreeState extends State<YourTree> {
               sheets));
       final goals = await _goals();
       // The two materials reads run together, so two stalled reads cost one bound.
-      final waitingRead = _waitingSheets();
+      final jobsRead = _sheetJobs();
       final linksRead = _goalLinks();
-      final waiting = await waitingRead;
+      final jobs = await jobsRead;
       final links = await linksRead;
       // One read of the lesson ends gives the done set, the sheets' dates and the halo.
       final doneEvents = await store.eventsOfKind(JpEventKind.lessonDone);
@@ -1007,7 +1098,9 @@ class _YourTreeState extends State<YourTree> {
         setState(() {
           _tree = tree;
           _goal = mainGoalOf(goals.bigGoals);
-          _waiting = waiting;
+          _waiting = jobs.waiting;
+          _failed = jobs.failed;
+          _retryFailed.retainAll(jobs.failed);
           _dates = dates;
           _suggested = dates.suggestedAfter(sheets, widget.clock.today());
           _error = null;
@@ -1031,18 +1124,46 @@ class _YourTreeState extends State<YourTree> {
     }
   }
 
-  /// The sheets that wait for the learner's check, or none when upload is off or the read
-  /// fails or passes [YourTree.waitingTimeout] (reported).
-  Future<List<String>> _waitingSheets() async {
+  /// The sheets that wait for the learner's check and the sheets that failed, or none when
+  /// upload is off or the read fails or passes [YourTree.waitingTimeout] (reported).
+  Future<({List<String> waiting, List<String> failed})> _sheetJobs() async {
+    const none = (waiting: <String>[], failed: <String>[]);
     final reviewer = _reviewer;
-    if (reviewer == null) return const [];
+    if (reviewer == null) return none;
     try {
-      return await reviewer.waiting().timeout(widget.waitingTimeout);
+      return await reviewer.jobs().timeout(widget.waitingTimeout);
     } catch (e, s) {
       reportCaught(e, s,
           reason: 'while loading the sheets that wait for a check');
-      return const [];
+      return none;
     }
+  }
+
+  /// Try again on the failed sheet [sheetId]: starts its extraction once more, then loads
+  /// the tree again, so the row leaves while the sheet is read. A retry that does not start
+  /// is reported and keeps the row, with [kSheetRetryFailedLine].
+  Future<void> _retry(String sheetId) async {
+    final uploader = _uploader;
+    if (uploader == null || _retrying.contains(sheetId)) return;
+    setState(() {
+      _retrying.add(sheetId);
+      _retryFailed.remove(sheetId);
+    });
+    var failed = false;
+    try {
+      await uploader.retry(sheetId);
+    } catch (e, s) {
+      reportCaught(e, s, reason: kSheetRetryFailedReason);
+      failed = true;
+    }
+    // Try again stays off through the reload, so the row never offers a second retry of a
+    // sheet already started.
+    if (!failed && mounted) await _load();
+    if (!mounted) return;
+    setState(() {
+      _retrying.remove(sheetId);
+      if (failed) _retryFailed.add(sheetId);
+    });
   }
 
   /// The goal links of the learner's ready sheets (PIN-4): through [YourTree.reviewer]'s
@@ -1133,6 +1254,10 @@ class _YourTreeState extends State<YourTree> {
       sheetControls: _studiedSwitch,
       waiting: _waiting,
       onReview: _reviewer == null ? null : (id) => unawaited(_review(id)),
+      failed: _failed,
+      onRetry: _uploader == null ? null : (id) => unawaited(_retry(id)),
+      retrying: _retrying,
+      retryFailed: _retryFailed,
       dates: _dates,
       suggested: _suggested,
     );

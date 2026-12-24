@@ -10,7 +10,11 @@
 //   (`from`: `picture` or `romaji`), for the learner to check before Looks right (D17);
 // - each correction's wrong sentence and its reason, the sheet's tip boxes (`notes`), its
 //   patterns and its tables;
-// - the lesson cut: the lessons plan 1's lesson building cuts from the records as they stand.
+// - the lesson cut: the lessons plan 1's lesson building cuts from the records as they stand;
+// - a "Something may be missing" line when a warning on the sheet's material starts with
+//   `count gap:` (plan 2026-12-19-navigation-and-journeys, Task 18, #567). The extraction's
+//   count check writes those warnings (firebase/sheet_functions/extract.js). The warnings
+//   read never holds the review: a failed read is reported and shows no line.
 // Looks right writes the records back with the learner's edits, then moves the material's
 // `status` from `review` to `ready`, the one change the rules let the owner make
 // (firebase/firestore.rules). Only then do the sheet's lessons join the learner's lessons
@@ -73,6 +77,22 @@ const String kSheetReviewNotInReviewLine =
     'This sheet is no longer waiting for your check. Go back to Your tree.';
 const String kSheetReviewLoadingLine = 'Loading your sheet…';
 const String kSheetReviewSavingLine = 'Saving your sheet…';
+
+/// Shown when the extraction's count check found fewer records than the sheet prints
+/// (#567): a material warning that starts with [kCountGapPrefix].
+const String kSheetReviewMissingLine =
+    'Something may be missing. Your sheet seems to hold more than we found, so compare '
+    'it with this list.';
+
+/// The start of each count-check warning: `COUNT_GAP` in firebase/sheet_functions/lean.js.
+const String kCountGapPrefix = 'count gap:';
+
+/// The reason a failed warnings read carries to the crash reporter.
+const String kSheetReviewWarningsReason = 'sheet review warnings';
+
+/// Whether [warnings] hold a count gap, so the review shows [kSheetReviewMissingLine].
+bool hasCountGap(Iterable<String> warnings) =>
+    warnings.any((w) => w.startsWith(kCountGapPrefix));
 
 /// Shown while a held save still runs, after the bound or on a page reopened during the
 /// hold, so the learner knows why Looks right is off.
@@ -189,8 +209,35 @@ class SheetReviewer {
   Future<void>? saving(String sheetId) => _inFlight[(firestore, uid, sheetId)];
 
   /// The sheets waiting for the learner's check (`review`), oldest added first.
-  Future<List<String>> waiting() async =>
-      sheetIdsWithStatus((await _materials.get()).docs, kSheetReview);
+  Future<List<String>> waiting() async => (await jobs()).waiting;
+
+  /// The sheets the extraction could not read ([kSheetFailed]), oldest added first.
+  Future<List<String>> failed() async => (await jobs()).failed;
+
+  /// The sheets waiting for the learner's check and the sheets that failed, from one read
+  /// of the materials, each oldest added first. Your tree draws a row for each (#565).
+  Future<({List<String> waiting, List<String> failed})> jobs() async {
+    final docs = (await _materials.get()).docs;
+    return (
+      waiting: sheetIdsWithStatus(docs, kSheetReview),
+      failed: sheetIdsWithStatus(docs, kSheetFailed),
+    );
+  }
+
+  /// The warnings the extraction wrote on the sheet [sheetId]'s material (`warnings`,
+  /// firebase/sheet_functions/extract.js), or none when it has none. An entry that is not
+  /// text is skipped.
+  Future<List<String>> warnings(String sheetId) async {
+    if (!isSheetId(sheetId)) {
+      throw CourseUnavailable('not a sheet id: $sheetId');
+    }
+    final raw = (await _materials.doc(sheetId).get()).data()?['warnings'];
+    return [
+      if (raw is List)
+        for (final w in raw)
+          if (w is String) w
+    ];
+  }
 
   /// The sheet [sheetId]'s lean file, decoded. Throws [CourseUnavailable] when it is absent
   /// and a [FormatException] when it is not lean records.
@@ -309,11 +356,28 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
   /// Whether a save runs: this page's own bounded wait, or a held save past it.
   bool get _locked => _busy || _saving != null;
 
+  /// Whether the material's warnings hold a count gap ([hasCountGap]).
+  bool _missing = false;
+
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_loadWarnings());
     if (_saving case final save?) _watch(save);
+  }
+
+  /// Reads the material's warnings beside the lean file. The line is a hint, so a failed
+  /// read is reported and shows no line: it never holds the review.
+  Future<void> _loadWarnings() async {
+    try {
+      final warnings = await widget.reviewer
+          .warnings(widget.sheetId)
+          .timeout(kSheetReadTimeout);
+      if (mounted && hasCountGap(warnings)) setState(() => _missing = true);
+    } catch (e, s) {
+      reportCaught(e, s, reason: kSheetReviewWarningsReason);
+    }
   }
 
   /// Rebuilds the page when [save] settles, so Looks right, Fix and Remove come back.
@@ -501,6 +565,12 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
     final lessonCount = cut.fold<int>(0, (n, s) => n + s.lessons.length);
     return [
       Text(kSheetReviewIntroLine, style: qrText(t, size: 15)),
+      if (_missing) ...[
+        const SizedBox(height: QuietRoomMetrics.space8),
+        Text(kSheetReviewMissingLine,
+            key: const ValueKey('sheet-review-missing'),
+            style: qrText(t, color: t.amber700)),
+      ],
       if (marks) ...[
         const SizedBox(height: QuietRoomMetrics.space8),
         Text(kSheetReviewCheckLine,
