@@ -82,10 +82,11 @@ Future<List<LessonSheet>> loadSheets(WidgetTester tester) async =>
 Lesson l26(List<LessonSheet> sheets) =>
     sheets.firstWhere((s) => s.id == 'L26').lessons.first;
 
-/// The ids of [lesson]'s items that the course catalog holds, in lesson order.
-List<String> knownIds(Lesson lesson) => [
+/// The ids of [lesson]'s items that [from] holds (the course catalog by default), in
+/// lesson order.
+List<String> knownIds(Lesson lesson, {ItemCatalog? from}) => [
       for (final i in lesson.items)
-        if (catalog.byId(i.id) != null) i.id
+        if ((from ?? catalog).byId(i.id) != null) i.id
     ];
 
 /// An uploaded sheet with one word, which the course catalog does not hold.
@@ -127,14 +128,15 @@ Future<void> pumpSearch(WidgetTester tester, JpStore store) async {
 }
 
 Future<void> pumpLessonPage(WidgetTester tester, JpStore store,
-    List<LessonSheet> sheets, String lessonId) async {
+    List<LessonSheet> sheets, String lessonId,
+    {ItemCatalog? withCatalog}) async {
   await pumpStudyScreen(
       tester,
       SheetLessonPage(
         lessonId: lessonId,
         store: store,
         sheets: sheets,
-        catalog: catalog,
+        catalog: withCatalog ?? catalog,
         clock: clock,
         probeBuilder: fakeProbe,
       ));
@@ -286,7 +288,14 @@ void main() {
       await pumpStudyScreen(
           tester, MaterialApp.router(routerConfig: ownRouter));
       await settle(tester);
-      expect(toggleOf('own.S-own.w1'), findsOneWidget);
+      // The toggle on the row writes to the shared store the page reads.
+      final shared = (await tester.runAsync(sharedJpStore))!;
+      expect(
+          await tester.runAsync(() => shared.discuss('own.S-own.w1')), isNull);
+      await tapAndSettle(tester, toggleOf('own.S-own.w1'));
+      expect(await tester.runAsync(() => shared.discuss('own.S-own.w1')),
+          isNotNull);
+      expect(find.byType(ItemDetailWidget), findsNothing);
       await tapAndSettle(tester, find.text('ねこ'));
       expect(pushed, isNull);
       final page = find.byType(ItemDetailWidget);
@@ -295,25 +304,41 @@ void main() {
       expect(
           tester.widget<ItemDetailWidget>(page).catalog?.byId('own.S-own.w1'),
           isNotNull);
-      // The toggle on the row wrote to the shared store the page reads.
-      expect(await tester.runAsync(sharedJpStore), isA<JpStoreMemory>());
     });
 
     testWidgets('an item the catalog does not hold has no tap and no toggle',
         (tester) async {
       final sheets = await loadSheets(tester);
       final lesson = l26(sheets);
+      // A catalog with the grammar and no words, so L26's words are unknown.
+      final noWords =
+          ItemCatalog.fromDocs(grammar, <String, dynamic>{'lessons': []});
       final unknown = [
         for (final i in lesson.items)
-          if (catalog.byId(i.id) == null) i.id
+          if (noWords.byId(i.id) == null) i.id
       ];
-      await pumpLessonPage(tester, JpStoreMemory(), sheets, lesson.id);
+      expect(unknown, isNotEmpty);
+      final known = knownIds(lesson, from: noWords);
+      expect(known, isNotEmpty);
+      await pumpLessonPage(tester, JpStoreMemory(), sheets, lesson.id,
+          withCatalog: noWords);
       for (final id in unknown) {
-        expect(find.byKey(sheetLessonItemKey(id)), findsOneWidget);
+        final row = find.byKey(sheetLessonItemKey(id));
+        expect(row, findsOneWidget, reason: id);
         expect(toggleOf(id), findsNothing, reason: id);
+        expect(find.descendant(of: row, matching: find.byType(InkWell)),
+            findsNothing,
+            reason: id);
       }
-      expect(
-          find.byType(DiscussToggle), findsNWidgets(knownIds(lesson).length));
+      for (final id in known) {
+        expect(
+            find.descendant(
+                of: find.byKey(sheetLessonItemKey(id)),
+                matching: find.byType(InkWell)),
+            findsWidgets,
+            reason: id);
+      }
+      expect(find.byType(DiscussToggle), findsNWidgets(known.length));
     });
   });
 }
