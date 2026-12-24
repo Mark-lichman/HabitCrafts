@@ -25,7 +25,7 @@ Still unruled (an `ask` finding, narrow):
 - Fork: accept the gap (two open failures in one session), or keep an in-memory stranded owner on the host so a different account wipes the record.
 - Live bug, small: see [[ruling-d-keep-check-reads-a-stale-tab-copy-before-the-wipe]].
 
-Verify still present before acting: `signOut`, `_lost`, `forget`, `_restoreKept` in `lib/components/pages/quiet_room_mastery/jp_sync_host_service.dart`, and the `forget()` call near line 677 of `lib/components/pages/profile_page/profile_page_widget.dart` @ phase 4 landed tip dcd890e.
+Verify still present before acting: `signOut`, `_lost`, `forget`, `_restoreKept` in `lib/components/pages/quiet_room_mastery/jp_sync_host_service.dart`, and the `forget: () => JpSyncHost.instance.forget()` argument to `runDeleteAccount` in the Delete Account handler of `lib/components/pages/profile_page/profile_page_widget.dart`.
 No `_strandedOwner` field exists there, so the null-owner gap is open.
-Grounding: read in the refinery worktree whose HEAD was the landed tip.
+Grounding: first read at the phase 4 landed tip, re-checked on main 2026-12-23.
 Related: [[sign-out-last-sync-must-pass-the-same-owner-guard-as-every-sync-path]], [[a-retried-pick-step-re-empties-the-record-and-loses-new-answers]].
