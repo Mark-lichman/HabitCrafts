@@ -318,8 +318,9 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
             lessonId: params.getParam(kLessonParam, ParamType.String) ?? '',
           ),
         ),
-        // The signed-in devices list (plan 2026-11-19, Task 7), from the profile page. It reads
-        // the server itself and asks to sign in when nobody is, so a deep link lands safely.
+        // The signed-in devices list (plan 2026-11-19, Task 7), from the You page's Devices row.
+        // It reads the server itself and asks to sign in when nobody is, so a deep link lands
+        // safely.
         FFRoute(
           name: DevicesPageWidget.routeName,
           path: DevicesPageWidget.routePath,

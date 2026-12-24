@@ -3,7 +3,7 @@
 // The page lists each device that synced (`users/{uid}/devices`, read through `JpRemote`) with
 // its plain name and its last sync time, newest sync first. It says so plainly when no device
 // synced yet, when the remote cannot be reached, and when nobody is signed in. The app router
-// registers it by name, so the profile page can open it.
+// registers it by name, so the You page's Devices row can open it.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
