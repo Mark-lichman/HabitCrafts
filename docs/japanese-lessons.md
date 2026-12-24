@@ -127,18 +127,22 @@ in anonymously in the background, and only when a recording is ready to score (`
 an anonymous user counts as signed out: `loggedIn` is false for it, so the app opens on
 the login, and the Firestore and Storage rules refuse it through their `signedIn()` helper.
 
-The Japanese home is **Today**, with **Lessons** and **Topics** as its other two tabs. A tab tap
-is a `go` (`?tab=lessons`, `?tab=topics`), so the back stack never grows and each tab has a URL.
-The Lessons and Topics screens, the lesson page, the topic page and the item page also have
-their own routes in `nav.dart`, so a deep link or a refresh lands on the same page. The
-signed-in Today screen's daily practice card is the Japanese home's Tonight card (`TonightCard`
-in `tonight_card.dart`): the card count and its parts with Start or Resume into the Review
-session, and on a finished day "Done. Close the app." with what the practice moved and the Extra
-practice card. Under it both homes show one lesson card: the oldest unfinished lesson with its
+The home is **Today**, the signed-in Today screen (`quiet_room_today_widget.dart`), inside the app
+shell with its nav bar. The old Japanese home, with its Lessons and Topics tabs, is deleted with
+its route, and so are the Topics, Welcome back and seed confirmation routes. The lesson path, the
+lesson page, the topic page and the item page keep their own routes in `nav.dart`, so a deep
+link or a refresh lands on the same page. Today's daily practice card is the Tonight card
+(`TonightCard` in `tonight_card.dart`): the card count and its parts with Start or Resume into
+the Review session, and on a finished day "Done. Close the app." with what the practice moved
+and the Extra practice card. After a break of `kReturnModeDaysMissed` or more missed days, the
+Welcome back card (`welcome_back_widget.dart`) stands in for the Tonight card, with its Start
+and Not now (`test/today_welcome_back_test.dart`). Under the practice card Today shows one
+lesson card: the oldest unfinished lesson with its
 items, minutes and source, and Choose another for the other unfinished lessons. A tap opens
 that lesson's session (`/quietRoomLessonSession`). Under the lesson card, a separate Your tree
 card shows the course's items by stage, each count beside its stage icon and name, with See
-your tree. The Your tree card shows while the course holds a sheet.
+your tree. The Your tree card shows while the course holds a sheet. While Welcome back shows,
+the lesson card and the Your tree card wait behind it, and Not now or Start brings them back.
 `test/quiet_room_today_tonight_test.dart` and `test/home_board_test.dart` hold that,
 `test/lesson_launch_test.dart` holds the tap, and `test/home_cards_doc_test.dart` holds this
 paragraph to the card labels. The Library's chips are Your tree, Lessons, Search and Resources,
@@ -147,27 +151,27 @@ and it opens on Your tree. The Lessons chip lists the sheet lessons Your tree dr
 vocabulary card (`test/library_hub_test.dart`, `test/library_week_rows_test.dart`). The Search
 chip embeds the topic search with no back button. The Your tree chip shows each sheet with its lessons and
 its Studied switch, which asks for a confirm after a line of what moves, and a lesson pill opens
-that lesson's session (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). The signed-in Today screen carries the same quiet links as
-the Japanese home (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`), because
-`nav.dart` serves the Japanese home at `/` and `/homePage` only signed out.
-`test/quiet_room_today_links_test.dart` holds that. When a quiet link's screen returns, the
-Today card reads the record again, as the Japanese home does.
+that lesson's session (`test/library_lessons_open_test.dart`, `test/library_tree_test.dart`). Today
+carries the quiet links (`JapaneseQuietLinks` in `quiet_room_today_widget.dart`): the drills,
+the Discuss with Mari list and the Study record. `nav.dart` serves Today at `/` and
+`/homePage` signed in, and the login signed out. `test/quiet_room_today_links_test.dart` holds
+that. When a quiet link's screen returns, the Today card reads the record again.
 
 The constants named below live in the files the table names. Every count (items per state,
 items due, the coming days' load, answer times, session lengths) is on the Study record page.
 
 | Screen | File | What it does |
 | --- | --- | --- |
-| Today | `quiet_room_grammar/quiet_room_japanese_widget.dart` | the daily practice card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by the Japanese home: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the practice moved on the goal, and the Extra practice card. Over it the goals' milestone reminders. Under it the mastered count, the kept rate over the last `kKeptRateDays` days, the study nights, and the core skills (`core_skills.dart`): Words and Grammar as Mastered and studied out of everything on the sheets. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in Topics |
+| Today | `quiet_room_today/quiet_room_today_widget.dart` | the MAIN QUEST card, then the daily practice card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by `TonightPanel`: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the practice moved on the goal, and the Extra practice card. After a break, the Welcome back card in its place. Over it the goals' milestone reminders. Under it the lesson card and the Your tree card. While Welcome back shows, the lesson card and the Your tree card wait behind it, and Not now or Start brings them back. No session dots. Quiet links open the conjugation, verb pair and number drills, the Discuss with Mari list and the Study record. No number strip and no search: search and By use live in the Library's Search chip. The core skills show on All goals |
 | Lessons | `quiet_room_mastery/lessons_path_widget.dart` | the lesson path over the lessons the course really has (`courseLessonNumbers`, no fixed range): one row per grammar lesson (第26課 and up) with what it holds and the counts over its items, the current lesson as the one loud row, then a Words-only section for the lessons before 第26課, starter lessons under their starter label: a lesson with a word sheet shows its words and counts, and one the course names without a sheet says it has no word sheet. A row opens the lesson page |
 | Lesson page | `quiet_room_mastery/lesson_page_widget.dart` | one 第N課: the counts over its items, its grammar points and words each with its state and no date (only an item not yet queued says so), the Say-it counts over its grammar points, and Review these over its due items. Read the whole lesson opens the Grammar screen and Word cards opens the Vocabulary screen, each only where the lesson has that content. A particle's Review the lesson opens its lesson page at the particle, under the Back to practice bar |
-| Topics | `quiet_room_mastery/topics_widget.dart` | one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
+| Topics | `quiet_room_mastery/topics_widget.dart` | the Library's Search chip, with no route of its own: one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today, Shaky and Not yet known |
 | Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, under the Back to practice bar |
 | Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as board LTItem draws it: a play button beside the heading; the stage chip and the status band ("Learning, 7 of 10 ticks", `statusBandLine` in `tree/item_tree_widget.dart`); the rule line (in Learning the tick rule with the ticks to go, while it waits for a surprise check "The next comes on a day you do not know.", once Mastered "You know (the word) for good."); then the item's tree: Mastered, Check 1 to 3 with their windows, Left Learning, the format pills with their dots and the "i" that explains them, and the seed with its lesson and day. It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Discuss with Mari toggle and Practice now, then Still to do, the Say-it counts on a grammar point, and History, its attempt history newest first, where a right answer in a format already full reads "not counted". On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
 | Review session | `quiet_room_mastery/review_page.dart`, `session_widget.dart` | the day's review queue, one item per screen, then the end card (see "The study record and the daily review"). Every unanswered card shows Review the lesson, and every card shows the Discuss with Mari toggle |
 | Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Today's quiet links: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
-| Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | after a break: the days away, the items in today's practice, New paused, and Start |
-| Seed confirmation | `quiet_room_mastery/seed_confirm_widget.dart` | on a first launch: one tick per lesson already studied, then Confirm |
+| Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | a card on Today in place of the Tonight card, after a break: the days away, the items in today's practice, New paused, Start, and Not now for the rest of the day. No route of its own |
+| Seed confirmation | `quiet_room_mastery/seed_confirm_widget.dart` | on a first launch, shown in place by the Review session (`review_page.dart`) when Today's Start opens it: one tick per lesson already studied, then Confirm. No route of its own |
 | Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, shown only while it is not waiting for a surprise check (never a check date), the coming days' load, answer times and session lengths; rebuild, export and import |
 | Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a lesson page's Read the whole lesson and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. "Speak this lesson" opens the grammar speaking drill |
 | Grammar speaking drill | `quiet_room_grammar/quiet_room_speak_widget.dart` | one grammar lesson's sentences, point by point, each point's examples then its practice items with the answer filled in: play the sentence, speak it once, and get a score by sound from Azure Pronunciation Assessment. Needs the internet. Signs in anonymously in the background to score. Anything it cannot score falls back to self-check (below) |
@@ -307,7 +311,7 @@ of Today. That page computes them from the store each time it opens.
 A failed course load keeps no catalog, and a new account gets a new one.
 The items of the learner's own ready sheets join the catalog that Today, Tonight, Review and
 Welcome back build their plans from, and the lookup of Your tree and the lesson session
-(`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. Home and All goals load the core skills
+(`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. All goals loads the core skills
 over that merged catalog, and only Listening counts an own-sheet item (a Mastered one with a hear
 card). Words and Grammar count items on a course lesson, so an own-sheet item adds to neither. Every
 replay of the log reads `replayLookup`, which holds them, because a replay keeps no mastery for
@@ -633,7 +637,7 @@ break threshold, `kReturnModeDaysMissed`, lives in `plan_builder.dart`.
 | resume | today has a plan, its session is not finished, and it is not a return plan with no answer yet | the session card on Today, with Resume once an answer is saved, else Start |
 | done | today's session is finished | the session card on Today, with the end state |
 | today | the last session was yesterday, or fewer than `kReturnModeDaysMissed` days were missed | today's plan on the session card on Today |
-| welcomeBack | `kReturnModeDaysMissed` or more days were missed, or today's return plan has no answer yet | the Welcome back screen with the return plan |
+| welcomeBack | `kReturnModeDaysMissed` or more days were missed, or today's return plan has no answer yet | the Welcome back card on Today with the return plan |
 
 A day counts as a session day only when an answer was saved on it, so a Welcome back left
 unanswered keeps return mode on the next launch (`relaunch.dart`).

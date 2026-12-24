@@ -16,23 +16,23 @@
 // The card listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09, Task
 // 2) and reloads when a goal changes, so a goal saved on the web shows on an open phone.
 //
-// The DAILY PRACTICE card ([DailyPracticeCard]) is the Japanese home's Tonight card (TonightPanel,
+// The DAILY PRACTICE card ([DailyPracticeCard]) is the Tonight card (TonightPanel,
 // tonight_card.dart, plan 2026-11-30, Task 25): one card count and its parts with Start or
 // Resume, which opens the Japanese Review session (`openReviewSession`, plan 2026-11-02, Task
 // 27, D20); on a finished day "Done. Close the app." with what the practice moved, and the Extra
-// practice card. Signed in, nav.dart serves this screen, not the Japanese home, so the card is
-// the signed-in learner's only view of daily practice. It never opens a fixed vocabulary
-// lesson. Under it the same panel shows the home lesson card, as the Japanese home does (plan
-// 2026-12-16-lessons-and-learning-tree, Task 13): the oldest unfinished lesson with its items,
-// minutes and source and Choose another, and a tap opens that lesson's session. Under the
+// practice card. After a break the panel shows the Welcome back card in its place (plan
+// 2026-12-19-navigation-and-journeys, Task 3). Signed in, nav.dart serves this screen, and the
+// old Japanese home is deleted, so the card is the learner's only view of daily practice. It
+// never opens a fixed vocabulary lesson. Under it the same panel shows the home lesson card
+// (plan 2026-12-16-lessons-and-learning-tree, Task 13): the oldest unfinished lesson with its
+// items, minutes and source and Choose another, and a tap opens that lesson's session. Under the
 // lesson card, the Your tree card while the course holds a sheet shows the course's items by
 // stage and See your tree.
 //
-// Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
-// the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
-// signed out, so without them a signed-in user had no route to those screens. When a link's
-// screen returns, the cards read the record again, as the Japanese home does. Neither card
-// waits on the other: the Daily practice card and the links show while the goals load.
+// Under the card sit the quiet links ([JapaneseQuietLinks], #265): the drills, the Discuss with
+// Mari list and the Study record. When a link's screen returns, the cards read the record
+// again. Neither card waits on the other: the Daily practice card and the links show while the
+// goals load.
 
 import 'dart:async';
 
@@ -401,10 +401,10 @@ class _MainQuestCardState extends State<MainQuestCard> {
       );
 }
 
-/// The DAILY PRACTICE card: the Tonight card the Japanese home shows (tonight_card.dart, Task
-/// 25), under its own label and title. One card count and its parts with Start or Resume,
-/// which opens today's Japanese Review session; on a finished day "Done. Close the app." with
-/// what the practice moved, and the Extra practice card.
+/// The DAILY PRACTICE card: the Tonight card (tonight_card.dart, Task 25), under its own label
+/// and title. One card count and its parts with Start or Resume, which opens today's Japanese
+/// Review session; on a finished day "Done. Close the app." with what the practice moved, and
+/// the Extra practice card; after a break, the Welcome back card in its place.
 class DailyPracticeCard extends StatelessWidget {
   const DailyPracticeCard({
     super.key,
@@ -425,7 +425,7 @@ class DailyPracticeCard extends StatelessWidget {
   final ItemCatalog? catalog;
   final Clock clock;
 
-  /// The learner's goals, as on the Japanese home.
+  /// The learner's goals, which the daily practice draws from.
   final GoalSource goals;
 
   /// The panel's key, so the screen can call [TonightPanelState.refresh].
@@ -443,14 +443,14 @@ class DailyPracticeCard extends StatelessWidget {
       );
 }
 
-/// The Japanese home's quiet links for the signed-in Today (#265): the Conjugation, Verb pairs
-/// and Numbers and counters drills, the Discuss with Mari list and the Study record, as plain
-/// text links under the Daily practice card. The home's Sign in to sync link stays off: this
-/// screen is signed in already.
+/// The Japanese quiet links for the signed-in Today (#265): the Conjugation, Verb pairs and
+/// Numbers and counters drills, the Discuss with Mari list and the Study record, as plain text
+/// links under the Daily practice card. No Sign in to sync link: this screen is signed in
+/// already.
 class JapaneseQuietLinks extends StatelessWidget {
   const JapaneseQuietLinks({super.key, this.onReturn});
 
-  /// Runs when a link's screen returns, as the Japanese home reads Today again then.
+  /// Runs when a link's screen returns, so Today reads the record again.
   final VoidCallback? onReturn;
 
   @override

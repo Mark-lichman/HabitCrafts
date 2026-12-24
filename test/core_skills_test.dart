@@ -372,15 +372,22 @@ void main() {
   });
 
   test(
-      'docs/japanese-lessons.md names Home and All goals as core skills readers of the '
-      'merged own-sheet catalog, as their sources do', () {
-    // The oracle is the widget sources: each loads the core skills over the catalog it
-    // merged with withOwnSheetItems. Line breaks are folded, so a rewrap does not move this.
+      'docs/japanese-lessons.md names All goals as the core skills reader of the '
+      'merged own-sheet catalog, as its source does, and Today loads none', () {
+    // The oracle is the widget sources: All goals loads the core skills over the catalog it
+    // merged with withOwnSheetItems. The old Japanese home, the other reader, is deleted (plan
+    // 2026-12-19-navigation-and-journeys, Task 3), and the files that draw Today load no core
+    // skills. Line breaks are folded, so a rewrap does not move this.
     const sources = {
-      'Home':
-          'lib/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart',
       'All goals': 'lib/quiet_room/goals/all_goals_widget.dart',
     };
+    for (final today in const [
+      'lib/components/pages/quiet_room_today/quiet_room_today_widget.dart',
+      'lib/components/pages/quiet_room_mastery/tonight_card.dart',
+    ]) {
+      expect(File(today).readAsStringSync(), isNot(contains('loadCoreSkills')),
+          reason: '$today draws Today and loads no core skills');
+    }
     for (final entry in sources.entries) {
       final code = File(entry.value).readAsStringSync();
       expect(code, contains('withOwnSheetItems(course, lessons)'),
@@ -398,11 +405,13 @@ void main() {
     final section = doc.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
     expect(
         section,
-        contains('Home and All goals load the core skills over that merged '
+        contains('All goals loads the core skills over that merged '
             'catalog, and only Listening counts an own-sheet item (a Mastered '
             'one with a hear card). Words and Grammar count items on a course '
             'lesson, so an own-sheet item adds to neither.'));
     expect(section, isNot(contains('count them too')),
         reason: 'the old sentence said every core skill counts them');
+    expect(section, isNot(contains('Home and All goals')),
+        reason: 'the Japanese home that loaded them too is deleted');
   });
 }

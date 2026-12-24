@@ -1073,7 +1073,7 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     if (onClose != null) {
       onClose();
     } else {
-      // With no screen below (a direct load), go to the Japanese home (#266).
+      // With no screen below (a direct load), go to the start screen `/` (#266).
       popOrGo(context, '/');
     }
   }

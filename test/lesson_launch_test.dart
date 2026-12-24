@@ -2,7 +2,7 @@
 //
 // Tapping the home lesson card, or a lesson pill on Your tree, opens that lesson's session.
 // The home card names the oldest unfinished lesson (PIN-11, daily_choosing.dart), on the
-// signed-in Today and on the Japanese home alike, and "Choose another" opens one of the other
+// signed-in Today, and "Choose another" opens one of the other
 // unfinished lessons. Under the app's router each tap pushes the lesson session route with
 // the lesson's id. With no router, as in a widget test, it pushes the session page itself.
 //
@@ -16,7 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -88,15 +87,10 @@ Future<void> tapHomeLesson(WidgetTester tester) async {
 String openedLesson(WidgetTester tester) =>
     tester.widget<LessonSessionPage>(find.byType(LessonSessionPage)).lessonId;
 
-/// The two homes that show the lesson card.
+/// The home that shows the lesson card: the signed-in Today (the old Japanese home is deleted,
+/// plan 2026-12-19-navigation-and-journeys, Task 3).
 final Map<String, Widget Function(JpStore)> homes = {
   'the signed-in Today': (store) => QuietRoomTodayWidget(
-        store: store,
-        catalog: catalog,
-        clock: FixedClock(at(day0)),
-        goals: const EmptyGoalSource(),
-      ),
-  'the Japanese home': (store) => QuietRoomJapaneseWidget(
         store: store,
         catalog: catalog,
         clock: FixedClock(at(day0)),

@@ -103,9 +103,6 @@ class SeedConfirmWidget extends StatefulWidget {
     this.onSeeded,
   });
 
-  static String routeName = 'quietRoomSeedConfirm';
-  static String routePath = '/quietRoomSeedConfirm';
-
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
