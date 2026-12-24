@@ -1006,8 +1006,9 @@ class YourTree extends StatefulWidget {
   /// account also reads the goal links. Null uses the signed-in account on Firebase.
   final SheetReviewer? reviewer;
 
-  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
-  /// follow (`lookupWithOwnSheets`).
+  /// Null loads the shipped catalog, or none for an account with no course
+  /// (`courseItemLookup`). Either way the items of the learner's own ready sheets follow
+  /// (`lookupWithOwnSheets`).
   final ItemLookup? lookup;
 
   /// Null reads the app's goal source ([sharedGoalSource]).

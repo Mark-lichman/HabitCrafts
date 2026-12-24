@@ -821,7 +821,8 @@ class SessionWidget extends StatefulWidget {
   /// entry a skip moved past it.
   final int position;
 
-  /// Null loads [standardProbeBuilder] over the shipped grammar.
+  /// Null loads [standardProbeBuilder] over the shipped grammar, or over an empty one for an
+  /// account with no course (`JpGrammarData.loadOrNoCourse`).
   final SessionProbeBuilder? probeBuilder;
   final Scheduler scheduler;
 
@@ -842,7 +843,8 @@ class SessionWidget extends StatefulWidget {
 
   /// Builds the teach card of a `teach` entry (plan 2026-11-30, Task 7). Null uses
   /// [standardTeachBuilder], over the shipped grammar when the session loads its own probe
-  /// builder.
+  /// builder, or over an empty one for an account with no course
+  /// (`JpGrammarData.loadOrNoCourse`).
   final SessionTeachBuilder? teachBuilder;
 
   /// Says the teach card's audio and the session's own hear cards; null uses

@@ -15,6 +15,9 @@
 //
 // The screen reads one snapshot of the record (`TopicIndex.load`) and reads it again when the
 // learner comes back from a topic or an item page, so a practised item shows its new state.
+//
+// The Library's Search chip embeds this screen with no back button (plan
+// 2026-12-19-navigation-and-journeys, Task 1, PIN-2).
 
 import 'package:flutter/material.dart';
 
@@ -64,10 +67,12 @@ class QuietRoomTopicsWidget extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog, or an empty one for an account with no course
+  /// (`ItemCatalog.loadOrNoCourse`).
   final ItemCatalog? catalog;
 
-  /// Null loads the shipped grammar file.
+  /// Null loads the shipped grammar file, or an empty map for an account with no course
+  /// (`JpGrammarData.loadOrNoCourse`).
   final Map<String, dynamic>? grammar;
   final Clock clock;
 
@@ -107,8 +112,12 @@ class _QuietRoomTopicsWidgetState extends State<QuietRoomTopicsWidget> {
     final load = ++_loads;
     try {
       final store = widget.store ?? await sharedJpStore();
-      final catalog = widget.catalog ?? await ItemCatalog.load();
-      final grammar = widget.grammar ?? await JpGrammarData.load();
+      // An account whose only material is its sheets has no course catalog and no course
+      // grammar (#564): it searches an empty index, not an error.
+      final catalog = widget.catalog ?? await ItemCatalog.loadOrNoCourse();
+      final grammar = widget.grammar ??
+          await JpGrammarData.loadOrNoCourse() ??
+          const <String, dynamic>{};
       final index = await TopicIndex.load(
           store: store,
           catalog: catalog,

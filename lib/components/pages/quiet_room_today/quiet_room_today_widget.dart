@@ -86,7 +86,8 @@ class QuietRoomTodayWidget extends StatefulWidget {
   /// app's shared store.
   final JpStore? store;
 
-  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// Null loads the shipped catalog, or none for an account with no course
+  /// ([ItemCatalog.loadOrNoCourse]). Either way the items of the learner's own ready sheets
   /// follow (`withOwnSheetItems`, in the panel).
   final ItemCatalog? catalog;
   final Clock clock;
@@ -417,9 +418,9 @@ class DailyPracticeCard extends StatelessWidget {
   static const String label = 'DAILY PRACTICE';
   static const String title = 'Japanese review';
 
-  /// The Japanese record. Null uses the app's shared store and the shipped catalog. Either
-  /// way the items of the learner's own ready sheets follow (`withOwnSheetItems`, in the
-  /// panel).
+  /// The Japanese record. Null uses the app's shared store and the shipped catalog, or no
+  /// catalog for an account with no course ([ItemCatalog.loadOrNoCourse]). Either way the
+  /// items of the learner's own ready sheets follow (`withOwnSheetItems`, in the panel).
   final JpStore? store;
   final ItemCatalog? catalog;
   final Clock clock;
