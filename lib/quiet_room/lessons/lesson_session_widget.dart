@@ -28,6 +28,9 @@
 //   extraction, Task 9, #484).
 // * After an answer, the answer sheet and Next scroll into view, so a small phone shows them
 //   without a manual scroll. With reduced motion the scroll jumps (Task 9, #485, PIN-11).
+// * Each card shows the quiet "Discuss with Mari" toggle for its item ([DiscussToggle]), as
+//   the practice cards do (plan 2026-12-19-navigation-and-journeys, Task 7). A mark logs no
+//   attempt.
 // * Each voice carries its role label (D17), and plays through the existing speech path.
 // * A say try and a You role-play line are self-graded: Got it logs `Grade.self`, as the say
 //   card does, so it earns no Say tick. This plan scores no speech in a lesson.
@@ -54,6 +57,8 @@ import '/flutter_flow/quiet_room.dart';
 import '../../components/pages/quiet_room_grammar/jp_study_kit.dart'
     show qrText;
 import '../../components/pages/quiet_room_mastery/attempt.dart';
+import '../../components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussToggle;
 import '../../components/pages/quiet_room_mastery/drill_recorder.dart'
     show kAnswerNotSaved;
 import '../../components/pages/quiet_room_mastery/fsrs.dart';
@@ -620,6 +625,14 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                 key: const ValueKey('voice-error'),
                 style: qrText(t, size: 13, color: t.clay600)),
           ],
+          // The card's item can be marked to raise with Mari, as on the practice cards.
+          // A mark is never an attempt, so it leaves the try's answer and tick alone.
+          const SizedBox(height: 8),
+          DiscussToggle(
+              key: ValueKey('discuss-${lt.itemId}'),
+              itemId: lt.itemId,
+              store: widget.store,
+              clock: widget.clock),
           const SizedBox(height: 16),
           Column(
             key: _afterAnswer,

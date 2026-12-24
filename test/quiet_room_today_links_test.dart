@@ -1,7 +1,10 @@
-// Tests for the signed-in Today screen's Japanese quiet links (#265). Signed in, nav.dart
-// serves QuietRoomTodayWidget at `/` and `/homePage`, and the old Japanese home is deleted
-// (plan 2026-12-19-navigation-and-journeys, Task 3), so Today itself must carry the drills,
-// the Discuss with Mari list and the Study record.
+// Tests for the signed-in Today screen with no quiet links (plan
+// 2026-12-19-navigation-and-journeys, Task 9, PIN-5, PIN-13). Signed in, nav.dart serves
+// QuietRoomTodayWidget at `/` and `/homePage`, and the old Japanese home is deleted (Task 3).
+// Today shows no drill, Discuss with Mari or Study record link under the Daily practice card:
+// the drills and the Discuss list sit in Library's Practice tools
+// (test/library_practice_tools_test.dart), and the Study record opens from Progress only. The
+// practice card's "Discuss with Mari (N)" is covered in test/quiet_room_today_tonight_test.dart.
 //
 // Today reads no habits (plan 2026-12-06 design update, Task 1, PIN-2). Its MAIN QUEST card
 // reads the goals, so each test hands the screen a goal source of its own: no goals by
@@ -40,8 +43,9 @@ class FailingGoals extends GoalSource {
   Future<GoalSnapshot> load() async => throw StateError('offline');
 }
 
-/// Pumps a signed-in Today under a router that knows the quiet links' routes, and returns
-/// the list each route appends its name (and drill mode) to. [goals] defaults to no goals.
+/// Pumps a signed-in Today under a router that knows the retired quiet links' routes, and
+/// returns the list each route appends its name (and drill mode) to, so a push to one shows.
+/// [goals] defaults to no goals.
 Future<List<String>> pumpToday(WidgetTester tester,
     {GoalSource goals = const EmptyGoalSource()}) async {
   final pushed = <String>[];
@@ -68,85 +72,79 @@ Future<List<String>> pumpToday(WidgetTester tester,
   return pushed;
 }
 
-Future<void> tapLink(WidgetTester tester, String label) async {
-  final link = find.widgetWithText(TextButton, label);
-  await tester.ensureVisible(link);
-  await tester.tap(link);
-  await tester.pumpAndSettle();
+/// The labels of the retired quiet links (PIN-5, PIN-13).
+const List<String> retiredLinks = [
+  'Conjugation',
+  'Verb pairs',
+  'Numbers and counters',
+  kDiscussWithMari,
+  'Study record',
+];
+
+/// Expects Today to show none of the retired quiet links, as a button or as text, and no
+/// Discuss with Mari link of any count.
+void expectNoQuietLinks() {
+  for (final label in retiredLinks) {
+    expect(find.widgetWithText(TextButton, label), findsNothing,
+        reason: '$label is no longer a link on Today');
+    expect(find.text(label), findsNothing, reason: '$label is not on Today');
+  }
+  expect(find.textContaining(kDiscussWithMari), findsNothing,
+      reason: 'the Discuss list holds no mark, so Today shows no Discuss link');
 }
 
 void main() {
   setUpAll(holdHttpRequests);
 
-  testWidgets('a signed-in Today shows a Study record link that opens it',
+  testWidgets(
+      'a signed-in Today shows no drill, Discuss or Study record link, and opens none',
       (tester) async {
     final pushed = await pumpToday(tester);
     expect(find.text(DailyPracticeCard.title), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Study record'), findsOneWidget);
-
-    await tapLink(tester, 'Study record');
-    expect(pushed, ['quietRoomStudyRecord']);
-    expect(find.text('opened quietRoomStudyRecord'), findsOneWidget);
+    expectNoQuietLinks();
+    // Signed in already: a Sign in to sync link has no place here.
+    expect(find.text('Sign in to sync'), findsNothing);
+    expect(pushed, isEmpty);
   });
 
-  testWidgets('a signed-in Today opens the Discuss with Mari list',
-      (tester) async {
-    final pushed = await pumpToday(tester);
-    await tapLink(tester, kDiscussWithMari);
-    expect(pushed, [DiscussListWidget.routeName]);
-  });
-
-  for (final (label, mode) in [
-    ('Conjugation', 'conjugation'),
-    ('Verb pairs', 'pairs'),
-    ('Numbers and counters', 'reference'),
-  ]) {
-    testWidgets('a signed-in Today opens the $label drill', (tester) async {
-      final pushed = await pumpToday(tester);
-      await tapLink(tester, label);
-      expect(pushed, ['${QuietRoomDrillsWidget.routeName}:$mode']);
-    });
-  }
-
-  testWidgets('the quiet links sit under the Daily practice card',
+  testWidgets('nothing sits under the Daily practice card on Today',
       (tester) async {
     await pumpToday(tester);
     final card = tester.getRect(find.byType(DailyPracticeCard));
-    final record =
-        tester.getRect(find.widgetWithText(TextButton, 'Study record'));
-    expect(record.top, greaterThan(card.bottom));
-    // Signed in already: a Sign in to sync link has no place here.
-    expect(find.text('Sign in to sync'), findsNothing);
+    final buttons = find.byType(TextButton);
+    final below = [
+      for (var i = 0; i < buttons.evaluate().length; i++)
+        if (tester.getRect(buttons.at(i)).top >= card.bottom) i,
+    ];
+    expect(below, isEmpty, reason: 'the quiet links under the card are gone');
   });
 
-  // The links must not wait on the goals: offline the goal load may never answer, and then
-  // the Study record, drills and Discuss would be unreachable again (#265). These tests pump
-  // frames, not pumpAndSettle, as a screen still loading may never settle.
-  testWidgets('a signed-in Today shows the Study record while the goals load',
+  // Offline the goal load may never answer, or may fail. Today still shows no quiet link then.
+  // These tests pump frames, not pumpAndSettle, as a screen still loading may never settle.
+  testWidgets('a signed-in Today shows no quiet link while the goals load',
       (tester) async {
-    final pushed = await pumpToday(tester, goals: PendingGoals());
+    await pumpToday(tester, goals: PendingGoals());
     expect(find.byKey(const ValueKey('quest-card')), findsNothing,
         reason: 'the goals have not answered');
-    final link = find.widgetWithText(TextButton, 'Study record');
-    expect(link, findsOneWidget);
-    expect(find.widgetWithText(TextButton, kDiscussWithMari), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Conjugation'), findsOneWidget);
-
-    await tester.tap(link);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(pushed, ['quietRoomStudyRecord']);
+    expectNoQuietLinks();
   });
 
-  testWidgets('a signed-in Today shows the Study record when the goals fail',
+  testWidgets('a signed-in Today shows no quiet link when the goals fail',
       (tester) async {
-    final pushed = await pumpToday(tester, goals: const FailingGoals());
+    await pumpToday(tester, goals: const FailingGoals());
     expect(find.text('Your goals did not load.'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, kDiscussWithMari), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Conjugation'), findsOneWidget);
+    expectNoQuietLinks();
+  });
 
-    await tapLink(tester, 'Study record');
-    expect(pushed, ['quietRoomStudyRecord']);
+  test('Today builds no JapaneseQuietLinks: the class is deleted (PIN-5)', () {
+    final source = File(
+            'lib/components/pages/quiet_room_today/quiet_room_today_widget.dart')
+        .readAsStringSync();
+    expect(source, isNot(contains('JapaneseQuietLinks')));
+    expect(source, isNot(contains('MasteryDebugWidget')),
+        reason: 'only Progress opens the Study record (End state 7)');
+    expect(source, isNot(contains('QuietRoomDrillsWidget')),
+        reason: 'the drills open from Library\'s Practice tools');
   });
 
   // The Daily practice card must not wait on the goals either: offline the goal load may
@@ -196,5 +194,23 @@ void main() {
             'and the login signed out'));
     expect(doc, isNot(contains('serves the Japanese home')));
     expect(doc, isNot(contains('The Japanese home is **Today**')));
+  });
+
+  // Task 9 deletes Today's quiet links, so no comment in lib may still name them as a way in.
+  // The Discuss list opens from Library's Practice tools and from Today's practice card.
+  test('no lib comment names Today\'s quiet links as a way in', () {
+    final stale = <String>[];
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      // Line breaks and comment markers are folded, so a rewrapped comment still matches.
+      final text = entity
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s*\n\s*(///?)?\s*'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ');
+      if (RegExp(r"Today's quiet links?\b").hasMatch(text)) {
+        stale.add(entity.path);
+      }
+    }
+    expect(stale, isEmpty);
   });
 }

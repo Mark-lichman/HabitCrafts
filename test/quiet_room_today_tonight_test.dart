@@ -2,8 +2,10 @@
 // in, nav.dart serves QuietRoomTodayWidget at `/` and `/homePage`, and the old Japanese home is
 // deleted (plan 2026-12-19-navigation-and-journeys, Task 3), so the Daily practice card on Today
 // carries the Tonight card: one card count and its parts, Start or Resume, "Done. Close the
-// app." with what the practice moved, and the Extra practice card. A quiet link's screen that
-// returns makes the card read the record again. Today builds the shared widget
+// app." with what the practice moved, and the Extra practice card. Today has no quiet links
+// (plan 2026-12-19-navigation-and-journeys, Task 9): while the Discuss list holds N marks the
+// practice card shows "Discuss with Mari (N)", and the list's return makes the card read the
+// record again. At 0 it shows no Discuss link. Today builds the shared widget
 // (tonight_card.dart). Under the practice card Today shows one lesson card (plan
 // 2026-12-16-lessons-and-learning-tree, Task 13, End state 9): the oldest unfinished lesson
 // and Choose another. test/lesson_launch_test.dart covers its tap. Under it sits the Your tree
@@ -21,8 +23,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
-    show QuietRoomDrillsWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/discuss_list_widget.dart'
     show DiscussListWidget, kDiscussWithMari;
@@ -31,8 +31,6 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
-    show MasteryDebugWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
@@ -205,6 +203,31 @@ class _PendingGoals extends GoalSource {
 
   @override
   Future<GoalSnapshot> load() => _never.future;
+}
+
+/// Pumps Today on [store] at [day0] under a router whose Discuss list route shows a stub, and
+/// returns the router so a test can pop the list.
+Future<GoRouter> pumpTodayWithDiscussList(WidgetTester tester, JpStore store,
+    {GoalSource goals = const SharedGoalSource()}) async {
+  final router = GoRouter(routes: [
+    GoRoute(
+      path: '/',
+      builder: (_, __) => QuietRoomTodayWidget(
+        store: store,
+        catalog: catalog,
+        clock: FixedClock(at(day0)),
+        goals: goals,
+      ),
+    ),
+    GoRoute(
+        name: DiscussListWidget.routeName,
+        path: DiscussListWidget.routePath,
+        builder: (_, __) => const Text('opened the Discuss list')),
+  ]);
+  addTearDown(router.dispose);
+  await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
+  await settle(tester);
+  return router;
 }
 
 /// Pumps the signed-in Today on [store] at [day0], with no goals unless [goals] says.
@@ -606,68 +629,135 @@ void main() {
     });
   });
 
-  group('a quiet link reads the card again when its screen returns', () {
-    for (final label in [
-      'Conjugation',
-      'Verb pairs',
-      'Numbers and counters',
-      kDiscussWithMari,
-      'Study record',
+  // Today has no quiet links (plan 2026-12-19-navigation-and-journeys, Task 9, PIN-5). While
+  // the Discuss with Mari list holds N marks, the practice card shows "Discuss with Mari (N)",
+  // and at 0 nothing (D13, PIN-13): the list then opens from Library's Practice tools.
+  group('the practice card shows the Discuss count (PIN-13)', () {
+    test('the label carries the count in brackets', () {
+      expect(discussCountLabel(1), 'Discuss with Mari (1)');
+      expect(discussCountLabel(3), '$kDiscussWithMari (3)');
+    });
+
+    for (final (name, build) in [
+      ('a day under way', seededStore),
+      ('a finished day', doneStore),
     ]) {
-      testWidgets(
-          '$label: an item that leaves Learning while it is up moves the done card',
+      testWidgets('$name: no Discuss link at 0 marks', (tester) async {
+        await pumpToday(tester, await build());
+        expect(lessonCard, findsOneWidget);
+        expect(find.byKey(kTonightDiscussKey), findsNothing);
+        expect(find.textContaining(kDiscussWithMari), findsNothing);
+        for (final label in [
+          'Conjugation',
+          'Verb pairs',
+          'Numbers and counters',
+          'Study record',
+        ]) {
+          expect(find.text(label), findsNothing,
+              reason: 'Today has no quiet links');
+        }
+      });
+
+      testWidgets('$name: "Discuss with Mari (2)" on the practice card',
           (tester) async {
-        final store = JpStoreMemory();
-        final item = catalog.ofKind(ItemKind.word).first;
-        for (final d in [day0 - 2, day0 - 1]) {
-          for (final p in item.scoredProbes) {
-            await record(store, answer(item, d, Grade.clear, probe: p));
-          }
-        }
-        await doneStore(into: store);
-
-        GoRoute stub(String name, String path) => GoRoute(
-            name: name, path: path, builder: (_, __) => Text('opened $name'));
-        final router = GoRouter(routes: [
-          GoRoute(
-            path: '/',
-            builder: (_, __) => QuietRoomTodayWidget(
-              store: store,
-              catalog: catalog,
-              clock: FixedClock(at(day0)),
-            ),
-          ),
-          stub(MasteryDebugWidget.routeName, MasteryDebugWidget.routePath),
-          stub(DiscussListWidget.routeName, DiscussListWidget.routePath),
-          stub(
-              QuietRoomDrillsWidget.routeName, QuietRoomDrillsWidget.routePath),
-        ]);
-        addTearDown(router.dispose);
-        await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
-        await settle(tester);
-        const before = 'Nothing left Learning today.';
-        expect(movedLine(const LessonMoved()), before);
-        expect(find.text(before), findsOneWidget);
-
-        final link = find.widgetWithText(TextButton, label);
-        await tester.ensureVisible(link);
-        await tester.tap(link);
-        await tester.pumpAndSettle();
-        expect(find.textContaining('opened '), findsOneWidget);
-
-        for (final p in item.scoredProbes) {
-          await record(store, answer(item, day0, Grade.clear, probe: p));
-        }
-        router.pop();
-        await tester.pumpAndSettle();
-        await settle(tester);
-
-        const after = 'Today: 1 left Learning';
-        expect(movedLine(const LessonMoved(leftLearning: 1)), after);
-        expect(find.text(after), findsOneWidget);
-        expect(find.text(before), findsNothing);
+        final store = await build();
+        final words = catalog.ofKind(ItemKind.word).toList();
+        await store.setDiscuss(words[0].id, atUtc: at(day0 - 1).toUtc());
+        await store.setDiscuss(words[1].id, atUtc: at(day0).toUtc());
+        await pumpToday(tester, store);
+        expect(
+            find.descendant(
+                of: lessonCard, matching: find.byKey(kTonightDiscussKey)),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: lessonCard, matching: find.text('Discuss with Mari (2)')),
+            findsOneWidget);
+        expect(find.textContaining(kDiscussWithMari), findsOneWidget,
+            reason: 'one Discuss link, on the practice card');
       });
     }
+
+    testWidgets(
+        'the link opens the Discuss list, and its return reads the card again',
+        (tester) async {
+      final store = JpStoreMemory();
+      final item = catalog.ofKind(ItemKind.word).first;
+      for (final d in [day0 - 2, day0 - 1]) {
+        for (final p in item.scoredProbes) {
+          await record(store, answer(item, d, Grade.clear, probe: p));
+        }
+      }
+      await doneStore(into: store);
+      await store.setDiscuss(item.id, atUtc: at(day0 - 1).toUtc());
+
+      final router = await pumpTodayWithDiscussList(tester, store);
+      const before = 'Nothing left Learning today.';
+      expect(movedLine(const LessonMoved()), before);
+      expect(find.text(before), findsOneWidget);
+
+      final link = find.widgetWithText(TextButton, discussCountLabel(1));
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('opened the Discuss list'), findsOneWidget);
+
+      // While the list is up, the item leaves Learning and its mark is cleared.
+      for (final p in item.scoredProbes) {
+        await record(store, answer(item, day0, Grade.clear, probe: p));
+      }
+      await store.clearDiscuss(item.id);
+      router.pop();
+      await tester.pumpAndSettle();
+      await settle(tester);
+
+      const after = 'Today: 1 left Learning';
+      expect(movedLine(const LessonMoved(leftLearning: 1)), after);
+      expect(find.text(after), findsOneWidget);
+      expect(find.text(before), findsNothing);
+      expect(find.byKey(kTonightDiscussKey), findsNothing,
+          reason: 'the list holds no mark now');
+    });
+
+    // The list opens item pages whose Practice now writes answers, which the MAIN QUEST card
+    // reads (store.allMastery), so the list's return reads that card again too.
+    testWidgets('the Discuss list return reads the MAIN QUEST card again',
+        (tester) async {
+      final store = JpStoreMemory();
+      final item = catalog.ofKind(ItemKind.word).first;
+      for (final d in [day0 - 2, day0 - 1]) {
+        for (final p in item.scoredProbes) {
+          await record(store, answer(item, d, Grade.clear, probe: p));
+        }
+      }
+      await doneStore(into: store);
+      await store.setDiscuss(item.id, atUtc: at(day0 - 1).toUtc());
+
+      final router = await pumpTodayWithDiscussList(tester, store,
+          goals: _FixedGoals(goalOver([item.id], canDo: 'I can say hi.')));
+      final quest = find.byKey(const ValueKey('quest-card'));
+      final ready = find.descendant(
+          of: quest, matching: find.text(readyLine('I can say hi.')));
+      expect(quest, findsOneWidget);
+      expect(ready, findsNothing, reason: 'the item is still Learning');
+
+      final link = find.widgetWithText(TextButton, discussCountLabel(1));
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('opened the Discuss list'), findsOneWidget);
+
+      // While the list is up, the item leaves Learning, so its skill is ready.
+      for (final p in item.scoredProbes) {
+        await record(store, answer(item, day0, Grade.clear, probe: p));
+      }
+      router.pop();
+      await tester.pumpAndSettle();
+      await settle(tester);
+
+      expect(ready, findsOneWidget,
+          reason: 'the MAIN QUEST card read the store again');
+    });
   });
 
   group('Today builds the shared Tonight card', () {

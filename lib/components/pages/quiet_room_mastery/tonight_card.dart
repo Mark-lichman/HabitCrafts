@@ -10,7 +10,10 @@
 // The card holds:
 //   * the practice card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
 //     practice, 3 surprise checks", [todaySectionsLine]; one part names the count once, "4
-//     cards: 2 new items to learn"), and Start or Resume. No minutes.
+//     cards: 2 new items to learn"), and Start or Resume. No minutes. While the Discuss with
+//     Mari list holds N marks, the card ends with "Discuss with Mari (N)" ([discussCountLabel],
+//     plan 2026-12-19-navigation-and-journeys, Task 9, D13, PIN-13), which opens the list. At
+//     0 it shows no link: the list opens from Library's Practice tools.
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the practice moved
 //     on the goal ([lessonMovedOf]). A day whose plan held nothing is never done (#322): the
 //     card says the course is empty ([kTonightCourseEmpty]) or that nothing is due
@@ -39,8 +42,8 @@
 //
 // [TonightCard] only draws: [TonightPanel] resolves the launch and hands it the launch, what
 // moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice, `onOpenLesson`,
-// `onOpenLessonPage` and `onOpenTree`. The panel opens the Review session for Start, which shows
-// the seed confirmation itself on a first launch (review_page.dart).
+// `onOpenLessonPage`, `onOpenTree` and `onOpenDiscuss`. The panel opens the Review session for
+// Start, which shows the seed confirmation itself on a first launch (review_page.dart).
 //
 // When the launch is a return after a break (`LaunchDecision.welcomeBack`, relaunch.dart, D9,
 // PIN-9), [TonightPanel] shows the Welcome back card (welcome_back_widget.dart) in place of the
@@ -83,6 +86,7 @@ import '/quiet_room/tree/your_tree_widget.dart'
     show YourTreeWidget, kYourTreeTitle, sheetBranchTitle;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
+import 'discuss_list_widget.dart' show DiscussListWidget, kDiscussWithMari;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
@@ -104,6 +108,13 @@ const String kTonightLabel = 'TONIGHT';
 /// card says it in plain words, never the [CourseUnavailable] type name.
 const String kTonightCourseUnavailable = "Could not load today's plan: your "
     'course did not load. Check that you are signed in and online, then open the app again.';
+
+/// The practice card's link to the Discuss with Mari list while it holds [count] marks (plan
+/// 2026-12-19-navigation-and-journeys, Task 9, D13, PIN-13). At 0 the card shows no link.
+String discussCountLabel(int count) => '$kDiscussWithMari ($count)';
+
+/// The key of the practice card's Discuss with Mari link.
+const ValueKey<String> kTonightDiscussKey = ValueKey('today-discuss');
 
 /// The practice card's title on a finished day (plan 2026-11-30, Task 11).
 const String kDoneCloseApp = 'Done. Close the app.';
@@ -572,7 +583,16 @@ class TonightCard extends StatelessWidget {
     this.onOpenLesson,
     this.onOpenLessonPage,
     this.onOpenTree,
+    this.discussCount = 0,
+    this.onOpenDiscuss,
   });
+
+  /// The marks on the Discuss with Mari list. Above 0, the practice card shows
+  /// [discussCountLabel], which calls [onOpenDiscuss].
+  final int discussCount;
+
+  /// Opens the Discuss with Mari list.
+  final VoidCallback? onOpenDiscuss;
 
   /// Opens a lesson's sheet lesson page: All parts on the home lesson card (D12, PIN-12).
   final ValueChanged<Lesson>? onOpenLessonPage;
@@ -826,11 +846,23 @@ class TonightCard extends StatelessWidget {
       ],
       const SizedBox(height: 6),
     ];
+    final discuss = [
+      if (discussCount > 0 && onOpenDiscuss != null) ...[
+        const SizedBox(height: 6),
+        TextButton(
+          key: kTonightDiscussKey,
+          onPressed: onOpenDiscuss,
+          child: Text(discussCountLabel(discussCount),
+              style: qrText(t,
+                  size: 13, weight: FontWeight.w600, color: t.sage700)),
+        ),
+      ],
+    ];
     Widget card(List<Widget> body) => QrCard(
           key: const ValueKey('today-card'),
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [...head, ...body]),
+              children: [...head, ...body, ...discuss]),
         );
     if (launch == null && error == null) {
       return card([
@@ -960,7 +992,12 @@ class TonightPanel extends StatefulWidget {
     this.label = kTonightLabel,
     this.title,
     this.uid = signedInUid,
+    this.onDiscussReturn,
   });
+
+  /// Called after the Discuss with Mari list returns and the card reads again, so the screen
+  /// can read its other cards again: the list's item pages may write answers.
+  final VoidCallback? onDiscussReturn;
 
   /// The uid of the signed-in account, or null when nobody is. A passed Welcome back holds only
   /// for the account that passed it.
@@ -1012,6 +1049,9 @@ class TonightPanelState extends State<TonightPanel>
 
   /// The home lesson was read, so a null [_home] means it failed.
   bool _homeLessonRead = false;
+
+  /// The marks on the Discuss with Mari list, for the practice card's link.
+  int _discuss = 0;
 
   /// Only the latest resolution lands.
   int _run = 0;
@@ -1072,8 +1112,10 @@ class TonightPanelState extends State<TonightPanel>
           : lessonMovedOf(await store.attempts(), catalog.byId, launch.day,
               goals: goals);
       final home = await readHomeLesson(store, lessons, catalog.byId);
+      final discuss = await _discussCount(store);
       if (mounted && run == _run) {
         setState(() {
+          _discuss = discuss;
           _launch = launch;
           _moved = moved;
           _goals = goals;
@@ -1091,9 +1133,29 @@ class TonightPanelState extends State<TonightPanel>
     }
   }
 
-  /// Resolves the launch and reads what the practice moved again, as after Start. The quiet
-  /// links on Today call it when a drill, the Discuss list or the Study record returns.
+  /// Resolves the launch and reads what the practice moved again, as after Start. A screen
+  /// that pushes a screen that writes attempts calls it when that screen returns.
   Future<void> refresh() => _resolve();
+
+  /// The marks on the Discuss with Mari list, or 0 when they fail to read. The failure is
+  /// reported (S4), and the card still shows the practice.
+  Future<int> _discussCount(JpStore store) async {
+    try {
+      return (await store.discussMarks()).length;
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: 'while counting the Discuss marks for Today');
+      return 0;
+    }
+  }
+
+  /// Opens the Discuss with Mari list from the practice card, then reads the card again: the
+  /// list's Discussed and the item pages it opens change the marks and may write answers.
+  Future<void> _openDiscuss() async {
+    await context.pushNamed<void>(DiscussListWidget.routeName);
+    if (!mounted) return;
+    await _resolve();
+    if (mounted) widget.onDiscussReturn?.call();
+  }
 
   /// The learner's goals, or none when they fail to load. The failure is reported (S4), and
   /// the card still shows the lesson.
@@ -1258,5 +1320,7 @@ class TonightPanelState extends State<TonightPanel>
         onOpenLesson: (l) => unawaited(_openLesson(l)),
         onOpenLessonPage: (l) => unawaited(_openLessonPage(l)),
         onOpenTree: () => unawaited(_openTree()),
+        discussCount: _discuss,
+        onOpenDiscuss: () => unawaited(_openDiscuss()),
       );
 }
