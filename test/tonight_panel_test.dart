@@ -15,9 +15,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
-    show QuietRoomDrillsWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussListWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
@@ -489,14 +489,17 @@ void main() {
         'a study screen that returns on a new day brings the new plan with it',
         (tester) async {
       final store = await doneStore();
+      // A Discuss mark puts the practice card's Discuss link on Today (Task 9, PIN-13).
+      await store.setDiscuss(catalog.ofKind(ItemKind.word).first.id,
+          atUtc: at(day0 - 1).toUtc());
       final clock = FixedClock(at(day0));
       final router = GoRouter(routes: [
         GoRoute(path: '/', builder: (_, __) => today(store, clock: clock)),
-        // A quiet link opens a drill screen on top of Today.
+        // The practice card's Discuss link opens the list on top of Today.
         GoRoute(
-          name: QuietRoomDrillsWidget.routeName,
-          path: QuietRoomDrillsWidget.routePath,
-          builder: (_, __) => const Text('the drills'),
+          name: DiscussListWidget.routeName,
+          path: DiscussListWidget.routePath,
+          builder: (_, __) => const Text('the Discuss list'),
         ),
       ]);
       addTearDown(router.dispose);
@@ -504,15 +507,15 @@ void main() {
       await settle(tester);
       expect(find.text(kDoneCloseApp), findsOneWidget);
 
-      await tester.tap(find.text('Conjugation'));
+      await tester.tap(find.text(discussCountLabel(1)));
       await tester.pumpAndSettle();
-      expect(find.text('the drills'), findsOneWidget);
+      expect(find.text('the Discuss list'), findsOneWidget);
 
       clock.set(at(day0 + 1));
       router.pop();
       await tester.pumpAndSettle();
       await settle(tester);
-      expect(find.text('the drills'), findsNothing);
+      expect(find.text('the Discuss list'), findsNothing);
       expect(find.text(kDoneCloseApp), findsNothing);
       expect(find.text('Start'), findsOneWidget);
       expect(await store.day(day0 + 1), isNotNull);
