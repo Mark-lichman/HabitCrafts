@@ -22,7 +22,10 @@
 // When a part closes, the loud button becomes Next, which opens the part after it
 // ([nextSheetLessonPart]). Every part also has its own row, so any part is one tap away.
 //
-// Item rows list the lesson's items, each by its list label and meaning.
+// Item rows list the lesson's items, each by its list label and meaning (Task 8). A row of an
+// item the catalog holds opens the item page and shows the "Discuss with Mari" toggle for
+// its item (`DiscussToggle`). A tap on the toggle sets or clears the mark and opens no page.
+// A row of an item the catalog does not hold has no tap and no toggle.
 //
 // [openSheetLessonPage] opens the page: by route name under the app's router (`nav.dart`),
 // else as a plain page with what the caller holds, as in a widget test.
@@ -42,8 +45,10 @@ import '/components/pages/quiet_room_lesson/quiet_room_lesson_widget.dart'
     show QuietRoomLessonWidget;
 import '/components/pages/quiet_room_mastery/attempt.dart' show ItemKind;
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
+import '/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussToggle;
 import '/components/pages/quiet_room_mastery/item_detail_widget.dart'
-    show PracticeSessionWidget;
+    show PracticeSessionWidget, openItemDetail;
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
@@ -53,6 +58,8 @@ import '/components/pages/quiet_room_mastery/review_page.dart'
 import '/components/pages/quiet_room_mastery/scheduler.dart' show SrsState;
 import '/components/pages/quiet_room_mastery/session_widget.dart'
     show SessionProbeBuilder;
+import '/components/pages/quiet_room_mastery/topic_page_widget.dart'
+    show openItemPage;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../tree/tree_panel_widget.dart' show lessonPillLabel;
@@ -233,6 +240,11 @@ class SheetLessonPage extends StatefulWidget {
 class _SheetLessonPageState extends State<SheetLessonPage> {
   JpStore? _store;
   List<LessonSheet>? _sheets;
+
+  /// The course catalog alone, without the items of the learner's own sheets.
+  ItemCatalog? _courseCatalog;
+
+  /// The course catalog with the items of the learner's own ready sheets.
   ItemCatalog? _catalog;
   Lesson? _lesson;
   LessonSheet? _sheet;
@@ -257,8 +269,9 @@ class _SheetLessonPageState extends State<SheetLessonPage> {
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
       final sheets = _sheets ??= widget.sheets ?? await courseLessonSheets();
-      final catalog = _catalog ??= withOwnSheetItems(
-          widget.catalog ?? await ItemCatalog.loadOrNoCourse(), sheets);
+      final course = _courseCatalog ??=
+          widget.catalog ?? await ItemCatalog.loadOrNoCourse();
+      final catalog = _catalog ??= withOwnSheetItems(course, sheets);
       final found = findLesson(sheets, widget.lessonId);
       if (found == null) {
         throw StateError('no lesson ${widget.lessonId} in your course');
@@ -347,6 +360,28 @@ class _SheetLessonPageState extends State<SheetLessonPage> {
         .push(MaterialPageRoute<void>(builder: (_) => screen()));
   }
 
+  /// Opens the item page of [itemId], and when it closes, reads the record again.
+  ///
+  /// A course item opens by route name under the app's router (`openItemPage`). The item
+  /// route loads the course catalog alone, which holds no item of an uploaded sheet, so such
+  /// an item opens as a plain page over the catalog this page holds.
+  Future<void> _openItem(String itemId) async {
+    if (_courseCatalog?.byId(itemId) != null) {
+      await openItemPage(context, itemId,
+          store: widget.store,
+          catalog: _catalog,
+          clock: widget.clock,
+          probeBuilder: widget.probeBuilder);
+    } else {
+      await openItemDetail(context, itemId,
+          store: _store,
+          catalog: _catalog,
+          clock: widget.clock,
+          probeBuilder: widget.probeBuilder);
+    }
+    if (mounted) await _load();
+  }
+
   VoidCallback? _onTap(SheetLessonPart part) =>
       part == SheetLessonPart.review && _dueIds.isEmpty
           ? null
@@ -389,26 +424,54 @@ class _SheetLessonPageState extends State<SheetLessonPage> {
             ),
           ),
         );
-    Widget itemRow(LessonItem item) => Container(
-          key: sheetLessonItemKey(item.id),
-          constraints:
-              const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: t.border))),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(item.listLabel,
-                  style: qrText(t,
-                      size: 16, weight: FontWeight.w600, color: t.inkStrong)),
-              if (item.en.isNotEmpty && !item.sameKana) ...[
-                const SizedBox(height: 2),
-                Text(item.en, style: qrText(t, size: 13, color: t.inkMuted)),
-              ],
-            ],
-          ),
-        );
+    Widget itemRow(LessonItem item) {
+      final known = _catalog!.byId(item.id) != null;
+      final labels = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.listLabel,
+              style: qrText(t,
+                  size: 16, weight: FontWeight.w600, color: t.inkStrong)),
+          if (item.en.isNotEmpty && !item.sameKana) ...[
+            const SizedBox(height: 2),
+            Text(item.en, style: qrText(t, size: 13, color: t.inkMuted)),
+          ],
+        ],
+      );
+      final row = Container(
+        constraints:
+            const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration:
+            BoxDecoration(border: Border(bottom: BorderSide(color: t.border))),
+        child: !known
+            ? labels
+            : Row(children: [
+                Expanded(child: labels),
+                const SizedBox(width: 10),
+                // Keyed per load, so a mark made on the item page shows after the
+                // return: a new state reads the mark again.
+                Flexible(
+                  child: DiscussToggle(
+                      key: ValueKey('discuss ${item.id} $_loads'),
+                      itemId: item.id,
+                      store: _store,
+                      clock: widget.clock),
+                ),
+              ]),
+      );
+      return KeyedSubtree(
+        key: sheetLessonItemKey(item.id),
+        child: !known
+            ? row
+            : Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                    onTap: () => unawaited(_openItem(item.id)), child: row),
+              ),
+      );
+    }
+
     final seen = <String>{};
     final rows = <Widget>[
       Text(lessonPillLabel(lesson, sheetTitle: sheetBranchTitle(sheet)),

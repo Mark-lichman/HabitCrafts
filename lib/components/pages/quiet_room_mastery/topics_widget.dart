@@ -5,7 +5,10 @@
 //   * One search box over the topic index (topic_index.dart `search`): a use, a pattern, a
 //     word, an English meaning, a conjugation form or a counter. While a query is typed, the
 //     results replace the browse sets: an item row shows its own state pill and no date
-//     (only an item not yet queued says so, `nextReviewLine`); a topic row shows its counts by
+//     (only an item not yet queued says so, `nextReviewLine`), and under the pill the
+//     "Discuss with Mari" toggle for its item (`DiscussToggle`; plan
+//     2026-12-19-navigation-and-journeys, Task 8). A tap on the toggle sets or clears the mark
+//     and opens no page. A topic row shows its counts by
 //     state and its roll-up pill. A query with more than kSearchMax hits lists the first
 //     kSearchMax and ends with a line that says so.
 //   * The browse sets (By use, Verb forms, Verb groups, Counters and tables, Words by lesson,
@@ -26,6 +29,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
+import 'discuss_list_widget.dart' show DiscussToggle;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
@@ -230,9 +234,22 @@ class _QuietRoomTopicsWidgetState extends State<QuietRoomTopicsWidget> {
                 title: itemHeading(index.catalog.byId(h.itemId!)!),
                 line: nextReviewLine(index.nextDue(h.itemId!), index.today,
                     index.stateOf(h.itemId!)),
-                pill: ProbeStatePill(
-                    state: index.stateOf(h.itemId!),
-                    formats: index.catalog.byId(h.itemId!)!.formats),
+                pill: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    ProbeStatePill(
+                        state: index.stateOf(h.itemId!),
+                        formats: index.catalog.byId(h.itemId!)!.formats),
+                    // Keyed per load, so a mark made on the item page shows after the
+                    // return: a new state reads the mark again.
+                    DiscussToggle(
+                        key: ValueKey('discuss ${h.itemId} $_loads'),
+                        itemId: h.itemId!,
+                        store: widget.store,
+                        clock: widget.clock),
+                  ],
+                ),
                 onTap: () => _openItem(h.itemId!),
               ),
       if (all.length > kSearchMax)
