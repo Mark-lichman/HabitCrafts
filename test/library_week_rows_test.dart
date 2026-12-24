@@ -1,10 +1,12 @@
-// The Library's Lessons tab has no Week rows (plan 2026-12-16-sheet-upload-and-extraction,
-// Task 10, issue #425, End state 9).
+// The Library's Lessons chip lists sheet lessons and has no Week rows (plan
+// 2026-12-16-sheet-upload-and-extraction, Task 10, issue #425, End state 9; plan
+// 2026-12-19-navigation-and-journeys, Task 1).
 //
 // The Week rows listed the Firestore `lessons` collection: older HabitCrafts content with no
-// subtitle and no tap. D11 of this plan removes them, and with them the tab's stream of that
-// collection. The Lessons tab keeps the vocabulary card and the lesson path link. With
-// neither, it says so, and it never waits on a stream.
+// subtitle and no tap. D11 of the sheet upload plan removed them, and with them the tab's
+// stream of that collection. The Lessons chip now lists the sheet lessons Your tree draws
+// (`courseLessonSheets`). With none, it says so, and it never waits on a stream. Until the
+// first read ends it shows no empty line, and a failed read says so and is reported.
 
 import 'dart:async';
 import 'dart:io';
@@ -20,6 +22,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.
     show debugSetSharedJpStore;
 import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'caught_capture.dart';
@@ -43,12 +47,17 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// The Library with no Firestore lessons stream to give: the Lessons tab must not read one.
+/// The Library with no Firestore lessons stream to give: the Lessons chip must not read one.
 /// A read of the Firestore `lessons` collection throws here, because a widget test has no
 /// Firebase app.
 QuietRoomLibraryWidget library() => QuietRoomLibraryWidget(
       articles: Stream<List<ArticlesRecord>>.value(const []),
     );
+
+Future<void> openLessons(WidgetTester tester) async {
+  await tester.tap(find.byKey(kLibraryLessonsTabKey));
+  await tester.pump();
+}
 
 /// A course source with no course and no material.
 class NoMaterialSource implements CourseSource {
@@ -92,38 +101,30 @@ Future<void> pumpLibraryFirstFrame(WidgetTester tester) async {
 void main() {
   setUpAll(holdHttpRequests);
 
-  testWidgets(
-      'the Lessons tab shows the vocabulary card and the path link, and no Week rows',
+  testWidgets('the Lessons chip lists the sheet lessons, and no Week rows',
       (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
+    await settle(tester);
+    await openLessons(tester);
     await settle(tester);
 
     expect(tester.takeException(), isNull,
-        reason: 'the Lessons tab reads no Firestore lessons collection');
-    expect(find.text(JapaneseLibraryCard.title), findsOneWidget);
-    expect(find.byKey(kLibraryLessonsLinkKey), findsOneWidget);
+        reason: 'the Lessons chip reads no Firestore lessons collection');
+    final sheets = (await tester.runAsync(courseLessonSheets))!;
+    final lessons = [for (final s in sheets) ...s.lessons];
+    expect(lessons, isNotEmpty);
+    for (final l in lessons) {
+      expect(find.byKey(libraryLessonRowKey(l.id)), findsOneWidget,
+          reason: 'one row for ${l.id}');
+    }
     expect(find.textContaining('Week'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing,
-        reason: 'the Lessons tab waits on no stream');
-  });
-
-  testWidgets('a search that matches nothing on the Lessons tab says so',
-      (tester) async {
-    await preloadCourse(tester);
-    await pumpStudyScreen(tester, library());
-    await settle(tester);
-
-    await tester.enterText(find.byType(TextField), 'zzz no such row');
-    await settle(tester);
-
-    expect(find.text(JapaneseLibraryCard.title), findsNothing);
-    expect(find.byKey(kLibraryLessonsLinkKey), findsNothing);
-    expect(find.text(kLibraryNothingMatches), findsOneWidget);
+        reason: 'the Lessons chip waits on no stream');
   });
 
   testWidgets(
-      'an account with no material sees an empty Lessons tab, not a spinner',
+      'an account with no material sees an empty Lessons chip, not a spinner',
       (tester) async {
     LessonCatalog.useSourceForTest(const NoMaterialSource());
     addTearDown(
@@ -132,6 +133,8 @@ void main() {
     debugSetSharedJpStore(JpStoreMemory());
     addTearDown(() => debugSetSharedJpStore(null));
     await tester.pumpWidget(MaterialApp(home: library()));
+    await settle(tester);
+    await openLessons(tester);
     await settle(tester);
 
     expect(tester.takeException(), isNull);
@@ -144,12 +147,13 @@ void main() {
       (tester) async {
     await preloadCourse(tester);
     await pumpLibraryFirstFrame(tester);
+    await openLessons(tester);
 
     expect(find.text(kLibraryLessonsEmpty), findsNothing,
-        reason: 'the course read has not ended, so the tab is not empty yet');
+        reason: 'the course read has not ended, so the chip is not empty yet');
 
     await settle(tester);
-    expect(find.text(JapaneseLibraryCard.title), findsOneWidget);
+    expect(find.byKey(libraryLessonRowKey('L02.1')), findsOneWidget);
     expect(find.text(kLibraryLessonsEmpty), findsNothing);
   });
 
@@ -161,6 +165,7 @@ void main() {
     addTearDown(
         () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
     await pumpLibraryFirstFrame(tester);
+    await openLessons(tester);
     await settle(tester);
 
     expect(find.text(kLibraryLessonsEmpty), findsNothing,
@@ -173,24 +178,27 @@ void main() {
     expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
   });
 
-  testWidgets('a failed course read also ends the wait for the empty line',
-      (tester) async {
+  testWidgets('a failed course read says so and is reported', (tester) async {
     final source = HeldSource();
     LessonCatalog.useSourceForTest(source);
     addTearDown(
         () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
     await pumpLibraryFirstFrame(tester);
+    await openLessons(tester);
     await settle(tester);
-    expect(find.text(kLibraryLessonsEmpty), findsNothing);
+    expect(find.text(kLibraryLessonsNotLoaded), findsNothing);
 
     final caught = CaughtCapture();
     source.read.completeError(StateError('the course read failed'));
     await settle(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
-    expect(caught.stop(), hasLength(1),
-        reason: 'the failure is still reported');
+    expect(find.text(kLibraryLessonsNotLoaded), findsOneWidget);
+    expect(find.text(kLibraryLessonsEmpty), findsNothing);
+    final reports =
+        caught.stop().where((r) => r.reason == kLibraryLessonsReason).toList();
+    expect(reports, hasLength(1), reason: 'the failure is still reported');
+    expect(reports.single.error, isA<StateError>());
   });
 
   test('the Library source names no Firestore lessons collection or Week row',

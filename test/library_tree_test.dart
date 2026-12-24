@@ -1,9 +1,12 @@
 // Library uses Your tree (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13, D14,
 // End state 8).
 //
-// Your tree replaces the Sheets tab and the course rows of the Lessons tab (PIN-13). The
-// Lessons tab keeps the vocabulary card and the lesson path link (its Week rows are gone:
-// plan 2026-12-16-sheet-upload-and-extraction, Task 10, test/library_week_rows_test.dart). Each sheet
+// Your tree replaces the Sheets tab and the course rows of the Lessons tab (PIN-13), and is
+// the Library's first chip (plan 2026-12-19-navigation-and-journeys, Task 1). The Lessons
+// chip lists the sheet lessons, with no vocabulary card and no lesson path link (its Week rows
+// are gone: plan 2026-12-16-sheet-upload-and-extraction, Task 10,
+// test/library_week_rows_test.dart). The Library has no search box of its own: its Search
+// chip holds the topic search (test/library_hub_test.dart). Each sheet
 // on Your tree carries its Studied switch, and a change shows a one-line preview of what
 // moves and waits for a confirm before it writes (PIN-14). An account with no material
 // sees the empty tree with Add a sheet, not an error (#426 finding 4). A new course upload
@@ -34,9 +37,10 @@ import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart'
     show EmptyGoalSource;
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
-import 'package:habit_craft/quiet_room/lesson_label.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
+import 'package:habit_craft/quiet_room/tree/tree_panel_widget.dart'
+    show lessonPillLabel;
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,11 +54,6 @@ Map<String, dynamic> _read(String path) =>
 final grammar = _read('test/fixtures/course/jp_grammar.json');
 final lessons = _read('test/fixtures/course/jp_lessons.json');
 final catalog = ItemCatalog.fromDocs(grammar, lessons);
-
-/// Every course lesson number of the made-up course: its word lists and its grammar.
-final Set<int> courseNumbers = {
-  for (final s in studiedSheetsOf(catalog)) s.lesson,
-};
 
 /// Reads the test course outside the test's fake async zone (see library_lessons_open_test).
 Future<void> preloadCourse(WidgetTester tester) => tester.runAsync(() async {
@@ -135,10 +134,9 @@ class BrokenCourseSource implements CourseSource {
   ImageProvider picture(String file) => TestCoursePicture(file);
 }
 
-/// The reason the Library reports a vocabulary card that failed to load. Read from the
-/// report, so a reworded reason fails here, not silently.
-const String vocabularyCardReason =
-    'library: could not load the vocabulary card';
+/// The reason the Library reports a Lessons read that failed. A literal, so a reworded
+/// reason fails here, not silently.
+const String lessonsReason = 'library: could not load the lessons';
 
 /// A memory store whose next studied read waits for [gate], so a test can finish a later
 /// read first.
@@ -272,51 +270,48 @@ void main() {
     expect(find.text(kTreeNotLoaded), findsNothing);
   });
 
-  testWidgets(
-      'the search box hides on Your tree and comes back with its text on Lessons',
+  testWidgets('the Library opens on Your tree, with no search box of its own',
       (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
     await settle(tester);
 
-    expect(find.byType(TextField), findsOneWidget,
-        reason: 'the Lessons tab shows the search box');
-    // The vocabulary card matches and the lesson path link does not.
-    await tester.enterText(find.byType(TextField), 'vocabulary');
-    await settle(tester);
-    expect(find.byKey(kLibraryLessonsLinkKey), findsNothing);
-
-    await openTree(tester);
-    expect(find.byType(YourTree), findsOneWidget);
+    expect(find.byType(YourTree), findsOneWidget,
+        reason: 'Your tree is the first chip');
     expect(find.byType(TextField), findsNothing,
-        reason: 'the Your tree tab has no search box');
+        reason: 'the old search box is gone; the Search chip holds the search');
 
     await tester.tap(find.byKey(kLibraryLessonsTabKey));
     await settle(tester);
-    expect(find.byType(TextField), findsOneWidget,
-        reason: 'the Lessons tab shows the search box again');
-    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text,
-        'vocabulary',
-        reason: 'the box keeps its old text');
-    expect(find.text(JapaneseLibraryCard.title), findsOneWidget);
-    expect(find.byKey(kLibraryLessonsLinkKey), findsNothing,
-        reason: 'the old text still filters the Lessons tab');
+    expect(find.byType(TextField), findsNothing,
+        reason: 'the Lessons chip has no search box either');
   });
 
-  testWidgets('the Lessons tab drops the course rows and has no Week rows',
-      (tester) async {
+  testWidgets(
+      'the Lessons chip lists each sheet\'s lessons, with no vocabulary card, '
+      'no lesson path link and no Week rows', (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
     await settle(tester);
+    await tester.tap(find.byKey(kLibraryLessonsTabKey));
+    await settle(tester);
 
     expect(find.textContaining('Week'), findsNothing);
-    expect(find.byKey(kLibraryLessonsLinkKey), findsOneWidget,
-        reason: 'the lesson path link is not a course row and stays');
-    expect(find.text(JapaneseLibraryCard.title), findsOneWidget);
-    for (final n in courseNumbers) {
-      expect(find.textContaining(lessonLabel(n)), findsNothing,
-          reason: 'no course row for ${lessonLabel(n)}');
+    expect(find.text('Japanese vocabulary'), findsNothing);
+    expect(find.text('Every lesson in your course, in order'), findsNothing);
+    final sheets = (await tester.runAsync(courseLessonSheets))!;
+    for (final s in sheets) {
+      for (final l in s.lessons) {
+        expect(
+            find.descendant(
+                of: find.byKey(libraryLessonRowKey(l.id)),
+                matching: find
+                    .text(lessonPillLabel(l, sheetTitle: sheetBranchTitle(s)))),
+            findsOneWidget,
+            reason: 'the row of ${l.id} names its sheet and its number');
+      }
     }
+    expect(sheets.expand((s) => s.lessons), isNotEmpty);
   });
 
   testWidgets(
@@ -423,12 +418,11 @@ void main() {
     expect(find.text(kAddASheet), findsOneWidget);
     expect(find.text(kTreeNotLoaded), findsNothing);
     expect(find.text('Could not open the sheets.'), findsNothing);
-    expect(
-        caught.stop().where((r) => r.reason == vocabularyCardReason), isEmpty,
+    expect(caught.stop().where((r) => r.reason == lessonsReason), isEmpty,
         reason: 'no material is a state of the account, not a crash record');
   });
 
-  testWidgets('a vocabulary card that fails for another reason is reported',
+  testWidgets('a Lessons read that fails for another reason is reported',
       (tester) async {
     LessonCatalog.useSourceForTest(const BrokenCourseSource());
     addTearDown(
@@ -439,12 +433,14 @@ void main() {
     final caught = CaughtCapture();
     await tester.pumpWidget(MaterialApp(home: library()));
     await settle(tester);
+    await tester.tap(find.byKey(kLibraryLessonsTabKey));
+    await settle(tester);
 
-    expect(find.text(JapaneseLibraryCard.title), findsNothing);
-    final card =
-        caught.stop().where((r) => r.reason == vocabularyCardReason).toList();
-    expect(card, hasLength(1));
-    expect(card.single.error, isA<StateError>());
+    expect(find.text(kLibraryLessonsNotLoaded), findsOneWidget);
+    final read = caught.stop().where((r) => r.reason == lessonsReason).toList();
+    expect(read, hasLength(1));
+    expect(read.single.error, isA<StateError>());
+    expect(kLibraryLessonsReason, lessonsReason);
   });
 
   testWidgets(

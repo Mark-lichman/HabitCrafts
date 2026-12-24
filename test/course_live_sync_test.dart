@@ -11,7 +11,7 @@
 // sign-out and sign-in, also when the catalog serves its parsed files; an account switch stops
 // the old watch; a new upload stops the old sync's picture prefetch, and its downloads in
 // flight write neither the cache nor the index; a new upload, or a newer manifest after an
-// offline load, gives each picture a new image cache key; and the Library card, the Sheets
+// offline load, gives each picture a new image cache key; and the Library's Lessons list, the Sheets
 // list widget and the item page reload on the change with no restart, and the item page shows
 // an error when the upload drops its item.
 
@@ -31,6 +31,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
+    show debugSetSharedJpStore;
 import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
     show StudiedKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/studied_toggle.dart'
@@ -38,6 +40,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/studied_toggle.d
 import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets;
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart' show Lesson;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -497,22 +503,52 @@ void main() {
     expect(LessonCatalog.changes.value, before);
   });
 
-  testWidgets('the Library card shows the new course with no restart',
+  testWidgets(
+      'the Library\'s Lessons list shows the new course with no restart',
       (tester) async {
     LessonCatalog.useSourceForTest(
         _device(account, MemoryCourseCache(keepsOffline: true)));
+    SharedPreferences.setMockInitialValues(const {});
+    debugSetSharedJpStore(JpStoreMemory());
+    addTearDown(() => debugSetSharedJpStore(null));
+    tester.view.physicalSize = const Size(1200, 12000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: QuietRoomLibraryWidget(
         articles: Stream<List<ArticlesRecord>>.value(const []),
       ),
     ));
     await _settle(tester);
-    expect(find.textContaining('Made-up test course · '), findsOneWidget);
-
-    account.upload(_secondUpload(), 'lessons-v2');
+    await tester.tap(find.byKey(kLibraryLessonsTabKey));
     await _settle(tester);
-    expect(find.textContaining('Second upload course · '), findsOneWidget);
-    expect(find.textContaining('Made-up test course'), findsNothing);
+
+    // The rows of 第2課, read from the open course itself.
+    Future<List<Lesson>> lessonsOfL02() async =>
+        (await tester.runAsync(courseLessonSheets))!
+            .firstWhere((s) => s.id == 'L02')
+            .lessons;
+    final before = await lessonsOfL02();
+    final first = before.first;
+    final row = find.byKey(libraryLessonRowKey(first.id));
+    expect(
+        find.descendant(of: row, matching: find.text(libraryLessonLine(first))),
+        findsOneWidget);
+
+    account.upload(_withoutItem('L02_00'), 'lessons-v2');
+    await _settle(tester);
+    final after = await lessonsOfL02();
+    expect(after.expand((l) => l.items).length,
+        before.expand((l) => l.items).length - 1,
+        reason: 'the upload drops one word of 第2課');
+    for (final l in after) {
+      expect(
+          find.descendant(
+              of: find.byKey(libraryLessonRowKey(l.id)),
+              matching: find.text(libraryLessonLine(l))),
+          findsOneWidget,
+          reason: 'the Lessons list reloads ${l.id} from the new course');
+    }
   });
 
   testWidgets('the Sheets list widget shows the new course with no restart',
