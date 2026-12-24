@@ -13,7 +13,9 @@
 //
 // Plan 2026-11-06, Task 1: a particle that no Mari lesson teaches opens its topic page with
 // the particle block on top and never its example or cloze sentence (PIN-5, End state 2), and
-// the app router reads every lesson screen's new query keys.
+// the app router reads every lesson screen's new query keys. A particle that a Mari lesson
+// teaches opens that lesson's sheet lesson page, whose route reads the lesson id (plan
+// 2026-12-19-navigation-and-journeys, Task 6).
 
 import 'dart:convert';
 import 'dart:io';
@@ -36,7 +38,6 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lesson_page_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show debugSetSharedJpStore;
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
@@ -52,6 +53,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topics_widget.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -920,12 +923,16 @@ void main() {
     expect(form.form, 'te');
     expect(form.fromCard, isTrue);
 
-    final lessonPage = built(
-            '${LessonPageWidget.routePath}?lesson=39&particle=mari.particle.14&from=card')
-        as LessonPageWidget;
-    expect(lessonPage.lesson, 39);
-    expect(lessonPage.particleId, 'mari.particle.14');
-    expect(lessonPage.fromCard, isTrue);
+    // A taught particle's target is its lesson's sheet lesson page (plan
+    // 2026-12-19-navigation-and-journeys, Task 6): the route reads the lesson id.
+    final taught = catalog.ofKind(ItemKind.particle).firstWhere(
+        (p) => p.lesson != null && courseHasSheetLesson(catalog, p.lesson!));
+    final target = lessonTargetOf(taught, catalog: catalog);
+    expect(target.routeName, SheetLessonPage.routeName);
+    final sheetPage = built(
+        Uri(path: SheetLessonPage.routePath, queryParameters: target.query)
+            .toString()) as SheetLessonPage;
+    expect(sheetPage.lessonId, courseSheetLessonId(taught.lesson!));
 
     final topic =
         built('${TopicPageWidget.routePath}?particle=mari.particle.1&from=card')

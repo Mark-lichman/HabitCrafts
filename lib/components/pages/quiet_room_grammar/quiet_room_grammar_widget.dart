@@ -375,9 +375,9 @@ class _QuietRoomGrammarWidgetState extends State<QuietRoomGrammarWidget> {
   final _pointKey = GlobalKey();
   bool _scrolledToPoint = false;
 
-  /// The lesson path's current lesson and the seed's default ticks follow it. Written to the
-  /// study store as a `last_lesson` event, so it syncs (plan 2026-11-19, Task 13, PIN-16). A
-  /// lost write is reported through `reportCaught` (S4) and never stops the screen.
+  /// Records [lesson] as the last grammar lesson opened. The seed's default ticks follow it. It is
+  /// written to the study store as a `last_lesson` event, so it syncs (plan 2026-11-19, Task 13,
+  /// PIN-16). A lost write is reported through `reportCaught` (S4) and never stops the screen.
   Future<void> _remember(int lesson) async {
     try {
       final store = widget.store ?? await sharedJpStore();

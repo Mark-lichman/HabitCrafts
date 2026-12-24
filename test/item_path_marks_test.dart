@@ -8,7 +8,7 @@
 // Once Mastered it says the learner knows the word for good. When the item is a tool of an
 // open skill, "Part of: <skill>" links to that skill's detail. The Practice now result card
 // shows no "Next review in N days." and no date on early practice (#324). `nextReviewLine`
-// names no date, so the topic page, the lesson page and the topics rows show none.
+// names no date, so the topic page and the topics rows show none.
 
 import 'dart:convert';
 import 'dart:io';

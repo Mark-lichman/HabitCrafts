@@ -708,6 +708,17 @@ void main() {
           reason: 'a path is registered twice');
     });
 
+    // The numbered lesson path and lesson page are deleted with their routes, with no
+    // redirect (plan 2026-12-19-navigation-and-journeys, Task 6, PIN-1). Each lesson opens
+    // the sheet lesson page.
+    test(
+        'the router has no numbered lesson routes, and has the sheet lesson one',
+        () {
+      expect(paths, isNot(contains('/quietRoomLessons')));
+      expect(paths, isNot(contains('/quietRoomLessonPage')));
+      expect(paths, contains('/quietRoomSheetLesson'));
+    });
+
     test('the router registers the goal screens', () {
       for (final path in _goalScreens.keys) {
         expect(paths, contains(path), reason: '$path is not a router path');

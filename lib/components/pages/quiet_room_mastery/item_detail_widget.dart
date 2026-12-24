@@ -77,7 +77,7 @@
 // learning item shows no dates. History rows read a clear as Right.
 //
 // [openItemDetail] opens the page from any list (the study record page's rows, Topics, a topic
-// page, a lesson page, the Discuss with Mari list).
+// page, the Discuss with Mari list).
 
 import 'dart:async';
 
@@ -1107,7 +1107,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     final position = held ? _index : _index + 1;
     final open = held || _phase != _PracticePhase.asking
         ? null
-        : lessonOpenerFor(context, item, widget.openLesson);
+        : lessonOpenerFor(context, item, widget.openLesson,
+            catalog: widget.catalog);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
