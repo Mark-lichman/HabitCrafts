@@ -16,7 +16,8 @@
 //   pill's fill before and after the run. Do it again starts a new run, which is a repeat
 //   once the first run has ended. See your tree shows Your tree (your_tree_widget.dart),
 //   see `_seeTree`: a session that a lesson pill opened (`from=tree`) pops back to that
-//   tree, and the tree then rereads the record. Any other session opens the Your tree route.
+//   tree, and the tree then rereads the record. Any other session under the router pushes
+//   Your tree over the screen beneath it, so Back returns to that screen, such as Today.
 // * A lesson on the learner's own sheet plays the sheet's cached role voices, and device
 //   speech for a line with none (role_audio.dart, plan 2026-12-16-sheet-upload-and-extraction,
 //   Task 6, D6). A course lesson keeps device speech.
@@ -71,9 +72,9 @@ const String kLessonNotOpened = 'Could not open the lesson:';
 }
 
 /// Opens the session of lesson [lessonId]. The future completes when the session is popped.
-/// Under the router, a session left by See your tree with no tree marker (or no tree beneath)
-/// is replaced by a go, so its future never completes. Only a caller that passes [fromTree]
-/// may await it and reread.
+/// Under the router, See your tree pops the session, so the future completes and the caller
+/// may await it and reread. A session with no tree marker then pushes Your tree over the
+/// caller. A session with nothing beneath, as after a web reload, has no caller to complete.
 ///
 /// Under the app's router it pushes the lesson session route, so the web address names the
 /// lesson. With no router, as in a widget test, it pushes [LessonSessionPage] with what the
@@ -249,13 +250,19 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
       });
 
   /// See your tree. A session opened from Your tree pops back to it
-  /// ([LessonSessionPage.fromTree]). With no tree beneath, as after a web reload or from
-  /// another caller, it opens Your tree, which reads the record as it starts.
+  /// ([LessonSessionPage.fromTree]). Under the router, a session from another caller, such
+  /// as Today's lesson card, pops itself and pushes Your tree over the screen beneath. That
+  /// screen stays on the stack, so Back returns to it, and the pop completes its await so it
+  /// reads itself again. With nothing beneath, as after a web reload, it goes to the Your
+  /// tree route. Your tree reads the record as it starts.
   void _seeTree() {
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      if (widget.fromTree && router.canPop()) {
+      if (router.canPop()) {
         router.pop();
+        if (!widget.fromTree) {
+          unawaited(router.pushNamed<void>(YourTreeWidget.routeName));
+        }
       } else {
         context.goNamed(YourTreeWidget.routeName);
       }

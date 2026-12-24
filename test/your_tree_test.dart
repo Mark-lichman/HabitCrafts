@@ -11,8 +11,9 @@
 // lesson's session: the lesson session route under the app's router, else the page
 // itself. The page runs the lesson, then shows What grew, whose See your tree shows Your
 // tree with the run's growth: it pops back to the tree whose pill opened the session, and
-// opens the Your tree route for any other session. The item's tree shows the five stages
-// from Seed to Full tree, its own stage marked.
+// pushes Your tree over the screen beneath any other session, so Back returns to that
+// screen (a go to the Your tree route only when nothing is beneath). The item's tree
+// shows the five stages from Seed to Full tree, its own stage marked.
 //
 // Tick counts come from kFormatCreditsNeeded and check counts from kChecksToMaster, never
 // from literals: code owns every rule number.
@@ -587,17 +588,20 @@ void main() {
     });
 
     testWidgets(
-        'under the router, a session with no tree marker opens the Your tree route and '
-        'does not pop to the screen beneath', (tester) async {
+        'under the router, a session with no tree marker pushes Your tree over the screen '
+        'beneath, and Back returns to that screen', (tester) async {
       _tall(tester);
       final store = JpStoreMemory(clock: () => _now);
       final router = _gradedRouter(store, _homePath);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
-      // Another caller, such as the home lesson card: openLessonSession with no marker.
+      // Another caller, such as Today's lesson card: openLessonSession with no marker.
+      // The card awaits the session, then reads itself again.
+      var openerDone = false;
       unawaited(
-          openLessonSession(tester.element(find.text(_homeText)), _gradedId));
+          openLessonSession(tester.element(find.text(_homeText)), _gradedId)
+              .then((_) => openerDone = true));
       await tester.pumpAndSettle();
       expect(
           tester
@@ -609,12 +613,22 @@ void main() {
       await _runGradedLesson(tester);
       await _tapSeeTree(tester);
 
-      // A go, not a pop: Your tree shows, not the home screen beneath the session.
+      // Your tree shows over the screen beneath, which stays on the stack. The session
+      // left the stack, so the opener's await completed and the opener reads itself again.
       expect(find.byType(LessonSessionPage), findsNothing);
-      expect(find.text(_homeText), findsNothing);
       expect(find.byType(YourTreeWidget), findsOneWidget);
-      expect(_location(router), YourTreeWidget.routePath);
       expect(_gradedFill(tester), closeTo(_oneTickFill, 1e-9));
+      expect(openerDone, isTrue);
+      expect(_location(router), _homePath);
+      expect(router.canPop(), isTrue);
+
+      // Back returns to the screen beneath, not to the finished session.
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(YourTreeWidget), findsNothing);
+      expect(find.byType(LessonSessionPage), findsNothing);
+      expect(find.text(_homeText), findsOneWidget);
+      expect(router.canPop(), isFalse);
     });
 
     testWidgets(
