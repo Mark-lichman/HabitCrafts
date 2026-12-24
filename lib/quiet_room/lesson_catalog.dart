@@ -191,7 +191,7 @@ class JpLessonsDoc {
     );
   }
 
-  /// The course name the library card and the lesson page show.
+  /// The course name the library card shows.
   final String course;
 
   /// The word count the library card shows.

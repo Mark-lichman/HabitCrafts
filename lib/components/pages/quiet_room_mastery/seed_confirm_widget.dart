@@ -51,7 +51,7 @@ export 'seed.dart' show catalogLessons;
 
 /// The `SharedPreferences` key an older build kept the grammar lesson last opened under. The
 /// lesson now lives in the study store as `last_lesson` events, which the grammar screen and
-/// the lesson path write (ASK-11, plan 2026-11-19, Task 13). The store's one-time import
+/// the word-card screen write (ASK-11, plan 2026-11-19, Task 13). The store's one-time import
 /// (`importSpeakAndLessonPrefs`) reads this key; nothing writes it any more.
 const String kLastGrammarLessonKey = 'jp.grammar.lastLesson';
 
