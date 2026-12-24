@@ -22,6 +22,6 @@ PIN-10 and D10 say position only moves forward and do not say what a position on
 
 Two audit seats raised this as an ask. It was not ruled when the phase held.
 Fork 1 keeps the max across plans. Fork 2 carries local position and completed only when the plans match, otherwise takes the server's, and the End state 14 test changes with it.
-The code comment at lines 164-165 states fork 1 as intent.
+The comment in `_syncDay` above the merged `DayRecord` ("A plan adopted from another device keeps this device's position when it is further on") states fork 1 as intent.
 
-Verify still present before acting: `_syncDay` lines 153-184 in `jp_sync.dart` @ phase 2 (tip 77441d6).
+Verify still present before acting: the `position` and `completed` merge in `JpSync._syncDay` in `jp_sync.dart`, and the End state 14 test named above (re-checked on main 2026-12-23).

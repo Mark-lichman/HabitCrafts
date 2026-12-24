@@ -3,7 +3,7 @@ name: task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer
 description: A task with zero commits escalates as empty-unmatched at pin transfer, though the audit approves it
 metadata:
   type: project
-  keywords: [pin transfer, empty-unmatched, already merged, zero commit task, seed-1, no-op task, held:escalation, docs/japanese-lessons.md, JpStoreWeb, plan staleness, seed-10, seed-11, PLAN-DEFECT, regression pin test, carried late defect, stale slice literal, merge-base --is-ancestor, escalation-completion land, operator ruling]
+  keywords: [pin transfer, empty-unmatched, already merged, zero commit task, seed-1, no-op task, held:escalation, docs/japanese-lessons.md, JpStoreWeb, plan staleness, seed-10, seed-11, PLAN-DEFECT, regression pin test, carried late defect, stale slice literal, merge-base --is-ancestor, escalation-completion land, operator ruling, test half, late-fix:rejected, p3-latefix-7]
   provenance: code-verified
   slug: task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer
   phase: 3
@@ -56,3 +56,6 @@ Grounding: read in the `_refinery22` worktree, which was on `integration/lessons
 Sixth recurrence, phase 6 of plan sheet-upload-and-extraction: late-fix tasks `p6-latefix-1`, `p6-latefix-4` and `p6-latefix-6` had branch tips equal to the integration tip. Commits `7be53b2` (Task 12), `e446e5e` (`p6-latefix-2`) and `400deb0` (`p6-latefix-5`) had already fixed their defects. Each audit pin said resolved, each verdict was `late-fix:at-tip`, and nothing escalated or held the phase. The slice line numbers had drifted (slice 359, shipped 362; slice 127-129, shipped 135-139), so grep the named construct, not the line. Half of the six late fixes were no-ops because they came from overlapping audit findings of one task. Group late-fix rows that name one file, or check the base before dispatch.
 
 Verify still present before acting: `JpStoreWeb` sentence in `docs/japanese-lessons.md` (line 224) @ phase 3 (read on the integration tip 6273976, refinery worktree). The `counted` expression above was read on the phase 1 refinery worktree at tip 51e2c2e.
+
+Merged from [[a-late-fix-slice-with-a-code-half-and-a-test-half-hides-the-missing-test-when-the-code-half-is-already-at-base]] (sheet-upload-and-extraction phase 3): an empty late-fix diff proves only the code half of a slice. p3-latefix-7 asked for a production fix and a session-page test. Commit 581fc50 had already landed the fix, so the task added nothing and the test was missing. Two seats rated it Major (`late-fix:rejected`), and a second round added the tests.
+Rule: when a slice has a code half and a test half, grep the base for the test as well as the defect before dispatch. Before accepting an empty late-fix audit, check that the slice test exists and calls the default path. Compare behavior, not a slice literal, because the literal can be stale while the behavior is right.

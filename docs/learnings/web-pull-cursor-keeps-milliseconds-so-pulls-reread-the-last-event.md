@@ -25,4 +25,4 @@ Rule: a pull that can return an event already held must not count as new data.
 Dedup by event id before deciding to replay.
 
 Related: [[event-time-compares-must-use-event-milliseconds-in-every-reader]].
-Verify still present before acting: the `held` filter in `JpSync._run` in `jp_sync.dart` (lines 114-119) @ phase 2 (tip 77441d6).
+Verify still present before acting: the `held` set and the replay-flag check after `remote.pullEvents` in `JpSync._run` in `jp_sync.dart` (re-checked on main 2026-12-23).

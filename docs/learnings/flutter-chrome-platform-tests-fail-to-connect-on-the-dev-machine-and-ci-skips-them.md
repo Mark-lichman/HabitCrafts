@@ -1,6 +1,6 @@
 ---
 name: flutter-chrome-platform-tests-fail-to-connect-on-the-dev-machine-and-ci-skips-them
-description: Flutter 3.44.8 on Windows serves canvaskit as 404 in flutter test --platform chrome, so every Chrome test hangs; fixed by a one-line local flutter_tools patch
+description: Flutter 3.44.8 on Windows serves canvaskit as 404 in flutter test --platform chrome, so every Chrome test hangs there (Linux CI is unaffected and runs them); fixed by a one-line local flutter_tools patch
 metadata:
   type: project
   keywords: [flutter test --platform chrome, Connection closed before test suite loaded, canvaskit, 404, flutter_tools, _localCanvasKitHandler, path.fromUri, Windows, Flutter 3.44.8, Done-when, CI]
@@ -19,6 +19,6 @@ Fix applied on the dev machine: in `C:/src/flutter`, that line now reads `final 
 
 Check before relying on Chrome rows: `git -C C:/src/flutter diff --stat` shows the one-line change, and `flutter test --platform chrome test/romaji_test.dart` prints `All tests passed!`.
 
-CI: no file under `.github/workflows` runs `--platform chrome`, so CI never confirms these End states. Only the dev machine (patched) does.
+CI: the bug is Windows-only. The `web-build-and-chrome-tests` job in `.github/workflows/ci.yml` runs `flutter test --platform chrome` on ubuntu-latest over an explicit file list, so CI confirms the browser tests on that list. A new browser test file must be added to that list, or only the patched dev machine runs it. (The file name's "ci skips them" is from 2026-11-20, before that job existed.)
 
 Second trap found the same day: once Chrome tests load, a debug web build (DDC) can still fail at load with `Cannot read properties of undefined (reading 'habit_craft__...')` when a new import closes a cycle of files that import each other. Task 6 hit this and broke the cycle.

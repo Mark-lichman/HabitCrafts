@@ -11,13 +11,12 @@ metadata:
   created: 2026-11-21
 ---
 
-`docs/architecture/03-navigation.md`, `docs/architecture/02-module-map.md` and `docs/architecture/README.md` say "19 routes".
-`lib/flutter_flow/nav/nav.dart` holds 37 `FFRoute(` entries at the integration tip.
+`docs/architecture/03-navigation.md`, `docs/architecture/02-module-map.md` and `docs/architecture/README.md` state a route count ("19 routes").
+The real list is the `FFRoute(` entries in `lib/flutter_flow/nav/nav.dart`, and it keeps growing: 37 at the phase 3 integration tip, 50 on main on 2026-12-23 (snapshots, not facts to copy).
 The count was already wrong before the web sync plan, when the Quiet Room routes landed. Phase 3 added one more (Devices).
 
 A phase-close audit noted this and no task owned it. It is a snapshot member count that rots silently.
 Rule: a doc should name the file that holds the list, not repeat how many entries it has. See [[lesson-doc-must-hold-no-bare-counts]].
 If a count must stay, add a test or script that reads `nav.dart` and compares.
 
-Locate: `docs/architecture/03-navigation.md` line 4. Verify still present before acting.
-Grounding: read at the integration tip `5f9c4abd`, the second parent of the landed merge. No worktree sat at the landed tip itself.
+Locate: the opening line of `docs/architecture/03-navigation.md`, the `nav/nav.dart` node of the `02-module-map.md` diagram, and the 03 link and summary line in `docs/architecture/README.md`. Verify still present before acting: Grep `19 routes` in `docs/architecture` and count `FFRoute(` in `nav.dart`.
