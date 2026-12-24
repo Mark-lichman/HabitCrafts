@@ -1,6 +1,6 @@
 # Reference — Dart client categories
 
-Bodies for `client-lifecycle`, `error-surface`, `generated-vs-written`, `hardcoded-ids`, `a11y`.
+Bodies for `client-lifecycle`, `error-surface`, `generated-vs-written`, `one-way`, `hardcoded-ids`, `a11y`.
 
 Every embedded fact carries a **Check before citing** predicate. Run it. If it no longer holds,
 the claim has expired — do not cite it, and apply the retirement instruction.
@@ -132,6 +132,25 @@ rules cannot answer for you.
 5. **Do not let "match the surrounding style" smuggle S2 violations in.** Ordinarily that is good
    advice. Here the surrounding style is a build artefact, so it is not. A new `build()` full of
    business logic is a finding even when every file around it looks the same.
+
+## `one-way`
+
+**The rule is `docs/standards.md` S13.** One obvious way, in the domain's words. Cite it by ID.
+
+A plan that asks for "a trunk" or "a loader" does not license a second one. Plan-faithfulness passes
+the copy; this category does not. Search before accepting new code:
+
+| Concern | The one way | Detection recipe |
+| --- | --- | --- |
+| Lesson, grammar and lean JSON | `lib/quiet_room/lesson_catalog.dart` | `rg -n "json.decode" lib/quiet_room lib/components/pages/quiet_room_*` outside the catalog |
+| Navigation | named routes in `lib/flutter_flow/nav/nav.dart` | `rg -n "Navigator.push" lib` in a file that also has a named route |
+| Buttons | `QrPrimaryButton` and siblings in `lib/quiet_room/quiet_room_controls.dart` | `rg -n "class _\w*Button" lib` |
+| Date to study day | `lib/components/pages/quiet_room_mastery/local_day.dart` | `rg -n "DateTime\(.*\.year, .*\.month, .*\.day\)" lib` outside `local_day` |
+| Error reporting | `lib/quiet_room/report_caught.dart` | a `catch` that logs without `reportCaught` |
+| Tree drawing | the existing tree widgets under `lib/quiet_room/` | a new `CustomPainter` or trunk `Container` beside them |
+
+A match is a finding only when the new code does the same job. A second widget with a different job
+is not a twin.
 
 ## `hardcoded-ids`
 

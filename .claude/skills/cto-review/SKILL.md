@@ -256,14 +256,21 @@ Slugs are the stable identity. Cross-reference by slug, never by position.
 - **`generated-vs-written`** · ceiling 🟡 · `always` · → `references/dart-client.md`
   Which bucket? Resolve it against `docs/architecture/adopted-files.md`, and treat an unrecorded
   adoption as the finding (S3). Enforces S2 and S3. In a hand-written folder, also check S12 (a
-  comment gives its reason, and a plan ID only sits beside it, never alone) and S13 (a second way to
-  do what `reportCaught` or `LessonCatalog` already does is a finding).
+  comment gives its reason, and a plan ID only sits beside it, never alone). Logic in a `build()`
+  method that a test cannot reach is a finding against S5.
+- **`one-way`** · ceiling 🟡 · `always` · → `references/dart-client.md`
+  Does this add a second implementation of something the code already does? A second loader,
+  painter, trunk, button, route push or date-to-day helper is a finding (S13), even when the plan
+  asked for it. Compare against the shared kit before accepting new UI or helpers:
+  `lib/quiet_room/quiet_room_controls.dart`, `lib/quiet_room/lesson_catalog.dart`,
+  `lib/quiet_room/report_caught.dart`, `lib/components/pages/quiet_room_mastery/local_day.dart`.
 - **`journey-impact`** · ceiling 🟡 · `always` · → `references/release-and-docs.md`
   Which of J1–J12 does this touch, and does the journey doc need updating in this change?
 - **`test-adequacy`** · ceiling 🟡 · `always` · → `references/release-and-docs.md`
   Which tier should own this, and does it? Rules and function changes without an emulator test are 🟡.
 - **`doc-accuracy`** · ceiling 📋 · `always` · → `references/release-and-docs.md`
-  Does the change contradict a structural claim in `docs/architecture/`?
+  Does the change contradict a structural claim in `docs/architecture/`? A comment that asserts a
+  fact must carry the command that checks it (S8).
 
 #### `intent-regression` — body
 
