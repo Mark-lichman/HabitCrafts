@@ -681,40 +681,50 @@ void main() {
       expect(s.keptReviews, 3);
       expect(s.keptClear, 2);
     });
-
-    test('a cached old-rule Shaky state folds as Mastered', () {
-      const shaky = MasteryState(
-          itemId: 'L30_02', status: MasteryStatus.shaky, masteredOn: 3);
-      var s = masteryAfter(shaky, right(50, AttemptFormat.write), word);
-      expect(s.status, MasteryStatus.mastered);
-      expect(s.checks, 0, reason: 'the first answer starts the first window');
-      for (final c in threeChecks(50)) {
-        s = masteryAfter(s, c, word);
-      }
-      expect(s.checks, 3);
-      expect(s.masteredOn, 3);
-    });
   });
 
   group('the cached state', () {
     test('an old-rule cache reads without a throw', () {
       final s = MasteryState.fromJson({
         'itemId': 'g1',
-        'status': 'shaky',
+        'status': 'mastered',
         'clears': [
           {'day': 1, 'template': 'cloze', 'production': true, 'probeId': 'p'}
         ],
         'hintStreak': 1,
         'lastScoredDay': 9,
         'masteredOn': 4,
-        'shakyOn': 9,
       });
-      expect(s.status, MasteryStatus.shaky);
+      expect(s.status, MasteryStatus.mastered);
+      expect(s.masteredOn, 4);
       expect(s.credits, isEmpty, reason: 'old clears are not credits');
       expect(s.checks, 0);
       expect(MasteryState.fromJson({'itemId': 'g1', 'status': 'later'}).status,
           MasteryStatus.learning,
           reason: 'an unknown status never throws');
+    });
+
+    test(
+        'the statuses are New, Learning, Waiting and Mastered, and the JSON keeps no other '
+        'field (plan 2026-12-19-navigation-and-journeys, Task 12)', () {
+      expect(MasteryStatus.values, [
+        MasteryStatus.neu,
+        MasteryStatus.learning,
+        MasteryStatus.waiting,
+        MasteryStatus.mastered,
+      ]);
+      expect(const MasteryState.initial('g').toJson().keys.toSet(), {
+        'itemId',
+        'status',
+        'credits',
+        'lastScoredDay',
+        'masteredOn',
+        'keptReviews',
+        'keptClear',
+        'leftLearningOn',
+        'checks',
+        'checkFrom',
+      });
     });
 
     test(
@@ -735,12 +745,6 @@ void main() {
                 .waitsForCheck,
             isTrue,
             reason: 'a miss after Mastered resets the checks');
-        expect(
-            s
-                .copyWith(status: MasteryStatus.shaky, checks: checks)
-                .waitsForCheck,
-            isTrue,
-            reason: 'an old-rule Shaky item folds as Mastered');
       }
       expect(
           s
@@ -939,10 +943,10 @@ void main() {
       expect(keptDecoded.masteredOn, left + 19);
       expect(keptDecoded.checks, 1);
       expect(keptDecoded.checkFrom, left + 60);
-      const shaky = MasteryState(
-          itemId: 'g', status: MasteryStatus.shaky, shakyOn: 7, masteredOn: 2);
-      expect(roundTrip(shaky), shaky);
-      expect(roundTrip(shaky).shakyOn, 7);
+      const mastered = MasteryState(
+          itemId: 'g', status: MasteryStatus.mastered, masteredOn: 2);
+      expect(roundTrip(mastered), mastered);
+      expect(roundTrip(mastered).masteredOn, 2);
     });
   });
 

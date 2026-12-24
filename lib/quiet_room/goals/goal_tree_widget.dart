@@ -129,13 +129,10 @@ const String kIDidItLine = 'I did it';
 /// The link on the tree of a goal that supports another, up to the north star tree.
 const String kUpToNorthStarLine = 'Up to your north star';
 
-/// Whether an item in [state] has left Learning: waiting for a surprise check, or Mastered. A
-/// cached old-rule Shaky item reads as Mastered. No state yet is still Learning.
+/// Whether an item in [state] has left Learning: waiting for a surprise check, or Mastered. No
+/// state yet is still Learning.
 bool leftLearning(MasteryState? state) => switch (state?.status) {
-      MasteryStatus.waiting ||
-      MasteryStatus.mastered ||
-      MasteryStatus.shaky =>
-        true,
+      MasteryStatus.waiting || MasteryStatus.mastered => true,
       _ => false,
     };
 

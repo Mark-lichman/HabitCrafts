@@ -5,8 +5,7 @@
 // probe_widgets_test.dart): it shows four buttons that hand on a clear, a hinted, a wrong or an
 // unscored draft. The cases: the part order and the "Practice · 1 of 3" line, the attempt written
 // at answer time with the entry's `wasDue` and source (ASK-6), the no-credit card (PIN-3), the
-// Clear and Mastered cards (the third right surprise check, and a cached old-rule Shaky item's
-// regain), a wrong (a miss card that says it comes back when the answer was on screen, #390,
+// Clear and Mastered cards (the third right surprise check), a wrong (a miss card that says it comes back when the answer was on screen, #390,
 // else the probe held under one Next, with the
 // real probes) and its re-ask as the last entry of its section, not due (PIN-11, operator
 // ruling 2026-11-05), the skip that moves an entry to the end of its
@@ -654,39 +653,6 @@ void main() {
       expect((await h.store.srs(item.id))!.dueDay, greaterThan(today));
       expect(nextReview, findsNothing);
     });
-  });
-
-  testWidgets(
-      'the clear that regains a cached Shaky item shows Mastered without the three-checks line',
-      (tester) async {
-    final particle = catalog.ofKind(ItemKind.particle).first;
-    final probe = particle.scoredProbes.first;
-    final store = JpStoreMemory();
-    // One regain clear eight days ago: this clear is the second, past the 7-day gap.
-    await store.putMastery(MasteryState(
-      itemId: particle.id,
-      status: MasteryStatus.shaky,
-      credits: [
-        ClearRef(
-            day: today - 8,
-            template: probe.template,
-            production: probe.production,
-            probeId: probe.id)
-      ],
-      lastScoredDay: today - 8,
-      shakyOn: today - 20,
-    ));
-    final h = await pumpSession(
-        tester, planOf([entryOf(particle, PlanSection.practice)]),
-        store: store);
-    await h.tap('answer clear');
-    expect(h.shows('Mastered'), isTrue);
-    expect(h.shows('Back to mastered. It still comes back to keep it sharp.'),
-        isTrue);
-    expect(h.shows(kMasteredLine), isFalse);
-    expect((await store.mastery(particle.id))!.status, MasteryStatus.mastered);
-    await h.tap('Next');
-    expect(h.shows(particle.title), isTrue);
   });
 
   testWidgets(
