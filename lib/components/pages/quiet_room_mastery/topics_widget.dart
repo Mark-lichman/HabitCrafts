@@ -17,7 +17,8 @@
 // learner comes back from a topic or an item page, so a practised item shows its new state.
 //
 // The Library's Search chip embeds this screen with no back button (plan
-// 2026-12-19-navigation-and-journeys, Task 1, PIN-2).
+// 2026-12-19-navigation-and-journeys, Task 1, PIN-2). It has no route of its own (Task 3): the
+// old Japanese home's Topics tab and its URL are gone.
 
 import 'package:flutter/material.dart';
 
@@ -60,9 +61,6 @@ class QuietRoomTopicsWidget extends StatefulWidget {
     this.probeBuilder,
     this.showBack = true,
   });
-
-  static String routeName = 'quietRoomTopics';
-  static String routePath = '/quietRoomTopics';
 
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;

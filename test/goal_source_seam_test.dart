@@ -11,7 +11,6 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart';
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
     show ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -169,11 +168,9 @@ void main() {
   });
 
   group('every reader defaults to the shared source', () {
-    test('the daily practice, the Japanese home, Today and the Studied toggles',
-        () {
+    test('the daily practice, Today and the Studied toggles', () {
       final defaults = <String, GoalSource>{
         'LaunchSettings': const LaunchSettings().goals,
-        'QuietRoomJapaneseWidget': const QuietRoomJapaneseWidget().goals,
         'QuietRoomTodayWidget': const QuietRoomTodayWidget().goals,
         'DailyPracticeCard': const DailyPracticeCard().goals,
         'TonightPanel': const TonightPanel().goals,

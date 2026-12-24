@@ -318,7 +318,7 @@ format in `attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery
 (`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec is
 `docs/learning-and-mastery-pathways.md`.
 
-**Steps:** launch → the Japanese home → the hero's Start → the cards: teach cards, then practice,
+**Steps:** launch → Today → the hero's Start → the cards: teach cards, then practice,
 then surprise checks → the done card → back to the home.
 
 **Assertions:**
@@ -341,14 +341,16 @@ then surprise checks → the done card → back to the home.
    and the day's counts. Back on the home, the done
    card says "Done. Close the app." (`kDoneCloseApp`) and what the practice moved on the goal
    (`movedLine` in `tonight_card.dart`), and no check date shows.
-8. A launch after `kReturnModeDaysMissed` or more missed days opens Welcome back with New paused.
+8. A launch after `kReturnModeDaysMissed` or more missed days shows the Welcome back card on
+   Today, in place of the Tonight card, with New paused.
 
 **Data:** the JP event log (`jp_events`), the day plan (`jp_days`), course material on the
 account.
 
 **Covered by:** `test/daily_practice_test.dart`, `test/session_widget_test.dart`,
-`test/probe_widgets_test.dart`, `test/quiet_room_japanese_test.dart`,
-`test/speech_service_test.dart`, `test/welcome_back_test.dart`.
+`test/probe_widgets_test.dart`, `test/quiet_room_today_tonight_test.dart`,
+`test/speech_service_test.dart`, `test/welcome_back_test.dart`,
+`test/today_welcome_back_test.dart`.
 
 ---
 
@@ -371,7 +373,7 @@ the home.
 5. When every format is earned today, the card says nothing is left to practice
    (`kExtraPracticeEmpty`).
 
-**Covered by:** `test/daily_practice_test.dart`, `test/quiet_room_japanese_test.dart`.
+**Covered by:** `test/daily_practice_test.dart`, `test/quiet_room_today_tonight_test.dart`.
 
 ---
 

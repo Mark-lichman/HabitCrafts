@@ -7,10 +7,9 @@
 //
 // The reminder is a card in the app, not a phone notification: the plan leaves the push
 // mechanism to the implementer, and a card works the same on the phone, on the web and offline.
-// The two screens that open the daily practice show it over the Tonight card: the Japanese home
-// (quiet_room_japanese_widget.dart) and the signed-in Today (through `TonightPanel`,
-// tonight_card.dart). Both already hold the learner's goals, so [milestoneRemindersOf] reads the
-// same snapshot and loads nothing.
+// The signed-in Today shows it over the Tonight card (through `TonightPanel`,
+// tonight_card.dart). The panel already holds the learner's goals, so [milestoneRemindersOf]
+// reads that snapshot and loads nothing.
 //
 // A reminder is for a small goal that is active, not done, not locked, and serves an active big
 // goal: the same rule as an open small goal (`GoalSnapshot.openSmallGoals`, goal_source.dart). A

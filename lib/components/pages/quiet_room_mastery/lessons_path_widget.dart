@@ -20,9 +20,7 @@
 // row follows the learner on every device (operator ruling ASK-11, 2026-11-05; plan 2026-11-19,
 // Task 13, PIN-16).
 //
-// [lessonPathOf] is the pure read the path shows. The path is the Lessons tab of the home
-// (quiet_room_japanese_widget.dart), the Library's Lessons link opens it, and it has its own
-// route in `nav.dart`.
+// [lessonPathOf] is the pure read the path shows. It has its own route in `nav.dart`.
 
 import 'package:flutter/material.dart';
 

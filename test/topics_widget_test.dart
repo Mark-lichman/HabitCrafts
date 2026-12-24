@@ -941,7 +941,7 @@ void main() {
 }
 
 /// Nobody signed in, with the app's splash off: `createRouter` then builds each route's own
-/// screen instead of the splash image (as in quiet_room_japanese_test.dart).
+/// screen instead of the splash image (as in signed_out_start_test.dart).
 class _SignedOut extends BaseAuthUser {
   @override
   bool get loggedIn => false;

@@ -1,14 +1,11 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The Tonight card (plan 2026-11-30, Task 11, End state 15; Task 25): the one card both
-// entries to the daily practice show.
-//   * the Japanese home (quiet_room_japanese_widget.dart), at its named route, shows it as its
-//     daily practice card. Signed out, the app opens on the login instead (Task 29), because the
-//     course loads from the account;
-//   * the signed-in Today (quiet_room_today_widget.dart) shows it as its Daily practice card,
-//     through [TonightPanel]. Signed in, nav.dart serves Today at `/` and `/homePage`, not the
-//     Japanese home, so without it a signed-in learner never saw the card count, the done
-//     state or Extra practice.
+// The Tonight card (plan 2026-11-30, Task 11, End state 15; Task 25): the daily practice card.
+// The signed-in Today (quiet_room_today_widget.dart) shows it as its Daily practice card,
+// through [TonightPanel]. Signed in, nav.dart serves Today at `/` and `/homePage`; signed out,
+// the app opens on the login (Task 29), because the course loads from the account. The old
+// Japanese home that also drew it is deleted (plan 2026-12-19-navigation-and-journeys, Task 3,
+// D3), so Today is the one way in to the daily practice.
 //
 // The card holds:
 //   * the practice card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
@@ -39,16 +36,20 @@
 //     beside the stage's icon and name, and See your tree. It shows while the course holds a
 //     sheet.
 //
-// [TonightCard] only draws: the screen that shows it resolves the launch and hands it the
-// launch, what moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice,
-// `onOpenLesson` and `onOpenTree`. The Japanese home resolves its own launch, because the
-// seed confirmation and Welcome back replace the whole home. [TonightPanel] resolves the launch
-// for a screen that has no other use for it, and opens the Review session for Start, which
-// shows the seed confirmation itself on a first launch.
+// [TonightCard] only draws: [TonightPanel] resolves the launch and hands it the launch, what
+// moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice, `onOpenLesson`
+// and `onOpenTree`. The panel opens the Review session for Start, which shows the seed
+// confirmation itself on a first launch (review_page.dart).
+//
+// When the launch is a return after a break (`LaunchDecision.welcomeBack`, relaunch.dart, D9,
+// PIN-9), [TonightPanel] shows the Welcome back card (welcome_back_widget.dart) in place of the
+// Tonight card (plan 2026-12-19-navigation-and-journeys, Task 3, PIN-3). Its Start opens the
+// session on the return plan, and Not now shows the Tonight card for the rest of that local
+// day. A later day asks again.
 //
 // Over the card, [TonightPanel] shows the milestone reminders of the goals it loaded (Task 17,
 // milestone_reminder.dart): the key phrase the day before a milestone, "Did it happen?" on the
-// day. The Japanese home shows the same reminders over its own card.
+// day.
 
 import 'dart:async';
 
@@ -86,11 +87,12 @@ import 'plan_builder.dart';
 import 'relaunch.dart';
 import 'review_page.dart' show QrLoudButton, openReviewSession;
 import 'session_widget.dart' show SessionWidget;
+import 'welcome_back_widget.dart' show WelcomeBackWidget;
 
 /// The reason a failed launch of the practice card is reported with.
 const kLaunchFailureReason = "resolving today's launch";
 
-/// The practice card's label on the Japanese home.
+/// The practice card's default label. Today gives the card its own ([TonightPanel.label]).
 const String kTonightLabel = 'TONIGHT';
 
 /// The practice card's line when the course cannot load (plan 2026-11-30, Task 29, #306). The
@@ -116,8 +118,7 @@ const String kTodayPaceLine =
     '$kTeachPerDay new items a day. Mark a lesson Studied to add its words.';
 
 /// The practice card's line before the first seed, Today's first-run line: the pace
-/// ([kTodayPaceLine]). Start opens the seed confirmation. Only [TonightPanel] shows it: the
-/// Japanese home opens the seed confirmation in its place.
+/// ([kTodayPaceLine]). Start opens the seed confirmation (review_page.dart).
 const String kTonightFirstLaunch = kTodayPaceLine;
 
 /// The Extra practice card (plan 2026-11-30, Task 11; Daily practice rule 7).
@@ -892,11 +893,12 @@ class _Loaded extends GoalSource {
   Future<GoalSnapshot> load() async => snapshot;
 }
 
-/// The [TonightCard] for a screen with no other use for the launch: the signed-in Today. It
-/// resolves today's launch (`onLaunch`, which writes only today's `DayRecord`), reads what
-/// the practice moved, opens the Review session for Start and the extra practice for its card,
-/// and reads both again when they close. A warm app resumed on a later local day resolves the
-/// launch again, so the card never keeps yesterday's done state. A screen that pushes another
+/// The [TonightCard] on the signed-in Today. It resolves today's launch (`onLaunch`, which
+/// writes only today's `DayRecord`), reads what the practice moved, opens the Review session
+/// for Start and the extra practice for its card, and reads both again when they close. On a
+/// return after a break it shows the Welcome back card in place of the Tonight card (see the
+/// file comment). A warm app resumed on a later local day resolves the launch again, so the
+/// card never keeps yesterday's done state, and a return after a break is never skipped. A screen that pushes another
 /// screen that writes attempts calls [TonightPanelState.refresh] when that screen returns.
 class TonightPanel extends StatefulWidget {
   const TonightPanel({
@@ -955,6 +957,10 @@ class TonightPanelState extends State<TonightPanel>
 
   /// The home lesson was read, so a null [_home] means it failed.
   bool _homeLessonRead = false;
+
+  /// The local day whose Welcome back the learner passed, with Not now or Start. Welcome back
+  /// shows again on a later day, so a return after a break is never skipped.
+  int? _pastWelcomeDay;
 
   /// Only the latest resolution lands.
   int _run = 0;
@@ -1056,6 +1062,20 @@ class TonightPanelState extends State<TonightPanel>
     await _resolve();
   }
 
+  /// Start on the Welcome back card: the session on the return plan. A session left with no
+  /// answer leaves a return plan, so Welcome back stays passed for the rest of that day.
+  Future<void> _startFromWelcome(int day) async {
+    _pastWelcomeDay = day;
+    await _start();
+  }
+
+  /// Whether [launch] shows the Welcome back card in place of the Tonight card.
+  bool _welcomeBack(Launch? launch) =>
+      launch != null &&
+      launch.decision == LaunchDecision.welcomeBack &&
+      launch.plan != null &&
+      _pastWelcomeDay != launch.day;
+
   Future<void> _extra() async {
     final launch = _launch;
     final store = _store;
@@ -1115,22 +1135,20 @@ class TonightPanelState extends State<TonightPanel>
 
   @override
   Widget build(BuildContext context) {
-    final card = TonightCard(
-      launch: _launch,
-      error: _error,
-      moved: _moved,
-      onStart: _start,
-      onExtra: _extra,
-      extraBusy: _extraBusy,
-      extraNote: _extraNote,
-      courseEmpty: _catalog != null && courseIsEmpty(_catalog!),
-      label: widget.label,
-      title: widget.title,
-      homeLesson: _home,
-      homeLessonFailed: _homeLessonRead && _home == null,
-      onOpenLesson: (l) => unawaited(_openLesson(l)),
-      onOpenTree: () => unawaited(_openTree()),
-    );
+    final launch = _launch;
+    // After a break, the Welcome back card stands in for the Tonight card until the learner
+    // starts the return plan or picks Not now (D3, PIN-3), as the old home did.
+    final Widget card = _welcomeBack(launch)
+        ? WelcomeBackWidget(
+            key: ValueKey('welcome-${launch!.day}'),
+            launch: launch,
+            store: _store,
+            catalog: _catalog,
+            clock: widget.clock,
+            onStart: () => unawaited(_startFromWelcome(launch.day)),
+            onLater: () => setState(() => _pastWelcomeDay = launch.day),
+          )
+        : _tonightCard();
     // The milestone reminders (Task 17) sit over the card, from the goals already loaded.
     final reminders =
         milestoneRemindersOf(_goals, localDay(widget.clock.now()));
@@ -1151,4 +1169,21 @@ class TonightPanelState extends State<TonightPanel>
       ],
     );
   }
+
+  Widget _tonightCard() => TonightCard(
+        launch: _launch,
+        error: _error,
+        moved: _moved,
+        onStart: _start,
+        onExtra: _extra,
+        extraBusy: _extraBusy,
+        extraNote: _extraNote,
+        courseEmpty: _catalog != null && courseIsEmpty(_catalog!),
+        label: widget.label,
+        title: widget.title,
+        homeLesson: _home,
+        homeLessonFailed: _homeLessonRead && _home == null,
+        onOpenLesson: (l) => unawaited(_openLesson(l)),
+        onOpenTree: () => unawaited(_openTree()),
+      );
 }

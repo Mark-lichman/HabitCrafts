@@ -17,12 +17,13 @@ String _read(String path) =>
 
 String _oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
 
-/// The paragraph of docs/japanese-lessons.md that describes the Japanese home, on one line.
+/// The paragraph of docs/japanese-lessons.md that describes Home, the signed-in Today, on one
+/// line. The old Japanese home is deleted (plan 2026-12-19-navigation-and-journeys, Task 3).
 String _lessonsDocHome() {
   final text = _read('docs/japanese-lessons.md');
-  final start = text.indexOf('\nThe Japanese home is **Today**');
+  final start = text.indexOf('\nThe home is **Today**');
   expect(start, isNot(-1),
-      reason: 'docs/japanese-lessons.md has no Japanese home paragraph');
+      reason: 'docs/japanese-lessons.md has no Today home paragraph');
   final end = text.indexOf('\n\n', start + 1);
   return _oneLine(text.substring(start, end == -1 ? text.length : end));
 }

@@ -1,6 +1,7 @@
 // Tests for the signed-in Today screen's Japanese quiet links (#265). Signed in, nav.dart
-// serves QuietRoomTodayWidget at `/` and `/homePage`, not the Japanese home, so Today itself
-// must carry the drills, the Discuss with Mari list and the Study record.
+// serves QuietRoomTodayWidget at `/` and `/homePage`, and the old Japanese home is deleted
+// (plan 2026-12-19-navigation-and-journeys, Task 3), so Today itself must carry the drills,
+// the Discuss with Mari list and the Study record.
 //
 // Today reads no habits (plan 2026-12-06 design update, Task 1, PIN-2). Its MAIN QUEST card
 // reads the goals, so each test hands the screen a goal source of its own: no goals by
@@ -114,7 +115,7 @@ void main() {
     final record =
         tester.getRect(find.widgetWithText(TextButton, 'Study record'));
     expect(record.top, greaterThan(card.bottom));
-    // Signed in already: the home's Sign in to sync link has no place here.
+    // Signed in already: a Sign in to sync link has no place here.
     expect(find.text('Sign in to sync'), findsNothing);
   });
 
@@ -179,20 +180,21 @@ void main() {
     expect(find.textContaining('days kept'), findsNothing);
   });
 
-  // nav.dart's named QuietRoomJapaneseWidget route builds the home with no loggedIn check,
-  // so the doc must scope "only signed out" to `/` and `/homePage`.
+  // The old Japanese home and its routes are deleted (plan 2026-12-19-navigation-and-journeys,
+  // Task 3), so the doc must say Today is what nav.dart serves, and no longer that it serves
+  // the Japanese home anywhere.
   test(
-      'docs/japanese-lessons.md says nav.dart serves the Japanese home at / and '
-      '/homePage only signed out', () {
+      'docs/japanese-lessons.md says nav.dart serves Today at / and /homePage '
+      'signed in, and no Japanese home', () {
     // Line breaks are folded, so a rewrap of the prose does not move the assertions.
     final doc = File('docs/japanese-lessons.md')
         .readAsStringSync()
         .replaceAll(RegExp(r'\s+'), ' ');
     expect(
         doc,
-        contains('because `nav.dart` serves the Japanese home at `/` and '
-            '`/homePage` only signed out'));
-    expect(doc,
-        isNot(contains('`nav.dart` serves the Japanese home only signed out')));
+        contains('`nav.dart` serves Today at `/` and `/homePage` signed in, '
+            'and the login signed out'));
+    expect(doc, isNot(contains('serves the Japanese home')));
+    expect(doc, isNot(contains('The Japanese home is **Today**')));
   });
 }

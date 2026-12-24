@@ -29,7 +29,6 @@ import '/components/pages/quiet_room_practice/quiet_room_practice_widget.dart';
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart' show kFromCard;
 import '/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart';
 import '/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart';
-import '/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import '/components/pages/quiet_room_grammar/quiet_room_speak_widget.dart';
 import '/components/pages/quiet_room_mastery/discuss_list_widget.dart';
 import '/components/pages/quiet_room_mastery/item_detail_widget.dart';
@@ -37,10 +36,7 @@ import '/components/pages/quiet_room_mastery/lesson_page_widget.dart';
 import '/components/pages/quiet_room_mastery/lessons_path_widget.dart';
 import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart';
-import '/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
 import '/components/pages/quiet_room_mastery/topic_page_widget.dart';
-import '/components/pages/quiet_room_mastery/topics_widget.dart';
-import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/quiet_room/goals/all_goals_widget.dart';
 import '/quiet_room/goals/big_goal_widget.dart';
 import '/quiet_room/goals/goal_setup_widget.dart';
@@ -129,7 +125,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       refreshListenable: appStateNotifier,
       navigatorKey: appNavigatorKey,
       // Signed out, the app opens on the login screen (plan 2026-11-30, Task 29, #306). The
-      // course loads from the signed-in account, so a signed-out Japanese home had nothing to
+      // course loads from the signed-in account, so a signed-out study screen had nothing to
       // show but a course error. `/`, `/homePage` and the error route all open the login, on
       // the phone and the web. Signed in, they open Today, or `/onboarding` until the
       // account is onboarded (onboarding plan Task 9). A sign-in at `/` re-runs the
@@ -148,8 +144,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => QuietRoomLaunchWidget(),
         ),
         FFRoute(
-          // The Quiet Room sign-in. The Japanese home's Sign in to sync link opens it
-          // with `next` set, so sign-in returns to study.
+          // The Quiet Room sign-in. A link that opens it with `next` set returns to that
+          // route after sign-in.
           name: QuietRoomLoginWidget.routeName,
           path: QuietRoomLoginWidget.routePath,
           builder: (context, params) => QuietRoomLoginWidget(
@@ -229,16 +225,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           ),
         ),
         FFRoute(
-          name: QuietRoomJapaneseWidget.routeName,
-          path: QuietRoomJapaneseWidget.routePath,
-          // The Japanese home by name. Each tab is a query on this path (Task 27: Today,
-          // `?tab=lessons` and `?tab=topics`), because a tab tap is a `go` on the path the
-          // home is on. QuietRoomJapaneseWidget runs `onLaunch` before it builds the home.
-          builder: (context, params) => QuietRoomJapaneseWidget(
-            tab: homeTabOf(params.getParam('tab', ParamType.String)),
-          ),
-        ),
-        FFRoute(
           name: QuietRoomGrammarWidget.routeName,
           path: QuietRoomGrammarWidget.routePath,
           builder: (context, params) => QuietRoomGrammarWidget(
@@ -279,13 +265,9 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           path: QuietRoomReviewPage.routePath,
           builder: (context, params) => const QuietRoomReviewPage(),
         ),
-        // Topics, the topic page and the item page (plan 2026-11-02, Task 23). Each reads the
-        // record itself, so a deep link or a refresh lands on the same topic or item.
-        FFRoute(
-          name: QuietRoomTopicsWidget.routeName,
-          path: QuietRoomTopicsWidget.routePath,
-          builder: (context, params) => const QuietRoomTopicsWidget(),
-        ),
+        // The topic page and the item page (plan 2026-11-02, Task 23). Each reads the record
+        // itself, so a deep link or a refresh lands on the same topic or item. The topic
+        // search has no route: it lives in the Library's Search chip.
         FFRoute(
           name: TopicPageWidget.routeName,
           path: TopicPageWidget.routePath,
@@ -349,16 +331,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: DevicesPageWidget.routeName,
           path: DevicesPageWidget.routePath,
           builder: (context, params) => const DevicesPageWidget(),
-        ),
-        FFRoute(
-          name: WelcomeBackWidget.routeName,
-          path: WelcomeBackWidget.routePath,
-          builder: (context, params) => const WelcomeBackWidget(),
-        ),
-        FFRoute(
-          name: SeedConfirmWidget.routeName,
-          path: SeedConfirmWidget.routePath,
-          builder: (context, params) => const SeedConfirmWidget(),
         ),
         FFRoute(
           name: QuietRoomPracticeWidget.routeName,

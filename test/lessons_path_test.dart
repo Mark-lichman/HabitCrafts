@@ -8,8 +8,9 @@
 // first with an item not yet Mastered); a Words-only section for the course lessons below
 // 第26課, where a lesson with no sheet says so; starter lessons under the starter label; a row
 // opening the lesson page, by route name under the app router; a grammar row making its lesson
-// the current one when it opens (operator ruling ASK-11); and the home's Lessons tab opening
-// the path instead of a fixed lesson.
+// the current one when it opens (operator ruling ASK-11). The old Japanese home's Lessons tab
+// is gone with the home (plan 2026-12-19-navigation-and-journeys, Task 3); the path keeps its
+// own route.
 
 import 'dart:convert';
 import 'dart:io';
@@ -19,7 +20,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -42,7 +42,7 @@ import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lesson_label.dart';
 
 import 'jp_screen_harness.dart'
-    show ReportCapture, holdHttpRequests, kReportCaughtLibrary, pumpStudyScreen;
+    show ReportCapture, holdHttpRequests, kReportCaughtLibrary;
 
 /// A memory store whose last-lesson write throws, as a locked database would.
 class _LastLessonFailsStore extends JpStoreMemory {
@@ -615,23 +615,6 @@ void main() {
       expect(find.descendant(of: f, matching: find.text('No word sheet')),
           findsOneWidget);
     });
-  });
-
-  testWidgets('the Lessons tab of the home opens the path, not a fixed lesson',
-      (tester) async {
-    final store = JpStoreMemory();
-    await seedFromLessons(today, store, catalog, nowUtc: at(today).toUtc());
-    await pumpStudyScreen(
-        tester,
-        QuietRoomJapaneseWidget(
-            store: store, catalog: catalog, clock: FixedClock(at(today))));
-    await settle(tester);
-
-    await tester.tap(find.byKey(const ValueKey('tab-lessons')));
-    await settle(tester);
-    expect(find.byType(LessonsPathWidget), findsOneWidget);
-    expect(find.byType(LessonPageWidget), findsNothing);
-    expect(find.byKey(const ValueKey('path-current')), findsOneWidget);
   });
 
   test('nav.dart registers the lesson path and lesson page routes', () {
