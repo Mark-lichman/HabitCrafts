@@ -1,7 +1,7 @@
 // Tests for the pure goal transform of tool/migrate_practice_days.mjs (plan 2026-12-16,
 // Task 14, operator ruling 2026-12-17). The script never reaches Firestore here: the pure
-// exports run in process, and the entry tests run the script with no uid, so it stops at the
-// usage error before it loads firebase-admin.
+// exports run in process, and the entry tests run the script with no uid, or with a uid and
+// no --project, so it stops at an argument error before it loads firebase-admin.
 // Run: node --test tool/migrate_practice_days.test.mjs   (or bash tool/migrate_practice_days.test.sh)
 
 import { test } from 'node:test';
