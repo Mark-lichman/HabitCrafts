@@ -577,7 +577,6 @@ class MasteryStatus(str, Enum):
     NEW = "new"
     LEARNING = "learning"
     MASTERED = "mastered"
-    SHAKY = "shaky"
 
 
 class MasteryState(BaseModel):
