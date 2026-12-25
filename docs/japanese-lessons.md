@@ -11,31 +11,25 @@ models the pipeline stage by stage. This file says how the lesson data got here.
 
 ## What is new
 
-- **Add your own sheet in the app:** "Add your study sheet" in onboarding and Add a sheet on
-  Your tree upload a PDF or pictures of a sheet. A cloud function (`firebase/sheet_functions`)
-  reads it into lean records. The learner reviews the items and the lesson cut, then taps
-  Looks right. Only then do its lessons join Your tree and practice. The learner can link the
-  sheet to a goal, and its example lines get role voices and its own pictures get cropped.
-  Both entries stay on the next-update sheet until the committed sheet eval passes its bar.
-  `docs/runbooks/course-material-upload.md` covers the upload and the operator fallback, and
-  `docs/deploy.md` covers the deploy and the caps.
-- **Short lessons from your own sheets:** the app cuts each sheet into lessons of at most 15
-  minutes, in sheet order, and keeps a pattern with the words its examples use. Only a pattern,
-  table or example set too big for one lesson splits across lessons. A missing picture becomes
-  a text try.
-- **The lesson session:** a lesson runs its tries, shows the rule card, then a round of the
-  misses, and each answer shows what it gained. A first-run answer can earn a tick, a repeat
-  earns nothing, and a lesson answer never counts as a surprise check.
-- **The tree grows as you answer:** on a wide screen the tree panel sits beside the session and
-  updates after each answer. On a phone the tree button opens it.
-- **Your tree in the Library:** one branch per sheet with its lessons as pills, a dashed gap for
-  a goal with no sheet, and Add a sheet when there are none. A lesson pill opens that lesson.
-- **Home pairs practice with one lesson:** under the daily practice card, one lesson card offers
-  the oldest unfinished lesson. The daily practice takes its new items from recent unfinished
-  lessons.
-- **Fairer tries:** no try gives its answer away. Items with the same kana merge or show their
-  meaning, a fill-the-key blank sits on the part the rule changes, and a sentence's wrong
-  meanings share its words first.
+- **One app shell:** every Japanese study screen sits under the bar of Today, Goals, Library,
+  Progress and You. The old Japanese home is gone, and Welcome back now shows on Today's card.
+  Most study tasks take at most 2 taps from Today.
+- **One lesson page per sheet lesson:** a lesson row in Library's Lessons, a lesson on Your tree
+  and Today's All parts all open the same page. It holds Start lesson and the parts Grammar,
+  Words, Speak this lesson and Review these, walked as a path with a Next after each part.
+- **Search and Practice tools in Library:** the Search chip finds a word, a pattern or a topic.
+  The Practice tools section holds the three drills and the Discuss with Mari list.
+- **Discuss with Mari everywhere you meet an item:** the toggle shows on lesson session cards,
+  on search rows and on the lesson page's item rows.
+- **One place for each thing:** the Study record opens only from Progress. Devices and Sign out
+  live only on You.
+- **A one-screen start:** after sign-up, one question, What will you study?, leads straight
+  to the first practice session. Every learner string counts ticks.
+- **Tree words explained:** each tree term on Today and Your tree has an "i" that opens How
+  your tree grows.
+- **Sheet upload fixes:** Home shows sheet lessons for an account with no course, a failed sheet
+  keeps its row so Try again stays in reach, a deleted course leaves the phone, the sheet review
+  warns when something may be missing, and sheet lessons fit 10 to 15 minutes.
 
 ## Where the counts are
 

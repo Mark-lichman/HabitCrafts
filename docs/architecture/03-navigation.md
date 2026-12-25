@@ -1,91 +1,98 @@
 # 03 — Navigation
 
 GoRouter, configured in [`lib/flutter_flow/nav/nav.dart`](../../lib/flutter_flow/nav/nav.dart).
-19 routes: a root initializer plus 18 pages.
+That file is the one list of routes. This page names no route count, because a copied count goes
+stale as soon as a route is added or deleted. Read the `routes:` list in `nav.dart` for the
+current set.
+
+## The app shell
+
+A signed-in learner lives in one shell: a bottom bar with five tabs, in this order.
+
+| Tab | Route name | Screen |
+|---|---|---|
+| Today | `homePage` | the signed-in home (`QuietRoomTodayWidget`, behind the start gate) |
+| Goals | `quietRoomGoalTree` | the north star tree, or the main goal's tree |
+| Library | `libraryPage` | the Quiet Room Library, with its Your tree, Lessons, Search and Resources chips |
+| Progress | `quietRoomGoals` | the quest log, which holds the only Study record link |
+| You | `quietRoomYou` | the You page: account, Devices and Sign out |
+
+The bar is [`lib/quiet_room/quiet_room_nav_bar.dart`](../../lib/quiet_room/quiet_room_nav_bar.dart).
+Every tab switches with `goToQuietRoomTab`, never with a push. It first pops each screen that
+`Navigator.push` put over the router's page, then calls `goNamed`. So a tab switch never grows the
+back stack, and a tab under a pushed screen is never a dead tap.
 
 ```mermaid
 flowchart TD
-    ROOT["/ — _initialize"]
-    ROOT -->|"loggedIn"| HOME
-    ROOT -->|"signed out"| INIT
+    ROOT["/ and /homePage<br/>start gate"]
+    ROOT -->|"signed out"| LOGIN["Quiet Room login"]
+    ROOT -->|"signed in, not onboarded"| ONBOARD["/onboarding<br/>What will you study?"]
+    ROOT -->|"signed in"| TODAY
+    LOGIN --> ROOT
+    ONBOARD -->|"first practice session"| TODAY
 
-    subgraph unauth["Intended for signed-out users"]
-        INIT["/initialPage<br/>Login · Sign Up"]
-        LOGIN["/loginPage"]
-        SIGNUP["/signupPage"]
-        FORGOT["/forgotPassword"]
+    subgraph bar["The bar: goToQuietRoomTab"]
+        TODAY["Today"]
+        GOALS["Goals"]
+        LIB["Library"]
+        PROG["Progress"]
+        YOU["You"]
     end
 
-    INIT --> LOGIN
-    INIT --> SIGNUP
-    LOGIN --> FORGOT
-    LOGIN --> HOME
-    SIGNUP --> ONBOARD["/onboarding"]
-    ONBOARD --> HOME
-
-    subgraph app["Intended for signed-in users"]
-        HOME["/homePage"]
-        GROUPS["/groupsPage"]
-        LIB["/libraryPage"]
-        LIBD["/libraryDetailPage"]
-        PROF["/profilePage"]
-        PROG["/progressPage"]
-        EXPLORE["/exploreHabitsPage"]
-        CREATE["/createHabitPage"]
-    end
-
-    HOME --> GROUPS
-    HOME --> LIB
-    HOME --> PROG
-    HOME --> PROF
-    HOME --> CREATE
-    HOME --> EXPLORE
-    LIB --> LIBD
-    EXPLORE --> CREATE
-
-    subgraph chat["Chat module"]
-        C2M["/chat2Main"]
-        C2D["/chat2Details"]
-        C2I["/chat2InviteUsers"]
-        IMG["/imageDetails"]
-    end
-
-    GROUPS --> C2M
-    C2M --> C2D
-    C2D --> C2I
-    C2M --> IMG
-
-    TRIAL["/freeTrialScreen<br/>unreachable"]
-
-    style TRIAL stroke-dasharray: 5 5
+    TODAY -->|"Start or Resume"| PRACTICE["daily practice session"]
+    TODAY -->|"Start lesson"| SESSION["lesson session"]
+    TODAY -->|"All parts"| LPAGE["sheet lesson page"]
+    TODAY -->|"Your tree card"| TREE["Your tree"]
+    LIB -->|"Lessons chip, Your tree chip"| LPAGE
+    LIB -->|"Search chip"| ITEM["item page, topic page"]
+    LIB -->|"Practice tools"| TOOLS["drills, Discuss with Mari"]
+    LPAGE -->|"Grammar, Words, Speak, Review these"| PARTS["lesson parts"]
+    PROG --> RECORD["Study record"]
+    GOALS --> GOALSCREENS["goal tree, skill, I did it"]
+    YOU --> PROFILE["profile page"]
 ```
 
-## No route requires authentication
+The diagram shows the shape of the shell, not every route. Habit and community screens from the
+original app (groups, chat, habits, the profile page) stay registered in `nav.dart` beside the
+Quiet Room screens.
+
+## The start gate
+
+`/`, `/homePage` and the error route all build `_startScreen` in `nav.dart`. Signed out, it shows
+the Quiet Room login, because Today has no account to read. Signed in, it shows Today behind the
+`OnboardingGate`, which sends an account to `/onboarding` until its onboarding is done. The
+onboarding is one screen: What will you study?, then the first practice session, then Today.
+
+## No route sets requireAuth
 
 The mechanism exists and is correct. `FFRoute` takes a `requireAuth` flag, and the `redirect` in
 `FFRoute.toRoute` ([nav.dart](../../lib/flutter_flow/nav/nav.dart)) implements the guard properly
 — it redirects to `/initialPage` and remembers where the user was headed so they land there after
 signing in.
 
-**It is never switched on.** `requireAuth: true` appears zero times in the file. Every route uses
+**It is never switched on.** `requireAuth: true` appears nowhere in `nav.dart`. Every route uses
 the default, `this.requireAuth = false`.
 
-The only real gate is the root route, which shows `HomePageWidget` or `InitialPageWidget`
-depending on `appStateNotifier.loggedIn`. That covers a user who opens the app at `/` and taps
-through — which is why this is not obvious in normal use.
-
-It does not cover anyone who arrives at a path directly. On web, where routes are URLs and
-`usePathUrlStrategy()` is enabled, `/profilePage` is simply a link. Deep links on mobile behave
+The start gate covers a learner who opens the app at `/` or `/homePage` and taps through. It does
+not cover anyone who arrives at another path directly. On web, where routes are URLs and
+`usePathUrlStrategy()` is enabled, `/quietRoomYou` is simply a link. Deep links on mobile behave
 the same way.
 
-What an unauthenticated visitor actually sees depends on how each page handles a null user —
-some will render empty, some will throw. That is incidental behaviour, not a security boundary.
-The data itself is protected only by Firestore rules, which require a real sign-in to read a user
-document and refuse an anonymous Firebase user (issue #1).
+What each screen shows to a signed-out visitor depends on how it handles a null user. That is
+incidental behaviour, not a security boundary. The data
+itself is protected only by Firestore rules, which require a real sign-in to read a user document
+and refuse an anonymous Firebase user (issue #1).
 
-Fixing this is mechanical: add `requireAuth: true` to the 14 routes intended for signed-in users.
-It is worth doing regardless of the rules work, because the two defend different things — rules
-protect the data, the router protects the experience.
+Fixing this is mechanical: add `requireAuth: true` to each route in `nav.dart` that only a
+signed-in user should reach. It is worth doing regardless of the rules work, because the two
+defend different things — rules protect the data, the router protects the experience.
+
+## Retired routes stay deleted
+
+The app is not live, so a retired screen and its route are deleted with no redirect. The old
+Japanese home, the numbered lessons path and the standalone topic search, welcome back and seed
+confirm routes are gone. Their jobs moved into the shell: Welcome back shows on Today's card,
+search lives in Library's Search chip, and every lesson row opens the one sheet lesson page.
 
 ## The orphaned trial screen
 
@@ -97,10 +104,16 @@ integration anywhere in the project. Treat it as dead code pending a decision, n
 
 ## Structural notes
 
-Navigation is flat. Every route sits at the top level with no nesting, so there are no shared
-parent layouts or nested navigators — each page renders its own scaffold and any bottom
-navigation independently.
+Every route sits at the top level of the `routes:` list, with no `ShellRoute`. The shell is a
+shared widget, not a nested navigator: each tab's screen draws `QuietRoomNavBar` itself and
+passes its own tab as `current`. A screen that belongs to no tab passes none, so every tab takes
+a tap.
+
+Some screens open with `Navigator.push` and have no route, such as a goal's tree opened from All
+goals. That is why `goToQuietRoomTab` pops before it goes.
 
 Four of the chat module's components are pages registered here (`chat2Main`, `chat2Details`,
 `chat2InviteUsers`, `imageDetails`) while living in `lib/chat_groupwbubbles/` rather than
 `components/pages/`. Route registration and file location disagree; the router is authoritative.
+
+A hand edit to `nav.dart` keeps its row in [adopted-files.md](adopted-files.md) true.

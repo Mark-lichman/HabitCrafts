@@ -7,7 +7,8 @@ FlutterFlow in July 2026.
 
 - [01 — System Context](01-system-context.md) — the app and the external services it depends on
 - [02 — Module Map](02-module-map.md) — how `lib/` stratifies, and where new code belongs
-- [03 — Navigation](03-navigation.md) — the 19 routes and the authentication gate
+- [03 — Navigation](03-navigation.md) — the app shell, the start gate and the authentication gate.
+  The routes themselves live in [`lib/flutter_flow/nav/nav.dart`](../../lib/flutter_flow/nav/nav.dart).
 - [Adopted Files](adopted-files.md) — generated files a human has edited, and therefore now owns
 
 Coding standards live one level up, in [`docs/standards.md`](../standards.md). This directory says
@@ -30,8 +31,10 @@ repository is.
 
 ## Scale
 
-As of 2026-07-26: 304 Dart files, ~64,700 lines in `lib/`, 22 Firestore collections, 18 pages,
-19 routes, 11 Cloud Functions, 80 components.
+As of 2026-07-26: 304 Dart files, ~64,700 lines in `lib/`, 22 Firestore collections, 11 Cloud
+Functions, 80 components. These counts are a snapshot and drift. The routes and their screens are
+listed only in [`lib/flutter_flow/nav/nav.dart`](../../lib/flutter_flow/nav/nav.dart), so this page
+copies no count of them.
 
 ## Platform targets
 
