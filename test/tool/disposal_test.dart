@@ -52,6 +52,30 @@ class Bus {
       expect(found.single.type, 'StreamController');
     });
 
+    test('an untyped unclosed StreamController.broadcast counts 1', () {
+      final found = misses('''
+class Bus {
+  final _events = StreamController<int>.broadcast();
+  Stream<int> get events => _events.stream;
+}
+''');
+      expect(found, hasLength(1));
+      expect(found.single.field, '_events');
+      expect(found.single.type, 'StreamController');
+    });
+
+    test('an untyped cascade-initialized field takes the cascade target type',
+        () {
+      final found = misses('''
+class Holder {
+  final text = TextEditingController()..text = 'x';
+}
+''');
+      expect(found, hasLength(1));
+      expect(found.single.field, 'text');
+      expect(found.single.type, 'TextEditingController');
+    });
+
     test('a closed StreamController counts 0', () {
       final found = misses('''
 class Bus {
@@ -94,16 +118,22 @@ class Holder {
           found.map((m) => m.field), ['text', 'focus', 'notifier', 'events']);
     });
 
-    test('null-aware, this. and cascade disposal all count as disposed', () {
+    test(
+        'null-aware, this., null-assert, parenthesized and cascade disposal '
+        'all count as disposed', () {
       final found = misses('''
 class _S extends State<W> {
   TextEditingController? text;
   FocusNode? focus;
   late final AnimationController spin;
+  FocusNode? f;
+  final ValueNotifier<int> paren = ValueNotifier(0);
   @override
   void dispose() {
     text?.dispose();
     this.focus?.dispose();
+    f!.dispose();
+    (paren).dispose();
     spin
       ..stop()
       ..dispose();

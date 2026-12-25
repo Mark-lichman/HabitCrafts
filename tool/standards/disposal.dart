@@ -244,17 +244,20 @@ String? _constructedType(Expression? initializer) {
     final target = e.target;
     if (target == null) return e.methodName.name;
     if (target is SimpleIdentifier) return target.name;
-    if (target is TypeLiteral) return target.type.name.lexeme;
   }
   return null;
 }
 
-/// The field name a release call's target names: `field` or `this.field`.
+/// The field name a release call's target names: `field`, `this.field`,
+/// `(field)` or `field!`.
 String? _fieldName(Expression? target) {
   if (target is SimpleIdentifier) return target.name;
   if (target is PropertyAccess && target.realTarget is ThisExpression) {
     return target.propertyName.name;
   }
   if (target is ParenthesizedExpression) return _fieldName(target.expression);
+  if (target is PostfixExpression && target.operator.lexeme == '!') {
+    return _fieldName(target.operand);
+  }
   return null;
 }
