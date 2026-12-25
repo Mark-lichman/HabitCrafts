@@ -10,9 +10,9 @@ flowchart TD
     end
 
     subgraph pres["Presentation"]
-        PAGES["components/pages/<br/>14 page widgets"]
+        PAGES["components/pages/<br/>page widgets"]
         COMPS["components/<br/>80 components"]
-        CHAT["chat_groupwbubbles/<br/>18 components, 4 of them pages"]
+        CHAT["chat_groupwbubbles/<br/>18 components, some of them pages"]
     end
 
     subgraph hand["Hand-written — custom_code/"]
@@ -26,7 +26,7 @@ flowchart TD
     end
 
     subgraph fw["flutter_flow/ — vendored framework"]
-        NAV["nav/nav.dart<br/>GoRouter · 19 routes"]
+        NAV["nav/nav.dart<br/>GoRouter · the one route list"]
         THEME["flutter_flow_theme.dart"]
         MODEL["flutter_flow_model.dart"]
         UTIL["util · widgets · upload<br/>request_manager"]
@@ -89,7 +89,9 @@ When something misbehaves, look in `custom_code/` first.
 
 ## Where new code belongs
 
-- **New screen** → `components/pages/`, registered in `flutter_flow/nav/nav.dart`
+- **New screen** → `components/pages/` or a feature folder such as `lib/quiet_room/`, registered
+  in `lib/flutter_flow/nav/nav.dart`, the one list of routes. A screen that belongs to a tab of
+  the bar draws `QuietRoomNavBar` ([03 — Navigation](03-navigation.md))
 - **Reusable UI** → `components/`
 - **Logic used by more than one screen** → `actions/actions.dart`
 - **Pure computation** → `flutter_flow/custom_functions.dart`
