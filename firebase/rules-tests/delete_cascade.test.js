@@ -37,7 +37,7 @@ const {
   deleteDoc,
 } = require('firebase/firestore');
 
-const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-habitcrafts';
+const { PROJECT_ID } = require('./_project_guard');
 const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
 const AUTH_ADMIN = `http://${AUTH_HOST}/identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}`;
 
