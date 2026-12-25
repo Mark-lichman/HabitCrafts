@@ -8,9 +8,12 @@
 // D3), so Today is the one way in to the daily practice.
 //
 // The card holds:
-//   * the practice card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
-//     practice, 3 surprise checks", [todaySectionsLine]; one part names the count once, "4
-//     cards: 2 new items to learn"), and Start or Resume. No minutes. While the Discuss with
+//   * the practice card: "N to water" and "M to plant", each with its plain word beside it
+//     and its "i" note (plan 2026-12-19-navigation-and-journeys, Task 14, D8, PIN-8, PIN-16,
+//     tree_term_info.dart; [waterCountOf], [plantCountOf]), then one card count and its parts
+//     ("12 cards: 2 new (4 cards), 5 practice, 3 surprise checks", [todaySectionsLine]; one
+//     part names the count once, "4 cards: 2 new items to learn"), the saved study habit's
+//     time line, and Start or Resume. No minutes. While the Discuss with
 //     Mari list holds N marks, the card ends with "Discuss with Mari (N)" ([discussCountLabel],
 //     plan 2026-12-19-navigation-and-journeys, Task 9, D13, PIN-13), which opens the list. On
 //     a Welcome back day the same link sits under the Welcome back card (Task 12). At 0 it
@@ -38,8 +41,12 @@
 //     with no lesson answer and no studied lesson gets New from a first lesson here;
 //   * last, the Your tree card (Task 14, board LTHome, #492, D21): the course's items by stage
 //     ([gardenCountOf], the one count the core skills' studied count calls too), each count
-//     beside the stage's icon and name, and See your tree. It shows while the course holds a
-//     sheet.
+//     beside the stage's icon and name, an "i" on the stage names (PIN-16), and See your
+//     tree. It shows while the course holds a sheet.
+//
+// Over the cards, [TonightPanel] shows the first-run tip once ([TreeTermsTip]). Under them it
+// asks the study habit once ([StudyHabitCard], study_habit.dart), as the prototype's "when"
+// card does. Both flags live in the study store's meta.
 //
 // [TonightCard] only draws: [TonightPanel] resolves the launch and hands it the launch, what
 // moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice, `onOpenLesson`,
@@ -80,9 +87,11 @@ import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
 import '/quiet_room/lessons/lesson_session_page.dart' show openLessonSession;
 import '/quiet_room/lessons/sheet_lesson_page.dart' show openSheetLessonPage;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/study_habit.dart';
 import '/quiet_room/tree/learning_tree.dart'
     show ItemStage, LearningTree, learningTreeOf, stageCountOf;
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
+import '/quiet_room/tree/tree_term_info.dart';
 import '/quiet_room/tree/your_tree_widget.dart'
     show YourTreeWidget, kYourTreeTitle, sheetBranchTitle;
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -225,6 +234,19 @@ String todaySectionsLine(DayPlan plan) {
     if (keep > 0) keep == 1 ? '1 surprise check' : '$keep surprise checks',
   ].join(', ')}';
 }
+
+/// The reviews [plan] waters today: its practice and its surprise checks, each one review
+/// (D8, PIN-8). The prototype's Today counts them the same way.
+int waterCountOf(DayPlan plan) =>
+    plan.section(PlanSection.practice).length +
+    plan.section(PlanSection.keep).length;
+
+/// The new items [plan] plants today: each new item once, however many cards it takes.
+int plantCountOf(DayPlan plan) =>
+    {for (final e in plan.section(PlanSection.newItems)) e.itemId}.length;
+
+/// The key of the practice card's water and plant row.
+const ValueKey<String> kTodayWaterRowKey = ValueKey('today-water-plant');
 
 /// The cards [entries] show: one each, and one more for an entry that opens with a teach card.
 int cardsOf(Iterable<QueueEntry> entries) =>
@@ -583,7 +605,11 @@ class TonightCard extends StatelessWidget {
     this.onOpenTree,
     this.discussCount = 0,
     this.onOpenDiscuss,
+    this.habit,
   });
+
+  /// The learner's study habit, shown as the practice card's time line, or null for none.
+  final StudyHabit? habit;
 
   /// The marks on the Discuss with Mari list. Above 0, the practice card shows
   /// [discussCountLabel], which calls [onOpenDiscuss].
@@ -743,10 +769,14 @@ class TonightCard extends StatelessWidget {
   Widget _treeCard(QuietRoomTokens t, HomeLesson home) => QrCard(
         key: const ValueKey('home-tree-card'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(kYourTree,
-              style: qrText(t,
-                  size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
-          const SizedBox(height: 8),
+          // The stage names are tree words, so their "i" sits beside the title (PIN-16).
+          Row(children: [
+            Text(kYourTree,
+                style: qrText(t,
+                    size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
+            const TreeTermInfoButton(term: TreeTerm.stages),
+          ]),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 14,
             runSpacing: 6,
@@ -907,14 +937,31 @@ class TonightCard extends StatelessWidget {
           ],
         ],
       ] else ...[
+        if (queue.isNotEmpty) ...[
+          _waterPlantRow(t, plan),
+          const SizedBox(height: 2),
+        ],
         Text(
             queue.isNotEmpty
                 ? queue
                 : courseEmpty
                     ? kTonightCourseEmpty
                     : kNothingDueToday,
-            style: qrText(t,
-                size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
+            style: queue.isNotEmpty
+                ? qrText(t, size: 13.5, color: t.inkMuted)
+                : qrText(t,
+                    size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
+        if (habit case final h?) ...[
+          const SizedBox(height: 4),
+          Row(key: kStudyHabitLineKey, children: [
+            Icon(Icons.schedule, size: 14, color: t.inkMuted),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(h.timeLine,
+                  style: qrText(t, size: 13, color: t.inkMuted)),
+            ),
+          ]),
+        ],
         if (queue.isNotEmpty) ...[
           if (position > 0) ...[
             const SizedBox(height: 4),
@@ -928,6 +975,35 @@ class TonightCard extends StatelessWidget {
         ],
       ],
     ]);
+  }
+
+  /// The practice card's hero row (D8, PIN-8): "N to water" and "M to plant", each with its
+  /// plain word beside it and its "i" ([TreeTermInfoButton], PIN-16).
+  Widget _waterPlantRow(QuietRoomTokens t, DayPlan plan) {
+    final hero =
+        qrText(t, size: 15.5, weight: FontWeight.w600, color: t.inkStrong);
+    final plain = qrText(t, size: 13.5, color: t.inkMuted);
+    Widget term(TreeTerm term, String line, String word, int count) => Row(
+          key: ValueKey('today-${term.name}'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(line, style: hero),
+            const SizedBox(width: 6),
+            Text(word, style: plain),
+            TreeTermInfoButton(term: term, count: count),
+          ],
+        );
+    final water = waterCountOf(plan);
+    final plant = plantCountOf(plan);
+    return Wrap(
+      key: kTodayWaterRowKey,
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        term(TreeTerm.water, waterLine(water), waterPlainWord(water), water),
+        term(TreeTerm.plant, plantLine(plant), plantPlainWord(plant), plant),
+      ],
+    );
   }
 
   /// The Extra practice card, on a finished day only (Daily practice rule 7). Its Start is the
@@ -1051,6 +1127,16 @@ class TonightPanelState extends State<TonightPanel>
   /// The marks on the Discuss with Mari list, for the practice card's link.
   int _discuss = 0;
 
+  /// The saved study habit, or null for none.
+  StudyHabit? _habit;
+
+  /// Today has not asked the study habit yet: the ask shows under the cards.
+  bool _askHabit = false;
+
+  /// The first-run tip shows over the cards. It stays for this panel's life once it showed,
+  /// until Got it.
+  bool _showTip = false;
+
   /// Only the latest resolution lands.
   int _run = 0;
 
@@ -1111,8 +1197,12 @@ class TonightPanelState extends State<TonightPanel>
               goals: goals);
       final home = await readHomeLesson(store, lessons, catalog.byId);
       final discuss = await _discussCount(store);
+      final flags = await _todayFlags(store);
       if (mounted && run == _run) {
         setState(() {
+          _habit = flags.habit;
+          _askHabit = !flags.asked;
+          _showTip = _showTip || flags.tipFirst;
           _discuss = discuss;
           _launch = launch;
           _moved = moved;
@@ -1143,6 +1233,39 @@ class TonightPanelState extends State<TonightPanel>
     } on Object catch (e, s) {
       reportCaught(e, s, reason: 'while counting the Discuss marks for Today');
       return 0;
+    }
+  }
+
+  /// Today's flags in the study store: the saved habit, whether the habit was asked, and
+  /// whether the first-run tip shows now. A tip that shows now is marked seen at once, so it
+  /// shows once. A failed read or write is reported (S4) and shows neither ask nor tip.
+  Future<({StudyHabit? habit, bool asked, bool tipFirst})> _todayFlags(
+      JpStore store) async {
+    try {
+      final habit = StudyHabit.decode(await store.meta(kStudyHabitMetaKey));
+      final asked = await store.meta(kStudyHabitAskedMetaKey) != null;
+      final tipFirst = await store.meta(kTreeTipSeenMetaKey) == null;
+      if (tipFirst) await store.putMeta(kTreeTipSeenMetaKey, '1');
+      return (habit: habit, asked: asked, tipFirst: tipFirst);
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: "while reading Today's habit and tip flags");
+      return (habit: null, asked: true, tipFirst: false);
+    }
+  }
+
+  /// Saves the habit ask's answer: [habit], or none on Skip. Either way Today asks no more.
+  /// A failed save is reported (S4) and hides the ask for this panel's life.
+  Future<void> _saveHabit(StudyHabit? habit) async {
+    setState(() {
+      _askHabit = false;
+      if (habit != null) _habit = habit;
+    });
+    final store = _store;
+    if (store == null) return;
+    try {
+      await saveStudyHabit(store, habit);
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: 'while saving the study habit');
     }
   }
 
@@ -1275,20 +1398,33 @@ class TonightPanelState extends State<TonightPanel>
     // The milestone reminders (Task 17) sit over the card, from the goals already loaded.
     final reminders =
         milestoneRemindersOf(_goals, localDay(widget.clock.now()));
-    if (reminders.isEmpty) return card;
+    // The first-run tip sits on top, once (plan 2026-12-19-navigation-and-journeys, Task 14).
+    // The habit ask sits under the cards, so Start stays the first loud object.
+    final tip = _showTip;
+    final ask = _askHabit;
+    if (reminders.isEmpty && !tip && !ask) return card;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        MilestoneReminderCard(
-          reminders: reminders,
-          goals: widget.goals,
-          store: _store,
-          catalog: _catalog,
-          clock: widget.clock,
-          onClosed: _afterReminder,
-        ),
+        if (tip) ...[
+          TreeTermsTip(onDismiss: () => setState(() => _showTip = false)),
+          const SizedBox(height: 12),
+        ],
+        if (reminders.isNotEmpty)
+          MilestoneReminderCard(
+            reminders: reminders,
+            goals: widget.goals,
+            store: _store,
+            catalog: _catalog,
+            clock: widget.clock,
+            onClosed: _afterReminder,
+          ),
         card,
+        if (ask) ...[
+          const SizedBox(height: 12),
+          StudyHabitCard(onSave: (h) => unawaited(_saveHabit(h))),
+        ],
       ],
     );
   }
@@ -1347,5 +1483,6 @@ class TonightPanelState extends State<TonightPanel>
         onOpenTree: () => unawaited(_openTree()),
         discussCount: _discuss,
         onOpenDiscuss: () => unawaited(_openDiscuss()),
+        habit: _habit,
       );
 }
