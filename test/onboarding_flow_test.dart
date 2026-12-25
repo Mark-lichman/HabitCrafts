@@ -1,16 +1,18 @@
-// The onboarding steps up to the level (plan 2026-12-11-onboarding, Task 14, End state 5, D2,
-// D3, D4). The welcome opens the material step. The material step offers, in this order,
-// "Add your study sheet", "Try a sample sheet" and "I am new to Japanese". The study sheet
-// opens the sheet upload while upload is on (plan 2026-12-16-sheet-upload-and-extraction,
-// Task 3, D12), and the next-update sheet, which uploads nothing, while it is off (D20). The
-// committed switch, `kSheetUploadReady`, follows the eval (test/sheet_upload_test.dart). A sample
-// comes from `samples/jp/index.json`, and a tap shows what it holds before it is added. The
-// level step asks in plain words. Each step saves to `users/{uid}/jp_profile/onboarding`, so a
-// restart, or another device, opens the step the learner was on. On a wide web window the
-// steps sit in one centered column no wider than `QuietRoomMetrics.readMax`.
+// The onboarding question, What will you study? (plan 2026-12-11-onboarding, Task 14, D2, D3,
+// D4; the one-screen start, plan 2026-12-19-navigation-and-journeys, Task 13, D9). A new
+// account opens on it, with no welcome before it and no level step after it. It offers, in
+// this order, "Add your study sheet", "Try a sample sheet" and "I am new to Japanese". The
+// study sheet opens the sheet upload while upload is on (plan
+// 2026-12-16-sheet-upload-and-extraction, Task 3, D12), and the next-update sheet, which
+// uploads nothing, while it is off (D20). The committed switch, `kSheetUploadReady`, follows
+// the eval (test/sheet_upload_test.dart). A sample comes from `samples/jp/index.json`, and a
+// tap shows what it holds before it is added. A choice saves `done` to
+// `users/{uid}/jp_profile/onboarding` and opens the first practice. On a wide web window the
+// screen sits in one centered column no wider than `QuietRoomMetrics.readMax`.
 //
 // Firestore is fake_cloud_firestore. A second widget on the same fake is a restart or a second
-// device. The account's materials and the sample files are fakes of the widget's seams.
+// device. The account's materials, the sample files, the first practice and Today are fakes of
+// the widget's seams.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -121,6 +123,8 @@ class _Harness {
   final materials = _Materials();
   final storage = _Storage();
   int refreshed = 0;
+  int practiceOpened = 0;
+  int todayOpened = 0;
 
   OnboardingStore get store => OnboardingStore(firestore: firestore, uid: 'u1');
 
@@ -142,18 +146,27 @@ class _Harness {
     pick: () async => picked,
   );
 
-  Widget widget(
-          {Map<String, OnboardingStepBuilder> laterSteps = const {},
-          bool uploadReady = kSheetUploadReady}) =>
+  Widget widget({bool uploadReady = kSheetUploadReady, OnboardingStore? on}) =>
       OnboardingWidget(
-        store: store,
+        store: on ?? store,
         materials: materials,
         shelf: storage.shelf,
         sheetUploader: uploader,
         sheetUploadReady: uploadReady,
         onMaterialAdded: () => refreshed++,
-        laterSteps: laterSteps,
+        openFirstPractice: (_) async => practiceOpened++,
+        openToday: (_) => todayOpened++,
       );
+
+  /// The choice ended onboarding: done saved, the first practice opened, then Today.
+  Future<void> expectEnded() async {
+    final doc = (await this.doc())!;
+    expect(doc['step'], kOnboardingStepFirstDay);
+    expect(doc['done'], isTrue);
+    expect(doc.containsKey('level'), isFalse);
+    expect(practiceOpened, 1);
+    expect(todayOpened, 1);
+  }
 }
 
 Future<void> _pump(WidgetTester tester, Widget child, {Size? size}) async {
@@ -194,37 +207,18 @@ void main() {
   setUpAll(holdHttpRequests);
 
   testWidgets(
-      'a new account opens on the welcome, and Begin saves the material step',
+      'a new account opens on What will you study?, in plain words, with no Back',
       (tester) async {
     final h = _Harness();
     await _pump(tester, h.widget());
-
-    expect(find.byKey(const ValueKey('onboarding-welcome')), findsOneWidget);
-    _expectPlainWords(tester);
-    expect(await h.doc(), isNull, reason: 'opening saves nothing');
-
-    await _tap(tester, find.text(kOnboardingBeginLabel));
 
     expect(find.byKey(const ValueKey('onboarding-material')), findsOneWidget);
-    expect((await h.doc())!['step'], kOnboardingStepMaterial);
-    expect((await h.doc())!['done'], isFalse);
-  });
-
-  testWidgets(
-      'the welcome previews the first practice step, and never calls it a lesson',
-      (tester) async {
-    final h = _Harness();
-    await _pump(tester, h.widget());
-
-    final welcome = find.descendant(
-        of: find.byKey(const ValueKey('onboarding-welcome')),
-        matching: find.byType(Text));
-    final text = [
-      for (final t in tester.widgetList<Text>(welcome))
-        t.data ?? t.textSpan?.toPlainText() ?? '',
-    ].join('\n');
-    expect(text, contains('Then your first practice.'), reason: text);
-    expect(text.toLowerCase(), isNot(contains('lesson')), reason: text);
+    expect(find.text(kOnboardingQuestion), findsOneWidget);
+    expect(find.text('Welcome'), findsNothing);
+    expect(find.text('Back'), findsNothing, reason: 'nothing comes before it');
+    _expectPlainWords(tester);
+    expect(await h.doc(), isNull, reason: 'opening saves nothing');
+    expect(h.practiceOpened, 0);
   });
 
   testWidgets('the material step offers the three choices in the D2 order',
@@ -242,8 +236,8 @@ void main() {
   });
 
   testWidgets(
-      'Add your study sheet opens the upload, which adds the sheet, and the step '
-      'moves on with it (D12, PIN-12)', (tester) async {
+      'Add your study sheet opens the upload, which adds the sheet, and the '
+      'first practice opens with it (D12, PIN-12)', (tester) async {
     final h = _Harness();
     await h.store.save(const OnboardingState(step: kOnboardingStepMaterial));
     await _pump(tester, h.widget(uploadReady: true));
@@ -266,7 +260,7 @@ void main() {
     _expectPlainWords(tester);
 
     await _tap(tester, find.text(kSheetDoneLabel));
-    expect((await h.doc())!['step'], kOnboardingStepLevel);
+    await h.expectEnded();
     expect((await h.doc())!['material'], 'sheet');
     expect(h.refreshed, 1);
     expect(h.materials.added, isEmpty,
@@ -328,11 +322,10 @@ void main() {
     expect(h.materials.added.single.kind, MaterialKind.sample);
     expect(h.materials.added.single.sampleId, 'cafe');
     expect(h.refreshed, 1, reason: 'the catalog loads the new material');
+    await h.expectEnded();
     final doc = (await h.doc())!;
-    expect(doc['step'], kOnboardingStepLevel);
     expect(doc['material'], 'sample');
     expect(doc['sampleId'], 'cafe');
-    expect(find.byKey(const ValueKey('onboarding-level')), findsOneWidget);
   });
 
   testWidgets('a sample index that does not load says so and offers a retry',
@@ -353,7 +346,7 @@ void main() {
   });
 
   testWidgets(
-      'I am new to Japanese adds the starter course and opens the level',
+      'I am new to Japanese adds the starter course and opens the first practice',
       (tester) async {
     final h = _Harness();
     await h.store.save(const OnboardingState(step: kOnboardingStepMaterial));
@@ -364,11 +357,10 @@ void main() {
     expect(h.materials.added.single.kind, MaterialKind.starter);
     expect(h.materials.added.single.id, kStarterMaterialId);
     expect(h.refreshed, 1);
+    await h.expectEnded();
     final doc = (await h.doc())!;
-    expect(doc['step'], kOnboardingStepLevel);
     expect(doc['material'], 'starter');
     expect(doc.containsKey('sampleId'), isFalse);
-    expect(find.byKey(const ValueKey('onboarding-level')), findsOneWidget);
   });
 
   testWidgets('a material that does not save keeps the step and says why',
@@ -384,80 +376,27 @@ void main() {
     expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
     expect(capture.reasons, contains(kOnboardingSaveFailedReason));
     expect((await h.doc())!['step'], kOnboardingStepMaterial);
+    expect((await h.doc())!['done'], isFalse);
     expect(find.byKey(const ValueKey('onboarding-material')), findsOneWidget);
+    expect(h.practiceOpened, 0);
   });
 
-  testWidgets('the level step asks in plain words and saves the answer (D4)',
-      (tester) async {
-    final h = _Harness();
-    await h.store.save(
-        const OnboardingState(step: kOnboardingStepLevel, material: 'starter'));
-    await _pump(tester, h.widget());
-
-    expect(find.byKey(const ValueKey('onboarding-level')), findsOneWidget);
-    for (final level in kOnboardingLevels) {
-      expect(find.text(level.label), findsOneWidget);
-      expect(_notPlain.hasMatch('${level.label} ${level.line}'), isFalse);
-    }
-    _expectPlainWords(tester);
-
-    await _tap(tester, find.text(kOnboardingLevels[1].label));
-
-    final doc = (await h.doc())!;
-    expect(doc['level'], kOnboardingLevels[1].id);
-    expect(doc['step'], kOnboardingStepNorthStar);
-    expect(doc['material'], 'starter', reason: 'the material choice stays');
-    expect(doc['done'], isFalse);
-  });
-
-  testWidgets('the step after the level opens the step the next task adds',
-      (tester) async {
-    final h = _Harness();
-    await h.store.save(
-        const OnboardingState(step: kOnboardingStepLevel, material: 'starter'));
-    await _pump(
-        tester,
-        h.widget(laterSteps: {
-          kOnboardingStepNorthStar: (context, state, save) =>
-              Text('north star stand-in, level ${state.level}'),
-        }));
-
-    await _tap(tester, find.text(kOnboardingLevels[0].label));
-    expect(find.text('north star stand-in, level ${kOnboardingLevels[0].id}'),
-        findsOneWidget);
-  });
-
-  testWidgets('a restart, or another device, opens the saved step',
+  testWidgets(
+      'a restart, or another device, after the choice finds onboarding done',
       (tester) async {
     final h = _Harness();
     await _pump(tester, h.widget());
-    await _tap(tester, find.text(kOnboardingBeginLabel));
     await _tap(tester, find.text(kNewToJapaneseLabel));
-    expect(find.byKey(const ValueKey('onboarding-level')), findsOneWidget);
+    await h.expectEnded();
 
     // A fresh screen on the same account: the store reads the same document.
     await _pump(tester, h.widget());
-    expect(find.byKey(const ValueKey('onboarding-level')), findsOneWidget);
-    expect(find.byKey(const ValueKey('onboarding-welcome')), findsNothing);
-
-    await _tap(tester, find.text(kOnboardingLevels[2].label));
-    await _pump(tester, h.widget());
+    expect(find.byKey(const ValueKey('onboarding-material')), findsNothing);
+    expect(find.byKey(const ValueKey('onboarding-first-day')), findsOneWidget);
     final back = await h.store.load();
-    expect(back!.step, kOnboardingStepNorthStar);
-    expect(back.level, kOnboardingLevels[2].id);
+    expect(back!.done, isTrue);
     expect(back.material, 'starter');
-  });
-
-  testWidgets('Back on the level step returns to the material step',
-      (tester) async {
-    final h = _Harness();
-    await h.store.save(
-        const OnboardingState(step: kOnboardingStepLevel, material: 'starter'));
-    await _pump(tester, h.widget());
-
-    await _tap(tester, find.text(kOnboardingBackLabel));
-    expect(find.byKey(const ValueKey('onboarding-material')), findsOneWidget);
-    expect((await h.doc())!['step'], kOnboardingStepMaterial);
+    expect(await h.store.isOnboarded(), isTrue);
   });
 
   testWidgets('a document that does not load says so and offers a retry',
@@ -465,87 +404,51 @@ void main() {
     final capture = CaughtCapture();
     final h = _Harness();
     var fail = true;
-    final widget = OnboardingWidget(
-      store: _FlakyStore(h.firestore, () => fail),
-      materials: h.materials,
-      shelf: h.storage.shelf,
-    );
-    await _pump(tester, widget);
+    await _pump(tester, h.widget(on: _FlakyStore(h.firestore, () => fail)));
     expect(find.text(kOnboardingLoadFailedLine), findsOneWidget);
     expect(capture.reasons, contains(kOnboardingLoadFailedReason));
 
     fail = false;
     await _tap(tester, find.text(kTryAgainLabel));
-    expect(find.byKey(const ValueKey('onboarding-welcome')), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding-material')), findsOneWidget);
   });
 
-  group('a step that does not save keeps the step and says why', () {
-    Future<({CaughtCapture capture, _Harness h, void Function(bool) setFail})>
-        open(WidgetTester tester, OnboardingState? saved) async {
-      final capture = CaughtCapture();
-      final h = _Harness();
-      if (saved != null) await h.store.save(saved);
-      var fail = true;
-      await _pump(
-          tester,
-          OnboardingWidget(
-            store:
-                _FlakyStore(h.firestore, () => false, failingSave: () => fail),
-            materials: h.materials,
-            shelf: h.storage.shelf,
-          ));
-      return (capture: capture, h: h, setFail: (bool v) => fail = v);
-    }
+  testWidgets(
+      'a choice whose save fails keeps the question, opens nothing, and says why',
+      (tester) async {
+    final capture = CaughtCapture();
+    final h = _Harness();
+    var fail = true;
+    await _pump(
+        tester,
+        h.widget(
+            on: _FlakyStore(h.firestore, () => false,
+                failingSave: () => fail)));
 
-    testWidgets('Begin on the welcome', (tester) async {
-      final o = await open(tester, null);
+    await _tap(tester, find.text(kNewToJapaneseLabel));
+    expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
+    expect(capture.reasons, contains(kOnboardingSaveFailedReason));
+    expect(find.byKey(const ValueKey('onboarding-material')), findsOneWidget);
+    expect(await h.doc(), isNull);
+    expect(h.practiceOpened, 0);
 
-      await _tap(tester, find.text(kOnboardingBeginLabel));
-      expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
-      expect(o.capture.reasons, contains(kOnboardingSaveFailedReason));
-      expect(find.byKey(const ValueKey('onboarding-welcome')), findsOneWidget);
-      expect(await o.h.doc(), isNull);
-
-      // The store recovers, and a second tap moves on.
-      o.setFail(false);
-      await _tap(tester, find.text(kOnboardingBeginLabel));
-      expect(find.text(kOnboardingSaveFailedLine), findsNothing);
-      expect(find.byKey(const ValueKey('onboarding-material')), findsOneWidget);
-      expect((await o.h.doc())!['step'], kOnboardingStepMaterial);
-    });
-
-    testWidgets('a level answer', (tester) async {
-      final o = await open(
-          tester,
-          const OnboardingState(
-              step: kOnboardingStepLevel, material: 'starter'));
-
-      await _tap(tester, find.text(kOnboardingLevels[1].label));
-      expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
-      expect(o.capture.reasons, contains(kOnboardingSaveFailedReason));
-      expect(find.byKey(const ValueKey('onboarding-level')), findsOneWidget);
-      expect((await o.h.doc())!['step'], kOnboardingStepLevel);
-
-      o.setFail(false);
-      await _tap(tester, find.text(kOnboardingLevels[1].label));
-      expect(find.text(kOnboardingSaveFailedLine), findsNothing);
-      expect(find.byKey(const ValueKey('onboarding-level')), findsNothing);
-      final doc = (await o.h.doc())!;
-      expect(doc['step'], kOnboardingStepNorthStar);
-      expect(doc['level'], kOnboardingLevels[1].id);
-    });
+    // The store recovers, and a second tap ends onboarding.
+    fail = false;
+    await _tap(tester, find.text(kNewToJapaneseLabel));
+    expect(find.text(kOnboardingSaveFailedLine), findsNothing);
+    await h.expectEnded();
   });
 
   group('on a wide web window', () {
-    for (final step in [
-      kOnboardingStepWelcome,
-      kOnboardingStepMaterial,
-      kOnboardingStepLevel,
+    for (final state in [
+      const OnboardingState(),
+      const OnboardingState(step: kOnboardingStepFirstDay, done: true),
     ]) {
-      testWidgets('the $step step sits in one centered reading column',
-          (tester) async {
+      testWidgets(
+          'the ${state.done ? 'done' : 'question'} screen sits in one centered '
+          'reading column', (tester) async {
         final h = _Harness();
-        await h.store.save(OnboardingState(step: step));
+        await h.store.save(state);
         await _pump(tester, h.widget(), size: const Size(1280, 900));
 
         final column = find.byKey(const ValueKey('onboarding-column'));

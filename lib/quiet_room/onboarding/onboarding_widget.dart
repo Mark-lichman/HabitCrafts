@@ -1,22 +1,22 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The onboarding screen at `/onboarding` (plan 2026-12-11-onboarding, Task 14, D1, D4, End
-// state 5). The start gate (onboarding_gate.dart) sends an account here until its onboarding
-// document says `done`. The screen shows one step at a time, read from that document
-// (onboarding_state.dart):
-//   * welcome: what the steps set up, and Begin;
-//   * material: what the learner will study (material_step.dart). A sample or the starter
-//     course is added here. A sheet is added by its upload, which the step opens while
-//     `kSheetUploadReady` is true, and the step only moves on with it;
-//   * level: where the learner is starting, asked in plain words (D4). The answer is saved as
-//     the document's `level`;
-//   * any later step: the builder [OnboardingWidget.laterSteps] holds for it (the north star,
-//     goal, habit, tree and first practice steps of Tasks 15 and 16). A step with no builder
-//     shows a holding line.
-// Each move saves the next step to the document before it shows, so a restart, or another
-// device on the account, opens the step the learner was on. A failed save keeps the step on
-// screen and says why. On a wide web window the steps sit in one centered column no wider than
-// [QuietRoomMetrics.readMax]. No line on these steps names the writing systems or a test level.
+// The onboarding screen at `/onboarding`: the one-screen start (plan
+// 2026-12-19-navigation-and-journeys, Task 13, D9, End state 9; first built by plan
+// 2026-12-11-onboarding, Task 14). The start gate (onboarding_gate.dart) sends an account here
+// until its onboarding document says `done` (onboarding_state.dart). The screen asks one
+// question, What will you study? (material_step.dart). A sample or the starter course is added
+// here. A sheet is added by its upload, which the step opens while `kSheetUploadReady` is true,
+// and the step only moves on with it.
+//
+// The answer saves the first practice step with `done: true` ([onboardingDone]), then opens
+// the first practice session, and Today when it closes ([runFirstPractice], first_day_step.dart).
+// So a new account reaches its first practice after one choice past sign-up. No welcome, level,
+// goal, habit or tree step comes before or after it: the habit is asked on Today and goals live
+// on the Goals tab. A failed save keeps the question on screen, opens nothing, and says why. A
+// done account that opens this route sees Go to Today ([FirstDayDoneView]).
+//
+// On a wide web window the screen sits in one centered column no wider than
+// [QuietRoomMetrics.readMax]. No line on it names the writing systems or a test level.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -31,40 +31,13 @@ import '/quiet_room/materials.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/sheets/sheet_upload.dart';
+import 'first_day_step.dart';
 import 'material_step.dart';
 import 'onboarding_gate.dart' show OnboardingPlaceholderWidget;
 import 'onboarding_state.dart';
 
-/// The step that asks where the learner is starting.
-const String kOnboardingStepLevel = 'level';
-
-/// The step after the level: the north star (Task 15).
-const String kOnboardingStepNorthStar = 'northStar';
-
-/// One answer on the level step.
-@immutable
-class OnboardingLevel {
-  const OnboardingLevel(this.id, this.label, this.line);
-
-  /// What the document stores.
-  final String id;
-  final String label;
-  final String line;
-}
-
-/// The level answers, from the first steps on, in plain words (D4).
-const List<OnboardingLevel> kOnboardingLevels = [
-  OnboardingLevel('new', 'I am just starting', 'No Japanese yet.'),
-  OnboardingLevel('sounds', 'I know some of the sounds',
-      'I can read a few Japanese letters.'),
-  OnboardingLevel('words', 'I know some words',
-      'I can say hello and a few everyday words.'),
-  OnboardingLevel('talk', 'I can have a short talk',
-      'I can talk about my day in simple sentences.'),
-];
-
-const String kOnboardingBeginLabel = 'Begin';
-const String kOnboardingBackLabel = 'Back';
+/// The one question's heading.
+const String kOnboardingQuestion = 'What will you study?';
 
 /// What a learner reads when the document does not load or a step does not save.
 const String kOnboardingLoadFailedLine =
@@ -76,18 +49,10 @@ const String kOnboardingSaveFailedLine =
 const String kOnboardingLoadFailedReason = 'onboarding: read failed';
 const String kOnboardingSaveFailedReason = 'onboarding: save failed';
 
-/// Builds a step after the level. [save] saves the next state and shows its step. It reports
-/// its own failure and returns false.
-typedef OnboardingStepBuilder = Widget Function(BuildContext context,
-    OnboardingState state, Future<bool> Function(OnboardingState next) save);
-
 /// The `/onboarding` route's screen: the onboarding of the signed-in account, on Firebase.
 /// Firebase is reached only when it builds.
 class FirebaseOnboardingWidget extends StatelessWidget {
-  const FirebaseOnboardingWidget({super.key, this.laterSteps = const {}});
-
-  /// The steps after the level, by step name.
-  final Map<String, OnboardingStepBuilder> laterSteps;
+  const FirebaseOnboardingWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +63,6 @@ class FirebaseOnboardingWidget extends StatelessWidget {
       materials: FirebaseMaterials(uid),
       shelf: firebaseSampleShelf(),
       sheetUploader: SheetUploader.firebase(uid),
-      laterSteps: laterSteps,
     );
   }
 }
@@ -109,7 +73,7 @@ void _refreshCatalog() {
   if (source is AccountCourseSource) source.refresh();
 }
 
-/// The onboarding steps, one at a time.
+/// The one-screen start: What will you study?, then the first practice.
 class OnboardingWidget extends StatefulWidget {
   const OnboardingWidget({
     super.key,
@@ -119,7 +83,8 @@ class OnboardingWidget extends StatefulWidget {
     this.sheetUploader,
     this.sheetUploadReady = kSheetUploadReady,
     this.onMaterialAdded = _refreshCatalog,
-    this.laterSteps = const {},
+    this.openFirstPractice = openFirstPracticeSession,
+    this.openToday = goToday,
   });
 
   /// The route the start gate goes to.
@@ -145,8 +110,11 @@ class OnboardingWidget extends StatefulWidget {
   /// Called after a material is added.
   final VoidCallback onMaterialAdded;
 
-  /// The steps after the level, by step name.
-  final Map<String, OnboardingStepBuilder> laterSteps;
+  /// Opens the first practice session: the Review session. Tests pass their own.
+  final OpenFirstPractice openFirstPractice;
+
+  /// Opens Today once the first practice closes. Tests pass their own.
+  final OpenToday openToday;
 
   @override
   State<OnboardingWidget> createState() => _OnboardingWidgetState();
@@ -180,7 +148,7 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
     }
   }
 
-  /// Saves [next] and shows its step. A failure keeps the step on screen and says why.
+  /// Saves [next] and shows it. A failure keeps the question on screen and says why.
   Future<bool> _save(OnboardingState next) async {
     setState(() {
       _saving = true;
@@ -207,19 +175,6 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
     return true;
   }
 
-  /// The current state with [step], and the other fields kept.
-  OnboardingState _at(String step,
-      {String? material, String? sampleId, String? level}) {
-    final s = _state!;
-    return OnboardingState(
-      step: step,
-      material: material ?? s.material,
-      sampleId: sampleId ?? s.sampleId,
-      level: level ?? s.level,
-      done: s.done,
-    );
-  }
-
   Future<void> _pick(CourseMaterial material) async {
     try {
       await widget.materials.add(CourseMaterial(
@@ -236,13 +191,16 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
     await _added(material);
   }
 
-  /// Moves on with [material], already on the account: a sheet its upload added, or a
-  /// material [_pick] added.
+  /// Ends onboarding with [material], already on the account: a sheet its upload added, or a
+  /// material [_pick] added. Saves done, then opens the first practice, then Today.
   Future<void> _added(CourseMaterial material) async {
     widget.onMaterialAdded();
     if (!mounted) return;
-    await _save(_at(kOnboardingStepLevel,
-        material: material.kind!.name, sampleId: material.sampleId));
+    final saved = await _save(onboardingDone(OnboardingState(
+        material: material.kind!.name, sampleId: material.sampleId)));
+    if (!saved || !mounted) return;
+    await runFirstPractice(context,
+        open: widget.openFirstPractice, today: widget.openToday);
   }
 
   @override
@@ -282,12 +240,10 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
     }
     final state = _state;
     if (state == null) return const SizedBox(height: QuietRoomMetrics.space48);
-    final step = switch (state.step) {
-      kOnboardingStepWelcome => _welcome(t),
-      kOnboardingStepMaterial => _material(t),
-      kOnboardingStepLevel => _level(t),
-      _ => _later(t, state),
-    };
+    final step = state.done
+        ? FirstDayDoneView(
+            onToday: _saving ? null : () => widget.openToday(context))
+        : _material(t);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -300,33 +256,14 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
     );
   }
 
-  Widget _welcome(QuietRoomTokens t) => Column(
-        key: const ValueKey('onboarding-welcome'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const QrHeading('Welcome'),
-          const SizedBox(height: QuietRoomMetrics.space16),
-          Text(
-            'A few short steps set up your study: what you will study, where '
-            'you are starting, and a first goal. Then your first practice.',
-            style: qrText(t, size: 16),
-          ),
-          const SizedBox(height: QuietRoomMetrics.space32),
-          QrPrimaryButton(
-            label: kOnboardingBeginLabel,
-            onPressed:
-                _saving ? null : () => _save(_at(kOnboardingStepMaterial)),
-          ),
-        ],
-      );
-
   Widget _material(QuietRoomTokens t) => Column(
         key: const ValueKey('onboarding-material'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const QrHeading('What will you study?'),
+          const QrHeading(kOnboardingQuestion),
           const SizedBox(height: QuietRoomMetrics.space8),
-          Text('You can add more later.', style: qrText(t, color: t.inkMuted)),
+          Text('Pick one. You can add more later.',
+              style: qrText(t, color: t.inkMuted)),
           const SizedBox(height: QuietRoomMetrics.space24),
           MaterialStep(
             shelf: widget.shelf,
@@ -335,62 +272,6 @@ class _OnboardingWidgetState extends State<OnboardingWidget> {
             uploader: widget.sheetUploader,
             uploadReady: widget.sheetUploadReady,
           ),
-          const SizedBox(height: QuietRoomMetrics.space16),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: QrQuietLink(
-              label: kOnboardingBackLabel,
-              onPressed:
-                  _saving ? null : () => _save(_at(kOnboardingStepWelcome)),
-            ),
-          ),
         ],
       );
-
-  Widget _level(QuietRoomTokens t) => Column(
-        key: const ValueKey('onboarding-level'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const QrHeading('Where are you starting?'),
-          const SizedBox(height: QuietRoomMetrics.space8),
-          Text('Pick the one closest to you.',
-              style: qrText(t, color: t.inkMuted)),
-          const SizedBox(height: QuietRoomMetrics.space24),
-          for (final level in kOnboardingLevels) ...[
-            OnboardingChoiceCard(
-              key: ValueKey('level-${level.id}'),
-              title: level.label,
-              line: level.line,
-              onTap: _saving
-                  ? null
-                  : () => _save(_at(kOnboardingStepNorthStar, level: level.id)),
-            ),
-            const SizedBox(height: QuietRoomMetrics.space12),
-          ],
-          const SizedBox(height: QuietRoomMetrics.space4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: QrQuietLink(
-              label: kOnboardingBackLabel,
-              onPressed:
-                  _saving ? null : () => _save(_at(kOnboardingStepMaterial)),
-            ),
-          ),
-        ],
-      );
-
-  Widget _later(QuietRoomTokens t, OnboardingState state) {
-    final build = widget.laterSteps[state.step];
-    if (build != null) return build(context, state, _save);
-    return Column(
-      key: const ValueKey('onboarding-later'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const QrHeading('Almost there'),
-        const SizedBox(height: QuietRoomMetrics.space16),
-        Text('The next steps are on the way.',
-            style: qrText(t, color: t.inkMuted)),
-      ],
-    );
-  }
 }

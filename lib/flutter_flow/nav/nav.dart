@@ -46,11 +46,8 @@ import '/quiet_room/goals/starter_tree_widget.dart';
 import '/quiet_room/lessons/lesson_session_page.dart'
     show LessonSessionPage, kLessonFromParam, kLessonParam, lessonFromTree;
 import '/quiet_room/lessons/sheet_lesson_page.dart' show SheetLessonPage;
+import '/quiet_room/tree/tree_guide_page.dart' show TreeGuidePage;
 import '/quiet_room/tree/your_tree_widget.dart' show YourTreeWidget;
-import '/quiet_room/onboarding/first_day_step.dart'
-    show onboardingFirstDaySteps;
-import '/quiet_room/onboarding/goal_steps.dart'
-    show firebaseOnboardingGoalSteps;
 import '/quiet_room/onboarding/onboarding_gate.dart';
 import '/quiet_room/onboarding/onboarding_state.dart'
     show firebaseOnboardingCheck;
@@ -164,16 +161,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           // Onboarding (onboarding plan Task 9). The start gate sends an account here until
           // its onboarding is done. It keeps the generated page's name and path, and the
-          // generated OnboardingWidget is deleted. The Quiet Room onboarding steps fill it
-          // (onboarding plan Task 14, onboarding_widget.dart), with the north star, goal,
-          // habit and tree steps after the level (Task 15, goal_steps.dart), and the first
-          // lesson step last (Task 16, first_day_step.dart).
+          // generated OnboardingWidget is deleted. The one-screen start fills it (navigation
+          // and journeys plan Task 13, onboarding_widget.dart): What will you study?, then the
+          // first practice session, then Today. It takes no step map.
           name: OnboardingWidget.routeName,
           path: OnboardingWidget.routePath,
-          builder: (context, params) => FirebaseOnboardingWidget(laterSteps: {
-            ...firebaseOnboardingGoalSteps(),
-            ...onboardingFirstDaySteps(),
-          }),
+          builder: (context, params) => const FirebaseOnboardingWidget(),
         ),
         FFRoute(
           name: HomePageWidget.routeName,
@@ -317,6 +310,14 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => SheetLessonPage(
             lessonId: params.getParam(kLessonParam, ParamType.String) ?? '',
           ),
+        ),
+        // How your tree grows (plan 2026-12-19-navigation-and-journeys, Task 13, D16). The
+        // "i" notes open it with `openTreeGuide`, by this route's name, and a link or a web
+        // reload lands on it.
+        FFRoute(
+          name: TreeGuidePage.routeName,
+          path: TreeGuidePage.routePath,
+          builder: (context, params) => const TreeGuidePage(),
         ),
         // The signed-in devices list (plan 2026-11-19, Task 7), from the You page's Devices row.
         // It reads the server itself and asks to sign in when nobody is, so a deep link lands
