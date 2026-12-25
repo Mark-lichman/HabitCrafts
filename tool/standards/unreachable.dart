@@ -34,7 +34,7 @@ const _entryPoint = 'lib/main.dart';
 const _handWrittenFiles = {'lib/flutter_flow/quiet_room.dart'};
 
 /// True if [path], repo-relative with `/` separators, is hand-written code.
-bool isHandWritten(String path) {
+bool _isHandWritten(String path) {
   if (_handWrittenFiles.contains(path)) return true;
   return path.startsWith('lib/custom_code/') ||
       path.startsWith('lib/quiet_room/') ||
@@ -150,7 +150,7 @@ List<String> unreachableFiles(String root) {
 
   return [
     for (final path in files)
-      if (isHandWritten(path) &&
+      if (_isHandWritten(path) &&
           path != _entryPoint &&
           !exemptions.contains(path) &&
           !named.contains(path))
