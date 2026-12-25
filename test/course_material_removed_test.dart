@@ -1,8 +1,10 @@
 // Course material stays out of the tree (plan 2026-11-30-learning-mastery-build, Task 20,
 // decision D4, End state 12). The course lives in the learner's account, so git tracks no
-// course path, the app bundles no lesson asset, and the one-loader check in
-// docs/standards.md finds the course loader. These tests read the git index, the shipped
-// pubspec, the shipped standards file and the app's own code.
+// course path, the app bundles no lesson asset, and the lesson catalog is the course
+// loader. The S13 check in docs/standards.md is the counter tool/standards/one_way.dart
+// (plan 2026-12-23-standards-enforcement, Task 4), tested in test/tool/one_way_test.dart.
+// These tests read the git index, the shipped pubspec, the shipped standards file and the
+// app's own code.
 import 'dart:convert';
 import 'dart:io';
 
@@ -50,16 +52,13 @@ List<String> _assetEntries() {
   return entries;
 }
 
-/// The grep pattern of the "one loader" check in the standards file.
-String _oneLoaderPattern() {
-  final match = RegExp(
-    r'^> Verify a lesson file has one loader:\n'
-    r'> `grep -rlE "([^"]+)" lib \| wc -l` prints `1`\.$',
-    multiLine: true,
-  ).firstMatch(_read(_standardsPath));
-  expect(match, isNotNull,
-      reason: '$_standardsPath has no one-loader check of the known shape');
-  return match!.group(1)!;
+/// The S13 section of the standards file, up to the next section.
+String _s13Section() {
+  final text = _read(_standardsPath);
+  final start = text.indexOf('## S13.');
+  expect(start, isNot(-1), reason: '$_standardsPath has no S13 section');
+  final end = text.indexOf('\n## ', start + 1);
+  return text.substring(start, end == -1 ? text.length : end);
 }
 
 /// The files under lib whose text matches [pattern], as `grep -rlE` lists them.
@@ -97,15 +96,17 @@ void main() {
     });
   });
 
-  group('the one-loader check in the standards file', () {
-    test('names the course loader call, not the bundled asset', () {
-      final pattern = _oneLoaderPattern();
-      expect(pattern, r'readFile\(kCourseLessonsFile\)');
-      expect(pattern, isNot(contains('assets/lessons')));
+  group('the one loader of the course words file', () {
+    test('the S13 check in the standards file runs the counter, not a grep',
+        () {
+      final s13 = _s13Section();
+      expect(s13, contains('`dart run tool/standards/one_way.dart`'));
+      expect(s13, isNot(contains('grep -rlE')));
+      expect(s13, isNot(contains('assets/lessons')));
     });
 
-    test('finds one file, the lesson catalog', () {
-      expect(_libFilesMatching(_oneLoaderPattern()),
+    test('the lesson catalog reads the course words file', () {
+      expect(_libFilesMatching(r'readFile\(kCourseLessonsFile\)'),
           ['lib/quiet_room/lesson_catalog.dart']);
     });
 
