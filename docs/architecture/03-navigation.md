@@ -112,8 +112,8 @@ a tap.
 Some screens open with `Navigator.push` and have no route, such as a goal's tree opened from All
 goals. That is why `goToQuietRoomTab` pops before it goes.
 
-Four of the chat module's components are pages registered here (`chat2Main`, `chat2Details`,
-`chat2InviteUsers`, `imageDetails`) while living in `lib/chat_groupwbubbles/` rather than
+The chat module's components `chat2Main`, `chat2Details`, `chat2InviteUsers` and `imageDetails`
+are pages registered here while living in `lib/chat_groupwbubbles/` rather than
 `components/pages/`. Route registration and file location disagree; the router is authoritative.
 
 A hand edit to `nav.dart` keeps its row in [adopted-files.md](adopted-files.md) true.
