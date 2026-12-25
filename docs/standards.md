@@ -290,8 +290,9 @@ not from its implementation (S7 covers the names a user sees).
 - **Name the thing a person would name.** `LessonCatalog` and `reportCaught` say what they do in the
   words someone would use to ask for it.
 
-> Verify a lesson file has one loader:
-> `grep -rlE "readFile\(kCourseLessonsFile\)" lib | wc -l` prints `1`.
+> Count the second loaders and the screen-folder imports:
+> `dart run tool/standards/one_way.dart`. It prints each site, then the `asset-decodes` and
+> `screen-imports` counts, which must match `tool/standards_counts.txt`.
 
 ---
 
