@@ -8,8 +8,8 @@
 #
 # It runs the analyzer over every fenced folder (lib/custom_code, each
 # lib/components/pages/quiet_room_* folder, lib/components/pages/devices_page
-# and lib/quiet_room), counts the
-# `warning` lines per rule, and compares each count with the recorded one.
+# and lib/quiet_room), counts the `warning` lines per rule, and compares each
+# count with the recorded one.
 #
 # Prints LINT_COUNTS_OK and exits 0 if every recorded count matches.
 # Prints LINT_COUNTS_DRIFT <rule> recorded=<n> actual=<m> for each rule whose

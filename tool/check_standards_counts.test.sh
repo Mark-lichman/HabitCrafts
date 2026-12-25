@@ -7,8 +7,9 @@
 #
 # 1. A matching count prints STANDARDS_COUNTS_OK and exits 0.
 # 2. A changed count prints STANDARDS_COUNTS_DRIFT for that check and exits 1.
-# 3. A counter that exits nonzero exits 1, and so does one whose last line is
-#    not a number.
+#    The drift output names the counter command and each site line.
+# 3. A counter that exits nonzero exits 1, even after it prints a valid count,
+#    and so does one whose last line is not a number.
 # 4. A line with no count exits 1, and so does a counts file that is missing
 #    or lists no check.
 #
@@ -30,6 +31,8 @@ fail() {
 printf '%s\n' '#!/usr/bin/env bash' 'echo "lib/a.dart:3"' 'echo "lib/b.dart:9"' 'echo 2' > "$tmp/fake_counter.sh"
 printf '%s\n' '#!/usr/bin/env bash' 'echo "counter broke" >&2' 'exit 3' > "$tmp/broken_counter.sh"
 printf '%s\n' '#!/usr/bin/env bash' 'echo "no number here"' > "$tmp/wordy_counter.sh"
+# Prints a valid count, then exits 3, so only the exit-code guard can catch it.
+printf '%s\n' '#!/usr/bin/env bash' 'echo "lib/c.dart:4"' 'echo 1' 'exit 3' > "$tmp/late_fail_counter.sh"
 
 # run <counts file>: sets $out and $code.
 run() {
@@ -57,6 +60,11 @@ run "$tmp/drift.txt"
 printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_DRIFT fake_check recorded=5 actual=2' ||
   fail "changed count did not print the fake_check drift line"
 printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_OK' && fail "changed count printed STANDARDS_COUNTS_OK"
+printf '%s\n' "$out" | grep -qxF "  counter: bash $tmp/fake_counter.sh" ||
+  fail "changed count did not print the counter command"
+printf '%s\n' "$out" | grep -qx '  lib/a.dart:3' || fail "changed count did not print site lib/a.dart:3"
+printf '%s\n' "$out" | grep -qx '  lib/b.dart:9' || fail "changed count did not print site lib/b.dart:9"
+printf '%s\n' "$out" | grep -qx '  2' && fail "changed count printed the count line as a site"
 
 # 2b. One drifted check among matching ones still fails, and names only the drift.
 printf '%s\n' "good_check 2 bash $tmp/fake_counter.sh" "bad_check 1 bash $tmp/fake_counter.sh" > "$tmp/mixed.txt"
@@ -80,6 +88,17 @@ run "$tmp/wordy.txt"
 [ "$code" -eq 1 ] || fail "count-free counter exited $code, expected 1"
 printf '%s\n' "$out" | grep -q '^STANDARDS_COUNTS_COUNTER_FAILED wordy_check' ||
   fail "count-free counter did not print STANDARDS_COUNTS_COUNTER_FAILED"
+printf '%s\n' "$out" | grep -qxF "  counter: bash $tmp/wordy_counter.sh" ||
+  fail "count-free counter did not print the counter command"
+
+# 3d. A counter that prints a valid count, then exits nonzero.
+printf '%s\n' "late_check 1 bash $tmp/late_fail_counter.sh" > "$tmp/late.txt"
+run "$tmp/late.txt"
+[ "$code" -eq 1 ] || fail "late-failing counter exited $code, expected 1"
+printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_COUNTER_FAILED late_check exit=3' ||
+  fail "late-failing counter did not print COUNTER_FAILED with exit=3"
+printf '%s\n' "$out" | grep -qx '  lib/c.dart:4' || fail "late-failing counter did not print site lib/c.dart:4"
+printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_OK' && fail "late-failing counter printed STANDARDS_COUNTS_OK"
 
 # 3c. A counter command that does not exist.
 printf '%s\n' "ghost_check 0 bash $tmp/no_such_counter.sh" > "$tmp/ghost.txt"
@@ -94,6 +113,8 @@ run "$tmp/nocount.txt"
 [ "$code" -eq 1 ] || fail "count-free line exited $code, expected 1"
 printf '%s\n' "$out" | grep -q '^STANDARDS_COUNTS_MISSING fake_check' ||
   fail "count-free line did not print STANDARDS_COUNTS_MISSING"
+printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_MISSING fake_check no recorded count' ||
+  fail "count-free line did not say no recorded count"
 
 # 4b. A count with no counter command.
 printf '%s\n' "fake_check 2" > "$tmp/nocommand.txt"
@@ -101,6 +122,8 @@ run "$tmp/nocommand.txt"
 [ "$code" -eq 1 ] || fail "command-free line exited $code, expected 1"
 printf '%s\n' "$out" | grep -q '^STANDARDS_COUNTS_MISSING fake_check' ||
   fail "command-free line did not print STANDARDS_COUNTS_MISSING"
+printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_MISSING fake_check no counter command' ||
+  fail "command-free line did not say no counter command"
 
 # 4c. A counts file with only comments.
 printf '%s\n' '# measured at deadbeef' > "$tmp/empty.txt"

@@ -31,7 +31,8 @@
 #   Check before citing any of those numbers:
 #     flutter analyze | awk '{print $1}' | sort | uniq -c
 #     flutter analyze lib/custom_code lib/components/pages/quiet_room_* \
-#       lib/quiet_room | awk '{print $1}' | sort | uniq -c
+#       lib/components/pages/devices_page lib/quiet_room \
+#       | awk '{print $1}' | sort | uniq -c
 #
 # ---------------------------------------------------------------------------
 # Why two severity groups

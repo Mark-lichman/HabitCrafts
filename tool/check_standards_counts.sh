@@ -25,6 +25,9 @@
 #   STANDARDS_COUNTS_MISSING <check> ...     a line has no count or no command
 #   STANDARDS_COUNTS_COUNTER_FAILED <check>  the counter exits nonzero, or its
 #                                            last line is not a number
+# After each DRIFT or COUNTER_FAILED line it prints `  counter: <command>`,
+# then each counter line before the last one, indented two spaces, so a CI
+# log names the sites and the command that found them.
 #
 # Usage: bash tool/check_standards_counts.sh [counts file]   (run from the repo root)
 # The optional argument names the counts file. It defaults to
@@ -55,6 +58,13 @@ if [ "${#lines[@]}" -eq 0 ]; then
   exit 1
 fi
 
+# show_counter <command> <raw output>: prints the command, then every non-empty
+# counter line before the last one, each indented two spaces.
+show_counter() {
+  echo "  counter: $1"
+  printf '%s\n' "$2" | tr -d '\r' | sed '/^[[:space:]]*$/d' | sed '$d' | sed 's/^/  /'
+}
+
 failed=0
 for line in "${lines[@]}"; do
   read -r check count cmd <<< "$line"
@@ -74,6 +84,7 @@ for line in "${lines[@]}"; do
   code=$?
   if [ "$code" -ne 0 ]; then
     echo "STANDARDS_COUNTS_COUNTER_FAILED $check exit=$code"
+    show_counter "$cmd" "$raw"
     failed=1
     continue
   fi
@@ -81,6 +92,7 @@ for line in "${lines[@]}"; do
   actual="$(printf '%s\n' "$raw" | tr -d '\r' | sed '/^[[:space:]]*$/d' | tail -n 1 | tr -d '[:space:]')"
   if ! [[ "$actual" =~ ^[0-9]+$ ]]; then
     echo "STANDARDS_COUNTS_COUNTER_FAILED $check last line is not a count"
+    show_counter "$cmd" "$raw"
     failed=1
     continue
   fi
@@ -88,6 +100,7 @@ for line in "${lines[@]}"; do
   # Compare as numbers, so a recorded 07 matches a counted 7.
   if [ "$((10#$actual))" -ne "$((10#$count))" ]; then
     echo "STANDARDS_COUNTS_DRIFT $check recorded=$count actual=$actual"
+    show_counter "$cmd" "$raw"
     failed=1
   else
     echo "STANDARDS_COUNTS_MATCH $check $count"
