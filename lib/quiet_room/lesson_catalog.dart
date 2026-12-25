@@ -191,10 +191,11 @@ class JpLessonsDoc {
     );
   }
 
-  /// The course name the library card and the lesson page show.
+  /// The course name the word-card screen shows under the lesson title.
   final String course;
 
-  /// The word count the library card shows.
+  /// The word count from the words file header, or the sum of the lesson items when the header
+  /// has none.
   final int itemCount;
 
   /// Lesson numbers that have no usable source sheet.

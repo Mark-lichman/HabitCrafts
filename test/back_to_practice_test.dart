@@ -2,7 +2,7 @@
 //
 // A lesson screen loaded directly (a web reload or a link) is the only route, so a pop has
 // nothing to return to. Back to practice then goes to the practice route, and the back arrow
-// goes to the Japanese home (`/`). With a screen below, both still pop.
+// goes to the start screen (`/`). With a screen below, both still pop.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +30,7 @@ GoRouter _router(
           path: '/',
           builder: (context, __) => Scaffold(
             body: Column(children: [
-              const Text('the Japanese home'),
+              const Text('the start screen'),
               TextButton(
                 onPressed: () => context.push('$_lessonPath?from=$kFromCard'),
                 child: const Text('open the lesson'),
@@ -79,7 +79,7 @@ void main() {
         QuietRoomReviewPage.routePath);
   });
 
-  testWidgets('the back arrow on the only route goes to the Japanese home',
+  testWidgets('the back arrow on the only route goes to the start screen',
       (tester) async {
     final router = _router(initial: '$_lessonPath?from=$kFromCard');
     await _pump(tester, router);
@@ -87,13 +87,13 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('the lesson'), findsNothing);
-    expect(find.text('the Japanese home'), findsOneWidget);
+    expect(find.text('the start screen'), findsOneWidget);
     expect(router.routeInformationProvider.value.uri.path, '/');
   });
 
   testWidgets(
       "the word lesson screen's own back arrow on the only route goes to the "
-      'Japanese home', (tester) async {
+      'start screen', (tester) async {
     SharedPreferences.setMockInitialValues(const {});
     LessonCatalog.resetForTest();
     await tester.runAsync(LessonCatalog.lessons);
@@ -110,7 +110,7 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.byType(QuietRoomLessonWidget), findsNothing);
-    expect(find.text('the Japanese home'), findsOneWidget);
+    expect(find.text('the start screen'), findsOneWidget);
     expect(router.routeInformationProvider.value.uri.path, '/');
   });
 
@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('the lesson'), findsNothing);
     expect(find.text('the practice'), findsNothing);
-    expect(find.text('the Japanese home'), findsOneWidget);
+    expect(find.text('the start screen'), findsOneWidget);
   });
 
   testWidgets('with a screen below, the back arrow still pops to it',
@@ -139,6 +139,6 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('the lesson'), findsNothing);
-    expect(find.text('the Japanese home'), findsOneWidget);
+    expect(find.text('the start screen'), findsOneWidget);
   });
 }

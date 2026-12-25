@@ -7,8 +7,10 @@
 // `from` names `class_notes.json`. Nothing else in the two course files changes shape.
 //
 // This file loads such a course through the app's own course source, then checks each screen
-// that reads the catalog: the Lessons path counts the class words under 第34課 and 第35課, the
-// lesson page lists the class point and words, the Topics search finds them, the item page
+// that reads the catalog: the course sheets of 第34課 and 第35課 hold the class words and the
+// class point, each sheet lesson page lists the ones its lesson holds and its Review these
+// asks them (plan 2026-12-19-navigation-and-journeys, Task 6, which deleted the numbered
+// lesson path and lesson page), the Topics search finds them, the item page
 // opens them, and a Review session asks them on the real cards. No screen parses the `mari.`
 // prefix, and no screen needs a word picture, so the app reads them as it reads Mari's points
 // and the Langoal words, with no app change (PIN-5). The source serves no class-word picture,
@@ -34,18 +36,20 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widg
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart'
     show DayRecord;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lesson_page_widget.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lessons_path_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/probe_widgets.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topics_widget.dart';
 import 'package:habit_craft/quiet_room/course_source.dart'
     show kCourseGrammarFile, kCourseLessonsFile;
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets;
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart'
+    show Lesson, LessonSheet;
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart';
 import 'package:habit_craft/quiet_room/progress_marks.dart' show FormatTickDots;
 
 import 'course_fixture.dart';
@@ -238,6 +242,33 @@ List<String> idsOf(ItemKind kind, int lesson) => [
 List<String> classWordIds(int lesson) =>
     [for (final w in classWords[lesson]!) w['id'] as String];
 
+/// The course's sheets, cut into lessons, as the app loaded them (`courseLessonSheets`).
+late List<LessonSheet> sheets;
+
+/// The course sheet of 第[n]課.
+LessonSheet sheetOf(int n) => sheets.firstWhere((s) => s.number == n);
+
+/// The item ids of every lesson of [sheet].
+List<String> itemIdsOf(LessonSheet sheet) =>
+    [for (final l in sheet.lessons) ...l.items.map((i) => i.id)];
+
+/// The sheet lesson that holds the item [id].
+Lesson lessonHolding(String id) => sheets
+    .expand((s) => s.lessons)
+    .firstWhere((l) => l.items.any((i) => i.id == id));
+
+/// The sheet lesson page of [lessonId] over [store]. A new key each time, so a second pump
+/// builds a fresh page.
+Widget sheetPage(JpStoreMemory store, String lessonId) => SheetLessonPage(
+      key: UniqueKey(),
+      lessonId: lessonId,
+      store: store,
+      sheets: sheets,
+      catalog: catalog,
+      clock: FixedClock(at(today)),
+      probeBuilder: fakeProbe,
+    );
+
 /// The fake probe: the item id and two answers.
 Widget fakeProbe(BuildContext context, SessionProbeRequest r) {
   final probe = r.item.scoredProbes.first;
@@ -366,6 +397,7 @@ void main() {
     }));
     grammar = (await LessonCatalog.grammar()).raw;
     catalog = await ItemCatalog.load();
+    sheets = await courseLessonSheets();
   });
   tearDownAll(
       () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
@@ -406,97 +438,75 @@ void main() {
     });
   });
 
-  group('the Lessons path', () {
-    test('counts the class words under 第34課 and 第35課', () async {
-      final index = await TopicIndex.load(
-          store: JpStoreMemory(),
-          catalog: catalog,
-          grammar: grammar,
-          today: today);
-      final path = lessonPathOf(index, grammar);
+  // The numbered lesson path and lesson page are gone (plan
+  // 2026-12-19-navigation-and-journeys, Task 6). The class items now show on the sheet lesson
+  // pages of the course sheets L34 and L35.
+  group('the sheet lessons', () {
+    test(
+        'the sheets of 第34課 and 第35課 hold every class word, and 第35課 the '
+        'class point after Mari\'s points', () {
       for (final n in classWords.keys) {
-        final row = path.grammar.firstWhere((r) => r.lesson == n);
-        expect(row.words, classWords[n]!.length, reason: '第$n課');
-        expect(row.points, idsOf(ItemKind.grammar, n).length, reason: '第$n課');
-        expect(row.holds, isNot(contains('no word sheet')), reason: '第$n課');
+        final ids = itemIdsOf(sheetOf(n));
+        expect(ids, containsAll(classWordIds(n)), reason: '第$n課');
       }
-    });
-
-    testWidgets('shows what 第34課 and 第35課 hold, words included',
-        (tester) async {
-      await pumpScreen(
-          tester,
-          LessonsPathWidget(
-              store: JpStoreMemory(),
-              catalog: catalog,
-              grammar: grammar,
-              clock: FixedClock(at(today))));
-      for (final n in classWords.keys) {
-        final row = find.byKey(ValueKey('path-$n'));
-        expect(row, findsOneWidget, reason: '第$n課');
-        final holds = lessonHoldsLine(
-            idsOf(ItemKind.grammar, n).length, classWords[n]!.length);
-        expect(holds, contains('${classWords[n]!.length} words'));
-        expect(find.descendant(of: row, matching: find.text(holds)),
-            findsOneWidget,
-            reason: '第$n課 says "$holds"');
-      }
-    });
-  });
-
-  group('the lesson page', () {
-    Widget page(JpStoreMemory store, int lesson) => LessonPageWidget(
-          lesson: lesson,
-          store: store,
-          catalog: catalog,
-          grammar: grammar,
-          clock: FixedClock(at(today)),
-          probeBuilder: fakeProbe,
-        );
-
-    testWidgets('第35課 lists the class point beside Mari\'s and its class words',
-        (tester) async {
-      await pumpScreen(tester, page(JpStoreMemory(), 35));
-      expect(find.text('第35課'), findsOneWidget);
-      expect(find.text(kGrammarHeading), findsOneWidget);
-      expect(find.text(kWordsHeading), findsOneWidget);
-      expect(find.text(kNoWordSheetLine), findsNothing);
+      final l35 = itemIdsOf(sheetOf(35));
+      expect(l35, contains(kClassPointId));
       for (final id in idsOf(ItemKind.grammar, 35)) {
-        expectRow(id, itemHeading(catalog.byId(id)!));
-      }
-      expectRow(kClassPointId, 'と／ば／たら（if and when）');
-      for (final w in classWords[35]!) {
-        expectRow(w['id'] as String, w['kana'] as String);
+        expect(l35, contains(id), reason: 'every point of 第35課: $id');
       }
     });
 
-    testWidgets('第34課 lists its class words', (tester) async {
-      await pumpScreen(tester, page(JpStoreMemory(), 34));
-      expect(find.text(kNoWordSheetLine), findsNothing);
-      for (final w in classWords[34]!) {
-        expectRow(w['id'] as String, w['kana'] as String);
+    testWidgets(
+        'the sheet lesson page lists the class point and each class word in '
+        'its lesson', (tester) async {
+      final ids = [
+        kClassPointId,
+        for (final n in classWords.keys) ...classWordIds(n)
+      ];
+      for (final id in ids) {
+        final lesson = lessonHolding(id);
+        await pumpScreen(tester, sheetPage(JpStoreMemory(), lesson.id));
+        final row = find.byKey(sheetLessonItemKey(id));
+        expect(row, findsOneWidget, reason: '$id on ${lesson.id}');
+        final label = lesson.items.firstWhere((i) => i.id == id).listLabel;
+        expect(find.descendant(of: row, matching: find.text(label)),
+            findsOneWidget,
+            reason: '$id is titled "$label"');
+      }
+      expect(
+          lessonHolding(kClassPointId)
+              .items
+              .firstWhere((i) => i.id == kClassPointId)
+              .label,
+          'と／ば／たら（if and when）');
+      for (final n in classWords.keys) {
+        for (final w in classWords[n]!) {
+          final id = w['id'] as String;
+          expect(lessonHolding(id).items.firstWhere((i) => i.id == id).label,
+              w['kana'],
+              reason: id);
+        }
       }
     });
 
     testWidgets('Review these asks the due class point and class word',
         (tester) async {
-      final store = JpStoreMemory();
-      await store.appendSeed(kClassPointId, today - 1,
-          atUtc: at(today - 2).toUtc());
-      await store.appendSeed('class_L35_1', today,
-          atUtc: at(today - 1).toUtc());
-      await pumpScreen(tester, page(store, 35));
-
-      expect(find.text(dueTodayLine(2)), findsOneWidget);
-      await tapText(tester, kReviewThese);
-      expect(find.text('probe $kClassPointId'), findsOneWidget,
-          reason: 'the soonest due first');
-      await tapText(tester, 'answer clear');
-      await tapText(tester, 'Next');
-      expect(find.text('probe class_L35_1'), findsOneWidget);
-      await tapText(tester, 'answer clear');
-
       for (final id in [kClassPointId, 'class_L35_1']) {
+        final store = JpStoreMemory();
+        await store.appendSeed(id, today - 1, atUtc: at(today - 2).toUtc());
+        final lesson = lessonHolding(id);
+        // A fresh app each time, so the last practice page is not still on top.
+        await tester.pumpWidget(const SizedBox());
+        await pumpScreen(tester, sheetPage(store, lesson.id));
+
+        expect(find.text(sheetDueTodayLine(1)), findsOneWidget, reason: id);
+        final review = find.byKey(sheetLessonPartKey(SheetLessonPart.review));
+        await tester.ensureVisible(review);
+        await tester.tap(review);
+        await settle(tester);
+        expect(find.text('probe $id'), findsOneWidget);
+        await tapText(tester, 'answer clear');
+
         final a = (await store.attempts(itemId: id)).single;
         expect(a.source, Source.review, reason: id);
         expect(a.grade, Grade.clear, reason: id);

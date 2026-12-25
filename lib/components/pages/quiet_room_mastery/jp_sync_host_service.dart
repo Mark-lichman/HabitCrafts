@@ -12,7 +12,7 @@
 //     resume while that user stays signed in. An anonymous user, or nobody, never syncs: the
 //     host opens no remote for them.
 //   * The same user reported again (a token refresh) starts nothing new.
-//   * Sign-out from the profile page ([JpSyncHost.signOut]) first runs a last sync, so the
+//   * Sign-out from the You page ([JpSyncHost.signOut]) first runs a last sync, so the
 //     answers this device has not pushed yet reach the account, then on the web wipes the
 //     store. If that last sync fails and answers are still unpushed, sign-out stops and asks
 //     the user to wait or sign out anyway (operator ruling a, Checkpoint 2026-11-20). Nothing
@@ -51,6 +51,9 @@
 //         time) is cleared, so the first pull reads the new account's whole record.
 //       - start fresh: the working record and its day plans empty (ruling b, Checkpoint
 //         2026-11-21), then the new account's record is pulled.
+//     Keep local and start fresh also clear Today's habit, habit asked and tip seen flags
+//     (operator ruling 2026-12-25), so each account is asked the habit once and sees the tip
+//     once, as on the web.
 //     The pick holds for the session, so a resume never asks again. The record becomes the new
 //     account's only once the pick's work is done, so a pick the network cut short finishes on
 //     the next resume. That retry repeats only the owner write, never the keep or the empty
@@ -83,6 +86,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '/auth/base_auth_user_provider.dart';
 import '/quiet_room/lessons/lesson_builder.dart' show replayLookup;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/study_habit.dart'
+    show kStudyHabitAskedMetaKey, kStudyHabitMetaKey;
+import '/quiet_room/tree/tree_term_info.dart' show kTreeTipSeenMetaKey;
 import 'fsrs.dart';
 import 'jp_remote.dart';
 import 'jp_remote_firestore.dart';
@@ -263,7 +269,7 @@ class JpSyncHost with WidgetsBindingObserver {
         _clearPrefs = clearPrefs ?? clearJpPrefs;
 
   /// The app's host. main.dart feeds it the auth stream and app resumes and sets its
-  /// [askOwner]; the profile page calls its [signOut]. It syncs live ([kJpLiveSyncDebounce]).
+  /// [askOwner]; the You page calls its [signOut]. It syncs live ([kJpLiveSyncDebounce]).
   static final JpSyncHost instance =
       JpSyncHost(liveDebounce: kJpLiveSyncDebounce);
 
@@ -591,10 +597,20 @@ class JpSyncHost with WidgetsBindingObserver {
   /// events, and a new record from an older build (seeds, no studied event) needs the
   /// backfill on a later launch. The mark comes before the clear because the backfill runs
   /// outside the host's step queue: a reader that sees the cleared flag must also see the
-  /// pending mark, or it stamps the flag on the emptied record.
+  /// pending mark, or it stamps the flag on the emptied record. Today's habit, habit asked and
+  /// tip seen flags go too (operator ruling 2026-12-25), so the new account is asked the habit
+  /// once and sees the tip once, as after the web's wipe. The device id and the migration flags
+  /// stay.
   Future<void> _empty(JpStore store) async {
     await store.importLog(const StudyLog(), await _loadLookup(), scheduler);
     await store.clearDays();
+    for (final key in const [
+      kStudyHabitMetaKey,
+      kStudyHabitAskedMetaKey,
+      kTreeTipSeenMetaKey,
+    ]) {
+      await store.removeMeta(key);
+    }
     await store.putMeta(
         kSyncSwitchedAtMetaKey, store.clock().toUtc().toIso8601String());
     await store.putMeta(kSyncFirstPullPendingMetaKey, '1');

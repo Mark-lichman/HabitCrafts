@@ -229,10 +229,19 @@ void main() {
       expect(doc.itemCount, words.length);
     });
 
-    test('the library card fields: course, lesson count, item count', () {
+    test('the words file header fields: course, lesson count, item count', () {
       expect(doc.course, isNotEmpty);
       expect(doc.course, rawLessons['course']);
       expect(doc.itemCount, rawLessons['itemCount']);
+    });
+
+    test('item count: the header wins, else the sum of the lesson items', () {
+      final sum = doc.lessons.fold<int>(0, (n, l) => n + l.items.length);
+      final noHeader = Map<String, Object?>.of(rawLessons)..remove('itemCount');
+      expect(JpLessonsDoc.fromJson(noHeader).itemCount, sum);
+      final header = Map<String, Object?>.of(rawLessons)
+        ..['itemCount'] = sum + 7;
+      expect(JpLessonsDoc.fromJson(header).itemCount, sum + 7);
     });
 
     test('the lesson page fields: lesson numbers and missing lessons', () {

@@ -18,9 +18,13 @@ import 'package:habit_craft/components/pages/quiet_room_grammar/jp_study_kit.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
     show ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart'
+    show kNoteCanUseIt;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
+    show kV2CanUseIt, kV2MigrationFlag, kV2ReviewNeeded, kV2SelfCheckPrefix;
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -82,8 +86,10 @@ class Page {
       find.text('$n lessons ticked').evaluate().isNotEmpty;
 }
 
-Future<Page> pumpConfirm(WidgetTester tester) async {
-  SharedPreferences.setMockInitialValues({});
+/// [prefs] is what the device's `SharedPreferences` holds before the page opens.
+Future<Page> pumpConfirm(WidgetTester tester,
+    {Map<String, Object> prefs = const {}}) async {
+  SharedPreferences.setMockInitialValues({...prefs});
   tester.view.physicalSize = const Size(1000, 4000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -148,6 +154,88 @@ void main() {
     });
   }
 
+  // The default ticks and the seed Confirm writes, which the old Japanese home's test held
+  // before plan 2026-12-19-navigation-and-journeys, Task 3 deleted the home and that test.
+  // Today opens this page through the Review session (review_page.dart).
+  group('the defaults and Confirm', () {
+    testWidgets(
+        'the default ticks are word lessons 2 to 30 and grammar lessons 26 to 31, '
+        'and nothing is written before Confirm', (tester) async {
+      final p = await pumpConfirm(tester);
+      expect(find.text('Which lessons have you studied?'), findsOneWidget);
+      expect(find.text('Confirm'), findsOneWidget);
+      expect(wordLessons, containsAll([2, 30]));
+      expect(grammarLessons, containsAll([26, 31, 32]));
+      for (final l in wordLessons) {
+        expect(p.ticked('word', l), l >= 2 && l <= 30,
+            reason: 'word lesson $l');
+      }
+      for (final l in grammarLessons) {
+        expect(p.ticked('grammar', l), l >= 26 && l <= 31,
+            reason: 'grammar lesson $l');
+      }
+      expect(await p.store.seeds(), isEmpty);
+      expect(await p.store.lastDay(), isNull);
+    });
+
+    testWidgets(
+        'the last grammar lesson opened past 31 extends the grammar ticks to it',
+        (tester) async {
+      final p = await pumpConfirm(tester, prefs: {kLastGrammarLessonKey: 33});
+      expect(p.ticked('grammar', 31), isTrue);
+      expect(p.ticked('grammar', 32), isTrue);
+      expect(p.ticked('grammar', 33), isTrue);
+      expect(p.ticked('grammar', 34), isFalse);
+    });
+
+    test('a last grammar lesson inside the range never unticks one', () {
+      final words = wordLessons.toSet();
+      for (final last in [null, 20, 26, 28, 31]) {
+        final ticks = defaultSeedLessons(catalog, lastGrammarLesson: last);
+        expect(ticks.grammarLessons, {26, 27, 28, 29, 30, 31},
+            reason: 'last $last');
+        expect(ticks.wordLessons,
+            {for (var l = 2; l <= 30; l++) l}.intersection(words));
+      }
+    });
+
+    testWidgets(
+        'Confirm seeds the ticked lessons only, imports the v2 keys and writes no '
+        'attempt', (tester) async {
+      final skipped = catalog.items
+          .firstWhere((i) => i.kind == ItemKind.grammar && i.lesson == 27);
+      final p = await pumpConfirm(tester,
+          prefs: {'$kV2SelfCheckPrefix${skipped.id}': kV2CanUseIt});
+
+      await p.tapPill('word', 5);
+      await p.tapPill('grammar', 27);
+      expect(p.ticked('word', 5), isFalse);
+      expect(p.ticked('grammar', 27), isFalse);
+
+      final confirm = find.text('Confirm');
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await p.settle();
+      await p.settle();
+
+      expect(p.seeded, 1);
+      final seeded = {for (final e in await p.store.seeds()) e.itemId};
+      bool any(ItemKind kind, int lesson) => catalog.items.any(
+          (i) => i.kind == kind && i.lesson == lesson && seeded.contains(i.id));
+      expect(any(ItemKind.word, 5), isFalse,
+          reason: 'an unticked lesson stays New');
+      expect(any(ItemKind.grammar, 27), isFalse);
+      expect(any(ItemKind.word, 6), isTrue);
+      expect(any(ItemKind.grammar, 28), isTrue);
+      // The v2 keys came in through the migration: prefs and the grammar went together.
+      expect((await p.store.item(skipped.id))!.note, kNoteCanUseIt);
+      // PIN-7: the seed is no answer.
+      expect(await p.store.attempts(), isEmpty);
+      expect(await p.store.allMastery(), isEmpty);
+      expect(await p.store.allSrs(), isEmpty);
+    });
+  });
+
   testWidgets('Confirm with no lesson ticked is allowed and seeds nothing',
       (tester) async {
     final p = await pumpConfirm(tester);
@@ -166,6 +254,47 @@ void main() {
 
     expect(p.seeded, 1);
     expect(await p.store.seeds(), isEmpty);
+    expect(await p.store.attempts(), isEmpty, reason: 'PIN-7');
+  });
+
+  // A course account has course grammar (the fixture course, flutter_test_config.dart), so
+  // Confirm passes the device's prefs and the grammar file to the seed, and the v2 keys
+  // import. The account with sheets and no course is the other arm (home_sheets_only_test.dart).
+  // No lesson is ticked here, so the seed itself writes nothing: every seed and note in the
+  // store came from the v2 keys.
+  testWidgets(
+      'Confirm on a course account imports the v2 keys from the device prefs: '
+      'review_needed is due today, can_use_it is a note, and the import flag is set',
+      (tester) async {
+    final points = catalog.ofKind(ItemKind.grammar).toList();
+    final due = points.first;
+    final noted = points.last;
+    expect(due.id, isNot(noted.id));
+    final p = await pumpConfirm(tester, prefs: {
+      '$kV2SelfCheckPrefix${due.id}': kV2ReviewNeeded,
+      '$kV2SelfCheckPrefix${noted.id}': kV2CanUseIt,
+    });
+    for (final key in ['word', 'grammar']) {
+      if (p.toggleLabel(key) == kSeedSelectAll) await p.tapToggle(key);
+      await p.tapToggle(key);
+    }
+    expect(p.showsCount(0), isTrue);
+    expect(await p.store.meta(kV2MigrationFlag), isNull,
+        reason: 'nothing imports before Confirm');
+
+    final confirm = find.text('Confirm');
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await p.settle();
+    await p.settle();
+
+    expect(find.textContaining('Could not save the lessons'), findsNothing);
+    expect(p.seeded, 1);
+    expect(await p.store.meta(kV2MigrationFlag), isNotNull);
+    final seeds = await p.store.seeds();
+    expect([for (final s in seeds) s.itemId], [due.id]);
+    expect(seeds.single.dueDay, localDay(DateTime(2026, 11, 5, 10)));
+    expect((await p.store.item(noted.id))!.note, kNoteCanUseIt);
     expect(await p.store.attempts(), isEmpty, reason: 'PIN-7');
   });
 

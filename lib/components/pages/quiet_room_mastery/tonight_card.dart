@@ -1,19 +1,23 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The Tonight card (plan 2026-11-30, Task 11, End state 15; Task 25): the one card both
-// entries to the daily practice show.
-//   * the Japanese home (quiet_room_japanese_widget.dart), at its named route, shows it as its
-//     daily practice card. Signed out, the app opens on the login instead (Task 29), because the
-//     course loads from the account;
-//   * the signed-in Today (quiet_room_today_widget.dart) shows it as its Daily practice card,
-//     through [TonightPanel]. Signed in, nav.dart serves Today at `/` and `/homePage`, not the
-//     Japanese home, so without it a signed-in learner never saw the card count, the done
-//     state or Extra practice.
+// The Tonight card (plan 2026-11-30, Task 11, End state 15; Task 25): the daily practice card.
+// The signed-in Today (quiet_room_today_widget.dart) shows it as its Daily practice card,
+// through [TonightPanel]. Signed in, nav.dart serves Today at `/` and `/homePage`; signed out,
+// the app opens on the login (Task 29), because the course loads from the account. The old
+// Japanese home that also drew it is deleted (plan 2026-12-19-navigation-and-journeys, Task 3,
+// D3), so Today is the one way in to the daily practice.
 //
 // The card holds:
-//   * the practice card: one card count, then its parts ("12 cards: 2 new (4 cards), 5
-//     practice, 3 surprise checks", [todaySectionsLine]; one part names the count once, "4
-//     cards: 2 new items to learn"), and Start or Resume. No minutes.
+//   * the practice card: "N to water" and "M to plant", each with its plain word beside it
+//     and its "i" note (plan 2026-12-19-navigation-and-journeys, Task 14, D8, PIN-8, PIN-16,
+//     tree_term_info.dart; [waterCountOf], [plantCountOf]), then one card count and its parts
+//     ("12 cards: 2 new (4 cards), 5 practice, 3 surprise checks", [todaySectionsLine]; one
+//     part names the count once, "4 cards: 2 new items to learn"), the saved study habit's
+//     time line, and Start or Resume. No minutes. While the Discuss with
+//     Mari list holds N marks, the card ends with "Discuss with Mari (N)" ([discussCountLabel],
+//     plan 2026-12-19-navigation-and-journeys, Task 9, D13, PIN-13), which opens the list. On
+//     a Welcome back day the same link sits under the Welcome back card (Task 12). At 0 it
+//     shows no link: the list opens from Library's Practice tools.
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the practice moved
 //     on the goal ([lessonMovedOf]). A day whose plan held nothing is never done (#322): the
 //     card says the course is empty ([kTonightCourseEmpty]) or that nothing is due
@@ -27,28 +31,39 @@
 //     PIN-11, End states 9 and 15; plan 2026-12-16-sheet-upload-and-extraction, Task 14, board
 //     LTHome): one lesson beside the daily practice. It names the oldest unfinished lesson
 //     ([LessonStanding.oldestUnfinished], daily_choosing.dart), its items, its minutes and its
-//     source ([homeLessonMetaLine]). A tap on the card opens that lesson's session
-//     ([openLessonSession], the lesson session route). "Choose another" lists the other
-//     unfinished lessons, oldest first, and a tap opens one. With no
-//     sheet, or every lesson finished, the card says so and opens Your tree. The home lesson
-//     card is the way in to New: daily practice takes New from the lessons the learner added, and
-//     foundation items, which sit on no lesson, pass the filter, so a learner with no lesson
-//     answer and no studied lesson gets New from a first lesson here;
+//     source ([homeLessonMetaLine]). Start lesson, or a tap on the card, opens that lesson's
+//     session ([openLessonSession], the lesson session route). All parts opens that lesson's
+//     sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys, Task 5,
+//     D12, PIN-12). "Choose another" lists the other unfinished lessons, oldest first, and a tap
+//     opens one. With no sheet, or every lesson finished, the card says so and opens Your tree.
+//     The home lesson card is the way in to New: daily practice takes New from the lessons the
+//     learner added, and foundation items, which sit on no lesson, pass the filter, so a learner
+//     with no lesson answer and no studied lesson gets New from a first lesson here;
 //   * last, the Your tree card (Task 14, board LTHome, #492, D21): the course's items by stage
 //     ([gardenCountOf], the one count the core skills' studied count calls too), each count
-//     beside the stage's icon and name, and See your tree. It shows while the course holds a
-//     sheet.
+//     beside the stage's icon and name, an "i" on the stage names (PIN-16), and See your
+//     tree. It shows while the course holds a sheet.
 //
-// [TonightCard] only draws: the screen that shows it resolves the launch and hands it the
-// launch, what moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice,
-// `onOpenLesson` and `onOpenTree`. The Japanese home resolves its own launch, because the
-// seed confirmation and Welcome back replace the whole home. [TonightPanel] resolves the launch
-// for a screen that has no other use for it, and opens the Review session for Start, which
-// shows the seed confirmation itself on a first launch.
+// Over the cards, [TonightPanel] shows the first-run tip once ([TreeTermsTip]). Under them it
+// asks the study habit once ([StudyHabitCard], study_habit.dart), as the prototype's "when"
+// card does. Both flags live in the study store's meta.
+//
+// [TonightCard] only draws: [TonightPanel] resolves the launch and hands it the launch, what
+// moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice, `onOpenLesson`,
+// `onOpenLessonPage`, `onOpenTree` and `onOpenDiscuss`. The panel opens the Review session for
+// Start, which shows the seed confirmation itself on a first launch (review_page.dart).
+//
+// When the launch is a return after a break (`LaunchDecision.welcomeBack`, relaunch.dart, D9,
+// PIN-9), [TonightPanel] shows the Welcome back card (welcome_back_widget.dart) in place of the
+// Tonight card (plan 2026-12-19-navigation-and-journeys, Task 3, PIN-3). Its Start opens the
+// session on the return plan, and Not now shows the Tonight card for the rest of that local
+// day, also after a tab switch rebuilds Today. The pass belongs to the signed-in account, so
+// another account on the same day still sees Welcome back. A later day asks again. A refresh
+// that fails shows the Tonight card's error line, not the stale Welcome back card (Task 5).
 //
 // Over the card, [TonightPanel] shows the milestone reminders of the goals it loaded (Task 17,
 // milestone_reminder.dart): the key phrase the day before a milestone, "Did it happen?" on the
-// day. The Japanese home shows the same reminders over its own card.
+// day.
 
 import 'dart:async';
 
@@ -58,24 +73,30 @@ import 'package:go_router/go_router.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/course_source.dart'
     show CourseNoMaterial, CourseUnavailable, kPickMaterialLine;
+import '/quiet_room/course_source_firebase.dart' show signedInUid;
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/milestone_reminder.dart';
 import '/quiet_room/lessons/daily_choosing.dart'
     show LessonStanding, readLessonStanding;
-import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
+import '/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets, withOwnSheetItems;
 import '/quiet_room/lessons/lesson_end_widget.dart'
     show kSeeYourTree, stageIcon, stageName;
 import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
 import '/quiet_room/lessons/lesson_session_page.dart' show openLessonSession;
+import '/quiet_room/lessons/sheet_lesson_page.dart' show openSheetLessonPage;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/study_habit.dart';
 import '/quiet_room/tree/learning_tree.dart'
     show ItemStage, LearningTree, learningTreeOf, stageCountOf;
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
+import '/quiet_room/tree/tree_term_info.dart';
 import '/quiet_room/tree/your_tree_widget.dart'
     show YourTreeWidget, kYourTreeTitle, sheetBranchTitle;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
+import 'discuss_list_widget.dart' show DiscussListWidget, kDiscussWithMari;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
@@ -85,17 +106,25 @@ import 'plan_builder.dart';
 import 'relaunch.dart';
 import 'review_page.dart' show QrLoudButton, openReviewSession;
 import 'session_widget.dart' show SessionWidget;
+import 'welcome_back_widget.dart' show WelcomeBackWidget;
 
 /// The reason a failed launch of the practice card is reported with.
 const kLaunchFailureReason = "resolving today's launch";
 
-/// The practice card's label on the Japanese home.
+/// The practice card's default label. Today gives the card its own ([TonightPanel.label]).
 const String kTonightLabel = 'TONIGHT';
 
 /// The practice card's line when the course cannot load (plan 2026-11-30, Task 29, #306). The
 /// card says it in plain words, never the [CourseUnavailable] type name.
 const String kTonightCourseUnavailable = "Could not load today's plan: your "
     'course did not load. Check that you are signed in and online, then open the app again.';
+
+/// The practice card's link to the Discuss with Mari list while it holds [count] marks (plan
+/// 2026-12-19-navigation-and-journeys, Task 9, D13, PIN-13). At 0 the card shows no link.
+String discussCountLabel(int count) => '$kDiscussWithMari ($count)';
+
+/// The key of the practice card's Discuss with Mari link.
+const ValueKey<String> kTonightDiscussKey = ValueKey('today-discuss');
 
 /// The practice card's title on a finished day (plan 2026-11-30, Task 11).
 const String kDoneCloseApp = 'Done. Close the app.';
@@ -109,14 +138,12 @@ const String kTonightCourseEmpty =
     'Your course has no lessons to study yet, so there is no practice today.';
 
 /// The pace of the daily practice (onboarding plan 2026-12-11, Task 16, #328): the new items it
-/// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more. The first practice
-/// step of onboarding shows it too (onboarding/first_day_step.dart).
+/// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more.
 const String kTodayPaceLine =
     '$kTeachPerDay new items a day. Mark a lesson Studied to add its words.';
 
 /// The practice card's line before the first seed, Today's first-run line: the pace
-/// ([kTodayPaceLine]). Start opens the seed confirmation. Only [TonightPanel] shows it: the
-/// Japanese home opens the seed confirmation in its place.
+/// ([kTodayPaceLine]). Start opens the seed confirmation (review_page.dart).
 const String kTonightFirstLaunch = kTodayPaceLine;
 
 /// The Extra practice card (plan 2026-11-30, Task 11; Daily practice rule 7).
@@ -207,6 +234,19 @@ String todaySectionsLine(DayPlan plan) {
   ].join(', ')}';
 }
 
+/// The reviews [plan] waters today: its practice and its surprise checks, each one review
+/// (D8, PIN-8). The prototype's Today counts them the same way.
+int waterCountOf(DayPlan plan) =>
+    plan.section(PlanSection.practice).length +
+    plan.section(PlanSection.keep).length;
+
+/// The new items [plan] plants today: each new item once, however many cards it takes.
+int plantCountOf(DayPlan plan) =>
+    {for (final e in plan.section(PlanSection.newItems)) e.itemId}.length;
+
+/// The key of the practice card's water and plant row.
+const ValueKey<String> kTodayWaterRowKey = ValueKey('today-water-plant');
+
 /// The cards [entries] show: one each, and one more for an entry that opens with a teach card.
 int cardsOf(Iterable<QueueEntry> entries) =>
     entries.length + entries.where((e) => e.teach).length;
@@ -241,20 +281,17 @@ class LessonMoved {
 
 /// Whether [state] is past Learning: waiting for a surprise check, or Mastered.
 bool _pastLearning(MasteryState? state) => switch (state?.status) {
-      MasteryStatus.waiting ||
-      MasteryStatus.mastered ||
-      MasteryStatus.shaky =>
-        true,
+      MasteryStatus.waiting || MasteryStatus.mastered => true,
       _ => false,
     };
 
 /// What [today]'s answers moved, from the attempt log [attempts]. Pure.
 ///
 /// Each item's attempts are replayed through the mastery rule (`masteryAfter`) in the
-/// canonical replay order ([canonicalAttempts]), as the kept rate does, so two devices that
-/// hold the same attempts show the same counts. Only attempts on or before [today] count. With
-/// an open small goal in [goals], only its items count, and a small goal that is ready now and
-/// was not before today's first answer is named. An item [lookup] does not know is skipped.
+/// canonical replay order ([canonicalAttempts]), so two devices that hold the same attempts
+/// show the same counts. Only attempts on or before [today] count. With an open small goal in
+/// [goals], only its items count, and a small goal that is ready now and was not before today's
+/// first answer is named. An item [lookup] does not know is skipped.
 LessonMoved lessonMovedOf(List<Attempt> attempts, ItemLookup lookup, int today,
     {GoalSnapshot goals = GoalSnapshot.empty}) {
   final open = goals.openSmallGoals();
@@ -331,6 +368,20 @@ String readyLine(String canDo) => 'Ready: $canDo';
 
 /// The home lesson card's label.
 const String kHomeLessonLabel = 'LESSON';
+
+/// The home lesson card's button that opens the named lesson's session, as a tap on the card
+/// does (D12, PIN-12).
+const String kHomeLessonStart = 'Start lesson';
+
+/// The home lesson card's button that opens the named lesson's sheet lesson page (D12, PIN-12).
+const String kHomeLessonAllParts = 'All parts';
+
+/// The key of the home lesson card's [kHomeLessonStart] button.
+const ValueKey<String> kHomeLessonStartKey = ValueKey('home-lesson-start');
+
+/// The key of the home lesson card's [kHomeLessonAllParts] button.
+const ValueKey<String> kHomeLessonAllPartsKey =
+    ValueKey('home-lesson-all-parts');
 
 /// The home lesson card's button that lists the other unfinished lessons.
 const String kChooseAnother = 'Choose another';
@@ -530,8 +581,8 @@ Future<String?> openExtraPractice(
 }
 
 /// The Tonight card: the practice card, on a finished day the Extra practice card under it, then
-/// the home lesson card ([homeLesson]), whose taps call [onOpenLesson] and [onOpenTree], and
-/// last the Your tree card, whose See your tree calls [onOpenTree].
+/// the home lesson card ([homeLesson]), whose taps call [onOpenLesson], [onOpenLessonPage] and
+/// [onOpenTree], and last the Your tree card, whose See your tree calls [onOpenTree].
 /// It only draws; the screen that shows it resolves the launch (see the file comment).
 class TonightCard extends StatelessWidget {
   const TonightCard({
@@ -549,8 +600,25 @@ class TonightCard extends StatelessWidget {
     this.homeLesson,
     this.homeLessonFailed = false,
     this.onOpenLesson,
+    this.onOpenLessonPage,
     this.onOpenTree,
+    this.discussCount = 0,
+    this.onOpenDiscuss,
+    this.habit,
   });
+
+  /// The learner's study habit, shown as the practice card's time line, or null for none.
+  final StudyHabit? habit;
+
+  /// The marks on the Discuss with Mari list. Above 0, the practice card shows
+  /// [discussCountLabel], which calls [onOpenDiscuss].
+  final int discussCount;
+
+  /// Opens the Discuss with Mari list.
+  final VoidCallback? onOpenDiscuss;
+
+  /// Opens a lesson's sheet lesson page: All parts on the home lesson card (D12, PIN-12).
+  final ValueChanged<Lesson>? onOpenLessonPage;
 
   /// The home lesson card's lessons and the Your tree card's stage counts. Null with
   /// [homeLessonFailed] false shows neither card: the lessons are still being read.
@@ -559,8 +627,8 @@ class TonightCard extends StatelessWidget {
   /// The lessons did not load: the home lesson card says so.
   final bool homeLessonFailed;
 
-  /// Opens a lesson's session: a tap on the home lesson card, or a lesson chosen under "Choose
-  /// another".
+  /// Opens a lesson's session: Start lesson or a tap on the home lesson card, or a lesson
+  /// chosen under "Choose another".
   final ValueChanged<Lesson>? onOpenLesson;
 
   /// Opens Your tree: See your tree on the Your tree card, or a tap on the home lesson card
@@ -624,8 +692,10 @@ class TonightCard extends StatelessWidget {
   }
 
   /// The home lesson card (Task 13, PIN-11; Task 14, board LTHome): the oldest unfinished
-  /// lesson, its items, minutes and source ([homeLessonMetaLine]), and Choose another. The
-  /// whole card is the tap target, so it adds no loud object beside the practice card's Start.
+  /// lesson, its items, minutes and source ([homeLessonMetaLine]), then Start lesson, All parts
+  /// (plan 2026-12-19-navigation-and-journeys, Task 5, D12, PIN-12) and Choose another. The
+  /// whole card is the tap target for Start lesson, and its buttons are quiet, so it adds no
+  /// loud object beside the practice card's Start.
   Widget _homeLessonCard(BuildContext context, QuietRoomTokens t) {
     final home = homeLesson;
     final lesson = home?.lesson;
@@ -635,6 +705,24 @@ class TonightCard extends StatelessWidget {
         : lesson == null
             ? onOpenTree
             : (onOpenLesson == null ? null : () => onOpenLesson!(lesson));
+    Widget quiet(Key key, String label, VoidCallback onPressed) => TextButton(
+          key: key,
+          onPressed: onPressed,
+          child: Text(label,
+              style: qrText(t,
+                  size: 13, weight: FontWeight.w600, color: t.sage700)),
+        );
+    final buttons = [
+      if (lesson != null && onOpenLesson != null)
+        quiet(
+            kHomeLessonStartKey, kHomeLessonStart, () => onOpenLesson!(lesson)),
+      if (lesson != null && onOpenLessonPage != null)
+        quiet(kHomeLessonAllPartsKey, kHomeLessonAllParts,
+            () => onOpenLessonPage!(lesson)),
+      if (others.isNotEmpty && onOpenLesson != null)
+        quiet(const ValueKey('home-lesson-choose'), kChooseAnother,
+            () => unawaited(_chooseAnother(context, home!))),
+    ];
     return QrCard(
       key: const ValueKey('home-lesson-card'),
       onTap: onTap,
@@ -666,15 +754,9 @@ class TonightCard extends StatelessWidget {
               key: const ValueKey('home-lesson-meta'),
               style: qrText(t, size: 13, color: t.inkMuted)),
         ],
-        if (others.isNotEmpty && onOpenLesson != null) ...[
+        if (buttons.isNotEmpty) ...[
           const SizedBox(height: 6),
-          TextButton(
-            key: const ValueKey('home-lesson-choose'),
-            onPressed: () => unawaited(_chooseAnother(context, home!)),
-            child: Text(kChooseAnother,
-                style: qrText(t,
-                    size: 13, weight: FontWeight.w600, color: t.sage700)),
-          ),
+          Wrap(spacing: 4, runSpacing: 0, children: buttons),
         ],
       ]),
     );
@@ -686,10 +768,14 @@ class TonightCard extends StatelessWidget {
   Widget _treeCard(QuietRoomTokens t, HomeLesson home) => QrCard(
         key: const ValueKey('home-tree-card'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(kYourTree,
-              style: qrText(t,
-                  size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
-          const SizedBox(height: 8),
+          // The stage names are tree words, so their "i" sits beside the title (PIN-16).
+          Row(children: [
+            Text(kYourTree,
+                style: qrText(t,
+                    size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
+            const TreeTermInfoButton(term: TreeTerm.stages),
+          ]),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 14,
             runSpacing: 6,
@@ -787,11 +873,23 @@ class TonightCard extends StatelessWidget {
       ],
       const SizedBox(height: 6),
     ];
+    final discuss = [
+      if (discussCount > 0 && onOpenDiscuss != null) ...[
+        const SizedBox(height: 6),
+        TextButton(
+          key: kTonightDiscussKey,
+          onPressed: onOpenDiscuss,
+          child: Text(discussCountLabel(discussCount),
+              style: qrText(t,
+                  size: 13, weight: FontWeight.w600, color: t.sage700)),
+        ),
+      ],
+    ];
     Widget card(List<Widget> body) => QrCard(
           key: const ValueKey('today-card'),
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [...head, ...body]),
+              children: [...head, ...body, ...discuss]),
         );
     if (launch == null && error == null) {
       return card([
@@ -838,14 +936,31 @@ class TonightCard extends StatelessWidget {
           ],
         ],
       ] else ...[
+        if (queue.isNotEmpty) ...[
+          _waterPlantRow(t, plan),
+          const SizedBox(height: 2),
+        ],
         Text(
             queue.isNotEmpty
                 ? queue
                 : courseEmpty
                     ? kTonightCourseEmpty
                     : kNothingDueToday,
-            style: qrText(t,
-                size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
+            style: queue.isNotEmpty
+                ? qrText(t, size: 13.5, color: t.inkMuted)
+                : qrText(t,
+                    size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
+        if (habit case final h?) ...[
+          const SizedBox(height: 4),
+          Row(key: kStudyHabitLineKey, children: [
+            Icon(Icons.schedule, size: 14, color: t.inkMuted),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(h.timeLine,
+                  style: qrText(t, size: 13, color: t.inkMuted)),
+            ),
+          ]),
+        ],
         if (queue.isNotEmpty) ...[
           if (position > 0) ...[
             const SizedBox(height: 4),
@@ -859,6 +974,35 @@ class TonightCard extends StatelessWidget {
         ],
       ],
     ]);
+  }
+
+  /// The practice card's hero row (D8, PIN-8): "N to water" and "M to plant", each with its
+  /// plain word beside it and its "i" ([TreeTermInfoButton], PIN-16).
+  Widget _waterPlantRow(QuietRoomTokens t, DayPlan plan) {
+    final hero =
+        qrText(t, size: 15.5, weight: FontWeight.w600, color: t.inkStrong);
+    final plain = qrText(t, size: 13.5, color: t.inkMuted);
+    Widget term(TreeTerm term, String line, String word, int count) => Row(
+          key: ValueKey('today-${term.name}'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(line, style: hero),
+            const SizedBox(width: 6),
+            Text(word, style: plain),
+            TreeTermInfoButton(term: term, count: count),
+          ],
+        );
+    final water = waterCountOf(plan);
+    final plant = plantCountOf(plan);
+    return Wrap(
+      key: kTodayWaterRowKey,
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        term(TreeTerm.water, waterLine(water), waterPlainWord(water), water),
+        term(TreeTerm.plant, plantLine(plant), plantPlainWord(plant), plant),
+      ],
+    );
   }
 
   /// The Extra practice card, on a finished day only (Daily practice rule 7). Its Start is the
@@ -891,12 +1035,26 @@ class _Loaded extends GoalSource {
   Future<GoalSnapshot> load() async => snapshot;
 }
 
-/// The [TonightCard] for a screen with no other use for the launch: the signed-in Today. It
-/// resolves today's launch (`onLaunch`, which writes only today's `DayRecord`), reads what
-/// the practice moved, opens the Review session for Start and the extra practice for its card,
-/// and reads both again when they close. A warm app resumed on a later local day resolves the
-/// launch again, so the card never keeps yesterday's done state. A screen that pushes another
-/// screen that writes attempts calls [TonightPanelState.refresh] when that screen returns.
+/// The account and the local day whose Welcome back the learner passed, with Not now or Start.
+/// It lives outside [TonightPanelState], because a tab switch disposes Today and its panel
+/// (`goToQuietRoomTab` calls `goNamed`), and the choice must hold for the rest of that local
+/// day. It holds only for the account that passed it (operator ruling, 2026-12-23), so another
+/// account signed in on the same day after its own break still sees Welcome back. Welcome back
+/// shows again on a later day, so a return after a break is never skipped.
+({String? uid, int day})? _welcomePassed;
+
+/// Clears the passed Welcome back day, so each test starts with none.
+@visibleForTesting
+void resetWelcomePassedDay() => _welcomePassed = null;
+
+/// The [TonightCard] on the signed-in Today. It resolves today's launch (`onLaunch`, which
+/// writes only today's `DayRecord`), reads what the practice moved, opens the Review session
+/// for Start and the extra practice for its card, and reads both again when they close. On a
+/// return after a break it shows the Welcome back card in place of the Tonight card (see the
+/// file comment). A warm app resumed on a later local day resolves the launch again, so the
+/// card never keeps yesterday's done state, and a return after a break is never skipped. A
+/// screen that pushes another screen that writes attempts calls [TonightPanelState.refresh]
+/// when that screen returns.
 class TonightPanel extends StatefulWidget {
   const TonightPanel({
     super.key,
@@ -906,12 +1064,23 @@ class TonightPanel extends StatefulWidget {
     this.goals = const SharedGoalSource(),
     this.label = kTonightLabel,
     this.title,
+    this.uid = signedInUid,
+    this.onDiscussReturn,
   });
+
+  /// Called after the Discuss with Mari list returns and the card reads again, so the screen
+  /// can read its other cards again: the list's item pages may write answers.
+  final VoidCallback? onDiscussReturn;
+
+  /// The uid of the signed-in account, or null when nobody is. A passed Welcome back holds only
+  /// for the account that passed it.
+  final String? Function() uid;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// Null loads the shipped catalog, or none for an account with no course
+  /// ([ItemCatalog.loadOrNoCourse]). Either way the items of the learner's own ready sheets
   /// follow (`withOwnSheetItems`).
   final ItemCatalog? catalog;
   final Clock clock;
@@ -933,7 +1102,7 @@ class TonightPanelState extends State<TonightPanel>
     with WidgetsBindingObserver {
   JpStore? _store;
 
-  /// The course catalog, loaded once.
+  /// The course catalog, loaded once. [ItemCatalog.noCourse] is never kept here.
   ItemCatalog? _courseCatalog;
 
   /// [_courseCatalog] with the items of the learner's own ready sheets, per resolution.
@@ -953,6 +1122,23 @@ class TonightPanelState extends State<TonightPanel>
 
   /// The home lesson was read, so a null [_home] means it failed.
   bool _homeLessonRead = false;
+
+  /// The marks on the Discuss with Mari list, for the practice card's link.
+  int _discuss = 0;
+
+  /// The saved study habit, or null for none.
+  StudyHabit? _habit;
+
+  /// Today has not asked the study habit yet: the ask shows under the cards.
+  bool _askHabit = false;
+
+  /// The learner answered the habit ask on this panel. A later read keeps the ask hidden and
+  /// keeps the answer, even when the save failed or had not landed yet.
+  bool _habitAnswered = false;
+
+  /// The first-run tip shows over the cards. It stays for this panel's life once it showed,
+  /// until Got it.
+  bool _showTip = false;
 
   /// Only the latest resolution lands.
   int _run = 0;
@@ -985,10 +1171,24 @@ class TonightPanelState extends State<TonightPanel>
     final run = ++_run;
     try {
       final store = _store ??= widget.store ?? await sharedJpStore();
-      final course =
-          _courseCatalog ??= widget.catalog ?? await ItemCatalog.load();
+      final course = _courseCatalog ??
+          widget.catalog ??
+          await ItemCatalog.loadOrNoCourse();
+      // Only a real course catalog is kept, so a course added later loads (#564).
+      if (!identical(course, ItemCatalog.noCourse)) _courseCatalog = course;
       final goals = await _loadGoals();
-      final lessons = await launchLessons();
+      Object? failure;
+      final lessons =
+          await launchLessons(courseLessonSheets, (e) => failure = e);
+      // An account with no course plans from its own ready sheets alone. With none, the card
+      // says to pick a sample or the starter course; with a failed read, it shows the failure
+      // (noCourseError). launchLessons has reported it.
+      if (identical(course, ItemCatalog.noCourse) &&
+          (lessons == null || lessons.isEmpty)) {
+        final error = await noCourseError(failure);
+        if (mounted && run == _run) setState(() => _error = error);
+        return;
+      }
       // The items of the learner's own ready sheets join, so the plan, the fold and the home
       // lesson card know them (ownSheetItems, lesson_builder.dart).
       final catalog = _catalog = withOwnSheetItems(course, lessons);
@@ -999,8 +1199,14 @@ class TonightPanelState extends State<TonightPanel>
           : lessonMovedOf(await store.attempts(), catalog.byId, launch.day,
               goals: goals);
       final home = await readHomeLesson(store, lessons, catalog.byId);
+      final discuss = await _discussCount(store);
+      final flags = await _todayFlags(store);
       if (mounted && run == _run) {
         setState(() {
+          _habit = flags.habit ?? _habit;
+          _askHabit = !flags.asked && !_habitAnswered;
+          _showTip = _showTip || flags.tipFirst;
+          _discuss = discuss;
           _launch = launch;
           _moved = moved;
           _goals = goals;
@@ -1010,6 +1216,9 @@ class TonightPanelState extends State<TonightPanel>
           _extraNote = null;
           _error = null;
         });
+        // The tip is marked seen only once this read draws it, so a superseded or disposed
+        // read never marks a tip it did not show.
+        if (flags.tipFirst) await _markTipSeen(store);
       }
     } catch (e, st) {
       // The card shows the failure, and the report keeps a record of it (S4).
@@ -1018,9 +1227,73 @@ class TonightPanelState extends State<TonightPanel>
     }
   }
 
-  /// Resolves the launch and reads what the practice moved again, as after Start. The quiet
-  /// links on Today call it when a drill, the Discuss list or the Study record returns.
+  /// Resolves the launch and reads what the practice moved again, as after Start. A screen
+  /// that pushes a screen that writes attempts calls it when that screen returns.
   Future<void> refresh() => _resolve();
+
+  /// The marks on the Discuss with Mari list, or 0 when they fail to read. The failure is
+  /// reported (S4), and the card still shows the practice.
+  Future<int> _discussCount(JpStore store) async {
+    try {
+      return (await store.discussMarks()).length;
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: 'while counting the Discuss marks for Today');
+      return 0;
+    }
+  }
+
+  /// Today's flags in the study store: the saved habit, whether the habit was asked, and
+  /// whether the first-run tip shows now. It only reads: [_resolve] marks the tip seen after it
+  /// draws it ([_markTipSeen]). A failed read is reported (S4) and shows neither ask nor tip.
+  Future<({StudyHabit? habit, bool asked, bool tipFirst})> _todayFlags(
+      JpStore store) async {
+    try {
+      final habit = StudyHabit.decode(await store.meta(kStudyHabitMetaKey));
+      final asked = await store.meta(kStudyHabitAskedMetaKey) != null;
+      final tipFirst = await store.meta(kTreeTipSeenMetaKey) == null;
+      return (habit: habit, asked: asked, tipFirst: tipFirst);
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: "while reading Today's habit and tip flags");
+      return (habit: null, asked: true, tipFirst: false);
+    }
+  }
+
+  /// Marks the first-run tip seen, so the next Today shows none. A failed write is reported
+  /// (S4): the tip and the habit still show, and the next Today may show the tip again.
+  Future<void> _markTipSeen(JpStore store) async {
+    try {
+      await store.putMeta(kTreeTipSeenMetaKey, '1');
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: "while marking Today's first-run tip seen");
+    }
+  }
+
+  /// Saves the habit ask's answer: [habit], or none on Skip. Either way Today asks no more.
+  /// A failed save is reported (S4). The ask stays hidden and the answer stays for this
+  /// panel's life ([_habitAnswered]), and the next Today asks again.
+  Future<void> _saveHabit(StudyHabit? habit) async {
+    setState(() {
+      _habitAnswered = true;
+      _askHabit = false;
+      if (habit != null) _habit = habit;
+    });
+    final store = _store;
+    if (store == null) return;
+    try {
+      await saveStudyHabit(store, habit);
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: 'while saving the study habit');
+    }
+  }
+
+  /// Opens the Discuss with Mari list from the practice card, then reads the card again: the
+  /// list's Discussed and the item pages it opens change the marks and may write answers.
+  Future<void> _openDiscuss() async {
+    await context.pushNamed<void>(DiscussListWidget.routeName);
+    if (!mounted) return;
+    await _resolve();
+    if (mounted) widget.onDiscussReturn?.call();
+  }
 
   /// The learner's goals, or none when they fail to load. The failure is reported (S4), and
   /// the card still shows the lesson.
@@ -1039,6 +1312,24 @@ class TonightPanelState extends State<TonightPanel>
     if (!mounted) return;
     await _resolve();
   }
+
+  /// Start on the Welcome back card: the session on the return plan. A session left with no
+  /// answer leaves a return plan, so Welcome back stays passed for the rest of that day.
+  Future<void> _startFromWelcome(int day) async {
+    _passWelcome(day);
+    await _start();
+  }
+
+  /// Marks Welcome back passed on [day] for the signed-in account.
+  void _passWelcome(int day) => _welcomePassed = (uid: widget.uid(), day: day);
+
+  /// Whether [launch] shows the Welcome back card in place of the Tonight card. A day the
+  /// signed-in account passed shows the Tonight card. Another account's pass does not count.
+  bool _welcomeBack(Launch? launch) =>
+      launch != null &&
+      launch.decision == LaunchDecision.welcomeBack &&
+      launch.plan != null &&
+      _welcomePassed != (uid: widget.uid(), day: launch.day);
 
   Future<void> _extra() async {
     final launch = _launch;
@@ -1082,6 +1373,17 @@ class TonightPanelState extends State<TonightPanel>
     if (mounted) await _resolve();
   }
 
+  /// Opens [lesson]'s sheet lesson page from All parts on the home lesson card, then reads the
+  /// card again: the page's parts write answers too.
+  Future<void> _openLessonPage(Lesson lesson) async {
+    await openSheetLessonPage(context, lesson.id,
+        store: _store,
+        sheets: _home?.sheets,
+        catalog: _catalog,
+        clock: widget.clock);
+    if (mounted) await _resolve();
+  }
+
   /// Opens Your tree from the home lesson card, then reads the card again.
   Future<void> _openTree() async {
     await openYourTreeFromHome(context,
@@ -1099,40 +1401,105 @@ class TonightPanelState extends State<TonightPanel>
 
   @override
   Widget build(BuildContext context) {
-    final card = TonightCard(
-      launch: _launch,
-      error: _error,
-      moved: _moved,
-      onStart: _start,
-      onExtra: _extra,
-      extraBusy: _extraBusy,
-      extraNote: _extraNote,
-      courseEmpty: _catalog != null && courseIsEmpty(_catalog!),
-      label: widget.label,
-      title: widget.title,
-      homeLesson: _home,
-      homeLessonFailed: _homeLessonRead && _home == null,
-      onOpenLesson: (l) => unawaited(_openLesson(l)),
-      onOpenTree: () => unawaited(_openTree()),
-    );
+    final launch = _launch;
+    final welcome = _welcomeBack(launch);
+    // After a break, the Welcome back card stands in for the Tonight card until the learner
+    // starts the return plan or picks Not now (D3, PIN-3), as the old home did. When the latest
+    // refresh failed, the Tonight card shows its error line in place of the stale Welcome back
+    // card (operator ruling, 2026-12-23).
+    final Widget card = welcome && _error != null
+        ? _tonightCard(launch: null)
+        : welcome
+            ? _welcomeBackCard(launch!)
+            : _tonightCard(launch: launch);
     // The milestone reminders (Task 17) sit over the card, from the goals already loaded.
     final reminders =
         milestoneRemindersOf(_goals, localDay(widget.clock.now()));
-    if (reminders.isEmpty) return card;
+    // The first-run tip sits on top, once (plan 2026-12-19-navigation-and-journeys, Task 14).
+    // The habit ask sits under the cards, so Start stays the first loud object.
+    final tip = _showTip;
+    final ask = _askHabit;
+    if (reminders.isEmpty && !tip && !ask) return card;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        MilestoneReminderCard(
-          reminders: reminders,
-          goals: widget.goals,
-          store: _store,
-          catalog: _catalog,
-          clock: widget.clock,
-          onClosed: _afterReminder,
-        ),
+        if (tip) ...[
+          TreeTermsTip(onDismiss: () => setState(() => _showTip = false)),
+          const SizedBox(height: 12),
+        ],
+        if (reminders.isNotEmpty)
+          MilestoneReminderCard(
+            reminders: reminders,
+            goals: widget.goals,
+            store: _store,
+            catalog: _catalog,
+            clock: widget.clock,
+            onClosed: _afterReminder,
+          ),
         card,
+        if (ask) ...[
+          const SizedBox(height: 12),
+          StudyHabitCard(onSave: (h) => unawaited(_saveHabit(h))),
+        ],
       ],
     );
   }
+
+  /// The Welcome back card on [launch]. While the Discuss with Mari list holds N marks, the
+  /// same "Discuss with Mari (N)" link the practice card ends with sits under it, so the list
+  /// stays 1 tap from Today (operator ruling 2026-12-24). At 0 it shows no link.
+  Widget _welcomeBackCard(Launch launch) {
+    final welcome = WelcomeBackWidget(
+      key: ValueKey('welcome-${launch.day}'),
+      launch: launch,
+      store: _store,
+      catalog: _catalog,
+      clock: widget.clock,
+      onStart: () => unawaited(_startFromWelcome(launch.day)),
+      onLater: () => setState(() => _passWelcome(launch.day)),
+    );
+    if (_discuss <= 0) return welcome;
+    final t = QuietRoomTokens.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        welcome,
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: kTonightDiscussKey,
+            onPressed: () => unawaited(_openDiscuss()),
+            child: Text(discussCountLabel(_discuss),
+                style: qrText(t,
+                    size: 13, weight: FontWeight.w600, color: t.sage700)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The Tonight card on [launch]: the panel's launch, or null to show only [_error].
+  Widget _tonightCard({required Launch? launch}) => TonightCard(
+        launch: launch,
+        error: _error,
+        moved: _moved,
+        onStart: _start,
+        onExtra: _extra,
+        extraBusy: _extraBusy,
+        extraNote: _extraNote,
+        courseEmpty: _catalog != null && courseIsEmpty(_catalog!),
+        label: widget.label,
+        title: widget.title,
+        homeLesson: _home,
+        homeLessonFailed: _homeLessonRead && _home == null,
+        onOpenLesson: (l) => unawaited(_openLesson(l)),
+        onOpenLessonPage: (l) => unawaited(_openLessonPage(l)),
+        onOpenTree: () => unawaited(_openTree()),
+        discussCount: _discuss,
+        onOpenDiscuss: () => unawaited(_openDiscuss()),
+        habit: _habit,
+      );
 }

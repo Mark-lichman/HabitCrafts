@@ -4,11 +4,16 @@
 // On the phone a signed-in learner had no way to open an uploaded lesson: no screen linked
 // to the lesson path, the Library's Lessons rows took no tap, and a Sheets row held only its
 // Studied switch. Since Task 12, Your tree holds the course lessons in place of the Sheets tab
-// and the Lessons tab's course rows. The cases: the Library's Lessons link opens the lesson
-// path by its route name; a lesson pill on the Library's Your tree opens that lesson's session;
+// and the Lessons tab's course rows. Since plan 2026-12-19-navigation-and-journeys, Task 1, the
+// Lessons chip lists the sheet lessons and has no link to the lesson path (PIN-6). Since Task 5
+// of that plan, each lesson row opens the sheet lesson page (PIN-1). The cases:
+// a row on the Lessons chip opens that lesson's sheet lesson page, under the app router by its
+// route name and with no router as a page; a lesson pill on the Library's Your tree opens that
+// lesson's sheet lesson page;
 // the Library has no course row and no Sheets tab left; and on the Sheets list, which the
-// Library no longer shows, a row opens its lesson's page (hosted alone and under the app
-// router) and the Studied switch keeps its own tap.
+// Library no longer shows, a row opens its lesson's sheet lesson page (hosted alone and under
+// the app router) and the Studied switch keeps its own tap. Task 6 of that plan deleted the
+// numbered lesson page, so a Sheets row of 第N課 opens the sheet lesson page of `LNN.1`.
 
 import 'dart:convert';
 import 'dart:io';
@@ -21,13 +26,13 @@ import 'package:habit_craft/backend/backend.dart' show ArticlesRecord;
 import 'package:habit_craft/components/pages/quiet_room_library/quiet_room_library_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lesson_page_widget.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lessons_path_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/studied_toggle.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart'
     show LessonSessionPage, kLessonParam;
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 
 import 'jp_screen_harness.dart' show holdHttpRequests, pumpStudyScreen;
 
@@ -57,8 +62,9 @@ QuietRoomLibraryWidget library() => QuietRoomLibraryWidget(
       articles: Stream<List<ArticlesRecord>>.value(const []),
     );
 
-Finder lessonPage(int lesson) =>
-    find.byWidgetPredicate((w) => w is LessonPageWidget && w.lesson == lesson);
+/// The sheet lesson page of [lessonId], such as `L02.1`.
+Finder sheetLessonPage(String lessonId) => find
+    .byWidgetPredicate((w) => w is SheetLessonPage && w.lessonId == lessonId);
 
 Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(find.text(label));
@@ -68,18 +74,19 @@ Future<void> openTab(WidgetTester tester, String label) async {
 void main() {
   setUpAll(holdHttpRequests);
 
-  testWidgets('the Lessons tab links to the lesson path by its route name',
-      (tester) async {
+  testWidgets(
+      'a row on the Lessons chip pushes that lesson\'s sheet lesson route, '
+      'and the chip has no lesson path link', (tester) async {
     await preloadCourse(tester);
-    final opened = <String>[];
+    String? pushed;
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => library()),
       GoRoute(
-        name: LessonsPathWidget.routeName,
-        path: LessonsPathWidget.routePath,
-        builder: (_, __) {
-          opened.add(LessonsPathWidget.routeName);
-          return const Text('the lesson path');
+        name: SheetLessonPage.routeName,
+        path: SheetLessonPage.routePath,
+        builder: (_, state) {
+          pushed = state.uri.queryParameters[kLessonParam];
+          return const Text('the sheet lesson page');
         },
       ),
     ]);
@@ -87,28 +94,52 @@ void main() {
     await pumpStudyScreen(tester, const SizedBox());
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await settle(tester);
-
-    final link = find.byKey(kLibraryLessonsLinkKey);
-    expect(link, findsOneWidget);
-    await tester.tap(link);
+    await tester.tap(find.byKey(kLibraryLessonsTabKey));
     await settle(tester);
-    expect(find.text('the lesson path'), findsOneWidget);
-    expect(opened, [LessonsPathWidget.routeName]);
+
+    expect(find.text('Every lesson in your course, in order'), findsNothing,
+        reason: 'the Lessons link to the lesson path is gone (PIN-6)');
+    final row = find.byKey(libraryLessonRowKey('L30.1'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await settle(tester);
+    expect(find.text('the sheet lesson page'), findsOneWidget);
+    expect(pushed, 'L30.1');
   });
 
   testWidgets(
-      'a lesson pill on the Library\'s Your tree pushes that lesson\'s session route',
+      'a row on the Lessons chip with no router opens the sheet lesson page',
       (tester) async {
+    await preloadCourse(tester);
+    await pumpStudyScreen(tester, library());
+    await settle(tester);
+    await tester.tap(find.byKey(kLibraryLessonsTabKey));
+    await settle(tester);
+
+    final row = find.byKey(libraryLessonRowKey('L02.1'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await settle(tester);
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is SheetLessonPage && w.lessonId == 'L02.1'),
+        findsOneWidget);
+    expect(find.byType(LessonSessionPage), findsNothing);
+  });
+
+  testWidgets(
+      'a lesson pill on the Library\'s Your tree pushes that lesson\'s sheet lesson '
+      'route', (tester) async {
     await preloadCourse(tester);
     String? pushed;
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, __) => library()),
       GoRoute(
-        name: LessonSessionPage.routeName,
-        path: LessonSessionPage.routePath,
+        name: SheetLessonPage.routeName,
+        path: SheetLessonPage.routePath,
         builder: (_, state) {
           pushed = state.uri.queryParameters[kLessonParam];
-          return const Text('the lesson session');
+          return const Text('the sheet lesson page');
         },
       ),
     ]);
@@ -123,25 +154,27 @@ void main() {
     await tester.ensureVisible(pill);
     await tester.tap(pill);
     await settle(tester);
-    expect(find.text('the lesson session'), findsOneWidget);
+    expect(find.text('the sheet lesson page'), findsOneWidget);
     expect(pushed, 'L30.1');
   });
 
-  testWidgets('the Library has no course lesson rows and no Sheets tab',
+  testWidgets('the Library has no Sheets tab and opens no page on a chip tap',
       (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
     await settle(tester);
 
-    expect(find.text('Sheets'), findsNothing);
-    expect(find.byType(StudiedSheetsList), findsNothing);
-    for (final l in [5, 30, 31, 45]) {
-      expect(find.textContaining('第$l課'), findsNothing, reason: '第$l課');
+    for (final chip in [kLibraryTreeTabKey, kLibraryLessonsTabKey]) {
+      await tester.tap(find.byKey(chip));
+      await settle(tester);
+      expect(find.text('Sheets'), findsNothing);
+      expect(find.byType(StudiedSheetsList), findsNothing);
+      expect(find.byType(SheetLessonPage), findsNothing);
     }
-    expect(find.byType(LessonPageWidget), findsNothing);
   });
 
-  testWidgets('a Sheets row opens its lesson page', (tester) async {
+  testWidgets('a Sheets row opens its lesson\'s sheet lesson page',
+      (tester) async {
     await preloadCourse(tester);
     final store = JpStoreMemory();
     await pumpStudyScreen(tester,
@@ -152,15 +185,16 @@ void main() {
     expect(title, findsOneWidget);
     await tester.tap(title);
     await settle(tester);
-    expect(lessonPage(2), findsOneWidget);
+    expect(sheetLessonPage('L02.1'), findsOneWidget);
 
-    Navigator.of(tester.element(lessonPage(2))).pop();
+    Navigator.of(tester.element(sheetLessonPage('L02.1'))).pop();
     await settle(tester);
+    expect(find.byType(SheetLessonPage), findsNothing);
     final grammarRow = find.byKey(sheetOpenKey(StudiedKind.grammar, 26));
     await tester.ensureVisible(grammarRow);
     await tester.tap(grammarRow);
     await settle(tester);
-    expect(lessonPage(26), findsOneWidget);
+    expect(sheetLessonPage('L26.1'), findsOneWidget);
   });
 
   testWidgets('the Studied switch keeps its own tap and opens no page',
@@ -175,15 +209,16 @@ void main() {
     expect(tester.widget<Switch>(find.byKey(key)).value, isFalse);
     await tester.tap(find.byKey(key));
     await settle(tester);
-    expect(find.byType(LessonPageWidget), findsNothing);
+    expect(find.byType(SheetLessonPage), findsNothing);
     expect(find.byType(StudiedSheetsList), findsOneWidget);
     expect(tester.widget<Switch>(find.byKey(key)).value, isTrue);
     final set = await tester.runAsync(() => studiedLessons(store));
     expect(set!.wordLessons, {2});
   });
 
-  testWidgets('a Sheets row under the app router pushes the lesson page route',
-      (tester) async {
+  testWidgets(
+      'a Sheets row under the app router pushes the sheet lesson route of its '
+      'lesson', (tester) async {
     await preloadCourse(tester);
     String? pushed;
     final router = GoRouter(routes: [
@@ -192,11 +227,11 @@ void main() {
           builder: (_, __) =>
               Scaffold(body: StudiedSheetsList(catalog: catalog))),
       GoRoute(
-        name: LessonPageWidget.routeName,
-        path: LessonPageWidget.routePath,
+        name: SheetLessonPage.routeName,
+        path: SheetLessonPage.routePath,
         builder: (_, state) {
-          pushed = state.uri.queryParameters['lesson'];
-          return const Text('the lesson page');
+          pushed = state.uri.queryParameters[kLessonParam];
+          return const Text('the sheet lesson page');
         },
       ),
     ]);
@@ -207,7 +242,7 @@ void main() {
 
     await tester.tap(find.text('第5課 words'));
     await settle(tester);
-    expect(find.text('the lesson page'), findsOneWidget);
-    expect(pushed, '5');
+    expect(find.text('the sheet lesson page'), findsOneWidget);
+    expect(pushed, 'L05.1');
   });
 }

@@ -115,7 +115,8 @@ defines `extractSheet`, which runs when the app adds a `sheet` material. It also
 `renderSheetVoices` from `voices.js` and `cropSheetPictures` from `pictures.js`, which run
 when the learner taps Looks right. Each trigger adds to the account's usage count in
 `users/{uid}/jp_usage/{yyyy-mm}`
-(`extractions`, `voices`, `crops`), and only these functions write it.
+(`extractions`, `countChecks`, `voices`, `crops`), and only these functions write it. The
+extraction trigger adds both `extractions` and, for its count check, `countChecks`.
 
 Deploy it after the rules above, in this order:
 
@@ -168,7 +169,8 @@ further:
   scores the new pair.
 * **The function's timeout.** The app shows a sheet still extracting past
   `kExtractionTimeout` (in `sheet_upload.dart`) as failed. Keep it equal to
-  `timeoutSeconds` in `index.js`.
+  `timeoutSeconds` in `index.js`. `RUN_BUDGET_MS` in `extract.js` must stay below it, and
+  `extract.test.js` checks that.
 
 A learner past the monthly cap sees the cap line in the job view, and the material fails
 with `failure: 'cap'`. The count resets with the calendar month (UTC). To read an account's

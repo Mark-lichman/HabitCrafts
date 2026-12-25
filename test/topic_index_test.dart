@@ -5,8 +5,7 @@
 // readings, form names, counters, use labels and catalog search terms are found too; a use
 // lists its grammar points and particles; each browse set holds what it names; a topic counts
 // its items by state and never as a bare percentage; and the topic pill follows the roll-up
-// (Mastered when every item is Mastered, Shaky when any is Shaky, Learning when any has an
-// attempt, New otherwise).
+// (Mastered when every item is Mastered, Learning when any has an attempt, New otherwise).
 
 import 'dart:convert';
 import 'dart:io';
@@ -189,11 +188,26 @@ void main() {
           isTrue);
     });
 
-    test('Due today, Shaky and Not yet known come from the record', () {
+    test('the browse sets end with the record sets Due today and Not yet known',
+        () {
+      expect([
+        for (final s in BrowseSet.values) browseSetLabel(s)
+      ], [
+        'By use',
+        'Verb forms',
+        'Verb groups',
+        'Counters and tables',
+        'Words by lesson',
+        'Due today',
+        'Not yet known',
+      ]);
+    });
+
+    test('Due today and Not yet known come from the record', () {
       final index = indexOf(
         states: {
           'L02_00': MasteryStatus.learning,
-          'L02_01': MasteryStatus.shaky,
+          'L02_01': MasteryStatus.waiting,
           // An early hinted answer: Learning by its badge, but with no schedule and no
           // seed, so it is still not yet known.
           'L02_03': MasteryStatus.learning,
@@ -206,8 +220,6 @@ void main() {
       );
       final due = index.browse(BrowseSet.dueToday).single;
       expect(due.itemIds, unorderedEquals(['L02_00', 'L02_02']));
-      final shaky = index.browse(BrowseSet.shaky).single;
-      expect(shaky.itemIds, ['L02_01']);
       final notYet = index.browse(BrowseSet.notYetKnown).single;
       expect(notYet.itemIds, contains('L02_03'));
       expect(notYet.itemIds, isNot(contains('L02_00')));
@@ -228,12 +240,12 @@ void main() {
   group('counts and the roll-up pill (D16)', () {
     test('the pill rules', () {
       const m = MasteryStatus.mastered,
-          s = MasteryStatus.shaky,
+          w = MasteryStatus.waiting,
           l = MasteryStatus.learning,
           n = MasteryStatus.neu;
       expect(rollUp([m, m, m]), m, reason: 'every item Mastered');
-      expect(rollUp([m, m, s]), s, reason: 'any Shaky');
-      expect(rollUp([s, n, n]), s, reason: 'Shaky outranks the rest');
+      expect(rollUp([m, m, w]), l,
+          reason: 'a Waiting item is not yet Mastered');
       expect(rollUp([m, n]), l, reason: 'some attempted, not all Mastered');
       expect(rollUp([l, n, n]), l);
       expect(rollUp([n, n]), n, reason: 'nothing attempted');
@@ -245,18 +257,18 @@ void main() {
       final ids = use.itemIds;
       final index = indexOf(states: {
         ids[0]: MasteryStatus.mastered,
-        ids[1]: MasteryStatus.shaky,
+        ids[1]: MasteryStatus.waiting,
         ids[2]: MasteryStatus.learning,
       });
       final topic = index.use('condition')!;
       expect(topic.counts.mastered, 1);
-      expect(topic.counts.shaky, 1);
-      expect(topic.counts.learning, 1);
+      expect(topic.counts.learning, 2,
+          reason: 'a Waiting item counts under learning');
       expect(topic.counts.neu, ids.length - 3);
       expect(topic.counts.total, ids.length);
-      expect(topic.pill, MasteryStatus.shaky);
+      expect(topic.pill, MasteryStatus.learning);
       expect(topic.counts.label,
-          '1 of ${ids.length} mastered · 1 shaky · 1 learning · ${ids.length - 3} new');
+          '1 of ${ids.length} mastered · 2 learning · ${ids.length - 3} new');
       expect(topic.counts.label, isNot(contains('%')));
 
       final all = indexOf(states: {

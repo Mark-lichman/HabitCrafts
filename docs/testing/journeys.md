@@ -318,7 +318,7 @@ format in `attempt.dart` (`kFormatCreditsNeeded`), the check windows in `mastery
 (`kCheckWindows`) and the daily check cap in `check_scheduler.dart` (`kChecksPerDay`). The spec is
 `docs/learning-and-mastery-pathways.md`.
 
-**Steps:** launch → the Japanese home → the hero's Start → the cards: teach cards, then practice,
+**Steps:** launch → Today → the hero's Start → the cards: teach cards, then practice,
 then surprise checks → the done card → back to the home.
 
 **Assertions:**
@@ -341,14 +341,16 @@ then surprise checks → the done card → back to the home.
    and the day's counts. Back on the home, the done
    card says "Done. Close the app." (`kDoneCloseApp`) and what the practice moved on the goal
    (`movedLine` in `tonight_card.dart`), and no check date shows.
-8. A launch after `kReturnModeDaysMissed` or more missed days opens Welcome back with New paused.
+8. A launch after `kReturnModeDaysMissed` or more missed days shows the Welcome back card on
+   Today, in place of the Tonight card, with New paused.
 
 **Data:** the JP event log (`jp_events`), the day plan (`jp_days`), course material on the
 account.
 
 **Covered by:** `test/daily_practice_test.dart`, `test/session_widget_test.dart`,
-`test/probe_widgets_test.dart`, `test/quiet_room_japanese_test.dart`,
-`test/speech_service_test.dart`, `test/welcome_back_test.dart`.
+`test/probe_widgets_test.dart`, `test/quiet_room_today_tonight_test.dart`,
+`test/speech_service_test.dart`, `test/welcome_back_test.dart`,
+`test/today_welcome_back_test.dart`.
 
 ---
 
@@ -371,7 +373,7 @@ the home.
 5. When every format is earned today, the card says nothing is left to practice
    (`kExtraPracticeEmpty`).
 
-**Covered by:** `test/daily_practice_test.dart`, `test/quiet_room_japanese_test.dart`.
+**Covered by:** `test/daily_practice_test.dart`, `test/quiet_room_today_tonight_test.dart`.
 
 ---
 
@@ -463,12 +465,41 @@ Assertion 2 needs the phone (test plan section 6).
 
 ---
 
+## J19 — Study tasks from Today, in one shell
+
+**Actor:** signed-in learner · **Status:** UNVERIFIED (added 2026-12-25 for
+`docs/plans/2026-12-19-navigation-and-journeys.md`)
+
+**Preconditions:** signed in and onboarded, on Today, with at least one sheet lesson.
+
+**Steps:** from Today, walk each study task in the plan's Ranked paths table: daily practice, the
+suggested lesson, another lesson, a lesson's parts, word or pattern search, Discuss with Mari,
+a lesson's due items, an item's Practice now, a topic, Your tree and a drill.
+
+**Assertions:**
+1. Each task takes at most its target taps from the Ranked paths table. Only a search adds typing.
+2. Every Japanese study screen is reached inside the shell. The bar shows Today, Goals, Library,
+   Progress and You, and a tab switch goes through `goToQuietRoomTab`, so it never grows the back
+   stack.
+3. Every lesson row, in Your tree and in Library's Lessons, and Today's All parts open the one
+   sheet lesson page.
+4. The Study record opens only from Progress. Devices and Sign out sit only on You.
+5. No screen or route of the old Japanese home is reachable.
+
+The routes live in `lib/flutter_flow/nav/nav.dart`. This journey copies none of them.
+
+**Covered by:** `test/journey_taps_test.dart`, `test/lesson_rows_open_page_test.dart`,
+`test/profile_page_trim_test.dart`. A phone walk of the same ranks is a deferred check for Mark.
+
+---
+
 ## Coverage summary
 
-Eighteen journeys. J13 to J18 follow the Learning and Mastery build plan. **Six are known broken**
-(J4, J5, J8, J10, J11, J12) and the remaining twelve are unverified. J6, J7, and J9 each contain
-individual assertions that already fail. The Japanese journeys (J13 to J18) keep the study record
-on the device and sync it to the account (`jp_events`, `jp_days`).
+Nineteen journeys. J13 to J18 follow the Learning and Mastery build plan, and J19 follows the
+navigation and journeys plan. **Six are known broken** (J4, J5, J8, J10, J11, J12) and the
+remaining thirteen are unverified. J6, J7, and J9 each contain individual assertions that already
+fail. The Japanese journeys (J13 to J19) keep the study record on the device and sync it to the
+account (`jp_events`, `jp_days`).
 
 Reading down the list, the pattern is that **the create paths mostly work and the lifecycle paths
 do not** — creating habits, check-ins, groups, and messages is intact, while finishing, editing,

@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart'
     show QuietRoomReviewPage;
+import '/quiet_room/course_source.dart' show CourseNoMaterial;
 import '/quiet_room/lesson_catalog.dart';
 
 /// The decoded grammar file as a map, for the screens that still read it by key.
@@ -28,6 +29,19 @@ class JpGrammarData {
   /// follows each.
   static Future<Map<String, dynamic>> load() async =>
       (await LessonCatalog.grammar()).raw;
+
+  /// [load], or null for an account whose only material is its own sheets
+  /// ([CourseNoMaterial]), the same rule as `ItemCatalog.loadOrNoCourse`. Such an account
+  /// has no course grammar to read, so the seed step and the daily session go on without
+  /// it. Any other failure throws.
+  static Future<Map<String, dynamic>?> loadOrNoCourse() async {
+    try {
+      return await load();
+    } on CourseNoMaterial {
+      // quiet: no course is a state of the account, and its ready sheets may stand alone
+      return null;
+    }
+  }
 }
 
 /// Mari's tracking columns that the screen offers (can use it, review needed), kept on
@@ -125,7 +139,7 @@ class BackToPracticeBar extends StatelessWidget {
 /// Canvas ground, a back arrow, and content held to the reading width, or to [maxWidth]
 /// when a screen sets it. With [fromCard] the
 /// [BackToPracticeBar] sits over the content. With no screen below, the back arrow goes to
-/// the Japanese home (`/`, #266).
+/// the start screen (`/`, #266): Today signed in, the login signed out.
 class QrStudyScaffold extends StatelessWidget {
   const QrStudyScaffold(
       {super.key,

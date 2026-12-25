@@ -23,6 +23,12 @@
 // with the ticked set, the device's
 // `SharedPreferences` and the decoded `jp_grammar.json`, passed together so the v2 keys import
 // through the store's migration. The seed writes no attempt and no clear (PIN-7).
+//
+// An account whose only material is its own sheets has no course grammar
+// (`JpGrammarData.loadOrNoCourse` gives null). Its Confirm seeds the ticked lessons and the
+// studied set as above, but passes no prefs and no grammar, so the v2 import does not run:
+// the v2 keys name course grammar points, which this account has none of. The import's flag
+// stays unset. Any other grammar load failure fails the Confirm as before.
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -44,9 +50,9 @@ import 'studied.dart' show studiedLessons;
 export 'seed.dart' show catalogLessons;
 
 /// The `SharedPreferences` key an older build kept the grammar lesson last opened under. The
-/// lesson now lives in the study store as `last_lesson` events, which the grammar screen and
-/// the lesson path write (ASK-11, plan 2026-11-19, Task 13). The store's one-time import
-/// (`importSpeakAndLessonPrefs`) reads this key; nothing writes it any more.
+/// lesson now lives in the study store as `last_lesson` events, which the grammar screen writes
+/// (ASK-11, plan 2026-11-19, Task 13). The store's one-time import (`importSpeakAndLessonPrefs`)
+/// reads this key; nothing writes it any more.
 const String kLastGrammarLessonKey = 'jp.grammar.lastLesson';
 
 /// The toggle beside each section heading: Select all, or Clear all when every lesson of the
@@ -96,9 +102,6 @@ class SeedConfirmWidget extends StatefulWidget {
     this.clock = const SystemClock(),
     this.onSeeded,
   });
-
-  static String routeName = 'quietRoomSeedConfirm';
-  static String routePath = '/quietRoomSeedConfirm';
 
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
@@ -162,13 +165,14 @@ class _SeedConfirmWidgetState extends State<SeedConfirmWidget> {
     });
     try {
       final now = widget.clock.now();
+      final grammar = await JpGrammarData.loadOrNoCourse();
       await seedFromLessons(
         localDay(now),
         _store!,
         _catalog!,
         lessons: SeedLessons(wordLessons: _words, grammarLessons: _grammar),
-        prefs: await SharedPreferences.getInstance(),
-        grammar: await JpGrammarData.load(),
+        prefs: grammar == null ? null : await SharedPreferences.getInstance(),
+        grammar: grammar,
         nowUtc: now.toUtc(),
       );
     } catch (e, s) {

@@ -423,8 +423,6 @@ void main() {
     test('each item of a skill reads Mastered, waiting or learning', () {
       expect(skillItemStateOf(state('x', MasteryStatus.mastered)),
           SkillItemState.mastered);
-      expect(skillItemStateOf(state('x', MasteryStatus.shaky)),
-          SkillItemState.mastered);
       expect(skillItemStateOf(state('x', MasteryStatus.waiting)),
           SkillItemState.waiting);
       expect(skillItemStateOf(state('x', MasteryStatus.learning)),

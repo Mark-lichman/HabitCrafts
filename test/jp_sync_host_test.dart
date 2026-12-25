@@ -4,8 +4,8 @@
 // anonymous or signed-out user. On the web, sign-out, account delete, and losing the user when
 // nothing is unsynced empty this browser's study record through the store wipe, which also
 // clears the sync cursor and the replay flag. A browser record that belongs to another account is wiped before
-// it can reach the new account. The profile page's "Signed-in devices" entry opens the
-// devices page.
+// it can reach the new account. The devices page opens from You's Devices row
+// (test/you_page_test.dart); the profile page has no entry since the navigation plan's Task 11.
 //
 // The two operator rulings (Checkpoint 2026-11-20): (a) on the web, a failed last sync with
 // answers left to push stops sign-out until the user picks "wait" or "sign out anyway", and
@@ -27,13 +27,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
-import 'package:habit_craft/components/pages/devices_page/devices_page_widget.dart';
-import 'package:habit_craft/components/pages/profile_page/profile_page_widget.dart'
-    show ProfileDevicesEntry;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -48,6 +44,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
     show kStudiedFlag;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show decodeStudyExport, encodeStudyExport;
+import 'package:habit_craft/quiet_room/study_habit.dart'
+    show kStudyHabitAskedMetaKey, kStudyHabitMetaKey;
+import 'package:habit_craft/quiet_room/tree/tree_term_info.dart'
+    show kTreeTipSeenMetaKey;
 
 import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 
@@ -819,6 +819,29 @@ void main() {
           expect(rig.errors, isEmpty);
         });
 
+        // Operator ruling 2026-12-25: the habit and the first-run tip belong to the account
+        // that goes, so the new account is asked the habit once and sees the tip once, as on
+        // the web, where the wipe clears them.
+        test(
+            '"${choice.name}" clears the habit, the habit asked and the tip seen '
+            'flags, and keeps the device id', () async {
+          final rig = await phoneOfA(choice);
+          final deviceId = await rig.store.deviceId();
+          await rig.store.putMeta(kStudyHabitMetaKey, '{"when":"evening"}');
+          await rig.store.putMeta(kStudyHabitAskedMetaKey, '1');
+          await rig.store.putMeta(kTreeTipSeenMetaKey, '1');
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(rig.asked, ['a']);
+          expect(await rig.store.meta(kStudyHabitMetaKey), isNull);
+          expect(await rig.store.meta(kStudyHabitAskedMetaKey), isNull);
+          expect(await rig.store.meta(kTreeTipSeenMetaKey), isNull);
+          expect(await rig.store.meta(kDeviceIdMetaKey), deviceId);
+          expect(await rig.store.deviceId(), deviceId);
+          expect(rig.errors, isEmpty);
+        });
+
         // Operator ruling 2026-12-04: the backfill ignores the studied toggles this device
         // makes after the switch, so the switch keeps its time by the store's clock.
         test('"${choice.name}" keeps the switch time for the studied backfill',
@@ -1442,28 +1465,6 @@ void main() {
           'Android phone');
       expect(
           jpDeviceName(isWeb: false, platform: TargetPlatform.iOS), 'iPhone');
-    });
-  });
-
-  group('the profile page entry', () {
-    testWidgets('"Signed-in devices" opens the devices page', (tester) async {
-      final router = GoRouter(routes: [
-        GoRoute(
-            path: '/',
-            builder: (_, __) => const Scaffold(body: ProfileDevicesEntry())),
-        GoRoute(
-            name: DevicesPageWidget.routeName,
-            path: DevicesPageWidget.routePath,
-            builder: (_, __) => const Scaffold(body: Text('devices page'))),
-      ]);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-
-      expect(find.text(kDevicesTitle), findsOneWidget);
-      await tester.tap(find.text(kDevicesTitle));
-      await tester.pumpAndSettle();
-
-      expect(find.text('devices page'), findsOneWidget);
     });
   });
 }

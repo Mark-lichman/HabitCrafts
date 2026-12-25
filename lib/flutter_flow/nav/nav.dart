@@ -29,18 +29,12 @@ import '/components/pages/quiet_room_practice/quiet_room_practice_widget.dart';
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart' show kFromCard;
 import '/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart';
 import '/components/pages/quiet_room_grammar/quiet_room_grammar_widget.dart';
-import '/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import '/components/pages/quiet_room_grammar/quiet_room_speak_widget.dart';
 import '/components/pages/quiet_room_mastery/discuss_list_widget.dart';
 import '/components/pages/quiet_room_mastery/item_detail_widget.dart';
-import '/components/pages/quiet_room_mastery/lesson_page_widget.dart';
-import '/components/pages/quiet_room_mastery/lessons_path_widget.dart';
 import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart';
-import '/components/pages/quiet_room_mastery/seed_confirm_widget.dart';
 import '/components/pages/quiet_room_mastery/topic_page_widget.dart';
-import '/components/pages/quiet_room_mastery/topics_widget.dart';
-import '/components/pages/quiet_room_mastery/welcome_back_widget.dart';
 import '/quiet_room/goals/all_goals_widget.dart';
 import '/quiet_room/goals/big_goal_widget.dart';
 import '/quiet_room/goals/goal_setup_widget.dart';
@@ -51,11 +45,9 @@ import '/quiet_room/goals/skill_detail_widget.dart';
 import '/quiet_room/goals/starter_tree_widget.dart';
 import '/quiet_room/lessons/lesson_session_page.dart'
     show LessonSessionPage, kLessonFromParam, kLessonParam, lessonFromTree;
+import '/quiet_room/lessons/sheet_lesson_page.dart' show SheetLessonPage;
+import '/quiet_room/tree/tree_guide_page.dart' show TreeGuidePage;
 import '/quiet_room/tree/your_tree_widget.dart' show YourTreeWidget;
-import '/quiet_room/onboarding/first_day_step.dart'
-    show onboardingFirstDaySteps;
-import '/quiet_room/onboarding/goal_steps.dart'
-    show firebaseOnboardingGoalSteps;
 import '/quiet_room/onboarding/onboarding_gate.dart';
 import '/quiet_room/onboarding/onboarding_state.dart'
     show firebaseOnboardingCheck;
@@ -129,7 +121,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
       refreshListenable: appStateNotifier,
       navigatorKey: appNavigatorKey,
       // Signed out, the app opens on the login screen (plan 2026-11-30, Task 29, #306). The
-      // course loads from the signed-in account, so a signed-out Japanese home had nothing to
+      // course loads from the signed-in account, so a signed-out study screen had nothing to
       // show but a course error. `/`, `/homePage` and the error route all open the login, on
       // the phone and the web. Signed in, they open Today, or `/onboarding` until the
       // account is onboarded (onboarding plan Task 9). A sign-in at `/` re-runs the
@@ -148,8 +140,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           builder: (context, params) => QuietRoomLaunchWidget(),
         ),
         FFRoute(
-          // The Quiet Room sign-in. The Japanese home's Sign in to sync link opens it
-          // with `next` set, so sign-in returns to study.
+          // The Quiet Room sign-in. A link that opens it with `next` set returns to that
+          // route after sign-in.
           name: QuietRoomLoginWidget.routeName,
           path: QuietRoomLoginWidget.routePath,
           builder: (context, params) => QuietRoomLoginWidget(
@@ -169,16 +161,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           // Onboarding (onboarding plan Task 9). The start gate sends an account here until
           // its onboarding is done. It keeps the generated page's name and path, and the
-          // generated OnboardingWidget is deleted. The Quiet Room onboarding steps fill it
-          // (onboarding plan Task 14, onboarding_widget.dart), with the north star, goal,
-          // habit and tree steps after the level (Task 15, goal_steps.dart), and the first
-          // lesson step last (Task 16, first_day_step.dart).
+          // generated OnboardingWidget is deleted. The one-screen start fills it (navigation
+          // and journeys plan Task 13, onboarding_widget.dart): What will you study?, then the
+          // first practice session, then Today. It takes no step map.
           name: OnboardingWidget.routeName,
           path: OnboardingWidget.routePath,
-          builder: (context, params) => FirebaseOnboardingWidget(laterSteps: {
-            ...firebaseOnboardingGoalSteps(),
-            ...onboardingFirstDaySteps(),
-          }),
+          builder: (context, params) => const FirebaseOnboardingWidget(),
         ),
         FFRoute(
           name: HomePageWidget.routeName,
@@ -229,16 +217,6 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           ),
         ),
         FFRoute(
-          name: QuietRoomJapaneseWidget.routeName,
-          path: QuietRoomJapaneseWidget.routePath,
-          // The Japanese home by name. Each tab is a query on this path (Task 27: Today,
-          // `?tab=lessons` and `?tab=topics`), because a tab tap is a `go` on the path the
-          // home is on. QuietRoomJapaneseWidget runs `onLaunch` before it builds the home.
-          builder: (context, params) => QuietRoomJapaneseWidget(
-            tab: homeTabOf(params.getParam('tab', ParamType.String)),
-          ),
-        ),
-        FFRoute(
           name: QuietRoomGrammarWidget.routeName,
           path: QuietRoomGrammarWidget.routePath,
           builder: (context, params) => QuietRoomGrammarWidget(
@@ -279,13 +257,9 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           path: QuietRoomReviewPage.routePath,
           builder: (context, params) => const QuietRoomReviewPage(),
         ),
-        // Topics, the topic page and the item page (plan 2026-11-02, Task 23). Each reads the
-        // record itself, so a deep link or a refresh lands on the same topic or item.
-        FFRoute(
-          name: QuietRoomTopicsWidget.routeName,
-          path: QuietRoomTopicsWidget.routePath,
-          builder: (context, params) => const QuietRoomTopicsWidget(),
-        ),
+        // The topic page and the item page (plan 2026-11-02, Task 23). Each reads the record
+        // itself, so a deep link or a refresh lands on the same topic or item. The topic
+        // search has no route: it lives in the Library's Search chip.
         FFRoute(
           name: TopicPageWidget.routeName,
           path: TopicPageWidget.routePath,
@@ -302,29 +276,13 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
             itemId: params.getParam('item', ParamType.String) ?? '',
           ),
         ),
-        // The Discuss with Mari list (plan 2026-11-06, Task 4), from Today's quiet links. It
-        // reads the marks itself, so a refresh lands on the same list.
+        // The Discuss with Mari list (plan 2026-11-06, Task 4), from Library's Practice tools and
+        // from Today's practice card. It reads the marks itself, so a refresh lands on the same
+        // list.
         FFRoute(
           name: DiscussListWidget.routeName,
           path: DiscussListWidget.routePath,
           builder: (context, params) => const DiscussListWidget(),
-        ),
-        // The lesson path and the lesson page (plan 2026-11-02, Task 26). Each reads the record
-        // itself, so a deep link or a refresh lands on the same list or lesson.
-        FFRoute(
-          name: LessonsPathWidget.routeName,
-          path: LessonsPathWidget.routePath,
-          builder: (context, params) => const LessonsPathWidget(),
-        ),
-        FFRoute(
-          name: LessonPageWidget.routeName,
-          path: LessonPageWidget.routePath,
-          builder: (context, params) => LessonPageWidget(
-            lesson: params.getParam('lesson', ParamType.int) ??
-                kPathFirstGrammarLesson,
-            particleId: params.getParam('particle', ParamType.String),
-            fromCard: _fromCard(params),
-          ),
         ),
         // Your tree and the lesson session (plan 2026-12-16-lessons-and-learning-tree, Task
         // 11). Each reads the course's lessons and the record itself, so a link or a web
@@ -343,22 +301,31 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
                 params.getParam(kLessonFromParam, ParamType.String)),
           ),
         ),
-        // The signed-in devices list (plan 2026-11-19, Task 7), from the profile page. It reads
-        // the server itself and asks to sign in when nobody is, so a deep link lands safely.
+        // The sheet lesson page (plan 2026-12-19-navigation-and-journeys, Task 4). It reads
+        // the course's lessons and the record itself, so a link or a web reload lands on the
+        // same lesson.
+        FFRoute(
+          name: SheetLessonPage.routeName,
+          path: SheetLessonPage.routePath,
+          builder: (context, params) => SheetLessonPage(
+            lessonId: params.getParam(kLessonParam, ParamType.String) ?? '',
+          ),
+        ),
+        // How your tree grows (plan 2026-12-19-navigation-and-journeys, Task 13, D16). The
+        // "i" notes open it with `openTreeGuide`, by this route's name, and a link or a web
+        // reload lands on it.
+        FFRoute(
+          name: TreeGuidePage.routeName,
+          path: TreeGuidePage.routePath,
+          builder: (context, params) => const TreeGuidePage(),
+        ),
+        // The signed-in devices list (plan 2026-11-19, Task 7), from the You page's Devices row.
+        // It reads the server itself and asks to sign in when nobody is, so a deep link lands
+        // safely.
         FFRoute(
           name: DevicesPageWidget.routeName,
           path: DevicesPageWidget.routePath,
           builder: (context, params) => const DevicesPageWidget(),
-        ),
-        FFRoute(
-          name: WelcomeBackWidget.routeName,
-          path: WelcomeBackWidget.routePath,
-          builder: (context, params) => const WelcomeBackWidget(),
-        ),
-        FFRoute(
-          name: SeedConfirmWidget.routeName,
-          path: SeedConfirmWidget.routePath,
-          builder: (context, params) => const SeedConfirmWidget(),
         ),
         FFRoute(
           name: QuietRoomPracticeWidget.routeName,

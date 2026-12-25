@@ -3,8 +3,10 @@
 // The toggle on a Review session card, on a practice card and on the item page sets the item's
 // Discuss mark and a second tap clears it; a mark writes no attempt and leaves the schedule, the
 // mastery state and the day's position as they were; a card answered after a mark is graded as
-// if it had none. The list is reached from Today's quiet links under the router, its link counts
-// the marks, each row opens its item page, and "Discussed" clears the row. A mark carried
+// if it had none. The list is reached from Today's practice card under the router, whose
+// "Discuss with Mari (N)" counts the marks and shows only above 0 (plan
+// 2026-12-19-navigation-and-journeys, Task 9, PIN-13). Each row opens its item page, and
+// "Discussed" clears the row. A mark carried
 // through export and import shows in the list on the importing store.
 
 import 'dart:convert';
@@ -14,7 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_auth/quiet_room_login_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/discuss_list_widget.dart';
@@ -30,7 +31,12 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show discussCountLabel, kTonightDiscussKey;
+import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart'
+    show EmptyGoalSource;
 
 import 'jp_screen_harness.dart';
 
@@ -165,8 +171,7 @@ void main() {
         DiscussMark(itemId: id, atUtc: DateTime.utc(2026, 11, 6, 10, minute));
     expect(discussOrder([m('c', 2), m('b', 1), m('a', 2)]).map((x) => x.itemId),
         ['b', 'a', 'c']);
-    expect(discussLinkLabel(0), kDiscussWithMari);
-    expect(discussLinkLabel(3), '$kDiscussWithMari · 3');
+    expect(discussCountLabel(3), '$kDiscussWithMari (3)');
   });
 
   group('the toggle on a session card', () {
@@ -306,16 +311,20 @@ void main() {
       return store;
     }
 
-    /// Today under a router with the Discuss list and a stand-in study record page. A test
-    /// that moves the day under Today passes its own [clock] and sets it later.
+    /// The signed-in Today under a router with the Discuss list and a stand-in study record
+    /// page, so a push to the record would show. A test that moves the day under Today passes
+    /// its own [clock] and sets it later.
     Future<GoRouter> pumpToday(WidgetTester tester, JpStore store,
         {FixedClock? clock}) async {
       final Clock clock0 = clock ?? FixedClock(at(today));
       final router = GoRouter(routes: [
         GoRoute(
             path: '/',
-            builder: (_, __) => QuietRoomJapaneseWidget(
-                store: store, catalog: catalog, clock: clock0)),
+            builder: (_, __) => QuietRoomTodayWidget(
+                store: store,
+                catalog: catalog,
+                clock: clock0,
+                goals: const EmptyGoalSource())),
         GoRoute(
           name: DiscussListWidget.routeName,
           path: DiscussListWidget.routePath,
@@ -326,11 +335,6 @@ void main() {
           name: MasteryDebugWidget.routeName,
           path: MasteryDebugWidget.routePath,
           builder: (_, __) => const Text('the record'),
-        ),
-        GoRoute(
-          name: kSignInRouteName,
-          path: '/sign-in',
-          builder: (_, __) => const Text('the sign-in page'),
         ),
       ]);
       addTearDown(router.dispose);
@@ -370,8 +374,8 @@ void main() {
     });
 
     testWidgets(
-        'the quiet link counts the marks and opens the list; a row opens its '
-        'item and Discussed clears it', (tester) async {
+        'the practice card link opens the list; a row opens its item and Discussed clears it',
+        (tester) async {
       final store = await seeded();
       final a = words[3], b = words[4];
       await store.setDiscuss(a.id,
@@ -383,9 +387,10 @@ void main() {
       ];
       await pumpToday(tester, store);
 
-      expect(
-          find.widgetWithText(TextButton, discussLinkLabel(2)), findsOneWidget);
-      await tapText(tester, discussLinkLabel(2));
+      // The practice card's link carries the count (plan Task 9, PIN-13).
+      expect(find.widgetWithText(TextButton, discussCountLabel(2)),
+          findsOneWidget);
+      await tapText(tester, discussCountLabel(2));
       await tester.pumpAndSettle();
       expect(find.byType(DiscussListWidget), findsOneWidget);
       expect(find.byKey(ValueKey('discuss-row-${a.id}')), findsOneWidget);
@@ -426,8 +431,11 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await settle(tester);
-      expect(find.widgetWithText(TextButton, kDiscussWithMari), findsOneWidget,
-          reason: 'the count goes with the cleared marks');
+      expect(find.byKey(const ValueKey('today-card')), findsOneWidget,
+          reason: 'back on Today');
+      expect(find.byKey(kTonightDiscussKey), findsNothing,
+          reason: 'the list holds no mark, so Today shows no Discuss link');
+      expect(find.textContaining(kDiscussWithMari), findsNothing);
     });
 
     testWidgets('a mark carried through export and import shows in the list',
@@ -444,7 +452,7 @@ void main() {
       await seeded(target);
       await pumpToday(tester, target);
 
-      await tapText(tester, discussLinkLabel(1));
+      await tapText(tester, discussCountLabel(1));
       await tester.pumpAndSettle();
       expect(find.byKey(ValueKey('discuss-row-${item.id}')), findsOneWidget);
       expect(find.text('ask Mari'), findsOneWidget);
@@ -458,7 +466,7 @@ void main() {
       final item = words[6];
       await store.setDiscuss(item.id, atUtc: at(today));
       await pumpToday(tester, store);
-      await tapText(tester, discussLinkLabel(1));
+      await tapText(tester, discussCountLabel(1));
       await tester.pumpAndSettle();
 
       final capture = ReportCapture();
@@ -475,38 +483,40 @@ void main() {
     });
 
     testWidgets(
-        'back from the study record on a new day resolves the launch once',
+        'back from the Discuss list on a new day resolves the launch once',
         (tester) async {
       final store = _DayWritesStore();
       await seeded(store);
+      await store.setDiscuss(words[7].id, atUtc: at(today));
       final clock = FixedClock(at(today));
       final router = await pumpToday(tester, store, clock: clock);
-      await tapText(tester, 'Study record');
+      // Only Progress opens the Study record (plan Task 9, PIN-5).
+      expect(find.text('Study record'), findsNothing);
+      await tapText(tester, discussCountLabel(1));
       await tester.pumpAndSettle();
-      expect(find.text('the record'), findsOneWidget);
+      expect(find.byType(DiscussListWidget), findsOneWidget);
 
       clock.set(at(today + 1));
       router.pop();
       await tester.pumpAndSettle();
       await settle(tester);
-      expect(find.text('the record'), findsNothing);
+      expect(find.byType(DiscussListWidget), findsNothing);
       expect(store.dayWrites[today + 1], 1,
           reason: 'one onLaunch run writes the new day, not one per caller');
     });
 
-    testWidgets('Sign in to sync opens the sign-in page', (tester) async {
+    // The old Japanese home's Sign in to sync link is gone with the home (plan
+    // 2026-12-19-navigation-and-journeys, Task 3): signed in, Today has nothing to sign in to.
+    testWidgets('Today has no Sign in to sync link', (tester) async {
       final store = await seeded();
       await pumpToday(tester, store);
-      await tapText(tester, 'Sign in to sync');
-      await tester.pumpAndSettle();
-      expect(find.text('the sign-in page'), findsOneWidget);
+      expect(find.text('Sign in to sync'), findsNothing);
     });
 
-    test('the sign-in link names the sign-in route of the app', () {
-      expect(kSignInRouteName, QuietRoomLoginWidget.routeName);
+    test('the app router registers the sign-in pages by name', () {
       final router = createRouter(AppStateNotifier.instance);
       addTearDown(router.dispose);
-      expect(router.namedLocation(kSignInRouteName),
+      expect(router.namedLocation(QuietRoomLoginWidget.routeName),
           QuietRoomLoginWidget.routePath);
       expect(router.namedLocation(QuietRoomForgotPasswordWidget.routeName),
           QuietRoomForgotPasswordWidget.routePath);

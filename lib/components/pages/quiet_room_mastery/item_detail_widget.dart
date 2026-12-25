@@ -77,7 +77,7 @@
 // learning item shows no dates. History rows read a clear as Right.
 //
 // [openItemDetail] opens the page from any list (the study record page's rows, Topics, a topic
-// page, a lesson page, the Discuss with Mari list).
+// page, the Discuss with Mari list).
 
 import 'dart:async';
 
@@ -272,9 +272,8 @@ String formatLeftLine(AttemptFormat format, int left) =>
 List<String> remainingFor(ItemDef item, MasteryState state) {
   switch (state.status) {
     case MasteryStatus.mastered:
-    case MasteryStatus.shaky:
-      // A cached old-rule Shaky item folds as Mastered. A miss after Mastered keeps the label
-      // and resets the checks, so it waits for them again.
+      // A miss after Mastered keeps the label and resets the checks, so it waits for them
+      // again.
       return state.waitsForCheck
           ? [_checksLeftLine(state)]
           : const [kMasteredRemains];
@@ -778,8 +777,7 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
     final String line;
     if (s.waitsForCheck) {
       line = kNextCheckLine;
-    } else if (s.status == MasteryStatus.mastered ||
-        s.status == MasteryStatus.shaky) {
+    } else if (s.status == MasteryStatus.mastered) {
       line = masteredForGoodLine(itemHeading(item));
     } else {
       line = tickRuleLine(ticksToGo(item, s));
@@ -1073,7 +1071,7 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     if (onClose != null) {
       onClose();
     } else {
-      // With no screen below (a direct load), go to the Japanese home (#266).
+      // With no screen below (a direct load), go to the start screen `/` (#266).
       popOrGo(context, '/');
     }
   }
@@ -1107,7 +1105,8 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
     final position = held ? _index : _index + 1;
     final open = held || _phase != _PracticePhase.asking
         ? null
-        : lessonOpenerFor(context, item, widget.openLesson);
+        : lessonOpenerFor(context, item, widget.openLesson,
+            catalog: widget.catalog);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

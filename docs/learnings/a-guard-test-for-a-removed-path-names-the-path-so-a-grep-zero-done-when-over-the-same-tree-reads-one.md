@@ -27,6 +27,11 @@ Phase 6 second rerun (landed tip `4d9f9f9`): Task 32 added `test/course_material
 - Its second test reads the plan file and finds End state 12 by the text `No D4 path remains in the tree ·`. A later plan edit that rewords the line turns CI red with no code change. A missing plan file throws a file error, not an assertion message.
 - Each file holds its own copy of the path list, so one copy can drift alone. If the list changes, edit both.
 
+Phase 10 recurrence (landed tip `1ca6c06`): Task 16 added `test/navigation_docs_test.dart`, which guards that no doc names a retired route or widget. The first draft listed the six retired names as string literals. End states 2 and 5 grep `lib test docs/japanese-lessons.md` for those names and print their markers only on exit 1, so the six literals made both checks fail. The worker's full gate does not run those greps, so it stayed green and only the audit caught it (Major).
+- Fix that landed: the file builds each name at run time from stems (`'quietRoom$stem'` over `Japanese`, `Topics`, `WelcomeBack`, `SeedConfirm`, and `'${stem}Widget'`), and its comment keeps the names out too. No whole name stands in the file.
+- Rule: when a guard test must know a name that a grep-zero check forbids, join the name from fragments. Then re-run the grep and read its marker.
+- Verify still present before acting: Grep `_retiredNames` in `test/navigation_docs_test.dart` @ phase 10 (read from the `_refinery` worktree at the landed tip, rung 2).
+
 Related: [[a-plan-that-deletes-the-shipped-course-must-give-one-task-the-test-and-pipeline-repoint-with-a-sized-fixture]].
 
 Grounding: Grep `assets/lessons` under `test` at the `_refinery` worktree (branch ref equals the landed tip `4d9f9f9`, rung 2) returned `test/course_material_removed_test.dart` and `test/course_material_absent_test.dart`. Verify still present before acting: repeat that Grep.

@@ -1,5 +1,7 @@
 // The onboarding step and the start gate (plan 2026-12-11-onboarding, Task 9, End state 5,
 // A4). `users/{uid}/jp_profile/onboarding` holds the step, the material choice and `done`.
+// Since the one-screen start (plan 2026-12-19-navigation-and-journeys, Task 13), a new
+// document starts at the one question, the material step.
 // The start screen sends a signed-in account to `/onboarding` until `done`. An account with
 // no onboarding document but a goal or a course manifest counts as done, so an account made
 // before onboarding opens Today. The old `showOnboard` flag and the old FlutterFlow
@@ -98,9 +100,11 @@ void main() {
       expect(back.done, isFalse);
     });
 
-    test('a document with no fields starts at the first step, not done', () {
+    test('a document with no fields starts at the one question, not done', () {
       final state = OnboardingState.fromMap(const {});
-      expect(state.step, kOnboardingStepWelcome);
+      expect(state.step, kOnboardingStepMaterial);
+      expect(const OnboardingState().step, kOnboardingStepMaterial,
+          reason: 'the welcome step is gone (navigation and journeys Task 13)');
       expect(state.material, isNull);
       expect(state.sampleId, isNull);
       expect(state.done, isFalse);
@@ -115,14 +119,14 @@ void main() {
     test('a field of the wrong type reads as its default', () {
       final state = OnboardingState.fromMap(
           const {'step': 3, 'material': 7, 'sampleId': true, 'done': 'yes'});
-      expect(state.step, kOnboardingStepWelcome);
+      expect(state.step, kOnboardingStepMaterial);
       expect(state.material, isNull);
       expect(state.sampleId, isNull);
       expect(state.done, isFalse);
     });
 
     test('no material leaves the material fields out', () {
-      final map = const OnboardingState(step: kOnboardingStepWelcome).toMap();
+      final map = const OnboardingState(step: kOnboardingStepMaterial).toMap();
       expect(map.containsKey('material'), isFalse);
       expect(map.containsKey('sampleId'), isFalse);
     });
@@ -185,7 +189,7 @@ void main() {
 
       test('done in the document is onboarded', () async {
         await store().save(
-            const OnboardingState(step: kOnboardingStepWelcome, done: true));
+            const OnboardingState(step: kOnboardingStepFirstDay, done: true));
         expect(await store().isOnboarded(), isTrue);
       });
 
@@ -385,7 +389,7 @@ void main() {
       }
     });
 
-    testWidgets('/onboarding builds the onboarding steps (Task 14)',
+    testWidgets('/onboarding builds the one-screen start (Tasks 14 and 13)',
         (tester) async {
       final router = appRouter();
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));

@@ -13,8 +13,9 @@
 // and answer for its kanji twin's surface. In kanji, each example and prompt shows its
 // kanji words in a hint color, and a tap on one shows its hiragana reading (PIN-16,
 // `RubyTapText` in jp_study_kit.dart). A fill-in item takes a typed answer from the
-// Japanese keyboard (PIN-3), judged by `checkTypedAnswer()` in jp_study_kit.dart. Each
-// lesson opens its speaking drill from "Speak this lesson" (PIN-6).
+// Japanese keyboard (PIN-3), judged by `checkTypedAnswer()` in jp_study_kit.dart. A lesson's
+// speaking drill opens from its sheet lesson page, not from this screen (plan
+// 2026-12-19-navigation-and-journeys, Task 4, `sheet_lesson_page.dart`).
 //
 // A fill-in item's hint stays behind a "Show hint" tap, and the item remembers the tap,
 // so a typed answer can be told apart from a hinted one (PIN-3 of the 2026-11-02 mastery
@@ -47,7 +48,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
-import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/quiet_room_mastery/attempt.dart';
 import '/components/pages/quiet_room_mastery/fsrs.dart';
@@ -67,7 +67,6 @@ import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/lesson_label.dart';
 import '/quiet_room/report_caught.dart';
 import 'jp_study_kit.dart';
-import 'quiet_room_speak_widget.dart';
 
 /// The hint every typed-answer box asks the keyboard for: Gboard opens in Japanese.
 const List<Locale> jpKeyboard = [Locale('ja', 'JP')];
@@ -376,9 +375,9 @@ class _QuietRoomGrammarWidgetState extends State<QuietRoomGrammarWidget> {
   final _pointKey = GlobalKey();
   bool _scrolledToPoint = false;
 
-  /// The lesson path's current lesson and the seed's default ticks follow it. Written to the
-  /// study store as a `last_lesson` event, so it syncs (plan 2026-11-19, Task 13, PIN-16). A
-  /// lost write is reported through `reportCaught` (S4) and never stops the screen.
+  /// Records [lesson] as the last grammar lesson opened. The seed's default ticks follow it. It is
+  /// written to the study store as a `last_lesson` event, so it syncs (plan 2026-11-19, Task 13,
+  /// PIN-16). A lost write is reported through `reportCaught` (S4) and never stops the screen.
   Future<void> _remember(int lesson) async {
     try {
       final store = widget.store ?? await sharedJpStore();
@@ -594,29 +593,6 @@ class _QuietRoomGrammarWidgetState extends State<QuietRoomGrammarWidget> {
                 ),
               if (!_byUse) ...[
                 const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        context.pushNamed(QuietRoomSpeakWidget.routeName,
-                            queryParameters: {
-                              'lesson': serializeParam(
-                                  lesson['lesson'] as int, ParamType.int),
-                            }.withoutNulls),
-                    icon: Icon(Icons.mic_none, size: 18, color: t.brand600),
-                    label: Text('Speak this lesson',
-                        style: qrText(t,
-                            size: 13.5,
-                            weight: FontWeight.w600,
-                            color: t.brand600)),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, QuietRoomMetrics.targetMin),
-                      side: BorderSide(color: t.border),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999)),
-                    ),
-                  ),
-                ),
                 // The lesson's Studied toggle (Task 13): it says what it moved.
                 StudiedLessonToggle(
                   kind: StudiedKind.grammar,

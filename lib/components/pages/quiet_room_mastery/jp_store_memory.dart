@@ -149,6 +149,9 @@ class JpStoreMemory extends JpStore {
   @override
   Future<void> putMeta(String key, String value) async => _meta[key] = value;
 
+  @override
+  Future<void> removeMeta(String key) async => _meta.remove(key);
+
   // --- side events and sync ----------------------------------------------------
 
   /// Moves the note or Discuss mark [event] names to the latest event for its item.

@@ -209,7 +209,7 @@ class _QuietRoomLessonWidgetState extends State<QuietRoomLessonWidget> {
 
   /// Writes the learner's grade for a revealed card (PIN-13): Knew it is clear, Not yet is
   /// wrong. A word whose due day has not come, or that has none yet, is early practice
-  /// (PIN-14), so the lesson page never introduces a New word through a clear.
+  /// (PIN-14), so the word-card screen never introduces a New word through a clear.
   Future<void> _grade(JpWord word, bool knew) async {
     final id = word.itemId;
     if (_graded.containsKey(id)) return;

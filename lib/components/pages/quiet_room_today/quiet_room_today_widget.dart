@@ -2,11 +2,13 @@
 //
 // The Quiet Room Today screen, built to the Today board of the target design canvas (plan
 // 2026-12-06 design update, Task 1). Top to bottom: the wordmark, the greeting, the MAIN QUEST
-// card, the Daily practice card, the quiet links, and the shared Quiet Room nav bar
-// ([QuietRoomNavBar], quiet_room_nav_bar.dart) pinned at the bottom.
+// card, the Daily practice card, and the shared Quiet Room nav bar ([QuietRoomNavBar],
+// quiet_room_nav_bar.dart) pinned at the bottom.
 //
 // The habit card, "Add a habit" and the 14-day dots are retired (PIN-2), so Today reads no
-// habits. The MAIN QUEST card ([MainQuestCard]) shows the short-term goal in progress
+// `habits` documents. The Daily practice card's panel asks the study habit once and keeps it
+// in the study store (study_habit.dart, plan 2026-12-19-navigation-and-journeys, Task 14).
+// The MAIN QUEST card ([MainQuestCard]) shows the short-term goal in progress
 // ([shortTermGoalOf]), never the north star it supports (operator ruling 1, 2026-12-13; plan
 // 2026-12-11 onboarding, Task 23): its name, its skills done ("2 of 7 skills done"), and the
 // first skill ready for "I did it" when one is. A can-do is a full sentence, so that line reads
@@ -16,23 +18,24 @@
 // The card listens to the live goals (`listenToGoals`, goal_source.dart, plan 2026-12-09, Task
 // 2) and reloads when a goal changes, so a goal saved on the web shows on an open phone.
 //
-// The DAILY PRACTICE card ([DailyPracticeCard]) is the Japanese home's Tonight card (TonightPanel,
+// The DAILY PRACTICE card ([DailyPracticeCard]) is the Tonight card (TonightPanel,
 // tonight_card.dart, plan 2026-11-30, Task 25): one card count and its parts with Start or
 // Resume, which opens the Japanese Review session (`openReviewSession`, plan 2026-11-02, Task
 // 27, D20); on a finished day "Done. Close the app." with what the practice moved, and the Extra
-// practice card. Signed in, nav.dart serves this screen, not the Japanese home, so the card is
-// the signed-in learner's only view of daily practice. It never opens a fixed vocabulary
-// lesson. Under it the same panel shows the home lesson card, as the Japanese home does (plan
-// 2026-12-16-lessons-and-learning-tree, Task 13): the oldest unfinished lesson with its items,
-// minutes and source and Choose another, and a tap opens that lesson's session. Under the
+// practice card. After a break the panel shows the Welcome back card in its place (plan
+// 2026-12-19-navigation-and-journeys, Task 3). Signed in, nav.dart serves this screen, and the
+// old Japanese home is deleted, so the card is the learner's only view of daily practice. It
+// never opens a fixed vocabulary lesson. Under it the same panel shows the home lesson card
+// (plan 2026-12-16-lessons-and-learning-tree, Task 13): the oldest unfinished lesson with its
+// items, minutes and source and Choose another, and a tap opens that lesson's session. Under the
 // lesson card, the Your tree card while the course holds a sheet shows the course's items by
 // stage and See your tree.
 //
-// Under the card sit the Japanese home's quiet links ([JapaneseQuietLinks], #265): the drills,
-// the Discuss with Mari list and the Study record. nav.dart serves the Japanese home only
-// signed out, so without them a signed-in user had no route to those screens. When a link's
-// screen returns, the cards read the record again, as the Japanese home does. Neither card
-// waits on the other: the Daily practice card and the links show while the goals load.
+// Today has no quiet links (plan 2026-12-19-navigation-and-journeys, Task 9, PIN-5, PIN-13).
+// The drills and the Discuss with Mari list sit in Library's Practice tools, and the Study
+// record opens from Progress only. While the Discuss list holds N marks, the practice card
+// shows "Discuss with Mari (N)" (tonight_card.dart). At 0 it shows nothing. Neither card waits
+// on the other: the Daily practice card shows while the goals load.
 
 import 'dart:async';
 
@@ -42,12 +45,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
-import '/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
-    show QuietRoomDrillsWidget;
-import '/components/pages/quiet_room_mastery/discuss_list_widget.dart'
-    show DiscussListWidget, kDiscussWithMari;
-import '/components/pages/quiet_room_mastery/mastery_debug_widget.dart'
-    show MasteryDebugWidget;
 import '/components/pages/quiet_room_mastery/item_catalog.dart'
     show ItemCatalog;
 import '/components/pages/quiet_room_mastery/jp_store.dart' show JpStore;
@@ -56,7 +53,7 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/local_day.dart'
     show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/tonight_card.dart'
-    show TonightPanel, TonightPanelState, readyLine;
+    show TonightPanel, readyLine;
 import '/quiet_room/goals/all_goals_widget.dart' show AllGoalsWidget;
 import '/quiet_room/goals/big_goal_widget.dart' show BigGoalWidget;
 import '/quiet_room/goals/goal_model.dart' show SkillStatus;
@@ -86,7 +83,8 @@ class QuietRoomTodayWidget extends StatefulWidget {
   /// app's shared store.
   final JpStore? store;
 
-  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
+  /// Null loads the shipped catalog, or none for an account with no course
+  /// ([ItemCatalog.loadOrNoCourse]). Either way the items of the learner's own ready sheets
   /// follow (`withOwnSheetItems`, in the panel).
   final ItemCatalog? catalog;
   final Clock clock;
@@ -103,18 +101,8 @@ class QuietRoomTodayWidget extends StatefulWidget {
 }
 
 class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
-  /// The Daily practice card's panel, read again when a quiet link's screen returns.
-  final _lesson = GlobalKey<TonightPanelState>();
-
-  /// The MAIN QUEST card, read again when a screen it or a quiet link opened returns.
+  /// The MAIN QUEST card, read again when a screen it opened returns.
   final _quest = GlobalKey<_MainQuestCardState>();
-
-  /// A drill writes attempts, and the Study record's Import replaces them, so the cards read
-  /// them again when the link's screen returns.
-  void _refresh() {
-    _lesson.currentState?.refresh();
-    _quest.currentState?.refresh();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -145,8 +133,6 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
                   ),
                   const SizedBox(height: 9),
                   _dailyPractice(),
-                  const SizedBox(height: 4),
-                  JapaneseQuietLinks(onReturn: _refresh),
                 ],
               ),
             ),
@@ -164,7 +150,7 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         catalog: widget.catalog,
         clock: widget.clock,
         goals: widget.goals,
-        panelKey: _lesson,
+        onDiscussReturn: () => _quest.currentState?.refresh(),
       );
 
   Widget _wordmark(QuietRoomTokens t) => Row(
@@ -400,10 +386,11 @@ class _MainQuestCardState extends State<MainQuestCard> {
       );
 }
 
-/// The DAILY PRACTICE card: the Tonight card the Japanese home shows (tonight_card.dart, Task
-/// 25), under its own label and title. One card count and its parts with Start or Resume,
-/// which opens today's Japanese Review session; on a finished day "Done. Close the app." with
-/// what the practice moved, and the Extra practice card.
+/// The DAILY PRACTICE card: the Tonight card (tonight_card.dart, Task 25), under its own label
+/// and title. One card count and its parts with Start or Resume, which opens today's Japanese
+/// Review session; on a finished day "Done. Close the app." with what the practice moved, and
+/// the Extra practice card; after a break, the Welcome back card in its place. While the
+/// Discuss list holds marks, the practice card opens it ("Discuss with Mari (N)").
 class DailyPracticeCard extends StatelessWidget {
   const DailyPracticeCard({
     super.key,
@@ -411,72 +398,33 @@ class DailyPracticeCard extends StatelessWidget {
     this.catalog,
     this.clock = const SystemClock(),
     this.goals = const SharedGoalSource(),
-    this.panelKey,
+    this.onDiscussReturn,
   });
 
   static const String label = 'DAILY PRACTICE';
   static const String title = 'Japanese review';
 
-  /// The Japanese record. Null uses the app's shared store and the shipped catalog. Either
-  /// way the items of the learner's own ready sheets follow (`withOwnSheetItems`, in the
-  /// panel).
+  /// The Japanese record. Null uses the app's shared store and the shipped catalog, or no
+  /// catalog for an account with no course ([ItemCatalog.loadOrNoCourse]). Either way the
+  /// items of the learner's own ready sheets follow (`withOwnSheetItems`, in the panel).
   final JpStore? store;
   final ItemCatalog? catalog;
   final Clock clock;
 
-  /// The learner's goals, as on the Japanese home.
+  /// The learner's goals, which the daily practice draws from.
   final GoalSource goals;
 
-  /// The panel's key, so the screen can call [TonightPanelState.refresh].
-  final GlobalKey<TonightPanelState>? panelKey;
+  /// Passed to [TonightPanel.onDiscussReturn].
+  final VoidCallback? onDiscussReturn;
 
   @override
   Widget build(BuildContext context) => TonightPanel(
-        key: panelKey,
         store: store,
         catalog: catalog,
         clock: clock,
         goals: goals,
         label: label,
         title: title,
+        onDiscussReturn: onDiscussReturn,
       );
-}
-
-/// The Japanese home's quiet links for the signed-in Today (#265): the Conjugation, Verb pairs
-/// and Numbers and counters drills, the Discuss with Mari list and the Study record, as plain
-/// text links under the Daily practice card. The home's Sign in to sync link stays off: this
-/// screen is signed in already.
-class JapaneseQuietLinks extends StatelessWidget {
-  const JapaneseQuietLinks({super.key, this.onReturn});
-
-  /// Runs when a link's screen returns, as the Japanese home reads Today again then.
-  final VoidCallback? onReturn;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = QuietRoomTokens.of(context);
-    Widget link(String label, String route,
-            [Map<String, dynamic> params = const {}]) =>
-        TextButton(
-          onPressed: () async {
-            await context.pushNamed(route, queryParameters: params);
-            if (!context.mounted) return;
-            onReturn?.call();
-          },
-          child: Text(label,
-              style: GoogleFonts.schibstedGrotesk(
-                  fontSize: 12.5, color: t.inkSubtle)),
-        );
-    return Center(
-      child: Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
-        link('Conjugation', QuietRoomDrillsWidget.routeName,
-            {'mode': 'conjugation'}),
-        link('Verb pairs', QuietRoomDrillsWidget.routeName, {'mode': 'pairs'}),
-        link('Numbers and counters', QuietRoomDrillsWidget.routeName,
-            {'mode': 'reference'}),
-        link(kDiscussWithMari, DiscussListWidget.routeName),
-        link('Study record', MasteryDebugWidget.routeName),
-      ]),
-    );
-  }
 }

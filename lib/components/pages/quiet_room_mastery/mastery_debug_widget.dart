@@ -2,7 +2,7 @@
 //
 // The study record debug page (Task 13, A2). A plain read of the store, for Mark and for tuning:
 //   * every catalog item under its state (New, Learning with its ticks per format, Waiting and
-//     Mastered with their checks, Shaky) with its next due day, soonest first. An item that
+//     Mastered with their checks) with its next due day, soonest first. An item that
 //     waits for a surprise check shows no day: a check date is never shown;
 //   * the load of the next 14 days, today first, and the overdue count apart;
 //   * the attempt count;
@@ -15,7 +15,7 @@
 //     and a drill sitting are left out;
 //   * Rebuild from log (JpStore.rebuild), Export and Import (study_export.dart).
 // Each item row opens the item page (item_detail_widget.dart).
-// Reached from the quiet "Study record" link at the bottom of Today, the Japanese home.
+// Reached from Progress only (Today has no "Study record" link).
 //
 // The counts are computed here from the store, never restated anywhere else (de-mirror).
 
@@ -250,7 +250,6 @@ String _counts(int attempts, int seeds) =>
 const Map<MasteryStatus, String> _statusName = {
   MasteryStatus.learning: 'Learning',
   MasteryStatus.waiting: 'Waiting',
-  MasteryStatus.shaky: 'Shaky',
   MasteryStatus.mastered: 'Mastered',
   MasteryStatus.neu: 'New',
 };

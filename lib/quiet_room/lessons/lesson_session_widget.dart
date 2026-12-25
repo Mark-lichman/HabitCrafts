@@ -16,7 +16,8 @@
 //   voids that try's tick: the answer logs as help (`Attempt.lookedAtLesson`), which earns
 //   nothing and is never a miss. A right answer after it logs hinted, as
 //   `afterLessonReview` writes a look at the sheet. A rule opened while an answer is
-//   being written changes nothing.
+//   being written changes nothing. A later lesson of a split pattern reads that pattern's
+//   rule card from the sheet's lesson that holds it (`ruleCardsOf`, #568).
 // * Check on an empty fill-the-key field logs nothing and asks for an answer.
 // * A wrong answer returns once in the misses round at the end (`withMissesRound`).
 // * After an answer, each picture shows its word and meaning, so look-alike pictures teach
@@ -27,6 +28,9 @@
 //   extraction, Task 9, #484).
 // * After an answer, the answer sheet and Next scroll into view, so a small phone shows them
 //   without a manual scroll. With reduced motion the scroll jumps (Task 9, #485, PIN-11).
+// * Each card shows the quiet "Discuss with Mari" toggle for its item ([DiscussToggle]), as
+//   the practice cards do (plan 2026-12-19-navigation-and-journeys, Task 7). A mark logs no
+//   attempt.
 // * Each voice carries its role label (D17), and plays through the existing speech path.
 // * A say try and a You role-play line are self-graded: Got it logs `Grade.self`, as the say
 //   card does, so it earns no Say tick. This plan scores no speech in a lesson.
@@ -53,6 +57,8 @@ import '/flutter_flow/quiet_room.dart';
 import '../../components/pages/quiet_room_grammar/jp_study_kit.dart'
     show qrText;
 import '../../components/pages/quiet_room_mastery/attempt.dart';
+import '../../components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussToggle;
 import '../../components/pages/quiet_room_mastery/drill_recorder.dart'
     show kAnswerNotSaved;
 import '../../components/pages/quiet_room_mastery/fsrs.dart';
@@ -180,7 +186,8 @@ class LessonSessionWidget extends StatefulWidget {
   final ItemLookup lookup;
   final Clock clock;
 
-  /// The lesson's sheet, so a choice picture from another lesson of the sheet shows its word.
+  /// The lesson's sheet, so a choice picture from another lesson of the sheet shows its word,
+  /// and a later lesson of a split pattern shows that pattern's rule card.
   final LessonSheet? sheet;
   final Scheduler scheduler;
 
@@ -492,7 +499,8 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
     // written is already given.
     final voids = t.answerable && _answered == null && !_saving;
     if (voids) setState(() => _ruleOpened = true);
-    await showRuleCards(context, ruleCardsFor(widget.lesson, t.itemId),
+    await showRuleCards(
+        context, ruleCardsFor(widget.lesson, t.itemId, sheet: widget.sheet),
         voids: voids);
   }
 
@@ -569,7 +577,7 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
   }
 
   Widget _tryView(QuietRoomTokens t, LessonTry lt) {
-    final rules = ruleCardsOf(widget.lesson);
+    final rules = ruleCardsOf(widget.lesson, sheet: widget.sheet);
     final missesStart = lt.round == TryRound.misses &&
         _index == widget.lesson.tries.length &&
         _answered == null;
@@ -617,6 +625,14 @@ class _LessonSessionWidgetState extends State<LessonSessionWidget> {
                 key: const ValueKey('voice-error'),
                 style: qrText(t, size: 13, color: t.clay600)),
           ],
+          // The card's item can be marked to raise with Mari, as on the practice cards.
+          // A mark is never an attempt, so it leaves the try's answer and tick alone.
+          const SizedBox(height: 8),
+          DiscussToggle(
+              key: ValueKey('discuss-${lt.itemId}'),
+              itemId: lt.itemId,
+              store: widget.store,
+              clock: widget.clock),
           const SizedBox(height: 16),
           Column(
             key: _afterAnswer,

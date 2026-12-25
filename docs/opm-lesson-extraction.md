@@ -287,9 +287,8 @@ OPL sentences:
 
 1. **Mastery Judging** requires **Study Item**, consumes **Study Attempt**, and affects **Mastery
    State**.
-2. **Mastery State** can be **new**, **learning**, **waiting**, or **mastered**. A cached state
-   from the old rule may still read **shaky**; the fold treats it as **mastered** and never makes
-   it.
+2. **Mastery State** can be **new**, **learning**, **waiting**, or **mastered**. A cached status
+   this build does not know reads as **learning** (`MasteryStatus.fromName`).
 3. **Study Item** exhibits *formats*: pick, hear, say, and write, the formats it has a scored card
    for. Every template names one format (`AttemptTemplate.format` in `attempt.dart`).
 4. **Mastery State** changes from **new** to **learning** on the first scored answer. In

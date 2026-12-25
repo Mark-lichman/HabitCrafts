@@ -19,8 +19,6 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart'
-    show QuietRoomJapaneseWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart'
     show FsrsScheduler;
@@ -732,8 +730,13 @@ void main() {
     final hosts = <String, Widget Function(JpStore, FixedClock)>{
       'the review page': (store, clock) =>
           QuietRoomReviewPage(store: store, catalog: course, clock: clock),
-      'Welcome back with no launch': (store, clock) =>
-          WelcomeBackWidget(store: store, catalog: course, clock: clock),
+      // Welcome back is a card on Today (plan 2026-12-19-navigation-and-journeys, Task 3), so
+      // it sits in a scrolling column here as it does there.
+      'Welcome back with no launch': (store, clock) => Scaffold(
+            body: ListView(children: [
+              WelcomeBackWidget(store: store, catalog: course, clock: clock),
+            ]),
+          ),
       'the Tonight panel': (store, clock) => Scaffold(
             body: ListView(children: [
               TonightPanel(
@@ -743,11 +746,6 @@ void main() {
                   goals: const EmptyGoalSource()),
             ]),
           ),
-      'the Japanese home': (store, clock) => QuietRoomJapaneseWidget(
-          store: store,
-          catalog: course,
-          clock: clock,
-          goals: const EmptyGoalSource()),
     };
     for (final MapEntry(key: name, value: build) in hosts.entries) {
       testWidgets(
@@ -773,9 +771,10 @@ void main() {
     }
   });
 
-  // Listening counts the Mastered items with a hear card (coreSkillsOf, core_skills.dart). Home
-  // and All goals both load the core skills over the course catalog with the ready-sheet items
-  // (withOwnSheetItems), so a Mastered own-sheet hear item counts on both panels.
+  // Listening counts the Mastered items with a hear card (coreSkillsOf, core_skills.dart). All
+  // goals loads the core skills over the course catalog with the ready-sheet items
+  // (withOwnSheetItems), so a Mastered own-sheet hear item counts on its bars. The old Japanese
+  // home's core skills panel is deleted (plan 2026-12-19-navigation-and-journeys, Task 3).
   group('A Mastered own-sheet hear item counts toward Listening', () {
     tearDown(() => debugReadySheetLeanOverride = null);
     final course = ItemCatalog.fromDocs({
@@ -784,7 +783,7 @@ void main() {
       'lessons': <Map<String, dynamic>>[],
     });
 
-    /// A store where 水 of the learner's sheet is Mastered, and seeded, so Home opens Today.
+    /// A store where 水 of the learner's sheet is Mastered, and seeded.
     Future<JpStoreMemory> masteredWater(WidgetTester tester) async =>
         (await tester.runAsync(() async {
           final water = ownSheetItems(await _ownSheets())
@@ -811,20 +810,6 @@ void main() {
 
     String text(WidgetTester tester, String key) =>
         tester.widget<Text>(find.byKey(ValueKey(key))).data!;
-
-    testWidgets('on the Home core skills', (tester) async {
-      debugReadySheetLeanOverride = () async => [_lean()];
-      final store = await masteredWater(tester);
-      await pumpStudyScreen(
-          tester,
-          QuietRoomJapaneseWidget(
-              store: store,
-              catalog: course,
-              clock: FixedClock(_now),
-              goals: const EmptyGoalSource()));
-      await settle(tester);
-      expect(text(tester, 'core-listening'), 'Listening 1 / 10: a first word');
-    });
 
     testWidgets('on the All goals core skills bars', (tester) async {
       debugReadySheetLeanOverride = () async => [_lean()];
@@ -853,6 +838,9 @@ void main() {
       final water = ownSheetItems((await tester.runAsync(_ownSheets))!)
           .firstWhere((i) => i.id == _water);
       final word = courseWord(water);
+      // The catalog the opener reads a particle's lesson from (plan
+      // 2026-12-19-navigation-and-journeys, Task 6). Neither item here is a particle.
+      final course = ItemCatalog.noCourse.withItems([word]);
       Future<void> injected(BuildContext context, ItemDef item) async {}
 
       late BuildContext routed;
@@ -866,17 +854,19 @@ void main() {
       ]);
       addTearDown(router.dispose);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      expect(lessonOpenerFor(routed, water, null), isNull);
-      expect(lessonOpenerFor(routed, word, null), equals(openLessonTarget));
+      expect(lessonOpenerFor(routed, water, null, catalog: course), isNull);
+      expect(lessonOpenerFor(routed, word, null, catalog: course),
+          same(openLessonTarget(course)));
       final LessonOpener given = injected;
-      expect(lessonOpenerFor(routed, water, given), same(given));
+      expect(
+          lessonOpenerFor(routed, water, given, catalog: course), same(given));
 
       late BuildContext plain;
       await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
         plain = context;
         return const SizedBox();
       })));
-      expect(lessonOpenerFor(plain, word, null), isNull,
+      expect(lessonOpenerFor(plain, word, null, catalog: course), isNull,
           reason: 'no router, no link');
     });
 

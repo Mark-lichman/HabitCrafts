@@ -4,7 +4,9 @@
 // drawn from board LTSheets as redrawn under D21 (plan 2026-12-16-sheet-upload-and-extraction,
 // Task 13, #490, #493). The tree grows upward along one trunk:
 // * the goal as the crown at the top: the main goal's end state (`mainGoalOf`), or the title
-//   alone with no goal;
+//   alone with no goal. Under it, an "i" opens the note on the five stage names (plan
+//   2026-12-19-navigation-and-journeys, Task 14, PIN-16, tree_term_info.dart), with its link to
+//   How your tree grows;
 // * a dashed gap for each small goal with no sheet: no sheet on the tree is linked to it and
 //   no item of it is on any sheet's lessons (the OPM, SD5). The gap offers Add a sheet. The
 //   links are the goal ids the learner picked in the goal offer after Looks right, read from
@@ -18,7 +20,8 @@
 //   and reads one label with no bare percent (#490). The lesson just done (the latest
 //   `lesson_done` event) wears a gold halo. When it ended today, the next lesson of its sheet
 //   reads "suggested tomorrow" while it is not started. A tap on a cluster opens that
-//   lesson's session ([openLessonSession]);
+//   lesson's sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys,
+//   Task 5, PIN-1), whose Start lesson opens the session;
 // * under the trunk, a legend of the four cluster states ([ClusterState]);
 // * with no sheet, Add a sheet. While `kSheetUploadReady` is true it opens the sheet upload
 //   (plan 2026-12-16-sheet-upload-and-extraction, Task 4, D7, PIN-7, sheet_job_widget.dart).
@@ -29,6 +32,10 @@
 //   it opens the review (sheet_review_widget.dart). After Looks right the tree loads again,
 //   and the sheet's lessons show on its own limb (D3, PIN-3): the course's lessons include
 //   a sheet only once it is ready (`withReadySheets` in lesson_builder.dart);
+// * while upload is on, a row for each sheet the extraction could not read (`failed`), with
+//   the job view's failed line and Try again (plan 2026-12-19-navigation-and-journeys,
+//   Task 18, #565). Try again starts the extraction once more (`SheetUploader.retry`), then
+//   the tree loads again. A retry that does not start keeps the row and says so;
 // * each limb with a course lesson number carries that sheet's Studied switch, with a
 //   preview line and a confirm (Task 12, D14, `SheetStudiedSwitch` in studied_toggle.dart).
 //
@@ -37,10 +44,9 @@
 //
 // [YourTreeView] only draws. [YourTree] reads the course's lessons, the study record, the
 // goals and the goal links, and draws the view: Library hosts it (Task 12). [YourTreeWidget]
-// is the route, `/quietRoomYourTree`. A return from a lesson rereads the record, so the
-// cluster shows its new fill and the halo moves to it. The return is a pop: the session's
-// back control, or its See your tree, which pops because the cluster opened the session with
-// `fromTree` (lesson_session_page.dart).
+// is the route, `/quietRoomYourTree`. A return from a lesson's page rereads the record, so the
+// cluster shows its new fill and the halo moves to it. The return is a pop of the page: its
+// back control.
 
 import 'dart:async';
 
@@ -74,7 +80,13 @@ import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/sheets/goal_linking_widget.dart'
     show SheetGoalLinks, kGoalLinksReadReason;
-import '/quiet_room/sheets/sheet_job_widget.dart' show openSheetUpload;
+import '/quiet_room/sheets/sheet_job_widget.dart'
+    show
+        kSheetFailedLine,
+        kSheetRetryFailedLine,
+        kSheetRetryFailedReason,
+        kSheetTryAgainLabel,
+        openSheetUpload;
 import '/quiet_room/sheets/sheet_review_widget.dart';
 import '/quiet_room/sheets/sheet_upload.dart' show SheetUploader;
 import '../lessons/lesson_builder.dart'
@@ -82,8 +94,9 @@ import '../lessons/lesson_builder.dart'
 import '../lessons/lesson_end_widget.dart'
     show pillTicksLine, stageIcon, stageName;
 import '../lessons/lesson_model.dart';
-import '../lessons/lesson_session_page.dart' show openLessonSession;
+import '../lessons/sheet_lesson_page.dart' show openSheetLessonPage;
 import 'learning_tree.dart';
+import 'tree_term_info.dart' show TreeTerm, TreeTermInfoButton;
 
 /// The screen's title, and the crown's words with no goal.
 const String kYourTreeTitle = 'Your tree';
@@ -298,6 +311,10 @@ class YourTreeView extends StatelessWidget {
     this.sheetControls,
     this.waiting = const [],
     this.onReview,
+    this.failed = const [],
+    this.onRetry,
+    this.retrying = const {},
+    this.retryFailed = const {},
     this.dates = TreeLessonDates.none,
     this.suggested,
   });
@@ -310,6 +327,19 @@ class YourTreeView extends StatelessWidget {
   /// Opens a waiting sheet's review. Null shows no waiting row.
   final ValueChanged<String>? onReview;
 
+  /// The ids of the sheets the extraction could not read, each shown as a row with
+  /// Try again (#565).
+  final List<String> failed;
+
+  /// Starts a failed sheet's extraction again. Null shows its row with Try again off.
+  final ValueChanged<String>? onRetry;
+
+  /// The failed sheets whose Try again runs: their button is off.
+  final Set<String> retrying;
+
+  /// The failed sheets whose last Try again did not start: their rows say so.
+  final Set<String> retryFailed;
+
   /// The controls a sheet's limb shows in its band, such as its Studied switch, or null for
   /// none. Null shows none on any limb.
   final Widget? Function(LessonSheet sheet)? sheetControls;
@@ -317,7 +347,7 @@ class YourTreeView extends StatelessWidget {
   /// The goal the crown names; null shows [kYourTreeTitle] alone.
   final BigGoal? goal;
 
-  /// Opens a lesson's session: a tap on its cluster.
+  /// Opens a lesson's sheet lesson page: a tap on its cluster.
   final ValueChanged<Lesson> onOpenLesson;
 
   /// Add a sheet, on an empty tree and on each goal gap.
@@ -342,6 +372,14 @@ class YourTreeView extends StatelessWidget {
         if (onReview != null)
           for (final id in waiting)
             _WaitingRow(sheetId: id, onCheck: () => onReview!(id)),
+        for (final id in failed)
+          _FailedRow(
+            sheetId: id,
+            onRetry: onRetry == null || retrying.contains(id)
+                ? null
+                : () => onRetry!(id),
+            retryFailed: retryFailed.contains(id),
+          ),
         for (final g in tree.gaps)
           _OnTrunk(
             trunk: trunk,
@@ -387,9 +425,13 @@ class YourTreeView extends StatelessWidget {
                 Icon(stageIcon(ItemStage.blossom), size: 40, color: t.sage600),
                 const SizedBox(height: 4),
                 QrHeading(goal?.endState ?? kYourTreeTitle, size: 22),
-                if (goal != null)
-                  Text(kYourTreeTitle,
-                      style: qrText(t, size: 13, color: t.inkMuted)),
+                // The stage names are tree words, so their "i" sits under the title (PIN-16).
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (goal != null)
+                    Text(kYourTreeTitle,
+                        style: qrText(t, size: 13, color: t.inkMuted)),
+                  const TreeTermInfoButton(term: TreeTerm.stages),
+                ]),
               ],
             ),
           ),
@@ -836,6 +878,55 @@ class _WaitingRow extends StatelessWidget {
   }
 }
 
+/// A sheet the extraction could not read, with Try again (#565).
+class _FailedRow extends StatelessWidget {
+  const _FailedRow(
+      {required this.sheetId,
+      required this.onRetry,
+      required this.retryFailed});
+
+  final String sheetId;
+
+  /// Null shows Try again off: a retry runs, or no account can start one.
+  final VoidCallback? onRetry;
+
+  /// Whether the last Try again did not start.
+  final bool retryFailed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return Container(
+      key: ValueKey('tree-sheet-failed $sheetId'),
+      margin: const EdgeInsets.only(bottom: QuietRoomMetrics.space16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.border),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(kSheetFailedLine, style: qrText(t, size: 14, color: t.ink)),
+          const SizedBox(height: QuietRoomMetrics.space8),
+          QrSecondaryButton(
+            key: ValueKey('tree-sheet-retry $sheetId'),
+            label: kSheetTryAgainLabel,
+            onPressed: onRetry,
+          ),
+          if (retryFailed) ...[
+            const SizedBox(height: QuietRoomMetrics.space8),
+            Text(kSheetRetryFailedLine,
+                key: ValueKey('tree-sheet-retry-failed $sheetId'),
+                style: qrText(t, size: 13, color: t.clay600)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// A goal with no sheet: a dashed outline with its can-do and Add a sheet for it.
 class _GapRow extends StatelessWidget {
   const _GapRow({required this.gap, required this.onAddSheet});
@@ -897,9 +988,9 @@ class YourTree extends StatefulWidget {
     this.waitingTimeout = kSheetReadTimeout,
   });
 
-  /// How long the read of the sheets waiting for a check, and the read of the goal links, may
-  /// take before the tree draws without them: [kSheetReadTimeout], the bound of the
-  /// ready-sheet read.
+  /// How long the read of the sheets waiting for a check or failed, and the read of the goal
+  /// links, may take before the tree draws without them: [kSheetReadTimeout], the bound of
+  /// the ready-sheet read.
   final Duration waitingTimeout;
 
   /// Null uses the app's one shared store (`sharedJpStore`).
@@ -918,12 +1009,13 @@ class YourTree extends StatefulWidget {
   /// The upload Add a sheet opens. Null uses the signed-in account on Firebase.
   final SheetUploader? uploader;
 
-  /// Reads the sheets waiting for a check and opens their review. Its account also reads the
-  /// goal links. Null uses the signed-in account on Firebase.
+  /// Reads the sheets waiting for a check and the failed sheets, and opens a review. Its
+  /// account also reads the goal links. Null uses the signed-in account on Firebase.
   final SheetReviewer? reviewer;
 
-  /// Null loads the shipped catalog. Either way the items of the learner's own ready sheets
-  /// follow (`lookupWithOwnSheets`).
+  /// Null loads the shipped catalog, or none for an account with no course
+  /// (`courseItemLookup`). Either way the items of the learner's own ready sheets follow
+  /// (`lookupWithOwnSheets`).
   final ItemLookup? lookup;
 
   /// Null reads the app's goal source ([sharedGoalSource]).
@@ -943,13 +1035,17 @@ class _YourTreeState extends State<YourTree> {
 
   /// The course catalog's lookup, read once.
   ItemLookup? _courseLookup;
-
-  /// [_courseLookup] with the items of the learner's own sheets in [_sheets].
-  ItemLookup? _lookup;
   LearningTree? _tree;
   BigGoal? _goal;
   Object? _error;
   List<String> _waiting = const [];
+  List<String> _failed = const [];
+
+  /// The failed sheets whose Try again runs, so their button is off.
+  final Set<String> _retrying = {};
+
+  /// The failed sheets whose last Try again did not start.
+  final Set<String> _retryFailed = {};
   TreeLessonDates _dates = TreeLessonDates.none;
   String? _suggested;
 
@@ -983,14 +1079,14 @@ class _YourTreeState extends State<YourTree> {
       // read anew with the sheets, so a sheet made ready brings its items.
       final lookup = sheets.isEmpty
           ? (String _) => null
-          : (_lookup = lookupWithOwnSheets(
+          : lookupWithOwnSheets(
               _courseLookup ??= widget.lookup ?? await courseItemLookup(),
-              sheets));
+              sheets);
       final goals = await _goals();
       // The two materials reads run together, so two stalled reads cost one bound.
-      final waitingRead = _waitingSheets();
+      final jobsRead = _sheetJobs();
       final linksRead = _goalLinks();
-      final waiting = await waitingRead;
+      final jobs = await jobsRead;
       final links = await linksRead;
       // One read of the lesson ends gives the done set, the sheets' dates and the halo.
       final doneEvents = await store.eventsOfKind(JpEventKind.lessonDone);
@@ -1007,7 +1103,9 @@ class _YourTreeState extends State<YourTree> {
         setState(() {
           _tree = tree;
           _goal = mainGoalOf(goals.bigGoals);
-          _waiting = waiting;
+          _waiting = jobs.waiting;
+          _failed = jobs.failed;
+          _retryFailed.retainAll(jobs.failed);
           _dates = dates;
           _suggested = dates.suggestedAfter(sheets, widget.clock.today());
           _error = null;
@@ -1031,18 +1129,46 @@ class _YourTreeState extends State<YourTree> {
     }
   }
 
-  /// The sheets that wait for the learner's check, or none when upload is off or the read
-  /// fails or passes [YourTree.waitingTimeout] (reported).
-  Future<List<String>> _waitingSheets() async {
+  /// The sheets that wait for the learner's check and the sheets that failed, or none when
+  /// upload is off or the read fails or passes [YourTree.waitingTimeout] (reported).
+  Future<({List<String> waiting, List<String> failed})> _sheetJobs() async {
+    const none = (waiting: <String>[], failed: <String>[]);
     final reviewer = _reviewer;
-    if (reviewer == null) return const [];
+    if (reviewer == null) return none;
     try {
-      return await reviewer.waiting().timeout(widget.waitingTimeout);
+      return await reviewer.jobs().timeout(widget.waitingTimeout);
     } catch (e, s) {
       reportCaught(e, s,
           reason: 'while loading the sheets that wait for a check');
-      return const [];
+      return none;
     }
+  }
+
+  /// Try again on the failed sheet [sheetId]: starts its extraction once more, then loads
+  /// the tree again, so the row leaves while the sheet is read. A retry that does not start
+  /// is reported and keeps the row, with [kSheetRetryFailedLine].
+  Future<void> _retry(String sheetId) async {
+    final uploader = _uploader;
+    if (uploader == null || _retrying.contains(sheetId)) return;
+    setState(() {
+      _retrying.add(sheetId);
+      _retryFailed.remove(sheetId);
+    });
+    var failed = false;
+    try {
+      await uploader.retry(sheetId);
+    } catch (e, s) {
+      reportCaught(e, s, reason: kSheetRetryFailedReason);
+      failed = true;
+    }
+    // Try again stays off through the reload, so the row never offers a second retry of a
+    // sheet already started.
+    if (!failed && mounted) await _load();
+    if (!mounted) return;
+    setState(() {
+      _retrying.remove(sheetId);
+      if (failed) _retryFailed.add(sheetId);
+    });
   }
 
   /// The goal links of the learner's ready sheets (PIN-4): through [YourTree.reviewer]'s
@@ -1089,13 +1215,11 @@ class _YourTreeState extends State<YourTree> {
     }
   }
 
+  /// Opens [lesson]'s sheet lesson page, then rereads the record when it returns: the page's
+  /// parts may have moved the lesson's fill.
   Future<void> _open(Lesson lesson) async {
-    await openLessonSession(context, lesson.id,
-        fromTree: true,
-        store: _store,
-        sheets: _sheets,
-        lookup: _lookup,
-        clock: widget.clock);
+    await openSheetLessonPage(context, lesson.id,
+        store: _store, sheets: _sheets, clock: widget.clock);
     if (mounted) await _load();
   }
 
@@ -1133,6 +1257,10 @@ class _YourTreeState extends State<YourTree> {
       sheetControls: _studiedSwitch,
       waiting: _waiting,
       onReview: _reviewer == null ? null : (id) => unawaited(_review(id)),
+      failed: _failed,
+      onRetry: _uploader == null ? null : (id) => unawaited(_retry(id)),
+      retrying: _retrying,
+      retryFailed: _retryFailed,
       dates: _dates,
       suggested: _suggested,
     );

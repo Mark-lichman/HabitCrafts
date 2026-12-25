@@ -4,9 +4,11 @@
 // he wants to raise with Mari. Mari never needs the app: the list is Mark's, read on his phone.
 //
 //   * [DiscussToggle]: the quiet "Discuss with Mari" toggle on each session card
-//     (session_widget.dart, item_detail_widget.dart's practice cards) and on the item page. A
-//     tap sets the item's mark (`JpStore.setDiscuss`); a tap on a marked item clears it.
-//   * [DiscussListWidget]: the list, reached from Today's quiet links. Each row names its item
+//     (session_widget.dart, item_detail_widget.dart's practice cards, lesson_session_widget.dart),
+//     on the search item rows in topics_widget.dart, on the item rows of sheet_lesson_page.dart
+//     and on the item page. A tap sets the item's mark (`JpStore.setDiscuss`); a tap on a marked item clears it.
+//   * [DiscussListWidget]: the list, reached from Library's Practice tools and from Today's
+//     "Discuss with Mari (N)" on the practice card. Each row names its item
 //     and opens the item page; "Discussed" clears the mark once the item was raised.
 //
 // A mark is never an attempt (jp_store.dart): setting or clearing one writes no grade, moves no
@@ -26,7 +28,7 @@ import 'jp_store_sqlite.dart' show sharedJpStore;
 import 'local_day.dart';
 import 'review_page.dart' show qrLoadingOr;
 
-/// The toggle's label, the list's title and Today's quiet link.
+/// The toggle's label, the list's title and the practice card's link.
 const String kDiscussWithMari = 'Discuss with Mari';
 
 /// The toggle's label on a marked item.
@@ -38,10 +40,6 @@ const String kDiscussed = 'Discussed';
 /// The list with no mark in it.
 const String kDiscussEmpty =
     'Nothing to discuss yet. Mark a card with "Discuss with Mari" to add it here.';
-
-/// Today's quiet link: the plain label, with the count when the list holds any.
-String discussLinkLabel(int count) =>
-    count > 0 ? '$kDiscussWithMari · $count' : kDiscussWithMari;
 
 /// The quiet "Discuss with Mari" toggle for [itemId]. Reads the item's mark from [store] and
 /// sets or clears it on a tap. Writes nothing else (PIN-6).
@@ -169,7 +167,8 @@ List<DiscussMark> discussOrder(Iterable<DiscussMark> marks) => marks.toList()
     return at != 0 ? at : a.itemId.compareTo(b.itemId);
   });
 
-/// The "Discuss with Mari" list, reached from Today's quiet links.
+/// The "Discuss with Mari" list, reached from Library's Practice tools and from Today's
+/// "Discuss with Mari (N)" on the practice card.
 class DiscussListWidget extends StatefulWidget {
   const DiscussListWidget({
     super.key,

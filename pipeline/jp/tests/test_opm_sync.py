@@ -631,6 +631,86 @@ def test_opm_holds_no_old_clears_rule():
         assert found == [], f"{path.name} still states the old clears rule: {found}"
 
 
+# ───────────── plan 2026-12-19 (navigation-and-journeys), Task 12 ─────────────
+# The Shaky status is deleted from mastery_rule.dart. SD6's OPL sentence 2 names the statuses
+# and says how a cached status this build does not know reads. The oracle for both is the Dart
+# enum `MasteryStatus` and the `orElse` arm of `MasteryStatus.fromName`.
+
+
+def _dart_statuses() -> list[str]:
+    """The values of `MasteryStatus` in mastery_rule.dart, as the docs name them (`neu` is
+    `new`)."""
+    body = re.search(r"enum MasteryStatus \{(.*?);", MASTERY_RULE.read_text(encoding="utf-8"),
+                     flags=re.S)
+    assert body, "enum MasteryStatus not found in mastery_rule.dart"
+    code = re.sub(r"//[^\n]*", "", body.group(1))
+    names = [n.strip() for n in code.split(",") if n.strip()]
+    assert names, "enum MasteryStatus holds no value"
+    return ["new" if n == "neu" else n for n in names]
+
+
+def _dart_unknown_status() -> str:
+    """The status `MasteryStatus.fromName` gives a name it does not know."""
+    m = re.search(r"static MasteryStatus fromName\(.*?orElse: \(\) => MasteryStatus\.(\w+)\)",
+                  MASTERY_RULE.read_text(encoding="utf-8"), flags=re.S)
+    assert m, "MasteryStatus.fromName has no orElse arm in mastery_rule.dart"
+    return "new" if m.group(1) == "neu" else m.group(1)
+
+
+def _status_misses(sd6_opl: str) -> list[str]:
+    """What SD6's OPL sentence 2 states wrongly about the Dart statuses. An empty list means
+    it names each status, names no other, and states the unknown-status reading."""
+    m = re.search(r"^2\. (.*?)(?=^3\. )", sd6_opl, flags=re.S | re.M)
+    if not m:
+        return ["no OPL sentence 2"]
+    sentence = _one_line(m.group(1))
+    statuses = _dart_statuses()
+    named = re.findall(r"\*\*([a-z]+)\*\*", sentence)
+    misses = [f"omits {s}" for s in statuses if s not in named]
+    misses += [f"names {n}, not a MasteryStatus" for n in named if n not in statuses]
+    reading = f"does not know reads as **{_dart_unknown_status()}** (`MasteryStatus.fromName`)"
+    if reading not in sentence:
+        misses.append(f"omits '{reading}'")
+    return misses
+
+
+def test_opm_sd6_names_the_dart_statuses_and_the_unknown_status_reading():
+    sd6_opl = _opl_section(OPL.read_text(encoding="utf-8"), "SD6 — Mastery Judging")
+    assert _status_misses(sd6_opl) == [], "SD6's OPL sentence 2 differs from mastery_rule.dart"
+    assert _dart_statuses() == RULE_STATES
+    for path in (OPL, GEN, DRAWIO):
+        assert "shaky" not in path.read_text(encoding="utf-8").lower(), \
+            f"{path.name} still names Shaky"
+
+
+def test_opm_status_guard_can_fail():
+    known = ", ".join(f"**{s}**" for s in _dart_statuses())
+    reading = (f"A cached status this build does not know reads as "
+               f"**{_dart_unknown_status()}** (`MasteryStatus.fromName`).")
+    good = f"2. **Mastery State** can be {known}. {reading}\n3. next\n"
+    assert _status_misses(good) == []
+    # The sentence the Shaky deletion left behind: a status the enum lacks, and a wrong reading.
+    old = ("2. **Mastery State** can be **new**, **learning**, **waiting**, or **mastered**. A "
+           "cached state\n   from the old rule may still read **shaky**; the fold treats it as "
+           "**mastered** and never makes\n   it.\n3. next\n")
+    assert "names shaky, not a MasteryStatus" in _status_misses(old)
+    assert any(miss.startswith("omits '") for miss in _status_misses(old))
+    # A dropped status, a wrong reading, and a missing sentence 2 are each caught.
+    assert _status_misses(good.replace("**waiting**, ", "")) == ["omits waiting"]
+    wrong = "new" if _dart_unknown_status() != "new" else "mastered"
+    assert _status_misses(good.replace(f"reads as **{_dart_unknown_status()}**",
+                                       f"reads as **{wrong}**")) != []
+    assert _status_misses("3. next\n") == ["no OPL sentence 2"]
+
+
+def test_opm_schema_mirror_statuses_are_dart_statuses():
+    # extraction_schemas.py mirrors MasteryStatus. Each value it accepts must be a status the
+    # Dart enum holds, so a deleted status (Shaky) cannot stay in the mirror. A status the
+    # mirror lacks is a separate, carried drift, so this checks only the one direction.
+    extra = [m.value for m in xs.MasteryStatus if m.value not in _dart_statuses()]
+    assert extra == [], f"MasteryStatus mirror holds statuses mastery_rule.dart lacks: {extra}"
+
+
 def test_opm_rule_guards_can_fail():
     old = ("**Mastery State** changes from **learning** to **mastered** on the fourth counting "
            "clear: four clears on four days while due, and back to **mastered** after two clears.")

@@ -1,20 +1,27 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The Topics tab (plan 2026-11-02, Task 23, End state 9): every way to look an idea up and
-// practise it now (PIN-1).
+// The topic search (plan 2026-11-02, Task 23, End state 9), the Library's Search chip:
+// every way to look an idea up and practise it now (PIN-1).
 //   * One search box over the topic index (topic_index.dart `search`): a use, a pattern, a
 //     word, an English meaning, a conjugation form or a counter. While a query is typed, the
 //     results replace the browse sets: an item row shows its own state pill and no date
-//     (only an item not yet queued says so, `nextReviewLine`); a topic row shows its counts by
+//     (only an item not yet queued says so, `nextReviewLine`), and under the pill the
+//     "Discuss with Mari" toggle for its item (`DiscussToggle`; plan
+//     2026-12-19-navigation-and-journeys, Task 8). A tap on the toggle sets or clears the mark
+//     and opens no page. A topic row shows its counts by
 //     state and its roll-up pill. A query with more than kSearchMax hits lists the first
 //     kSearchMax and ends with a line that says so.
 //   * The browse sets (By use, Verb forms, Verb groups, Counters and tables, Words by lesson,
-//     Due today, Shaky, Not yet known) as one row of choices; the chosen set lists its topics.
+//     Due today, Not yet known) as one row of choices; the chosen set lists its topics.
 //   * A topic row opens the topic page (topic_page_widget.dart), where Practice this topic
 //     runs the session over its items. An item row opens the item page.
 //
 // The screen reads one snapshot of the record (`TopicIndex.load`) and reads it again when the
 // learner comes back from a topic or an item page, so a practised item shows its new state.
+//
+// The Library's Search chip embeds this screen with no back button (plan
+// 2026-12-19-navigation-and-journeys, Task 1, PIN-2). It has no route of its own (Task 3): the
+// old Japanese home's Topics tab and its URL are gone.
 
 import 'package:flutter/material.dart';
 
@@ -22,6 +29,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart';
 import '../quiet_room_grammar/quiet_room_grammar_widget.dart' show itemHeading;
+import 'discuss_list_widget.dart' show DiscussToggle;
 import 'item_catalog.dart';
 import 'jp_store.dart';
 import 'jp_store_sqlite.dart' show sharedJpStore;
@@ -58,16 +66,15 @@ class QuietRoomTopicsWidget extends StatefulWidget {
     this.showBack = true,
   });
 
-  static String routeName = 'quietRoomTopics';
-  static String routePath = '/quietRoomTopics';
-
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog.
+  /// Null loads the shipped catalog, or an empty one for an account with no course
+  /// (`ItemCatalog.loadOrNoCourse`).
   final ItemCatalog? catalog;
 
-  /// Null loads the shipped grammar file.
+  /// Null loads the shipped grammar file, or an empty map for an account with no course
+  /// (`JpGrammarData.loadOrNoCourse`).
   final Map<String, dynamic>? grammar;
   final Clock clock;
 
@@ -107,8 +114,12 @@ class _QuietRoomTopicsWidgetState extends State<QuietRoomTopicsWidget> {
     final load = ++_loads;
     try {
       final store = widget.store ?? await sharedJpStore();
-      final catalog = widget.catalog ?? await ItemCatalog.load();
-      final grammar = widget.grammar ?? await JpGrammarData.load();
+      // An account whose only material is its sheets has no course catalog and no course
+      // grammar (#564): it searches an empty index, not an error.
+      final catalog = widget.catalog ?? await ItemCatalog.loadOrNoCourse();
+      final grammar = widget.grammar ??
+          await JpGrammarData.loadOrNoCourse() ??
+          const <String, dynamic>{};
       final index = await TopicIndex.load(
           store: store,
           catalog: catalog,
@@ -223,9 +234,22 @@ class _QuietRoomTopicsWidgetState extends State<QuietRoomTopicsWidget> {
                 title: itemHeading(index.catalog.byId(h.itemId!)!),
                 line: nextReviewLine(index.nextDue(h.itemId!), index.today,
                     index.stateOf(h.itemId!)),
-                pill: ProbeStatePill(
-                    state: index.stateOf(h.itemId!),
-                    formats: index.catalog.byId(h.itemId!)!.formats),
+                pill: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    ProbeStatePill(
+                        state: index.stateOf(h.itemId!),
+                        formats: index.catalog.byId(h.itemId!)!.formats),
+                    // Keyed per load, so a mark made on the item page shows after the
+                    // return: a new state reads the mark again.
+                    DiscussToggle(
+                        key: ValueKey('discuss ${h.itemId} $_loads'),
+                        itemId: h.itemId!,
+                        store: widget.store,
+                        clock: widget.clock),
+                  ],
+                ),
                 onTap: () => _openItem(h.itemId!),
               ),
       if (all.length > kSearchMax)

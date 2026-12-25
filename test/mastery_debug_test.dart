@@ -1,6 +1,6 @@
 // The study record debug page (Task 13, A2): the summary it reads off the store, the page
-// itself with its Rebuild from log, Export and Import actions, the quiet "Study record" link at
-// the bottom of Today, the Japanese home, and the route the app registers for it. Rows show
+// itself with its Rebuild from log, Export and Import actions, Today with no "Study record" link
+// (only Progress opens the page), and the route the app registers for it. Rows show
 // ticks per format while Learning and checks while an item waits, never a check date (plan
 // 2026-11-30, Task 10).
 
@@ -11,7 +11,6 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
@@ -26,7 +25,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart'
     show kReviewSessionPrefix;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart';
+import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart'
+    show EmptyGoalSource;
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'jp_screen_harness.dart';
@@ -150,23 +152,6 @@ class SeedlessStore extends JpStoreMemory {
   @override
   Future<List<SeedEvent>> seeds() async =>
       throw StateError('summarizeRecord read the seed rows');
-}
-
-/// A cached old-rule Shaky [item] with one credit per day of [days]; no due day, so its row
-/// shows only its checks.
-MasteryState shakyWith(ItemDef item, List<int> days) {
-  final p = item.scoredProbes.first;
-  return MasteryState.initial(item.id).copyWith(
-    status: MasteryStatus.shaky,
-    credits: [
-      for (final d in days)
-        ClearRef(
-            day: d,
-            template: p.template,
-            production: p.production,
-            probeId: p.id),
-    ],
-  );
 }
 
 Future<void> pumpDebug(WidgetTester tester, JpStore store,
@@ -480,7 +465,9 @@ void main() {
       expect(find.text('Learning · 1'), findsOneWidget);
       expect(find.text('New · ${catalog.items.length - 1}'), findsOneWidget);
       expect(find.text('Mastered · 0'), findsOneWidget);
-      expect(find.text('Shaky · 0'), findsOneWidget);
+      expect(find.text('Waiting · 0'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^\w+ · \d+$')), findsNWidgets(4),
+          reason: 'one header per state: New, Learning, Waiting, Mastered');
       final due = (await tester.runAsync(() => store.srs(word.id)))!.dueDay;
       expect(find.text(word.title), findsOneWidget);
       // A Learning row shows its ticks per format, then its due day (plan 2026-11-30,
@@ -524,25 +511,6 @@ void main() {
               matching: find.text(word.title)),
           findsOneWidget,
           reason: 'a word keeps its own title');
-    });
-
-    testWidgets(
-        'a cached old-rule Shaky row shows its checks, as Mastered does, and no regain '
-        'count (plan 2026-11-30, Task 10)', (tester) async {
-      final store = JpStoreMemory();
-      final words = catalog.ofKind(ItemKind.word);
-      final two = shakyWith(words[0], [today - 3, today - 1]);
-      final one = shakyWith(words[1], [today - 1]);
-      await tester.runAsync(() async {
-        await store.putMastery(two);
-        await store.putMastery(one);
-      });
-      await pumpDebug(tester, store);
-
-      expect(find.text('Shaky · 2'), findsOneWidget);
-      expect(find.text('0 of 3 checks'), findsNWidgets(2));
-      expect(find.textContaining('regaining'), findsNothing,
-          reason: 'the old rule\'s regain count is gone');
     });
 
     testWidgets(
@@ -761,13 +729,17 @@ void main() {
   });
 
   group('reaching the page', () {
-    // The hub resolves the launch before it builds (Task 20), so it gets a store whose seed
-    // already ran and the catalog from disk: an unseeded store opens the seed confirmation.
-    Future<QuietRoomJapaneseWidget> seededHub() async {
+    // The signed-in Today, on a store whose seed already ran, so the Daily practice card shows
+    // the day's plan. The old Japanese home that also held the link is deleted (plan
+    // 2026-12-19-navigation-and-journeys, Task 3).
+    Future<QuietRoomTodayWidget> seededHub() async {
       final store = JpStoreMemory();
       await seedFromLessons(today, store, catalog, nowUtc: noonOf(today));
-      return QuietRoomJapaneseWidget(
-          store: store, catalog: catalog, clock: FixedClock(noonOf(today)));
+      return QuietRoomTodayWidget(
+          store: store,
+          catalog: catalog,
+          clock: FixedClock(noonOf(today)),
+          goals: const EmptyGoalSource());
     }
 
     Future<void> settle(WidgetTester tester) async {
@@ -777,8 +749,9 @@ void main() {
       }
     }
 
-    testWidgets('Today ends with a quiet Study record link that opens it',
-        (tester) async {
+    // Only Progress opens the Study record (plan 2026-12-19-navigation-and-journeys, Task 9,
+    // D5, PIN-5). test/quiet_room_nav_test.dart covers Progress's link.
+    testWidgets('Today has no Study record link', (tester) async {
       final hub = await seededHub();
       final router = GoRouter(routes: [
         GoRoute(path: '/', builder: (_, __) => hub),
@@ -792,30 +765,9 @@ void main() {
       await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
       await settle(tester);
 
-      final link = find.text('Study record');
-      expect(link, findsOneWidget);
-      // At the bottom: below the daily practice card and the study nights line.
-      expect(
-          tester.getTopLeft(link).dy,
-          greaterThan(
-              tester.getTopLeft(find.byKey(const ValueKey('home-nights'))).dy));
-
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(find.text('the study record page'), findsOneWidget);
-    });
-
-    testWidgets('the link sits on Today only, not on the Lessons tab',
-        (tester) async {
-      await pumpStudyScreen(tester, await seededHub());
-      await settle(tester);
-      expect(find.text('Study record'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('tab-lessons')));
-      await settle(tester);
+      expect(find.byKey(const ValueKey('today-card')), findsOneWidget);
       expect(find.text('Study record'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('tab-today')));
-      await settle(tester);
-      expect(find.text('Study record'), findsOneWidget);
+      expect(find.text('the study record page'), findsNothing);
     });
 
     test('the app router registers the page by name', () {

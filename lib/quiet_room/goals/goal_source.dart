@@ -11,12 +11,11 @@
 // user per load, so a sign-in, sign-out or account switch takes effect on the next load.
 // Every reader defaults to it:
 //   - the daily practice: LaunchSettings (relaunch.dart);
-//   - the Japanese home: QuietRoomJapaneseWidget (quiet_room_japanese_widget.dart);
 //   - the signed-in Today screen: QuietRoomTodayWidget and DailyPracticeCard
 //     (quiet_room_today_widget.dart), and TonightPanel (tonight_card.dart);
 //   - the Studied toggles: changeStudied, StudiedLessonToggle, StudiedSheetsList and
-//     SheetStudiedSwitch (studied_toggle.dart), which LessonPageWidget, QuietRoomGrammarWidget
-//     and Your tree in the Library (YourTree, your_tree_widget.dart) show.
+//     SheetStudiedSwitch (studied_toggle.dart), which QuietRoomGrammarWidget and Your tree in
+//     the Library (YourTree, your_tree_widget.dart) show.
 // So the daily practice draws from stored goals, and the Studied notice names goal words.
 // The small goal setup (GoalSetupWidget, goal_setup_widget.dart, Task 16) also reads
 // [sharedGoalSource] when no source is passed, and saves to it when it is the goal store.
@@ -25,8 +24,7 @@
 // screens, GoalTreeWidget (goal_tree_widget.dart), SkillDetailWidget (skill_detail_widget.dart)
 // and AllGoalsWidget (all_goals_widget.dart), also read [sharedGoalSource] when no source is
 // passed, as does the north star tree (NorthStarTreeWidget). The milestone reminders
-// (milestone_reminder.dart, Task 17) read the snapshot the Japanese home and TonightPanel already
-// loaded.
+// (milestone_reminder.dart, Task 17) read the snapshot TonightPanel already loaded.
 // A test passes its own source, or sets one with [debugSetSharedGoalSource].
 //
 // Live goals (plan 2026-12-09 starter tree, Task 2, PIN-3): [GoalSource.changes] streams the

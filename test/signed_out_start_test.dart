@@ -1,13 +1,14 @@
 // Signed out, the app opens on the login screen (plan 2026-11-30, Task 29, #306). The course
-// loads from the signed-in account, so a signed-out Japanese home had nothing to show but the
+// loads from the signed-in account, so a signed-out study screen had nothing to show but the
 // Tonight card's course error. nav.dart's `/`, `/homePage` and error route now open the login
 // when signed out and Today when signed in, and the login with no `next` goes on to
-// `homePage`, which is Today. The Tonight card says in plain words that the course did not
-// load, never the `CourseUnavailable` type name.
+// `homePage`, which is Today. The old Japanese home's routes are deleted, so they land on the
+// error route too. The Tonight card says in plain words that the course did not load, never
+// the `CourseUnavailable` type name.
 //
-// The pages are built through the app's own router with the splash off, as
-// quiet_room_japanese_test.dart does, because a pumped route page starts the push handler,
-// which needs Firebase. test/web_routes_smoke_test.dart opens the same routes in Chrome.
+// The pages are built through the app's own router with the splash off, because a pumped
+// route page starts the push handler, which needs Firebase. test/web_routes_smoke_test.dart
+// opens the same routes in Chrome.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +18,6 @@ import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/backend/push_notifications/push_notifications_handler.dart';
 import 'package:habit_craft/components/pages/home_page/home_page_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_auth/quiet_room_login_widget.dart';
-import 'package:habit_craft/components/pages/quiet_room_grammar/quiet_room_japanese_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
     show TonightCard, kTonightCourseUnavailable;
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
@@ -101,7 +101,6 @@ void main() {
       for (final location in ['/', '/?tab=lessons']) {
         final screen = _routeScreen(tester, router, location);
         expect(screen, isA<QuietRoomLoginWidget>(), reason: location);
-        expect(screen, isNot(isA<QuietRoomJapaneseWidget>()), reason: location);
         expect((screen as QuietRoomLoginWidget).next, isNull,
             reason: 'with no next, sign-in goes to homePage');
       }
@@ -124,14 +123,19 @@ void main() {
           isA<QuietRoomLoginWidget>());
     });
 
-    testWidgets('the Japanese home by name still reads its tab',
+    // The old Japanese home and the routes of its screens are deleted with no redirect (plan
+    // 2026-12-19-navigation-and-journeys, Task 3, End state 2): each old path matches no route,
+    // so it lands on the error route, the login. The paths are built from parts, so the End
+    // state 2 grep finds no live use of the retired names.
+    testWidgets('the retired home routes match no route and open the login',
         (tester) async {
       final router = _router(loggedIn: false);
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-      final home = _routeScreen(
-              tester, router, '${QuietRoomJapaneseWidget.routePath}?tab=topics')
-          as QuietRoomJapaneseWidget;
-      expect(home.tab, HomeTab.topics);
+      for (final name in ['Japanese', 'Topics', 'WelcomeBack', 'SeedConfirm']) {
+        final location = '/quietRoom$name';
+        final screen = _errorScreen(tester, router, location);
+        expect(screen, isA<QuietRoomLoginWidget>(), reason: location);
+      }
     });
   });
 

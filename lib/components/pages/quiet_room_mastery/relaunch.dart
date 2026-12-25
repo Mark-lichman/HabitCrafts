@@ -12,7 +12,7 @@
 //     with no plan yet); today's daily practice is built and stored.
 //   * welcomeBack: two or more local days were missed since the last session; the Welcome back
 //     plan (the daily practice with New paused, plan_builder.dart) is built and stored behind the
-//     Welcome back screen. Relaunched the same day before its first answer, it shows Welcome
+//     Welcome back card on Today. Relaunched the same day before its first answer, it shows Welcome
 //     back again.
 //
 // The practice reads the learner's goals through `LaunchSettings.goals` (plan 2026-11-30, D14):
@@ -44,7 +44,10 @@
 
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/lessons/lesson_builder.dart' show courseLessonSheets;
-import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
+import '/quiet_room/course_source.dart'
+    show CourseNoMaterial, CourseUnavailable;
+import '/quiet_room/course_source_firebase.dart' show readySheetLeanStrict;
+import '/quiet_room/lessons/lesson_model.dart' show LeanSheet, LessonSheet;
 import '/quiet_room/report_caught.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -82,14 +85,35 @@ class LaunchSettings {
 
 /// The signed-in account's course cut into lessons, for [LaunchSettings.lessons], read through
 /// [load]; or null when it fails to load. The failure is reported (S4), and the plan is built
-/// with no lesson filter, so a course load never stops the day's plan.
+/// with no lesson filter, so a course load never stops the day's plan. [onError] gets the
+/// caught error, so a caller can tell why it got null ([noCourseError]).
 Future<List<LessonSheet>?> launchLessons(
-    [Future<List<LessonSheet>> Function() load = courseLessonSheets]) async {
+    [Future<List<LessonSheet>> Function() load = courseLessonSheets,
+    void Function(Object error)? onError]) async {
   try {
     return await load();
   } on Object catch (e, s) {
     reportCaught(e, s, reason: 'while loading the lessons for daily practice');
+    onError?.call(e);
     return null;
+  }
+}
+
+/// Why an account with no course got no lesson from [launchLessons]: [failure] is the error
+/// it caught, or null. [CourseNoMaterial] stands only when the ready sheets read again as
+/// none ([ready]), so a learner whose read failed is not told to pick a material (#564).
+/// [launchLessons] and the ready-sheet read have reported each failure, so this reports none.
+Future<Object> noCourseError(Object? failure,
+    [Future<List<LeanSheet>> Function() ready = readySheetLeanStrict]) async {
+  if (failure != null && failure is! CourseNoMaterial) return failure;
+  try {
+    final sheets = await ready();
+    if (sheets.isEmpty) return const CourseNoMaterial();
+    // The sheets read now and not before, so the lessons did not load this time.
+    return const CourseUnavailable('the ready sheets did not load');
+  } on Object catch (e) {
+    // quiet: readySheetLean reported this read's failure inside launchLessons
+    return e;
   }
 }
 

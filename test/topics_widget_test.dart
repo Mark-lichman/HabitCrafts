@@ -1,19 +1,21 @@
 // Tests for the Topics screen and the topic page (plan 2026-11-02, Task 23, End state 9).
 //
 // Both screens read a `TopicIndex` over the test course catalog and a memory store, with an
-// injected clock. The cases: the Topics tab has one search box and the browse sets; a search
+// injected clock. The cases: the Topics screen has one search box and the browse sets; a search
 // result row shows the item's state pill and no date (operator, 2026-12-07); a browse set lists
 // its topics with counts by state and a pill; a topic page shows its counts, its items with
 // state and no date, Related topics, and one loud Practice this topic; Practice this topic asks
 // the due items first and writes early answers per PIN-14 (a clear changes nothing, a wrong
 // counts); a row opens the item page; a query past kSearchMax ends with a line that says the
-// list is cut; the app router resolves the Topics, topic page and item page routes by name with
+// list is cut; the app router resolves the topic page and item page routes by name with
 // their query keys; and under a router a topic row pushes the topic route with its id. A fake
 // probe builder stands in for the probe widgets, as in item_detail_test.dart.
 //
 // Plan 2026-11-06, Task 1: a particle that no Mari lesson teaches opens its topic page with
 // the particle block on top and never its example or cloze sentence (PIN-5, End state 2), and
-// the app router reads every lesson screen's new query keys.
+// the app router reads every lesson screen's new query keys. A particle that a Mari lesson
+// teaches opens that lesson's sheet lesson page, whose route reads the lesson id (plan
+// 2026-12-19-navigation-and-journeys, Task 6).
 
 import 'dart:convert';
 import 'dart:io';
@@ -36,7 +38,6 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/lesson_page_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show debugSetSharedJpStore;
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
@@ -52,6 +53,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/topics_widget.dart';
 import 'package:habit_craft/flutter_flow/nav/nav.dart';
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -188,9 +191,9 @@ void main() {
     });
 
     test(
-        'a Mastered or Shaky row whose checks a miss reset has no line: it waits '
+        'a Mastered row whose checks a miss reset has no line: it waits '
         'for a surprise check', () {
-      for (final s in [MasteryStatus.mastered, MasteryStatus.shaky]) {
+      for (final s in [MasteryStatus.mastered]) {
         for (var checks = 0; checks < 3; checks++) {
           expect(
               nextReviewLine(today + 3, today, of(s, checks: checks)), isNull,
@@ -208,7 +211,6 @@ void main() {
         of(MasteryStatus.neu),
         of(MasteryStatus.learning),
         of(MasteryStatus.mastered, checks: 3),
-        of(MasteryStatus.shaky, checks: 3),
       ];
       for (final s in others) {
         expect(nextReviewLine(today + 1, today, s), isNull, reason: '$s');
@@ -219,7 +221,7 @@ void main() {
     });
   });
 
-  group('the Topics tab', () {
+  group('the Topics screen', () {
     testWidgets('has one search box and the browse sets, By use first',
         (tester) async {
       await pumpTopics(tester, JpStoreMemory());
@@ -424,11 +426,11 @@ void main() {
       expect(find.byType(TopicPageWidget), findsOneWidget);
     });
 
-    testWidgets('Shaky is a record set with its own page', (tester) async {
+    testWidgets('Due today is a record set with its own page', (tester) async {
       final store = JpStoreMemory();
       await pumpTopics(tester, store);
-      await tapText(tester, browseSetLabel(BrowseSet.shaky));
-      await tapKey(tester, 'topic-shaky');
+      await tapText(tester, browseSetLabel(BrowseSet.dueToday));
+      await tapKey(tester, 'topic-due');
       await settle(tester);
       expect(find.byType(TopicPageWidget), findsOneWidget);
       expect(shows(kEmptyTopicLine), isTrue);
@@ -601,7 +603,7 @@ void main() {
       expect(practiceOrder(none, none.byId('form.te')!), teIds);
     });
 
-    test('topicOf resolves the record sets due, shaky and notYet by id', () {
+    test('topicOf resolves the record sets due and notYet by id', () {
       final index = TopicIndex(
         catalog: catalog,
         grammar: grammar,
@@ -612,7 +614,6 @@ void main() {
       final notYet = topicOf(index, 'notYet')!.itemIds;
       expect(notYet, contains(teIds[0]));
       expect(notYet, isNot(contains(teIds[1])));
-      expect(topicOf(index, 'shaky')!.itemIds, isEmpty);
       expect(topicOf(index, 'use.nope'), isNull);
       // Every id the browse sets hand out resolves back to that topic, so a record-set id in
       // topicOf cannot drift from the one browse() mints.
@@ -690,7 +691,7 @@ void main() {
     });
 
     testWidgets('a topic with no items has no practice to run', (tester) async {
-      await pumpTopic(tester, JpStoreMemory(), 'shaky');
+      await pumpTopic(tester, JpStoreMemory(), 'due');
       final button = tester.widget<FilledButton>(find.ancestor(
           of: find.text(kPracticeThisTopic),
           matching: find.byType(FilledButton)));
@@ -698,11 +699,11 @@ void main() {
     });
   });
 
-  test('nav.dart registers the Topics, topic page and item page routes', () {
+  // The Topics screen has no route of its own to check: the Library's Search chip embeds it
+  // (plan 2026-12-19-navigation-and-journeys, Task 1).
+  test('nav.dart registers the topic page and item page routes', () {
     final router = createRouter(AppStateNotifier.instance);
     addTearDown(router.dispose);
-    expect(router.namedLocation(QuietRoomTopicsWidget.routeName),
-        '/quietRoomTopics');
     expect(
         router.namedLocation(TopicPageWidget.routeName,
             queryParameters: {'topic': 'form.te'}),
@@ -711,7 +712,6 @@ void main() {
         router.namedLocation(ItemDetailWidget.routeName,
             queryParameters: {'item': 'L02_00'}),
         '/quietRoomItem?item=L02_00');
-    expect(QuietRoomTopicsWidget.routePath, '/quietRoomTopics');
     expect(TopicPageWidget.routePath, '/quietRoomTopic');
     expect(ItemDetailWidget.routePath, '/quietRoomItem');
   });
@@ -921,12 +921,16 @@ void main() {
     expect(form.form, 'te');
     expect(form.fromCard, isTrue);
 
-    final lessonPage = built(
-            '${LessonPageWidget.routePath}?lesson=39&particle=mari.particle.14&from=card')
-        as LessonPageWidget;
-    expect(lessonPage.lesson, 39);
-    expect(lessonPage.particleId, 'mari.particle.14');
-    expect(lessonPage.fromCard, isTrue);
+    // A taught particle's target is its lesson's sheet lesson page (plan
+    // 2026-12-19-navigation-and-journeys, Task 6): the route reads the lesson id.
+    final taught = catalog.ofKind(ItemKind.particle).firstWhere(
+        (p) => p.lesson != null && courseHasSheetLesson(catalog, p.lesson!));
+    final target = lessonTargetOf(taught, catalog: catalog);
+    expect(target.routeName, SheetLessonPage.routeName);
+    final sheetPage = built(
+        Uri(path: SheetLessonPage.routePath, queryParameters: target.query)
+            .toString()) as SheetLessonPage;
+    expect(sheetPage.lessonId, courseSheetLessonId(taught.lesson!));
 
     final topic =
         built('${TopicPageWidget.routePath}?particle=mari.particle.1&from=card')
@@ -942,7 +946,7 @@ void main() {
 }
 
 /// Nobody signed in, with the app's splash off: `createRouter` then builds each route's own
-/// screen instead of the splash image (as in quiet_room_japanese_test.dart).
+/// screen instead of the splash image (as in signed_out_start_test.dart).
 class _SignedOut extends BaseAuthUser {
   @override
   bool get loggedIn => false;

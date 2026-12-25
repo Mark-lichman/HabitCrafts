@@ -68,3 +68,7 @@ Recurrence in onboarding phase 3, Task 7 (read from the audit log, not re-read f
 - Before the operator relaunches, compare the branch tip with the last `headSha` in the audit log. Here they match, so land by hand after the full gate.
 
 Related: [[ace-commits-after-the-audited-pin-stay-out-of-a-manual-land]], [[recovery-relaunch-can-hold-on-pin-transfer-finish-by-hand]].
+
+merged into [[task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer]]
+
+> archived 2026-12-25: resolved — moved to archive

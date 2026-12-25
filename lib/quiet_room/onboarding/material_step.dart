@@ -15,7 +15,9 @@
 //     (its sheets, lessons and words, and a few of the words) before the learner adds it.
 //   * "I am new to Japanese": the starter course built into the app (D6).
 // A pick hands a [CourseMaterial] to the onboarding screen (onboarding_widget.dart), which adds
-// it to the account and saves the step. Every line on this step uses plain words (D4).
+// it to the account, marks onboarding done and opens the first practice (plan
+// 2026-12-19-navigation-and-journeys, Task 13, D9). This step is the whole first run. Every
+// line on it uses plain words (D4).
 
 import 'dart:convert';
 
@@ -212,10 +214,10 @@ class MaterialStep extends StatefulWidget {
 
   final SampleShelf shelf;
 
-  /// Adds the picked material and moves to the next step. It reports its own failures.
+  /// Adds the picked material and opens the first practice. It reports its own failures.
   final Future<void> Function(CourseMaterial material) onPick;
 
-  /// Moves to the next step with a sheet the upload already added to the account. It
+  /// Opens the first practice with a sheet the upload already added to the account. It
   /// reports its own failures. Null shows the next-update sheet.
   final Future<void> Function(CourseMaterial sheet)? onSheetAdded;
 
