@@ -10,7 +10,9 @@
 //   ("+ typing");
 // * a target that names where its count starts counts from there: rank 9 "in a lesson
 //   session", rank 12 "from a lesson page" and rank 13 "from Search". The walk still starts
-//   on Today and taps its way to that place first, and asserts that lead-in too.
+//   on Today and taps its way to that place first, and asserts that lead-in too;
+// * rank 8 also names "from a lesson page", but its walk counts from Today (All parts, then
+//   the toggle). That count is stricter than the target's and still meets 2.
 //
 // The router holds the app's real screens where a path goes on past them: Today, the Library,
 // Your tree, the sheet lesson page, the lesson session and the topic page. A screen that ends
@@ -252,7 +254,6 @@ Future<Journey> openToday(WidgetTester tester, {int discussMarks = 0}) async {
       stub(QuietRoomGrammarWidget.routeName, QuietRoomGrammarWidget.routePath),
       stub(QuietRoomLessonWidget.routeName, QuietRoomLessonWidget.routePath),
       stub(QuietRoomSpeakWidget.routeName, QuietRoomSpeakWidget.routePath),
-      stub(ItemDetailWidget.routeName, ItemDetailWidget.routePath),
     ],
   );
   addTearDown(router.dispose);
@@ -395,8 +396,8 @@ void main() {
   });
 
   testWidgets(
-      'rank 8: Mark for Discuss with Mari outside a session, at most 2 taps '
-      'from a lesson page', (tester) async {
+      'rank 8: Mark for Discuss with Mari outside a session, at most 2 taps',
+      (tester) async {
     final j = await openToday(tester);
     await toLessonPage(j);
     final row = find.byKey(sheetLessonItemKey(j.lesson.items.first.id));
