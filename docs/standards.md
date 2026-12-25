@@ -45,10 +45,10 @@ governs hand-written Dart only. The analyzer resolves the *nearest enclosing* op
 directory, so the root file stays permissive for the inherited backlog while the seam runs strict.
 
 **The fence is per folder.** Each hand-written folder carries its own `analysis_options.yaml` whose
-only content is an `include:` of the seam file: every `lib/components/pages/quiet_room_*` folder
-(`include: ../../../custom_code/analysis_options.yaml`) and `lib/quiet_room/`
-(`include: ../custom_code/analysis_options.yaml`). A new `quiet_room_*` folder gets its file in the
-change that creates it. The one hand-written file the fence does not cover is
+only content is an `include:` of the seam file: every `lib/components/pages/quiet_room_*` folder and
+`lib/components/pages/devices_page/` (`include: ../../../custom_code/analysis_options.yaml`), and
+`lib/quiet_room/` (`include: ../custom_code/analysis_options.yaml`). A new hand-written folder gets
+its file in the change that creates it. The one hand-written file the fence does not cover is
 `lib/flutter_flow/quiet_room.dart`: a folder file in `lib/flutter_flow/` would also lint the
 generated code beside it. The list of hand-written folders lives in
 `docs/architecture/adopted-files.md`, under "Hand-written folders". CI invokes
@@ -271,7 +271,7 @@ never replaces the reasoning.
   true is deleted, not left to mislead.
 
 > Count the comment lines that cite a plan ID, to see the backlog:
-> `grep -rnE '//.*(PIN-[0-9]+|\bD[0-9]+\b|Task [0-9]+)' lib/components/pages/quiet_room_* lib/custom_code lib/quiet_room | wc -l`
+> `grep -rnE '//.*(PIN-[0-9]+|\bD[0-9]+\b|Task [0-9]+)' lib/components/pages/quiet_room_* lib/components/pages/devices_page lib/custom_code lib/quiet_room | wc -l`
 
 ## S13. One obvious way, in the domain's words
 
