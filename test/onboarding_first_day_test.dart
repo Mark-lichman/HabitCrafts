@@ -1,14 +1,17 @@
-// The first practice step, the dots and done (plan 2026-12-11-onboarding, Task 16, End state
-// 5, #321, #328). The first practice step explains the dots in one card: one dot is one right
-// answer without help, one per format a day, and Learning ends when all fill. Start opens today's
-// practice. When it closes, Done marks the onboarding document done and opens Today. The item
-// page shows an "i" beside the dots line with the same text (#321). Today's first-run line says
-// the pace (#328).
+// The first practice, the ticks and done (plan 2026-12-11-onboarding, Task 16, #321, #328;
+// one-screen start, plan 2026-12-19-navigation-and-journeys, Task 13, D9, D10). The one
+// onboarding question saves done ([onboardingDone]) and then opens today's practice
+// ([runFirstPractice]). When the practice closes, Today opens. A practice that does not open
+// still opens Today. A done account on the onboarding route sees Go to Today. The ticks text
+// says one tick is one right answer without help, one per format a day, and that Learning ends
+// when every format has all its ticks. The item page shows an "i" beside the ticks with that
+// text (#321). Today's first-run line says the pace (#328).
 //
-// Firestore is fake_cloud_firestore. The practice and Today are fakes of the step's seams.
+// Firestore is fake_cloud_firestore. The practice and Today are fakes of the seams.
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -26,73 +29,62 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/materials.dart';
 import 'package:habit_craft/quiet_room/onboarding/first_day_step.dart';
-import 'package:habit_craft/quiet_room/onboarding/material_step.dart'
-    show SampleShelf;
-import 'package:habit_craft/quiet_room/onboarding/goal_steps.dart'
-    show kOnboardingStepFirstDay, kOnboardingStepTree;
+import 'package:habit_craft/quiet_room/onboarding/material_step.dart';
 import 'package:habit_craft/quiet_room/onboarding/onboarding_state.dart';
 import 'package:habit_craft/quiet_room/onboarding/onboarding_widget.dart';
-import 'package:habit_craft/quiet_room/materials.dart';
 import 'package:habit_craft/quiet_room/progress_dots_info.dart';
 
 import 'caught_capture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
-/// The account's materials: onboarding reads none on this step.
-class _NoMaterials implements MaterialsRemote {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('the first practice step adds no material');
-}
-
-/// An onboarding store whose save fails while [fail] is set.
-class _Store extends OnboardingStore {
-  _Store(FakeFirebaseFirestore firestore)
-      : super(firestore: firestore, uid: 'u1');
-
-  bool fail = false;
+class _Materials implements MaterialsRemote {
+  final List<CourseMaterial> added = [];
 
   @override
-  Future<void> save(OnboardingState state) {
-    if (fail) throw StateError('offline');
-    return super.save(state);
-  }
+  Future<List<CourseMaterial>> materials() async => [...added];
+
+  @override
+  Future<void> add(CourseMaterial material) async => added.add(material);
+
+  @override
+  Future<Uint8List> downloadSample(String sampleId, String path) =>
+      throw UnimplementedError();
 }
 
 class _Harness {
   final firestore = FakeFirebaseFirestore();
-  late final store = _Store(firestore);
-  int lessonsOpened = 0;
+  late final store = OnboardingStore(firestore: firestore, uid: 'u1');
+  int practiceOpened = 0;
   int todayOpened = 0;
 
   Future<Map<String, dynamic>?> doc() async =>
       (await firestore.doc('users/u1/jp_profile/onboarding').get()).data();
 
   /// Today's practice: a route with Close, as the Review session is.
-  Future<void> openLesson(BuildContext context) async {
-    lessonsOpened++;
+  Future<void> openPractice(BuildContext context) async {
+    practiceOpened++;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (route) => Scaffold(
         body: TextButton(
           onPressed: () => Navigator.of(route).pop(),
-          child: const Text('close lesson'),
+          child: const Text('close practice'),
         ),
       ),
     ));
   }
 
-  Widget widget() => OnboardingWidget(
+  Widget widget({OpenFirstPractice? open}) => OnboardingWidget(
         store: store,
-        materials: _NoMaterials(),
+        materials: _Materials(),
         shelf: SampleShelf(
           readIndex: () => throw UnimplementedError(),
           readSample: (_, __) => throw UnimplementedError(),
         ),
-        laterSteps: onboardingFirstDaySteps(
-          openLesson: openLesson,
-          openToday: (_) => todayOpened++,
-        ),
+        onMaterialAdded: () {},
+        openFirstPractice: open ?? openPractice,
+        openToday: (_) => todayOpened++,
       );
 }
 
@@ -122,9 +114,6 @@ String _screenText(WidgetTester tester) => [
 final RegExp _notPlain =
     RegExp(r'kana|hiragana|katakana|jlpt|\bN[1-5]\b', caseSensitive: false);
 
-const _atFirstDay = OnboardingState(
-    step: kOnboardingStepFirstDay, material: 'starter', level: 'new');
-
 /// A goal source with no goals.
 class _NoGoals extends GoalSource {
   const _NoGoals();
@@ -140,12 +129,14 @@ void main() {
   setUpAll(holdHttpRequests);
 
   test(
-      'the dots text says one dot per right answer without help, one per '
-      'format a day, and that Learning ends when all fill', () {
+      'the ticks text says one tick per right answer without help, one per '
+      'format a day, and that Learning ends when every format has its ticks',
+      () {
+    expect(kProgressDotsTitle, 'What the ticks mean');
     expect(kProgressDotsLines, [
-      'One dot is one right answer without help.',
-      'Each format fills at most one dot a day.',
-      'Learning ends when all the dots fill.',
+      'One tick is one right answer without help.',
+      'Each format earns at most one tick a day.',
+      'Learning ends when every format has all its ticks.',
     ]);
   });
 
@@ -157,135 +148,72 @@ void main() {
     expect(kTonightFirstLaunch, kTodayPaceLine);
   });
 
-  testWidgets(
-      'the first practice step explains the dots in one card and says the pace, '
-      'in plain words', (tester) async {
-    final h = _Harness();
-    await h.store.save(_atFirstDay);
-    await _pump(tester, h.widget());
-
-    expect(find.byKey(const ValueKey('onboarding-first-day')), findsOneWidget);
-    final card = find.byKey(const ValueKey('progress-dots-card'));
-    expect(card, findsOneWidget);
-    for (final line in kProgressDotsLines) {
-      expect(
-          find.descendant(of: card, matching: find.text(line)), findsOneWidget);
-    }
-    expect(find.text(kTodayPaceLine), findsOneWidget);
-    expect(find.text(kFirstDayStartLabel), findsOneWidget);
-    expect(kFirstDayStartLabel, "Start today's practice",
-        reason: 'the daily practice is never called a lesson');
-    expect(find.text(kFirstDayDoneLabel), findsNothing,
-        reason: 'Done waits for the practice');
-    final text = _screenText(tester);
-    expect(_notPlain.hasMatch(text), isFalse, reason: text);
+  test(
+      'onboardingDone keeps the choices and marks the first practice step done',
+      () {
+    final done = onboardingDone(const OnboardingState(
+        step: kOnboardingStepMaterial, material: 'sample', sampleId: 'cafe'));
+    expect(done.step, kOnboardingStepFirstDay);
+    expect(done.material, 'sample');
+    expect(done.sampleId, 'cafe');
+    expect(done.done, isTrue);
   });
 
   testWidgets(
-      'Start opens today\'s practice, and Done marks the document done and opens '
-      'Today', (tester) async {
+      'the choice saves done before the practice opens, and Today opens when it '
+      'closes', (tester) async {
     final h = _Harness();
-    await h.store.save(_atFirstDay);
     await _pump(tester, h.widget());
 
-    await _tap(tester, find.text(kFirstDayStartLabel));
-    expect(h.lessonsOpened, 1);
-    expect(find.text('close lesson'), findsOneWidget);
-    expect((await h.doc())!['done'], isFalse,
-        reason: 'opening the practice does not end onboarding');
+    await _tap(tester, find.text(kNewToJapaneseLabel));
+    expect(h.practiceOpened, 1);
+    expect(find.text('close practice'), findsOneWidget);
+    expect((await h.doc())!['done'], isTrue,
+        reason: 'a restart during the practice opens Today');
+    expect(await h.store.isOnboarded(), isTrue);
+    expect(h.todayOpened, 0);
 
-    await _tap(tester, find.text('close lesson'));
-    expect(find.text(kFirstDayDoneLabel), findsOneWidget);
+    await _tap(tester, find.text('close practice'));
+    expect(h.todayOpened, 1);
+  });
+
+  testWidgets('a practice that fails to open still opens Today',
+      (tester) async {
+    final capture = CaughtCapture();
+    final h = _Harness();
+    await _pump(
+        tester, h.widget(open: (_) async => throw StateError('no course')));
+
+    await _tap(tester, find.text(kNewToJapaneseLabel));
+    expect(capture.reasons, [kFirstDayOpenFailedReason]);
+    expect(kFirstDayOpenFailedReason, isNot(contains('lesson')),
+        reason: 'the daily practice is never called a lesson');
+    expect(h.todayOpened, 1);
+  });
+
+  testWidgets(
+      'a done account on the onboarding route sees one line and Go to Today, in '
+      'plain words', (tester) async {
+    final h = _Harness();
+    await h.store.save(const OnboardingState(
+        step: kOnboardingStepFirstDay, material: 'starter', done: true));
+    await _pump(tester, h.widget());
+
+    expect(find.byKey(const ValueKey('onboarding-first-day')), findsOneWidget);
     expect(find.text(kFirstDayAfterLine), findsOneWidget);
     expect(kFirstDayAfterLine,
         'Your study is set up. Today shows your practice each day.');
-    expect(h.todayOpened, 0);
+    final text = _screenText(tester);
+    expect(_notPlain.hasMatch(text), isFalse, reason: text);
+    expect(text.toLowerCase(), isNot(contains('lesson')), reason: text);
 
-    await _tap(tester, find.text(kFirstDayDoneLabel));
-    final doc = (await h.doc())!;
-    expect(doc['done'], isTrue);
-    expect(doc['step'], kOnboardingStepFirstDay);
-    expect(doc['material'], 'starter', reason: 'Done keeps the choices');
-    expect(doc['level'], 'new');
+    await _tap(tester, find.text(kFirstDayTodayLabel));
     expect(h.todayOpened, 1);
-    expect(await h.store.isOnboarded(), isTrue,
-        reason: 'the start gate now opens Today');
-  });
-
-  testWidgets('a failed Done save keeps the step, opens no Today, and says why',
-      (tester) async {
-    final h = _Harness();
-    await h.store.save(_atFirstDay);
-    await _pump(tester, h.widget());
-    await _tap(tester, find.text(kFirstDayStartLabel));
-    await _tap(tester, find.text('close lesson'));
-
-    final capture = CaughtCapture();
-    h.store.fail = true;
-    await _tap(tester, find.text(kFirstDayDoneLabel));
-
-    expect(capture.reasons, [kOnboardingSaveFailedReason]);
-    expect(h.todayOpened, 0);
-    expect((await h.doc())!['done'], isFalse);
-    expect(find.text(kOnboardingSaveFailedLine), findsOneWidget);
-    expect(find.text(kFirstDayDoneLabel), findsOneWidget);
-
-    h.store.fail = false;
-    await _tap(tester, find.text(kFirstDayDoneLabel));
-    expect(h.todayOpened, 1);
-    expect((await h.doc())!['done'], isTrue);
-  });
-
-  testWidgets('a practice that fails to open still offers Done',
-      (tester) async {
-    final capture = CaughtCapture();
-    final h = _Harness();
-    await h.store.save(_atFirstDay);
-    await _pump(
-      tester,
-      OnboardingWidget(
-        store: h.store,
-        materials: _NoMaterials(),
-        shelf: SampleShelf(
-          readIndex: () => throw UnimplementedError(),
-          readSample: (_, __) => throw UnimplementedError(),
-        ),
-        laterSteps: onboardingFirstDaySteps(
-          openLesson: (_) async => throw StateError('no course'),
-          openToday: (_) => h.todayOpened++,
-        ),
-      ),
-    );
-
-    await _tap(tester, find.text(kFirstDayStartLabel));
-    expect(capture.reasons, [kFirstDayOpenFailedReason]);
-    expect(find.text(kFirstDayDoneLabel), findsOneWidget);
-    await _tap(tester, find.text(kFirstDayDoneLabel));
-    expect(h.todayOpened, 1);
-  });
-
-  testWidgets('Back on the first practice step goes to the tree step',
-      (tester) async {
-    final h = _Harness();
-    await h.store.save(_atFirstDay);
-    await _pump(tester, h.widget());
-
-    await _tap(tester, find.text(kOnboardingBackLabel));
-    expect((await h.doc())!['step'], kOnboardingStepTree);
-    expect((await h.doc())!['done'], isFalse);
-  });
-
-  testWidgets('a restart on the first practice step opens it again',
-      (tester) async {
-    final h = _Harness();
-    await h.store.save(_atFirstDay);
-    await _pump(tester, h.widget());
-    await _pump(tester, h.widget());
-    expect(find.byKey(const ValueKey('onboarding-first-day')), findsOneWidget);
+    expect(h.practiceOpened, 0);
   });
 
   testWidgets(
-      'the item page shows an "i" beside the dots line that opens the same '
+      'the item page shows an "i" beside the ticks line that opens the same '
       'text (#321)', (tester) async {
     final semantics = tester.ensureSemantics();
     final catalog = ItemCatalog.fromDocs(
@@ -312,13 +240,13 @@ void main() {
     final info = find.byKey(const ValueKey('progress-dots-info'));
     expect(info, findsOneWidget);
     expect(find.bySemanticsLabel(kProgressDotsTitle), findsOneWidget);
-    // Beside the dots: on the row of the item tree's format pills (board LTItem, plan
+    // Beside the ticks: on the row of the item tree's format pills (board LTItem, plan
     // 2026-12-16-sheet-upload-and-extraction, Task 11), to their right.
-    final dots =
+    final pills =
         tester.getRect(find.byKey(const ValueKey('item-tree-pills')).first);
     final i = tester.getRect(info);
-    expect(i.left, greaterThanOrEqualTo(dots.right));
-    expect(i.center.dy, closeTo(dots.center.dy, 24));
+    expect(i.left, greaterThanOrEqualTo(pills.right));
+    expect(i.center.dy, closeTo(pills.center.dy, 24));
     expect(tester.getSize(info).height, greaterThanOrEqualTo(48));
 
     await tester.tap(info);
@@ -344,6 +272,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(dialog, findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('the ticks card shows the title, an example row and the text',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(child: ProgressDotsInfoCard()))));
+    final card = find.byKey(const ValueKey('progress-dots-card'));
+    expect(card, findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text(kProgressDotsTitle)),
+        findsOneWidget);
+    for (final line in kProgressDotsLines) {
+      expect(
+          find.descendant(of: card, matching: find.text(line)), findsOneWidget);
+    }
   });
 
   testWidgets("Today's first-run line says the pace (#328)", (tester) async {

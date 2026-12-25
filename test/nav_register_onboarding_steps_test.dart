@@ -1,8 +1,8 @@
-// Pins the nav.dart row of docs/architecture/adopted-files.md to the step maps
-// the `onboarding` route really hands FirebaseOnboardingWidget. The oracle is
-// nav.dart itself: each `...name()` spread in the route's `laterSteps` must be
-// named in the row, with its source file, so a re-export cannot drop one
-// unseen.
+// Pins the nav.dart row of docs/architecture/adopted-files.md to what the `onboarding` route
+// really builds, and to the How your tree grows route. The oracle is nav.dart itself. Since
+// the one-screen start (plan 2026-12-19-navigation-and-journeys, Task 13, D9), the route
+// builds `FirebaseOnboardingWidget` with no step map, so the row must say so and must not
+// name a regenerate consequence for a step map that is gone.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -16,73 +16,78 @@ String _navRow() {
 
 final String _nav = File('lib/flutter_flow/nav/nav.dart').readAsStringSync();
 
-/// The names of the step map functions the `onboarding` route spreads into
-/// `laterSteps`, read from nav.dart.
-List<String> _spreadNames() {
-  final start = _nav.indexOf('FirebaseOnboardingWidget(laterSteps: {');
-  expect(start, isNot(-1), reason: 'the onboarding route builder moved');
-  final end = _nav.indexOf('})', start);
+/// The builder of the `onboarding` route, read from nav.dart.
+String _onboardingBuilder() {
+  final start = _nav.indexOf('name: OnboardingWidget.routeName,');
+  expect(start, isNot(-1), reason: 'the onboarding route moved');
+  final end = _nav.indexOf('FFRoute(', start);
   expect(end, greaterThan(start));
-  return RegExp(r'\.\.\.(\w+)\(')
-      .allMatches(_nav.substring(start, end))
-      .map((m) => m.group(1)!)
-      .toList();
-}
-
-/// The file nav.dart imports [name] from, as a repo path.
-String _sourceOf(String name) {
-  final m = RegExp("import '(/[^']+)'\\s+show ${RegExp.escape(name)};")
-      .firstMatch(_nav);
-  expect(m, isNotNull, reason: 'nav.dart has no `show $name` import');
-  return 'lib${m!.group(1)}';
+  return _nav.substring(start, end);
 }
 
 void main() {
-  test('the onboarding route spreads the goal steps and the first lesson step',
-      () {
-    expect(_spreadNames(),
-        ['firebaseOnboardingGoalSteps', 'onboardingFirstDaySteps']);
+  test('the onboarding route builds the one-screen start with no step map', () {
+    final builder = _onboardingBuilder();
+    expect(builder, contains('const FirebaseOnboardingWidget()'));
+    expect(builder, isNot(contains('laterSteps')));
+    expect(builder, isNot(contains('...')));
+    expect(_nav, isNot(contains('goal_steps.dart')));
+    expect(_nav, isNot(contains('onboardingFirstDaySteps')));
+    expect(File('lib/quiet_room/onboarding/goal_steps.dart').existsSync(),
+        isFalse);
   });
 
-  test('the nav.dart row names each step map the onboarding route spreads', () {
-    final row = _navRow();
-    final names = _spreadNames();
-    expect(names, isNotEmpty);
-    for (final name in names) {
-      expect(row, contains('(`$name`, `${_sourceOf(name)}`)'),
-          reason: 'adopted-files.md nav.dart row omits the $name hunk');
-    }
-  });
-
-  test('the nav.dart row says what a regenerate does to each step map', () {
+  test('the nav.dart row says the route hands no step map', () {
     final cells = _navRow().split(' | ');
-    final why = cells.last;
-    expect(
-      why,
-      contains('A regenerate would also drop the goal steps, so onboarding '
-          'would stop after the level with "The next steps are on the way".'),
-    );
-    expect(
-      why,
-      contains('A regenerate would also drop the first lesson step, so '
-          'onboarding would end at "The next steps are on the way" with no '
-          'Done.'),
-    );
-  });
-
-  test('the nav.dart row dates the first lesson step hunk', () {
-    final cells = _navRow().split(' | ');
-    expect(cells[1].split(', '), contains('2026-12-14'));
+    expect(cells[1].split(', '), contains('2026-12-24'));
     expect(
       cells[2],
-      contains('On 2026-12-14 (onboarding plan Task 16): the `onboarding` '
-          'route also hands `FirebaseOnboardingWidget` the first lesson step'),
+      contains('Since 2026-12-24 (navigation and journeys plan Task 13), the '
+          'route hands `FirebaseOnboardingWidget` no step map: the screen asks '
+          'only What will you study?, then opens the first practice session, '
+          'then Today.'),
     );
   });
 
-  test('the placeholder line the row quotes is the one the screen shows', () {
-    final src = File('lib/quiet_room/onboarding/onboarding_widget.dart')
-        .readAsStringSync();
-    expect(src, contains("'The next steps are on the way.'"));
+  test(
+      'the nav.dart row names no regenerate consequence for a deleted step map',
+      () {
+    final why = _navRow().split(' | ').last;
+    expect(why, isNot(contains('drop the goal steps')));
+    expect(why, isNot(contains('drop the first lesson step')));
+    expect(why, isNot(contains('The next steps are on the way')));
+    // The start gate's consequence still holds: a regenerate points /onboarding back at the
+    // deleted generated page.
+    expect(
+        why,
+        contains(
+            'would point `/onboarding` at a page whose files are deleted'));
+  });
+
+  test(
+      'the nav.dart row names the How your tree grows route and its regenerate',
+      () {
+    expect(
+        _nav,
+        contains("import '/quiet_room/tree/tree_guide_page.dart' "
+            'show TreeGuidePage;'));
+    expect(_nav, contains('name: TreeGuidePage.routeName,'));
+    final cells = _navRow().split(' | ');
+    expect(
+      cells[2],
+      contains('registers the How your tree grows route `/quietRoomTreeGuide` '
+          '(`TreeGuidePage`, `lib/quiet_room/tree/tree_guide_page.dart`)'),
+    );
+    expect(
+      cells.last,
+      contains('A regenerate would also drop the tree guide route, so '
+          '`openTreeGuide` and a web reload or link to `/quietRoomTreeGuide` '
+          'would open the error page.'),
+    );
+    final page =
+        File('lib/quiet_room/tree/tree_guide_page.dart').readAsStringSync();
+    expect(page, contains("routePath = '/quietRoomTreeGuide'"));
+    expect(page, contains('context.pushNamed(TreeGuidePage.routeName)'),
+        reason: 'the row says openTreeGuide pushes the route by name');
   });
 }
