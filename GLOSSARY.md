@@ -17,7 +17,9 @@ constants, never their values.
 | Lesson | A cut of one sheet's items in sheet order, aimed at the lesson time target (`kLessonTargetMinutes`). It feeds Learning, never Mastery. |
 | Petal | One surprise check the item passed after it left Learning. |
 | Picture fallback | The text try used when an item has no picture: the new card shows the word large, and hear and pick shows English choices. |
+| Plant | A new item from a lesson the learner started. Today's practice card reads "M to plant" with its plain word, new items, beside it. |
 | Repeat | Any run of a lesson after its first run. It changes no tick and no check. |
 | Seed | The tree stage of an item the learner has not met. |
 | Tick | One right answer without help in one format, counted at most once a day. `kFormatCreditsNeeded` sets how many each format needs. |
+| Water | A review of something the learner knows: a practice card or a surprise check in the daily practice. Today's practice card reads "N to water" with its plain word, reviews, beside it. |
 | Your tree | The name of two views of the same tree. One is the Library screen with one branch per sheet and its lessons as pills. It replaces the Sheets tab and the course rows of the Lessons tab. The other is the live tree panel of a lesson or practice session, with its Newest gains and the session's items. The panel sits beside the session on a wide screen, and the Your tree button opens it on a phone. |

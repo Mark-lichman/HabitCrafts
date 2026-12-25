@@ -50,6 +50,8 @@ import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
 import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
 import 'package:habit_craft/quiet_room/tree/item_tree_widget.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
+import 'package:habit_craft/quiet_room/tree/tree_term_info.dart'
+    show TreeTerm, treeTermInfoKey;
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 const _pick = AttemptFormat.pick;
@@ -370,6 +372,20 @@ void main() {
               matching: find.text(kYourTreeTitle)),
           findsOneWidget);
       expect(find.text(_big.endState), findsNothing);
+    });
+
+    testWidgets(
+        'the crown carries the "i" on the stage names, with or without a goal (PIN-16)',
+        (tester) async {
+      for (final goals in [_goals, const EmptyGoalSource()]) {
+        await _pumpTree(tester, goals: goals);
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('tree-crown')),
+                matching: find.byKey(treeTermInfoKey(TreeTerm.stages))),
+            findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets("a lesson's twig fills by its items' Learning ticks (D5)",
