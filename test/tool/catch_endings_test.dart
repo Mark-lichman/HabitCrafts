@@ -370,6 +370,32 @@ void f() {
       expect(out.toString(), contains('CATCH_ENDINGS_NO_PATH lib/missing'));
     });
 
+    test('a default run with no hand-written folder exits 2, not 0', () {
+      final out = StringBuffer();
+      final code = runCatchEndings(const [], out, root: tmp.path);
+      expect(code, 2);
+      expect(out.toString(), contains('CATCH_ENDINGS_NO_FILES'));
+      expect(out.toString().trim().split('\n').last, isNot('0'));
+    });
+
+    test('a named folder with no Dart file exits 2, not 0', () {
+      write('lib/a/not_dart.txt', 'catch (_) {}');
+      final out = StringBuffer();
+      final code = runCatchEndings(['lib/a'], out, root: tmp.path);
+      expect(code, 2);
+      expect(out.toString(), contains('CATCH_ENDINGS_NO_FILES'));
+    });
+
+    test('a default run reads the hand-written folders under the root', () {
+      write(
+          'lib/quiet_room/one.dart', 'void f() { try { g(); } catch (_) {} }');
+      final out = StringBuffer();
+      final code = runCatchEndings(const [], out, root: tmp.path);
+      expect(code, 0, reason: out.toString());
+      expect(out.toString().trim().split('\n'),
+          ['lib/quiet_room/one.dart:1', '1']);
+    });
+
     test('a file that does not parse exits 2 and names the file', () {
       write('lib/a/broken.dart', 'void f() { try { g(); } catch (e) {');
       final out = StringBuffer();

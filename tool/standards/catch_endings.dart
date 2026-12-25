@@ -106,8 +106,9 @@ List<CatchMiss> catchMissesInSource(String source, {required String path}) {
 /// Counts the misses under [args], or under [handWrittenRoots] when [args] is
 /// empty, and writes the report to [out]. Paths are relative to [root].
 ///
-/// Returns 0 after a full report, or 2 when a path is missing or a file does
-/// not parse.
+/// Returns 0 after a full report, or 2 when a path is missing, no Dart file
+/// is found, or a file does not parse. A count is printed only when files
+/// were read, so a run from the wrong folder cannot report a false 0.
 int runCatchEndings(List<String> args, StringSink out, {String root = '.'}) {
   final roots = args.isEmpty ? handWrittenRoots(root) : args;
   final files = <String>{};
@@ -130,6 +131,10 @@ int runCatchEndings(List<String> args, StringSink out, {String root = '.'}) {
       out.writeln('CATCH_ENDINGS_NO_PATH $path');
       return 2;
     }
+  }
+  if (files.isEmpty) {
+    out.writeln('CATCH_ENDINGS_NO_FILES');
+    return 2;
   }
 
   final misses = <CatchMiss>[];
