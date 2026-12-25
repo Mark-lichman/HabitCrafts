@@ -26,7 +26,7 @@ const {
   deleteDoc,
 } = require('firebase/firestore');
 
-const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-habitcrafts';
+const { PROJECT_ID } = require('./_project_guard');
 
 let env;
 
