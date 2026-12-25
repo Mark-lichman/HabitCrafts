@@ -703,6 +703,14 @@ def test_opm_status_guard_can_fail():
     assert _status_misses("3. next\n") == ["no OPL sentence 2"]
 
 
+def test_opm_schema_mirror_statuses_are_dart_statuses():
+    # extraction_schemas.py mirrors MasteryStatus. Each value it accepts must be a status the
+    # Dart enum holds, so a deleted status (Shaky) cannot stay in the mirror. A status the
+    # mirror lacks is a separate, carried drift, so this checks only the one direction.
+    extra = [m.value for m in xs.MasteryStatus if m.value not in _dart_statuses()]
+    assert extra == [], f"MasteryStatus mirror holds statuses mastery_rule.dart lacks: {extra}"
+
+
 def test_opm_rule_guards_can_fail():
     old = ("**Mastery State** changes from **learning** to **mastered** on the fourth counting "
            "clear: four clears on four days while due, and back to **mastered** after two clears.")
