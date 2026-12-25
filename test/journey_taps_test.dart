@@ -19,9 +19,10 @@
 // a path is a stub that records its route name and query: the Review session, the Discuss
 // list, the drills, and the Grammar, Words and Speak screens. Their own tests cover them.
 //
-// The fixture is a fresh record on the made-up test course (course_fixture.dart). Every
-// lesson before the first sheet with all five parts is done, so Today suggests that sheet's
-// first lesson, and its first item is due today, so Review these is on.
+// The fixture is a fresh record on the made-up test course (course_fixture.dart). Its seed
+// flag is set, so Today shows a returning learner's plan card, not the first-launch card.
+// Every lesson before the first sheet with all five parts is done, so Today suggests that
+// sheet's first lesson, and its first item is due today, so Review these is on.
 
 import 'dart:async';
 import 'dart:convert';
@@ -53,6 +54,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_sqlite.
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/review_page.dart'
     show QrLoudButton, QuietRoomReviewPage;
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
+    show kSeedFlag;
 import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart'
     show SessionProbeRequest;
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
@@ -174,6 +177,8 @@ Future<Journey> openToday(WidgetTester tester, {int discussMarks = 0}) async {
   final store = JpStoreMemory();
   final now = clock.now().toUtc();
   await tester.runAsync(() async {
+    // The seed is done, so Today builds the returning learner's plan, not the first launch.
+    await store.putMeta(kSeedFlag, now.toIso8601String());
     for (final s in sheets) {
       if (identical(s, sheet)) break;
       for (final l in s.lessons) {
@@ -270,6 +275,13 @@ Future<Journey> openToday(WidgetTester tester, {int discussMarks = 0}) async {
   await transition(tester);
   expect(find.byType(QuietRoomTodayWidget), findsOneWidget,
       reason: 'the walk starts on signed-in Today');
+  expect(
+      find.descendant(
+          of: find.byKey(const ValueKey('today-card')),
+          matching: find.byKey(kTodayWaterRowKey)),
+      findsOneWidget,
+      reason: "Today's practice card is the returning learner's plan card, "
+          'not the first-launch card');
   return Journey(tester, store, lesson, sheet, opened);
 }
 
