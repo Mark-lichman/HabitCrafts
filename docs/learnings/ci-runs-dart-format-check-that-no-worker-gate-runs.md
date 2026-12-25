@@ -55,3 +55,6 @@ A phase-close sweep should format the whole tree once as its own commit.
 Beware a stand-alone format commit on a file a sibling task also edits: see [[a-task-edit-to-a-file-a-sibling-task-owns-conflicts-at-pin-transfer]].
 
 Verify still present before acting: `dart format` step in `.github/workflows/ci.yml` (line 41) @ phase 7 (tip dcc751f). Verify the long test name at `test/daily_practice_test.dart` line 1241 before acting.
+
+## Comment width (merged 2026-12-25)
+`dart format` never reflows comments, so no gate catches a long comment line. When a commit or report claims a comment width limit, grep `^.{101,}$` over every file the phase touched and trust the hits, not the claim. Merged from [[a-claimed-comment-width-limit-needs-a-grep-because-dart-format-leaves-comments-alone]].

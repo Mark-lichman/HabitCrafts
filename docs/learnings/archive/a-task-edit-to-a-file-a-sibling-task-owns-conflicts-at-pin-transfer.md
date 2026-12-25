@@ -52,3 +52,7 @@ Related: [[a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-t
 
 Related: [[ci-runs-dart-format-check-that-no-worker-gate-runs]], [[adopted-files-row-ordered-before-the-code-it-describes-reads-false-at-an-older-pin]].
 Absence note: root cause not confirmed by reading the conflict; the conflict file name is from the engine record.
+
+merged into [[task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer]]
+
+> archived 2026-12-25: resolved — moved to archive
