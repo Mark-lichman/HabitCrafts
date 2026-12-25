@@ -11,31 +11,25 @@ models the pipeline stage by stage. This file says how the lesson data got here.
 
 ## What is new
 
-- **Add your own sheet in the app:** "Add your study sheet" in onboarding and Add a sheet on
-  Your tree upload a PDF or pictures of a sheet. A cloud function (`firebase/sheet_functions`)
-  reads it into lean records. The learner reviews the items and the lesson cut, then taps
-  Looks right. Only then do its lessons join Your tree and practice. The learner can link the
-  sheet to a goal, and its example lines get role voices and its own pictures get cropped.
-  Both entries stay on the next-update sheet until the committed sheet eval passes its bar.
-  `docs/runbooks/course-material-upload.md` covers the upload and the operator fallback, and
-  `docs/deploy.md` covers the deploy and the caps.
-- **Short lessons from your own sheets:** the app cuts each sheet into lessons of at most 15
-  minutes, in sheet order, and keeps a pattern with the words its examples use. Only a pattern,
-  table or example set too big for one lesson splits across lessons. A missing picture becomes
-  a text try.
-- **The lesson session:** a lesson runs its tries, shows the rule card, then a round of the
-  misses, and each answer shows what it gained. A first-run answer can earn a tick, a repeat
-  earns nothing, and a lesson answer never counts as a surprise check.
-- **The tree grows as you answer:** on a wide screen the tree panel sits beside the session and
-  updates after each answer. On a phone the tree button opens it.
-- **Your tree in the Library:** one branch per sheet with its lessons as pills, a dashed gap for
-  a goal with no sheet, and Add a sheet when there are none. A lesson pill opens that lesson.
-- **Home pairs practice with one lesson:** under the daily practice card, one lesson card offers
-  the oldest unfinished lesson. The daily practice takes its new items from recent unfinished
-  lessons.
-- **Fairer tries:** no try gives its answer away. Items with the same kana merge or show their
-  meaning, a fill-the-key blank sits on the part the rule changes, and a sentence's wrong
-  meanings share its words first.
+- **One app shell:** every Japanese study screen sits under the bar of Today, Goals, Library,
+  Progress and You. The old Japanese home is gone, and Welcome back now shows on Today's card.
+  Most study tasks take at most 2 taps from Today.
+- **One lesson page per sheet lesson:** a lesson row in Library's Lessons, a lesson on Your tree
+  and Today's All parts all open the same page. It holds Start lesson and the parts Grammar,
+  Words, Speak this lesson and Review these, walked as a path with a Next after each part.
+- **Search and Practice tools in Library:** the Search chip finds a word, a pattern or a topic.
+  The Practice tools section holds the three drills and the Discuss with Mari list.
+- **Discuss with Mari everywhere you meet an item:** the toggle shows on lesson session cards,
+  on search rows and on the lesson page's item rows.
+- **One place for each thing:** the Study record opens only from Progress. Devices and Sign out
+  live only on You.
+- **A one-screen start:** after sign-up, one question, What will you study?, leads straight
+  to the first practice session. Every learner string counts ticks.
+- **Tree words explained:** each tree term on Today and Your tree has an "i" that opens How
+  your tree grows.
+- **Sheet upload fixes:** Home shows sheet lessons for an account with no course, a failed sheet
+  keeps its row so Try again stays in reach, a deleted course leaves the phone, the sheet review
+  warns when something may be missing, and sheet lessons fit 10 to 15 minutes.
 
 ## Where the counts are
 
@@ -168,7 +162,7 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 | --- | --- | --- |
 | Today | `quiet_room_today/quiet_room_today_widget.dart` | the MAIN QUEST card, then the daily practice card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by `TonightPanel`: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the practice moved on the goal, and the Extra practice card. After a break, the Welcome back card in its place. Over it the goals' milestone reminders. Under it the lesson card and the Your tree card. While Welcome back shows, the lesson card and the Your tree card wait behind it, and Not now or Start brings them back. No session dots. No quiet links: while the Discuss with Mari list holds N marks, the practice card shows "Discuss with Mari (N)", which opens it, and at 0 nothing. On a Welcome back day the same link sits under the Welcome back card. The drills open from Library's Practice tools, and the Study record from Progress. No number strip and no search: search and By use live in the Library's Search chip. The core skills show on All goals |
 | Lessons | `quiet_room_library/quiet_room_library_widget.dart` | the Library's Lessons chip, with no route of its own: the sheet lessons Your tree draws (`courseLessonSheets`), one row per lesson naming its sheet and its number. A row opens that lesson's sheet lesson page. The numbered lesson path is deleted with its route |
-| Sheet lesson page | `lib/quiet_room/lessons/sheet_lesson_page.dart` | one sheet lesson, such as `L02.1`, at `/quietRoomSheetLesson?lesson=<lesson id>`: its title, its item count and minutes, then its parts as a guided path, Start lesson, Grammar, Words, Speak this lesson and Review these, with a Next after each part and a row per part. Grammar opens the Grammar screen, Words the Vocabulary screen and Speak this lesson the Grammar speaking drill, each on the sheet's number and only where the course holds that material, so an uploaded sheet shows only Start lesson and Review these. Review these runs the lesson's due items and is off when nothing is due. Under the parts, its items, each by its list label and meaning. A particle's Review the lesson opens the sheet lesson page of its Mari lesson, where the course has that lesson. The numbered lesson page is deleted with its route |
+| Sheet lesson page | `lib/quiet_room/lessons/sheet_lesson_page.dart` | one sheet lesson, such as `L02.1`, at `/quietRoomSheetLesson?lesson=<lesson id>`: its title, its item count and minutes, then its parts as a guided path, Start lesson, Grammar, Words, Speak this lesson and Review these, with a Next after each part and a row per part. Grammar opens the Grammar screen, Words the Vocabulary screen and Speak this lesson the Grammar speaking drill, each on the sheet's number and only where the course holds that material, so an uploaded sheet shows only Start lesson and Review these. Review these runs the lesson's due items and is off when nothing is due. Under the parts, its items, each by its list label and meaning. A row of an item the catalog holds opens its item page and carries the Discuss with Mari toggle. A particle's Review the lesson opens the sheet lesson page of its Mari lesson, where the course has that lesson. The numbered lesson page is deleted with its route |
 | Topics | `quiet_room_mastery/topics_widget.dart` | the Library's Search chip, with no route of its own: one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today and Not yet known |
 | Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, or when the course has no sheet lesson for the lesson that does, under the Back to practice bar |
 | Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as board LTItem draws it: a play button beside the heading; the stage chip and the status band ("Learning, 7 of 10 ticks", `statusBandLine` in `tree/item_tree_widget.dart`); the rule line (in Learning the tick rule with the ticks to go, while it waits for a surprise check "The next comes on a day you do not know.", once Mastered "You know (the word) for good."); then the item's tree: Mastered, Check 1 to 3 with their windows, Left Learning, the format pills with their dots and the "i" that explains them, and the seed with its lesson and day. It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Discuss with Mari toggle and Practice now, then Still to do, the Say-it counts on a grammar point, and History, its attempt history newest first, where a right answer in a format already full reads "not counted". On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
@@ -481,7 +475,7 @@ Opening a lesson writes no attempt.
 
 ### Discuss with Mari
 
-Mark keeps his own list of items to raise with his tutor, Mari. Every session card and the
+Mark keeps his own list of items to raise with his tutor, Mari. Every session card, every search item row, every item row on a sheet lesson page and the
 item page carry a **Discuss with Mari** toggle, and the list (`discuss_list_widget.dart`) opens
 from Library's Practice tools, and from "Discuss with Mari (N)" on Today's practice card while
 it holds N marks. At 0 Today shows no Discuss link. Each row opens its item, and **Discussed** clears the mark once
