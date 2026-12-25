@@ -7,7 +7,8 @@
 # changes, so this script compares every recorded count with the analyzer.
 #
 # It runs the analyzer over every fenced folder (lib/custom_code, each
-# lib/components/pages/quiet_room_* folder and lib/quiet_room), counts the
+# lib/components/pages/quiet_room_* folder, lib/components/pages/devices_page
+# and lib/quiet_room), counts the
 # `warning` lines per rule, and compares each count with the recorded one.
 #
 # Prints LINT_COUNTS_OK and exits 0 if every recorded count matches.
@@ -54,7 +55,7 @@ fi
 
 # The fenced folders: the seam itself and every folder that includes it.
 folders=(lib/custom_code)
-for d in lib/components/pages/quiet_room_* lib/quiet_room; do
+for d in lib/components/pages/quiet_room_* lib/components/pages/devices_page lib/quiet_room; do
   [ -d "$d" ] && folders+=("$d")
 done
 

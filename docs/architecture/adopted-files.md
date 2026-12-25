@@ -36,13 +36,14 @@ hand-written code is added to this list in the change that creates it.
 | `lib/components/pages/quiet_room_mastery/` | Quiet Room study record, scheduling, sync and review screens. | Same. |
 | `lib/components/pages/quiet_room_practice/` | Quiet Room practice screen and its speech services. | Same. |
 | `lib/components/pages/quiet_room_today/` | Quiet Room Today screen. | Same. |
+| `lib/components/pages/devices_page/` | The signed-in devices page, which lists each device that synced the study record. | Same. |
 | `lib/quiet_room/` | Shared Quiet Room code: `reportCaught`, `LessonCatalog` and the Delete Account flow. | A one-line `analysis_options.yaml` that includes the seam file. |
 | `lib/flutter_flow/quiet_room.dart` | The closed Quiet Room token layer and the single home for every colour value in the app. | **None.** It is the one hand-written file the fence does not cover: a folder file in `lib/flutter_flow/` would also lint the generated code beside it. Review it by hand. |
 
 Quiet Room stays in `lib/components/pages/`, beside the generated screens it replaces route by
 route, so the folder name alone does not say which bucket a file is in. This list does.
 
-> Check before citing this list: `ls -d lib/components/pages/quiet_room_* lib/quiet_room lib/custom_code`
+> Check before citing this list: `ls -d lib/components/pages/quiet_room_* lib/components/pages/devices_page lib/quiet_room lib/custom_code`
 > shows the folders, and every one but `lib/custom_code` should hold an `analysis_options.yaml`.
 
 ## What does not belong here
