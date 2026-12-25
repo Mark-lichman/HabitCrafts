@@ -24,7 +24,8 @@
 #   STANDARDS_COUNTS_NONE <file>             it lists no check
 #   STANDARDS_COUNTS_MISSING <check> ...     a line has no count or no command
 #   STANDARDS_COUNTS_COUNTER_FAILED <check>  the counter exits nonzero, or its
-#                                            last line is not a number
+#                                            last line is not a number, which
+#                                            this line then quotes
 # After each DRIFT or COUNTER_FAILED line it prints `  counter: <command>`,
 # then each counter line before the last one, indented two spaces, so a CI
 # log names the sites and the command that found them.
@@ -47,7 +48,7 @@ lines=()
 while IFS= read -r line || [ -n "$line" ]; do
   line="${line%$'\r'}"
   case "$line" in
-    '' | '#'*) continue ;;
+    '#'*) continue ;;
   esac
   [ -z "${line//[[:space:]]/}" ] && continue
   lines+=("$line")
@@ -58,11 +59,11 @@ if [ "${#lines[@]}" -eq 0 ]; then
   exit 1
 fi
 
-# show_counter <command> <raw output>: prints the command, then every non-empty
-# counter line before the last one, each indented two spaces.
+# show_counter <command> <body>: prints the command, then every body line
+# before the last one, each indented two spaces.
 show_counter() {
   echo "  counter: $1"
-  printf '%s\n' "$2" | tr -d '\r' | sed '/^[[:space:]]*$/d' | sed '$d' | sed 's/^/  /'
+  printf '%s\n' "$2" | sed '$d' | sed 's/^/  /'
 }
 
 failed=0
@@ -82,17 +83,20 @@ for line in "${lines[@]}"; do
 
   raw="$(bash -c "$cmd" < /dev/null)"
   code=$?
+  # The counter output without carriage returns or blank lines.
+  body="$(printf '%s\n' "$raw" | tr -d '\r' | sed '/^[[:space:]]*$/d')"
   if [ "$code" -ne 0 ]; then
     echo "STANDARDS_COUNTS_COUNTER_FAILED $check exit=$code"
-    show_counter "$cmd" "$raw"
+    show_counter "$cmd" "$body"
     failed=1
     continue
   fi
 
-  actual="$(printf '%s\n' "$raw" | tr -d '\r' | sed '/^[[:space:]]*$/d' | tail -n 1 | tr -d '[:space:]')"
+  last="$(printf '%s\n' "$body" | tail -n 1)"
+  actual="${last//[[:space:]]/}"
   if ! [[ "$actual" =~ ^[0-9]+$ ]]; then
-    echo "STANDARDS_COUNTS_COUNTER_FAILED $check last line is not a count"
-    show_counter "$cmd" "$raw"
+    echo "STANDARDS_COUNTS_COUNTER_FAILED $check last line is not a count: $last"
+    show_counter "$cmd" "$body"
     failed=1
     continue
   fi
@@ -100,7 +104,7 @@ for line in "${lines[@]}"; do
   # Compare as numbers, so a recorded 07 matches a counted 7.
   if [ "$((10#$actual))" -ne "$((10#$count))" ]; then
     echo "STANDARDS_COUNTS_DRIFT $check recorded=$count actual=$actual"
-    show_counter "$cmd" "$raw"
+    show_counter "$cmd" "$body"
     failed=1
   else
     echo "STANDARDS_COUNTS_MATCH $check $count"

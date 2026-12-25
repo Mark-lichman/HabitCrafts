@@ -5,11 +5,12 @@
 # under a temp folder, so the test needs no real counter and no
 # tool/standards_counts.txt.
 #
-# 1. A matching count prints STANDARDS_COUNTS_OK and exits 0.
+# 1. A matching count prints STANDARDS_COUNTS_OK and exits 0, also with CRLF
+#    lines in the counts file or in the counter output.
 # 2. A changed count prints STANDARDS_COUNTS_DRIFT for that check and exits 1.
 #    The drift output names the counter command and each site line.
 # 3. A counter that exits nonzero exits 1, even after it prints a valid count,
-#    and so does one whose last line is not a number.
+#    and so does one whose last line is not a number. That failure quotes the line.
 # 4. A line with no count exits 1, and so does a counts file that is missing
 #    or lists no check.
 #
@@ -30,7 +31,9 @@ fail() {
 # The fake counter prints two sites, then the count 2, as the real counters do.
 printf '%s\n' '#!/usr/bin/env bash' 'echo "lib/a.dart:3"' 'echo "lib/b.dart:9"' 'echo 2' > "$tmp/fake_counter.sh"
 printf '%s\n' '#!/usr/bin/env bash' 'echo "counter broke" >&2' 'exit 3' > "$tmp/broken_counter.sh"
-printf '%s\n' '#!/usr/bin/env bash' 'echo "no number here"' > "$tmp/wordy_counter.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "lib/d.dart:1"' 'echo "no number here"' > "$tmp/wordy_counter.sh"
+# Prints CRLF lines with a blank line and a spaces-only line after the count.
+printf '%s\n' '#!/usr/bin/env bash' "printf 'lib/e.dart:2\\r\\n\\r\\n1\\r\\n   \\r\\n'" > "$tmp/crlf_counter.sh"
 # Prints a valid count, then exits 3, so only the exit-code guard can catch it.
 printf '%s\n' '#!/usr/bin/env bash' 'echo "lib/c.dart:4"' 'echo 1' 'exit 3' > "$tmp/late_fail_counter.sh"
 
@@ -52,6 +55,19 @@ printf '%s\r\n' "fake_check 2 bash $tmp/fake_counter.sh" > "$tmp/crlf.txt"
 run "$tmp/crlf.txt"
 [ "$code" -eq 0 ] || fail "CRLF counts file exited $code, expected 0"
 printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_OK' || fail "CRLF counts file did not print STANDARDS_COUNTS_OK"
+
+# 1c. CRLF counter output with blank lines after the count still matches, and
+#     a drift on it prints the site with no carriage return.
+printf '%s\n' "crlf_check 1 bash $tmp/crlf_counter.sh" > "$tmp/crlfout.txt"
+run "$tmp/crlfout.txt"
+[ "$code" -eq 0 ] || fail "CRLF counter output exited $code, expected 0"
+printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_OK' || fail "CRLF counter output did not print STANDARDS_COUNTS_OK"
+printf '%s\n' "crlf_check 4 bash $tmp/crlf_counter.sh" > "$tmp/crlfdrift.txt"
+run "$tmp/crlfdrift.txt"
+printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_DRIFT crlf_check recorded=4 actual=1' ||
+  fail "CRLF counter drift did not print the crlf_check drift line"
+printf '%s\n' "$out" | grep -qx '  lib/e.dart:2' || fail "CRLF counter drift did not print site lib/e.dart:2"
+[[ "$out" == *$'\r'* ]] && fail "CRLF counter drift printed a carriage return"
 
 # 2. Changed count.
 printf '%s\n' "fake_check 5 bash $tmp/fake_counter.sh" > "$tmp/drift.txt"
@@ -90,8 +106,11 @@ printf '%s\n' "$out" | grep -q '^STANDARDS_COUNTS_COUNTER_FAILED wordy_check' ||
   fail "count-free counter did not print STANDARDS_COUNTS_COUNTER_FAILED"
 printf '%s\n' "$out" | grep -qxF "  counter: bash $tmp/wordy_counter.sh" ||
   fail "count-free counter did not print the counter command"
+printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_COUNTER_FAILED wordy_check last line is not a count: no number here' ||
+  fail "count-free counter did not quote its last line"
+printf '%s\n' "$out" | grep -qx '  lib/d.dart:1' || fail "count-free counter did not print site lib/d.dart:1"
 
-# 3d. A counter that prints a valid count, then exits nonzero.
+# 3c. A counter that prints a valid count, then exits nonzero.
 printf '%s\n' "late_check 1 bash $tmp/late_fail_counter.sh" > "$tmp/late.txt"
 run "$tmp/late.txt"
 [ "$code" -eq 1 ] || fail "late-failing counter exited $code, expected 1"
@@ -100,7 +119,7 @@ printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_COUNTER_FAILED late_check exit
 printf '%s\n' "$out" | grep -qx '  lib/c.dart:4' || fail "late-failing counter did not print site lib/c.dart:4"
 printf '%s\n' "$out" | grep -qx 'STANDARDS_COUNTS_OK' && fail "late-failing counter printed STANDARDS_COUNTS_OK"
 
-# 3c. A counter command that does not exist.
+# 3d. A counter command that does not exist.
 printf '%s\n' "ghost_check 0 bash $tmp/no_such_counter.sh" > "$tmp/ghost.txt"
 run "$tmp/ghost.txt"
 [ "$code" -eq 1 ] || fail "missing counter exited $code, expected 1"
