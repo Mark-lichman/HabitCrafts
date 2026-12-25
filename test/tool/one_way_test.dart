@@ -140,6 +140,77 @@ import '../lesson_catalog.dart';
       expect(_sites(sites), ['lib/quiet_room/lessons/x.dart:3']);
     });
 
+    test('an import that starts with a slash is read from lib and counts 1',
+        () {
+      final sites = screenImports({
+        'lib/quiet_room/a.dart': '''
+import '/components/pages/quiet_room_x/x_widget.dart';
+''',
+        'lib/quiet_room/a/b.dart': '''
+import '/flutter_flow/flutter_flow_util.dart';
+import '/components/pages/quiet_room_x/x_widget.dart';
+''',
+      }, package: 'habit_craft');
+      expect(_sites(sites), [
+        'lib/quiet_room/a.dart:1',
+        'lib/quiet_room/a/b.dart:2',
+      ]);
+    });
+
+    test(
+        'a slash import of another folder, or from outside lib/quiet_room, counts 0',
+        () {
+      final sites = screenImports({
+        'lib/quiet_room/a/b.dart': '''
+import '/components/pages/profile_page/profile_page_widget.dart';
+import '/quiet_room/quiet_room_controls.dart';
+import '/quiet_room/components/pages/quiet_room_x/x_widget.dart';
+import '/components/pages/quiet_room_x.dart';
+''',
+        'lib/components/pages/quiet_room_today/today.dart': '''
+import '/components/pages/quiet_room_x/x_widget.dart';
+''',
+        'lib/custom_code/actions/a.dart': '''
+import '/components/pages/quiet_room_x/x_widget.dart';
+''',
+      }, package: 'habit_craft');
+      expect(sites, isEmpty);
+    });
+
+    test('a path with no leading slash is read from the importing folder', () {
+      final sites = screenImports({
+        'lib/quiet_room/a.dart': '''
+import 'components/pages/quiet_room_x/x_widget.dart';
+import './components/pages/quiet_room_x/x_widget.dart';
+''',
+      }, package: 'habit_craft');
+      expect(sites, isEmpty);
+    });
+
+    test('a slash import with .. parts resolves inside lib', () {
+      final sites = screenImports({
+        'lib/quiet_room/a/b.dart': '''
+import '/quiet_room/../components/pages/quiet_room_x/x_widget.dart';
+import '/../components/pages/quiet_room_x/x_widget.dart';
+import '/components/pages/quiet_room_x/../profile_page/profile_page_widget.dart';
+''',
+      }, package: 'habit_craft');
+      expect(_sites(sites), [
+        'lib/quiet_room/a/b.dart:1',
+        'lib/quiet_room/a/b.dart:2',
+      ]);
+    });
+
+    test('a conditional import with a slash target counts once', () {
+      final sites = screenImports({
+        'lib/quiet_room/a/host.dart': '''
+import 'host_stub.dart'
+    if (dart.library.js_interop) '/components/pages/quiet_room_practice/mic_level_web.dart';
+''',
+      }, package: 'habit_craft');
+      expect(_sites(sites), ['lib/quiet_room/a/host.dart:1']);
+    });
+
     test(
         'imports of other folders, and imports from outside lib/quiet_room, count 0',
         () {
@@ -196,6 +267,7 @@ Future<String> load(CourseSource from) => from.readFile(kCourseLessonsFile);
         ..writeAsStringSync('''
 import 'package:fixture_app/components/pages/quiet_room_mastery/attempt.dart';
 import '../components/pages/quiet_room_lesson/lesson.dart';
+import '/components/pages/quiet_room_today/today.dart';
 ''');
     });
 
@@ -212,7 +284,8 @@ import '../components/pages/quiet_room_lesson/lesson.dart';
       expect(oneWayReport(root.path, ['screen-imports']), [
         'lib/quiet_room/plan.dart:1',
         'lib/quiet_room/plan.dart:2',
-        '2',
+        'lib/quiet_room/plan.dart:3',
+        '3',
       ]);
     });
 
@@ -222,7 +295,8 @@ import '../components/pages/quiet_room_lesson/lesson.dart';
         'asset-decodes 1',
         'screen-imports lib/quiet_room/plan.dart:1',
         'screen-imports lib/quiet_room/plan.dart:2',
-        'screen-imports 2',
+        'screen-imports lib/quiet_room/plan.dart:3',
+        'screen-imports 3',
       ]);
     });
 
@@ -242,5 +316,36 @@ import '../components/pages/quiet_room_lesson/lesson.dart';
     for (final excluded in kOneLoaderFiles) {
       expect(decodes.where((l) => l.contains(excluded)), isEmpty);
     }
+  });
+
+  // The oracle is a line scan, not the parser: it reads each file under lib/quiet_room and
+  // names every line that opens with an import of a screen folder in the slash form or the
+  // ../ form. The counter must report each of those lines.
+  test(
+      'the real tree reports every screen-folder import line a line scan finds',
+      () {
+    final screenImportLine = RegExp(
+        r'''^import\s+['"](/|(\.\./)+)components/pages/quiet_room_[^/'"]+/''');
+    final root = Directory.current.path.replaceAll('\\', '/');
+    final scanned = <String>[];
+    final forms = <String>{};
+    for (final entity
+        in Directory('$root/lib/quiet_room').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final path = entity.path.replaceAll('\\', '/').substring(root.length + 1);
+      final lines = entity.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final match = screenImportLine.firstMatch(lines[i]);
+        if (match == null) continue;
+        scanned.add('$path:${i + 1}');
+        forms.add(match.group(1) == '/' ? 'slash' : 'relative');
+      }
+    }
+    expect(forms, {'slash', 'relative'},
+        reason: 'the tree no longer holds both import forms, so this test '
+            'no longer covers both');
+    final reported = oneWayReport(root, [kScreenImports]);
+    expect(reported, containsAll(scanned));
+    expect(int.parse(reported.last), greaterThanOrEqualTo(scanned.length));
   });
 }

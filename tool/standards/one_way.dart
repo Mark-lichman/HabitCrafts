@@ -12,7 +12,9 @@
 //                   kCourseLessonsFile, kCourseGrammarFile or kSheetLeanFile.
 //   screen-imports  (D3) An `import` in lib/quiet_room/ whose target, or any of its conditional
 //                   targets, sits under lib/components/pages/quiet_room_*. Shared code lives in
-//                   lib/quiet_room/ and does not reach back into a screen folder.
+//                   lib/quiet_room/ and does not reach back into a screen folder. The target
+//                   may be written as a `package:` URI of this app, as a URI that starts
+//                   with `/` (read from lib/), or as a path relative to the importing file.
 //
 // Usage, from the repo root:
 //   dart run tool/standards/one_way.dart                  both checks: each site and each count,
@@ -193,11 +195,15 @@ String? _target(String from, String uri, String package) {
         : null;
   }
   if (uri.contains(':')) return null;
-  final parts = from.split('/')..removeLast();
+  // A URI that starts with `/` starts at lib/, the package root of a file under lib/, and a
+  // `..` in it does not climb above lib/. Any other URI starts at the folder of [from].
+  final rooted = uri.startsWith('/');
+  final parts = rooted ? ['lib'] : (from.split('/')..removeLast());
+  final floor = rooted ? 1 : 0;
   for (final part in uri.split('/')) {
     if (part == '.' || part.isEmpty) continue;
     if (part == '..') {
-      if (parts.isNotEmpty) parts.removeLast();
+      if (parts.length > floor) parts.removeLast();
     } else {
       parts.add(part);
     }
