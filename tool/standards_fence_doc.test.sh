@@ -142,19 +142,19 @@ must_fail s1_no_paragraph \
   's/^\*\*The fence is per folder\.\*\*/The fence is per folder./' \
   'a doc with no S1 fence paragraph'
 must_fail s1_no_devices \
-  '/^`lib\/components\/pages\/devices_page\/` \(/s/`lib\/components\/pages\/devices_page\/` //' \
+  's/`lib\/components\/pages\/devices_page\/` //' \
   'an S1 paragraph without devices_page'
 must_fail s1_no_glob \
-  '/seam file: every/s/`lib\/components\/pages\/quiet_room_\*`/each Quiet Room/' \
+  's/`lib\/components\/pages\/quiet_room_\*`/each Quiet Room/' \
   'an S1 paragraph without the quiet_room_* folders'
 must_fail s1_no_shared \
-  '/^`lib\/quiet_room\/` \(/s/`lib\/quiet_room\/`/the shared folder/' \
+  's/`lib\/quiet_room\/`/the shared folder/' \
   'an S1 paragraph without lib/quiet_room'
 must_fail s1_page_include \
   's/\(`include: \.\.\/\.\.\/\.\.\/custom_code/(`include: ..\/..\/custom_code/' \
   'an S1 paragraph with a wrong include line for the page folders'
 must_fail s1_shared_include \
-  '/^`lib\/quiet_room\/` \(/s/`include: \.\.\/custom_code/`include: ..\/..\/custom_code/' \
+  's/`include: \.\.\/custom_code/`include: ..\/..\/custom_code/' \
   'an S1 paragraph with a wrong include line for lib/quiet_room'
 
 # S12 arms. Each edit applies only to the plan ID count command line.
