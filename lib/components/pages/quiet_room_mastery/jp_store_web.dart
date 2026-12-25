@@ -174,6 +174,9 @@ class JpStoreWeb extends JpStoreMemory {
       _locked(() => super.putMeta(key, value));
 
   @override
+  Future<void> removeMeta(String key) => _locked(() => super.removeMeta(key));
+
+  @override
   Future<void> writeSideEvent(JpEvent event) =>
       _locked(() => super.writeSideEvent(event));
 

@@ -925,6 +925,11 @@ abstract class JpStore {
   Future<String?> meta(String key);
   Future<void> putMeta(String key, String value);
 
+  /// Removes the flag [key], so [meta] reads null for it. A missing key is no error. The
+  /// phone's account switch runs it for the Today flags whose presence is the answer, such
+  /// as the habit asked flag, where an empty value would still read as set.
+  Future<void> removeMeta(String key);
+
   /// Replaces the schedule, the mastery states and the seeded due days in one transaction.
   /// Notes, Discuss marks, the log, the days and the flags stay.
   Future<void> replaceDerived(ReplayResult result);
