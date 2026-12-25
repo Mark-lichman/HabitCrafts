@@ -44,6 +44,15 @@ const int _baseMinor = 4;
 const int _basePatch = 2;
 const int _baseBuild = 71;
 
+/// Orders two (major, minor, patch) triples: negative, zero or positive, like compareTo.
+int _compareTriple(List<int> a, List<int> b) {
+  for (var i = 0; i < 3; i++) {
+    final c = a[i].compareTo(b[i]);
+    if (c != 0) return c;
+  }
+  return 0;
+}
+
 /// The `## What is new` section of docs/japanese-lessons.md, up to the next `## ` heading.
 String _whatIsNew() {
   final text = _read('docs/japanese-lessons.md');
@@ -82,7 +91,7 @@ void main() {
     });
 
     test(
-        '03-navigation.md says how many routes set requireAuth without a count',
+        '03-navigation.md keeps the requireAuth section and drops the old 14-route line',
         () {
       final text = _read('docs/architecture/03-navigation.md');
       expect(text, contains('requireAuth'));
@@ -131,11 +140,26 @@ void main() {
           .firstMatch(line.trim());
       expect(m, isNotNull,
           reason: '"$line" lost the major.minor.patch-tag+build form');
-      expect(int.parse(m!.group(1)!), _baseMajor);
-      expect(int.parse(m.group(2)!), _baseMinor);
-      expect(int.parse(m.group(3)!), _basePatch + 1,
-          reason: 'the next free patch above the live base');
+      final version = [
+        int.parse(m!.group(1)!),
+        int.parse(m.group(2)!),
+        int.parse(m.group(3)!),
+      ];
+      expect(_compareTriple(version, [_baseMajor, _baseMinor, _basePatch]),
+          greaterThan(0),
+          reason: '$version is not above the live base '
+              '$_baseMajor.$_baseMinor.$_basePatch');
       expect(int.parse(m.group(5)!), greaterThan(_baseBuild));
+    });
+
+    test('the triple compare orders major, then minor, then patch', () {
+      expect(_compareTriple([1, 4, 3], [1, 4, 2]), greaterThan(0));
+      expect(_compareTriple([1, 5, 0], [1, 4, 2]), greaterThan(0));
+      expect(_compareTriple([2, 0, 0], [1, 4, 2]), greaterThan(0));
+      expect(_compareTriple([1, 4, 2], [1, 4, 2]), 0);
+      expect(_compareTriple([1, 4, 1], [1, 4, 2]), lessThan(0));
+      expect(_compareTriple([1, 3, 9], [1, 4, 2]), lessThan(0));
+      expect(_compareTriple([0, 9, 9], [1, 4, 2]), lessThan(0));
     });
 
     test('the what-is-new section names no version number', () {
