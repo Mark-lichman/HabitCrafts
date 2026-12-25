@@ -6,6 +6,7 @@
 # file, so the same fence covers:
 #   lib/custom_code/
 #   lib/components/pages/quiet_room_*/   (one file per folder)
+#   lib/components/pages/devices_page/
 #   lib/quiet_room/
 # lib/flutter_flow/quiet_room.dart stays unfenced: a folder file there would
 # also lint generated code. docs/architecture/adopted-files.md names it.
@@ -30,7 +31,8 @@
 #   Check before citing any of those numbers:
 #     flutter analyze | awk '{print $1}' | sort | uniq -c
 #     flutter analyze lib/custom_code lib/components/pages/quiet_room_* \
-#       lib/quiet_room | awk '{print $1}' | sort | uniq -c
+#       lib/components/pages/devices_page lib/quiet_room \
+#       | awk '{print $1}' | sort | uniq -c
 #
 # ---------------------------------------------------------------------------
 # Why two severity groups
@@ -102,7 +104,7 @@ analyzer:
     # code. Measure one rule with:
     #
     #   flutter analyze lib/custom_code lib/components/pages/quiet_room_* \
-    #     lib/quiet_room | grep -cE ' (-|•) <rule name>$'
+    #     lib/components/pages/devices_page lib/quiet_room | grep -cE ' (-|•) <rule name>$'
     #
     # Windows prints ' - ' between fields. Linux prints a bullet ' • '.
     #
