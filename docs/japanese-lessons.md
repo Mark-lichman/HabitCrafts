@@ -580,7 +580,8 @@ held nothing is never shown done: the card says the course is empty, or that not
 `users/{uid}/jp_goals` (`BigGoal` in `goal_model.dart`). The field was `lessonsPerWeek` until
 the daily practice rename (plan 2026-12-16-lessons-and-learning-tree, Task 14), and the app reads
 no fallback from the old key, so a goal still holding only `lessonsPerWeek` shows no pace. The
-one-off `tool/migrate_practice_days.mjs <uid>` moves one account's goals: it prints each change
+one-off `tool/migrate_practice_days.mjs <uid> --project <id>` moves one account's goals. It has
+no default project, so it exits nonzero without `--project`. It prints each change
 as a dry run, and writes only with `--apply`. A goal save replaces the whole document, so a
 goal saved by a build older than this rename drops `practiceDaysPerWeek`. The phone must take
 the new build before the script runs, or its next goal save undoes the move. After the phone

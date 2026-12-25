@@ -12,9 +12,10 @@
 // Usage, from the repo root:
 //   npm install --prefix firebase/custom_cloud_functions --no-save   (once, for firebase-admin)
 //   gcloud auth application-default login                            (once)
-//   node tool/migrate_practice_days.mjs <uid>            dry run: prints each change, writes nothing
-//   node tool/migrate_practice_days.mjs <uid> --apply    writes each printed change
-//   --project <id> picks another Firebase project (default tiny-habits-jf61nl).
+//   node tool/migrate_practice_days.mjs <uid> --project <id>            dry run: prints each change, writes nothing
+//   node tool/migrate_practice_days.mjs <uid> --project <id> --apply    writes each printed change
+//   --project <id> names the Firebase project. It has no default, so the script exits nonzero
+//   without it and never reaches a project the operator did not name (docs/standards.md S10).
 //
 // It reads and writes only users/<uid>/jp_goals. The transform is the pure `migrateGoal`,
 // tested in tool/migrate_practice_days.test.mjs.
@@ -25,7 +26,7 @@ import { pathToFileURL } from 'node:url';
 
 const OLD_KEY = 'lessonsPerWeek';
 const NEW_KEY = 'practiceDaysPerWeek';
-const DEFAULT_PROJECT = 'tiny-habits-jf61nl';
+const USAGE = 'usage: node tool/migrate_practice_days.mjs <uid> --project <id> [--apply]';
 
 /// The goal document after the rename, or null when it holds no old key. A goal that already
 /// holds the new key keeps that value: a build with the rename wrote it, so it is the newer one.
@@ -50,9 +51,10 @@ export function goalsPath(uid) {
   return `users/${uid}/jp_goals`;
 }
 
-/// Reads the command line: one uid, `--apply` to write, `--project <id>`. Throws on anything else.
+/// Reads the command line: one uid, `--project <id>`, and `--apply` to write. Throws on anything
+/// else, and when the uid or `--project` is missing.
 export function parseArgs(argv) {
-  const out = { uid: null, apply: false, project: DEFAULT_PROJECT };
+  const out = { uid: null, apply: false, project: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--apply') {
@@ -68,9 +70,8 @@ export function parseArgs(argv) {
       out.uid = a;
     }
   }
-  if (!out.uid || out.uid.includes('/')) {
-    throw new Error('usage: node tool/migrate_practice_days.mjs <uid> [--apply] [--project <id>]');
-  }
+  if (!out.uid || out.uid.includes('/')) throw new Error(USAGE);
+  if (!out.project) throw new Error(`--project is required. ${USAGE}`);
   return out;
 }
 

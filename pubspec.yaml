@@ -202,6 +202,12 @@ dependency_overrides:
   uuid: ^4.0.0
 
 dev_dependencies:
+  # The Dart standards checks under tool/standards/ parse Dart with it (docs/standards.md S4, S6,
+  # S9 and S13), because a brace-matching shell pass miscounted catch bodies. S11 answer:
+  # `analyzer` is the Dart team's own package, the one `flutter analyze` already runs on. If it
+  # goes unmaintained, delete the Dart checks and their counts, and S4, S6, S9 and S13 fall back
+  # to review. Pinned exactly at the version that resolves against the pinned Flutter SDK.
+  analyzer: 13.0.0
   fake_async: 1.3.3
   # The two delete actions run against an in-memory Firestore in `flutter test`, and a failing
   # write is planted through mock_exceptions (Task 3, A2).
