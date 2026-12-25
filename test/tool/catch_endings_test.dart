@@ -243,13 +243,19 @@ void f() {
       expect(found.map((m) => m.toString()).toList(), ['lib/fixture.dart:4']);
     });
 
-    test('the nested catch with its own reportCaught counts 0', () {
+    test('an outer and a nested catch that each call reportCaught count 0',
+        () {
       expect(misses('''
 void f() {
   try {
-    x();
-  } catch (e2, s) {
-    reportCaught(e2, s, reason: 'x');
+    g();
+  } catch (e, s) {
+    reportCaught(e, s, reason: 'g');
+    try {
+      x();
+    } catch (e2, s2) {
+      reportCaught(e2, s2, reason: 'x');
+    }
   }
 }
 '''), 0);
