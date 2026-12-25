@@ -10,6 +10,8 @@
 // nested catch clause, which needs its own ending:
 //   - a call whose method name is reportCaught, prefixed or not,
 //   - a rethrow, or a throw expression,
+//   - a call whose method name is throwWithStackTrace, as in
+//     Error.throwWithStackTrace(error, stack), which throws and keeps the stack,
 //   - a `// quiet: <reason>` line comment. The reason must not be empty, and a
 //     comment before the body's opening brace belongs to the code before it.
 //
@@ -168,8 +170,8 @@ String _lastSegment(String path) => _normalize(path).split('/').last;
 
 final _quiet = RegExp(r'^//\s*quiet:\s*\S');
 
-/// Whether [body] holds a reportCaught call, a rethrow, a throw, or a
-/// `// quiet: <reason>` comment.
+/// Whether [body] holds a reportCaught call, a rethrow, a throw, a
+/// throwWithStackTrace call, or a `// quiet: <reason>` comment.
 ///
 /// An ending inside a nested catch clause belongs to that clause, so it does
 /// not end the clause around it.
@@ -220,7 +222,8 @@ class _EndingFinder extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    if (node.methodName.name == 'reportCaught') found = true;
+    final name = node.methodName.name;
+    if (name == 'reportCaught' || name == 'throwWithStackTrace') found = true;
     super.visitMethodInvocation(node);
   }
 

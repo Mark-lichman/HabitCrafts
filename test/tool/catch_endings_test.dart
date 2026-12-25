@@ -3,7 +3,8 @@
 //
 // Each fixture is a small Dart source. A catch clause or bare `on Type` clause
 // counts as a miss when its body has no reportCaught(...) call, no rethrow, no
-// throw, and no `// quiet:` comment with a reason.
+// throw, no throwWithStackTrace(...) call, and no `// quiet:` comment with a
+// reason.
 
 import 'dart:io';
 
@@ -130,6 +131,36 @@ void f() {
   }
 }
 '''), 0);
+    });
+
+    test('an Error.throwWithStackTrace catch counts 0', () {
+      expect(misses('''
+void f() {
+  try {
+    g();
+  } catch (e, s) {
+    Error.throwWithStackTrace(StateError('x'), s);
+  }
+}
+'''), 0);
+    });
+
+    test('a throwWithStackTrace in a nested catch does not end the outer catch',
+        () {
+      final found = catchMissesInSource('''
+void f() {
+  try {
+    g();
+  } catch (e) {
+    try {
+      x();
+    } catch (_, s) {
+      Error.throwWithStackTrace(StateError('x'), s);
+    }
+  }
+}
+''', path: 'lib/fixture.dart');
+      expect(found.map((m) => m.toString()).toList(), ['lib/fixture.dart:4']);
     });
 
     test('a bare on Type clause with no ending counts 1', () {
