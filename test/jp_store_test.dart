@@ -410,6 +410,20 @@ void main() {
       });
 
       test(
+          'removeMeta removes one flag, keeps the others, and allows a missing key',
+          () async {
+        await store.putMeta('k', 'v');
+        await store.putMeta('other', 'w');
+
+        await store.removeMeta('k');
+        await store.removeMeta('never-set');
+
+        expect(await store.meta('k'), isNull);
+        expect(await store.meta('never-set'), isNull);
+        expect(await store.meta('other'), 'w');
+      });
+
+      test(
           'early practice: a clear, a hinted or a self answer leaves the schedule alone, a wrong counts and is due tomorrow (PIN-14)',
           () async {
         final g = firstOf(ItemKind.grammar), w = firstOf(ItemKind.word);
