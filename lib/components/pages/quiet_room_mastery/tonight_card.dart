@@ -138,8 +138,7 @@ const String kTonightCourseEmpty =
     'Your course has no lessons to study yet, so there is no practice today.';
 
 /// The pace of the daily practice (onboarding plan 2026-12-11, Task 16, #328): the new items it
-/// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more. The first practice
-/// step of onboarding shows it too (onboarding/first_day_step.dart).
+/// teaches a day ([kTeachPerDay], plan_builder.dart), and how to add more.
 const String kTodayPaceLine =
     '$kTeachPerDay new items a day. Mark a lesson Studied to add its words.';
 

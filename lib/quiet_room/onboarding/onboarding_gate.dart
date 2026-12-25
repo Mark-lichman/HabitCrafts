@@ -15,8 +15,9 @@
 // "not onboarded" answer is never remembered, because onboarding sets `done` later.
 //
 // [OnboardingPlaceholderWidget] holds the `/onboarding` route name and path, which the push
-// handler knows. Since Task 14 the route builds the onboarding steps there
-// (onboarding_widget.dart), and the placeholder screen stays only for the gate's own tests.
+// handler knows. The route builds the one-screen start there (onboarding_widget.dart): What
+// will you study?, then the first practice. The placeholder screen stays only for the gate's
+// own tests.
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -107,7 +108,8 @@ class _OnboardingGateState extends State<OnboardingGate> {
 }
 
 /// The `/onboarding` route name and path, and a plain Quiet Room screen the gate's tests route
-/// to. The app's route builds the onboarding steps (onboarding_widget.dart) instead.
+/// to. The app's route builds the one-screen start (onboarding_widget.dart) instead: What will
+/// you study?, then the first practice.
 class OnboardingPlaceholderWidget extends StatelessWidget {
   const OnboardingPlaceholderWidget({super.key});
 
