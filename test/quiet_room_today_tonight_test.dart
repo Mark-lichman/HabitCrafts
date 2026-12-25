@@ -325,6 +325,35 @@ void main() {
     });
 
     testWidgets(
+        'the practice card reads "N to water" and "M to plant" over its card count (PIN-8)',
+        (tester) async {
+      final store = await seededStore();
+      await pumpToday(tester, store);
+
+      final plan = DayPlan.decode((await store.day(day0))!.plan);
+      final water = plan.section(PlanSection.practice).length +
+          plan.section(PlanSection.keep).length;
+      final plant =
+          {for (final e in plan.section(PlanSection.newItems)) e.itemId}.length;
+      final row = find.byKey(kTodayWaterRowKey);
+      expect(find.descendant(of: lessonCard, matching: row), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('$water to water')),
+          findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('$plant to plant')),
+          findsOneWidget);
+      // The row sits over the card count line.
+      expect(tester.getTopLeft(row).dy,
+          lessThan(tester.getTopLeft(find.text(todaySectionsLine(plan))).dy));
+    });
+
+    testWidgets('a finished day shows no water and plant row', (tester) async {
+      final store = await doneStore();
+      await pumpToday(tester, store);
+      expect(find.text(kDoneCloseApp), findsOneWidget);
+      expect(find.byKey(kTodayWaterRowKey), findsNothing);
+    });
+
+    testWidgets(
         'a session already under way shows Resume and the cards answered',
         (tester) async {
       final store = await seededStore();

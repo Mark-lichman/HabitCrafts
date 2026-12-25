@@ -4,7 +4,9 @@
 // drawn from board LTSheets as redrawn under D21 (plan 2026-12-16-sheet-upload-and-extraction,
 // Task 13, #490, #493). The tree grows upward along one trunk:
 // * the goal as the crown at the top: the main goal's end state (`mainGoalOf`), or the title
-//   alone with no goal;
+//   alone with no goal. Under it, an "i" opens the note on the five stage names (plan
+//   2026-12-19-navigation-and-journeys, Task 14, PIN-16, tree_term_info.dart), with its link to
+//   How your tree grows;
 // * a dashed gap for each small goal with no sheet: no sheet on the tree is linked to it and
 //   no item of it is on any sheet's lessons (the OPM, SD5). The gap offers Add a sheet. The
 //   links are the goal ids the learner picked in the goal offer after Looks right, read from
@@ -94,6 +96,7 @@ import '../lessons/lesson_end_widget.dart'
 import '../lessons/lesson_model.dart';
 import '../lessons/sheet_lesson_page.dart' show openSheetLessonPage;
 import 'learning_tree.dart';
+import 'tree_term_info.dart' show TreeTerm, TreeTermInfoButton;
 
 /// The screen's title, and the crown's words with no goal.
 const String kYourTreeTitle = 'Your tree';
@@ -422,9 +425,13 @@ class YourTreeView extends StatelessWidget {
                 Icon(stageIcon(ItemStage.blossom), size: 40, color: t.sage600),
                 const SizedBox(height: 4),
                 QrHeading(goal?.endState ?? kYourTreeTitle, size: 22),
-                if (goal != null)
-                  Text(kYourTreeTitle,
-                      style: qrText(t, size: 13, color: t.inkMuted)),
+                // The stage names are tree words, so their "i" sits under the title (PIN-16).
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (goal != null)
+                    Text(kYourTreeTitle,
+                        style: qrText(t, size: 13, color: t.inkMuted)),
+                  const TreeTermInfoButton(term: TreeTerm.stages),
+                ]),
               ],
             ),
           ),

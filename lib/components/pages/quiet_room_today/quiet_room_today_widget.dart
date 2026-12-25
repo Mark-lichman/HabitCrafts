@@ -6,7 +6,9 @@
 // quiet_room_nav_bar.dart) pinned at the bottom.
 //
 // The habit card, "Add a habit" and the 14-day dots are retired (PIN-2), so Today reads no
-// habits. The MAIN QUEST card ([MainQuestCard]) shows the short-term goal in progress
+// `habits` documents. The Daily practice card's panel asks the study habit once and keeps it
+// in the study store (study_habit.dart, plan 2026-12-19-navigation-and-journeys, Task 14).
+// The MAIN QUEST card ([MainQuestCard]) shows the short-term goal in progress
 // ([shortTermGoalOf]), never the north star it supports (operator ruling 1, 2026-12-13; plan
 // 2026-12-11 onboarding, Task 23): its name, its skills done ("2 of 7 skills done"), and the
 // first skill ready for "I did it" when one is. A can-do is a full sentence, so that line reads

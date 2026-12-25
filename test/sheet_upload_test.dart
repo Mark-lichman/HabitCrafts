@@ -688,6 +688,8 @@ void main() {
           sheetUploader: h.uploader,
           sheetUploadReady: ready,
           onMaterialAdded: () {},
+          openFirstPractice: (_) async {},
+          openToday: (_) {},
         ),
       ));
       await tester.pumpAndSettle();
@@ -695,8 +697,8 @@ void main() {
     }
 
     testWidgets(
-        'with the switch on, Add your study sheet opens the same upload and moves on '
-        'with the sheet it added', (tester) async {
+        'with the switch on, Add your study sheet opens the same upload and ends '
+        'onboarding with the sheet it added', (tester) async {
       final (h, materials) = await pumpOnboarding(tester, true);
 
       await _tap(tester, find.text(kAddSheetLabel));
@@ -711,7 +713,8 @@ void main() {
       final doc =
           (await h.firestore.doc('users/u1/jp_profile/onboarding').get())
               .data()!;
-      expect(doc['step'], kOnboardingStepLevel);
+      expect(doc['step'], kOnboardingStepFirstDay);
+      expect(doc['done'], isTrue);
       expect(doc['material'], 'sheet');
       expect(materials.added, isEmpty,
           reason: 'the upload added the sheet, so the step adds nothing');
@@ -756,6 +759,8 @@ void main() {
           sheetUploader: h.uploader,
           sheetUploadReady: true,
           onMaterialAdded: () {},
+          openFirstPractice: (_) async {},
+          openToday: (_) {},
         ),
       ));
       await tester.pumpAndSettle();
@@ -777,7 +782,8 @@ void main() {
       final doc =
           (await h.firestore.doc('users/u1/jp_profile/onboarding').get())
               .data()!;
-      expect(doc['step'], kOnboardingStepLevel);
+      expect(doc['step'], kOnboardingStepFirstDay);
+      expect(doc['done'], isTrue);
       expect(doc['material'], 'sheet');
       expect(materials.added, isEmpty);
     });
@@ -807,6 +813,8 @@ void main() {
           shelf: _shelf(),
           sheetUploader: h.uploader,
           onMaterialAdded: () {},
+          openFirstPractice: (_) async {},
+          openToday: (_) {},
         ),
       ));
       await tester.pumpAndSettle();
