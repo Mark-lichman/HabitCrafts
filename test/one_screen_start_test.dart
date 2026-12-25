@@ -346,6 +346,18 @@ void main() {
       expect(_dotWord.hasMatch(text), isFalse, reason: text);
     });
 
+    test('the seed and leaves lines hold for any material', () {
+      // learning_tree.dart makes any item with no state a seed, starter and sample items too,
+      // and gives an item one leaf per format it has.
+      expect(treeGuideStageLine(ItemStage.seed),
+          'You have not met it yet. A lesson plants it.');
+      expect(treeGuideStageLine(ItemStage.seed), isNot(contains('sheet')));
+      final leaves = treeGuideStageLine(ItemStage.leaves);
+      expect(leaves, startsWith('You met it. Each format it has, '));
+      expect(leaves,
+          endsWith(' is one leaf. Right answers fill them with ticks.'));
+    });
+
     testWidgets('its route builds the page', (tester) async {
       final app = AppStateNotifier.instance;
       app.user = _User('u1');

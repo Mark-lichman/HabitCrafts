@@ -51,10 +51,9 @@ String treeGuideStatus(ItemStage stage) => switch (stage) {
 
 /// The plain line of [stage].
 String treeGuideStageLine(ItemStage stage) => switch (stage) {
-      ItemStage.seed =>
-        'On a sheet you added. You have not met it yet. A lesson plants it.',
+      ItemStage.seed => 'You have not met it yet. A lesson plants it.',
       ItemStage.leaves =>
-        'You met it. Each format, ${_formatList(AttemptFormat.values)}, '
+        'You met it. Each format it has, ${_formatList(AttemptFormat.values)}, '
             'is one leaf. Right answers fill them with ticks.',
       ItemStage.bud => 'Every leaf is full. Now it waits for surprise checks.',
       ItemStage.petals =>
