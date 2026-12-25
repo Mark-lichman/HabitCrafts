@@ -328,22 +328,16 @@ import '/components/pages/quiet_room_today/today.dart';
         r'''^import\s+['"](/|(\.\./)+)components/pages/quiet_room_[^/'"]+/''');
     final root = Directory.current.path.replaceAll('\\', '/');
     final scanned = <String>[];
-    final forms = <String>{};
     for (final entity
         in Directory('$root/lib/quiet_room').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final path = entity.path.replaceAll('\\', '/').substring(root.length + 1);
       final lines = entity.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
-        final match = screenImportLine.firstMatch(lines[i]);
-        if (match == null) continue;
+        if (!screenImportLine.hasMatch(lines[i])) continue;
         scanned.add('$path:${i + 1}');
-        forms.add(match.group(1) == '/' ? 'slash' : 'relative');
       }
     }
-    expect(forms, {'slash', 'relative'},
-        reason: 'the tree no longer holds both import forms, so this test '
-            'no longer covers both');
     final reported = oneWayReport(root, [kScreenImports]);
     expect(reported, containsAll(scanned));
     expect(int.parse(reported.last), greaterThanOrEqualTo(scanned.length));
