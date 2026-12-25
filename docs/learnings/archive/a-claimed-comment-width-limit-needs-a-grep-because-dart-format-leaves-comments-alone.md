@@ -28,3 +28,7 @@ Each came from a ruling cite or a task cite pushed into an existing comment. A s
 At the phase 5 tip a Grep of `^.{101,}$` finds no hit in those four files plus `pronunciation_service.dart`.
 Rule: sweep the width grep over every file the phase touched (`git diff --name-only` against the phase base), not only the file the finding named. A sibling grep that stops at one file hides the class.
 Related: [[ci-runs-dart-format-check-that-no-worker-gate-runs]], [[a-sweep-that-qualifies-a-claim-by-grepping-fixed-phrases-misses-spelling-twins-and-a-false-exclusion-reason]].
+
+merged into [[ci-runs-dart-format-check-that-no-worker-gate-runs]]
+
+> archived 2026-12-25: resolved — moved to archive
