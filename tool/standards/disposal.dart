@@ -9,11 +9,11 @@
 // A field's type is its declared type, or for an untyped field the class its
 // initializer constructs (`final text = TextEditingController();`). A call
 // counts as disposal when its target is the field by name, as `field`,
-// `this.field`, `field?` or a `field..` cascade, or when its target is the
-// variable of a for-in loop over a list or set literal that names the field
-// (`for (final c in [_a, _b]) c.dispose();`). The parse is syntax only, so a
-// field released through any other route, such as a list field, a helper or
-// another class, still counts as a miss.
+// `this.field`, `field?`, `field!`, `(field)` or a `field..` cascade, or when
+// its target is the variable of a for-in loop over a list or set literal that
+// names the field (`for (final c in [_a, _b]) c.dispose();`). The parse is
+// syntax only, so a field released through any other route, such as a list
+// field, a helper or another class, still counts as a miss.
 //
 // It parses each Dart file under the hand-written folders (the same folders
 // tool/fence_positive_control.sh fences) with package:analyzer. It prints one
