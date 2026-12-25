@@ -44,6 +44,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/studied.dart'
     show kStudiedFlag;
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart'
     show decodeStudyExport, encodeStudyExport;
+import 'package:habit_craft/quiet_room/study_habit.dart'
+    show kStudyHabitAskedMetaKey, kStudyHabitMetaKey;
+import 'package:habit_craft/quiet_room/tree/tree_term_info.dart'
+    show kTreeTipSeenMetaKey;
 
 import 'jp_screen_harness.dart' show ReportCapture, kReportCaughtLibrary;
 
@@ -812,6 +816,29 @@ void main() {
           expect(await rig.store.meta(kStudiedFlag) ?? '', isEmpty);
           // The first pull for B completed in the same sync.
           expect(await rig.store.meta(kSyncFirstPullPendingMetaKey), '0');
+          expect(rig.errors, isEmpty);
+        });
+
+        // Operator ruling 2026-12-25: the habit and the first-run tip belong to the account
+        // that goes, so the new account is asked the habit once and sees the tip once, as on
+        // the web, where the wipe clears them.
+        test(
+            '"${choice.name}" clears the habit, the habit asked and the tip seen '
+            'flags, and keeps the device id', () async {
+          final rig = await phoneOfA(choice);
+          final deviceId = await rig.store.deviceId();
+          await rig.store.putMeta(kStudyHabitMetaKey, '{"when":"evening"}');
+          await rig.store.putMeta(kStudyHabitAskedMetaKey, '1');
+          await rig.store.putMeta(kTreeTipSeenMetaKey, '1');
+
+          await rig.host.userChanged(_User('b'));
+
+          expect(rig.asked, ['a']);
+          expect(await rig.store.meta(kStudyHabitMetaKey), isNull);
+          expect(await rig.store.meta(kStudyHabitAskedMetaKey), isNull);
+          expect(await rig.store.meta(kTreeTipSeenMetaKey), isNull);
+          expect(await rig.store.meta(kDeviceIdMetaKey), deviceId);
+          expect(await rig.store.deviceId(), deviceId);
           expect(rig.errors, isEmpty);
         });
 

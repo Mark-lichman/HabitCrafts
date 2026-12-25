@@ -736,6 +736,11 @@ class JpStoreSqlite extends JpStore {
       _db.insert('meta', {'key': key, 'value': value},
           conflictAlgorithm: ConflictAlgorithm.replace);
 
+  @override
+  Future<void> removeMeta(String key) async {
+    await _db.delete('meta', where: 'key = ?', whereArgs: [key]);
+  }
+
   Future<void> _writeDerived(Transaction txn, ReplayResult result) async {
     await txn.delete('srs');
     await txn.delete('mastery');
