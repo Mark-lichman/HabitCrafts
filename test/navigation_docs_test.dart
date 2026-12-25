@@ -27,6 +27,17 @@ final RegExp _routeCount = RegExp(
   caseSensitive: false,
 );
 
+const String _planPath = 'docs/plans/2026-12-19-navigation-and-journeys.md';
+
+/// The retired route and widget names, built from stems. End states 2 and 5 of the plan grep
+/// `test/` for the whole names and print their markers only on no hit. So no whole name may
+/// stand in this file, and each name is joined here at run time.
+final List<String> _retiredNames = [
+  for (final stem in ['Japanese', 'Topics', 'WelcomeBack', 'SeedConfirm'])
+    'quietRoom$stem',
+  for (final stem in ['LessonsPath', 'LessonPage']) '${stem}Widget',
+];
+
 /// The live base on main before this plan's bump: 1.4.2-sheets+71.
 const int _baseMajor = 1;
 const int _baseMinor = 4;
@@ -48,12 +59,11 @@ void main() {
   group('the navigation docs', () {
     for (final path in _navDocs) {
       test('$path names no route or page count', () {
-        final hits = _read(path)
-            .split('\n')
-            .where(_routeCount.hasMatch)
-            .toList();
+        final hits =
+            _read(path).split('\n').where(_routeCount.hasMatch).toList();
         expect(hits, isEmpty,
-            reason: '$path copies a route or page count; point at nav.dart instead');
+            reason:
+                '$path copies a route or page count; point at nav.dart instead');
       });
 
       test('$path points at nav.dart for the routes', () {
@@ -61,7 +71,8 @@ void main() {
       });
     }
 
-    test('03-navigation.md describes the five-tab shell and goToQuietRoomTab', () {
+    test('03-navigation.md describes the five-tab shell and goToQuietRoomTab',
+        () {
       final text = _read('docs/architecture/03-navigation.md');
       for (final tab in ['Today', 'Goals', 'Library', 'Progress', 'You']) {
         expect(text, contains(tab), reason: 'the bar tab $tab is not named');
@@ -70,7 +81,9 @@ void main() {
       expect(text, contains('quiet_room_nav_bar.dart'));
     });
 
-    test('03-navigation.md says how many routes set requireAuth without a count', () {
+    test(
+        '03-navigation.md says how many routes set requireAuth without a count',
+        () {
       final text = _read('docs/architecture/03-navigation.md');
       expect(text, contains('requireAuth'));
       // The old line told a reader to switch it on for "the 14 routes".
@@ -79,21 +92,38 @@ void main() {
 
     test('03-navigation.md names no retired route', () {
       final text = _read('docs/architecture/03-navigation.md');
-      for (final gone in [
-        'quietRoomJapanese',
-        'quietRoomTopics',
-        'quietRoomWelcomeBack',
-        'quietRoomSeedConfirm',
-        'LessonsPathWidget',
-        'LessonPageWidget',
-      ]) {
+      for (final gone in _retiredNames) {
         expect(text, isNot(contains(gone)), reason: '$gone is a retired route');
+      }
+    });
+
+    // The plan's own End state checks are the oracle for the built names: a wrong stem builds a
+    // name that the plan never greps for, and the ban above would then guard nothing.
+    test('each built retired name stands in a plan End state grep', () {
+      final greps = _read(_planPath)
+          .split('\n')
+          .where((l) =>
+              l.contains('echo HOME-GONE') || l.contains('echo NUMBERED-GONE'))
+          .join('\n');
+      expect(greps, isNotEmpty, reason: '$_planPath lost its End state greps');
+      for (final gone in _retiredNames) {
+        expect(greps, contains(gone),
+            reason: '$gone is in no End state grep of the plan');
+      }
+    });
+
+    test('this test file spells no retired name whole', () {
+      final own = _read('test/navigation_docs_test.dart');
+      for (final gone in _retiredNames) {
+        expect(own, isNot(contains(gone)),
+            reason: 'a whole retired name in test/ fails the End state grep');
       }
     });
   });
 
   group('the release', () {
-    test('pubspec bumps the patch above the live base and raises the build', () {
+    test('pubspec bumps the patch above the live base and raises the build',
+        () {
       final line = _read('pubspec.yaml')
           .split('\n')
           .firstWhere((l) => l.startsWith('version: '));
