@@ -195,6 +195,87 @@ class A {
 '''), 2);
     });
 
+    test('a reportCaught in a nested catch does not end the outer catch', () {
+      final found = catchMissesInSource('''
+void f() {
+  try {
+    g();
+  } catch (e) {
+    try {
+      x();
+    } catch (e2, s) {
+      reportCaught(e2, s, reason: 'x');
+    }
+  }
+}
+''', path: 'lib/fixture.dart');
+      expect(found.map((m) => m.toString()).toList(), ['lib/fixture.dart:4']);
+    });
+
+    test('the nested catch with its own reportCaught counts 0', () {
+      expect(misses('''
+void f() {
+  try {
+    x();
+  } catch (e2, s) {
+    reportCaught(e2, s, reason: 'x');
+  }
+}
+'''), 0);
+    });
+
+    test('a rethrow in a nested catch does not end the outer catch', () {
+      final found = catchMissesInSource('''
+void f() {
+  try {
+    g();
+  } catch (e) {
+    try {
+      x();
+    } catch (_) {
+      rethrow;
+    }
+  }
+}
+''', path: 'lib/fixture.dart');
+      expect(found.map((m) => m.toString()).toList(), ['lib/fixture.dart:4']);
+    });
+
+    test('a // quiet: comment in a nested catch does not end the outer catch',
+        () {
+      final found = catchMissesInSource('''
+void f() {
+  try {
+    g();
+  } catch (e) {
+    try {
+      x();
+    } catch (_) {
+      // quiet: x is best effort
+    }
+  }
+}
+''', path: 'lib/fixture.dart');
+      expect(found.map((m) => m.toString()).toList(), ['lib/fixture.dart:4']);
+    });
+
+    test('an ending in the nested try body still ends the outer catch', () {
+      expect(misses('''
+void f() {
+  try {
+    g();
+  } catch (e) {
+    try {
+      // quiet: the outer failure is logged by x
+      x();
+    } catch (e2, s) {
+      reportCaught(e2, s, reason: 'x');
+    }
+  }
+}
+'''), 0);
+    });
+
     test('a file with a syntax error throws instead of miscounting', () {
       expect(
         () => catchMissesInSource('void f() { try { g(); } catch (e) {',
@@ -287,6 +368,21 @@ void f() {
           .map((name) => 'lib/components/pages/$name');
       expect(screens, isNotEmpty);
       expect(roots, containsAll(screens));
+    });
+
+    test('equal the Hand-written folders list in adopted-files.md', () {
+      final doc = File('docs/architecture/adopted-files.md').readAsStringSync();
+      final start = doc.indexOf('## Hand-written folders');
+      expect(start, isNot(-1));
+      final next = doc.indexOf('\n## ', start + 1);
+      final section = doc.substring(start, next == -1 ? doc.length : next);
+      final listed = RegExp(r'^\| `([^`]+)` \|', multiLine: true)
+          .allMatches(section)
+          .map((m) => m.group(1)!)
+          .map((p) => p.endsWith('/') ? p.substring(0, p.length - 1) : p)
+          .toSet();
+      expect(listed, isNotEmpty);
+      expect(handWrittenRoots('.').toSet(), listed);
     });
 
     test('every hand-written file parses and the last line is the count', () {

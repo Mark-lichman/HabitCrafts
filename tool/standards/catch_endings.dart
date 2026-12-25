@@ -6,7 +6,8 @@
 // each Dart file in the hand-written folders with package:analyzer and counts
 // the clauses whose body has none of the three.
 //
-// A clause ends when its body block holds, anywhere inside it:
+// A clause ends when its body block holds, anywhere inside it but outside a
+// nested catch clause, which needs its own ending:
 //   - a call whose method name is reportCaught, prefixed or not,
 //   - a rethrow, or a throw expression,
 //   - a `// quiet: <reason>` line comment. The reason must not be empty, and a
@@ -169,17 +170,27 @@ final _quiet = RegExp(r'^//\s*quiet:\s*\S');
 
 /// Whether [body] holds a reportCaught call, a rethrow, a throw, or a
 /// `// quiet: <reason>` comment.
+///
+/// An ending inside a nested catch clause belongs to that clause, so it does
+/// not end the clause around it.
 bool _hasEnding(Block body) {
   final finder = _EndingFinder();
   body.accept(finder);
   if (finder.found) return true;
+  final nested = <CatchClause>[];
+  body.accept(_CatchCollector(nested));
+  bool inNested(int offset) => nested.any((clause) =>
+      offset > clause.body.leftBracket.offset &&
+      offset < clause.body.rightBracket.offset);
   // Comments ride on the token after them, so start after the opening brace
   // and stop at the closing brace, whose comments are the body's last lines.
   Token? token = body.leftBracket.next;
   while (token != null) {
     Token? comment = token.precedingComments;
     while (comment != null) {
-      if (_quiet.hasMatch(comment.lexeme)) return true;
+      if (_quiet.hasMatch(comment.lexeme) && !inNested(comment.offset)) {
+        return true;
+      }
       comment = comment.next;
     }
     if (identical(token, body.rightBracket)) break;
@@ -202,6 +213,10 @@ class _CatchCollector extends RecursiveAstVisitor<void> {
 
 class _EndingFinder extends RecursiveAstVisitor<void> {
   bool found = false;
+
+  // A nested catch clause has its own ending, so the search stops at it.
+  @override
+  void visitCatchClause(CatchClause node) {}
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
