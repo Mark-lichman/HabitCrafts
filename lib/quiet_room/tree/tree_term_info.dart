@@ -74,7 +74,7 @@ List<String> treeTermNote(TreeTerm term, {int? count}) => switch (term) {
           if (count != null)
             '"${waterLine(count)}" means $count ${waterPlainWord(count)} '
                 '${count == 1 ? 'is' : 'are'} due today.',
-          'Get a review right with no help and one of its leaves fills.',
+          'Get a review right with no help and your tree grows.',
         ],
       TreeTerm.plant => [
           'Plant is a new item from a lesson you started.',

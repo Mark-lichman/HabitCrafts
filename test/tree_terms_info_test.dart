@@ -42,8 +42,8 @@ const int day0 = 300;
 
 DateTime at(int day) => dayStart(day).add(const Duration(hours: 6));
 
-Future<JpStoreMemory> seededStore() async {
-  final store = JpStoreMemory();
+Future<JpStoreMemory> seededStore([JpStoreMemory? into]) async {
+  final store = into ?? JpStoreMemory();
   await seedFromLessons(day0, store, catalog, nowUtc: at(day0).toUtc());
   return store;
 }
@@ -73,6 +73,19 @@ Future<JpStoreMemory> quietStore() async {
   await store.putMeta(kTreeTipSeenMetaKey, '1');
   await store.putMeta(kStudyHabitAskedMetaKey, '1');
   return store;
+}
+
+/// A store that refuses every meta write under a key in [refused].
+class _MetaRefusedStore extends JpStoreMemory {
+  _MetaRefusedStore(this.refused);
+
+  final Set<String> refused;
+
+  @override
+  Future<void> putMeta(String key, String value) async {
+    if (refused.contains(key)) throw StateError('jp store: disk full');
+    return super.putMeta(key, value);
+  }
 }
 
 final Finder practiceCard = find.byKey(const ValueKey('today-card'));
@@ -292,9 +305,72 @@ void main() {
       await pumpToday(tester, store);
       expect(find.byKey(kTreeTipKey), findsNothing);
     });
+
+    testWidgets(
+        'a failed tip-seen write is reported, and the tip and the saved habit still show',
+        (tester) async {
+      final store = await seededStore(_MetaRefusedStore({kTreeTipSeenMetaKey}));
+      const habit = StudyHabit(
+          cue: 'On the bus home', time: '21:00', place: 'Wherever I am');
+      await saveStudyHabit(store, habit);
+
+      final capture = ReportCapture();
+      await pumpToday(tester, store);
+      final reports = capture.stop();
+
+      expect(reports, hasLength(1));
+      expect(reports.single.library, kReportCaughtLibrary);
+      expect(reports.single.exception, isA<StateError>());
+      expect(find.byKey(kTreeTipKey), findsOneWidget);
+      expect(
+          find.descendant(
+              of: practiceCard, matching: find.text(habit.timeLine)),
+          findsOneWidget);
+      expect(find.byKey(kStudyHabitCardKey), findsNothing);
+      expect(await store.meta(kTreeTipSeenMetaKey), isNull);
+    });
   });
 
   group('Today asks the study habit once', () {
+    testWidgets(
+        'after a failed save, a later read keeps the ask hidden and the answer on the card',
+        (tester) async {
+      final store = await seededStore(
+          _MetaRefusedStore({kStudyHabitMetaKey, kStudyHabitAskedMetaKey}));
+      await store.putMeta(kTreeTipSeenMetaKey, '1');
+      await pumpToday(tester, store);
+      expect(find.byKey(kStudyHabitCardKey), findsOneWidget);
+
+      final capture = ReportCapture();
+      await tester
+          .tap(find.byKey(const ValueKey('habit-When On the bus home')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('habit-Around 21:00')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('habit-Where Wherever I am')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('habit-save')));
+      await settle(tester);
+      // A later read, as when Start returns.
+      final refreshed =
+          tester.state<TonightPanelState>(find.byType(TonightPanel)).refresh();
+      await settle(tester);
+      await tester.runAsync(() => refreshed);
+      await tester.pump();
+      final reports = capture.stop();
+
+      const habit = StudyHabit(
+          cue: 'On the bus home', time: '21:00', place: 'Wherever I am');
+      expect(reports, hasLength(1));
+      expect(reports.single.library, kReportCaughtLibrary);
+      expect(await store.meta(kStudyHabitAskedMetaKey), isNull);
+      expect(find.byKey(kStudyHabitCardKey), findsNothing);
+      expect(
+          find.descendant(
+              of: practiceCard, matching: find.text(habit.timeLine)),
+          findsOneWidget);
+    });
+
     testWidgets(
         'the ask shows, its save shows the time on the practice card, and it never asks again',
         (tester) async {

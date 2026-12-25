@@ -1133,6 +1133,10 @@ class TonightPanelState extends State<TonightPanel>
   /// Today has not asked the study habit yet: the ask shows under the cards.
   bool _askHabit = false;
 
+  /// The learner answered the habit ask on this panel. A later read keeps the ask hidden and
+  /// keeps the answer, even when the save failed or had not landed yet.
+  bool _habitAnswered = false;
+
   /// The first-run tip shows over the cards. It stays for this panel's life once it showed,
   /// until Got it.
   bool _showTip = false;
@@ -1200,8 +1204,8 @@ class TonightPanelState extends State<TonightPanel>
       final flags = await _todayFlags(store);
       if (mounted && run == _run) {
         setState(() {
-          _habit = flags.habit;
-          _askHabit = !flags.asked;
+          _habit = flags.habit ?? _habit;
+          _askHabit = !flags.asked && !_habitAnswered;
           _showTip = _showTip || flags.tipFirst;
           _discuss = discuss;
           _launch = launch;
@@ -1213,6 +1217,9 @@ class TonightPanelState extends State<TonightPanel>
           _extraNote = null;
           _error = null;
         });
+        // The tip is marked seen only once this read draws it, so a superseded or disposed
+        // read never marks a tip it did not show.
+        if (flags.tipFirst) await _markTipSeen(store);
       }
     } catch (e, st) {
       // The card shows the failure, and the report keeps a record of it (S4).
@@ -1237,15 +1244,14 @@ class TonightPanelState extends State<TonightPanel>
   }
 
   /// Today's flags in the study store: the saved habit, whether the habit was asked, and
-  /// whether the first-run tip shows now. A tip that shows now is marked seen at once, so it
-  /// shows once. A failed read or write is reported (S4) and shows neither ask nor tip.
+  /// whether the first-run tip shows now. It only reads: [_resolve] marks the tip seen after it
+  /// draws it ([_markTipSeen]). A failed read is reported (S4) and shows neither ask nor tip.
   Future<({StudyHabit? habit, bool asked, bool tipFirst})> _todayFlags(
       JpStore store) async {
     try {
       final habit = StudyHabit.decode(await store.meta(kStudyHabitMetaKey));
       final asked = await store.meta(kStudyHabitAskedMetaKey) != null;
       final tipFirst = await store.meta(kTreeTipSeenMetaKey) == null;
-      if (tipFirst) await store.putMeta(kTreeTipSeenMetaKey, '1');
       return (habit: habit, asked: asked, tipFirst: tipFirst);
     } on Object catch (e, s) {
       reportCaught(e, s, reason: "while reading Today's habit and tip flags");
@@ -1253,10 +1259,22 @@ class TonightPanelState extends State<TonightPanel>
     }
   }
 
+  /// Marks the first-run tip seen, so the next Today shows none. A failed write is reported
+  /// (S4): the tip and the habit still show, and the next Today may show the tip again.
+  Future<void> _markTipSeen(JpStore store) async {
+    try {
+      await store.putMeta(kTreeTipSeenMetaKey, '1');
+    } on Object catch (e, s) {
+      reportCaught(e, s, reason: "while marking Today's first-run tip seen");
+    }
+  }
+
   /// Saves the habit ask's answer: [habit], or none on Skip. Either way Today asks no more.
-  /// A failed save is reported (S4) and hides the ask for this panel's life.
+  /// A failed save is reported (S4). The ask stays hidden and the answer stays for this
+  /// panel's life ([_habitAnswered]), and the next Today asks again.
   Future<void> _saveHabit(StudyHabit? habit) async {
     setState(() {
+      _habitAnswered = true;
       _askHabit = false;
       if (habit != null) _habit = habit;
     });
