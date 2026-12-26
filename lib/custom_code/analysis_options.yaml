@@ -93,7 +93,8 @@ analyzer:
     unawaited_futures: error
     avoid_dynamic_calls: error
     # Zero in every fenced folder on 2026-12-25. Moved here from the style
-    # block, where it sat at count 0 (standards enforcement, Task 8).
+    # block, where it sat at count 0
+    # (docs/plans/2026-12-23-standards-enforcement.md, Task 8).
     always_declare_return_types: error
 
     # ===== Ratchet. Live violations, so fatal would mean red on day one. ====

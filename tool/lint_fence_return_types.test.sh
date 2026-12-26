@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test that the fence makes a missing return type fatal (docs/standards.md S1,
-# standards enforcement Task 8).
+# docs/plans/2026-12-23-standards-enforcement.md, Task 8).
 #
 # lib/custom_code/analysis_options.yaml sets always_declare_return_types to
 # `error`. This test plants `foo() => 1;` in a scratch folder inside

@@ -1,7 +1,8 @@
 // Pins the `bca3601` partial-cut rows of docs/architecture/adopted-files.md
-// (standards enforcement plan Task 10, D5). A commit that deletes lines inside
-// a generated file it keeps adopts that file (docs/standards.md S3), so each
-// file `bca3601` cut and kept needs its own register row.
+// (docs/plans/2026-12-23-standards-enforcement.md, Task 10, D5). A commit that
+// deletes lines inside a generated file it keeps adopts that file
+// (docs/standards.md S3), so each file `bca3601` cut and kept needs its own
+// register row.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

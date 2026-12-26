@@ -1,6 +1,7 @@
-// The S9 dead-file counter (tool/standards/unreachable.dart, plan 2026-12-23
-// standards enforcement, Task 6). Each test builds a small made-up repo in a
-// temp folder, so the counts here never depend on the real tree.
+// The S9 dead-file counter (tool/standards/unreachable.dart,
+// docs/plans/2026-12-23-standards-enforcement.md, Task 6). Each test builds a
+// small made-up repo in a temp folder, so the counts here never depend on the
+// real tree.
 
 import 'dart:io';
 
