@@ -21,3 +21,5 @@ Old phones still hold the offset-less form. The `addOldSpeakScore` helper in `te
 Revert note: if the operator rules for the old local form, revert `toJson`, that test and the mixed-form `fromEvents` test. `identityKey` can stay.
 
 Verify still present before acting: `SpeakAttempt.toJson` and `SpeakAttempt.identityKey` in `quiet_room_speak_widget.dart`.
+
+> archived 2026-12-26: resolved — moved to archive

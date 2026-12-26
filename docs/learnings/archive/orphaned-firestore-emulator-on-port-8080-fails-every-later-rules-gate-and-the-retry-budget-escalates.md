@@ -25,3 +25,5 @@ Evidence (agent-unverified): each orphan's `--rules` path pointed into a sibling
 - Classify it as environment. A base re-run cannot tell it apart from baseline debt.
 
 Related: [[rules-delete-cascade-test-timed-out-once-while-adc-needed-reauth]] and [[a-flutter-test-timeout-makes-every-later-test-in-the-gate-fail-with-guarded-function-conflict]] are other environment-class gate failures.
+
+> archived 2026-12-26: resolved — moved to archive

@@ -27,3 +27,5 @@ So the cursor and the replay flag go with the record. The migration flags stay, 
 Rule for any later wipe route: clear both flags, keep the migration flags, and test sync, wipe, sign in, sync, then compare with the other device.
 
 Verify still present before acting: `clearRecord` and `wipe` in `lib/components/pages/quiet_room_mastery/jp_store_memory.dart` and `JpStoreWeb.wipe` in `jp_store_web.dart`.
+
+> archived 2026-12-26: resolved — moved to archive
