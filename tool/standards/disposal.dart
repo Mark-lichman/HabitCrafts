@@ -6,6 +6,12 @@
 // five types are the full set: StreamSubscription stays with the
 // `cancel_subscriptions` lint.
 //
+// S6 says every widget owns what it creates, so only fields the class creates
+// count. A field the constructor receives is skipped: a `this.x` or `super.x`
+// parameter, or an initializer-list entry set to a constructor parameter
+// (`: _x = x`). Its creator disposes it, and a second dispose here is a bug.
+// A field created in a field initializer, initState or any method still counts.
+//
 // A field's type is its declared type, or for an untyped field the class its
 // initializer constructs (`final text = TextEditingController();`). A call
 // counts as disposal when its target is the field by name, as `field`,
@@ -67,6 +73,7 @@ List<DisposalMiss> findDisposalMisses(String source, {required String path}) {
 
   final misses = <DisposalMiss>[];
   for (final owned in collector.fields) {
+    if (_passedIn(owned.owner).contains(owned.name)) continue;
     final released = _ReleaseFinder();
     owned.owner.accept(released);
     if (released.names.contains(owned.name)) continue;
@@ -196,6 +203,59 @@ class _ReleaseFinder extends RecursiveAstVisitor<void> {
       if (target is SimpleIdentifier) names.addAll(_loopFields(node, target));
     }
     super.visitMethodInvocation(node);
+  }
+}
+
+/// The fields of [owner] that a constructor receives rather than creates.
+///
+/// A field counts as received when a constructor of [owner] names it in a
+/// `this.x` or `super.x` parameter, or sets it in an initializer list to one
+/// of that constructor's parameters (`: _x = x`, also `(x)` or `x!`). A field
+/// set from any other expression, such as `: _x = x ?? StreamController()`,
+/// is one the class may create, so it is not in the set.
+Set<String> _passedIn(AstNode owner) {
+  final names = <String>{};
+  final finder = _ConstructorFinder(owner);
+  owner.accept(finder);
+  for (final member in finder.constructors) {
+    final params = <String>{};
+    for (final p in member.parameters.parameters) {
+      final name = p.name?.lexeme;
+      if (name == null) continue;
+      if (p is FieldFormalParameter || p is SuperFormalParameter) {
+        names.add(name);
+      } else {
+        params.add(name);
+      }
+    }
+    for (final init in member.initializers) {
+      if (init is! ConstructorFieldInitializer) continue;
+      final source = _fieldName(init.expression);
+      if (source != null &&
+          init.expression is! PropertyAccess &&
+          params.contains(source)) {
+        names.add(init.fieldName.name);
+      }
+    }
+  }
+  return names;
+}
+
+/// Collects the constructors declared directly in [owner], not in a class
+/// nested inside it.
+class _ConstructorFinder extends RecursiveAstVisitor<void> {
+  _ConstructorFinder(this.owner);
+
+  final AstNode owner;
+  final List<ConstructorDeclaration> constructors = [];
+
+  @override
+  void visitConstructorDeclaration(ConstructorDeclaration node) {
+    final enclosing = node.thisOrAncestorMatching(
+      (n) => n is ClassDeclaration || n is MixinDeclaration,
+    );
+    if (identical(enclosing, owner)) constructors.add(node);
+    super.visitConstructorDeclaration(node);
   }
 }
 
