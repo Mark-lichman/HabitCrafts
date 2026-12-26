@@ -1,0 +1,15 @@
+# Standards ratchet counts (docs/standards.md;
+# docs/plans/2026-12-23-standards-enforcement.md, Task 7).
+# Measured at 917919b817f61939c07c49a791e79a54598df1a1 (integration/standards-enforcement/phase-1).
+# Format: <check> <count> <counter command>. tool/check_standards_counts.sh runs each command
+# from the repo root and fails when its last line differs from the count. Change a count only
+# in the commit that changes the code it measures.
+# Each Dart counter uses /c/src/flutter/bin/dart when it exists, else `dart` on PATH (CI).
+# disposal re-measured on integration/standards-enforcement/phase-2 after the counter stopped
+# counting constructor-passed fields (operator ruling 2026-12-25).
+catch-endings 14 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/catch_endings.dart
+disposal 7 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/disposal.dart
+asset-decodes 2 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/one_way.dart asset-decodes
+screen-imports 175 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/one_way.dart screen-imports
+prod-refs 1 bash tool/standards/prod_refs.sh
+unreachable 1 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/unreachable.dart

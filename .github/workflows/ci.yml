@@ -76,6 +76,44 @@ jobs:
           fi
           flutter test
 
+  # The mechanical checks of docs/standards.md
+  # (docs/plans/2026-12-23-standards-enforcement.md, D1, PIN-1).
+  #
+  # The fence positive control plants one unawaited_futures probe in each fenced
+  # folder and expects the analyzer to report it as an error, so a missing or
+  # broken folder file fails here instead of analyzing clean. It prints
+  # FENCE_CONTROL_OK.
+  #
+  # The counts check runs each counter listed in tool/standards_counts.txt and
+  # compares its count with the recorded one. A change in either direction
+  # fails, so a count changes in the same commit as the code it measures. It
+  # prints STANDARDS_COUNTS_OK. A new check gets its counter and its line in
+  # that file, never a step here.
+  standards-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Fence positive control
+        run: bash tool/fence_positive_control.sh
+
+      - name: Standards counts
+        run: bash tool/check_standards_counts.sh
+
   # The web build and the browser tests (plan 2026-11-19, Task 12). The VM run in
   # analyze-and-test skips the files marked @TestOn('browser') and runs the rest
   # without a browser, so the web code paths are only proven here. ubuntu-latest

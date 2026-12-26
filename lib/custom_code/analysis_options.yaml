@@ -6,6 +6,7 @@
 # file, so the same fence covers:
 #   lib/custom_code/
 #   lib/components/pages/quiet_room_*/   (one file per folder)
+#   lib/components/pages/devices_page/
 #   lib/quiet_room/
 # lib/flutter_flow/quiet_room.dart stays unfenced: a folder file there would
 # also lint generated code. docs/architecture/adopted-files.md names it.
@@ -30,7 +31,8 @@
 #   Check before citing any of those numbers:
 #     flutter analyze | awk '{print $1}' | sort | uniq -c
 #     flutter analyze lib/custom_code lib/components/pages/quiet_room_* \
-#       lib/quiet_room | awk '{print $1}' | sort | uniq -c
+#       lib/components/pages/devices_page lib/quiet_room \
+#       | awk '{print $1}' | sort | uniq -c
 #
 # ---------------------------------------------------------------------------
 # Why two severity groups
@@ -90,6 +92,10 @@ analyzer:
     # two led the ratchet list.
     unawaited_futures: error
     avoid_dynamic_calls: error
+    # Zero in every fenced folder on 2026-12-25. Moved here from the style
+    # block, where it sat at count 0
+    # (docs/plans/2026-12-23-standards-enforcement.md, Task 8).
+    always_declare_return_types: error
 
     # ===== Ratchet. Live violations, so fatal would mean red on day one. ====
     # Promote each to `error` the moment its count reaches zero. The count is
@@ -102,7 +108,7 @@ analyzer:
     # code. Measure one rule with:
     #
     #   flutter analyze lib/custom_code lib/components/pages/quiet_room_* \
-    #     lib/quiet_room | grep -cE ' (-|•) <rule name>$'
+    #     lib/components/pages/devices_page lib/quiet_room | grep -cE ' (-|•) <rule name>$'
     #
     # Windows prints ' - ' between fields. Linux prints a bullet ' • '.
     #
@@ -118,6 +124,5 @@ analyzer:
     # A style rule that can block a push is a style rule that gets disabled the
     # first time it is inconvenient. `dart format` already owns layout.
     avoid_print: warning # count: 10
-    always_declare_return_types: warning # count: 0
     unused_import: warning # count: 196
     prefer_const_constructors: info

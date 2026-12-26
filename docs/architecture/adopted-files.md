@@ -36,13 +36,14 @@ hand-written code is added to this list in the change that creates it.
 | `lib/components/pages/quiet_room_mastery/` | Quiet Room study record, scheduling, sync and review screens. | Same. |
 | `lib/components/pages/quiet_room_practice/` | Quiet Room practice screen and its speech services. | Same. |
 | `lib/components/pages/quiet_room_today/` | Quiet Room Today screen. | Same. |
+| `lib/components/pages/devices_page/` | The signed-in devices page, which lists each device that synced the study record. | Same. |
 | `lib/quiet_room/` | Shared Quiet Room code: `reportCaught`, `LessonCatalog` and the Delete Account flow. | A one-line `analysis_options.yaml` that includes the seam file. |
 | `lib/flutter_flow/quiet_room.dart` | The closed Quiet Room token layer and the single home for every colour value in the app. | **None.** It is the one hand-written file the fence does not cover: a folder file in `lib/flutter_flow/` would also lint the generated code beside it. Review it by hand. |
 
 Quiet Room stays in `lib/components/pages/`, beside the generated screens it replaces route by
 route, so the folder name alone does not say which bucket a file is in. This list does.
 
-> Check before citing this list: `ls -d lib/components/pages/quiet_room_* lib/quiet_room lib/custom_code`
+> Check before citing this list: `ls -d lib/components/pages/quiet_room_* lib/components/pages/devices_page lib/quiet_room lib/custom_code`
 > shows the folders, and every one but `lib/custom_code` should hold an `analysis_options.yaml`.
 
 ## What does not belong here
@@ -54,7 +55,9 @@ route, so the folder name alone does not say which bucket a file is in. This lis
 - Mechanical, tool-applied changes. `dart format`, `dart fix --apply`, and dependency codemods leave
   a file in the generated bucket (S3 corollary). Without that carve-out one `dart fix` run would
   adopt the whole tree.
-- Deletions. Removing inherited code is the opposite of taking on its maintenance (S9).
+- Whole-file deletions. Removing an inherited file is the opposite of taking on its maintenance
+  (S9). A partial cut is different: a commit that deletes lines inside a generated file it keeps has
+  edited that file by hand, so the file gets a row (S3).
 - Files outside `lib/`. `android/`, `ios/`, `web/` and the Gradle files are platform scaffolding, not
   builder output, and are governed by `store-compliance` rather than by S3.
 
@@ -97,6 +100,9 @@ The rows dated 2026-12-04 come from the learning-mastery build
 `users/{uid}/jp_goals` (D7), so the old top-level `goals` collection and the life areas (D12) left
 the habit screens, and its rules are closed. The deleted files (the `GoalsRecord`, the lifestyle
 list, and the activity and removed-habit list items only the Lifestyle tab showed) get no row.
+Task 18's commit, `bca3601`, also cut lines out of seven generated files it kept. Those partial cuts
+are adoptions under S3, so each of the seven has its own row, added by the standards enforcement
+plan (`docs/plans/2026-12-23-standards-enforcement.md`, Task 10, D5).
 
 | File | Adopted | Edit | Why it was worth owning |
 | --- | --- | --- | --- |
@@ -116,6 +122,13 @@ list, and the activity and removed-habit list items only the Lifestyle tab showe
 | `lib/custom_code/actions/open_notification_settings.dart` | 2026-11-21 | On the web, asks the browser for notification permission in place of opening the phone's settings (Task 14) | A browser has no app settings page for the native call to open, so the profile page's Notifications row did nothing on the web. A builder sync would restore the native call. |
 | `lib/components/habit_components/habit_explore_list_item/habit_explore_list_item_model.dart`, `lib/components/habit_components/new_habit_component/new_habit_component_model.dart` | 2026-11-21 | The Expandable controller is nullable behind the same getter and setter, and `dispose` skips it when the widget never set it. The new habit model no longer disposes the Autocomplete's focus node (Task 14). The lifestyle list model had the same edit until the learning-mastery build deleted it (Task 18) | A page creates and disposes each of these models even when it never builds the widget (an empty list, a step not reached). The generated `late` field then threw `LateInitializationError` on leaving the explore and create habit pages, and the second focus node dispose asserted. A regenerate would restore both, and the route smoke test would fail on those two pages. |
 | `lib/components/pages/create_habit_page/create_habit_page_widget.dart`, `lib/components/pages/create_habit_page/create_habit_page_model.dart`, `lib/components/pages/home_page/home_page_widget.dart`, `lib/components/habit_components/goal_habit_list_item/goal_habit_list_item_widget.dart`, `lib/components/profile_components/profile_goal_habit_list_item/profile_goal_habit_list_item_widget.dart`, `lib/components/habit_components/single_unactive_habit_list_item/single_unactive_habit_list_item_widget.dart`, `lib/components/pages/progress_page/progress_page_widget.dart`, `lib/backend/schema/habits_record.dart` | 2026-12-04 | The habit screens no longer read or write the top-level `goals` collection (learning-mastery build Task 18, D7). Create and edit habit have no goal field and write no `goal` reference, and the habit record no longer carries one. Home lists every unfinished habit of the user in one column, and the profile shows every habit in one panel, in place of one group per goal. The progress page has no Lifestyle tab (D12). The `GoalsRecord` file and its queries are deleted | The rules now deny every client access to `goals`. A regenerate would restore `GoalsRecord`, the goal field and the per-goal lists. Their queries would then fail on the closed rules, so home and profile would show a spinner in place of the habits, and creating a habit would stop at the goal write. |
+| `lib/backend/backend.dart` | 2026-12-04 | Partial cut in `bca3601` (learning-mastery build Task 18, D7): the import and export of `schema/goals_record.dart` and the four `GoalsRecord` query functions are deleted | `goals_record.dart` is deleted, and the rules deny every client access to `goals`. A regenerate would restore the import of a missing file, so the build would fail. |
+| `lib/components/habit_components/new_habit_component/new_habit_component_widget.dart` | 2026-12-04 | Partial cut in `bca3601` (learning-mastery build Task 18, D7): the `isGoal` parameter, its two bottom corner radius arms and the row of the user's three latest goals are deleted | Create and edit habit have no goal field. A regenerate would restore a `queryGoalsRecord` call and the `GoalsRecord` type, which no longer exist, so the build would fail. |
+| `lib/components/pages/progress_page/progress_page_model.dart` | 2026-12-04 | Partial cut in `bca3601` (learning-mastery build Task 18, D12): the TabBar controller, the two lifestyle list models, the Expandable controller and their imports are deleted | The progress page has no Lifestyle tab, and the lifestyle list and finished habit list item files are deleted (S9). A regenerate would restore the model's imports of those missing files, so the build would fail. |
+| `lib/components/habit_components/habit_preview_component/habit_preview_component_widget.dart` | 2026-12-04 | Partial cut in `bca3601` (learning-mastery build Task 18, D7): the Goal label and the `GoalsRecord` stream that read the habit's goal are deleted | The habit record no longer carries a `goal`, and `GoalsRecord` is deleted. A regenerate would restore the Goal line and its stream, which read both, so the build would fail. |
+| `lib/components/habit_components/goal_habit_list_item/goal_habit_list_item_model.dart` | 2026-12-04 | Partial cut in `bca3601` (learning-mastery build Task 18, D7): the `late` Expandable controller and its dispose are deleted, so `dispose` is empty | The list item widget no longer builds the Expandable that set the controller. A regenerate of the model alone would restore the `late` field with nothing to set it, so disposing a list item would throw `LateInitializationError`. |
+| `lib/components/habit_components/single_unactive_habit_list_item/single_unactive_habit_list_item_model.dart` | 2026-12-04 | Partial cut in `bca3601` (learning-mastery build Task 18, D7): the `GoalsRecord? goal` and the two `CategoriesRecord` action output fields are deleted | `GoalsRecord` is deleted. A regenerate would restore the `goal` field of that type, so the build would fail. |
+| `lib/backend/push_notifications/push_notifications_handler.dart` | 2026-12-04 | Partial cut in `bca3601` (learning-mastery build Task 18, D7): the create habit page's `prefillGoal` and `prefillGoalIcon` entries are deleted from the push parameter map | The create habit route no longer takes either parameter (see the `nav.dart` row). A regenerate would restore both entries, so a push that opens create habit would carry two goal values no screen reads. |
 | `lib/components/group_components/group_manage_list_item/group_manage_list_item_widget.dart` | 2026-11-28 | The REMOVE GROUP button calls `deleteGroupCascade` inside `try`. It shows "Group Deleted" only on success. On any error it calls `reportCaught` and shows "Could not delete the group. Please try again." (Task 14) | The generated handler awaited the delete steps with no `try`, so a failed delete stopped with no message. A regenerate would restore the inline steps, and a failed delete would again leave the user with no message and no report. |
 | `lib/components/pages/home_page/home_page_widget.dart` | 2026-12-17 | The home page label for the day's mix reads "Daily Practice", in place of the old lesson name (lessons and learning tree plan Task 14, PIN-15) | The app calls the day's mix daily practice everywhere, and a lesson now means a 10 to 15 minute cut of a sheet. A regenerate would restore the old label on the generated home page. The page is unrouted, so no learner would see it, but the plan's End state 10 rename check would fail. |
 

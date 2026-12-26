@@ -204,7 +204,7 @@ Inside Phase 2: Task 8 first; Task 9 on `deps: [8]`; Task 10 on `deps: [9]`.
 ### Task 8: Lint promotion
 - Files: `lib/custom_code/analysis_options.yaml`, `tool/check_lint_counts.sh`
 - Plan slice: Placed after Task 1 (PIN-12). Move `always_declare_return_types` from the "Style. Kept visible, never fatal." block to the error block, as `error`, and drop its `# count:` comment. Edit `tool/check_lint_counts.sh` only if its parser breaks on a rule with no `# count:`. The linter-rules form `always_declare_return_types: true` is a different key form and stays. Then plant `foo() => 1;` in a scratch copy of a fenced folder and confirm `flutter analyze` on it exits nonzero; delete the scratch copy.
-- Done when: `test "$(grep -cE '^\s*always_declare_return_types: ' lib/custom_code/analysis_options.yaml)" -eq 1 && grep -nE '^\s*always_declare_return_types: error\s*$' lib/custom_code/analysis_options.yaml && bash tool/check_lint_counts.sh` prints `LINT_COUNTS_OK`.
+- Done when: `! grep -nE '^\s*always_declare_return_types: warning' lib/custom_code/analysis_options.yaml && test "$(grep -cE '^\s*always_declare_return_types: error\s*$' lib/custom_code/analysis_options.yaml)" -eq 1 && bash tool/check_lint_counts.sh` prints `LINT_COUNTS_OK`. The linter-rules line `always_declare_return_types: true` stays, so the check counts only the `warning` and `error` forms (operator ruling, phase 2 checkpoint, 2026-12-25).
 - requiresTest: false
 - requiresPackaging: false
 - deps: []

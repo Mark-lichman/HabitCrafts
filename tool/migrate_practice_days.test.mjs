@@ -1,7 +1,7 @@
 // Tests for the pure goal transform of tool/migrate_practice_days.mjs (plan 2026-12-16,
 // Task 14, operator ruling 2026-12-17). The script never reaches Firestore here: the pure
-// exports run in process, and the entry tests run the script with no uid, so it stops at the
-// usage error before it loads firebase-admin.
+// exports run in process, and the entry tests run the script with no uid, or with a uid and
+// no --project, so it stops at an argument error before it loads firebase-admin.
 // Run: node --test tool/migrate_practice_days.test.mjs   (or bash tool/migrate_practice_days.test.sh)
 
 import { test } from 'node:test';
@@ -100,10 +100,22 @@ test('an odd stored value moves as it is, for the app reader to judge', () => {
   assert.deepEqual(migrateGoal({ lessonsPerWeek: null }), { practiceDaysPerWeek: null });
 });
 
-test('the args default to a dry run and need a uid', () => {
-  assert.deepEqual(parseArgs(['abc123']), { uid: 'abc123', apply: false, project: 'tiny-habits-jf61nl' });
-  assert.deepEqual(parseArgs(['--apply', 'abc123']).apply, true);
-  assert.equal(parseArgs(['abc123', '--project', 'p2']).project, 'p2');
+test('run with a uid but no --project, the script exits nonzero before it loads firebase-admin', () => {
+  const r = spawnSync(process.execPath, [SCRIPT_PATH, 'abc123'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /--project/);
+  assert.doesNotMatch(r.stderr, /firebase-admin/);
+});
+
+test('the args need --project and default to a dry run', () => {
+  assert.deepEqual(parseArgs(['abc123', '--project', 'p2']), { uid: 'abc123', apply: false, project: 'p2' });
+  assert.deepEqual(parseArgs(['--apply', 'abc123', '--project', 'p2']).apply, true);
+  assert.throws(() => parseArgs(['abc123']), /--project/);
+  assert.throws(() => parseArgs(['--apply', 'abc123']), /--project/);
+  assert.throws(() => parseArgs(['abc123', '--project']), /--project needs an id/);
+});
+
+test('the args need a uid', () => {
   assert.throws(() => parseArgs([]), /uid/);
   assert.throws(() => parseArgs(['--apply']), /uid/);
   assert.throws(() => parseArgs(['a', 'b']), /one uid/);
