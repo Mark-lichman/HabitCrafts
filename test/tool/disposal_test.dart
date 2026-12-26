@@ -304,6 +304,20 @@ class _Hub {
       expect(found.map((m) => m.field), ['_events', '_focus']);
     });
 
+    test(
+        'an initializer-list field set from a name that is no parameter '
+        'still counts', () {
+      final found = misses('''
+final StreamController<int> shared = StreamController<int>();
+
+class _Tap {
+  _Tap(int events) : _events = shared;
+  final StreamController<int> _events;
+}
+''');
+      expect(found.map((m) => m.field), ['_events']);
+    });
+
     test('a constructor-passed name in one class does not skip another class',
         () {
       final found = misses('''

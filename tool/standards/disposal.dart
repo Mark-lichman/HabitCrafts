@@ -212,12 +212,13 @@ class _ReleaseFinder extends RecursiveAstVisitor<void> {
 /// `this.x` or `super.x` parameter, or sets it in an initializer list to one
 /// of that constructor's parameters (`: _x = x`, also `(x)` or `x!`). A field
 /// set from any other expression, such as `: _x = x ?? StreamController()`,
-/// is one the class may create, so it is not in the set.
+/// is one the class may create, so it is not in the set. A mixin declares no
+/// constructor, so its set is empty.
 Set<String> _passedIn(AstNode owner) {
   final names = <String>{};
-  final finder = _ConstructorFinder(owner);
-  owner.accept(finder);
-  for (final member in finder.constructors) {
+  if (owner is! ClassDeclaration) return names;
+  final constructors = owner.body.members.whereType<ConstructorDeclaration>();
+  for (final member in constructors) {
     final params = <String>{};
     for (final p in member.parameters.parameters) {
       final name = p.name?.lexeme;
@@ -231,32 +232,12 @@ Set<String> _passedIn(AstNode owner) {
     for (final init in member.initializers) {
       if (init is! ConstructorFieldInitializer) continue;
       final source = _fieldName(init.expression);
-      if (source != null &&
-          init.expression is! PropertyAccess &&
-          params.contains(source)) {
+      if (source != null && params.contains(source)) {
         names.add(init.fieldName.name);
       }
     }
   }
   return names;
-}
-
-/// Collects the constructors declared directly in [owner], not in a class
-/// nested inside it.
-class _ConstructorFinder extends RecursiveAstVisitor<void> {
-  _ConstructorFinder(this.owner);
-
-  final AstNode owner;
-  final List<ConstructorDeclaration> constructors = [];
-
-  @override
-  void visitConstructorDeclaration(ConstructorDeclaration node) {
-    final enclosing = node.thisOrAncestorMatching(
-      (n) => n is ClassDeclaration || n is MixinDeclaration,
-    );
-    if (identical(enclosing, owner)) constructors.add(node);
-    super.visitConstructorDeclaration(node);
-  }
 }
 
 /// The fields a for-in loop over a list or set literal binds to [variable],
