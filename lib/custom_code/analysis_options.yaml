@@ -92,6 +92,9 @@ analyzer:
     # two led the ratchet list.
     unawaited_futures: error
     avoid_dynamic_calls: error
+    # Zero in every fenced folder on 2026-12-25. Moved here from the style
+    # block, where it sat at count 0 (standards enforcement, Task 8).
+    always_declare_return_types: error
 
     # ===== Ratchet. Live violations, so fatal would mean red on day one. ====
     # Promote each to `error` the moment its count reaches zero. The count is
@@ -120,6 +123,5 @@ analyzer:
     # A style rule that can block a push is a style rule that gets disabled the
     # first time it is inconvenient. `dart format` already owns layout.
     avoid_print: warning # count: 10
-    always_declare_return_types: warning # count: 0
     unused_import: warning # count: 196
     prefer_const_constructors: info
