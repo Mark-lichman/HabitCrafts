@@ -2,8 +2,9 @@
 name: task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer
 description: A task with zero commits escalates as empty-unmatched at pin transfer, though the audit approves it
 metadata:
+  promoted: dev/2026-12-18-sheet-upload-and-extraction@phase-6
   type: project
-  keywords: [pin transfer, empty-unmatched, already merged, zero commit task, seed-1, no-op task, held:escalation, docs/japanese-lessons.md, JpStoreWeb, plan staleness, seed-10, seed-11, PLAN-DEFECT, regression pin test, carried late defect, stale slice literal, merge-base --is-ancestor, escalation-completion land, operator ruling, test half, late-fix:rejected, p3-latefix-7]
+  keywords: [pin transfer, empty-unmatched, already merged, zero commit task, seed-1, no-op task, held:escalation, docs/japanese-lessons.md, JpStoreWeb, plan staleness, seed-10, seed-11, PLAN-DEFECT, regression pin test, carried late defect, stale slice literal, merge-base --is-ancestor, escalation-completion land, operator ruling, test half, late-fix:rejected, p3-latefix-7, tree-mismatch, ace commit, absorb nit, relaunch holds again, standards-enforcement]
   provenance: code-verified
   slug: task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer
   phase: 3
@@ -59,6 +60,22 @@ Verify still present before acting: `JpStoreWeb` sentence in `docs/japanese-less
 
 Merged from [[a-late-fix-slice-with-a-code-half-and-a-test-half-hides-the-missing-test-when-the-code-half-is-already-at-base]] (sheet-upload-and-extraction phase 3): an empty late-fix diff proves only the code half of a slice. p3-latefix-7 asked for a production fix and a session-page test. Commit 581fc50 had already landed the fix, so the task added nothing and the test was missing. Two seats rated it Major (`late-fix:rejected`), and a second round added the tests.
 Rule: when a slice has a code half and a test half, grep the base for the test as well as the defect before dispatch. Before accepting an empty late-fix audit, check that the slice test exists and calls the default path. Compare behavior, not a slice literal, because the literal can be stale while the behavior is right.
+
+## Recurrence: relaunch after a plan fix holds again on the ace commit (standards-enforcement phase 2, Task 8)
+Read from the audit log, not from git. The landed tip was unrecorded and the cwd HEAD lagged (rung 1 failed, no worktree found), so the evidence is the pinned gate-audit entries at `77015c5`. Provenance of this block is agent-unverified.
+- Run 1 held because the Task 8 Done when was a plan defect. See [[a-done-when-grep-that-counts-a-yaml-key-by-name-also-counts-the-same-key-in-a-different-section-so-the-count-after-the-specced-edit-is-still-two]]. The operator rewrote the check and relaunched. The plan edit landed as `77015c5`.
+- Run 2: Task 8 now passed both audits at pin `4e693d7` (`approve`, `pinMismatch: false`). The only finding was a cosmetic Nit with disposition `absorb` (a seam comment citing "Task 8" with no plan path).
+- An ace commit `68d9ff5` (trailer `aceCharge 8:1`) followed the last audit. Pin transfer reported `tree-mismatch`: the approved tree equals the tree of `4e693d7`, the tip tree differs, the probe listed no files (count 0), and `pre_is_ancestor` was false. The tip is not the last audited `headSha`, so this is a true unaudited commit and not the Task 33 false alarm.
+- Effect: Tasks 9 and 10 returned `dep-failed` a second time, and `seed-2` and `seed-3` came back `recovered:pre-merged`. End state 4 (`ENFORCED_BY_OK`) stayed unmet in both runs, so one task chain held the whole phase twice.
+- The cost came from a one-line cosmetic Nit that the engine routed to an ace. A cosmetic comment fix is cheap to read and land by hand after the full gate. Do not expect a third relaunch to clear it.
+- Audit finding resolved or never landed on the integration tip: recorded as pattern, not live instance. Task 8 is not on the integration branch, so `lib/custom_code/analysis_options.yaml` still shows `always_declare_return_types: warning` at the tip.
+
+## Resolution of the Task 8 hold, and a seventh no-op late fix (standards-enforcement phase 2, landed 2026-12-25)
+Read from the audit log and the `_refinery` worktree on `integration/standards-enforcement/phase-2` (HEAD `78a76be`, the non-base parent of landed tip `881d1ad`, rung 2 by branch).
+- The operator hand-merged Task 8 onto the integration branch and relaunched. The relaunch recorded Task 8, `seed-2` and `seed-3` as `recovered:pre-merged`. Tasks 9 and 10 then passed audit, pin transfer and merge normally, and the phase landed at `881d1ad` with the gate green. So the hand merge of a cosmetic-ace hold clears the dep-fail chain on the next run.
+- Task 9's audit routed an `adopted-files.md` line 58 fix to Task 10 as owner. Task 10 fixed it (commit `7663da0`). A late-fix task `p2-latefix-2` was still dispatched for the same line and had an empty diff: its branch tip equalled the integration tip. The verdict was `late-fix:at-tip`. The slice literal ("Deleting a whole file. ...") differed from the shipped wording ("Whole-file deletions. ..."), and `test/adopted_files_partial_cut_rows_test.dart` pins the shipped heading, so applying the literal would have turned that test red. The audit kept the shipped text.
+- Rule, as in the sixth recurrence: a finding the engine routes to a later task's owner also becomes a late-fix row. Check the base for the named construct before dispatch.
+- The phase-end gate-audit attested End states 1 and 2 as `unverified` because no `endstate-*.log` artifact existed. It still confirmed every observable by reading the tree. Hypothesis, not confirmed: the relaunch with adopted tasks ran no end-state check script. The audit approved anyway.
 
 ## Other pin-transfer escalations (merged 2026-12-25)
 - A fix commit made after the audit pin, such as an ace commit for absorb findings, can escalate as `tree-mismatch` and dep-fail the task's dependents. Before you treat the tip as unaudited, compare the tip SHA with the last audited `headSha`. If they match, land the tip by hand. Merged from [[a-fix-commit-made-after-the-audit-pin-escalates-the-task-at-pin-transfer-and-dep-fails-its-dependents]].

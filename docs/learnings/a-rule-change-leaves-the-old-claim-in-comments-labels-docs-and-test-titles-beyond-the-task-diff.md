@@ -2,6 +2,7 @@
 name: a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff
 description: After New moved to studied lessons only, the old intake wording stayed in several places
 metadata:
+  promoted: dev/2026-12-23-navigation-and-journeys@phase-8
   type: project
   keywords: [shaky deleted, MasteryStatus.fromName, opm-lesson-extraction.md, test_opm_sync, daily intake, starts from the first lesson, kNotQueuedLine, stale copy, comment lag, SeedLessons.isEmpty, seed confirm copy, japanese-lessons.md, straggler, phase-close sweep, old rule wording, side-event kind list, studied lesson comment, emulator list comment, verify command in docs, standards.md, loadString grep, two-hinted reset, typed mirror, extraction_schemas.py, MasteryState, kOneTemplateLine, phaseClose, retired_two_hinted_reset_comment_test, guard test scope, StudyAttempt.spoken_close, directory scan]
   provenance: code-verified
@@ -65,6 +66,11 @@ Navigation-and-journeys phase 8 recurrence (landed tip `d5b65bf`, read at the `_
 - End state 8 greps `lib`, `test` and `docs/japanese-lessons.md` only. `docs/opm-lesson-extraction.md` OPL sentence 2 still said a cached shaky state folds as mastered. A cascading-impact audit seat found it, and late-fix `p8-latefix-1` rewrote it. The fix also added a guard in `pipeline/jp/tests/test_opm_sync.py` that reads the Dart enum and the `orElse` arm, with a case that proves it can fail (`test_opm_status_guard_can_fail`). Use that shape: the code is the oracle, not a phrase list.
 - Still live at the tip: `MasteryStatus` in `pipeline/extraction_schemas.py` lists `SHAKY` and has no `WAITING`, and `MasteryState.clears` still says "Counting clears in the current run, 0 to 4" (line 588). Three audits named it, one as `absorb` with `phaseClose`, and the late-fix pass and the polish pass both left it as a schema decision. It has survived every run since phase 6 of the learning-mastery plan. Verify still present before acting: Grep `SHAKY` in `pipeline/extraction_schemas.py`.
 - Lesson: when a plan deletes a value, put the typed mirror in the Files list of one task, or the delete's End state grep needs a `pipeline` arm. A `phaseClose` absorb that the phase passes over as "outside the slice" stays open until a task owns the file.
+
+Standards-enforcement phase 2 recurrence (landed tip `881d1ad`, pattern only, resolved in fix rounds before land): Task 9 rewrote S5 and S3 in `docs/standards.md`. S5 now sends shared hand-written logic to `lib/quiet_room/`. S3 now says a partial cut inside a kept generated file is an adoption.
+- Three sibling statements of the old rules stood outside the diff: S9 in the same file ("deleting inherited code is not an adoption"), the placement bullets in `docs/architecture/02-module-map.md` ("more than one screen -> actions/actions.dart") and the exclusion list in `docs/architecture/adopted-files.md`. The standards.md line 365 pointer sends readers to the module map, so a reader followed it to the retired rule.
+- Fixed by the audit loop: Task 10 owned the register and rewrote its bullet as "Whole-file deletions". A late fix added `tool/module_map_placement.test.sh`, which reads S5 and checks the map against it, so the code is the oracle. See [[a-doc-guard-test-whose-mutation-arms-anchor-on-the-docs-hard-line-wraps-fails-red-on-a-harmless-reflow]] for the residuals of that test.
+- Lesson: when a doc task rewrites a rule, grep the old rule's key words across `docs/architecture/` and in the same file, and put the sibling doc in the Files list or give it a guard test.
 
 Why the plan missed it: the doc rewrite task greps only old-rule terms, and its terms did not match these phrases. Each task slice listed files, not phrases.
 Rule: when a task changes a rule, grep the old claim by its distinctive phrases across `lib`, `test` and `docs`, then list every hit in the slice or the phase-close sweep.
