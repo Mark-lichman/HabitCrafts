@@ -10,9 +10,9 @@ looks like *before* it reaches review.
 
 ## Why this file is shaped the way it is
 
-**Part of the Dart in `lib/` is hand-written**, and most of that part is Quiet Room, in
-`lib/components/pages/quiet_room_*`. The rest of it is `lib/components/pages/devices_page/`,
-`lib/custom_code/`, `lib/quiet_room/` and `lib/flutter_flow/quiet_room.dart`. Authorship, not folder,
+**Part of the Dart in `lib/` is hand-written**: Quiet Room in `lib/components/pages/quiet_room_*`,
+plus `lib/components/pages/devices_page/`, `lib/custom_code/`, `lib/quiet_room/` and
+`lib/flutter_flow/quiet_room.dart`. Authorship, not folder,
 decides which rules apply, and `docs/architecture/adopted-files.md` is the one register of it.
 Everything else in `lib/` is FlutterFlow output: a build artefact this repository inherited on
 2026-07-26 and now owns. The `firebase/` JavaScript is hand-written too and sits outside this count.
