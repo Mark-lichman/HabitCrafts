@@ -148,7 +148,7 @@ raw('LEG0', S.note, 40, 1370, 600, 190, LEGEND('<b>SD rule:</b> no item reaches 
 raw('Q0', S.gap, 680, 1370, 600, 150, esc('<b>Open</b><br>Q1: Does a sample copy into Learner Items (shown), or does the catalog read Sample Sheets in place?<br>Q2: The limits: pages a day, uploads a day, the monthly cap.<br>Q3: Does Item Adding also write the sheet as a Library entry, or does Library read Learner Items grouped by sheetId?'));
 
 node('GLK', S.detZ, 380, 1180, 300, 80, 'Goal Linking', 'connect the sheet to a goal|find the gaps ' + dot + 'in-zoomed in SD5');
-node('LBD', S.detZ, 720, 1180, 260, 80, 'Lesson Building', 'cut the sheet into lessons|voices ' + dot + 'tries ' + dot + 'in-zoomed in SD4');
+node('LBD', S.detZ, 720, 1180, 260, 80, 'Lesson Building', 'map items to skills, cut into lessons|voices ' + dot + 'tries ' + dot + 'in-zoomed in SD4');
 node('LSN0', S.obj, 1010, 1185, 190, 70, 'Lessons', 'cut from each sheet');
 node('DCH', S.detZ, 1240, 1180, 300, 80, 'Daily Choosing', 'home: one lesson suggestion|and the daily practice ' + dot + 'SD6');
 edge('invoke', 'REV', 'GLK', { exit: [0, 0.8], entry: [0, 0.5], pts: [[355, 824], [355, 1220]], label: 'Looks right' });
@@ -326,55 +326,65 @@ const p3 = page('SD3 &#8212; Extraction Evaluating', 'opd-sd3', 1620, 1080);
 // Round 2 lesson design (2026-12-16): a sheet becomes 10 to 15 minute lessons, and code builds
 // every try from the lean records. No AI model runs here.
 
-raw('F4', S.frame, 330, 40, 1260, 1180, esc('<b>SD4 &#8212; Lesson Building</b> &#8212; in-zoomed. Code only: every try comes from the records Item Mining wrote.'));
+raw('F4', S.frame, 330, 40, 1260, 1340, esc('<b>SD4 &#8212; Lesson Building</b> &#8212; in-zoomed. Code only: Skill Mapping puts each item on a skill, and every try comes from the records Item Mining wrote.'));
 
 node('LIT4', S.store, 60, 90, 230, 90, 'Learner Items', 'users/{uid}/jp_items/{itemId}|the lean records, after Looks right');
-node('BUD', S.ctrl, 60, 230, 230, 90, 'Time Budget', 'new card 30 s ' + dot + 'try 25 s|pattern card 2 min ' + dot + 'check 30 s|a lesson: 10 to 15 min');
-node('CAST', S.ctrl, 60, 380, 230, 90, 'Cast', 'role to Azure voice:|Ken, Yuki, Sato, Tom, Hana|staff and you from speaker');
-node('TTS', S.ctrl, 60, 520, 230, 60, 'Azure Speech', 'text to speech ' + dot + 'scores Say');
-node('ENG', S.ctrl, 60, 630, 230, 60, 'Conjugation Engine', 'checks forms (opm-lesson-extraction)');
+node('GSK', S.store, 60, 195, 230, 75, 'Goal Skills', 'the skills of the sheet&#39;s goal|(opm-goals SD1)');
+node('TLK', S.obj, 60, 290, 230, 75, 'Tool Links', 'a goal tool to a sheet item|(SD5 Tool Matching)');
+node('SKM', S.det, 380, 90, 300, 90, 'Skill Mapping', 'each item (vocabulary, grammar, any kind)|to one skill: by Tool Links, then by topic');
+node('SKL', S.store, 720, 80, 400, 130, 'Skill Links', 'each item carries its skill|a skill&#39;s lessons sit inside it|on the goal tree (2026-12-26)');
+node('SPR', S.det, 1180, 100, 300, 80, 'Skill Proposing', 'SD2: a new skill for items|that no skill fits');
+node('BUD', S.ctrl, 60, 390, 230, 90, 'Time Budget', 'new card 30 s ' + dot + 'try 25 s|pattern card 2 min ' + dot + 'check 30 s|a lesson: 10 to 15 min');
+node('CAST', S.ctrl, 60, 540, 230, 90, 'Cast', 'role to Azure voice:|Ken, Yuki, Sato, Tom, Hana|staff and you from speaker');
+node('TTS', S.ctrl, 60, 680, 230, 60, 'Azure Speech', 'text to speech ' + dot + 'scores Say');
+node('ENG', S.ctrl, 60, 790, 230, 60, 'Conjugation Engine', 'checks forms (opm-lesson-extraction)');
 
-node('SPL', S.det, 380, 90, 300, 90, 'Lesson Splitting', 'cut by the time budget, in the sheet&#39;s order|one general kind leads each lesson');
-node('LSN', S.store, 720, 80, 400, 130, 'Lessons', 'users/{uid}/jp_lessons/{lessonId}|sheet ' + dot + 'order ' + dot + 'items ' + dot + 'minutes ' + dot + 'type|first run done: yes or no|lesson pill fill: its items&#39; Learning ticks (plan 2026-12-16, D5)');
-node('AUD', S.det, 380, 240, 300, 90, 'Audio Rendering', 'once per item and example, async|retries from the job ' + dot + 'a slow copy too');
-node('AFL', S.store, 720, 240, 400, 80, 'Audio Files', 'Storage: users/{uid}/audio/{hash}.mp3|replays cost nothing');
+node('SPL', S.det, 380, 250, 300, 90, 'Lesson Splitting', 'within each skill, cut by the time budget|in the sheet&#39;s order' + dot + 'one general kind leads');
+node('LSN', S.store, 720, 240, 400, 130, 'Lessons', 'users/{uid}/jp_lessons/{lessonId}|sheet ' + dot + 'skill ' + dot + 'order ' + dot + 'items ' + dot + 'minutes ' + dot + 'type|first run done: yes or no|lesson pill fill: its items&#39; Learning ticks (plan 2026-12-16, D5)');
+node('AUD', S.det, 380, 400, 300, 90, 'Audio Rendering', 'once per item and example, async|retries from the job ' + dot + 'a slow copy too');
+node('AFL', S.store, 720, 400, 400, 80, 'Audio Files', 'Storage: users/{uid}/audio/{hash}.mp3|replays cost nothing');
 
-node('TRB', S.det, 380, 400, 300, 130, 'Try Building', 'on the device, at lesson start|tiles: split the example at its spaces|kana: from the braces ' + dot + 'romaji: from kana|choices: same-lesson items, the key&#39;s particle set|picture: the sheet&#39;s own, when it has one');
-node('TRY', S.objTop, 720, 390, 400, 180, 'Tries', 'new card ' + dot + 'pick ' + dot + 'hear and pick|build with tiles ' + dot + 'fill the key ' + dot + 'say|pick the reading (a kanji, in place of say)|pick the correction ' + dot + 'pick the marked cell (a table)|role-play (a line with a speaker)|the rule card for each pattern|no sheet picture: the word large on the new card,|English choices in hear and pick (plan 2026-12-16, D8)');
+node('TRB', S.det, 380, 560, 300, 130, 'Try Building', 'on the device, at lesson start|tiles: split the example at its spaces|kana: from the braces ' + dot + 'romaji: from kana|choices: same-lesson items, the key&#39;s particle set|picture: the sheet&#39;s own, when it has one');
+node('TRY', S.objTop, 720, 550, 400, 180, 'Tries', 'new card ' + dot + 'pick ' + dot + 'hear and pick|build with tiles ' + dot + 'fill the key ' + dot + 'say|pick the reading (a kanji, in place of say)|pick the correction ' + dot + 'pick the marked cell (a table)|role-play (a line with a speaker)|the rule card for each pattern|no sheet picture: the word large on the new card,|English choices in hear and pick (plan 2026-12-16, D8)');
 
-node('LRN4', S.ctrl, 60, 760, 230, 50, 'Learner', '');
-node('RUNL', S.human, 380, 600, 300, 90, 'Lesson Running', 'new card, then tries ' + dot + 'a misses round|the rule card one tap away');
-node('LRUN', S.objTop, 720, 590, 400, 110, 'Lesson Run', 'run: first or repeat|answers ' + dot + 'help used per try');
-node('LR1', S.state, 735, 650, 120, 30, 'first run', '');
-node('LR2', S.state, 865, 650, 120, 30, 'repeat', '');
+node('LRN4', S.ctrl, 60, 920, 230, 50, 'Learner', '');
+node('RUNL', S.human, 380, 760, 300, 90, 'Lesson Running', 'new card, then tries ' + dot + 'a misses round|the rule card one tap away');
+node('LRUN', S.objTop, 720, 750, 400, 110, 'Lesson Run', 'run: first or repeat|answers ' + dot + 'help used per try');
+node('LR1', S.state, 735, 810, 120, 30, 'first run', '');
+node('LR2', S.state, 865, 810, 120, 30, 'repeat', '');
 
-node('TJD', S.det, 380, 760, 300, 100, 'Tick Judging', 'first run only: right without help,|once per format per day earns a tick|a repeat earns nothing');
-node('SREC', S.store, 720, 760, 400, 100, 'Study Record', 'answers and ticks (opm-goals SD2)|Not met ' + dot + 'Learning ' + dot + 'left Learning ' + dot + 'Mastered');
-node('TPN', S.objTop, 1150, 750, 410, 110, 'Tree Panel', 'the live tree: lesson pill, items, gains|wide screen: beside the session|phone: a tree button opens it as a sheet|(plan 2026-12-16, D12)');
+node('TJD', S.det, 380, 920, 300, 100, 'Tick Judging', 'first run only: right without help,|once per format per day earns a tick|a repeat earns nothing');
+node('SREC', S.store, 720, 920, 400, 100, 'Study Record', 'answers and ticks (opm-goals SD2)|Not met ' + dot + 'Learning ' + dot + 'left Learning ' + dot + 'Mastered');
+node('TPN', S.objTop, 1150, 910, 410, 110, 'Tree Panel', 'the live tree: lesson pill, items, gains|wide screen: beside the session|phone: a tree button opens it as a sheet|(plan 2026-12-16, D12)');
 
-edge('instr', 'LIT4', 'SPL', { exit: [1, 0.5], entry: [0, 0.5] });
-edge('instr', 'BUD', 'SPL', { exit: [1, 0.3], entry: [0, 0.8], pts: [[340, 257], [340, 162]] });
+edge('instr', 'LIT4', 'SKM', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('instr', 'GSK', 'SKM', { exit: [1, 0.5], entry: [0, 0.7], pts: [[320, 232], [320, 153]] });
+edge('instr', 'TLK', 'SKM', { exit: [1, 0.5], entry: [0, 0.9], pts: [[330, 327], [330, 171]] });
+edge('result', 'SKM', 'SKL', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('invoke', 'SKM', 'SPR', { exit: [0.5, 0], entry: [0.5, 0], pts: [[530, 66], [1330, 66]], label: 'no skill fits' });
+edge('instr', 'SKL', 'SPL', { exit: [0.1, 1], entry: [1, 0.2], pts: [[760, 228], [700, 228], [700, 268]] });
+edge('instr', 'BUD', 'SPL', { exit: [1, 0.3], entry: [0, 0.8], pts: [[340, 417], [340, 322]] });
 edge('result', 'SPL', 'LSN', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('invoke', 'SPL', 'AUD', { exit: [0.5, 1], entry: [0.5, 0], label: 'lessons saved' });
 edge('instr', 'CAST', 'AUD', { exit: [1, 0.3], entry: [0, 0.7] });
-edge('instr', 'TTS', 'AUD', { exit: [1, 0.5], entry: [0.1, 0.9], pts: [[350, 550], [350, 321]] });
+edge('instr', 'TTS', 'AUD', { exit: [1, 0.5], entry: [0.1, 0.9], pts: [[350, 710], [350, 481]] });
 edge('result', 'AUD', 'AFL', { exit: [1, 0.5], entry: [0, 0.5] });
-edge('instr', 'LSN', 'TRB', { exit: [0.1, 1], entry: [1, 0.2], pts: [[760, 225], [700, 225], [700, 426]] });
-edge('instr', 'AFL', 'TRB', { exit: [0.1, 1], entry: [1, 0.5], pts: [[760, 360], [705, 360], [705, 465]] });
-edge('instr', 'ENG', 'TRB', { exit: [1, 0.5], entry: [0, 0.8], pts: [[340, 660], [340, 504]] });
+edge('instr', 'LSN', 'TRB', { exit: [0.1, 1], entry: [1, 0.2], pts: [[760, 385], [700, 385], [700, 586]] });
+edge('instr', 'AFL', 'TRB', { exit: [0.1, 1], entry: [1, 0.5], pts: [[760, 520], [705, 520], [705, 625]] });
+edge('instr', 'ENG', 'TRB', { exit: [1, 0.5], entry: [0, 0.8], pts: [[340, 820], [340, 664]] });
 edge('result', 'TRB', 'TRY', { exit: [1, 0.6], entry: [0, 0.5] });
-edge('consume', 'TRY', 'RUNL', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 575], [700, 575], [700, 627]] });
-edge('agent', 'LRN4', 'RUNL', { exit: [0.5, 0], entry: [0, 0.5], pts: [[175, 645]] });
+edge('consume', 'TRY', 'RUNL', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 735], [700, 735], [700, 787]] });
+edge('agent', 'LRN4', 'RUNL', { exit: [0.5, 0], entry: [0, 0.5], pts: [[175, 805]] });
 edge('result', 'RUNL', 'LRUN', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('invoke', 'RUNL', 'TJD', { exit: [0.5, 1], entry: [0.5, 0], label: 'each answer' });
-edge('instr', 'LRUN', 'TJD', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 730], [700, 730], [700, 790]] });
+edge('instr', 'LRUN', 'TJD', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 890], [700, 890], [700, 950]] });
 edge('effect', 'TJD', 'SREC', { exit: [1, 0.5], entry: [0, 0.5] });
-edge('effect', 'TJD', 'TPN', { exit: [0.5, 1], entry: [0.5, 1], pts: [[530, 900], [1355, 900]], label: 'after each answer' });
+edge('effect', 'TJD', 'TPN', { exit: [0.5, 1], entry: [0.5, 1], pts: [[530, 1060], [1355, 1060]], label: 'after each answer' });
 
-raw('LEG4', S.note, 40, 1240, 620, 220, LEGEND('<b>SD4 rules:</b> a lesson takes 10 to 15 minutes. Its first run earns Learning ticks by the pathway rules. A repeat changes no tick and no check. Nothing in a lesson counts toward Mastered. Opening the rule card during a try is help, so that try earns no tick. A lesson pill fills by its items&#39; Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5).'));
-raw('Q4', S.gap, 700, 1240, 620, 150, esc('<b>Open</b><br>Q13: Lesson Splitting by the time budget only, or also at the sheet&#39;s own section breaks?<br>Q14: Audio Rendering on the server after Looks right (shown), or on the device at first play?<br>Q15: The Cast voices, and the cost bar for Azure text to speech.'));
+raw('LEG4', S.note, 40, 1400, 620, 220, LEGEND('<b>SD4 rules:</b> a lesson takes 10 to 15 minutes. Its first run earns Learning ticks by the pathway rules. A repeat changes no tick and no check. Nothing in a lesson counts toward Mastered. Opening the rule card during a try is help, so that try earns no tick. A lesson pill fills by its items&#39; Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). Every item maps to one skill before Lesson Splitting, so a lesson never spans two skills (2026-12-26).'));
+raw('Q4', S.gap, 700, 1400, 620, 170, esc('<b>Open</b><br>Q13: Lesson Splitting by the time budget only, or also at the sheet&#39;s own section breaks?<br>Q14: Audio Rendering on the server after Looks right (shown), or on the device at first play?<br>Q15: The Cast voices, and the cost bar for Azure text to speech.<br>Q20: Skill Mapping in code only (shown), or an AI model call for the items no tool or topic fits?'));
 
-const p4 = page('SD4 &#8212; Lesson Building', 'opd-sd4', 1620, 1480);
+const p4 = page('SD4 &#8212; Lesson Building', 'opd-sd4', 1620, 1660);
 
 /* ═══════════════════════ SD5 — Goal Linking ═══════════════════════ */
 // Rulings 2026-12-16: a goal's skills come from uploaded sheets, a new sheet offers to connect to

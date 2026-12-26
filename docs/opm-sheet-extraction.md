@@ -122,9 +122,13 @@ Rule: the app reads the general kind for layout and goals, and the Japanese kind
 
 All in our own code. No AI model runs here.
 
-- **Lesson Splitting** requires **Learner Items** and **Time Budget**, and yields **Lessons**
-  (`users/{uid}/jp_lessons/{lessonId}`): the sheet, the order, the items, the minutes and the
-  type. A lesson takes 10 to 15 minutes, in the sheet's order.
+- **Skill Mapping** requires **Learner Items**, **Goal Skills** and **Tool Links** (SD5), and
+  yields **Skill Links**. Each item, whether vocabulary, grammar or any other kind, maps to one
+  skill of the sheet's goal: first by Tool Links, then by topic (2026-12-26).
+- **Skill Mapping** invokes **Skill Proposing** (SD2) when no skill fits an item.
+- **Lesson Splitting** requires **Skill Links** and **Time Budget**, and yields **Lessons**
+  (`users/{uid}/jp_lessons/{lessonId}`): the sheet, the skill, the order, the items, the minutes
+  and the type. A lesson takes 10 to 15 minutes, within one skill, in the sheet's order.
 - **Lessons** exhibit a lesson pill on the tree. The pill fills by its items' Learning ticks
   (plan 2026-12-16, D5).
 - **Lesson Splitting** invokes **Audio Rendering** once the lessons are saved.
@@ -152,7 +156,9 @@ All in our own code. No AI model runs here.
 Rules: a lesson moves an item from Not met into Learning. Nothing in a lesson counts toward
 Mastered. Opening the rule card during a try is help, so that try earns no tick. A misses-round
 answer, right without help after a miss the same day, earns the tick. A lesson pill fills by its
-items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5).
+items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). Every
+item maps to one skill before Lesson Splitting, so a lesson never spans two skills, and a skill's
+lessons sit inside it on the goal tree (2026-12-26).
 
 ## SD5 — Goal Linking (in-zoom)
 
@@ -254,3 +260,4 @@ edits enter the Eval Set first. They never change a prompt by themselves.
 | Q17 | SD5 | Tool Matching: by kana only, or by meaning too, with the learner confirming? |
 | Q18 | SD6 | Does a finished practice raise the lesson card, or keep both cards equal? |
 | Q19 | SD6 | Is the nudge daily, or a weekly count? |
+| Q20 | SD4 | Skill Mapping in code only, or an AI model call for the items no tool or topic fits? |
