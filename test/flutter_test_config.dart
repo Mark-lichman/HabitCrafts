@@ -13,10 +13,11 @@
 // A parsed file cached by an earlier testWidgets case belongs to that case's fake-async zone,
 // which no longer runs, so an await on it in a later case never returns.
 //
-// No test may run against the live Firebase project (docs/standards.md S10; plan
-// 2026-12-23-standards-enforcement, Task 5, End state 3). Before the test file, before each
-// test and after each test, `refuseProductionFirebase` throws if `Firebase.apps` holds an app
-// whose project is the live one, so that test fails.
+// No test may run against the live Firebase project (docs/standards.md S10;
+// docs/plans/2026-12-23-standards-enforcement.md, Task 5, End state 3).
+// Before the test file, before each test and after each test,
+// `refuseProductionFirebase` throws if `Firebase.apps` holds an app whose
+// project is the live one, so that test fails.
 
 import 'dart:async';
 

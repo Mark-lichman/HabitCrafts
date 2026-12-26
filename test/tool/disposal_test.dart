@@ -1,5 +1,6 @@
 // Tests for the S6 disposal counter, tool/standards/disposal.dart
-// (docs/standards.md S6, plan 2026-12-23 Task 3).
+// (docs/standards.md S6, docs/plans/2026-12-23-standards-enforcement.md,
+// Task 3).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

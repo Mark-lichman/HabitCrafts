@@ -1,5 +1,6 @@
 // Tests for tool/standards/catch_endings.dart, the S4 catch-endings counter
-// (docs/standards.md S4, plan 2026-12-23, Task 2).
+// (docs/standards.md S4, docs/plans/2026-12-23-standards-enforcement.md,
+// Task 2).
 //
 // Each fixture is a small Dart source. A catch clause or bare `on Type` clause
 // counts as a miss when its body has no reportCaught(...) call, no rethrow, no

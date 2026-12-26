@@ -1,4 +1,5 @@
-// S6 disposal counter (docs/standards.md S6, plan 2026-12-23 Task 3).
+// S6 disposal counter (docs/standards.md S6,
+// docs/plans/2026-12-23-standards-enforcement.md, Task 3).
 //
 // For each class or mixin field of type ValueNotifier, TextEditingController,
 // AnimationController, FocusNode or StreamController, it counts one miss when

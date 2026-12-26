@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Drift check for the recorded standards counts (docs/standards.md, plan
-# 2026-12-23, PIN-2).
+# Drift check for the recorded standards counts (docs/standards.md,
+# docs/plans/2026-12-23-standards-enforcement.md, PIN-2).
 #
 # Each standards check with live violations is a ratchet: its count is recorded
 # in tool/standards_counts.txt and any change fails CI, so a count changes in

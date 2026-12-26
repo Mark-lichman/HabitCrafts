@@ -2,7 +2,8 @@
 // decision D4, End state 12). The course lives in the learner's account, so git tracks no
 // course path, the app bundles no lesson asset, and the lesson catalog is the course
 // loader. The S13 check in docs/standards.md is the counter tool/standards/one_way.dart
-// (plan 2026-12-23-standards-enforcement, Task 4), tested in test/tool/one_way_test.dart.
+// (docs/plans/2026-12-23-standards-enforcement.md, Task 4), tested in
+// test/tool/one_way_test.dart.
 // These tests read the git index, the shipped pubspec, the shipped standards file and the
 // app's own code.
 import 'dart:convert';

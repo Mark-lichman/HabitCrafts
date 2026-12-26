@@ -1,5 +1,6 @@
-// Tests for `refuseProductionFirebase` in flutter_test_config.dart (docs/standards.md S10;
-// plan 2026-12-23-standards-enforcement, Task 5, End state 3).
+// Tests for `refuseProductionFirebase` in flutter_test_config.dart
+// (docs/standards.md S10; docs/plans/2026-12-23-standards-enforcement.md,
+// Task 5, End state 3).
 //
 // A fake Firebase core holds the apps, so no test reaches a real Firebase. Each test empties
 // the fake's apps before it ends, so the config's own check after the test passes.

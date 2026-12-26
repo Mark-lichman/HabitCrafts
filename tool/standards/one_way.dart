@@ -1,5 +1,6 @@
-// The S13 counter: one loader per asset, one placement for shared code (docs/standards.md S13;
-// plan 2026-12-23-standards-enforcement, Task 4).
+// The S13 counter: one loader per asset, one placement for shared code
+// (docs/standards.md S13; docs/plans/2026-12-23-standards-enforcement.md,
+// Task 4).
 //
 // It counts two things in the Dart under lib/, each a ratchet that
 // tool/check_standards_counts.sh compares with tool/standards_counts.txt:

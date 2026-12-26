@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Test for tool/standards/prod_refs.sh (plan 2026-12-23-standards-enforcement, Task 5).
+# Test for tool/standards/prod_refs.sh
+# (docs/plans/2026-12-23-standards-enforcement.md, Task 5).
 #
 # Builds a fixture repo in a temp folder and runs the counter on it:
 # 1. Hits under test/, firebase/rules-tests/ and tool/*.test.* count, one line each.

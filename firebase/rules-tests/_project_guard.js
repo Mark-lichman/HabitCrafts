@@ -1,5 +1,6 @@
 // The project every rules test runs against, and the refusal of the live project
-// (docs/standards.md S10; plan 2026-12-23-standards-enforcement, Task 5, End state 3).
+// (docs/standards.md S10; docs/plans/2026-12-23-standards-enforcement.md,
+// Task 5, End state 3).
 //
 // Each rules test file takes PROJECT_ID from here, never from its own line. The id is
 // GCLOUD_PROJECT, which `firebase emulators:exec` sets, or else demo-habitcrafts. A
