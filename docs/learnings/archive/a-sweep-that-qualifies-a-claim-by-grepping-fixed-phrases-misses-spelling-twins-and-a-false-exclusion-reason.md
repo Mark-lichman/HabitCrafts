@@ -42,3 +42,5 @@ Recurrence in standards-enforcement phase 2 (pattern only, audit finding resolve
 
 Locate-cue: verify still present before acting. Found `docs/testing/journeys.md:451` @ phase 3. `pipeline/jp/publish.py` and `tool/replay_report.dart` carry the qualified wording at the same tip. Read in the `_refinery` worktree on `integration/onboarding/phase-3` (HEAD `01c02e5`, the non-base parent of landed tip `097e744`), rung 2 by branch not exact SHA.
 Related: [[a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff]], [[japanese-lessons-doc-storage-prose-is-owned-by-no-task]], [[a-deferral-to-a-later-task-is-lost-when-that-task-dep-fails-so-doc-and-comment-fixes-stay-stale]].
+
+> archived 2026-12-26: resolved — moved to archive

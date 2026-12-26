@@ -26,3 +26,5 @@ Dedup by event id before deciding to replay.
 
 Related: [[event-time-compares-must-use-event-milliseconds-in-every-reader]].
 Verify still present before acting: the `held` set and the replay-flag check after `remote.pullEvents` in `JpSync._run` in `jp_sync.dart` (re-checked on main 2026-12-23).
+
+> archived 2026-12-26: resolved — moved to archive

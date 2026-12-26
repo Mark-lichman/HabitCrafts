@@ -25,3 +25,5 @@ Rule: write every `Done when:` that needs a Python tool as `pipeline/.venv/Scrip
 Related: [[test-floor-pattern-needs-leading-star-for-nested-pytest]], [[packaging-floor-script-hangs-in-windows-git-bash-when-its-file-list-heredoc-nears-64-kib]].
 
 Grounding: read at the `_refinery` worktree whose branch ref equals the landed tip 4ba73de (rung 2). Verify still present before acting: Grep `pytest` in `docs/plans/2026-11-30-learning-mastery-build.md` (the bare form sits at the Task 28 Done when line).
+
+> archived 2026-12-26: resolved — moved to archive

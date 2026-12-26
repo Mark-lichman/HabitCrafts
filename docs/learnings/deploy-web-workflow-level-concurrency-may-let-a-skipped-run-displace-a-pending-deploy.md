@@ -25,6 +25,6 @@ Suggested fix, if it ever bites: move the `concurrency:` block to the `deploy` j
 The construct is still at workflow level at the landed tip, so the defect was not fixed in phase 5.
 The platform behavior is documented but unproven here, so run a real failed-CI then green-CI sequence before changing anything.
 
-Verify still present before acting: `concurrency:` block in `.github/workflows/deploy-web.yml` (line 34) @ phase 5 (integration tip 97afac9).
+Verify still present before acting: the top-level `concurrency:` block (`group: deploy-web`, `cancel-in-progress: false`) in `.github/workflows/deploy-web.yml`, above `jobs:` and the `deploy` job's `if:`. It was still at workflow level on main on 2026-12-26.
 Grounding: read in the refinery worktree whose HEAD was integration/jp-web-sync/phase-5.
 Related: [[deploy-web-manual-dispatch-needs-a-main-ref-guard-in-the-job-if]].

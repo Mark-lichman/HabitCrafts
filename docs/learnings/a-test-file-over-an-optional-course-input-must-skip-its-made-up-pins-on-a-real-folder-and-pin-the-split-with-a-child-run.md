@@ -14,7 +14,7 @@ metadata:
 The runbook tells Mark to run the whole `pytest pipeline/jp/tests` suite with `JP_COURSE_INPUT_DIR` set to his real folder. In that mode `conftest.py` does not swap in the made-up inputs.
 Task 16 added `pipeline/jp/tests/test_class_notes.py`. It read `INPUT_DIR / "class_notes.json"` with no existence check. That file is optional, and Mark's folder had none.
 Three audit seats found the same Major in round 1. About 20 tests raised FileNotFoundError on the real folder. With Mark's own file they would still fail, because they pin made-up values such as `reviewed is False` and a point in Lesson 2.
-`pipeline/jp/course_mode.py` states the rule: a test that pins one set's values reads `REAL_INPUTS` to pick it.
+`pipeline/jp/tests/course_mode.py` states the rule: a test that pins one set's values reads `REAL_INPUTS` to pick it.
 
 Fix that landed:
 - A `made_up` mark (`pytest.mark.skipif(REAL_INPUTS, ...)`) on every test that reads the made-up notes.
@@ -28,4 +28,4 @@ Rules:
 
 Related: [[a-real-course-gate-skips-silently-unless-the-operator-runner-command-names-every-gated-file]], [[a-fixture-keyed-with-dict-get-and-an-indexed-default-raises-keyerror-on-an-image-less-class-word]].
 
-Grounding: read at the `_refinery` worktree whose HEAD equals the landed tip deff04e (rung 2). `made_up` and `RUN_ON_ANY_INPUTS` are in `pipeline/jp/tests/test_class_notes.py` at that tip. Verify still present before acting: Grep `RUN_ON_ANY_INPUTS` under `pipeline/jp/tests/`.
+Grounding: re-read on main (2026-12-26). `made_up` and `RUN_ON_ANY_INPUTS` are defined near the top of `pipeline/jp/tests/test_class_notes.py`, and `REAL_INPUTS` comes from `pipeline/jp/tests/course_mode.py`. Verify still present before acting: Grep `RUN_ON_ANY_INPUTS` under `pipeline/jp/tests/`.

@@ -11,38 +11,12 @@ metadata:
   created: 2026-11-19
 ---
 
-End state 8 joins two checks with `&&`: `flutter test --platform chrome test/web_auth_test.dart`, then `npm --prefix firebase/rules-tests test`.
-The plan puts `test/web_auth_test.dart` in Task 8 (Phase 3).
-At the phase 2 tip that file is absent, so the first command fails with "File not found" and the `&&` skips the rules half.
-Every phase 2 gate-audit therefore attested End state 8 as `unverified` and raised a Nit, and the artifact `endstate-2-5.log` was red.
+Rule: when a plan's end-state row chains tests from two phases with `&&`, split its check per phase, or run the earlier half first and join with `;`. Treat the row as open until the later task lands.
 
-The delete half (PIN-14) is Task 4's and was evidenced from the gate log instead: `deleteAllUserData` empties `jp_events`, `jp_days` and `devices`, and the rules suite ended `# pass 25`, `# fail 0`.
+Example: jp-web-sync End state 8 ran `flutter test --platform chrome test/web_auth_test.dart && npm --prefix firebase/rules-tests test`. Task 8 (phase 3) owned `test/web_auth_test.dart`. At the phase 2 tip the first command failed with "File not found", and the `&&` skipped the rules half, which was green on its own. Every gate-audit attested the row `unverified` and raised a Nit.
 
-Recurred in phase 3, with Tasks 6 and 8 as the owners.
-Phase 3 End states 7 (`test/web_auth_test.dart` and `test/jp_sync_host_test.dart`) and 8 stayed `unverified` in every gate-audit.
-Both Chrome tests were still absent at the tip (6273976) because Tasks 6 and 8 escalated on a Chrome environment fault: see [[flutter-chrome-platform-tests-fail-to-connect-on-the-dev-machine-and-ci-skips-them]].
-Each gate-audit raised the same two Nits on every landed task, which is noise once the owner is known.
-The rules half of End state 8 was green in each gate log (`# pass 25`, `# fail 0`), but the artifact itself was red.
+The shape recurred in four later runs: jp-web-sync phase 3, sheet-upload-and-extraction phase 1, and navigation-and-journeys phases 1 and 7. A task held in the same phase leaves its half open just as a later phase does. Each time the row reads `unverified`, never `unmet`, and the repeated Nits are noise once the owner is known.
 
-Third pass, later phase 3 run: Task 8 landed, so `test/web_auth_test.dart` is present and ran 12 of 12 in Chrome.
-`test/jp_sync_host_test.dart` is still absent at tip 1658879 because Task 6 (deps 7) is held on AUDIT-TAMPER (see [[audit-tamper-escalates-pinned-audits-when-cwd-has-no-git-dir]]).
-End state 7 therefore stays `unverified` (compile error "File not found: jp_sync_host_test.dart"), and its sync-host half must be re-checked after Task 6 lands.
-End states 8 and 9 and the whole suite were `met`.
-The gate-audit Nits about this are noise once the owner is known.
+Closed instance: `test/web_auth_test.dart`, `test/jp_sync_host_test.dart` and `firebase/rules-tests/delete_cascade.test.js` all exist on main now.
 
-Recurred in plan sheet-upload-and-extraction phase 1 (landed tip 85407d0, read from the audit log and a Glob at the tip).
-The plan lists 16 end states for the whole plan, and every phase audit runs all of them.
-End states 2 and 3 name `firebase/sheet_functions/extract.test.js` and `lean.test.js`, owned by Task 2. End state 14 names `pipeline/jp/sheet_eval.py`, owned by Task 16.
-Task 2 held on AUDIT-TAMPER and Task 16 failed its dep, so none of those files exist at the tip (Glob of `firebase/sheet_functions/*` finds nothing).
-All three gate-audit seats attested those rows `unverified` and raised one Nit per row per seat. Treat them as noise once the owner is known.
-Only End state 13 (Task 15) was `met`.
-
-Recurred in plan navigation-and-journeys phase 1 (landed tip f639e4d, audit-sourced).
-End state 13 (sheet bugs #564 to #568) chains `test/sheet_failed_row_test.dart` with three other tests and `npm test`. Task 18 owns that file in phase 2, so it is absent at the phase 1 tip.
-The chain stops at the missing file, so all three gate-audit seats for Tasks 17, 20 and 21 attested End state 13 `unverified` and raised a Nit. The parts each task owns were green in the gate logs.
-End state 12 (Mark's account loads) is a backstop with no check and stays `unverified` by design.
-
-Rule: when a plan row mixes tests from two phases, split its check per phase, or write the earlier half first and join with `;`.
-Treat the row as open until the later task lands.
-
-Verify still present before acting: absence of `test/web_auth_test.dart` and presence of `firebase/rules-tests/delete_cascade.test.js` @ phase 2 (tip 77441d6).
+Related: [[flutter-chrome-platform-tests-fail-to-connect-on-the-dev-machine-and-ci-skips-them]], [[audit-tamper-escalates-pinned-audits-when-cwd-has-no-git-dir]].

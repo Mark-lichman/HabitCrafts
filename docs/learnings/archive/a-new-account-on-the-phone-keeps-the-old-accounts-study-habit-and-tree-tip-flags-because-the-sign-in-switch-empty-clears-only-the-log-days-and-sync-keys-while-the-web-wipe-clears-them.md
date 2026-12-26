@@ -24,3 +24,5 @@ Phase 9 Task 14 added three keys to the study store meta: `today.habit`, `today.
 Locate cue: verify still present before acting. Found at `lib/components/pages/quiet_room_mastery/jp_sync_host_service.dart` (`_empty` calls `store.removeMeta` for `kStudyHabitMetaKey`, `kStudyHabitAskedMetaKey` and `kTreeTipSeenMetaKey`) @ phase 10. The key constants sit in `lib/quiet_room/study_habit.dart` and `lib/quiet_room/tree/tree_term_info.dart`.
 
 Grounding: read from the `_refinery` worktree of this run, whose HEAD equals the landed tip 1ca6c06 (rung 2).
+
+> archived 2026-12-26: resolved — moved to archive

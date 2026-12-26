@@ -14,25 +14,18 @@ metadata:
 The `loggedIn` edit in `lib/auth/firebase_auth/firebase_user_provider.dart` was the first hand edit to a
 FlutterFlow file. Standard S3 requires a register row in `docs/architecture/adopted-files.md`. Without
 it, a FlutterFlow re-export restores `user != null` and anonymous users count as signed in again.
+The row exists: `loggedIn` is false for an anonymous user (`user != null && !user!.isAnonymous`).
 
-Recurrence in phase 3 of the web sync plan: the plan's row list was a survey and missed two hand edits.
-- Task 6 wired `JpSyncHost` into `lib/main.dart`, and the existing `main.dart` row listed only theme changes. The phase-close sweep fixed it.
-- Task 7 registered `DevicesPageWidget` in `lib/flutter_flow/nav/nav.dart`, and the `nav.dart` row still reads 2026-09-27 only. Two audit seats flagged it as `absorb`, but it landed unfixed.
-- The register preamble still says the 2026-11-20 rows come from "Tasks 6 and 8".
+The gap recurs because a plan's list of rows to add is a survey, not a full list:
+- Web sync plan, phase 3: Task 6 wired `JpSyncHost` into `lib/main.dart` and Task 7 registered `DevicesPageWidget` in `lib/flutter_flow/nav/nav.dart`. Neither row covered its edit at first. Both rows now record the 2026-11-20 change.
+- Onboarding plan, phase 5: Tasks 14, 15 and 16 each hand-edited the `onboarding` route in `nav.dart`, and no task's Files list named `nav.dart` or the register. Task 16 left the row unchanged until the phase-close sweep fixed it.
+- The register preamble above the rows still says the 2026-11-20 rows come from "Tasks 6 and 8".
 
-A regenerate of `nav.dart` would drop the Devices route, and the profile page's `context.pushNamed(DevicesPageWidget.routeName)` would then fail.
-
-Recurrence in phase 5 of the onboarding plan: three tasks each hand-edited the `onboarding` route in `lib/flutter_flow/nav/nav.dart`, and none of the three plan Files lists named `nav.dart` or the register.
-- Task 14 made the first `nav.dart` hunk and built the `laterSteps` seam. Task 15 passed `firebaseOnboardingGoalSteps()` as `laterSteps`. Task 16 spread `onboardingFirstDaySteps()` into the same `laterSteps` map.
-- Tasks 14 and 15 updated the `nav.dart` row on their own, by precedent. Task 16 did not, and two audit seats flagged it. The phase-close sweep (late-fix task) fixed it.
-- Without the `nav.dart` hunks the steps cannot be reached, so End states 5 and 8 need them. Auditors judged them inside the mechanism latitude, but each one was a surprise to the plan.
-- A regenerate would drop the first lesson step, and a new account would stop at "The next steps are on the way" with no Done.
+A regenerate of `nav.dart` without its row would drop hand-registered routes, and every `context.pushNamed` to them would fail.
 
 Rule: a plan's list of rows to add is a floor. At phase close, diff every generated file the phase touched and check each against the register.
-The file's own check command, `git log --diff-filter=M --name-only`, finds the stragglers.
+The register's own check command, `git log --diff-filter=M --name-only`, finds the stragglers.
 When one task adds a row for a file, check the sibling files the same phase edited.
 When a plan builds screens that a generated router must reach, put `lib/flutter_flow/nav/nav.dart` and the register in the Files list of the task that wires them.
 
-Locate: `docs/architecture/adopted-files.md`, the `lib/flutter_flow/nav/nav.dart` row, and the `laterSteps` map in `lib/flutter_flow/nav/nav.dart`. Verify still present before acting.
-Grounding: phase 3 read at the integration tip `5f9c4abd`. Phase 5 read on the `_refinery` worktree of the onboarding run, HEAD `06745e8`, the second parent of the landed merge `4a375b6` (rung 2, same tree).
-Related: [[a-task-edit-to-a-file-a-sibling-task-owns-conflicts-at-pin-transfer]], [[a-register-row-that-copies-a-sibling-rows-regenerate-consequence-must-check-how-the-screen-is-really-opened]].
+Locate: in `docs/architecture/adopted-files.md`, the `lib/auth/firebase_auth/firebase_user_provider.dart`, `lib/main.dart` and `lib/flutter_flow/nav/nav.dart` rows, and the `git log --diff-filter=M` check block. The `nav.dart` row says that since 2026-12-24 (navigation plan Task 13) the `onboarding` route hands `FirebaseOnboardingWidget` no step map. Verify still present before acting.

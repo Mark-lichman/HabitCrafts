@@ -26,4 +26,4 @@ Rule: when a round fixes one caller of a best-effort step, grep every caller of 
 Report through `FlutterError.reportError` (standard S4) and carry on.
 The landed helper is `_importForLastLesson` in `lib/components/pages/quiet_room_mastery/speak_lesson_events.dart`.
 
-Verify still present before acting: `_importForLastLesson` in `speak_lesson_events.dart` (used at lines 147 and 157) @ phase 2 (tip 77441d6).
+Verify still present before acting: `_importForLastLesson` in `speak_lesson_events.dart`, called from `readLastGrammarLesson` and `rememberLastGrammarLesson` (re-checked against main on 2026-12-26).

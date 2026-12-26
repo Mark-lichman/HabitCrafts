@@ -21,12 +21,12 @@ The phase polish task rewrote both. Its audit then found a second defect in the 
 
 A tester who runs J13 on a day with no word first Mastered sees no "Words +N today" and may fail assertion 7 wrongly.
 
-State at the landed tip `393f724`: the terminal fix did not land. `docs/testing/journeys.md` lines 338 to 340 and `docs/japanese-lessons.md` lines 481 to 483 still list the lines as always shown. The audit's fix is one sentence in each file: "Each line shows only when it has something to show." Both paragraphs also keep a short ragged line from the edit.
+State at the landed tip `393f724`: the terminal fix did not land. J13 item 7 in `docs/testing/journeys.md` and the end card paragraph in `docs/japanese-lessons.md` (both start "The end card leads with the goal line") still list the lines as always shown. This was still true on main on 2026-12-26. The audit's fix is one sentence in each file: "Each line shows only when it has something to show." Both paragraphs also keep a short ragged line from the edit.
 
-Earlier in the same phase the J16 Steps line was reworded after Task 10 split goal setup into four steps. The first reword put the recommendation pick before step 1 and dropped the tools and key phrase. The polish round fixed it. At the tip J16 (lines 399 to 402) puts the pick and its fields under step 1.
+Earlier in the same phase the J16 Steps line was reworded after Task 10 split goal setup into four steps. The first reword put the recommendation pick before step 1 and dropped the tools and key phrase. The polish round fixed it. At the tip J16 (heading "J16 — Set a small goal") puts the pick and its fields under step 1.
 
 Rule: when a doc or manual script restates what a card shows, list each line with its condition. A journeys line is a test script, so an unconditional list fails a correct build. When one journey line changes, check its siblings by their distinctive words (J13, J17). The audit checked J17 and it held.
 
 Related: [[a-retired-today-element-leaves-its-name-in-the-journeys-doc-the-lesson-doc-and-token-comments]], [[a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff]], [[lesson-doc-must-hold-no-bare-counts]].
 
-Grounding: Read and Grep on the `_refinery` worktree of the design-update run, branch ref equal to `5f6668a`, the second parent of the landed merge `393f724` (rung 2). Verify still present before acting: Grep `end card` in `docs/testing/journeys.md` (line 338) and `m.wordsToday > 0` in `lib/components/pages/quiet_room_mastery/session_widget.dart`.
+Grounding: Read and Grep on the `_refinery` worktree of the design-update run, branch ref equal to `5f6668a`, the second parent of the landed merge `393f724` (rung 2). Verify still present before acting: Grep `The end card leads with the goal line` in `docs/testing/journeys.md` and `docs/japanese-lessons.md`, and `m.wordsToday > 0` and `m.goalLine case final goal?` in `lib/components/pages/quiet_room_mastery/session_widget.dart`.

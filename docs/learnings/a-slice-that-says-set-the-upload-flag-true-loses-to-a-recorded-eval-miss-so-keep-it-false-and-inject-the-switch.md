@@ -11,14 +11,14 @@ metadata:
   created: 2026-12-20
 ---
 
-The dispatched slice for Task 3 said: set `kSheetUploadReady` to true. The plan body (line 171) said true only on a recorded eval pass. Ratified rows D19 and D20 say upload ships only when the committed report meets the bar, and a miss lands with upload off.
+The dispatched slice for Task 3 said: set `kSheetUploadReady` to true. The plan body said true only on a recorded eval pass. Ratified rows D19 and D20 say upload ships only when the committed report meets the bar, and a miss lands with upload off.
 The committed `pipeline/jp/tests/fixtures/sheets/eval_report.json` records `"bar": "miss"`. `sheet_eval.py check` fails a recorded miss while the flag is true (End state 14). End state 12 names the next-update sheet for a miss.
 
-The worker kept the flag false. It gave onboarding's entry and Your tree's Add a sheet an injectable `uploadReady` parameter, and tested both outcomes. A test binds the flag to the report: `kSheetUploadReady is on only while the committed eval records a pass`.
+The worker kept the flag false. It gave onboarding's entry and Your tree's Add a sheet an injectable `uploadReady` parameter, and tested both outcomes. A test in `test/sheet_upload_test.dart` binds the flag to the report: `kSheetUploadReady is on only while the committed eval records a pass`.
 Three auditors confirmed this as correct, not a defect. This is a deviation from the slice text, and it is ADR-worthy only if the operator wants the rule written down.
 
 Rule: when a slice sentence conflicts with a ratified decision row and an End state, the ratified row wins. Record the conflict in the worker report, keep both flag states testable, and bind the flag to the eval report with a test.
 The slice wording "both entries" meant the on and off outcomes of one entry, not two screens. The Your tree entry belonged to Task 4.
 To turn upload on later: pass the eval bar first, then flip the flag, then read [[an-account-whose-only-material-is-a-sheet-has-no-item-catalog-so-the-lesson-session-and-the-onboarding-tree-step-throw-coursenomaterial]].
 
-Grounding: rung 2 (the `_refinery` worktree, tip d746cff). Verify still present before acting: Grep `kSheetUploadReady` in `lib/quiet_room/onboarding/material_step.dart` (line 40, value false) and read `bar` in `pipeline/jp/tests/fixtures/sheets/eval_report.json`.
+Verify still present before acting: Grep `const bool kSheetUploadReady` in `lib/quiet_room/onboarding/material_step.dart` (value false), the `uploadReady` parameter in the same file, `sheetUploadReady` in `lib/quiet_room/onboarding/onboarding_widget.dart`, and read `bar` in `pipeline/jp/tests/fixtures/sheets/eval_report.json`.

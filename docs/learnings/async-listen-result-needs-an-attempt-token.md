@@ -7,6 +7,10 @@ metadata:
   keywords: [listenOnce, attempt token, stale result, speak drill, quiet_room_practice_widget]
 ---
 
-The speak drill bumps an int `_attempt` in `_speak` and Stop, drops a result whose attempt is stale,
-guards its `finally`, and ignores Next while listening. Without it, a result lands on the wrong
-sentence. The vocabulary drill (`quiet_room_practice_widget.dart`) has the same shape and no token.
+**RESOLVED (instance), kept as concept anchor.**
+
+A speech listen that finishes after Next or Stop must be dropped. Bump an int attempt token on each listen and on Stop, drop any result whose token is stale, guard the `finally` with the same check, and ignore Next while listening. Without it, a late result lands on the wrong sentence.
+
+Fixed in both drills. The vocabulary drill (`quiet_room_practice_widget.dart`) now has `_attempt`, checks `attempt != _attempt` around `listenOnce`, bumps it on stop, and disables Next while `_listening`.
+
+How to apply: give any new async listen or record call the same token before it ships.

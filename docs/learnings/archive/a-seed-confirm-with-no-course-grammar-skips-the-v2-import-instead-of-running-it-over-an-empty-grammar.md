@@ -26,3 +26,5 @@ This was an absorb Nit marked phase-close and was not applied before the hold.
 
 Related: [[an-account-whose-only-material-is-a-sheet-has-no-item-catalog-so-the-lesson-session-and-the-onboarding-tree-step-throw-coursenomaterial]].
 Grounding: read at the landed tip through the `_refinery` worktree (rung 2, HEAD branch ref equals the threaded tip). The Grep of `seed_confirm_test.dart` for `kV2MigrationFlag` returned zero. Verify still present before acting: Grep `loadOrNoCourse` in `seed_confirm_widget.dart`.
+
+> archived 2026-12-26: resolved — moved to archive

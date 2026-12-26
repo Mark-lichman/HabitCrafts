@@ -14,8 +14,10 @@ metadata:
 Hypothesis, not a confirmed defect. No real course sheet is in the repo, so both cases below are unmeasured.
 
 Two substring rules in `lib/quiet_room/lessons/lesson_builder.dart` may misfire on real data:
-- Pattern attach: `_fromLean` attaches an example to a pattern when `e.plain.contains(p.key)`. A one-kana key such as に or の matches inside a word like にほんご. The example then gets a fill-the-key try, and `_blankKey` falls back to blanking the key inside that word. A test pins this fallback, so the fix is not mechanical.
-- Span merge: `_span` marks a word as used when any form of two or more characters is a substring of an example. A kana verb みます matches inside のみます. Overlapping pattern spans merge, and a block past 45 tries stands as one lesson, by design. One chance hit at each end of a 30-word sheet could give a lesson of about 40 minutes against the 15 minute ceiling.
+- Pattern attach: `_fromLean` attaches an example to a pattern when `_keyOf(e, p.allKeys)` finds a key. `_keyOf` prefers a phrase tile that ends in the key, but falls back to `e.plain.contains(key)`. A one-kana key such as に or の can still match inside a word like にほんご through that fallback. `_blankKey` keeps the same fallback and blanks the first match in the sentence. A test pins this fallback, so the fix is not mechanical.
+- Span merge: `_span` and `_uses` mark a word as used when any form of two or more characters is a substring of an example. A kana verb みます matches inside のみます, and overlapping pattern spans merge into one block.
+
+Mitigated: a merged block past `_maxTries` no longer stands as one long lesson. `_splitBlock` (#568) splits it so each pattern keeps only the words its own texts use. A chance substring hit can still tie patterns into a larger block than intended.
 
 Audit ruled both follow-ups (barrier: underspecified). The right rule needs real extracted sheets. Candidate: match kana-only forms on a whole phrase tile or a tile ending in the form, and keep substring matching for kanji forms.
 
@@ -23,4 +25,4 @@ Related fix that did land: an example holding two keys now feeds a fill try for 
 
 Rule: when the first real extracted sheet arrives, measure lesson length and attach counts before trusting the made-up fixtures.
 
-Grounding: landed tip not readable (cwd on branch exp/extraction-lab, refinery worktree reaped). Facts come from audit findings pinned at 56e2283 and 506200b. Named constructs not re-read at the tip. Verify before acting: Grep `_span` and `_blankKey` in the builder.
+Verify before acting: Grep `_keyOf`, `_blankKey`, `_uses`, `_span` and `_splitBlock` in the builder.

@@ -27,3 +27,5 @@ Rules:
 Other findings of the same polish task were fixed before land. The `lesson_catalog.dart` course comment now says "from the words file header". The `_remember` doc in the grammar screen now opens with a subject. `test/item_path_marks_test.dart` no longer names the lesson page. These are recorded as a pattern, not as live instances. One straggler stays at the tip: `test/lesson_catalog_test.dart` line 238 still has the title "the lesson page fields". The assertions are fine, only the title lags.
 
 Grounding: Read of lines 52 to 55 of `seed_confirm_widget.dart` at the `_refinery` worktree of this run (HEAD equals landed tip 3657279, rung 2) shows the false claim. Grep `jp.vocab.lastLesson` in `lib` finds only the word-card screen. Verify still present before acting: repeat those reads.
+
+> archived 2026-12-26: resolved — moved to archive

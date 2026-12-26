@@ -20,3 +20,5 @@ Rule: a doc should name the file that holds the list, not repeat how many entrie
 If a count must stay, add a test or script that reads `nav.dart` and compares.
 
 Locate: the opening line of `docs/architecture/03-navigation.md`, the `nav/nav.dart` node of the `02-module-map.md` diagram, and the 03 link and summary line in `docs/architecture/README.md`. Verify still present before acting: Grep `19 routes` in `docs/architecture` and count `FFRoute(` in `nav.dart`.
+
+> archived 2026-12-26: resolved — moved to archive

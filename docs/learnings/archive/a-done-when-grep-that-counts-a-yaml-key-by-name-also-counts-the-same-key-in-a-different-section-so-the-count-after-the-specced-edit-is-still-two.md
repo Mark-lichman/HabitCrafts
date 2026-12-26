@@ -34,3 +34,5 @@ Locate-cue: verify still present before acting. Both lines are in `lib/custom_co
 Follow-up (audit-log read, agent-unverified): the operator rewrote the Task 8 check (plan commit `77015c5`) and relaunched phase 2. The rewritten check passed both audits at pin `4e693d7`. Task 8 then held a second time at pin transfer on a post-audit ace commit, so Tasks 9 and 10 failed as dep-failed again. See [[task-whose-defect-is-already-fixed-at-the-base-escalates-at-pin-transfer]]. A fixed Done when does not guarantee the task lands.
 
 Related: [[a-negated-grep-done-when-passes-when-grep-aborts-so-pair-it-with-a-positive-check]].
+
+> archived 2026-12-26: resolved — moved to archive

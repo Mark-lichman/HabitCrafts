@@ -11,27 +11,15 @@ metadata:
   created: 2026-12-06
 ---
 
-Task 27 has a Done when that counts files under `test` and `tool` naming `assets/lessons` and expects `0`. Its intent is that no test reads the removed course folder.
-
-Task 20 deleted the folder and added `test/course_material_removed_test.dart`. That test must name the path (a git pathspec, a pubspec assertion, a regex). The tip `af7da29` holds exactly that one file under `test` naming `assets/lessons`, so a re-run of the Task 27 grep reads `1`.
-
-Nothing is broken. The test reads no course file. Only the grep proxy flips.
+When a plan removes a path and adds a guard test for it, the guard must name the path, so a grep-zero Done when over the same tree no longer reads 0. Under `test` and `tool`, three files now name `assets/lessons`: `test/course_material_removed_test.dart`, `test/course_material_absent_test.dart` and `test/tool/one_way_test.dart`. None reads course data. Only the grep proxy flips.
 
 Rules:
-- When a plan removes a path and also adds a guard test for it, exclude the guard file from any grep-zero check over that path. Or write the check as "no reader", not "no mention".
-- Run the old Done when again after the guard lands, and read the count.
-- A guard is still worth having. Without it, no test or `git ls-files` check stops the folder from coming back. The audit asked the operator whether to also add a `.gitignore` entry, and the answer was not in the phase record. An ignore rule would hide the untracked `assets/lessons/lab/` experiments in the operator checkout.
-
-Phase 6 second rerun (landed tip `4d9f9f9`): Task 32 added `test/course_material_absent_test.dart`, as the plan slice and an operator ruling asked. It repeats the nine-path list and the `git ls-files` empty check of Task 20's test. The same grep under `test` now reads 2 files, as this lesson predicted.
-- The overlap is plan-faithful. The new file adds scratch-repo checks that prove the git call is not vacuous.
-- Its second test reads the plan file and finds End state 12 by the text `No D4 path remains in the tree ·`. A later plan edit that rewords the line turns CI red with no code change. A missing plan file throws a file error, not an assertion message.
-- Each file holds its own copy of the path list, so one copy can drift alone. If the list changes, edit both.
-
-Phase 10 recurrence (landed tip `1ca6c06`): Task 16 added `test/navigation_docs_test.dart`, which guards that no doc names a retired route or widget. The first draft listed the six retired names as string literals. End states 2 and 5 grep `lib test docs/japanese-lessons.md` for those names and print their markers only on exit 1, so the six literals made both checks fail. The worker's full gate does not run those greps, so it stayed green and only the audit caught it (Major).
-- Fix that landed: the file builds each name at run time from stems (`'quietRoom$stem'` over `Japanese`, `Topics`, `WelcomeBack`, `SeedConfirm`, and `'${stem}Widget'`), and its comment keeps the names out too. No whole name stands in the file.
-- Rule: when a guard test must know a name that a grep-zero check forbids, join the name from fragments. Then re-run the grep and read its marker.
-- Verify still present before acting: Grep `_retiredNames` in `test/navigation_docs_test.dart` @ phase 10 (read from the `_refinery` worktree at the landed tip, rung 2).
+- Exclude the guard files from any grep-zero check over the removed path. Or write the check as "no reader", not "no mention".
+- When a guard test must know a name that a grep-zero check forbids, build the name from fragments at run time. `_retiredNames` in `test/navigation_docs_test.dart` joins stems this way, so no whole retired name stands in the file.
+- Re-run the old Done when after the guard lands, and read its count or marker. The worker gate does not run those greps. Only an audit caught the literal names (Major).
+- Keep the guard. Without it, nothing stops the folder from coming back.
+- The two course-material tests each hold their own copy of the path list. If the list changes, edit both. `course_material_absent_test.dart` also finds End state 12 in the plan file by its text, so a plan edit that rewords that line turns CI red.
 
 Related: [[a-plan-that-deletes-the-shipped-course-must-give-one-task-the-test-and-pipeline-repoint-with-a-sized-fixture]].
 
-Grounding: Grep `assets/lessons` under `test` at the `_refinery` worktree (branch ref equals the landed tip `4d9f9f9`, rung 2) returned `test/course_material_removed_test.dart` and `test/course_material_absent_test.dart`. Verify still present before acting: repeat that Grep.
+Verify before acting: Grep `assets/lessons` under `test` and `tool`, and Grep `_retiredNames` in `test/navigation_docs_test.dart`.
