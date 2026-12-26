@@ -130,9 +130,10 @@ reason="$(check_doc "$DOC")" || fail "the real doc: $reason"
 
 # Makes the changed copy $1 with the sed script $2, and requires that the
 # copy differs from its source and fails check_doc. $3 names the case. The
-# source is the real doc, or the doc named in $SRC if set.
+# source is the real doc, or the doc named in the optional argument $4.
 must_fail() {
-  local src="${SRC:-$DOC}"
+  local src="${4:-$DOC}"
+  test -s "$src" || fail "the source doc is missing or empty: $src"
   sed -E -e "$2" "$src" > "$tmp/$1.md"
   cmp -s "$src" "$tmp/$1.md" && fail "the mutation changed nothing: $3"
   check_doc "$tmp/$1.md" >/dev/null && fail "$3 passed"
@@ -165,8 +166,8 @@ sed -E -e 's/(`lib\/components\/pages\/devices_page\/`) /\1\n/' "$DOC" > "$tmp/r
 grep -qE '`lib/components/pages/devices_page/`$' "$tmp/reflowed.md" ||
   fail "the reflow did not wrap the line after the devices_page span"
 reason="$(check_doc "$tmp/reflowed.md")" || fail "the reflowed doc: $reason"
-SRC="$tmp/reflowed.md" must_fail s1_no_devices_reflowed "$S1_NO_DEVICES" \
-  'a reflowed S1 paragraph without devices_page'
+must_fail s1_no_devices_reflowed "$S1_NO_DEVICES" \
+  'a reflowed S1 paragraph without devices_page' "$tmp/reflowed.md"
 
 # S12 arms. Each edit applies only to the plan ID count command line.
 must_fail s12_no_command \
