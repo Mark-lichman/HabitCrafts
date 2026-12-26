@@ -289,8 +289,9 @@ String? _constructedType(Expression? initializer) {
   return null;
 }
 
-/// The field name a release call's target names: `field`, `this.field`,
-/// `(field)` or `field!`.
+/// The name an expression names: `name`, `this.name`, `(name)` or `name!`.
+/// A release call's target, an element of a for-in loop's list literal and
+/// a constructor initializer's source all read through it.
 String? _fieldName(Expression? target) {
   if (target is SimpleIdentifier) return target.name;
   if (target is PropertyAccess && target.realTarget is ThisExpression) {
