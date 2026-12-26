@@ -129,10 +129,12 @@ fenced_dirs | grep -qE '^lib/components/pages/[^/]+$' ||
 reason="$(check_doc "$DOC")" || fail "the real doc: $reason"
 
 # Makes the changed copy $1 with the sed script $2, and requires that the
-# copy differs from the real doc and fails check_doc. $3 names the case.
+# copy differs from its source and fails check_doc. $3 names the case. The
+# source is the real doc, or the doc named in $SRC if set.
 must_fail() {
-  sed -E -e "$2" "$DOC" > "$tmp/$1.md"
-  cmp -s "$DOC" "$tmp/$1.md" && fail "the mutation changed nothing: $3"
+  local src="${SRC:-$DOC}"
+  sed -E -e "$2" "$src" > "$tmp/$1.md"
+  cmp -s "$src" "$tmp/$1.md" && fail "the mutation changed nothing: $3"
   check_doc "$tmp/$1.md" >/dev/null && fail "$3 passed"
   return 0
 }
@@ -141,9 +143,8 @@ must_fail() {
 must_fail s1_no_paragraph \
   's/^\*\*The fence is per folder\.\*\*/The fence is per folder./' \
   'a doc with no S1 fence paragraph'
-must_fail s1_no_devices \
-  's/`lib\/components\/pages\/devices_page\/` //' \
-  'an S1 paragraph without devices_page'
+S1_NO_DEVICES='s/`lib\/components\/pages\/devices_page\/`//'
+must_fail s1_no_devices "$S1_NO_DEVICES" 'an S1 paragraph without devices_page'
 must_fail s1_no_glob \
   's/`lib\/components\/pages\/quiet_room_\*`/each Quiet Room/' \
   'an S1 paragraph without the quiet_room_* folders'
@@ -156,6 +157,16 @@ must_fail s1_page_include \
 must_fail s1_shared_include \
   's/`include: \.\.\/custom_code/`include: ..\/..\/custom_code/' \
   'an S1 paragraph with a wrong include line for lib/quiet_room'
+
+# A reflow may wrap the S1 line right after the devices_page span, so no
+# space follows it. The reflowed doc must still pass, and the s1_no_devices
+# arm must still change it and make it fail.
+sed -E -e 's/(`lib\/components\/pages\/devices_page\/`) /\1\n/' "$DOC" > "$tmp/reflowed.md"
+grep -qE '`lib/components/pages/devices_page/`$' "$tmp/reflowed.md" ||
+  fail "the reflow did not wrap the line after the devices_page span"
+reason="$(check_doc "$tmp/reflowed.md")" || fail "the reflowed doc: $reason"
+SRC="$tmp/reflowed.md" must_fail s1_no_devices_reflowed "$S1_NO_DEVICES" \
+  'a reflowed S1 paragraph without devices_page'
 
 # S12 arms. Each edit applies only to the plan ID count command line.
 must_fail s12_no_command \
