@@ -12,15 +12,23 @@
 #
 # Prints MODULE_MAP_PLACEMENT_TEST_OK and exits 0 if every case holds.
 # Usage: bash tool/module_map_placement.test.sh   (run from the repo root)
+# Set MODULE_MAP_PATH to check another copy of the map, such as an LF copy.
 
 set -u
 
-MAP=docs/architecture/02-module-map.md
+MAP="${MODULE_MAP_PATH:-docs/architecture/02-module-map.md}"
 STANDARDS=docs/standards.md
 HEADING='## Where new code belongs'
-SHARED='**Shared hand-written logic, the logic more than one screen uses** → `lib/quiet_room/` (S5)'
-GENERATED='`actions/actions.dart` and `flutter_flow/custom_functions.dart` stay the home for'
-ONLY='generated-side logic only (S5)'
+# The tokens the changed copies edit. Each is one code span or one word, and
+# no case below names a line or a line break. A case keyed to where the map
+# wraps would break on a harmless reflow of the map, so every case edits one
+# token and leaves the line breaks alone.
+SHARED_START='- **Shared'
+SHARED_HOME='`lib/quiet_room/`'
+REUSABLE='**Reusable'
+LIMIT='generated-side'
+ACTIONS='`actions/actions.dart`'
+CUSTOM='`flutter_flow/custom_functions.dart`'
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
@@ -95,10 +103,10 @@ printf '%s\n' "$s5" | grep -qF 'the logic more than one screen uses, goes to `li
 printf '%s\n' "$s5" | grep -qF '`lib/flutter_flow/custom_functions.dart` and `lib/actions/actions.dart` stay the home for generated-side logic only' ||
   fail "S5 no longer limits custom_functions.dart and actions.dart to generated-side logic, so read the map again"
 
-# The strings the changed copies edit must stand in the real map.
-grep -qF "$SHARED" "$MAP" || fail "$MAP lost the shared logic bullet the changed copies edit"
-grep -qF "$GENERATED" "$MAP" || fail "$MAP lost the generated-side bullet the changed copies edit"
-grep -qF "$ONLY" "$MAP" || fail "$MAP lost the generated-side limit the changed copies edit"
+# The tokens the changed copies edit must stand in the real map.
+for token in "$SHARED_START" "$SHARED_HOME" "$REUSABLE" "$LIMIT" "$ACTIONS" "$CUSTOM"; do
+  grep -qF -- "$token" "$MAP" || fail "$MAP lost the token $token the changed copies edit"
+done
 
 # 1. The real map.
 reason="$(check_map "$MAP")" || fail "real map: $reason"
@@ -121,48 +129,53 @@ must_fail() {
   [ "$reason" = "$3" ] || fail "$2 failed for the wrong reason: $reason"
 }
 
-# 2. The retired shared logic bullet.
-changed_copy "$tmp/shared.md" "$SHARED" '**Logic used by more than one screen** → `actions/actions.dart`'
+# 2. The retired shared logic bullet, added before the reusable UI bullet.
+changed_copy "$tmp/shared.md" "$REUSABLE" "**Logic used by more than one screen** → \`actions/actions.dart\`
+- $REUSABLE"
 must_fail "$tmp/shared.md" "the retired shared logic bullet" \
   "a bullet sends new code to actions/actions.dart"
 
-# 3. The retired pure computation bullet, added beside the current bullets.
-changed_copy "$tmp/pure.md" "$ONLY" "$ONLY
-- **Pure computation** → \`flutter_flow/custom_functions.dart\`"
+# 3. The retired pure computation bullet, added before the reusable UI bullet.
+changed_copy "$tmp/pure.md" "$REUSABLE" "**Pure computation** → \`flutter_flow/custom_functions.dart\`
+- $REUSABLE"
 must_fail "$tmp/pure.md" "the retired pure computation bullet" \
   "a bullet sends new code to custom_functions.dart"
 
-# 4. The shared logic bullet removed.
-changed_copy "$tmp/noshared.md" "- $SHARED" ''
+# 4. The shared logic bullet turned to plain text, so it is no bullet.
+changed_copy "$tmp/noshared.md" "$SHARED_START" '**Shared'
 must_fail "$tmp/noshared.md" "a map with no shared logic bullet" \
   "no bullet sends shared logic to lib/quiet_room/"
 
 # 5. The shared logic bullet sent to another folder.
-changed_copy "$tmp/otherfolder.md" '→ `lib/quiet_room/` (S5)' '→ `components/` (S5)'
+changed_copy "$tmp/otherfolder.md" "$SHARED_HOME" '`components/`'
 must_fail "$tmp/otherfolder.md" "a shared logic bullet with another folder" \
   "no bullet sends shared logic to lib/quiet_room/"
 
-# 6. The generated-side limit removed from the wrapped bullet.
-changed_copy "$tmp/nolimit.md" "$ONLY" 'shared logic (S5)'
+# 6. The generated-side limit removed from the generated-side bullet.
+changed_copy "$tmp/nolimit.md" "$LIMIT" 'shared'
 must_fail "$tmp/nolimit.md" "a bullet with no generated-side limit" \
   "a bullet names actions/actions.dart without the generated-side limit"
 
 # 7. A second bullet that names custom_functions.dart with no limit.
-changed_copy "$tmp/second.md" "$ONLY" "$ONLY
-- Pure computation lives in \`flutter_flow/custom_functions.dart\`"
+changed_copy "$tmp/second.md" "$REUSABLE" "Pure computation lives in \`flutter_flow/custom_functions.dart\`
+- $REUSABLE"
 must_fail "$tmp/second.md" "a second custom_functions.dart bullet with no limit" \
   "a bullet names custom_functions.dart without the generated-side limit"
 
-# 8. The generated-side bullet removed.
-changed_copy "$tmp/nogenerated.md" "- $GENERATED" ''
-changed_copy_2="$tmp/nogenerated2.md"
-awk -v from="  $ONLY" '$0 != from' "$tmp/nogenerated.md" > "$changed_copy_2"
-cmp -s "$tmp/nogenerated.md" "$changed_copy_2" && fail "changed copy $changed_copy_2 kept the limit line"
-must_fail "$changed_copy_2" "a map with no generated-side bullet" \
+# 8. actions/actions.dart dropped from the generated-side bullet.
+changed_copy "$tmp/noactions.md" "$ACTIONS" '`lib/other.dart`'
+must_fail "$tmp/noactions.md" "a map with no generated-side limit on actions.dart" \
   "no bullet limits actions/actions.dart to generated-side logic"
 
-# 9. The placement section emptied of bullets.
+# 9. custom_functions.dart dropped from the generated-side bullet.
+changed_copy "$tmp/nocustom.md" "$CUSTOM" '`lib/other.dart`'
+must_fail "$tmp/nocustom.md" "a map with no generated-side limit on custom_functions.dart" \
+  "no bullet limits custom_functions.dart to generated-side logic"
+
+# 10. The placement section emptied of bullets. The map may carry CRLF line
+# ends, so each line drops its CR before the compare with the heading.
 awk -v heading="$HEADING" '
+  { sub(/\r$/, "") }
   $0 == heading { inside = 1; print; next }
   inside && /^## / { inside = 0 }
   inside && (/^- / || /^  /) { next }
