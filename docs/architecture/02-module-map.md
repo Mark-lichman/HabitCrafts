@@ -93,8 +93,9 @@ When something misbehaves, look in `custom_code/` first.
   in `lib/flutter_flow/nav/nav.dart`, the one list of routes. A screen that belongs to a tab of
   the bar draws `QuietRoomNavBar` ([03 — Navigation](03-navigation.md))
 - **Reusable UI** → `components/`
-- **Logic used by more than one screen** → `actions/actions.dart`
-- **Pure computation** → `flutter_flow/custom_functions.dart`
+- **Shared hand-written logic, the logic more than one screen uses** → `lib/quiet_room/` (S5)
+- `actions/actions.dart` and `flutter_flow/custom_functions.dart` stay the home for
+  generated-side logic only (S5)
 - **New Firestore collection** → `backend/schema/`, plus rules in `firebase/firestore.rules`. Use
   the `signedIn()` helper there, never a bare `request.auth != null`, so the hidden anonymous
   scoring user stays locked out (PIN-9).

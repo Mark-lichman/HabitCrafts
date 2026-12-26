@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Counts test references to the live Firebase project (docs/standards.md S10; plan
-# 2026-12-23-standards-enforcement, Task 5).
+# Counts test references to the live Firebase project (docs/standards.md S10;
+# docs/plans/2026-12-23-standards-enforcement.md, Task 5).
 #
 # A hit is a line that names the live project id under test/, under firebase/rules-tests/
 # (node_modules skipped), or in a tool/*.test.* file. Two lines are not hits: the refusal

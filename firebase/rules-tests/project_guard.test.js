@@ -1,6 +1,7 @@
-// Tests for _project_guard.js (docs/standards.md S10; plan 2026-12-23-standards-enforcement,
-// Task 5, End state 3). Needs no emulator: each require runs in a child node process with its
-// own GCLOUD_PROJECT, so the guard runs fresh at require time.
+// Tests for _project_guard.js (docs/standards.md S10;
+// docs/plans/2026-12-23-standards-enforcement.md, Task 5, End state 3).
+// Needs no emulator: each require runs in a child node process with its own
+// GCLOUD_PROJECT, so the guard runs fresh at require time.
 // Run: node --test firebase/rules-tests/project_guard.test.js
 'use strict';
 

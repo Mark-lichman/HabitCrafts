@@ -1,4 +1,5 @@
-// S4 catch-endings counter (docs/standards.md S4, plan 2026-12-23, Task 2).
+// S4 catch-endings counter (docs/standards.md S4,
+// docs/plans/2026-12-23-standards-enforcement.md, Task 2).
 //
 // S4 gives every `catch` clause, and every bare `on Type` clause, in
 // hand-written code one of three endings: a reportCaught(...) call, a rethrow

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Test for tool/check_standards_counts.sh (plan 2026-12-23, Task 1, PIN-2).
+# Test for tool/check_standards_counts.sh
+# (docs/plans/2026-12-23-standards-enforcement.md, Task 1, PIN-2).
 #
 # Feeds the script fixture counts files whose one counter is a fake script
 # under a temp folder, so the test needs no real counter and no

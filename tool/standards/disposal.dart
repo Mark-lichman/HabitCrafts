@@ -1,10 +1,17 @@
-// S6 disposal counter (docs/standards.md S6, plan 2026-12-23 Task 3).
+// S6 disposal counter (docs/standards.md S6,
+// docs/plans/2026-12-23-standards-enforcement.md, Task 3).
 //
 // For each class or mixin field of type ValueNotifier, TextEditingController,
 // AnimationController, FocusNode or StreamController, it counts one miss when
 // the same class has no `.dispose()` or `.close()` call on that field. These
 // five types are the full set: StreamSubscription stays with the
 // `cancel_subscriptions` lint.
+//
+// S6 says every widget owns what it creates, so only fields the class creates
+// count. A field the constructor receives is skipped: a `this.x` or `super.x`
+// parameter, or an initializer-list entry set to a constructor parameter
+// (`: _x = x`). Its creator disposes it, and a second dispose here is a bug.
+// A field created in a field initializer, initState or any method still counts.
 //
 // A field's type is its declared type, or for an untyped field the class its
 // initializer constructs (`final text = TextEditingController();`). A call
@@ -67,6 +74,7 @@ List<DisposalMiss> findDisposalMisses(String source, {required String path}) {
 
   final misses = <DisposalMiss>[];
   for (final owned in collector.fields) {
+    if (_passedIn(owned.owner).contains(owned.name)) continue;
     final released = _ReleaseFinder();
     owned.owner.accept(released);
     if (released.names.contains(owned.name)) continue;
@@ -199,6 +207,40 @@ class _ReleaseFinder extends RecursiveAstVisitor<void> {
   }
 }
 
+/// The fields of [owner] that a constructor receives rather than creates.
+///
+/// A field counts as received when a constructor of [owner] names it in a
+/// `this.x` or `super.x` parameter, or sets it in an initializer list to one
+/// of that constructor's parameters (`: _x = x`, also `(x)` or `x!`). A field
+/// set from any other expression, such as `: _x = x ?? StreamController()`,
+/// is one the class may create, so it is not in the set. A mixin declares no
+/// constructor, so its set is empty.
+Set<String> _passedIn(AstNode owner) {
+  final names = <String>{};
+  if (owner is! ClassDeclaration) return names;
+  final constructors = owner.body.members.whereType<ConstructorDeclaration>();
+  for (final member in constructors) {
+    final params = <String>{};
+    for (final p in member.parameters.parameters) {
+      final name = p.name?.lexeme;
+      if (name == null) continue;
+      if (p is FieldFormalParameter || p is SuperFormalParameter) {
+        names.add(name);
+      } else {
+        params.add(name);
+      }
+    }
+    for (final init in member.initializers) {
+      if (init is! ConstructorFieldInitializer) continue;
+      final source = _fieldName(init.expression);
+      if (source != null && params.contains(source)) {
+        names.add(init.fieldName.name);
+      }
+    }
+  }
+  return names;
+}
+
 /// The fields a for-in loop over a list or set literal binds to [variable],
 /// when [call] sits inside that loop: `for (final c in [_a, _b]) c.dispose();`
 /// releases `_a` and `_b`. A spread element names no single field, so it is
@@ -248,8 +290,9 @@ String? _constructedType(Expression? initializer) {
   return null;
 }
 
-/// The field name a release call's target names: `field`, `this.field`,
-/// `(field)` or `field!`.
+/// The name an expression names: `name`, `this.name`, `(name)` or `name!`.
+/// A release call's target, an element of a for-in loop's list literal and
+/// a constructor initializer's source all read through it.
 String? _fieldName(Expression? target) {
   if (target is SimpleIdentifier) return target.name;
   if (target is PropertyAccess && target.realTarget is ThisExpression) {

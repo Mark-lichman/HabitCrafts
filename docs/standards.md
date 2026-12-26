@@ -1,7 +1,8 @@
 # HabitCrafts Coding Standards
 
 Thirteen rules. Each is stated here **once**, carries a stable ID (`S1`..`S13`), and names the surface
-that enforces it.
+that enforces it in one `Enforced by:` line. That line names the real check file, or says "review
+only" when no tool can decide the rule and the review skill carries it.
 
 Companions: `docs/architecture/` says what the system is, `docs/testing/` says what must be proven,
 and `.claude/skills/cto-review/` says how a change is inspected. This file says what good code here
@@ -9,17 +10,16 @@ looks like *before* it reaches review.
 
 ## Why this file is shaped the way it is
 
-About **31% of the Dart in `lib/` is hand-written**: 28,603 of 92,334 lines, with blank and comment
-lines included. Almost all of it is Quiet Room, the 26,178 lines in `lib/components/pages/quiet_room_*`.
-The rest is `lib/custom_code/` (1,820 lines) and `lib/flutter_flow/quiet_room.dart` (605 lines).
-Authorship, not folder, decides which rules apply, and `docs/architecture/adopted-files.md` is the one
-register of it. Everything else in `lib/` is FlutterFlow output: a build artefact this repository
-inherited on 2026-07-26 and now owns. The `firebase/` JavaScript is hand-written too and sits outside
-this count.
+**Part of the Dart in `lib/` is hand-written**: Quiet Room in `lib/components/pages/quiet_room_*`,
+plus `lib/components/pages/devices_page/`, `lib/custom_code/`, `lib/quiet_room/` and
+`lib/flutter_flow/quiet_room.dart`. Authorship, not folder,
+decides which rules apply, and `docs/architecture/adopted-files.md` is the one register of it.
+Everything else in `lib/` is FlutterFlow output: a build artefact this repository inherited on
+2026-07-26 and now owns. The `firebase/` JavaScript is hand-written too and sits outside this count.
 
-> Measured 2026-11-28 at `1592934`, in lines of Dart under `lib/`. This split moves with every
-> commit, so treat it as a dated snapshot and re-run before citing it. Hand-written lines:
-> `find lib/components/pages/quiet_room_* lib/custom_code lib/quiet_room lib/flutter_flow/quiet_room.dart -name '*.dart' 2>/dev/null | xargs cat | wc -l`.
+> The split moves with every commit, so this file records no number for it. Measure it in lines of
+> Dart under `lib/`, blank and comment lines included. Hand-written lines:
+> `find lib/components/pages/quiet_room_* lib/components/pages/devices_page lib/custom_code lib/quiet_room lib/flutter_flow/quiet_room.dart -name '*.dart' 2>/dev/null | xargs cat | wc -l`.
 > All lines: `find lib -name '*.dart' | xargs cat | wc -l`.
 
 So these standards do two jobs, and only two:
@@ -60,7 +60,8 @@ Two severity groups, and the split is the whole design:
 - **Fatal.** A rule is promoted to `error` only once it is at **zero violations** at the seam. Such a
   fence cannot fire except on code written after it existed, so it costs nothing on day one and holds
   a clean line from that day forward. `empty_catches`, `cancel_subscriptions`, `close_sinks`,
-  `use_build_context_synchronously`, and `avoid_empty_else` qualified on 2026-09-14.
+  `use_build_context_synchronously`, and `avoid_empty_else` qualified on 2026-09-14. The fatal block
+  of the seam file lists every rule promoted since.
 - **Ratchet.** A rule with live violations stays at `warning` and carries its **count** in the file.
   Clear the count, then promote it. Promoting it while it is red is how a gate gets disabled the
   first time it is inconvenient. A ratchet with no number is a wish, so the numbers are recorded with
@@ -69,9 +70,10 @@ Two severity groups, and the split is the whole design:
 Rules are added **at the seam, never to the root file**. Widening the fence to generated code is a
 separate decision with a separate cost, tracked at the bottom of this document.
 
-> Verify the fence is live, not decorative: add a `try {} catch (e) {}` to a file under
-> `lib/custom_code/`, run `flutter analyze lib/custom_code/ --no-fatal-warnings`, and confirm it
-> exits non-zero. It did on 2026-09-14.
+> Verify the fence is live, not decorative: `bash tool/fence_positive_control.sh` plants one
+> violation in each fenced folder and expects the analyzer to fail on it. CI runs it on every push.
+
+Enforced by: lib/custom_code/analysis_options.yaml (the seam file and its fatal block), the `flutter analyze` step of .github/workflows/ci.yml (fatal rules), tool/check_lint_counts.sh (ratchet counts), tool/fence_positive_control.sh (the fence is live), and tool/standards_fence_doc.test.sh (this section names every fenced folder).
 
 ## S2. Hand-written code sets the house style; generated code does not
 
@@ -89,6 +91,8 @@ the code cannot answer it and must not be read as if it can. The arbiter is
 `docs/testing/journeys.md`. If the journeys are silent, the answer is "undecided", and the change
 should decide it and record the decision rather than infer intent from generated structure.
 
+Enforced by: review only (the `generated-vs-written` category of `.claude/skills/cto-review/`).
+
 ## S3. Adopt a file, or leave it alone
 
 Touching generated code is a deliberate act of adoption, not an accident of editing.
@@ -104,11 +108,16 @@ Touching generated code is a deliberate act of adoption, not an accident of edit
 - Record every adoption in `docs/architecture/adopted-files.md`. This is the only bookkeeping in this
   document, and it earns its place because the author and the reviewer are the same person weeks
   apart: a commit message is invisible at the moment the bucket question actually gets asked.
+- **A partial cut is an adoption too.** A commit that deletes lines inside a generated file it keeps
+  has edited that file by hand, so the file needs its register row. Deleting a whole file is not an
+  adoption (S9).
 
 **Corollary: a mechanical, tool-applied change does not adopt a file.** `dart format`, a
 `dart fix --apply` pass, and a dependency-driven codemod all leave a file in the generated bucket.
 Without this carve-out, running `dart fix` once would silently adopt the entire tree and there would
 be no generated bucket left to discount.
+
+Enforced by: review only (the `generated-vs-written` category of `.claude/skills/cto-review/` resolves each touched file against `docs/architecture/adopted-files.md`).
 
 ## S4. No silent success
 
@@ -138,19 +147,23 @@ every bare `on Type` clause, does exactly one of these:
 - It rethrows or throws, so the caller finds out. Deletion paths take this ending after they report.
 - It carries a `// quiet:` comment that gives the reason the error is safe to drop, for example
   `// quiet: best-effort cleanup, the next launch retries it`. A bare empty or logging-only catch is
-  not an ending. `empty_catches` stops the empty one, and review stops the rest.
+  not an ending. `empty_catches` stops the empty one, and the catch-endings count stops the rest.
 
 Fallbacks are correct for genuinely optional display fields, for deliberate platform degradation
 **where the user is told**, for loading states, and for non-critical enhancements that degrade
 gracefully. The distinguishing question is always the same: **if this fallback fires, does anyone
 find out?** If the answer is no and the value is load-bearing, it is a defect.
 
+Enforced by: tool/standards/catch_endings.dart (counts each `catch` and bare `on Type` clause with no ending), recorded in tool/standards_counts.txt and compared by tool/check_standards_counts.sh in the `standards-checks` job of .github/workflows/ci.yml (which fails on any change in the count), and `empty_catches` in lib/custom_code/analysis_options.yaml (fatal). The banned fallbacks are review only (the `error-surface` category of `.claude/skills/cto-review/`).
+
 ## S5. Put the thinking where a test can reach it
 
 If logic cannot be called from `test/unit/` without a `WidgetTester`, it is in the wrong file.
 
-- Pure computation goes to `lib/flutter_flow/custom_functions.dart`.
-- Logic used by more than one screen goes to `lib/actions/actions.dart`.
+- Shared hand-written logic, the logic more than one screen uses, goes to `lib/quiet_room/`, the
+  same home S13 names.
+- `lib/flutter_flow/custom_functions.dart` and `lib/actions/actions.dart` stay the home for
+  generated-side logic only: the pure computation and the shared actions of the FlutterFlow screens.
 - Platform APIs go to `lib/custom_code/actions/`.
 - Widgets stay thin. They arrange; they do not decide.
 
@@ -158,18 +171,25 @@ This is the structural rule that makes the tier ladder in `docs/testing/README.m
 The cheapest tier can only ever cover what is callable from it, so every decision buried in a
 `build()` method is a decision that only the slowest tier can reach.
 
+Enforced by: review only (the `generated-vs-written` category of `.claude/skills/cto-review/`). The screen-folder import count under S13 catches one case: a file in lib/quiet_room/ that imports from a screen folder.
+
 ## S6. Every widget owns what it creates
 
 - **No stream creation inside `build()`.** A `..listen` cascade in `build()` attaches an
   uncancellable subscription on every rebuild. Streams belong in `initState` or the model, with the
   subscription cancelled in `dispose()`.
-- Every `StreamSubscription`, `TextEditingController`, `ValueNotifier`, and `AnimationController` is
-  disposed.
+- Every `StreamSubscription` is cancelled. Every `TextEditingController`, `ValueNotifier`,
+  `AnimationController` and `FocusNode` a class creates is disposed, and every `StreamController` it
+  creates is closed.
 - Every async callback that writes after an `await` carries a `mounted` guard.
 
 `StreamBuilder` and `FutureBuilder` manage their own subscriptions and are exempt. S1's fatal
 `cancel_subscriptions`, `close_sinks`, and `use_build_context_synchronously` catch the mechanical
-half of this at the seam; the rest is a review question.
+half of this at the seam, and the disposal count catches a created field with no `.dispose()` or
+`.close()` call. A stream created in `build()`, and a write after an `await` that no lint sees, are
+a review question.
+
+Enforced by: tool/standards/disposal.dart (the disposal count), recorded in tool/standards_counts.txt and compared by tool/check_standards_counts.sh in the `standards-checks` job of .github/workflows/ci.yml (which fails on any change in the count), and `cancel_subscriptions`, `close_sinks` and `use_build_context_synchronously` in lib/custom_code/analysis_options.yaml (fatal). The rest is review only (the `client-lifecycle` category of `.claude/skills/cto-review/`).
 
 ## S7. Say it in the user's words
 
@@ -179,6 +199,8 @@ after its implementation. A person would not say that out loud, so do not write 
 
 This governs new names only. Renaming an inherited identifier is an adoption under S3, with the cost
 that implies.
+
+Enforced by: review only. No tool can tell a domain name from an implementation name.
 
 ## S8. A comment that asserts a fact carries the command that checks it
 
@@ -195,6 +217,8 @@ has since been fixed is worse than no comment, because it spends the credibility
 comments beside it depend on. This project has already shipped one pair of documents disagreeing
 about its own analyzer counts.
 
+Enforced by: review only (the `doc-accuracy` category of `.claude/skills/cto-review/`).
+
 ## S9. Delete it, git remembers
 
 Unreachable code is deleted. Not commented out, not left behind a disabled flag, not kept "for
@@ -205,8 +229,8 @@ a subscription tier that exists in no other form: no payment dependency in `pubs
 entitlement field on any record, no billing collection, and nothing that navigates to the screen.
 `lib/flutter_flow/random_data_util.dart` is 3,066 lines of builder scaffolding.
 
-Deleting inherited code is **not** an adoption under S3. Adoption is taking on maintenance; deletion
-is the opposite of that.
+Deleting a whole inherited file is **not** an adoption under S3. A partial cut inside a file you
+keep is an adoption (S3). Adoption is taking on maintenance; deletion is the opposite of that.
 
 **Exemptions.** A file stays only if it is listed here with a reason and the condition that retires
 it. The list is short on purpose, and an unlisted unreachable file is a finding.
@@ -219,6 +243,8 @@ it. The list is short on purpose, and an unlisted unreachable file is a finding.
 
 > Verify the file is still unreachable: `grep -rn 'leitner.dart\|LeitnerScheduler' lib test`
 
+Enforced by: tool/standards/unreachable.dart (counts each hand-written file that no app file imports, minus this exemption list), recorded in tool/standards_counts.txt and compared by tool/check_standards_counts.sh in the `standards-checks` job of .github/workflows/ci.yml (which fails on any change in the count).
+
 ## S10. A green check must have asserted something
 
 - Every suite carries a positive control. If the emulator is not running, the suite fails loudly
@@ -227,7 +253,12 @@ it. The list is short on purpose, and an unlisted unreachable file is a finding.
   broken. A red test for a known defect is the correct state. Weakening an assertion to turn a suite
   green is never the fix.
 - Never point a test at the production Firebase project. The guard is a hardcoded refusal on
-  `tiny-habits-jf61nl` in the test entry point, not a warning in a README.
+  `tiny-habits-jf61nl`, not a warning in a README. `refuseProductionFirebase` in
+  `test/flutter_test_config.dart` fails any Dart test while `Firebase.apps` holds an app on that
+  project. `firebase/rules-tests/_project_guard.js` throws when `GCLOUD_PROJECT` names it, and every
+  rules test takes its project id from that file. `tool/migrate_practice_days.mjs` has no default
+  project and exits without `--project`. A new reference to the id in a test fails the prod-refs
+  count.
 
 `test/` exists and CI runs `flutter test` over it, so the unit and widget tiers assert something on
 every push. `firebase/rules-tests/` proves the Firestore and Storage rules on the emulators, and CI
@@ -239,6 +270,8 @@ its "no tests" warning branch for the day `test/` is empty. Retiring the remaini
 of the tiers in `docs/testing/README.md`.
 
 > Verify: `ls test/ firebase/rules-tests/ integration_test/ firebase/test/ 2>&1`
+
+Enforced by: test/flutter_test_config.dart (the Dart refusal, proven by test/production_refusal_test.dart), firebase/rules-tests/_project_guard.js (the rules-test refusal, proven by firebase/rules-tests/project_guard.test.js), tool/migrate_practice_days.mjs (no default project, proven by tool/migrate_practice_days.test.mjs), and tool/standards/prod_refs.sh (counts test references to the live project), recorded in tool/standards_counts.txt and compared by tool/check_standards_counts.sh in the `standards-checks` job of .github/workflows/ci.yml (which fails on any change in the count). The positive-control and intended-behaviour bullets are review only (the `test-adequacy` category of `.claude/skills/cto-review/`).
 
 ## S11. A dependency is a promise you are making
 
@@ -253,6 +286,8 @@ taking the check-in slider's artwork with it.
 "Resolvable" is not "safe." `flutter pub outdated` reports the newest version, not the smallest one
 that fixes your problem. Prefer the minimal bump, verify the whole line, and treat any bump to a
 plugin with platform-specific implementations as unverified on iOS until TestFlight.
+
+Enforced by: review only (the `dep-discipline` category of `.claude/skills/cto-review/`, which fires on any change to `pubspec.yaml`, `pubspec.lock` or a `package.json`).
 
 ## S12. A comment gives the reason; a plan ID only sits beside it
 
@@ -272,6 +307,8 @@ never replaces the reasoning.
 
 > Count the comment lines that cite a plan ID, to see the backlog:
 > `grep -rnE '//.*(PIN-[0-9]+|\bD[0-9]+\b|Task [0-9]+)' lib/components/pages/quiet_room_* lib/components/pages/devices_page lib/custom_code lib/quiet_room | wc -l`
+
+Enforced by: review only (the `generated-vs-written` category of `.claude/skills/cto-review/`). The command above measures the backlog, and no check gates it, because a bare ID is fixed only when its line is touched.
 
 ## S13. One obvious way, in the domain's words
 
@@ -294,6 +331,8 @@ not from its implementation (S7 covers the names a user sees).
 > `dart run tool/standards/one_way.dart`. It prints each site, then the `asset-decodes` and
 > `screen-imports` counts, which must match `tool/standards_counts.txt`.
 
+Enforced by: tool/standards/one_way.dart (the asset-decode and screen-import counts), recorded in tool/standards_counts.txt and compared by tool/check_standards_counts.sh in the `standards-checks` job of .github/workflows/ci.yml (which fails on any change in either count). A second way of any other kind, and the typed-data and naming bullets, are review only (the `one-way` category of `.claude/skills/cto-review/`).
+
 ---
 
 ## Where a rule lives
@@ -305,7 +344,7 @@ different words, drifting apart, and none of them being trusted afterwards.
 | --- | --- |
 | `docs/standards.md` (this file) | The rule. The only place a standard is *stated*. |
 | `.claude/skills/cto-review/` | Detection: how to find a violation in a diff and how to tier it. Cites `S1`..`S13`; never restates them. |
-| `analysis_options.yaml` (root and seam), `.github/workflows/ci.yml` | Anything mechanically checkable. |
+| `analysis_options.yaml` (root and seam), `.github/workflows/ci.yml`, the counters in `tool/standards/` with their counts in `tool/standards_counts.txt` | Anything mechanically checkable. Each rule's `Enforced by:` line names its checks. |
 
 The governing rule: **if a standard can be a lint, it must be a lint and not prose.** Prose is what
 you fall back on when no tool can decide the question.

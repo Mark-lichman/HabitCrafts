@@ -1,5 +1,5 @@
-// S9 dead-file counter (docs/standards.md S9, plan 2026-12-23 standards
-// enforcement, Task 6).
+// S9 dead-file counter (docs/standards.md S9,
+// docs/plans/2026-12-23-standards-enforcement.md, Task 6).
 //
 // Lists each hand-written Dart file that no file under `lib/` imports,
 // exports or names as a part. Tests and tools are not callers, so a file that

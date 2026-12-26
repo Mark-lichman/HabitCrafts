@@ -1,5 +1,5 @@
-// Tests for tool/standards/one_way.dart, the S13 counter (docs/standards.md S13; plan
-// 2026-12-23-standards-enforcement, Task 4, D9 and D3).
+// Tests for tool/standards/one_way.dart, the S13 counter (docs/standards.md
+// S13; docs/plans/2026-12-23-standards-enforcement.md, Task 4, D9 and D3).
 //
 // Each fixture is a map from a repo-relative path to Dart source, so the counts never
 // depend on the real tree. Task 7 measures the real counts.
