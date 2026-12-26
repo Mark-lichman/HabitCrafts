@@ -318,6 +318,19 @@ class _Tap {
       expect(found.map((m) => m.field), ['_events']);
     });
 
+    test(
+        'an initializer-list field set from a parameter or a fallback the '
+        'class creates still counts', () {
+      final found = misses('''
+class _Opt {
+  _Opt({StreamController<int>? events})
+      : _events = events ?? StreamController<int>();
+  final StreamController<int> _events;
+}
+''');
+      expect(found.map((m) => m.field), ['_events']);
+    });
+
     test('a constructor-passed name in one class does not skip another class',
         () {
       final found = misses('''
