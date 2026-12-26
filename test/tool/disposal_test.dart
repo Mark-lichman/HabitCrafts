@@ -231,6 +231,122 @@ mixin Busy {
       expect(found, hasLength(1));
     });
 
+    test('a required this.controller field on a StatelessWidget is not counted',
+        () {
+      final found = misses('''
+class _Field extends StatelessWidget {
+  const _Field({required this.controller, required this.label});
+  final TextEditingController controller;
+  final String label;
+}
+''');
+      expect(found, isEmpty);
+    });
+
+    test('a StreamController passed through the constructor is not counted',
+        () {
+      final found = misses('''
+class _Watch {
+  _Watch(this.out, this.seen);
+  final StreamController<void> out;
+  DateTime? seen;
+}
+
+class _Sink {
+  _Sink(StreamController<int> events, FocusNode? node)
+      : _events = events,
+        _node = (node!);
+  final StreamController<int> _events;
+  final FocusNode _node;
+}
+
+class _Base {
+  _Base(this.focus);
+  final FocusNode focus;
+}
+
+class _Child extends _Base {
+  _Child(super.focus);
+  final FocusNode focus;
+}
+''');
+      expect(found, isEmpty);
+    });
+
+    test('a field created in initState with no dispose still counts', () {
+      final found = misses('''
+class _S extends State<W> {
+  _S(this.passed);
+  final TextEditingController passed;
+  late TextEditingController text;
+  @override
+  void initState() {
+    super.initState();
+    text = TextEditingController();
+  }
+}
+''');
+      expect(found.map((m) => m.field), ['text']);
+    });
+
+    test(
+        'an initializer-list field the class creates itself still counts, '
+        'even when the constructor names a parameter', () {
+      final found = misses('''
+class _Hub {
+  _Hub(int size)
+      : _events = StreamController<int>(),
+        _focus = FocusNode(debugLabel: 'n' * size);
+  final StreamController<int> _events;
+  final FocusNode _focus;
+}
+''');
+      expect(found.map((m) => m.field), ['_events', '_focus']);
+    });
+
+    test(
+        'an initializer-list field set from a name that is no parameter '
+        'still counts', () {
+      final found = misses('''
+final StreamController<int> shared = StreamController<int>();
+
+class _Tap {
+  _Tap(int events) : _events = shared;
+  final StreamController<int> _events;
+}
+''');
+      expect(found.map((m) => m.field), ['_events']);
+    });
+
+    test(
+        'an initializer-list field set from a parameter or a fallback the '
+        'class creates still counts', () {
+      final found = misses('''
+class _Opt {
+  _Opt({StreamController<int>? events})
+      : _events = events ?? StreamController<int>();
+  final StreamController<int> _events;
+}
+''');
+      expect(found.map((m) => m.field), ['_events']);
+    });
+
+    test('a constructor-passed name in one class does not skip another class',
+        () {
+      final found = misses('''
+class A {
+  A(this.text);
+  final TextEditingController text;
+}
+
+class B {
+  final TextEditingController text = TextEditingController();
+}
+''');
+      expect(found, hasLength(1));
+      expect(found.single.line, 7);
+    });
+
     test('a top-level variable is not a class field', () {
       final found = misses('''
 final ValueNotifier<int> globalCount = ValueNotifier(0);
