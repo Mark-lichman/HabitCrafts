@@ -100,7 +100,7 @@ The rows dated 2026-12-04 come from the learning-mastery build
 `users/{uid}/jp_goals` (D7), so the old top-level `goals` collection and the life areas (D12) left
 the habit screens, and its rules are closed. The deleted files (the `GoalsRecord`, the lifestyle
 list, and the activity and removed-habit list items only the Lifestyle tab showed) get no row.
-The same commit, `bca3601`, also cut lines out of seven generated files it kept. Those partial cuts
+Task 18's commit, `bca3601`, also cut lines out of seven generated files it kept. Those partial cuts
 are adoptions under S3, so each of the seven has its own row, added by the standards enforcement
 plan (`docs/plans/2026-12-23-standards-enforcement.md`, Task 10, D5).
 
