@@ -18,3 +18,7 @@ sibling only in round 3.
 Recurred in phase 4: speak-drill tests pinned lesson 26's first twin as kanji, which the strict
 kanji ruling could turn to hiragana. Fix: choose the test sentence by a predicate (first with surface
 different from kana), not by position.
+
+Merged into [[unknown-value-test-fixtures-must-use-neutral-names-a-later-phase-will-not-register]] (2026-12-26 tighten).
+
+> archived 2026-12-26: resolved — moved to archive

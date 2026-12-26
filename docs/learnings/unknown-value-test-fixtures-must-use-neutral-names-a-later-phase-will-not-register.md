@@ -29,4 +29,4 @@ A survey of the plan's new names before the fixtures are written would have caug
 Grounding: read at the refinery worktree rung, HEAD equal to the landed tip `65daea5f367da1682ecd3d5c874b821967413eb6`.
 Verify still present before acting: Grep `futureKind` in `test/jp_event_test.dart`.
 
-Related: [[tests-must-not-pin-state-a-later-task-flips]] is the general rule.
+General rule (merged from [[tests-must-not-pin-state-a-later-task-flips]]): a test must not assert committed state or a flag a later task flips. Test an invariant that holds before and after the flip, pick fixtures by a predicate, not by position, and grep every caller of the same fixture after one fix.
