@@ -244,8 +244,7 @@ void f() {
       expect(found.map((m) => m.toString()).toList(), ['lib/fixture.dart:4']);
     });
 
-    test('an outer and a nested catch that each call reportCaught count 0',
-        () {
+    test('an outer and a nested catch that each call reportCaught count 0', () {
       expect(misses('''
 void f() {
   try {
