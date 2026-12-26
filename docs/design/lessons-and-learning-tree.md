@@ -28,14 +28,14 @@ https://claude.ai/artifact/SMeTRiT3VZmqURRrVk43Bw, page "Round 3 and the learnin
 | R3Role | Role-play, with voices labeled by role |
 | R3End | The lesson end, "What grew" |
 | LTSheets | Your tree: one branch per sheet, lessons as pills |
-| LTItem | One item's tree, from seed to blossom |
+| LTItem | One item's tree, from Seed to Full tree |
 | LTHome | Home: daily practice beside one lesson |
-| LTStages | The item stages: seed, leaves, bud, petals, blossom |
+| LTStages | The item stages: Seed, Sapling, Young tree, Fruit, Full tree |
 | R3Changes | What Round 3 drops and adds |
 | Grow cards | The gain an answer shows |
 
-The skill tree graphic is board BranchTree on the canvas "HabitCrafts Target Design". The learning
-tree carries its blossom theme down to each item.
+The skill tree graphic is board BranchTree on the canvas "HabitCrafts Target Design". Each item
+grows as its own small tree, from Seed to Full tree.
 
 The OPM model is `docs/opm-sheet-extraction.md`: SD4 Lesson Building cuts the lessons, and SD6
 Daily Choosing picks the day's new items and home's lesson.
@@ -126,10 +126,15 @@ Each item grows through five stages (board LTStages):
 | Stage | Means | Drawn as |
 | --- | --- | --- |
 | Seed | Not met | A seed |
-| Leaves | Learning | One leaf per format the item has. A leaf fills as its format earns ticks. |
-| Bud | Left Learning, waiting for checks | A bud |
-| Petals | Surprise checks passed | One petal per check passed, up to `kChecksToMaster` |
-| Blossom | Mastered | A blossom |
+| Sapling | Learning | One leaf per format the item has. A leaf fills as its format earns ticks. |
+| Young tree | Left Learning, waiting for checks | A young tree |
+| Fruit | Surprise checks passed | One fruit per check passed, up to `kChecksToMaster` |
+| Full tree | Mastered | A full tree |
+
+Mark ruled on 2026-12-26 that these tree words are the design's stage names, the same names the
+app shows. `stageName()` and `stageIcon()` in `lib/quiet_room/lessons/lesson_end_widget.dart` are
+the one source of each name and icon. The stored `ItemStage` values keep their older names, so
+saved data never changes.
 
 Pills keep the skill tree's four states. Their fill differs by pill:
 
@@ -139,20 +144,61 @@ Pills keep the skill tree's four states. Their fill differs by pill:
 `lib/quiet_room/tree/learning_tree.dart` (Task 6) computes stages and fills from the fold. It reads
 no store.
 
-## Your tree (D13, D14)
+## Two trees, one design (#626, #493)
+
+Mark ruled on 2026-12-26 that the app keeps two trees, and that both draw from one shared tree
+layout: a trunk with branches on alternate sides.
+
+| Tree | Board | Trunk | Branches | Where |
+| --- | --- | --- | --- | --- |
+| The big picture tree | BigTree | The north star | The goals that hold it up | Goals tab |
+| A goal tree | BranchTree | One shorter-term goal | Its skills, with that skill's lessons inside | Tap a goal on the big picture tree |
+
+- The Goals tab is the one tree page, at two zoom levels: the big picture, then one goal.
+- Library > Lessons is where a learner sees and manages sheets. Each sheet lists its lessons, with
+  a Studied switch and a menu. The page links to the Goals tab.
+- Onboarding shows the new goal's tree empty, with a dashed goal gap and Add a sheet. It picks no
+  skills, so board StarterTree retires.
+- Board LTSheets retires as a page. Its pill states, legend and just-done ring carry over to the
+  lesson pills inside a skill.
+- The item stages and the item's own tree (board LTItem) stay as they are.
+- Sheet extraction pulls the vocabulary, grammar and other elements from a sheet and maps each
+  one to a skill. The OPM diagram (Object-Process Methodology, the sheet-opm model) shows this
+  mapping.
+
+The section below describes Your tree as it ships today. It holds until a plan builds the goal
+tree on the shared layout.
+
 
 Your tree (board LTSheets) replaces the Sheets tab and the course rows of the Lessons tab in
 Library. Resources stays. The Week rows stayed here too, until plan
 2026-12-16-sheet-upload-and-extraction (D11, Task 10, #425) removed them.
 
-- The goal blossom sits at the top.
+- The goal sits at the top.
 - Each sheet is one branch. Its lessons are pills, oldest at the bottom.
 - A goal with no sheet shows a dashed gap.
 - With no material, the tree is empty and shows Add a sheet.
 - A lesson pill opens that lesson's sheet lesson page, whose Start lesson opens the session.
 - The Studied switch sits on each sheet, with a one-line preview of what changes and a confirm.
 
-The item page shows the item's own tree, from seed to blossom (board LTItem).
+The item page shows the item's own tree, from Seed to Full tree (board LTItem).
+
+### Deleting a lesson, a sheet or the course (#560)
+
+Mark ruled on 2026-12-26 that a learner can delete a lesson, a sheet or the whole course, and
+that the progress tied to it goes too.
+
+| What | Where | The confirm says |
+| --- | --- | --- |
+| A lesson | The lesson's menu in Library > Lessons, or its pill's menu in the goal tree, Delete lesson | "Delete Lesson 3? Its 8 items and their progress go too." |
+| A sheet | The sheet's menu in Library > Lessons, Delete sheet | "Delete this sheet? Its 4 lessons, 30 items and their progress go too." |
+| The course | The course menu in Library > Lessons, Delete course | "Delete the whole course? Every sheet, lesson and item goes, with all progress." |
+
+- The confirm names the counts, and its button names the action, such as Delete sheet.
+- An item that a kept lesson also teaches stays, with its progress.
+- Nothing deleted comes back. The confirm is the only guard.
+- After a delete, the trees redraw. With no material left, the goal tree shows Add a sheet.
+- Every lesson has Delete lesson.
 
 ## The layout (D12)
 
@@ -178,3 +224,24 @@ The lesson end, "What grew" (board R3End), shows:
 - a note that daily practice continues from tomorrow
 - Do it again, which grows nothing
 - See your tree
+
+## Adding a sheet: the wait (#562)
+
+Mark ruled on 2026-12-26 that the wait while a sheet is read shows an animation, so a long wait
+never reads as stuck.
+
+- A seed grows into a sapling, on a loop.
+- Under it, three step lines: Reading the pages, Finding words, Building lessons. The current step
+  carries a mark, and a done step a tick.
+- With Reduce Motion on, the sapling stands still and only the step lines change.
+- The cap line and Try again stay as they are now.
+
+## Outside the tree (#609, #559)
+
+**Sign out lives on You only.** Mark ruled on 2026-12-26 that the profile page has no Log Out. Every
+sign-out runs the last sync, the unsynced confirm and the web wipe first. A test fails if any
+sign-out call in `lib` skips that path.
+
+**Community stays out of the new design for now.** Mark ruled on 2026-12-26 that Chats, Groups and
+Events get no tab and no row. The old screens stay reachable only by app link until a later plan
+draws them.
