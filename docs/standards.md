@@ -171,7 +171,7 @@ This is the structural rule that makes the tier ladder in `docs/testing/README.m
 The cheapest tier can only ever cover what is callable from it, so every decision buried in a
 `build()` method is a decision that only the slowest tier can reach.
 
-Enforced by: review only (the `generated-vs-written` category of `.claude/skills/cto-review/`). The screen-folder import count under S13 catches shared logic that grew inside a screen folder.
+Enforced by: review only (the `generated-vs-written` category of `.claude/skills/cto-review/`). The screen-folder import count under S13 catches one case: a file in lib/quiet_room/ that imports from a screen folder.
 
 ## S6. Every widget owns what it creates
 
@@ -229,8 +229,8 @@ a subscription tier that exists in no other form: no payment dependency in `pubs
 entitlement field on any record, no billing collection, and nothing that navigates to the screen.
 `lib/flutter_flow/random_data_util.dart` is 3,066 lines of builder scaffolding.
 
-Deleting inherited code is **not** an adoption under S3. Adoption is taking on maintenance; deletion
-is the opposite of that.
+Deleting a whole inherited file is **not** an adoption under S3. A partial cut inside a file you
+keep is an adoption (S3). Adoption is taking on maintenance; deletion is the opposite of that.
 
 **Exemptions.** A file stays only if it is listed here with a reason and the condition that retires
 it. The list is short on purpose, and an unlisted unreachable file is a finding.
