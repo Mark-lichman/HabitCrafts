@@ -11,21 +11,21 @@ metadata:
   created: 2026-12-18
 ---
 
-This updates [[learner-strings-that-say-todays-lesson-for-the-daily-practice-survive-the-daily-lesson-rename-until-an-operator-ruling]]. That lesson was true at phase 4.
+This updates an earlier, now archived lesson about learner strings that said "today's lesson" for the daily practice. That lesson was true at phase 4.
 
-Task 28 (phase 6) reworded learner strings for the daily practice to "practice". Commit 48a67be took fork (a) of the parked ask for four strings:
-- `kFirstDayTitle` is now "Your first practice" in `lib/quiet_room/onboarding/first_day_step.dart`.
-- `kFirstDayAgainLabel` is now "Open the practice again" in the same file.
-- `kTonightCourseEmpty` now ends "so there is no practice today" in `lib/components/pages/quiet_room_mastery/tonight_card.dart`.
-- The onboarding welcome line in `lib/quiet_room/onboarding/onboarding_widget.dart` now ends "Then your first practice."
+Task 28 (phase 6) reworded learner strings for the daily practice to "practice". Commit 48a67be took fork (a) of the parked ask for four strings. Two of them still ship on main:
+- `kFirstDayTitle` is "Your first practice" in `lib/quiet_room/onboarding/first_day_step.dart`.
+- `kTonightCourseEmpty` ends "so there is no practice today" in `lib/components/pages/quiet_room_mastery/tonight_card.dart`.
 
-The worker report said the first two were left for an operator ruling. The pinned diff says they were reworded. Three audit seats and the gate audit all took the diff over the report. Rule: read the pinned blob, not the worker report, when the two disagree.
+The other two are gone. The navigation-and-journeys onboarding rewrite removed `kFirstDayAgainLabel` ("Open the practice again") and the welcome line that ended "Then your first practice." The header comment of `lib/quiet_room/onboarding/onboarding_widget.dart` now says the screen asks one question and has no welcome step.
 
-No test pins any of the four literals. Tests read the constants by name, so a revert to fork (b) is four string edits and moves no test.
+The worker report said the first two were left for an operator ruling. The pinned diff said they were reworded. Three audit seats and the gate audit took the diff over the report. Rule: read the pinned blob, not the worker report, when the two disagree.
 
-Still unruled after phase 6:
-- The first day step opens `openReviewSession`, the daily practice. The doc says a learner with no lesson answer gets no New until the home lesson card opens a first lesson. So "first practice" may open a thin session for a brand-new learner.
-- Habit hints still say "do one lesson" (`lib/quiet_room/onboarding/goal_steps.dart`), "do the lesson on the train home" (`lib/quiet_room/goals/big_goal_widget.dart`) and "do the lesson at lunch" (`lib/quiet_room/goals/goal_setup_widget.dart`).
-- Left on purpose: the crash reason "onboarding: first lesson open failed", the `OpenFirstLesson` typedef, and the adopted-files `nav.dart` row that `test/nav_register_onboarding_steps_test.dart` pins. Renaming the crash reason would split crash reports.
+No test pins the literals. Tests read the constants by name, so a revert to fork (b) is a string edit and moves no test.
 
-Grounding: the landed tip 130eb83 was not readable. Rung 1 failed, because the cwd HEAD was `exp/extraction-lab` and `lib/quiet_room/item_label.dart` was absent there. Rung 2 failed, because the `_refinery22` entry matched the tip but its worktree directory was already reaped. Facts come from gate-audit verdicts at pin 844097b (rung 4). Verify still present before acting: Grep `Your first practice` under `lib/quiet_room/onboarding`.
+Still unruled:
+- `runFirstPractice` in `first_day_step.dart` opens `openReviewSession`, the daily practice. A learner with no lesson answer gets no New until a first lesson opens, so "first practice" may open a thin session for a brand-new learner.
+- Habit hints still say "do the lesson on the train home" (`lib/quiet_room/goals/big_goal_widget.dart`) and "do the lesson at lunch" (`lib/quiet_room/goals/goal_setup_widget.dart`). The "do one lesson" hint went away with `goal_steps.dart`.
+- Left on purpose: the adopted-files `nav.dart` row that `test/nav_register_onboarding_steps_test.dart` pins. The crash reason is now "onboarding: first practice open failed" and the `OpenFirstLesson` typedef is gone, so those older carve-outs no longer apply.
+
+Verify still present before acting: Grep `Your first practice` under `lib/quiet_room/onboarding`, `kTonightCourseEmpty` in `tonight_card.dart`, and `do the lesson` under `lib/quiet_room/goals`.

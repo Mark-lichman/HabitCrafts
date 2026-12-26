@@ -12,33 +12,16 @@ metadata:
   created: 2026-11-19
 ---
 
-Plan jp-web-sync phase 1 held with `held:escalation` and landed no task.
-
-Both tasks first returned `audit-pin:resolved`, with `pinMismatch: false` and `headSha` equal to every pinned sha.
-Both then returned `escalate` with zero fix rounds.
-
-The only escalate reason on every seat was: "AUDIT-TAMPER: unverifiable fingerprint (no git common dir from cwd ...)".
-The cwd named in that message was the user's home directory, which is not a git repository.
-
-Resolved cause: the Lead session cwd was not inside the target repo, so `hooks/audit-tree-fingerprint.sh` could not resolve `$MAIN`.
-Fix that worked: the Lead ran `git worktree add --detach` of the target repo under the session scratchpad, moved its session cwd there, and relaunched.
-After the relaunch the seats verified and no seat escalated AUDIT-TAMPER.
-
 Rule: a WAR Lead session must launch with its cwd inside a worktree (or checkout) of the target repo.
-If every seat escalates AUDIT-TAMPER with "no git common dir from cwd", check the Lead cwd first. It is a launch fault, not a code fault.
-The audit findings stay usable while the phase is held.
+If every seat escalates with "AUDIT-TAMPER: unverifiable fingerprint (no git common dir from cwd ...)", check the Lead cwd first. It is a launch fault, not a code fault.
 
-Recurred in phase 3 (same plan, relaunched run), with the same cwd fault.
-Task 6 returned `audit-pin:resolved` with a clean pin, then `escalate` on every seat with "AUDIT-TAMPER: unverifiable fingerprint (no git common dir from cwd ...)".
-The cwd named was again the user's home directory.
-Task 8 merged and its gate was green (exit 0, rules suite `# fail 0`).
-Its gate-evidence seat and the phase-3 integrated-tip seat still returned `escalate` on the same AUDIT-TAMPER text, with only Nit findings.
-So the phase held `held:escalation` with Task 6 unlanded, although no seat found a code defect that blocks the land.
-The real Task 6 findings (one Major) came from the earlier `audit-pin:resolved` pass: see [[sign-out-last-sync-must-pass-the-same-owner-guard-as-every-sync-path]].
-Do not read the AUDIT-TAMPER escalate as a verdict on the code. Read the earlier pinned verdicts instead.
-Checkout-topology note: the Lead's cwd was not a git repository, so the relaunch fix in this note was not applied before the phase 3 run.
+Cause: `hooks/audit-tree-fingerprint.sh` cannot resolve `$MAIN` when the cwd is not in a git repo, so it sets that AUDIT-TAMPER reason. The hook still does this in plugin 0.21.47.
+Fix that worked: `git worktree add --detach` of the target repo under the session scratchpad, move the session cwd there, and relaunch. After that no seat escalated AUDIT-TAMPER.
+
+Pattern seen four times (jp-web-sync phases 1 and 3, learning-mastery-build phase 0, sheet-upload-and-extraction phase 1). Each time the task first returned `audit-pin:resolved` with a clean pin, then `escalate` on every seat with zero fix rounds. Gate-evidence and integrated-tip seats escalated the same way. The phase held `held:escalation` with no code defect behind the hold. Each time the named cwd was a non-git folder (home, a scratch folder, Desktop), and the fix was not applied before the run.
+
+How to apply: do not read the AUDIT-TAMPER escalate as a verdict on the code. Read the earlier pinned verdicts instead; they stay usable while the phase is held. Real findings from those pinned passes: [[sign-out-last-sync-must-pass-the-same-owner-guard-as-every-sync-path]] and [[an-extraction-function-must-count-usage-after-it-checks-the-file-and-clean-up-its-result-when-the-material-is-gone]].
+
+Grounding tip for servitors: in this repo the checkout's `.git` is a gitlink file, so read it and list worktree entries under the main repo it names. Match a task worktree by its `HEAD` branch (`war/<slug>/<task>`), not by the gitdir path. Task code may live only on the task branch while the integration branch holds none.
 
 Related: [[recovery-relaunch-can-hold-on-pin-transfer-finish-by-hand]] covers finishing a `held:escalation` phase by hand.
-
-Grounding note: the integration branch `integration/jp-web-sync/phase-1` held no task code at the time of this note.
-The task code lived only on `war/jp-web-sync/p1-1` and `war/jp-web-sync/p1-2`.

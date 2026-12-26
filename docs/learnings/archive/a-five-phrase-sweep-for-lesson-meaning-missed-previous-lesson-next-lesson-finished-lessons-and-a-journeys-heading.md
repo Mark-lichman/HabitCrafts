@@ -42,3 +42,5 @@ Still live at the tip: the title at line 443 of `test/daily_practice_test.dart` 
 A phase 7 seed task that adds a doc pin test is a cheap guard against the class: the test reads the row and asserts both the new wording and the absence of the old.
 
 Earlier grounding (phase 6 note): the landed tip 130eb83 was not readable. Rung 1 failed, because the cwd HEAD was `exp/extraction-lab`. Rung 2 failed, because the `_refinery22` entry matched the tip but its worktree was reaped. This comes from audit rationale at pins a979b66, f769fda and 895c3fa. Verify still present before acting: Grep `previous lesson` and `Daily Japanese lesson` in `docs/testing/journeys.md`.
+
+> archived 2026-12-26: resolved — moved to archive

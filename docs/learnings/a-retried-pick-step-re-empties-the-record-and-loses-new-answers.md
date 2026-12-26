@@ -11,18 +11,12 @@ metadata:
   created: 2026-11-21
 ---
 
-Resolved by phase 4. This note keeps the pattern and supersedes the phase 3 version, which said no `_applied` field existed.
+**RESOLVED (instance), kept as concept anchor.**
 
-In `_takeOver`, the keepLocal and startFresh arms once called `_empty` on every run.
-The session field `_choice` survives a failed run, and `sync.owner` stays the old uid until the owner write lands.
-If the owner write threw, the next resume repeated the arm. Answers recorded in between were wiped by the second `_empty`.
-On keepLocal the retry could also overwrite the first kept export with the new answers.
+Rule: a step a retry repeats must not destroy what its first run saved. Guard a destructive step with a flag so a retry repeats only the step that failed.
 
-At the landed tip a session flag `_applied` guards both arms: export and `_empty` run only while it is false, and it is set right after `_empty`.
-`_setUid` resets it. A retry repeats only the owner write.
+Why: in `_takeOver` (`lib/components/pages/quiet_room_mastery/jp_sync_host_service.dart`), the keepLocal and startFresh arms once called `_empty` on every run. If the owner write threw, the next resume repeated the arm and wiped answers recorded in between. The session flag `_applied` now guards both arms, and `_setUid` resets it.
 
-Rule: a step a retry repeats must not destroy what its first run saved.
-Still open and small: the keepLocal arm reads `exportLog` outside the store's write chain before `_empty`. An answer landing between the two is lost. This predates phase 4 and the audit left it.
-Locate: `_takeOver` in `lib/components/pages/quiet_room_mastery/jp_sync_host_service.dart` @ phase 4 landed tip dcd890e. Verify still present before acting.
-Grounding: read in the refinery worktree whose HEAD was the landed tip.
+How to apply: one small gap is still open. The keepLocal arm reads `exportLog` and then calls `_empty` as two separate calls outside the store's write chain, so an answer that lands between them is lost. Verify still present before acting.
+
 Related: [[web-sign-out-and-phone-account-switch-edges-await-an-operator-decision]], [[a-join-of-two-records-must-read-and-write-on-the-store-write-chain]].

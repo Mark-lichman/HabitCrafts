@@ -11,3 +11,5 @@ metadata:
 The live rules admit any signed-in token to user data. If the Anonymous provider goes on first, anyone
 can mint an anonymous token and pass every check. The plan's Operator setup note orders the rules
 deploy first.
+
+> archived 2026-12-26: resolved — moved to archive

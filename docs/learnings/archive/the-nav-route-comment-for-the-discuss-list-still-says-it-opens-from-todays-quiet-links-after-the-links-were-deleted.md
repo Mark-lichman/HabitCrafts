@@ -26,3 +26,5 @@ Resolved in phase 8 (landed tip `d5b65bf`, read at the `_refinery` worktree whos
 Grounding for the original note: `_refinery` worktree of the phase 7 run at landed tip fbcb622 (rung 2). Verify still present before acting: Read `lib/flutter_flow/nav/nav.dart` lines 286 to 288.
 
 Related: [[a-rule-change-leaves-the-old-claim-in-comments-labels-docs-and-test-titles-beyond-the-task-diff]], [[a-deferral-to-a-later-task-is-lost-when-that-task-dep-fails-so-doc-and-comment-fixes-stay-stale]] and [[generated-auth-file-hand-edit-needs-an-adopted-files-row]].
+
+> archived 2026-12-26: resolved — moved to archive

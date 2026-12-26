@@ -1,6 +1,6 @@
 ---
 name: sign-out-wipe-must-clear-sync-cursor-and-replay-flag
-description: Any path that empties the local log must also clear sync.cursor and sync.replayPending
+description: Emptying the local log must also clear sync.cursor and sync.replayPending
 metadata:
   type: project
   keywords: [sign-out wipe, sync.cursor, sync.replayPending, importLog, replaceAll keeps meta, clearRecord, JpStoreWeb.wipe, End state 7, partial record, JpStore meta flags]
@@ -19,12 +19,11 @@ A cursor left ahead of an emptied or replaced log makes the next pull ask only f
 That closed the restore-an-older-backup case.
 
 Task 5 delivered the sign-out wipe.
-`JpStoreMemory.clearRecord` (and `wipe`) empties the logs, derived states, days and every meta key but the device id.
-So the cursor and the replay flag go with the record.
+`JpStoreMemory.clearRecord` (and `wipe`) empties the logs, derived states, days and every meta key except the device id (`kDeviceIdMetaKey`) and the migration flags (keys that start with `kMigrationMetaPrefix`).
+So the cursor and the replay flag go with the record. The migration flags stay, so a browser's old study keys are never imported again.
 `JpStoreWeb.wipe` runs it under the cross-tab lock, and the other open tabs re-read before their next write, so none restores the old record.
 `test/open_jp_store_test.dart` has a "the sign-out wipe" group that pins this.
 
-Rule for any later wipe route: clear both flags, and test sync, wipe, sign in, sync, then compare with the other device.
-The same clear-everything choice also drops the one-time import flags: see [[web-wipe-clears-one-time-import-flags-so-old-prefs-reimport]].
+Rule for any later wipe route: clear both flags, keep the migration flags, and test sync, wipe, sign in, sync, then compare with the other device.
 
-Verify still present before acting: `clearRecord` in `lib/components/pages/quiet_room_mastery/jp_store_memory.dart` and `wipe` in `jp_store_web.dart` @ phase 2 (read on the integration tip 91f7f18, the second parent of landed tip 3280a2d).
+Verify still present before acting: `clearRecord` and `wipe` in `lib/components/pages/quiet_room_mastery/jp_store_memory.dart` and `JpStoreWeb.wipe` in `jp_store_web.dart`.

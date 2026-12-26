@@ -24,3 +24,5 @@ Rule: when a task adds callers of a route a register row already names, re-read 
 Related: [[a-register-row-consequence-sentence-describes-the-method-arm-a-later-task-rewrote-so-re-read-the-row-when-the-method-it-names-changes]] and [[a-register-row-that-copies-a-sibling-rows-regenerate-consequence-must-check-how-the-screen-is-really-opened]].
 
 Grounding: Read and Grep on the `_refinery` worktree of this run at integration tip b49b8c7, the second parent of landed tip fa0071b (rung 2). Verify still present before acting: Grep `sheet lesson route` in `docs/architecture/adopted-files.md` (line 107) and `pushNamed` in `lib/quiet_room/lessons/sheet_lesson_page.dart`.
+
+> archived 2026-12-26: resolved — moved to archive

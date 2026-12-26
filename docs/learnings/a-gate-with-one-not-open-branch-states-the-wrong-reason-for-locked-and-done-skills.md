@@ -20,4 +20,4 @@ Side effect, still an open decision: that change also drops the day-before key-p
 Pattern: when a predicate has more than two failing states, write one message per state, and test each state. Do not reuse the common state's message for the rest.
 The gate-name to can-do mapping now exists in two places, `notReadyLines` and the goal tree builder. Extracting it means editing `goal_tree_widget.dart`.
 
-Verify still present before acting: Grep `notReadyLines` in `lib/quiet_room/goals/self_assessment_widget.dart` @ phase 4 (found, line 118). Read on the `_refinery` worktree (HEAD `fad19b2`, same tree as the landed tip, rung 2).
+Verify still present before acting: Grep `List<String> notReadyLines(` in `lib/quiet_room/goals/self_assessment_widget.dart`, and `openSmallGoals()` in `milestoneRemindersOf` in `lib/quiet_room/goals/milestone_reminder.dart`. Both were still present on main on 2026-12-26. Read on the `_refinery` worktree (HEAD `fad19b2`, same tree as the landed tip, rung 2).

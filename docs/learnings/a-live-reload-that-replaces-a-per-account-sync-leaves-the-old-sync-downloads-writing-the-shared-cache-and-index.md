@@ -11,12 +11,11 @@ metadata:
   created: 2026-12-10
 ---
 
-Phase 1 of the starter-tree plan made the course reload live. When a new manifest arrives, `AccountCourseSource._arrived` in `lib/quiet_room/course_source.dart` drops the old `_Synced` and the next load builds a new one over the same cache folder.
-Each `_Synced` owns its own `_inFlight` map, `have` map and index write chain. Two syncs can therefore run for one account, which the earlier one-sync-per-account design never allowed.
-The old sync's prefetch workers and up to four downloads already in flight keep going. They write `img/<file>` through one `.part` path per file and rewrite `.index.json` from the old `have` map.
-Two outcomes follow. Two writers meet on one `.part` file. Or an old, slower download lands last and leaves old picture bytes under the new hash.
-The first fix added a `superseded` flag that stops only the next loop turn of the prefetch. Audit round 3 asked for a second check in `_download` after `remote.download` and before `cache.write`. The task then merged.
-One window stays open and was noted, not fixed. A write that has already begun when the flag flips still finishes, and the next line saves the old `have` map. The worst result is one extra download.
+When a new manifest arrives, `AccountCourseSource._arrived` in `lib/quiet_room/course_source.dart` drops the old `_Synced`, and the next load builds a new one over the same cache folder. Each `_Synced` owns its own `_inFlight` map, `have` map and index write chain, so two syncs can run for one account. The old sync's prefetch and in-flight downloads keep writing `img/<file>` through one `.part` path and rewrite `.index.json` from the old `have` map. Two writers can meet on one `.part` file, or an old, slower download can land last with old bytes under the new hash.
+
+Landed: `_arrived` sets `superseded` on the dropped sync. The prefetch loop checks it at its head, and `_download` checks it again after `remote.download` and before `cache.write`.
+
+Open window, noted and not fixed: a write that has already begun when the flag flips still finishes, and the next line saves the old `have` map. The worst result is one extra download.
 
 Rules:
 - When a live event replaces a stateful helper that shares a disk cache, give the old helper a `superseded` flag.
@@ -24,4 +23,4 @@ Rules:
 - A per-instance in-flight map does not guard a path two instances can fetch. See [[a-shown-picture-and-the-background-prefetch-share-one-part-file-for-the-same-path]], which describes the single-sync case.
 - Test it with a gated remote: start the prefetch, upload a second manifest, load the new sync, then open the gate and assert the cache and index hold only the new bytes.
 
-Grounding: audit finding resolved in a fix round before land, recorded as pattern, not live instance. Landed-tip reads failed. Rung 1: the working directory HEAD was `exp/extraction-lab` at d7d4e3b, not the landed tip 284fedb. Rung 2: the `_refinery20` worktree entry names a path that no longer exists. Rung 3 is a dead end. Facts come from pinned `auditSha` verdicts (gate-audit fallback). Verify before acting: Grep `superseded` in `lib/quiet_room/course_source.dart`.
+Verify before acting: Grep `superseded` in `lib/quiet_room/course_source.dart`.

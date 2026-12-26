@@ -22,3 +22,5 @@ Phase 4 moved Welcome back from the deleted Japanese home onto Today's card (`To
 Locate cue: verify still present before acting. Found at `lib/components/pages/quiet_room_mastery/tonight_card.dart` (`_welcomePassedDay`, `resetWelcomePassedDay`) @ phase 4. A grep of `lib` finds no other reader or clear.
 
 Grounding: read from the `_refinery` worktree of this run (branch `integration/navigation-and-journeys/phase-4`, tip f06c116). That tip is the second parent of the landed merge 148cf2d, and the gate evidence records the same content id.
+
+> archived 2026-12-26: resolved — moved to archive

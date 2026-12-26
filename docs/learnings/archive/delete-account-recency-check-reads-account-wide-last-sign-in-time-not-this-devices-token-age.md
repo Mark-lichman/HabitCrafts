@@ -28,3 +28,5 @@ Rule: if you change the recency check, keep the web popup call free of any `awai
 Related: [[delete-account-deletes-the-auth-user-only-and-a-server-trigger-deletes-the-data-so-delete-account-data-has-no-caller]], [[jpowner-gate-leaves-a-recreate-users-profile-window-after-account-delete]], [[a-no-await-before-popup-test-must-assert-before-the-first-await]].
 
 Grounding: landed tip 5291fc3 was read through the refinery worktree whose HEAD equals the tip (rung 2). Verify still present before acting: Grep `_signedInRecentlyWeb` in `lib/auth/firebase_auth/firebase_auth_manager.dart` (found at line 161 @ phase 2).
+
+> archived 2026-12-26: resolved — moved to archive
