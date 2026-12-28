@@ -382,7 +382,7 @@ edge('instr', 'LRUN', 'TJD', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 890]
 edge('effect', 'TJD', 'SREC', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('effect', 'TJD', 'TPN', { exit: [0.5, 1], entry: [0.5, 1], pts: [[530, 1060], [1355, 1060]], label: 'after each answer' });
 
-raw('LEG4', S.note, 40, 1400, 620, 220, LEGEND('<b>SD4 rules:</b> a lesson takes 10 to 15 minutes. Its first run earns Learning ticks by the pathway rules. A repeat changes no tick and no check. Nothing in a lesson counts toward Mastered. Opening the rule card during a try is help, so that try earns no tick. A lesson pill fills by its items&#39; Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). On the Big tree an item joins a fixed core skill by its kind (plan 2026-12-26, PIN-18). On the Little tree it joins the small goal the AI sort named at goal linking, or the sheet skill (plan 2026-12-26, PIN-3). A lesson takes the skill most of its items share (plan 2026-12-26, D2).'));
+raw('LEG4', S.note, 40, 1400, 620, 240, LEGEND('<b>SD4 rules:</b> a lesson takes 10 to 15 minutes. Its first run earns Learning ticks by the pathway rules. A repeat changes no tick and no check. Nothing in a lesson counts toward Mastered. Opening the rule card during a try is help, so that try earns no tick. A lesson pill fills by its items&#39; Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). On the Big tree an item joins a fixed core skill by its kind (plan 2026-12-26, PIN-18). On the Little tree it joins the small goal the AI sort named at goal linking, or the sheet skill (plan 2026-12-26, PIN-3). A course item that matches no small goal joins no sheet skill and does not vote (plan 2026-12-26, D3). A lesson takes the skill most of its items share (plan 2026-12-26, D2).'));
 raw('Q4', S.gap, 700, 1400, 620, 170, esc('<b>Open</b><br>Q13: Lesson Splitting by the time budget only, or also at the sheet&#39;s own section breaks?<br>Q14: Audio Rendering on the server after Looks right (shown), or on the device at first play?<br>Q15: The Cast voices, and the cost bar for Azure text to speech.'));
 
 const p4 = page('SD4 &#8212; Lesson Building', 'opd-sd4', 1620, 1660);
@@ -402,7 +402,7 @@ node('SGL', S.objTop, 720, 80, 400, 90, 'Sheet Link', 'users/{uid}/jp_materials/
 node('TMT', S.det, 380, 230, 300, 90, 'Tool Matching', 'a goal tool meets a sheet item|by kana, then by meaning');
 node('TLK', S.obj, 720, 240, 400, 70, 'Tool Links', 'tool to item ' + dot + 'item to its lesson');
 node('SKP', S.lm, 380, 380, 300, 80, 'Skill Sorting', 'on Link, Japanese only: a small goal|per item, or none (the sheet skill)');
-node('SRT5', S.objTop, 720, 380, 400, 80, 'Skill Sort', 'field skillOf, beside goalIds|a failed or slow sort: every item|in the sheet skill (plan 2026-12-26, PIN-3)');
+node('SRT5', S.objTop, 720, 380, 340, 80, 'Skill Sort', 'field skillOf, beside goalIds|a failed or slow sort: every item|in the sheet skill (plan 2026-12-26, PIN-3)');
 node('GAP', S.det, 380, 520, 300, 90, 'Gap Finding', 'a small goal with no sheet|a tool that matches no item');
 node('GPS', S.objTop, 720, 520, 400, 90, 'Gaps', 'shown on the goal tree|&#34;No sheet yet for Food talk&#34;');
 node('GFL', S.human, 380, 680, 300, 80, 'Gap Filling', 'add a sheet (Sheet Capturing)|or make a lesson from the tools');
@@ -418,6 +418,8 @@ edge('invoke', 'GCN', 'TMT', { exit: [0.5, 1], entry: [0.5, 0], label: 'a goal p
 edge('result', 'TMT', 'TLK', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('invoke', 'TMT', 'SKP', { exit: [0.5, 1], entry: [0.5, 0], label: 'Link' });
 edge('result', 'SKP', 'SRT5', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('instr', 'FND5', 'SKP', { exit: [1, 0.7], entry: [0, 0.25], pts: [[375, 239], [375, 400]] });
+edge('instr', 'GOL5', 'SKP', { exit: [1, 0.6], entry: [0, 0.75], pts: [[365, 374], [365, 440]] });
 edge('instr', 'GOL5', 'GAP', { exit: [1, 0.8], entry: [0, 0.5], pts: [[330, 392], [330, 565]] });
 edge('instr', 'SGL', 'GAP', { exit: [0.9, 1], entry: [1, 0.2], pts: [[1080, 480], [700, 480], [700, 538]] });
 edge('result', 'GAP', 'GPS', { exit: [1, 0.5], entry: [0, 0.5] });

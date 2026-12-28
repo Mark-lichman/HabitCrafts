@@ -139,7 +139,8 @@ All in our own code. It reads the AI sort that SD5 saved at goal linking.
     sort named. An item the sort put under no small goal joins the sheet skill, and a failed or
     slow sort puts every item there. Only a Japanese sheet is sorted (plan 2026-12-26, PIN-3,
     PIN-13).
-- **Skill Mapping** invokes **Sheet Skill Making** (SD2) for an item with no small goal.
+- **Skill Mapping** invokes **Sheet Skill Making** (SD2) for an item with no small goal. A course
+  item that matches no small goal joins no sheet skill and does not vote (plan 2026-12-26, D3).
 - **Lesson Splitting** requires **Skill Links** and **Time Budget**, and yields **Lessons**
   (`users/{uid}/jp_lessons/{lessonId}`): the sheet, the skill, the order, the items, the minutes
   and the type. A lesson takes 10 to 15 minutes, in the sheet's order. A lesson takes the skill

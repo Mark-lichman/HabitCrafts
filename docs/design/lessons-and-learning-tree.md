@@ -76,7 +76,7 @@ Home shows these cards (board LTHome):
 - one lesson card: the oldest unfinished lesson with its items, minutes and source, and
   "Choose another"
 - a separate Little tree card: the course's items by stage, each count beside its stage icon and
-  name, with "See your tree"
+  name, with "See your Little tree"
 
 Tapping the lesson card opens that lesson's session. The Little tree card shows while the course
 holds a sheet.
@@ -183,6 +183,8 @@ Each tree reads its own rule.
   the upload's title and shared by all its pages, with words and kanji under Vocabulary and
   patterns, sentences and table rows under Grammar. A failed or slow sort puts every item in the
   sheet skill, so a link never fails. The sheet skill shows on every linked goal's Little tree.
+  A course item that matches no small goal joins no sheet skill and does not vote (plan
+  2026-12-26, D3).
 - **A lesson sits in one skill** (plan 2026-12-26, D2). A lesson takes the skill most of its
   items share. A tie goes to the tied skill that comes first in the lesson's item order, and the
   sheet skill votes like any skill.
@@ -225,7 +227,7 @@ The lesson end, "What grew" (board R3End), shows:
 - the lesson pill's new fill
 - a note that daily practice continues from tomorrow
 - Do it again, which grows nothing
-- See your tree
+- See your Little tree
 
 ## Adding a sheet: the wait (#562)
 
