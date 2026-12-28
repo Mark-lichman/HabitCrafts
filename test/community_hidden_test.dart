@@ -149,6 +149,12 @@ void expectNoCommunityOnScreen() {
 
 void main() {
   setUpAll(holdHttpRequests);
+  // The You page sign-out row calls prepareAuthEvent, which turns off the
+  // singleton's auth notify flag. Reset it so no later test sees that state.
+  tearDown(() {
+    AppStateNotifier.instance.updateNotifyOnAuthChange(true);
+    AppStateNotifier.instance.clearRedirectLocation();
+  });
 
   test('the Community routes stay registered for app links', () {
     final routes = appRoutes();
@@ -213,5 +219,10 @@ void main() {
       app.router.goNamed(YouWidget.routeName);
       await tester.pumpAndSettle();
     }
+  });
+
+  // Runs after the You page test above, so it sees what the tearDown left.
+  test('the sign-out row leaves no auth state for a later test', () {
+    expect(AppStateNotifier.instance.notifyOnAuthChange, isTrue);
   });
 }
