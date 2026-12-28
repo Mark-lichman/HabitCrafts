@@ -34,7 +34,7 @@ const String kQuietRoomYouRoute = 'quietRoomYou';
 /// The five tabs, in bar order.
 enum QuietRoomTab {
   today('Today', Icons.home_outlined, 'homePage'),
-  goals('Goals', Icons.flag_outlined, 'quietRoomGoalTree'),
+  goals('Goals', Icons.park_outlined, 'quietRoomGoalTree'),
   library('Library', Icons.menu_book_outlined, 'libraryPage'),
   progress('Progress', Icons.bar_chart_outlined, 'quietRoomGoals'),
   you('You', Icons.person_outline, kQuietRoomYouRoute);
