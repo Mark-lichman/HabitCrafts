@@ -2,9 +2,10 @@
 // 2026-12-11 onboarding, Task 23, #430; operator rulings 1 and 2A, 2026-12-13).
 //
 // Ruling 1: the card shows the short-term goal in progress ([shortTermGoalOf]), never the north
-// star it supports, and a tap opens that goal's own tree. Ruling 2A: on a goal's own tree the
-// Goals tab is current only when no goal supports another. With a north star, the Goals tab
-// takes a tap and opens the north star tree.
+// star it supports, and a tap opens that goal's own tree. Ruling 2A, widened by plan
+// 2026-12-26 Task 2.2 (#639): on a goal's own tree the Goals tab is never current, and it takes
+// a tap and opens the Big tree (NorthStarTreeWidget, titled kNorthStarTitle), with a north star
+// or without one.
 //
 // The router builds the goal tree route as nav.dart does: no goal named is the Goals tab page
 // (NorthStarTreeWidget), a named goal is that goal's tree. The goals and items are made up (D4).
@@ -223,9 +224,11 @@ void main() {
     });
   }
 
+  // Plan 2026-12-26, Task 2.2 (#639): the Goals tab is the Big tree in every case, so with no
+  // north star too the short-term goal's tree takes a Goals tap and opens the Big tree.
   testWidgets(
-      'with no north star, the Goals tab stays current on the short-term goal\'s '
-      'tree', (tester) async {
+      'with no north star, the Goals tab on the short-term goal\'s tree takes '
+      'a tap and opens the Big tree', (tester) async {
     final router = await pumpToday(tester, alone());
     final card = find.byKey(const ValueKey('quest-card'));
     expect(find.descendant(of: card, matching: find.text(shortName)),
@@ -233,11 +236,14 @@ void main() {
     await tapThrough(tester, card);
 
     expect(treeGoalId(tester), 'coffee');
-    expect(navCurrent(tester), QuietRoomTab.goals);
-    final depth = router.routerDelegate.currentConfiguration.matches.length;
+    expect(navCurrent(tester), isNull);
     await tapThrough(tester, find.byKey(const ValueKey('nav-goals')));
-    expect(treeGoalId(tester), 'coffee');
-    expect(router.routerDelegate.currentConfiguration.matches.length, depth);
-    expect(find.text(shortName), findsOneWidget);
+
+    expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+    expect(find.byType(GoalTreeWidget), findsNothing);
+    expect(find.text(kNorthStarTitle), findsOneWidget);
+    expect(find.byKey(const ValueKey('north-branch-coffee')), findsOneWidget);
+    expect(location(router).queryParameters, isEmpty);
+    expect(navCurrent(tester), QuietRoomTab.goals);
   });
 }

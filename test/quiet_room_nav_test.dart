@@ -1,7 +1,8 @@
 // Tests for the shared Quiet Room nav bar and the main quest card on Today (plan 2026-12-06
 // design update, Task 1; End states 1 and 2).
 //
-// One router holds Today, the goal tree, the quest log (All goals) and the Library, each built
+// One router holds Today, the Goals tab (the Big tree with no goal named, a goal's Little tree
+// with one, as nav.dart builds it), the quest log (All goals) and the Library, each built
 // on a memory store, the test course and a fixed goal source, so a tap on a tab lands on the
 // real screen. The You page (Task 2) and the big goal setup are stubs that say they opened.
 
@@ -32,6 +33,8 @@ import 'package:habit_craft/quiet_room/goals/big_goal_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/north_star_tree_widget.dart'
+    show NorthStarTreeWidget, kAddGoalOrSkillLine, kNorthStarTitle;
 import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
 
 import 'jp_screen_harness.dart';
@@ -148,15 +151,22 @@ Future<TabApp> pumpTabs(WidgetTester tester,
           goals: source,
         ),
       ),
+      // Built as nav.dart builds it: no goal named is the Goals tab page, the Big tree, and a
+      // named goal is that goal's Little tree (plan 2026-12-26, Task 2.2, #639).
       GoRoute(
         name: GoalTreeWidget.routeName,
         path: GoalTreeWidget.routePath,
-        builder: (_, state) => GoalTreeWidget(
-          goalId: state.uri.queryParameters['goal'],
-          goals: source,
-          store: s,
-          catalog: catalog,
-        ),
+        builder: (_, state) {
+          final goal = state.uri.queryParameters['goal'];
+          return goal == null || goal.isEmpty
+              ? NorthStarTreeWidget(goals: source, store: s, catalog: catalog)
+              : GoalTreeWidget(
+                  goalId: goal,
+                  goals: source,
+                  store: s,
+                  catalog: catalog,
+                );
+        },
       ),
       GoRoute(
         name: AllGoalsWidget.routeName,
@@ -212,7 +222,7 @@ NavigatorState rootNavigator(TabApp app) =>
 String location(TabApp app) =>
     app.router.routerDelegate.currentConfiguration.uri.path;
 
-/// The coffee goal, paused: no goal is active, so the Goals tab shows "See all goals".
+/// The coffee goal, paused: no goal is active, so it hangs on the Big tree as a paused branch.
 GoalSnapshot pausedCoffee() => GoalSnapshot(bigGoals: [
       coffee().bigGoals.single.copyWith(status: GoalStatus.paused),
     ], smallGoals: coffee().smallGoals);
@@ -353,10 +363,11 @@ void main() {
         findsOneWidget);
     expect(find.text(kSetFirstGoalLine), findsNothing);
 
+    // The Goals tab is the Big tree: the paused goal hangs there, with "See all goals".
     await tapTab(tester, QuietRoomTab.goals);
-    expect(find.text(kNoActiveGoalLine), findsOneWidget);
+    expect(find.byKey(const ValueKey('north-branch-coffee')), findsOneWidget);
     expect(find.text(kSetFirstGoalLine), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('tree-all-goals')));
+    await tester.tap(find.byKey(const ValueKey('north-all-goals')));
     await tester.pump();
     await settle(tester);
     await tester.pumpAndSettle();
@@ -365,29 +376,35 @@ void main() {
   });
 
   group('the tabs', () {
-    testWidgets('Goals opens the main goal tree, under the same nav bar',
-        (tester) async {
+    // Plan 2026-12-26, Task 2.2 (#639): the Goals tab is the Big tree in every case.
+    testWidgets(
+        'Goals opens the Big tree, under the same nav bar, and a goal '
+        'there opens its Little tree', (tester) async {
       await pumpTabs(tester, goals: coffee(), store: await coffeeStore());
       await tapTab(tester, QuietRoomTab.goals);
 
-      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+      expect(find.byType(GoalTreeWidget), findsNothing);
+      expect(find.text(kNorthStarTitle), findsOneWidget);
       expect(find.text(goalName), findsOneWidget);
-      expect(find.byKey(const ValueKey('tree-branch-food')), findsOneWidget);
       expect(navBar, findsOneWidget);
       expect(currentTab(tester), QuietRoomTab.goals);
+
+      await openPushed(tester, 'north-branch-coffee');
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(find.byKey(const ValueKey('tree-branch-food')), findsOneWidget);
     });
 
     testWidgets(
-        'with no big goal the Goals tab shows "Set your first goal", which opens the '
-        'big goal setup', (tester) async {
+        'with no big goal the Goals tab shows "+ Add a goal or a skill", which '
+        'opens the big goal setup', (tester) async {
       await pumpTabs(tester, goals: GoalSnapshot.empty);
       await tapTab(tester, QuietRoomTab.goals);
 
-      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(find.byType(NorthStarTreeWidget), findsOneWidget);
       expect(find.text(kNoGoalLine), findsOneWidget);
-      final cta = find.byKey(const ValueKey('tree-set-first-goal'));
-      expect(
-          find.descendant(of: cta, matching: find.text('Set your first goal')),
+      final cta = find.byKey(const ValueKey('north-add'));
+      expect(find.descendant(of: cta, matching: find.text(kAddGoalOrSkillLine)),
           findsOneWidget);
       expect(currentTab(tester), QuietRoomTab.goals);
 
@@ -480,11 +497,11 @@ void main() {
     });
 
     testWidgets(
-        'Goals on All goals opened from the tree closes All goals and shows the tree',
-        (tester) async {
+        'Goals on All goals opened from the Big tree closes All goals and shows '
+        'the Big tree', (tester) async {
       final app = await pumpTabs(tester, goals: pausedCoffee());
       await tapTab(tester, QuietRoomTab.goals);
-      await openPushed(tester, 'tree-all-goals');
+      await openPushed(tester, 'north-all-goals');
       expect(find.byType(AllGoalsWidget), findsOneWidget);
       expect(location(app), GoalTreeWidget.routePath);
       expect(rootNavigator(app).canPop(), isTrue);
@@ -492,8 +509,8 @@ void main() {
       await tapTab(tester, QuietRoomTab.goals);
 
       expect(find.byType(AllGoalsWidget), findsNothing);
-      expect(find.byType(GoalTreeWidget), findsOneWidget);
-      expect(find.text(kNoActiveGoalLine), findsOneWidget);
+      expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+      expect(find.text(kNorthStarTitle), findsOneWidget);
       expect(currentTab(tester), QuietRoomTab.goals);
       expect(location(app), GoalTreeWidget.routePath);
       expect(rootNavigator(app).canPop(), isFalse);
@@ -523,9 +540,10 @@ void main() {
         (tester) async {
       final app = await pumpTabs(tester, goals: pausedCoffee());
       await tapTab(tester, QuietRoomTab.goals);
-      await openPushed(tester, 'tree-all-goals');
+      await openPushed(tester, 'north-all-goals');
       await openPushed(tester, 'goal-row-coffee');
-      // The paused goal's tree, over All goals, over the tree page.
+      // The paused goal's tree, over All goals, over the Big tree page.
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
       expect(find.text(goalName), findsOneWidget);
       expect(find.byType(AllGoalsWidget), findsNothing);
       expect(location(app), GoalTreeWidget.routePath);
@@ -545,11 +563,11 @@ void main() {
         (tester) async {
       final app = await pumpTabs(tester, goals: pausedCoffee());
       await tapTab(tester, QuietRoomTab.goals);
-      await openPushed(tester, 'tree-all-goals');
+      await openPushed(tester, 'north-all-goals');
       await openPushed(tester, 'goal-row-coffee');
       // The top screen is the paused goal's tree. The call goes to the location under both
       // pushed screens.
-      expect(find.text(goalName), findsOneWidget);
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
       expect(location(app), GoalTreeWidget.routePath);
 
       goToQuietRoomTab(tester.element(navBar), QuietRoomTab.goals);
@@ -558,9 +576,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AllGoalsWidget), findsNothing);
-      expect(find.byType(GoalTreeWidget), findsOneWidget);
-      expect(find.text(kNoActiveGoalLine), findsOneWidget);
-      expect(find.text(goalName), findsNothing);
+      expect(find.byType(GoalTreeWidget), findsNothing);
+      expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+      expect(find.byKey(const ValueKey('north-branch-coffee')), findsOneWidget);
       expect(location(app), GoalTreeWidget.routePath);
       expect(rootNavigator(app).canPop(), isFalse);
     });

@@ -99,6 +99,18 @@ void main() {
       expect(text, isNot(contains('the 14 routes')));
     });
 
+    // Plan 2026-12-26 two trees and design gaps, Task 2.2 (#639, End state 7): the Goals tab
+    // shows the Big tree in every case, so its row no longer offers the main goal's tree.
+    test('03-navigation.md\'s Goals row names the Big tree and no hand-off',
+        () {
+      final row = _read('docs/architecture/03-navigation.md')
+          .split('\n')
+          .firstWhere((l) => l.startsWith('| Goals |'), orElse: () => '');
+      expect(row, isNotEmpty, reason: 'the shell table has no Goals row');
+      expect(row, contains('Big tree'));
+      expect(row, isNot(contains("or the main goal's tree")));
+    });
+
     test('03-navigation.md names no retired route', () {
       final text = _read('docs/architecture/03-navigation.md');
       for (final gone in _retiredNames) {
