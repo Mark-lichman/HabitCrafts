@@ -79,8 +79,8 @@ stage (the asynchrony rule of opm-lesson-extraction).
   Profile** (subject, shape, script, level guess, topic, confidence).
 - **Sheet Profile** can be *Japanese*, *not Japanese* or *unclear*.
 - **Sheet Classifying** affects **Sheet Job**: a sheet in any subject goes on to **Transcribing**.
-  A *not Japanese* sheet waits for its subject, and its Little tree shows "Not yet available for
-  this subject" with a Request button (plan 2026-12-26, PIN-13).
+  A *not Japanese* sheet waits for its subject, and its Little tree shows
+  "Not yet available for this subject" with a Request button (plan 2026-12-26, PIN-13).
 - **Transcribing** requires **Sheet Profile**, **LLM Engine** and **OCR Engine**, and yields
   **Canonical Page** (text blocks in reading order, tables as cells, furigana beside its word,
   page and box per block, an agreement flag).

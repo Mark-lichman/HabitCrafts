@@ -194,8 +194,9 @@ Each tree reads its own rule.
 Mark ruled on 2026-12-27 that each skill belongs to one subject (plan 2026-12-26, PIN-13).
 
 - Only a vetted subject gets skill mapping. Japanese is the one vetted subject for now.
-- A sheet in another subject still uploads. Its Little tree shows "Not yet available for this
-  subject" with a Request button, and a tap saves a request under the account.
+- A sheet in another subject still uploads. Its Little tree shows
+  "Not yet available for this subject" with a Request button, and a tap saves a request under
+  the account.
 - A sheet with no subject reads as Japanese, and so do the course sheets.
 - Every subject will ship its own Big tree. This plan builds the Japanese one only.
 
