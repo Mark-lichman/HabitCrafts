@@ -231,6 +231,33 @@ void main() {
     expect(QuietRoomTab.you.routeName, 'quietRoomYou');
   });
 
+  // Plan 2026-12-26 Task 1.2 (#642), End state 9: a tree icon replaces the flag on Goals.
+  test(
+      'the Goals tab uses the tree icon, and no file under lib/ uses the old flag',
+      () {
+    expect(QuietRoomTab.goals.icon, Icons.park_outlined);
+    final flagUsers = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .where((f) => f.readAsStringSync().contains('Icons.flag_outlined'))
+        .map((f) => f.path)
+        .toList();
+    expect(flagUsers, isEmpty);
+  });
+
+  testWidgets('the nav bar draws the tree icon in the Goals tab',
+      (tester) async {
+    await pumpTabs(tester, goals: coffee(), store: await coffeeStore());
+
+    final goalsTab = find.byKey(const ValueKey('nav-goals'));
+    expect(
+        find.descendant(
+            of: goalsTab, matching: find.byIcon(Icons.park_outlined)),
+        findsOneWidget);
+    expect(find.byIcon(Icons.flag_outlined), findsNothing);
+  });
+
   group('Today', () {
     testWidgets(
         'shows the shared nav bar with five tabs, Today current, and no habit card, '
