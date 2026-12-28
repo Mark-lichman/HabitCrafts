@@ -901,7 +901,7 @@ test('index.js loads an explicit list of trigger modules, never a test file', ()
   const list = /const TRIGGER_MODULES = \[([^\]]*)\]/.exec(source);
   assert.ok(list, 'index.js names its trigger modules in TRIGGER_MODULES');
   assert.deepEqual(list[1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean),
-    ['voices.js', 'pictures.js']);
+    ['voices.js', 'pictures.js', 'skills.js']);
   assert.doesNotMatch(source, /readdirSync|\.test\.js'/);
 });
 

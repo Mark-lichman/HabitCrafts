@@ -1,7 +1,8 @@
 // The extraction's settings (plan 2026-12-16-sheet-upload-and-extraction,
 // Task 2, D2). extract.js reads them, and so does the eval (Task 16): it runs
 // the extractor named here, so the eval report scores the model the function
-// calls.
+// calls. The skill sort's settings sit below the extraction's, and skills.js
+// reads them (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1).
 'use strict';
 
 module.exports = {
@@ -27,4 +28,22 @@ module.exports = {
   // the count unless a PDF comes before it (extract.js). A file past the page
   // cap is never read, so its size is not checked.
   MAX_PAGE_BYTES: 20 * 1024 * 1024,
+  // The skill sort (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3): the
+  // sortSheetSkills callable in skills.js places a sheet's items under the small goals the
+  // learner links it to. It calls this OpenRouter model, through the same key.
+  SKILL_SORT_MODEL: 'anthropic/claude-sonnet-5.5',
+  // The model's reply limit for one sort: one goal id or null per item.
+  SKILL_SORT_MAX_TOKENS: 8000,
+  // Skill sorts per account per calendar month (UTC), counted as `skillSorts` on the
+  // usage document. A sort past the cap is never sent to the model, and the callable
+  // replies as a failed sort does, so every item goes to the sheet skill.
+  MONTHLY_SKILL_SORT_CAP: 60,
+  // The most items one sort takes. A larger request is refused before the count.
+  MAX_SORT_ITEMS: 300,
+  // The most characters one sort sends to the model: the sum of each sent item's surface,
+  // meaning and kind lengths, in item order. Once an item does not fit, it and every later
+  // item cost only themselves: none is sent, and each reply entry is null (skills.js).
+  MAX_SORT_CHARS: 60000,
+  // The most small goals one sort takes.
+  MAX_SORT_GOALS: 20,
 };
