@@ -29,10 +29,11 @@ Do these once, in order. Steps 3 to 5 repeat only when a certificate or a profil
    Manager role. Note its key id and the issuer id shown above the key list. Download
    the `.p8` file. Apple lets you download it once only.
 2. **Register the extension App ID.** In the Apple developer portal, open Certificates,
-   Identifiers & Profiles, then Identifiers. Check that the app's App ID exists. Register
-   an App ID for the extension under the same team, with the extension target's bundle
-   id from `project.pbxproj`. Turn on no extra capability unless the target's
-   entitlements ask for one.
+   Identifiers & Profiles, then Identifiers. Check that the app's App ID exists and has
+   the capabilities the Runner target's entitlements file asks for. Register an App ID
+   for the extension under the same team, with the extension target's bundle id from
+   `project.pbxproj`. Turn on no extra capability unless the target's entitlements ask
+   for one.
 3. **Export the distribution certificate.** Create an Apple Distribution certificate if
    the team has none. On a Mac, open Keychain Access, select the certificate with its
    private key, and export both as one `.p12` file with a password.

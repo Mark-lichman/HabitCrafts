@@ -129,6 +129,29 @@ void main() {
       expect(text, contains(r'--build-number "$BUILD_NUMBER"'));
     });
 
+    test('derives each profile bundle id by stripping the App ID prefix', () {
+      final lines = _read(_workflowPath).split('\n');
+      final bundleLines =
+          lines.where((l) => l.contains(r'_bundle_id=${app_id#')).toList();
+      expect(
+          lines.any((l) => l.contains('Print :ApplicationIdentifierPrefix:0')),
+          isTrue,
+          reason: 'the workflow never reads the App ID prefix');
+      expect(bundleLines, isNotEmpty,
+          reason: 'the workflow derives no bundle id from the profile');
+      for (final l in bundleLines) {
+        expect(l, contains(r'${app_id#"$prefix."}'),
+            reason: 'a bundle id strips something other than the prefix');
+      }
+    });
+
+    test('the runbook checks the app App ID capabilities', () {
+      expect(
+          _read(_runbookPath).replaceAll(RegExp(r'\s+'), ' '),
+          contains("Check that the app's App ID exists and has the "
+              "capabilities the Runner target's entitlements file asks for."));
+    });
+
     test('reads the team id from a secret and keeps no signing file', () {
       final text = _read(_workflowPath);
       expect(text, contains('secrets.APPLE_TEAM_ID'));
