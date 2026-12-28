@@ -183,7 +183,8 @@ Each tree reads its own rule.
   the upload's title and shared by all its pages, with words and kanji under Vocabulary and
   patterns, sentences and table rows under Grammar. A failed or slow sort puts every item in the
   sheet skill, so a link never fails. The sheet skill shows on every linked goal's Little tree.
-  A course item that matches no small goal joins no sheet skill and does not vote (plan
+  A course item joins the small goal that lists its catalog id, the first in goal order if two
+  list it (plan 2026-12-26, D3). A course item that matches no small goal joins no sheet skill and does not vote (plan
   2026-12-26, D3).
 - **A lesson sits in one skill** (plan 2026-12-26, D2). A lesson takes the skill most of its
   items share. A tie goes to the tied skill that comes first in the lesson's item order, and the
