@@ -17,8 +17,20 @@
 //     order, each with its colour dot (operator ruling 4A, 2026-12-13, Task 24). Kanji shows
 //     only once an item kind adds to it, and no item kind does yet. Until the item kinds load,
 //     the row lists the core skills the skills name, less Kanji.
-// A goal that supports another ([BigGoal.supportsGoalId]) links up to the north star tree
-// (north_star_tree_widget.dart, Task 10) with "Up to your north star".
+// A goal that supports another ([BigGoal.supportsGoalId]) links up to the Big tree
+// (north_star_tree_widget.dart, Task 10) with "Up to your goals" ([kUpToNorthStarLine], plan
+// 2026-12-26, D17, PIN-17).
+//
+// The tree is one goal's Little tree (plan 2026-12-26-two-trees-and-design-gaps, Task 2.2,
+// #493, PIN-3, PIN-13, PIN-20). Each skill's lessons sit inside its branch as lesson pills
+// (lesson_pill.dart), with the four pill states, the just-done ring and, under the tree, the
+// legend carried over from board LTSheets. A tap on a pill opens the lesson's page. Each
+// upload linked to a skill of the goal adds its sheet skill as a branch, titled after the
+// upload, with its lessons under Vocabulary and Grammar. A sheet in a subject that is not
+// vetted shows [kNotYetAvailableLine] and a Request button there, which saves through the
+// subject request store (subject_request_store.dart) and then reads [kRequestedLine]
+// ([littleTreeLessonsOf] places the lessons). The lessons load after the tree shows: until
+// they load, or if they fail, no lesson shows.
 // The quest tree board (MTQuestTree, plan 2026-12-06 design update, Task 6) draws each node:
 //   * what it adds ([addsLine]): "adds 3 Grammar, 1 Conversation", each core skill with its
 //     colour dot ([SkillDot], progress_marks.dart). The points rules (goal_model.dart) count
@@ -54,18 +66,14 @@
 // 2) and reloads when a goal or a self-assessment changes, so a skill saved on the web shows on
 // an open phone.
 //
-// The tree is the Goals tab (plan 2026-12-06 design update, Task 1): it shows the shared Quiet
-// Room nav bar ([QuietRoomNavBar]) in every state. With no goal named and no big goal at all,
-// it says so and offers "Set your first goal", which opens the big goal setup. With big goals
-// but none active, "See all goals" opens All goals. So the tab is never blank.
+// The tree shows the shared Quiet Room nav bar ([QuietRoomNavBar]) in every state (plan
+// 2026-12-06 design update, Task 1). With no goal named and no big goal at all, it says so and
+// offers "Set your first goal", which opens the big goal setup. With big goals but none active,
+// "See all goals" opens All goals. So the tree is never blank.
 //
-// Only the main goal's tree marks the Goals tab current: no goal named, or the main goal
-// named while no goal supports another. A tree for any other goal (a paused goal, a second
-// goal, a goal not on the account) marks no tab current, so its Goals tab takes a tap and opens
-// the Goals tab page: the north star tree when any goal supports another, else the main goal's
-// tree (Phase 1 ruling, End state 1; onboarding plan Task 10). With a north star, a named goal's
-// tree is never the Goals tab page, so even the main goal's named tree marks no tab current
-// and its Goals tab opens the north star tree (operator ruling 2A, 2026-12-13, Task 23).
+// The Goals tab page is the Big tree in every case (plan 2026-12-26, Task 2.2, #639), so no
+// Little tree marks the Goals tab current, the main goal's included. Its Goals tab takes a tap
+// and opens the Big tree.
 //
 // [shortTermGoalOf] is the goal Today's MAIN QUEST card shows: the active goal due first among
 // those no active goal supports. Today opens its tree by name (operator ruling 1, Task 23).
@@ -83,21 +91,40 @@
 import 'dart:async';
 import 'dart:ui' show PathMetric;
 
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore;
 import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
-import '/components/pages/quiet_room_mastery/attempt.dart' show ItemKind;
+import '/components/pages/quiet_room_mastery/attempt.dart'
+    show AttemptFormat, ItemKind;
 import '/components/pages/quiet_room_mastery/item_catalog.dart';
+import '/components/pages/quiet_room_mastery/jp_event.dart'
+    show JpEventKind, resolveLessonsDone;
 import '/components/pages/quiet_room_mastery/jp_store.dart';
 import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
     show sharedJpStore;
+import '/components/pages/quiet_room_mastery/local_day.dart'
+    show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/course_source.dart' show CourseNoMaterial;
+import '/quiet_room/course_source_firebase.dart' show signedInUid;
+import '/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets, lookupWithOwnSheets, noCourseLookup;
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet, SheetSkill;
+import '/quiet_room/lessons/sheet_lesson_page.dart' show openSheetLessonPage;
+import '/quiet_room/lessons/skill_mapping.dart'
+    show SheetSkillGroup, sheetSkillGroupOfLesson, withCourseSkills;
+import '/quiet_room/materials.dart' show isVettedSubject;
 import '/quiet_room/progress_marks.dart' show MarkDot, MarkKind, SkillDot;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/sheets/goal_linking_widget.dart'
+    show SheetGoalLinks, kGoalLinksReadReason;
+import '/quiet_room/tree/learning_tree.dart' show LessonPill, learningTreeOf;
+import '/quiet_room/tree/lesson_pill.dart';
 import '/quiet_room/tree/tree_trunk.dart';
 import 'all_goals_widget.dart' show AllGoalsWidget;
 import 'big_goal_widget.dart';
@@ -109,6 +136,7 @@ import 'self_assessment_widget.dart'
     show SelfAssessmentWidget, assessmentsOf, kYouSaidTag;
 import 'skill_detail_widget.dart';
 import 'starter_tree_widget.dart' show StarterTreeWidget, kBuildStarterTreeLine;
+import 'subject_request_store.dart';
 
 /// Shown when the account holds no goal to draw.
 const String kNoGoalLine = 'No goal yet.';
@@ -128,8 +156,141 @@ const String kNewSmallGoalLine = '+ New small goal';
 /// The inline button on a ready skill that opens its self-assessment.
 const String kIDidItLine = 'I did it';
 
-/// The link on the tree of a goal that supports another, up to the north star tree.
-const String kUpToNorthStarLine = 'Up to your north star';
+/// The link on the tree of a goal that supports another, up to the Big tree, whose title is
+/// `kNorthStarTitle` (north_star_tree_widget.dart, plan 2026-12-26, D17, PIN-17).
+const String kUpToNorthStarLine = 'Up to your goals';
+
+/// What a sheet skill in a subject that is not vetted shows in place of its lessons (plan
+/// 2026-12-26, D13, PIN-13).
+const String kNotYetAvailableLine = 'Not yet available for this subject';
+
+/// The button under [kNotYetAvailableLine] that asks for the subject.
+const String kRequestSubjectLine = 'Request';
+
+/// The button's words once the subject is requested.
+const String kRequestedLine = 'Requested';
+
+/// One upload's sheet skill on a Little tree (plan 2026-12-26, Task 2.2, D3, PIN-3): the
+/// lessons whose items the AI sort placed under no small goal, in its Vocabulary and Grammar
+/// groups, titled after the upload.
+class SheetSkillBranch {
+  const SheetSkillBranch(
+      {required this.skill, required this.subject, required this.groups});
+
+  final SheetSkill skill;
+
+  /// The subject of the upload's sheets.
+  final String subject;
+
+  /// Each group's lessons as pills, Vocabulary then Grammar. A group with no lesson has no
+  /// entry.
+  final Map<SheetSkillGroup, List<LessonPill>> groups;
+
+  /// Whether the subject is vetted, so the lessons show. Else the branch shows
+  /// [kNotYetAvailableLine] and a Request button (PIN-13).
+  bool get available => isVettedSubject(subject);
+}
+
+/// The lessons of one Little tree: each skill's lessons as pills, and the sheet skills.
+class LittleTreeLessons {
+  const LittleTreeLessons(
+      {this.bySkill = const {}, this.sheetSkills = const []});
+
+  static const LittleTreeLessons none = LittleTreeLessons();
+
+  /// Each small goal id of the goal to its lessons' pills, in sheet and lesson order.
+  final Map<String, List<LessonPill>> bySkill;
+
+  /// The sheet skills of the uploads linked to a small goal of the goal, in sheet order.
+  final List<SheetSkillBranch> sheetSkills;
+
+  /// Every pill on the tree.
+  Iterable<LessonPill> get pills => [
+        for (final p in bySkill.values) ...p,
+        for (final s in sheetSkills)
+          for (final g in s.groups.values) ...g,
+      ];
+
+  /// True when no lesson and no sheet skill shows.
+  bool get isEmpty => bySkill.isEmpty && sheetSkills.isEmpty;
+}
+
+/// The lessons of [goal]'s Little tree (plan 2026-12-26, Task 2.2, D2, D3, PIN-3, PIN-13).
+/// Pure.
+///
+/// * A course lesson takes the small goal whose `itemIds` hold most of its items
+///   (`withCourseSkills`, skill_mapping.dart). A lesson with no matched item is on no Little
+///   tree.
+/// * An own-sheet lesson keeps the skill its build gave it: a small goal the AI sort named, or
+///   its upload's sheet skill.
+/// * A lesson sits on this tree when its skill is a small goal of [goal]. A sheet skill sits
+///   on this tree when [sheetGoals] links one of its sheets to a small goal of [goal], so a
+///   sheet linked to two goals shows its sheet skill on both trees. Its lessons group under
+///   Vocabulary and Grammar (`sheetSkillGroupOfLesson`).
+/// * A sheet in a subject that is not vetted keeps its sheet skill, which shows
+///   [kNotYetAvailableLine] in place of its lessons (`SheetSkillBranch.available`).
+///
+/// [smallGoals] holds every small goal on the account, in goal order. [sheetGoals] maps a
+/// lean sheet id to the small goal ids its material is linked to (`goalLinksBySheet`). The
+/// pills read the fold's [mastery], each item's formats ([formatsOf]) and the lessons whose
+/// first run ended ([lessonsDone]), as the learning tree model does (`learningTreeOf`).
+LittleTreeLessons littleTreeLessonsOf({
+  required BigGoal goal,
+  required Iterable<SmallGoal> smallGoals,
+  required Iterable<LessonSheet> sheets,
+  required Map<String, MasteryState> mastery,
+  required Set<AttemptFormat>? Function(String itemId) formatsOf,
+  Set<String> lessonsDone = const {},
+  Map<String, Set<String>> sheetGoals = const {},
+}) {
+  final all = smallGoals.toList();
+  final skillIds = {
+    for (final s in all)
+      if (s.bigGoalId == goal.id) s.id
+  };
+  final tree = learningTreeOf(
+    sheets: withCourseSkills(sheets, all),
+    mastery: mastery,
+    formatsOf: formatsOf,
+    lessonsDone: lessonsDone,
+  );
+  final bySkill = <String, List<LessonPill>>{};
+  final sheetSkills = <String, (SheetSkill, String)>{};
+  final groups = <String, Map<SheetSkillGroup, List<LessonPill>>>{};
+  for (final b in tree.branches) {
+    final sheet = b.sheet;
+    final skill = sheet.sheetSkill;
+    final linked = sheetGoals[sheet.id]?.any(skillIds.contains) ?? false;
+    final vetted = isVettedSubject(sheet.subject);
+    if (skill != null && linked) {
+      sheetSkills.putIfAbsent(skill.id, () => (skill, sheet.subject));
+      groups.putIfAbsent(skill.id, () => {});
+    }
+    for (final p in b.pills) {
+      final id = p.lesson.skillId;
+      if (id == null) continue;
+      if (vetted && skillIds.contains(id)) {
+        (bySkill[id] ??= []).add(p);
+      } else if (skill != null && linked && (id == skill.id || !vetted)) {
+        (groups[skill.id]![sheetSkillGroupOfLesson(p.lesson)] ??= []).add(p);
+      }
+    }
+  }
+  return LittleTreeLessons(
+    bySkill: bySkill,
+    sheetSkills: [
+      for (final e in sheetSkills.entries)
+        SheetSkillBranch(
+          skill: e.value.$1,
+          subject: e.value.$2,
+          groups: {
+            for (final g in SheetSkillGroup.values)
+              if (groups[e.key]![g] case final pills?) g: pills,
+          },
+        ),
+    ],
+  );
+}
 
 /// Whether an item in [state] has left Learning: waiting for a surprise check, or Mastered. No
 /// state yet is still Learning.
@@ -457,8 +618,17 @@ class SkillBar extends StatelessWidget {
 
 /// The goal tree screen. [goalId] null or empty shows the main goal.
 class GoalTreeWidget extends StatefulWidget {
-  const GoalTreeWidget(
-      {super.key, this.goalId, this.goals, this.store, this.catalog});
+  const GoalTreeWidget({
+    super.key,
+    this.goalId,
+    this.goals,
+    this.store,
+    this.catalog,
+    this.loadSheets,
+    this.loadSheetGoals,
+    this.requests,
+    this.clock = const SystemClock(),
+  });
 
   static String routeName = 'quietRoomGoalTree';
   static String routePath = '/quietRoomGoalTree';
@@ -473,6 +643,21 @@ class GoalTreeWidget extends StatefulWidget {
 
   /// Handed to the skill detail. Null loads the shipped catalog there.
   final ItemCatalog? catalog;
+
+  /// Reads the sheets whose lessons sit in the skills. Null reads the course's lessons
+  /// (`courseLessonSheets`), which hold each ready sheet of the learner's own.
+  final Future<List<LessonSheet>> Function()? loadSheets;
+
+  /// Reads each lean sheet's linked small goal ids (`SheetGoalLinks.bySheet`). Null reads the
+  /// signed-in account's, or none signed out.
+  final Future<Map<String, Set<String>>> Function()? loadSheetGoals;
+
+  /// Saves a request for a subject that is not vetted. Null uses the signed-in account's
+  /// store, and signed out the Request button is off.
+  final SubjectRequestStore? requests;
+
+  /// Handed to a lesson's page.
+  final Clock clock;
 
   @override
   State<GoalTreeWidget> createState() => _GoalTreeWidgetState();
@@ -493,13 +678,21 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   /// Whether the account holds any big goal, active or not.
   bool _anyGoal = false;
 
-  /// Whether this tree marks the Goals tab current: no goal named, or the main goal named while
-  /// no goal supports another.
-  bool _isMain = false;
-
   /// Whether the goal shown supports another goal on the account, so its tree links up to the
-  /// north star tree.
+  /// Big tree.
   bool _supportsAnother = false;
+
+  /// The sheets whose lessons sit in the skills, their links, and the lesson ends, read after
+  /// the tree shows. Until they load, or if they fail, no lesson shows.
+  List<LessonSheet>? _sheets;
+  Map<String, Set<String>> _sheetGoals = const {};
+  Set<String> _lessonsDone = const {};
+  String? _justDone;
+  LittleTreeLessons _lessons = LittleTreeLessons.none;
+
+  /// The subjects the account has requested, and the ones whose request is saving.
+  final Set<String> _requested = {};
+  final Set<String> _requesting = {};
   bool _loaded = false;
   Object? _error;
 
@@ -514,7 +707,6 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   @override
   void initState() {
     super.initState();
-    _isMain = _noGoalNamed(widget.goalId);
     _load();
     _listen();
   }
@@ -543,12 +735,18 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (old.goalId != widget.goalId ||
         old.goals != widget.goals ||
         old.store != widget.store ||
-        old.catalog != widget.catalog) {
+        old.catalog != widget.catalog ||
+        old.loadSheets != widget.loadSheets ||
+        old.loadSheetGoals != widget.loadSheetGoals) {
       _source = null;
       _store = null;
       _catalog = null;
       _tree = null;
-      _isMain = _noGoalNamed(widget.goalId);
+      _sheets = null;
+      _sheetGoals = const {};
+      _lessonsDone = const {};
+      _justDone = null;
+      _lessons = LittleTreeLessons.none;
       _loaded = false;
       _error = null;
       _load();
@@ -581,23 +779,21 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           _anyGoal = goals.bigGoals.isNotEmpty;
           _supportsAnother =
               goal != null && supportedGoalOf(goal, goals.bigGoals) != null;
-          // Operator ruling 2A (2026-12-13): with a north star the Goals tab page is the north
-          // star tree, so a named goal's tree is not that page.
-          _isMain = _noGoalNamed(id) ||
-              (main != null &&
-                  main.id == id &&
-                  !goals.bigGoals
-                      .any((b) => supportedGoalOf(b, goals.bigGoals) != null));
           _loaded = true;
         });
       }
       // A later load (a live goal change, or a screen that returned) took over: it loads the
-      // catalog if one is needed.
+      // catalog and the lessons if they are needed.
       if (!mounted || load != _loads) return;
       final anyItem = goals.smallGoals
           .any((s) => s.bigGoalId == goal?.id && s.itemIds.isNotEmpty);
       if (goal != null && anyItem && _catalog == null) {
         await _loadCatalog(load);
+      }
+      // A goal with no skill has no lesson to place and no sheet linked to it.
+      if (!mounted || load != _loads) return;
+      if (goal != null && goals.smallGoals.any((s) => s.bigGoalId == goal.id)) {
+        await _loadLessons(load, store);
       }
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the goal tree');
@@ -605,15 +801,135 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     }
   }
 
-  /// The tree of the loaded goal, or null with none.
+  /// The tree of the loaded goal, or null with none. It places the loaded lessons too.
   GoalTree? _draw() {
     final goal = _goal;
     final catalog = _catalog;
+    final sheets = _sheets;
+    if (goal != null && sheets != null) {
+      final lookup =
+          lookupWithOwnSheets(catalog?.byId ?? noCourseLookup, sheets);
+      _lessons = littleTreeLessonsOf(
+        goal: goal,
+        smallGoals: _smallGoals,
+        sheets: sheets,
+        mastery: _mastery,
+        formatsOf: (id) => lookup(id)?.formats,
+        lessonsDone: _lessonsDone,
+        sheetGoals: _sheetGoals,
+      );
+    } else {
+      _lessons = LittleTreeLessons.none;
+    }
     return goal == null
         ? null
         : goalTreeOf(goal, _smallGoals, _mastery,
             kindOf: catalog == null ? null : (id) => catalog.byId(id)?.kind,
             assessments: _assessments);
+  }
+
+  /// Reads the sheets, their goal links and the lesson ends, then draws the lessons into the
+  /// skills. A failed read is reported and shows no lesson: the tree still stands.
+  Future<void> _loadLessons(int load, JpStore store) async {
+    try {
+      final sheets = await _readSheets();
+      final links = await _readSheetGoals();
+      final ends = await store.eventsOfKind(JpEventKind.lessonDone);
+      if (!mounted || load != _loads) return;
+      setState(() {
+        _sheets = sheets;
+        _sheetGoals = links;
+        _lessonsDone = resolveLessonsDone(ends);
+        _justDone = justDoneLessonOf(ends);
+        _tree = _draw();
+      });
+      await _readRequests(load);
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while loading the goal tree lessons');
+    }
+  }
+
+  /// The sheets, or none for an account with no course and no material.
+  Future<List<LessonSheet>> _readSheets() async {
+    try {
+      return await (widget.loadSheets ?? courseLessonSheets)();
+    } on CourseNoMaterial {
+      // quiet: no material is a state of the account, not a fault; the tree shows no lesson
+      return const [];
+    }
+  }
+
+  /// The goal links of the learner's ready sheets, or none when the read fails (reported).
+  Future<Map<String, Set<String>>> _readSheetGoals() async {
+    try {
+      final given = widget.loadSheetGoals;
+      if (given != null) return await given();
+      final uid = signedInUid();
+      if (uid == null) return const {};
+      return await SheetGoalLinks(
+              uid: uid, firestore: FirebaseFirestore.instance)
+          .bySheet();
+    } catch (e, s) {
+      reportCaught(e, s, reason: kGoalLinksReadReason);
+      return const {};
+    }
+  }
+
+  /// The request store: the one given, else the signed-in account's, else none.
+  SubjectRequestStore? get _requestStore {
+    final given = widget.requests;
+    if (given != null) return given;
+    final uid = signedInUid();
+    return uid == null
+        ? null
+        : SubjectRequestStore(firestore: FirebaseFirestore.instance, uid: uid);
+  }
+
+  /// Reads whether each subject on the tree that is not vetted is already requested, so its
+  /// button reads [kRequestedLine]. A failed read leaves the button on (reported).
+  Future<void> _readRequests(int load) async {
+    final store = _requestStore;
+    if (store == null) return;
+    final subjects = {
+      for (final s in _lessons.sheetSkills)
+        if (!s.available && !_requested.contains(s.subject)) s.subject
+    };
+    for (final subject in subjects) {
+      try {
+        if (await store.isRequested(subject) && mounted && load == _loads) {
+          setState(() => _requested.add(subject));
+        }
+      } catch (e, s) {
+        reportCaught(e, s, reason: 'while reading a subject request');
+      }
+    }
+  }
+
+  /// Requests [subject] (subject_request_store.dart): the button reads [kRequestedLine] once
+  /// it saves. A failed save is reported and leaves the button on.
+  Future<void> _request(String subject) async {
+    final store = _requestStore;
+    if (store == null || _requesting.contains(subject)) return;
+    setState(() => _requesting.add(subject));
+    var saved = false;
+    try {
+      await store.request(subject);
+      saved = true;
+    } catch (e, s) {
+      reportCaught(e, s, reason: 'while requesting a subject');
+    }
+    if (!mounted) return;
+    setState(() {
+      _requesting.remove(subject);
+      if (saved) _requested.add(subject);
+    });
+  }
+
+  /// Opens [pill]'s lesson page, then loads the tree again: the page may have moved its fill.
+  Future<void> _openLesson(LessonPill pill) async {
+    await openSheetLessonPage(context, pill.lesson.id,
+        store: _store, sheets: _sheets, clock: widget.clock);
+    if (mounted) await _load();
   }
 
   /// The account's self-assessments, for the feeling on each done node. A failed read shows no
@@ -720,8 +1036,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
-  /// Opens the north star tree (north_star_tree_widget.dart, plan 2026-12-11 onboarding, Task
-  /// 10), the level above a goal that supports another.
+  /// Opens the Big tree (north_star_tree_widget.dart, plan 2026-12-11 onboarding, Task 10),
+  /// the level above a goal that supports another.
   Future<void> _openNorthStar() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => NorthStarTreeWidget(
@@ -738,9 +1054,11 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
+  // The Goals tab page is the Big tree (north_star_tree_widget.dart, plan 2026-12-26, Task
+  // 2.2, #639), so no Little tree marks the tab current, and its Goals tab opens the Big tree.
   @override
-  Widget build(BuildContext context) => QuietRoomNavFrame(
-      current: _isMain ? QuietRoomTab.goals : null, child: _screen(context));
+  Widget build(BuildContext context) =>
+      QuietRoomNavFrame(current: null, child: _screen(context));
 
   Widget _screen(BuildContext context) {
     // A back arrow shows when a screen sits below this one to go back to (Navigator.canPop):
@@ -824,11 +1142,22 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
               children: [
                 _milestone(t, tree),
                 const SizedBox(height: 16),
-                for (final pair in pairsOf(tree.branches)) _pair(t, pair),
+                for (final pair in pairsOf(<Widget Function(bool left)>[
+                  for (final b in tree.branches)
+                    (left) => _branch(t, b, left: left),
+                  for (final s in _lessons.sheetSkills)
+                    (left) => _sheetSkill(t, s, left: left),
+                ]))
+                  _pair(pair),
                 _roots(t, tree),
               ],
             ),
           ),
+          // The four lesson pill states, once a lesson shows (board LTSheets, #493).
+          if (_lessons.pills.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const LessonPillLegend(),
+          ],
           if (tree.goal.status == GoalStatus.active) ...[
             const SizedBox(height: 16),
             // A goal with no skills offers a starter tree as its call to action. A goal with
@@ -898,21 +1227,110 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         ),
       );
 
-  /// One row of the tree: two skill pills, one each side of the trunk, or one on the left.
-  Widget _pair(QuietRoomTokens t, List<SkillBranch> pair) => Padding(
+  /// One row of the tree: two skills, one each side of the trunk, or one on the left. Each
+  /// entry draws its skill on the side it is given.
+  Widget _pair(List<Widget Function(bool left)> pair) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _branch(t, pair.first, left: true)),
+            Expanded(child: pair.first(true)),
             const SizedBox(width: kTreeTrunkWidth),
             Expanded(
-                child: pair.length > 1
-                    ? _branch(t, pair[1], left: false)
-                    : const SizedBox.shrink()),
+                child:
+                    pair.length > 1 ? pair[1](false) : const SizedBox.shrink()),
           ],
         ),
       );
+
+  /// [pills] inside a skill: each lesson as a pill (lesson_pill.dart), the lesson just done
+  /// with its gold ring. A tap opens the lesson's page.
+  Widget _pills(List<LessonPill> pills, {required Key key}) => Padding(
+        key: key,
+        padding: const EdgeInsets.only(top: 10),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final p in pills)
+              LessonPillView(
+                key: ValueKey('tree-lesson ${p.lesson.id}'),
+                pill: p,
+                justDone: _justDone == p.lesson.id,
+                onTap: () => unawaited(_openLesson(p)),
+              ),
+          ],
+        ),
+      );
+
+  /// One upload's sheet skill as a branch joined to the trunk, [left] or right of it: its
+  /// title, then its Vocabulary and Grammar groups of lesson pills. In a subject that is not
+  /// vetted it shows [kNotYetAvailableLine] and a Request button in their place (PIN-13).
+  Widget _sheetSkill(QuietRoomTokens t, SheetSkillBranch s,
+      {required bool left}) {
+    final id = s.skill.id;
+    final requested = _requested.contains(s.subject);
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(s.skill.title,
+              key: ValueKey('tree-sheet-skill-title $id'),
+              style: qrText(t,
+                  size: 15, weight: FontWeight.w600, color: t.inkStrong)),
+          if (s.available)
+            for (final e in s.groups.entries) ...[
+              const SizedBox(height: 8),
+              Text(e.key.label,
+                  key: ValueKey('tree-sheet-group $id ${e.key.name}'),
+                  style: qrText(t,
+                      size: 13, weight: FontWeight.w600, color: t.inkMuted)),
+              _pills(e.value,
+                  key: ValueKey('tree-sheet-group-lessons $id ${e.key.name}')),
+            ]
+          else ...[
+            const SizedBox(height: 6),
+            Text(kNotYetAvailableLine,
+                key: ValueKey('tree-not-yet-available $id'),
+                style: qrText(t, size: 13, color: t.inkMuted)),
+            const SizedBox(height: 8),
+            QrSecondaryButton(
+              key: ValueKey('tree-request $id'),
+              label: requested ? kRequestedLine : kRequestSubjectLine,
+              onPressed: requested ||
+                      _requesting.contains(s.subject) ||
+                      _requestStore == null
+                  ? null
+                  : () => unawaited(_request(s.subject)),
+            ),
+          ],
+        ],
+      ),
+    );
+    const stub = Padding(
+      padding: EdgeInsets.only(top: 22),
+      child: TreeTwig(length: _stub),
+    );
+    return Row(
+      key: ValueKey('tree-sheet-skill $id'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!left) stub,
+        Expanded(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: t.surface,
+              border: Border.all(color: t.border),
+              borderRadius: BorderRadius.circular(_pillRadius),
+            ),
+            child: body,
+          ),
+        ),
+        if (left) stub,
+      ],
+    );
+  }
 
   /// The node's status mark, from the progress marks: a filled check when done, a gold ring
   /// when ready, a ring while growing, a dashed ring while locked.
@@ -1016,6 +1434,9 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
               onPressed: () => _openIDidIt(b),
             ),
           ],
+          // The skill's lessons sit inside it (plan 2026-12-26, Task 2.2, #493).
+          if (_lessons.bySkill[b.skill.id] case final pills?)
+            _pills(pills, key: ValueKey('tree-skill-lessons ${b.skill.id}')),
         ],
       ),
     );

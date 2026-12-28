@@ -1,6 +1,8 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// All goals (plan 2026-11-30, Task 15). It lists:
+// All goals (plan 2026-11-30, Task 15). It lists, Core skills first (plan 2026-12-26, Task 2.2,
+// #641, PIN-4: the core skills panel sits above Main goal and the other goal sections, with
+// the headings unchanged):
 //   * the main goal ([mainGoalOf], goal_tree_widget.dart): the active goal due first, with its
 //     skills done ("2 of 7 skills done");
 //   * the other goals, each with its skills done, and "Paused", "Dropped" or "Complete" when it
@@ -252,6 +254,11 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
         children: [
           const QrHeading(kQuestLogTitle, key: ValueKey('goals-title')),
+          // Core skills come first, above the goal sections (board Progress, #641, PIN-4).
+          if (skills != null) ...[
+            _heading(t, 'Core skills'),
+            CoreSkillBars(skills: skills),
+          ],
           if (_goals.bigGoals.isEmpty) ...[
             const SizedBox(height: 12),
             Text(kNoGoalLine, style: qrText(t, size: 15, color: t.inkMuted)),
@@ -277,10 +284,6 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [for (final b in others) _row(t, b)],
             ),
-          ],
-          if (skills != null) ...[
-            _heading(t, 'Core skills'),
-            CoreSkillBars(skills: skills),
           ],
           const SizedBox(height: 12),
           Align(
