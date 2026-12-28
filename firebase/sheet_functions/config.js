@@ -39,6 +39,10 @@ module.exports = {
   MONTHLY_SKILL_SORT_CAP: 60,
   // The most items one sort takes. A larger request is refused before the count.
   MAX_SORT_ITEMS: 300,
+  // The most characters one sort sends to the model: the sum of each sent item's surface,
+  // meaning and kind lengths, in item order. Once an item does not fit, it and every later
+  // item cost only themselves: none is sent, and each reply entry is null (skills.js).
+  MAX_SORT_CHARS: 60000,
   // The most small goals one sort takes.
   MAX_SORT_GOALS: 20,
 };

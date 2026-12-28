@@ -14,6 +14,9 @@
 // - An item with a blank surface, or a field longer than MAX_FIELD_CHARS, costs only that
 //   item: it is never sent to the model, and its reply entry is null. The other items sort.
 //   A request whose items are all like that gets all nulls, with no count and no model call.
+// - The items sent share one budget, MAX_SORT_CHARS (config.js): the sum of surface, meaning
+//   and kind lengths. The first item that does not fit, and every item after it, is never
+//   sent to the model, and its reply entry is null, as for an item the sort cannot read.
 // - Each sort adds 1 to `skillSorts` on users/{uid}/jp_usage/{yyyy-mm}, which only the
 //   server writes, before the model call. At MONTHLY_SKILL_SORT_CAP the sort is never sent
 //   to the model, and the callable throws `resource-exhausted`, as a failed sort throws.
@@ -63,7 +66,8 @@ const fits = (value) => value.length <= MAX_FIELD_CHARS;
 
 /** The goals and items of [data], or a SortError `invalid-argument`. An item the sort
  * cannot read (a blank surface, or a field longer than MAX_FIELD_CHARS) is null at its
- * position, so one such item never refuses the request. */
+ * position, so one such item never refuses the request. Once the readable items pass
+ * cfg.MAX_SORT_CHARS, that item and every later one is null too. */
 function checkInput(data, cfg = config) {
   const bad = (why) => new SortError('invalid-argument', why);
   if (!data || typeof data !== 'object') throw bad('the request holds no goals and items');
@@ -80,11 +84,19 @@ function checkInput(data, cfg = config) {
     return { id, canDo, keyPhrase };
   });
   if (new Set(outGoals.map((g) => g.id)).size !== outGoals.length) throw bad('two goals share an id');
+  let chars = 0;
+  let spent = false;
   const outItems = items.map((i) => {
     const fields = i ? [i.surface, i.meaning === undefined ? '' : i.meaning, i.kind === undefined ? '' : i.kind] : [];
     if (!i || !fields.every(isText)) throw bad('an item is not {surface, meaning, kind}');
     const [surface, meaning, kind] = fields;
     if (!surface.trim() || !fields.every(fits)) return null;
+    const size = surface.length + meaning.length + kind.length;
+    if (spent || chars + size > cfg.MAX_SORT_CHARS) {
+      spent = true;
+      return null;
+    }
+    chars += size;
     return { surface, meaning, kind };
   });
   return { goals: outGoals, items: outItems };

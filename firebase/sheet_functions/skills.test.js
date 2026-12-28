@@ -204,6 +204,60 @@ test('a request with no item the sort can read gets all nulls, with no count and
   }
 });
 
+// ---- the character budget ----------------------------------------------------
+
+// The ITEMS field lengths, summed by hand: 水 water word is 10, お会計 the bill word is 15,
+// ねこ cat word is 9.
+const SENT = [
+  { n: 0, surface: '水', meaning: 'water', kind: 'word' },
+  { n: 1, surface: 'お会計', meaning: 'the bill', kind: 'word' },
+  { n: 2, surface: 'ねこ', meaning: 'cat', kind: 'word' },
+];
+
+test('items past the character budget get null, are not sent, and the items inside it sort', async () => {
+  const rows = {
+    // The first two fill the budget exactly, so the third is past it.
+    'a budget of 25': { budget: 25, items: ITEMS, want: ['k1', 'k2', null], sent: SENT.slice(0, 2) },
+    // The second does not fit, so the third is past the budget though it alone would fit.
+    'a budget of 24': { budget: 24, items: ITEMS, want: ['k1', null, null], sent: SENT.slice(0, 1) },
+    // An item the sort cannot read spends none of the budget.
+    'an unreadable item first': {
+      budget: 25, items: [UNREADABLE['a meaning over the field cap'], ...ITEMS],
+      want: [null, 'k1', 'k2', null], sent: SENT.slice(0, 2),
+    },
+    'a budget all items fit': { budget: 34, items: ITEMS, want: ['k1', 'k2', 'k1'], sent: SENT },
+  };
+  for (const [name, { budget, items, want, sent }] of Object.entries(rows)) {
+    const { db, model, result } = run(signedIn({ goals: GOALS, items }), {
+      cfg: { ...config, MAX_SORT_CHARS: budget },
+      model: fakeModel({ skills: ['k1', 'k2', 'k1'] }),
+    });
+    assert.deepEqual(await result, { skills: want }, name);
+    assert.deepEqual(db.docs.get(USAGE), { [USAGE_FIELD]: 1 }, name);
+    assert.deepEqual(JSON.parse(model.calls[0].content).items, sent, name);
+  }
+});
+
+test('a request whose first item is past the budget gets all nulls, with no count and no model call', async () => {
+  const { db, model, result } = run(signedIn({ goals: GOALS, items: ITEMS }), {
+    cfg: { ...config, MAX_SORT_CHARS: 9 },
+  });
+  assert.deepEqual(await result, { skills: [null, null, null] });
+  assert.equal(db.docs.size, 0);
+  assert.equal(model.calls.length, 0);
+});
+
+test('the shipped budget sends far fewer characters than the item and field caps allow', async () => {
+  const full = 'x'.repeat(MAX_FIELD_CHARS);
+  const items = Array.from({ length: config.MAX_SORT_ITEMS }, () => ({ surface: full, meaning: full, kind: full }));
+  const { model, result } = run(signedIn({ goals: GOALS, items }), { model: fakeModel({ skills: [] }) });
+  const { skills } = await result;
+  const fit = Math.floor(config.MAX_SORT_CHARS / (3 * MAX_FIELD_CHARS));
+  assert.ok(fit < config.MAX_SORT_ITEMS);
+  assert.equal(skills.length, config.MAX_SORT_ITEMS);
+  assert.equal(JSON.parse(model.calls[0].content).items.length, fit);
+});
+
 test('placeSkills puts null where an item was not sent', () => {
   const a = { surface: 'a', meaning: '', kind: '' };
   assert.deepEqual(placeSkills([], []), []);
@@ -292,7 +346,7 @@ test('checkInput keeps only the fields the sort reads', () => {
 
 test('config.js names the sort model and positive caps', () => {
   assert.match(config.SKILL_SORT_MODEL, /^[a-z0-9-]+\/[^/\s]+$/);
-  for (const k of ['MONTHLY_SKILL_SORT_CAP', 'MAX_SORT_ITEMS', 'MAX_SORT_GOALS', 'SKILL_SORT_MAX_TOKENS']) {
+  for (const k of ['MONTHLY_SKILL_SORT_CAP', 'MAX_SORT_ITEMS', 'MAX_SORT_GOALS', 'MAX_SORT_CHARS', 'SKILL_SORT_MAX_TOKENS']) {
     assert.ok(Number.isInteger(config[k]) && config[k] >= 1, k);
   }
 });

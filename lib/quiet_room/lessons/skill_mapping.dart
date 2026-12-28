@@ -32,10 +32,6 @@ const String kSheetSkillPrefix = 'sheet:';
 /// The sheet skill id of the upload [materialId].
 String sheetSkillId(String materialId) => '$kSheetSkillPrefix$materialId';
 
-/// True when [skillId] names a sheet skill ([sheetSkillId]), not a small goal.
-bool isSheetSkillId(String? skillId) =>
-    skillId != null && skillId.startsWith(kSheetSkillPrefix);
-
 /// The labels of the two groups inside a sheet skill.
 const String kSheetSkillVocabularyLabel = 'Vocabulary';
 const String kSheetSkillGrammarLabel = 'Grammar';

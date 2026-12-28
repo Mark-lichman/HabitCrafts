@@ -998,7 +998,8 @@ void main() {
       '(End states 4 and 15)', () {
     // courseLessonSheets is the one seam Home, the daily practice launch, the session page
     // and Your tree read ready sheets through. The override stands in only for the Firebase
-    // read inside readySheetLean, so these cases fail if the seam stops joining it.
+    // read inside readySheets (the reader courseLessonSheets joins), so these cases fail if
+    // the seam stops joining it.
     tearDown(() => debugReadySheetLeanOverride = null);
 
     /// Your tree as the app builds it: no loadSheets, so it reads courseLessonSheets.
