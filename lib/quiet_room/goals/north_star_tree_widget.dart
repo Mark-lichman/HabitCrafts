@@ -325,7 +325,7 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
       TreeTrunk(
         trunkKey: key,
         width: _trunkWidth,
-        left: _branchLength,
+        left: _trunkInset,
         bottom: 12,
         child: Padding(
           padding: const EdgeInsets.only(left: 16),
@@ -343,8 +343,11 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
   /// The trunk's width here, thinner than the goal tree's.
   static const double _trunkWidth = 3;
 
-  /// A branch's twig, and the trunk's inset from the left edge.
+  /// A branch's twig length.
   static const double _branchLength = 14;
+
+  /// The trunk's inset from the left edge, kept apart from the twig length.
+  static const double _trunkInset = 14;
 
   /// The line under a goal's end state: its skills done, and its status when not active.
   static String _detail(NorthStarNode node) {
