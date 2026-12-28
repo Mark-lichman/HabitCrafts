@@ -59,6 +59,8 @@ import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart'
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 import 'package:habit_craft/quiet_room/goals/subject_request_store.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
 import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart'
     show SheetSkillGroup, sheetSkillId;
 import 'package:habit_craft/quiet_room/materials.dart' show kVettedSubjects;
@@ -1573,7 +1575,8 @@ void main() {
         {Map<String, Set<String>>? links,
         SubjectRequestStore? requests,
         double width = 1000,
-        Future<void> Function(JpStoreMemory store)? seed}) async {
+        Future<void> Function(JpStoreMemory store)? seed,
+        void Function()? onLoadSheets}) async {
       final store = await tester.runAsync(() async {
         final s = await storeWith(coffeeMastery());
         await seed?.call(s);
@@ -1589,7 +1592,10 @@ void main() {
           goals: FakeGoals(twoActiveGoals()),
           store: store,
           catalog: catalog,
-          loadSheets: () async => littleSheets(),
+          loadSheets: () async {
+            onLoadSheets?.call();
+            return littleSheets();
+          },
           loadSheetGoals: () async =>
               links ??
               {
@@ -1728,6 +1734,41 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets(
+        'a tap on a pill opens its sheet lesson page, and the tree loads '
+        'again after the page closes', (tester) async {
+      var loads = 0;
+      await pumpLittle(tester, 'coffee', onLoadSheets: () => loads++);
+      final before = loads;
+      expect(before, greaterThan(0));
+      expect(find.byType(SheetLessonPage), findsNothing);
+
+      final pill = lessonPill('L01.1');
+      await tester.ensureVisible(pill);
+      await tester.tap(pill);
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+          tester.widget<SheetLessonPage>(find.byType(SheetLessonPage)).lessonId,
+          'L01.1');
+
+      Navigator.of(tester.element(find.byType(SheetLessonPage))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+      expect(find.byType(SheetLessonPage), findsNothing);
+      expect(lessonPill('L01.1'), findsOneWidget);
+      expect(loads, greaterThan(before),
+          reason: 'the tree loads again after its lesson page closes');
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('the lesson just done wears the gold ring', (tester) async {
       await pumpLittle(tester, 'coffee',
