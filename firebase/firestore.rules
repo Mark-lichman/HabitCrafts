@@ -309,6 +309,22 @@ service cloud.firestore {
       allow read, write: if jpOwner(uid);
     }
 
+    // A request for a subject that is not yet vetted (plan
+    // 2026-12-26-two-trees-and-design-gaps, Task 2.3, D13, PIN-13). The app
+    // saves it once, with the subject and the server time, at the Request
+    // button. Only the owner, with the same check as the record, may create
+    // and read it. No client may update or delete it, so a second write to
+    // the same subject is refused and the first record stays. Account delete
+    // removes it with the rest of users/{uid}.
+    match /users/{uid}/subject_requests/{subject} {
+      allow read: if jpOwner(uid);
+      allow create: if jpOwner(uid)
+          && request.resource.data.keys().hasOnly(['subject', 'requestedAt'])
+          && request.resource.data.subject is string
+          && request.resource.data.requestedAt == request.time;
+      allow update, delete: if false;
+    }
+
     match /ff_user_push_notifications/{id} {
       allow read, update, delete: if false;
       allow create: if signedIn() && /databases/$(database)/documents/users/$(request.auth.uid) == request.resource.data.sender;
