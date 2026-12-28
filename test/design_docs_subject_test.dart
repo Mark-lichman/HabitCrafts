@@ -105,6 +105,14 @@ String _sd4(String md) {
   return md.substring(start, end == -1 ? md.length : end);
 }
 
+/// The design doc's `### Delete` section, from its heading line to the next level 2 heading.
+String _deleteSection(String md) {
+  final start = RegExp(r'^### Delete', multiLine: true).firstMatch(md)?.start;
+  expect(start, isNotNull, reason: 'the design doc has no ### Delete section');
+  final end = RegExp(r'^## ', multiLine: true).firstMatch(md.substring(start!));
+  return md.substring(start, end == null ? md.length : start + end.start);
+}
+
 void main() {
   final design = _read(_designPath);
   final opm = _read(_opmPath);
@@ -213,10 +221,32 @@ void main() {
     });
 
     test('its Delete section points at #560', () {
-      final start = design.indexOf('Delete');
-      expect(start, isNot(-1));
-      expect(design, contains('#560'));
+      expect(_deleteSection(design), contains('#560'));
       expect(design, isNot(contains('Delete Lesson 3?')));
+    });
+
+    test('the Delete slice ends at the next level 2 heading', () {
+      const doc = '## A\n#560\n### Delete\nNo issue here.\n## B\n#560\n';
+      expect(_deleteSection(doc), isNot(contains('#560')));
+      expect(_deleteSection('### Delete\nIssue #560.\n'), contains('#560'));
+    });
+  });
+
+  group('the course item rule (plan 2026-12-26, D3)', () {
+    const rule = 'A course item that matches no small goal joins no sheet '
+        'skill and does not vote';
+
+    test('SD4 states it', () {
+      expect(_oneLine(_sd4(opm)), contains(rule));
+    });
+
+    test('the design doc states it in the Little tree bullet', () {
+      final flat = _oneLine(design);
+      final bullet = flat.indexOf('**The Little tree reads an AI sort');
+      expect(bullet, isNot(-1));
+      final next = flat.indexOf('- **', bullet + 1);
+      expect(flat.substring(bullet, next == -1 ? flat.length : next),
+          contains(rule));
     });
   });
 }

@@ -57,6 +57,14 @@ final _cardNames = <String, String>{
   'docs/design/lessons-and-learning-tree.md': 'Little tree',
 };
 
+/// The see-link label each doc gives the tree card. D20 names the Little tree in See your tree,
+/// so the design doc reads "See your Little tree". Task 5.1 points both entries at
+/// [kSeeYourTree] once it renames the constant.
+final _seeLinks = <String, String>{
+  'docs/japanese-lessons.md': kSeeYourTree,
+  'docs/design/lessons-and-learning-tree.md': 'See your Little tree',
+};
+
 void main() {
   final passages = <String, String Function()>{
     'docs/japanese-lessons.md': _lessonsDocHome,
@@ -84,7 +92,7 @@ void main() {
         expect(home, contains('separate ${_cardNames[entry.key]} card'));
         expect(home, contains('by stage'));
         expect(home, contains('stage icon and name'));
-        expect(home, contains(kSeeYourTree));
+        expect(home, contains(_seeLinks[entry.key]));
       });
     });
   }
