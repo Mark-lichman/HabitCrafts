@@ -155,6 +155,7 @@ Future<void> _link(WidgetTester tester, _Saves saves,
     String subject = kSubjectJapanese,
     List<String> chosen = const ['k1'],
     Duration sortTimeout = kSkillSortTimeout,
+    List<SheetSortItem> items = _items,
     bool settle = true}) async {
   await tester.pumpWidget(MaterialApp(
     home: Builder(
@@ -170,7 +171,7 @@ Future<void> _link(WidgetTester tester, _Saves saves,
                   _goal('k1', const []),
                   _goal('k2', const [], canDo: 'Ask for the bill'),
                 ],
-                items: _items,
+                items: items,
                 subject: subject,
                 sort: sort,
                 sortTimeout: sortTimeout,
@@ -695,6 +696,156 @@ void main() {
       ]);
       expect([for (final i in items) (i.id, i.kind)],
           [('a', 'word'), ('p', 'pattern'), ('b', 'word')]);
+    });
+  });
+
+  group('One item the sort cannot read costs that item, not the sort (D3)', () {
+    /// The lessons of a sheet of two words, a pattern, its example and [tables].
+    List<LessonSheet> sheetsWith(List<Map<String, Object?>> tables) =>
+        buildLeanSheets(LeanDoc.fromJson({
+          'sheets': [
+            {..._record('m1'), 'tables': tables}
+          ]
+        }));
+
+    const cells = [
+      ['', 'plain', 'polite'],
+      ['eat', 'たべる', 'たべます'],
+      ['drink', 'のむ', 'のみます'],
+    ];
+    const untitled = <String, Object?>{
+      'cells': cells,
+      'marked': [
+        [1, 2]
+      ],
+    };
+
+    List<LessonItem> itemsOf(List<LessonSheet> sheets) => [
+          for (final s in sheets)
+            for (final l in s.lessons) ...l.items
+        ];
+
+    test('an untitled table is left out, and the other items are sent', () {
+      final sheets = sheetsWith([untitled]);
+      // The sheet does hold the table, with a blank label.
+      final table = itemsOf(sheets).where((i) => i.id == 'm1.t0').toList();
+      expect([for (final t in table) (t.kind, t.label, t.en)],
+          [(LessonItemKind.table, '', '')]);
+
+      expect([for (final i in sheetSortItemsOf(sheets)) (i.id, i.surface)],
+          [('m1.水', '水'), ('m1.p0', '〜を ください'), ('m1.ねこ', 'ねこ')]);
+    });
+
+    test('a table with a title is sent, and a title of spaces is not', () {
+      expect(
+          sheetSortItemsOf(sheetsWith([
+            {...untitled, 'title': 'Polite forms'}
+          ])),
+          contains(const SheetSortItem(
+              id: 'm1.t0',
+              surface: 'Polite forms',
+              meaning: '',
+              kind: 'table')));
+      expect([
+        for (final i in sheetSortItemsOf(sheetsWith([
+          {...untitled, 'title': ' 　'}
+        ])))
+          i.id
+      ], isNot(contains('m1.t0')));
+    });
+
+    test('a blank label with a meaning sends the meaning as the surface', () {
+      const blank = LessonItem(
+          id: 'm1.e0', kind: LessonItemKind.sentence, label: ' ', en: 'Hello.');
+      const nothing =
+          LessonItem(id: 'm1.e1', kind: LessonItemKind.sentence, label: '');
+      const spaces = LessonItem(
+          id: 'm1.e2', kind: LessonItemKind.sentence, label: '', en: ' \n');
+      final items = sheetSortItemsOf([
+        LessonSheet(id: 'm1', number: null, title: '', lessons: [
+          _lesson('m1', 1, [blank, nothing, _item('a'), spaces]),
+        ]),
+      ]);
+      expect(items, const [
+        SheetSortItem(
+            id: 'm1.e0',
+            surface: 'Hello.',
+            meaning: 'Hello.',
+            kind: 'sentence'),
+        SheetSortItem(id: 'a', surface: 'a', meaning: '', kind: 'word'),
+      ]);
+    });
+
+    testWidgets(
+        'a sheet with an untitled table still gets its other items sorted',
+        (tester) async {
+      final saves = _Saves();
+      final caught = CaughtCapture();
+      // The reply is in the order of the items sent.
+      final sort = _Sort((goals, items) => ['k1', null, 'k1']);
+      await _link(tester, saves,
+          sort: sort.call, items: sheetSortItemsOf(sheetsWith([untitled])));
+
+      expect([for (final i in sort.calls.single.$2) i.id],
+          ['m1.水', 'm1.p0', 'm1.ねこ']);
+      expect(saves.list.single.$2, {
+        kGoalIdsField: ['k1'],
+        kLeanSheetIdsField: ['m1'],
+        // The table and the unsorted pattern are left out, so they go to the sheet skill.
+        kSkillOfField: {'m1.水': 'k1', 'm1.ねこ': 'k1'},
+      });
+      expect(caught.reasons, isEmpty);
+    });
+
+    test('the request cuts each long field to the cap, and sends no item id',
+        () {
+      final long = 'あ' * (kSkillSortFieldChars + 40);
+      final cut = 'あ' * kSkillSortFieldChars;
+      final atCap = 'x' * kSkillSortFieldChars;
+      final request = skillSortRequestOf([
+        _goal('k1', const [], canDo: long, keyPhrase: long),
+        _goal('k2', const [], canDo: atCap, keyPhrase: ''),
+      ], [
+        SheetSortItem(id: 'm1.e0', surface: long, meaning: long, kind: long),
+        const SheetSortItem(
+            id: 'm1.水', surface: '水', meaning: 'water', kind: 'word'),
+      ]);
+      expect(request, {
+        'goals': [
+          {'id': 'k1', 'canDo': cut, 'keyPhrase': cut},
+          {'id': 'k2', 'canDo': atCap, 'keyPhrase': ''},
+        ],
+        'items': [
+          {'surface': cut, 'meaning': cut, 'kind': cut},
+          {'surface': '水', 'meaning': 'water', 'kind': 'word'},
+        ],
+      });
+    });
+
+    test('a cut never splits a surrogate pair', () {
+      // 😀 is two UTF-16 units, and the cap falls between them.
+      final text = '${'x' * (kSkillSortFieldChars - 1)}😀tail';
+      expect(skillSortField(text), 'x' * (kSkillSortFieldChars - 1));
+      // A pair that ends at the cap is kept whole.
+      final whole = '${'x' * (kSkillSortFieldChars - 2)}😀tail';
+      expect(skillSortField(whole), '${'x' * (kSkillSortFieldChars - 2)}😀');
+      expect(skillSortField('😀'), '😀');
+      expect(skillSortField(''), '');
+    });
+
+    test('the field cap is the one the callable holds', () {
+      final source =
+          File('firebase/sheet_functions/skills.js').readAsStringSync();
+      final caps = RegExp(r'^const MAX_FIELD_CHARS = (\d+);$', multiLine: true)
+          .allMatches(source)
+          .toList();
+      expect(caps, hasLength(1));
+      expect(int.parse(caps.single.group(1)!), kSkillSortFieldChars);
+      // The app names the cap only through the constant.
+      final app = File('lib/quiet_room/sheets/goal_linking_widget.dart')
+          .readAsStringSync();
+      expect(RegExp(r'\b' '$kSkillSortFieldChars' r'\b').allMatches(app),
+          hasLength(1));
     });
   });
 }

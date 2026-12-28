@@ -9,8 +9,11 @@
 // - It accepts only a signed-in caller. No sign-in, or an anonymous one, is refused before
 //   anything else runs.
 // - A request with no goal, no item, more than MAX_SORT_GOALS goals or more than
-//   MAX_SORT_ITEMS items (config.js), or a field of the wrong shape, is refused before
-//   the count.
+//   MAX_SORT_ITEMS items (config.js), or a field that is not text, is refused before
+//   the count. So is a goal with a blank id or a field longer than MAX_FIELD_CHARS.
+// - An item with a blank surface, or a field longer than MAX_FIELD_CHARS, costs only that
+//   item: it is never sent to the model, and its reply entry is null. The other items sort.
+//   A request whose items are all like that gets all nulls, with no count and no model call.
 // - Each sort adds 1 to `skillSorts` on users/{uid}/jp_usage/{yyyy-mm}, which only the
 //   server writes, before the model call. At MONTHLY_SKILL_SORT_CAP the sort is never sent
 //   to the model, and the callable throws `resource-exhausted`, as a failed sort throws.
@@ -55,7 +58,12 @@ function text(value, { required }) {
   return value;
 }
 
-/** The goals and items of [data], or a SortError `invalid-argument`. */
+const isText = (value) => typeof value === 'string';
+const fits = (value) => value.length <= MAX_FIELD_CHARS;
+
+/** The goals and items of [data], or a SortError `invalid-argument`. An item the sort
+ * cannot read (a blank surface, or a field longer than MAX_FIELD_CHARS) is null at its
+ * position, so one such item never refuses the request. */
 function checkInput(data, cfg = config) {
   const bad = (why) => new SortError('invalid-argument', why);
   if (!data || typeof data !== 'object') throw bad('the request holds no goals and items');
@@ -73,13 +81,21 @@ function checkInput(data, cfg = config) {
   });
   if (new Set(outGoals.map((g) => g.id)).size !== outGoals.length) throw bad('two goals share an id');
   const outItems = items.map((i) => {
-    const surface = i && text(i.surface, { required: true });
-    const meaning = i && text(i.meaning === undefined ? '' : i.meaning, { required: false });
-    const kind = i && text(i.kind === undefined ? '' : i.kind, { required: false });
-    if (surface === null || meaning === null || kind === null || !i) throw bad('an item is not {surface, meaning, kind}');
+    const fields = i ? [i.surface, i.meaning === undefined ? '' : i.meaning, i.kind === undefined ? '' : i.kind] : [];
+    if (!i || !fields.every(isText)) throw bad('an item is not {surface, meaning, kind}');
+    const [surface, meaning, kind] = fields;
+    if (!surface.trim() || !fields.every(fits)) return null;
     return { surface, meaning, kind };
   });
   return { goals: outGoals, items: outItems };
+}
+
+/** The reply for [items] (checkInput's, with null for an item that is not sent) from
+ * [sorted], the entries of the items that were sent, in order: null at each position that
+ * was not sent. */
+function placeSkills(items, sorted) {
+  let next = 0;
+  return items.map((i) => (i === null ? null : sorted[next++]));
 }
 
 /** The user message: the goals, then the items numbered from 0. */
@@ -127,7 +143,10 @@ async function sortSkills(request, { db, model, now = () => new Date(), cfg = co
   if (!auth || typeof auth.uid !== 'string' || !auth.uid || provider === 'anonymous') {
     throw new SortError('unauthenticated', 'sign in to sort a sheet');
   }
-  const { goals, items } = checkInput(request.data, cfg);
+  const { goals, items: checked } = checkInput(request.data, cfg);
+  const items = checked.filter((i) => i !== null);
+  // Nothing to send: every item goes to the sheet skill, and no sort is counted.
+  if (items.length === 0) return { skills: placeSkills(checked, []) };
   const usageRef = db.doc(usagePath(auth.uid, now()));
   if (!(await countSort(db, usageRef, cfg.MONTHLY_SKILL_SORT_CAP))) {
     throw new SortError('resource-exhausted', 'the monthly skill sort cap is reached');
@@ -150,7 +169,7 @@ async function sortSkills(request, { db, model, now = () => new Date(), cfg = co
   } catch {
     throw new SortError('internal', 'the model reply is not JSON');
   }
-  return { skills: readSkills(doc, goals, items.length) };
+  return { skills: placeSkills(checked, readSkills(doc, goals, items.length)) };
 }
 
 let cachedTriggers = null;
@@ -211,6 +230,7 @@ module.exports = {
   SortError,
   USAGE_FIELD,
   checkInput,
+  placeSkills,
   readSkills,
   sortContent,
   sortSkills,

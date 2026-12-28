@@ -9,7 +9,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const config = require('./config.js');
-const { SortError, USAGE_FIELD, checkInput, readSkills, sortSkills } = require('./skills.js');
+const {
+  MAX_FIELD_CHARS, SortError, USAGE_FIELD, checkInput, placeSkills, readSkills, sortSkills,
+} = require('./skills.js');
 
 const NOW = new Date(Date.UTC(2026, 11, 27, 9));
 const USAGE = 'users/u1/jp_usage/2026-12';
@@ -125,12 +127,17 @@ test('a request of the wrong shape is refused before the count', async () => {
     {},
     { goals: [], items: ITEMS },
     { goals: GOALS, items: [] },
-    { goals: GOALS, items: [{ surface: '', meaning: 'x', kind: 'word' }] },
     { goals: GOALS, items: [{ surface: 7 }] },
+    { goals: GOALS, items: [ITEMS[0], null] },
+    { goals: GOALS, items: [ITEMS[0], 'ねこ'] },
+    { goals: GOALS, items: [ITEMS[0], { meaning: 'cat', kind: 'word' }] },
+    { goals: GOALS, items: [ITEMS[0], { surface: 'ねこ', meaning: 7 }] },
+    { goals: GOALS, items: [ITEMS[0], { surface: 'ねこ', kind: ['word'] }] },
     { goals: [{ id: 'k1', canDo: 3 }], items: ITEMS },
+    { goals: [{ id: ' ', canDo: 'x' }], items: ITEMS },
+    { goals: [{ id: 'k1', canDo: 'x'.repeat(MAX_FIELD_CHARS + 1) }], items: ITEMS },
     { goals: [GOALS[0], GOALS[0]], items: ITEMS },
     { goals: Array.from({ length: config.MAX_SORT_GOALS + 1 }, (_, n) => ({ id: `g${n}`, canDo: 'x' })), items: ITEMS },
-    { goals: GOALS, items: [{ surface: 'x'.repeat(10000), meaning: '', kind: 'word' }] },
   ];
   for (const data of bad) {
     const { db, model, result } = run(signedIn(data));
@@ -138,6 +145,71 @@ test('a request of the wrong shape is refused before the count', async () => {
     assert.equal(db.docs.size, 0);
     assert.equal(model.calls.length, 0);
   }
+});
+
+// ---- an item the sort cannot read --------------------------------------------
+
+// Each row is one item the sort cannot read. The expected replies below are written out by
+// hand, never computed by skills.js.
+const OVER = 'x'.repeat(MAX_FIELD_CHARS + 1);
+const UNREADABLE = {
+  'an empty surface': { surface: '', meaning: 'an untitled table', kind: 'table' },
+  'a surface of spaces': { surface: ' 　\n', meaning: '', kind: 'table' },
+  'a surface over the field cap': { surface: OVER, meaning: '', kind: 'sentence' },
+  'a meaning over the field cap': { surface: '長い', meaning: OVER, kind: 'sentence' },
+  'a kind over the field cap': { surface: '長い', meaning: 'long', kind: OVER },
+};
+
+test('one item the sort cannot read costs that item, and the others still sort', async () => {
+  for (const [name, item] of Object.entries(UNREADABLE)) {
+    // The model answers the items it was sent, in order: 水, お会計, ねこ.
+    const places = {
+      first: { items: [item, ...ITEMS], want: [null, 'k1', 'k2', 'k1'] },
+      middle: { items: [ITEMS[0], item, ITEMS[1], ITEMS[2]], want: ['k1', null, 'k2', 'k1'] },
+      last: { items: [...ITEMS, item], want: ['k1', 'k2', 'k1', null] },
+      'first and last': { items: [item, ...ITEMS, item], want: [null, 'k1', 'k2', 'k1', null] },
+    };
+    for (const [place, { items, want }] of Object.entries(places)) {
+      const { db, model, result } = run(signedIn({ goals: GOALS, items }),
+        { model: fakeModel({ skills: ['k1', 'k2', 'k1'] }) });
+      assert.deepEqual(await result, { skills: want }, `${name}, ${place}`);
+      assert.deepEqual(db.docs.get(USAGE), { [USAGE_FIELD]: 1 }, `${name}, ${place}`);
+      // The model reads the other items only, numbered from 0, and never the unreadable one.
+      const sent = JSON.parse(model.calls[0].content).items;
+      assert.deepEqual(sent, [
+        { n: 0, surface: '水', meaning: 'water', kind: 'word' },
+        { n: 1, surface: 'お会計', meaning: 'the bill', kind: 'word' },
+        { n: 2, surface: 'ねこ', meaning: 'cat', kind: 'word' },
+      ], `${name}, ${place}`);
+    }
+  }
+});
+
+test('a field at the cap itself is read', async () => {
+  const atCap = 'x'.repeat(MAX_FIELD_CHARS);
+  const items = [{ surface: atCap, meaning: atCap, kind: atCap }, ITEMS[0]];
+  const { model, result } = run(signedIn({ goals: GOALS, items }), { model: fakeModel({ skills: ['k2', 'k1'] }) });
+  assert.deepEqual(await result, { skills: ['k2', 'k1'] });
+  assert.equal(JSON.parse(model.calls[0].content).items[0].surface, atCap);
+});
+
+test('a request with no item the sort can read gets all nulls, with no count and no model call', async () => {
+  for (const [name, item] of Object.entries(UNREADABLE)) {
+    for (const items of [[item], [item, item]]) {
+      const { db, model, result } = run(signedIn({ goals: GOALS, items }));
+      assert.deepEqual(await result, { skills: items.map(() => null) }, name);
+      assert.equal(db.docs.size, 0, name);
+      assert.equal(model.calls.length, 0, name);
+    }
+  }
+});
+
+test('placeSkills puts null where an item was not sent', () => {
+  const a = { surface: 'a', meaning: '', kind: '' };
+  assert.deepEqual(placeSkills([], []), []);
+  assert.deepEqual(placeSkills([null, null], []), [null, null]);
+  assert.deepEqual(placeSkills([a, null, a], ['k1', null]), ['k1', null, null]);
+  assert.deepEqual(placeSkills([null, a, a], ['k1', 'k2']), [null, 'k1', 'k2']);
 });
 
 // ---- the monthly cap ---------------------------------------------------------
@@ -200,11 +272,19 @@ test('a failed model call is unavailable, and its message is not passed on', asy
 test('checkInput keeps only the fields the sort reads', () => {
   const out = checkInput({
     goals: [{ id: 'k1', canDo: 'Order', keyPhrase: 'x', extra: 1 }],
-    items: [{ surface: '水', meaning: 'water', kind: 'word', id: 'sheetA.水' }],
+    items: [
+      { surface: '水', meaning: 'water', kind: 'word', id: 'sheetA.水' },
+      { surface: '', meaning: 'an untitled table', kind: 'table', id: 'sheetA.t0' },
+      { surface: 'ねこ' },
+    ],
   });
   assert.deepEqual(out, {
     goals: [{ id: 'k1', canDo: 'Order', keyPhrase: 'x' }],
-    items: [{ surface: '水', meaning: 'water', kind: 'word' }],
+    items: [
+      { surface: '水', meaning: 'water', kind: 'word' },
+      null,
+      { surface: 'ねこ', meaning: '', kind: '' },
+    ],
   });
 });
 

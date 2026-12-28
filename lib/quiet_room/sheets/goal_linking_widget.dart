@@ -20,7 +20,9 @@
 // with a timeout. Each item the reply places under a linked goal goes into the material's
 // [kSkillOfField], saved beside [kGoalIdsField] in one material update. A failed or slow sort
 // is reported and saves an empty map, so every item goes to the sheet skill and the link
-// still saves. An unvetted subject gets no call.
+// still saves. An unvetted subject gets no call. An item with nothing for the sort to read,
+// as an untitled table has, is left out of the request ([sheetSortItemsOf]), and a long field
+// is cut ([skillSortRequestOf]), so one such item never costs the sheet its sort.
 //
 // Your tree reads the links ([SheetGoalLinks.bySheet]) and hands them to the tree model
 // (learning_tree.dart): a linked goal is no gap, and the sheet shows under it.
@@ -36,7 +38,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/course_source_firebase.dart' show kSheetReadTimeout;
 import '/quiet_room/goals/goal_model.dart' show SmallGoal;
 import '/quiet_room/goals/goal_source.dart';
-import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
+import '/quiet_room/lessons/lesson_model.dart' show LessonItem, LessonSheet;
 import '/quiet_room/materials.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
@@ -102,8 +104,33 @@ class SheetSortItem {
   String toString() => 'SheetSortItem($id, $surface, $kind)';
 }
 
+/// The longest field the sort callable reads: `MAX_FIELD_CHARS` in
+/// firebase/sheet_functions/skills.js. A longer goal field refuses the whole request there,
+/// so [skillSortRequestOf] cuts each field to it.
+const int kSkillSortFieldChars = 500;
+
+/// [text] cut to [kSkillSortFieldChars] UTF-16 units, as the callable counts them, and never
+/// between the halves of a surrogate pair.
+String skillSortField(String text) {
+  if (text.length <= kSkillSortFieldChars) return text;
+  final last = text.codeUnitAt(kSkillSortFieldChars - 1);
+  final splitsPair = last >= 0xD800 && last <= 0xDBFF;
+  return text.substring(
+      0, splitsPair ? kSkillSortFieldChars - 1 : kSkillSortFieldChars);
+}
+
+/// What the sort reads as the surface of [item]: its label, else its meaning when the label
+/// is blank, as an untitled table's is. Null when both are blank: the sort has nothing to
+/// read.
+String? _sortSurfaceOf(LessonItem item) {
+  if (item.label.trim().isNotEmpty) return item.label;
+  if (item.en.trim().isNotEmpty) return item.en;
+  return null;
+}
+
 /// The items of [sheets] the AI sort places: each lesson item once, in sheet and lesson
-/// order.
+/// order. An item with nothing for the sort to read ([_sortSurfaceOf]) is left out, so it
+/// goes to the sheet skill and the other items still sort.
 List<SheetSortItem> sheetSortItemsOf(Iterable<LessonSheet> sheets) {
   final seen = <String>{};
   return [
@@ -111,33 +138,48 @@ List<SheetSortItem> sheetSortItemsOf(Iterable<LessonSheet> sheets) {
       for (final l in s.lessons)
         for (final i in l.items)
           if (seen.add(i.id))
-            SheetSortItem(
-                id: i.id, surface: i.label, meaning: i.en, kind: i.kind.name),
+            if (_sortSurfaceOf(i) case final String surface)
+              SheetSortItem(
+                  id: i.id, surface: surface, meaning: i.en, kind: i.kind.name),
   ];
 }
+
+/// The request the [kSkillSortFunction] callable takes for [goals] and [items]: each goal's
+/// id, can-do line and key phrase, and each item's surface, meaning and kind, in order, each
+/// field cut by [skillSortField]. An item id is never sent.
+Map<String, Object?> skillSortRequestOf(
+        List<SmallGoal> goals, List<SheetSortItem> items) =>
+    {
+      'goals': [
+        for (final g in goals)
+          {
+            'id': g.id,
+            'canDo': skillSortField(g.canDo),
+            'keyPhrase': skillSortField(g.keyPhrase),
+          }
+      ],
+      'items': [
+        for (final i in items)
+          {
+            'surface': skillSortField(i.surface),
+            'meaning': skillSortField(i.meaning),
+            'kind': skillSortField(i.kind),
+          }
+      ],
+    };
 
 /// Sorts [items] under [goals]: the reply holds one small goal id, or null, per item, in
 /// item order. Throws when the sort fails.
 typedef SkillSort = Future<List<String?>> Function(
     List<SmallGoal> goals, List<SheetSortItem> items);
 
-/// The app's [SkillSort]: the [kSkillSortFunction] callable. It sends each goal's id, can-do
-/// line and key phrase, and each item's surface, meaning and kind, never an item id.
+/// The app's [SkillSort]: the [kSkillSortFunction] callable, sent [skillSortRequestOf].
 Future<List<String?>> firebaseSkillSort(
     List<SmallGoal> goals, List<SheetSortItem> items) async {
   final callable = FirebaseFunctions.instanceFor(region: kSheetFunctionsRegion)
       .httpsCallable(kSkillSortFunction,
           options: HttpsCallableOptions(timeout: kSkillSortTimeout));
-  final reply = await callable.call<Object?>({
-    'goals': [
-      for (final g in goals)
-        {'id': g.id, 'canDo': g.canDo, 'keyPhrase': g.keyPhrase}
-    ],
-    'items': [
-      for (final i in items)
-        {'surface': i.surface, 'meaning': i.meaning, 'kind': i.kind}
-    ],
-  });
+  final reply = await callable.call<Object?>(skillSortRequestOf(goals, items));
   return skillSortReplyOf(reply.data);
 }
 
