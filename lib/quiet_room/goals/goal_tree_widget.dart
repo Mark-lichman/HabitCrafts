@@ -6,7 +6,8 @@
 // Task 11, D8):
 //   * the milestone node: the goal's due day ([milestoneLine]) and its crown, its skills done,
 //     "2 of 7 skills done", under the goal's end state;
-//   * the trunk: a line down the middle from the milestone node to the roots row;
+//   * the trunk: a line down the middle from the milestone node to the roots row, drawn by the
+//     shared trunk ([TreeTrunk], tree_trunk.dart, plan 2026-12-26, Task 1.1);
 //   * the goal skills (small goals) as pills in gate order ([inGateOrder]), two to a row
 //     ([pairsOf]), one each side of the trunk. Each pill holds its can-do, one bar of its items
 //     past Learning ("2 of 3 past Learning"), what it adds, and its status. A locked skill's pill
@@ -97,6 +98,7 @@ import '/quiet_room/progress_marks.dart' show MarkDot, MarkKind, SkillDot;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/tree_trunk.dart';
 import 'all_goals_widget.dart' show AllGoalsWidget;
 import 'big_goal_widget.dart';
 import 'goal_model.dart';
@@ -814,19 +816,10 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
             ),
           const SizedBox(height: 12),
           // The trunk runs down the middle from the milestone node past every pair of skill
-          // pills to the roots row.
-          Stack(children: [
-            Positioned.fill(
-              child: Center(
-                child: SizedBox(
-                  key: const ValueKey('tree-trunk'),
-                  width: _trunkWidth,
-                  height: double.infinity,
-                  child: ColoredBox(color: t.brand300),
-                ),
-              ),
-            ),
-            Column(
+          // pills to the roots row (the shared trunk, tree_trunk.dart).
+          TreeTrunk(
+            trunkKey: const ValueKey('tree-trunk'),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _milestone(t, tree),
@@ -835,7 +828,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
                 _roots(t, tree),
               ],
             ),
-          ]),
+          ),
           if (tree.goal.status == GoalStatus.active) ...[
             const SizedBox(height: 16),
             // A goal with no skills offers a starter tree as its call to action. A goal with
@@ -869,8 +862,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     );
   }
 
-  /// The trunk's width, and the stub that joins a pill to it.
-  static const double _trunkWidth = 4;
+  /// The twig that joins a pill to the trunk.
   static const double _stub = 10;
 
   /// The pill's corner radius: a capsule.
@@ -913,7 +905,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: _branch(t, pair.first, left: true)),
-            const SizedBox(width: _trunkWidth),
+            const SizedBox(width: kTreeTrunkWidth),
             Expanded(
                 child: pair.length > 1
                     ? _branch(t, pair[1], left: false)
@@ -1043,10 +1035,10 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
               borderRadius: BorderRadius.circular(_pillRadius),
             ),
             child: body);
-    // The stub that joins the pill to the trunk, on the trunk's side.
-    final stub = Padding(
-      padding: const EdgeInsets.only(top: 22),
-      child: Container(width: _stub, height: 3, color: t.brand300),
+    // The twig that joins the pill to the trunk, on the trunk's side.
+    const stub = Padding(
+      padding: EdgeInsets.only(top: 22),
+      child: TreeTwig(length: _stub),
     );
     return InkWell(
       key: ValueKey('tree-branch-${b.skill.id}'),

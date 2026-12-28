@@ -5,7 +5,8 @@
 // ([BigGoal.supportsGoalId], goal_model.dart). The goal at the top of a chain of such links is
 // a north star. This page draws it as a tree:
 //   * the north star: a gold node with the goal's end state, at the top;
-//   * the trunk: a line from the north star down past its branches;
+//   * the trunk: a line from the north star down past its branches, drawn by the shared trunk
+//     ([TreeTrunk], tree_trunk.dart, plan 2026-12-26, Task 1.1);
 //   * a branch per supporting goal: its end state, its skills done ("1 of 2 skills done") and
 //     its status when it is not active. A goal that supports a supporting goal hangs under that
 //     goal as a branch of its own, one level in.
@@ -33,6 +34,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/tree_trunk.dart';
 import 'all_goals_widget.dart' show AllGoalsWidget, goalStatusLabel;
 import 'goal_model.dart';
 import 'goal_source.dart';
@@ -320,14 +322,12 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
 
   /// The goals that support [node], each a branch off a trunk line.
   Widget _supporters(QuietRoomTokens t, NorthStarNode node, {Key? key}) =>
-      Stack(children: [
-        Positioned(
-          left: 14,
-          top: 0,
-          bottom: 12,
-          child: Container(key: key, width: 3, color: t.brand300),
-        ),
-        Padding(
+      TreeTrunk(
+        trunkKey: key,
+        width: _trunkWidth,
+        left: _branchLength,
+        bottom: 12,
+        child: Padding(
           padding: const EdgeInsets.only(left: 16),
           child: Column(
             key: ValueKey('north-supporters-${node.goal.id}'),
@@ -338,7 +338,13 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
             ],
           ),
         ),
-      ]);
+      );
+
+  /// The trunk's width here, thinner than the goal tree's.
+  static const double _trunkWidth = 3;
+
+  /// A branch's twig, and the trunk's inset from the left edge.
+  static const double _branchLength = 14;
 
   /// The line under a goal's end state: its skills done, and its status when not active.
   static String _detail(NorthStarNode node) {
@@ -354,7 +360,7 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(children: [
               // The branch leaves the trunk.
-              Container(width: 14, height: 3, color: t.brand300),
+              const TreeTwig(length: _branchLength),
               Expanded(
                 child: InkWell(
                   key: ValueKey('north-branch-${node.goal.id}'),
