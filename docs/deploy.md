@@ -113,10 +113,15 @@ every codebase in that array.
 `sheet_functions` reads a learner's uploaded study sheet. `sheet_functions/index.js`
 defines `extractSheet`, which runs when the app adds a `sheet` material. It also loads
 `renderSheetVoices` from `voices.js` and `cropSheetPictures` from `pictures.js`, which run
-when the learner taps Looks right. Each trigger adds to the account's usage count in
+when the learner taps Looks right, and the callable `sortSheetSkills` from `skills.js`,
+which the goal offer calls when the learner links a sheet to goals. Each function adds to
+the account's usage count in
 `users/{uid}/jp_usage/{yyyy-mm}`
-(`extractions`, `countChecks`, `voices`, `crops`), and only these functions write it. The
-extraction trigger adds both `extractions` and, for its count check, `countChecks`.
+(`extractions`, `countChecks`, `voices`, `skillSorts`, `crops`), and only these functions write it. The
+extraction trigger adds both `extractions` and, for its count check, `countChecks`. The
+skill sort adds `skillSorts`, held to the monthly cap that
+`firebase/sheet_functions/config.js` sets. It uses the same provider key as the
+extraction.
 
 Deploy it after the rules above, in this order:
 
@@ -143,7 +148,7 @@ Deploy it after the rules above, in this order:
    ```
 
 4. **Read the list back.** `firebase functions:list --project tiny-habits-jf61nl` shows
-   `extractSheet`, `renderSheetVoices` and `cropSheetPictures`.
+   `extractSheet`, `renderSheetVoices`, `cropSheetPictures` and `sortSheetSkills`.
 
 The deploy is safe while the in-app upload is off. A build with the upload off adds no
 `sheet` material, so no extraction runs. `docs/runbooks/course-material-upload.md` says

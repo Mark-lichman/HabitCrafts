@@ -27,4 +27,18 @@ module.exports = {
   // the count unless a PDF comes before it (extract.js). A file past the page
   // cap is never read, so its size is not checked.
   MAX_PAGE_BYTES: 20 * 1024 * 1024,
+  // The skill sort (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3): the
+  // sortSheetSkills callable in skills.js places a sheet's items under the small goals the
+  // learner links it to. It calls this OpenRouter model, through the same key.
+  SKILL_SORT_MODEL: 'anthropic/claude-sonnet-5.5',
+  // The model's reply limit for one sort: one goal id or null per item.
+  SKILL_SORT_MAX_TOKENS: 8000,
+  // Skill sorts per account per calendar month (UTC), counted as `skillSorts` on the
+  // usage document. A sort past the cap is never sent to the model, and the callable
+  // replies as a failed sort does, so every item goes to the sheet skill.
+  MONTHLY_SKILL_SORT_CAP: 60,
+  // The most items one sort takes. A larger request is refused before the count.
+  MAX_SORT_ITEMS: 300,
+  // The most small goals one sort takes.
+  MAX_SORT_GOALS: 20,
 };

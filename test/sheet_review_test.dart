@@ -29,9 +29,18 @@ import 'package:habit_craft/quiet_room/course_source_firebase.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart'
+    show ReadySheet;
 import 'package:habit_craft/quiet_room/materials.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/sheets/goal_linking_widget.dart'
-    show kGoalLinksReadReason;
+    show
+        SheetSortItem,
+        SkillSort,
+        kGoalLinksReadReason,
+        kGoalOfferTitle,
+        kSkillSortReason,
+        sheetSortItemsOf;
 import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_review_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
@@ -203,6 +212,7 @@ void _tall(WidgetTester tester) {
 Future<void> _pumpReview(WidgetTester tester, _Harness h,
     {List<bool?>? popped,
     SheetReviewer? reviewer,
+    GoalSource? goals,
     Duration saveTimeout = kSheetSaveTimeout}) async {
   _tall(tester);
   await tester.pumpWidget(MaterialApp(
@@ -214,6 +224,7 @@ Future<void> _pumpReview(WidgetTester tester, _Harness h,
               final done = await openSheetReview(context,
                   reviewer: reviewer ?? h.reviewer,
                   sheetId: _id,
+                  goals: goals,
                   saveTimeout: saveTimeout);
               popped?.add(done);
             },
@@ -1296,7 +1307,11 @@ void main() {
       final caught = CaughtCapture();
 
       final sheets = await withReadySheets(() async => _course,
-          ready: () async => [good, _UnbuildableSheet('sheetX'), other]);
+          ready: () async => [
+                ReadySheet(good),
+                ReadySheet(_UnbuildableSheet('sheetX')),
+                ReadySheet(other)
+              ]);
       expect([for (final s in sheets) s.id], ['L01', _id, 'sheetB']);
       expect(caught.reasons, ['ready sheet build']);
     });
@@ -1306,9 +1321,140 @@ void main() {
       final caught = CaughtCapture();
       await expectLater(
           withReadySheets(() async => throw const CourseNoMaterial(),
-              ready: () async => [_UnbuildableSheet('sheetX')]),
+              ready: () async => [ReadySheet(_UnbuildableSheet('sheetX'))]),
           throwsA(isA<CourseNoMaterial>()));
       expect(caught.reasons, ['ready sheet build']);
+    });
+  });
+
+  group(
+      'After Looks right, the goal offer gets the items, the subject and the sort '
+      '(plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3)', () {
+    const big = BigGoal(
+      id: 'big',
+      why: 'to travel',
+      endState: 'Order in a cafe in Japanese',
+      startDay: 0,
+      dueDay: 100,
+      checkInWeekday: DateTime.sunday,
+      ifThen: IfThen(cue: 'it is Sunday', action: 'check in'),
+    );
+    const k1 = SmallGoal(
+      id: 'k1',
+      bigGoalId: 'big',
+      canDo: 'Order a drink',
+      itemIds: [],
+      startDay: 0,
+      endDay: 100,
+      milestoneDay: 90,
+      keyPhrase: '水をください',
+      successQuestions: [],
+    );
+
+    const snapshot = GoalSnapshot(bigGoals: [big], smallGoals: [k1]);
+
+    SheetReviewer sorting(_Harness h, SkillSort sort) => SheetReviewer(
+          uid: _uid,
+          firestore: h.firestore,
+          read: h.files.read,
+          write: h.files.write,
+          now: () => _t0,
+          sort: sort,
+        );
+
+    Future<Map<String, dynamic>?> data(_Harness h) async =>
+        (await h.firestore.doc('users/$_uid/jp_materials/$_id').get()).data();
+
+    testWidgets(
+        'the offer gets each item of the edited cut, and Link saves its skillOf',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final sent = <List<SheetSortItem>>[];
+      final reviewer = sorting(h, (goals, items) async {
+        sent.add(items);
+        return [for (final _ in items) goals.single.id];
+      });
+      final popped = <bool?>[];
+      await _pumpReview(tester, h,
+          reviewer: reviewer, goals: _GoalsOf(snapshot), popped: popped);
+
+      // Remove ねこ, the fourth item, before Looks right: the sort never gets a removed
+      // item.
+      await _tap(tester, _key('sheet-review-remove item 0.3'));
+      await _tap(tester, _key('sheet-review-looks-right'));
+      expect(find.text(kGoalOfferTitle), findsOneWidget);
+      await _tap(tester, _key('goal-offer k1'));
+      await _tap(tester, _key('goal-offer-link'));
+
+      final edited = h.files.doc(sheetLeanPath(_uid, _id));
+      final expected =
+          sheetSortItemsOf(buildLeanSheets(LeanDoc.fromJson(edited)));
+      expect(sent, [expected]);
+      expect([for (final i in expected) i.surface], isNot(contains('ねこ')));
+      expect(
+          [for (final i in expected) i.kind], containsAll(['word', 'pattern']));
+      expect(popped, [true]);
+      final saved = await data(h);
+      expect(saved?[kGoalIdsField], ['k1']);
+      expect(saved?[kSkillOfField], {for (final i in expected) i.id: 'k1'});
+    });
+
+    testWidgets('a sheet in an unvetted subject links with no sort call',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      await h.firestore
+          .doc('users/$_uid/jp_materials/$_id')
+          .update({kSubjectField: 'French'});
+      var calls = 0;
+      final reviewer = sorting(h, (goals, items) async {
+        calls++;
+        return [for (final _ in items) goals.single.id];
+      });
+      final caught = CaughtCapture();
+      await _pumpReview(tester, h,
+          reviewer: reviewer, goals: _GoalsOf(snapshot));
+
+      expect(await reviewer.subject(_id), 'French');
+      await _tap(tester, _key('sheet-review-looks-right'));
+      await _tap(tester, _key('goal-offer k1'));
+      await _tap(tester, _key('goal-offer-link'));
+
+      expect(calls, 0);
+      final saved = await data(h);
+      expect(saved?[kGoalIdsField], ['k1']);
+      expect(saved?[kSkillOfField], isEmpty);
+      expect(caught.reasons, isEmpty);
+    });
+
+    testWidgets('a sort that fails saves the link with an empty skillOf',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      final reviewer =
+          sorting(h, (goals, items) async => throw StateError('offline'));
+      final caught = CaughtCapture();
+      final popped = <bool?>[];
+      await _pumpReview(tester, h,
+          reviewer: reviewer, goals: _GoalsOf(snapshot), popped: popped);
+
+      await _tap(tester, _key('sheet-review-looks-right'));
+      await _tap(tester, _key('goal-offer k1'));
+      await _tap(tester, _key('goal-offer-link'));
+
+      expect(popped, [true]);
+      final saved = await data(h);
+      expect(saved?[kGoalIdsField], ['k1']);
+      expect(saved?[kSkillOfField], isEmpty);
+      expect(caught.reasons, [kSkillSortReason]);
+    });
+
+    test('a material with no subject reads as Japanese', () async {
+      final h = _Harness();
+      await h.material(_id, kSheetReview);
+      expect(await h.reviewer.subject(_id), kSubjectJapanese);
+      expect(h.reviewer.sort, isNull);
     });
   });
 
@@ -1380,6 +1526,14 @@ void main() {
       expect(isLeanItemKana('ミズ'), isTrue);
     });
   });
+}
+
+/// A goal source that gives [snapshot].
+class _GoalsOf extends GoalSource {
+  _GoalsOf(this.snapshot);
+  final GoalSnapshot snapshot;
+  @override
+  Future<GoalSnapshot> load() async => snapshot;
 }
 
 /// A ready sheet the lesson builder throws on: reading its items fails.

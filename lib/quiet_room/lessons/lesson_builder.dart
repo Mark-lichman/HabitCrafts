@@ -48,6 +48,10 @@
 // the core skills read. A replay of the study record erases the mastery of an id its lookup does not know,
 // so every replay reads [replayLookup], which holds the same items. The build is pure: the
 // same records always give the same lessons, with no clock and no random source.
+//
+// Each lesson of a ready sheet takes a Little tree skill from its material's skill map and
+// the upload's sheet skill ([lessonSkill] in skill_mapping.dart, plan
+// 2026-12-26-two-trees-and-design-gaps, Task 2.1, D2, PIN-2). The build saves nothing.
 
 import 'dart:convert';
 
@@ -58,11 +62,11 @@ import '../../components/pages/quiet_room_mastery/item_catalog.dart'
 import '../../components/pages/quiet_room_mastery/jp_store.dart'
     show ItemLookup;
 import '../course_source.dart' show CourseNoMaterial;
-import '../course_source_firebase.dart'
-    show readySheetLean, readySheetLeanStrict;
+import '../course_source_firebase.dart' show readySheets, readySheetsStrict;
 import '../lesson_catalog.dart';
 import '../report_caught.dart';
 import 'lesson_model.dart';
+import 'skill_mapping.dart' show ReadySheet, lessonSkill;
 import 'lesson_tries.dart'
     show choiceOrder, isProduction, isSelfGraded, templateOf;
 
@@ -92,8 +96,17 @@ const String _blank = '＿＿';
 // Entry points
 
 /// The sheets of the lean records [doc], each cut into lessons, in file order.
-List<LessonSheet> buildLeanSheets(LeanDoc doc) =>
-    [for (final s in doc.sheets) _cut(_fromLean(s))];
+///
+/// Each lesson takes the skill most of its items share ([lessonSkill], plan
+/// 2026-12-26-two-trees-and-design-gaps, Task 2.1, D2, PIN-2): an item's skill in
+/// [skillOf], else [sheetSkill]. With neither, as for the course, a lesson has no skill. The
+/// cut does not read the skills, so the #568 cut rules stay.
+List<LessonSheet> buildLeanSheets(LeanDoc doc,
+        {Map<String, String> skillOf = const {}, String? sheetSkill}) =>
+    [
+      for (final s in doc.sheets)
+        _cut(_fromLean(s), skillOf: skillOf, sheetSkill: sheetSkill)
+    ];
 
 /// The sheets of the existing course files, one per lesson number in number order: the
 /// lesson's words from [words] and its grammar points from [grammar].
@@ -140,14 +153,14 @@ Future<List<LessonSheet>> loadLessonSheets({
 }
 
 /// [loadLessonSheets] over the signed-in account's course ([LessonCatalog]), then the
-/// learner's ready sheets ([withReadySheets], [readySheetLean]).
+/// learner's ready sheets ([withReadySheets], [readySheets]).
 Future<List<LessonSheet>> courseLessonSheets() => withReadySheets(
       () => loadLessonSheets(
         readFile: LessonCatalog.source.readFile,
         words: LessonCatalog.lessons,
         grammar: LessonCatalog.grammar,
       ),
-      ready: readySheetLean,
+      ready: readySheets,
     );
 
 /// The sheets of [course], then the sheets of the learner's own ready sheets [ready], each
@@ -159,9 +172,13 @@ Future<List<LessonSheet>> courseLessonSheets() => withReadySheets(
 /// account whose only material is its sheets has no course ([CourseNoMaterial]): its ready
 /// sheets stand alone, and with none the error stands. A ready sheet the builder throws on
 /// is reported and left out.
+///
+/// Each ready sheet builds with its material's skill map, and an item the map does not name
+/// takes the upload's sheet skill (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D2,
+/// D3, PIN-2, PIN-3). Its sheet carries that [SheetSkill] and the material's subject.
 Future<List<LessonSheet>> withReadySheets(
   Future<List<LessonSheet>> Function() course, {
-  required Future<List<LeanSheet>> Function() ready,
+  required Future<List<ReadySheet>> Function() ready,
 }) async {
   List<LessonSheet> base;
   CourseNoMaterial? none;
@@ -178,11 +195,15 @@ Future<List<LessonSheet>> withReadySheets(
   final taken = {for (final s in base) s.id};
   // Each ready sheet builds alone, so one the builder cannot read is reported and left
   // out, and the course and the other sheets still open, as ReadySheets does for a read.
-  final built = <LessonSheet>[];
-  for (final sheet in own) {
-    if (!taken.add(sheet.id)) continue;
+  final built = <(LessonSheet, ReadySheet)>[];
+  for (final r in own) {
+    if (!taken.add(r.sheet.id)) continue;
     try {
-      built.addAll(buildLeanSheets(LeanDoc(sheets: [sheet])));
+      final skill = r.sheetSkill;
+      for (final s in buildLeanSheets(LeanDoc(sheets: [r.sheet]),
+          skillOf: r.skillOf, sheetSkill: skill.id)) {
+        built.add((s, r));
+      }
     } catch (e, s) {
       reportCaught(e, s, reason: 'ready sheet build');
     }
@@ -190,13 +211,15 @@ Future<List<LessonSheet>> withReadySheets(
   if (none != null && built.isEmpty) Error.throwWithStackTrace(none, noneAt!);
   return [
     ...base,
-    for (final s in built)
+    for (final (s, r) in built)
       LessonSheet(
           id: s.id,
           number: null,
           title: s.title,
           lessons: s.lessons,
-          own: true),
+          own: true,
+          sheetSkill: r.sheetSkill,
+          subject: r.subject),
   ];
 }
 
@@ -304,8 +327,8 @@ Future<ItemLookup> courseItemLookup() async {
 /// sync's replay and the kept-record join (`JpSyncHost`), the mastery rule rebuild
 /// (`upgradeMasteryRule`), and Rebuild from log and Import on the study record page.
 ///
-/// The sheets come from a read that throws when it fails ([readySheetLeanStrict]), never
-/// from [readySheetLean], which gives none. A failed read then stops the replay before it
+/// The sheets come from a read that throws when it fails ([readySheetsStrict]), never
+/// from [readySheets], which gives none. A failed read then stops the replay before it
 /// writes: the sync's replay flag stays set, and the next sync tries again. A ready sheet
 /// the builder throws on is reported and left out ([withReadySheets]), as the lesson load
 /// leaves it out. An account with no course and no ready sheet has nothing to replay
@@ -316,7 +339,7 @@ Future<ItemLookup> courseItemLookup() async {
 /// item of that id.
 Future<ItemLookup> replayLookup({
   Future<ItemLookup> Function() course = courseItemLookup,
-  Future<List<LeanSheet>> Function() ready = readySheetLeanStrict,
+  Future<List<ReadySheet>> Function() ready = readySheetsStrict,
 }) async {
   final base = await course();
   final own = await withReadySheets(() async => const [], ready: ready);
@@ -1090,7 +1113,8 @@ List<_Block> _splitBlock(_Sheet s, List<List<LessonTry>> wordTries,
   return out;
 }
 
-LessonSheet _cut(_Sheet s) {
+LessonSheet _cut(_Sheet s,
+    {Map<String, String> skillOf = const {}, String? sheetSkill}) {
   final extras = s.extras.where((e) => e.tries.isNotEmpty).toList();
   final spans = [for (final e in extras) _span(s.words, e.texts)];
 
@@ -1203,6 +1227,7 @@ LessonSheet _cut(_Sheet s) {
         items: List.unmodifiable(items),
         tries: List.unmodifiable(tries),
         minutes: tries.length * kSecondsPerTry / 60,
+        skillId: lessonSkill(items, skillOf, sheetSkill: sheetSkill),
       ),
   ];
   return LessonSheet(

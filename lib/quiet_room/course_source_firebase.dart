@@ -14,7 +14,9 @@
 // A learner's own sheet joins the lessons only once the learner taps Looks right (plan
 // 2026-12-16-sheet-upload-and-extraction, Task 4, D3, PIN-3). [ReadySheets] reads the lean
 // records of each `sheet` material whose `status` is `ready`, from
-// `users/{uid}/sheets/{id}/lean.json`, and skips every other status. The lesson building
+// `users/{uid}/sheets/{id}/lean.json`, and skips every other status. Each comes as a
+// `ReadySheet` with its material's skill map and subject (plan
+// 2026-12-26-two-trees-and-design-gaps, Task 2.1, PIN-2). The lesson building
 // adds them after the course's own sheets (`courseLessonSheets` in lesson_builder.dart).
 // Nothing rewrites a ready sheet's lean file, so the first read is cached on the device. A
 // cached ready sheet opens with no Storage read whenever Firestore lists it, from its own
@@ -31,6 +33,7 @@ import 'package:flutter/foundation.dart';
 import 'course_cache_device.dart';
 import 'course_source.dart';
 import 'lessons/lesson_model.dart' show LeanDoc, LeanSheet;
+import 'lessons/skill_mapping.dart' show ReadySheet, uploadTitleOf;
 import 'materials.dart';
 import 'report_caught.dart';
 import 'sheets/sheet_upload.dart' show sheetFolder;
@@ -252,15 +255,25 @@ class ReadySheets {
   /// The ready sheets' records. A sheet whose lean file does not read is reported and left
   /// out, so the rest still open. A failed or timed-out materials read throws.
   ///
+  /// Each lean sheet comes as a [ReadySheet] with its material's `skillOf` map and subject,
+  /// from the same materials read (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D2,
+  /// PIN-2). A missing or bad `skillOf` field gives an empty map, and a missing subject reads
+  /// as Japanese ([CourseMaterial.fromMap]). All the lean sheets of one material share its
+  /// upload title ([uploadTitleOf]), so its pages share one sheet skill.
+  ///
   /// With [strict], a lean file that does not read throws too, so the caller never takes a
-  /// part of the ready sheets for all of them ([readySheetLeanStrict]).
-  Future<List<LeanSheet>> sheets({bool strict = false}) async {
+  /// part of the ready sheets for all of them ([readySheetsStrict]).
+  Future<List<ReadySheet>> sheets({bool strict = false}) async {
     final snap = await firestore
         .collection('users/$uid/jp_materials')
         .get()
         .timeout(timeout);
     final ids = sheetIdsWithStatus(snap.docs, kSheetReady);
     if (ids.isEmpty) return const [];
+    final materials = {
+      for (final d in snap.docs)
+        if (ids.contains(d.id)) d.id: CourseMaterial.fromMap(d.id, d.data()),
+    };
     final store = await _cache();
     // The lean files read together, so stalled reads cost one bound, not one per sheet.
     // Future.wait keeps the order of ids, so the sheets stay oldest first.
@@ -276,7 +289,17 @@ class ReadySheets {
           }
         }(),
     ]);
-    return [for (final sheets in read) ...sheets];
+    return [
+      for (final (k, sheets) in read.indexed)
+        for (final sheet in sheets)
+          ReadySheet(
+            sheet,
+            materialId: ids[k],
+            skillOf: materials[ids[k]]?.skillOf ?? const {},
+            subject: materials[ids[k]]?.subject ?? kSubjectJapanese,
+            uploadTitle: uploadTitleOf(sheets, ids[k]),
+          ),
+    ];
   }
 
   Future<CourseCache?> _cache() async {
@@ -325,22 +348,27 @@ class ReadySheets {
   }
 }
 
-/// Replaces the Firebase read of [readySheetLean] and [readySheetLeanStrict] in tests, so a
-/// test drives the app's own ready-sheet seams (`courseLessonSheets`, Your tree's default
-/// load, `replayLookup`) with no Firebase app.
+/// Replaces the Firebase read of [readySheets] and [readySheetsStrict], and so of their
+/// shims [readySheetLean] and [readySheetLeanStrict], in tests, so a test drives the app's
+/// own ready-sheet seams (`courseLessonSheets`, Your tree's default load, `replayLookup`)
+/// with no Firebase app.
 @visibleForTesting
-Future<List<LeanSheet>> Function()? debugReadySheetLeanOverride;
+Future<List<ReadySheet>> Function()? debugReadySheetLeanOverride;
 
 /// The signed-in account's ready sheets, all of them or a throw ([ReadySheets.sheets] with
 /// `strict`). For a reader that erases what it does not find, such as the study record's
 /// replay (`replayLookup` in lesson_builder.dart): a failed or timed-out read of the
 /// materials or of one lean file throws, and never reads as a sheet that is gone. Signed
 /// out, none: nobody owns a sheet, and the course load has already refused.
-Future<List<LeanSheet>> readySheetLeanStrict() => _readySheets(strict: true);
+Future<List<ReadySheet>> readySheetsStrict() => _readySheets(strict: true);
 
-/// The read behind [readySheetLean] and [readySheetLeanStrict]: the test override, or the
+/// [readySheetsStrict] with only the lean records of each sheet.
+Future<List<LeanSheet>> readySheetLeanStrict() async =>
+    [for (final r in await readySheetsStrict()) r.sheet];
+
+/// The read behind [readySheets] and [readySheetsStrict]: the test override, or the
 /// signed-in account's [ReadySheets]. Throws what the read throws.
-Future<List<LeanSheet>> _readySheets({required bool strict}) async {
+Future<List<ReadySheet>> _readySheets({required bool strict}) async {
   final override = debugReadySheetLeanOverride;
   if (override != null) return override();
   final uid = _signedInUid();
@@ -350,8 +378,8 @@ Future<List<LeanSheet>> _readySheets({required bool strict}) async {
 
 /// The signed-in account's ready sheets ([ReadySheets]). Signed out, or when the read
 /// fails, none: the failure is reported, and the course's own lessons still open. So a
-/// reader that erases what it does not find must read [readySheetLeanStrict].
-Future<List<LeanSheet>> readySheetLean() async {
+/// reader that erases what it does not find must read [readySheetsStrict].
+Future<List<ReadySheet>> readySheets() async {
   try {
     return await _readySheets(strict: false);
   } catch (e, s) {
@@ -359,3 +387,7 @@ Future<List<LeanSheet>> readySheetLean() async {
     return const [];
   }
 }
+
+/// [readySheets] with only the lean records of each sheet.
+Future<List<LeanSheet>> readySheetLean() async =>
+    [for (final r in await readySheets()) r.sheet];
