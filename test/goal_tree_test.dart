@@ -1836,6 +1836,25 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets(
+        'a Little tree whose only lessons sit in a sheet that is not vetted '
+        'draws no pill and no legend', (tester) async {
+      // kyoto holds no course lesson (the pure read above), so f1 is its only sheet.
+      await pumpLittle(tester, 'kyoto', links: {
+        'f1': {'ask'}
+      });
+      expect(find.byKey(ValueKey('tree-not-yet-available $french')),
+          findsOneWidget);
+      expect(find.byType(LessonPillView), findsNothing);
+      expect(find.byKey(const ValueKey('lesson-pill-legend')), findsNothing);
+      // The mirror: the vetted m1 on the same tree draws its pills and the legend.
+      await pumpLittle(tester, 'kyoto', links: {
+        'm1': {'ask'}
+      });
+      expect(find.byType(LessonPillView), findsWidgets);
+      expect(find.byKey(const ValueKey('lesson-pill-legend')), findsOneWidget);
+    });
+
     testWidgets('a failed lesson read still draws the tree, with no lesson',
         (tester) async {
       final store = await tester.runAsync(() => storeWith(coffeeMastery()));

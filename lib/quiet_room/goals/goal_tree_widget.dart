@@ -82,8 +82,8 @@
 // 5): the goal's end state is a Quiet Room heading, "Pause or drop" is a quiet link, "I did it"
 // and "Set your first goal" are primary buttons, "+ New small goal" and "See all goals" are
 // secondary buttons. The tree shows a back arrow only when a screen sits below it
-// (Navigator.canPop): a tree pushed from All goals has one, the router's Goals tab page has none
-// (operator ruling, Checkpoint 2, 2026-12-10).
+// (Navigator.canPop): a tree pushed from All goals has one, a tree opened by route with no
+// screen below it has none (operator ruling, Checkpoint 2, 2026-12-10).
 //
 // An active goal offers "Build a starter tree" (starter_tree_widget.dart, plan 2026-12-09, Task
 // 8): a primary button on a goal with no skills, a quiet link on a goal with skills.
@@ -141,10 +141,10 @@ import 'subject_request_store.dart';
 /// Shown when the account holds no goal to draw.
 const String kNoGoalLine = 'No goal yet.';
 
-/// The call to action with no big goal, on the Goals tab and on Today's MAIN QUEST card.
+/// The call to action with no big goal, on Today's MAIN QUEST card.
 const String kSetFirstGoalLine = 'Set your first goal';
 
-/// Shown on the Goals tab when the account holds goals but none is active.
+/// Shown when the tree is built with no goal named, the account holds goals, and none is active.
 const String kNoActiveGoalLine = 'No goal is active.';
 
 /// Shown when the goal the link names is not on the account.
@@ -204,11 +204,13 @@ class LittleTreeLessons {
   /// The sheet skills of the uploads linked to a small goal of the goal, in sheet order.
   final List<SheetSkillBranch> sheetSkills;
 
-  /// Every pill on the tree.
+  /// Every pill the tree draws. A sheet skill that is not [SheetSkillBranch.available] draws
+  /// no pill, so its lessons are left out.
   Iterable<LessonPill> get pills => [
         for (final p in bySkill.values) ...p,
         for (final s in sheetSkills)
-          for (final g in s.groups.values) ...g,
+          if (s.available)
+            for (final g in s.groups.values) ...g,
       ];
 
   /// True when no lesson and no sheet skill shows.

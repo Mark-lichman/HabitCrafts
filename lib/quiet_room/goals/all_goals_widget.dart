@@ -3,15 +3,15 @@
 // All goals (plan 2026-11-30, Task 15). It lists, Core skills first (plan 2026-12-26, Task 2.2,
 // #641, PIN-4: the core skills panel sits above Main goal and the other goal sections, with
 // the headings unchanged):
-//   * the main goal ([mainGoalOf], goal_tree_widget.dart): the active goal due first, with its
-//     skills done ("2 of 7 skills done");
-//   * the other goals, each with its skills done, and "Paused", "Dropped" or "Complete" when it
-//     is not active. Pausing or dropping is a normal choice, so the words stay plain;
 //   * the core skills panel ([CoreSkillBars], core_skills.dart; design update plan 2026-12-06,
 //     Task 7, board MTQuestLog): a bar per skill, Kanji included. Words, Kanji and Grammar read
 //     as Mastered and studied out of the sheets, Listening and Conversation as N of 10, and
 //     each skill has a "Next: …" line. Studied counts the items past Seed, by the count Home's
-//     Your tree card uses (#488).
+//     Your tree card uses (#488);
+//   * the main goal ([mainGoalOf], goal_tree_widget.dart): the active goal due first, with its
+//     skills done ("2 of 7 skills done");
+//   * the other goals, each with its skills done, and "Paused", "Dropped" or "Complete" when it
+//     is not active. Pausing or dropping is a normal choice, so the words stay plain.
 // Its title is Progress ([kQuestLogTitle], #491, D14): it keeps the goal list, Core skills
 // and Study record.
 // The main goal always comes first in the quest list, above the other goals.
