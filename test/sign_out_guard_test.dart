@@ -2,9 +2,10 @@
 // Task 1.3, End state 4, issue #609).
 //
 // The guard reads every Dart file under lib/ outside lib/auth/. Only
-// lib/quiet_room/you_widget.dart may call `authManager.signOut(`, and that file must call
-// `JpSyncHost.instance.signOut` (the last sync and the store wipe) first. The scan covers all
-// of lib/, so a regenerated profile page that brings back Log Out fails it.
+// lib/quiet_room/you_widget.dart may call `authManager.signOut(` or tear it off, and that file
+// must call `JpSyncHost.instance.signOut` (the last sync and the store wipe) first. No file
+// outside lib/auth/ may call `FirebaseAuth.instance.signOut(` or `signOutWithGoogle(`. The scan
+// covers all of lib/, so a regenerated profile page that brings back Log Out fails it.
 
 import 'dart:io';
 
@@ -13,8 +14,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// The one file outside lib/auth/ that may call the auth sign-out.
 const String kSignOutOwner = 'lib/quiet_room/you_widget.dart';
 
-/// The auth sign-out call. Spaces around the dot and before the bracket still match.
-final RegExp kAuthSignOutCall = RegExp(r'authManager\s*\.\s*signOut\s*\(');
+/// The auth sign-out, as a call or a tear-off. Spaces around the dot still match.
+final RegExp kAuthSignOutCall = RegExp(r'authManager\s*\.\s*signOut\b');
+
+/// A direct Firebase sign-out call. No file outside lib/auth/ may make one, You included.
+final RegExp kDirectSignOutCall = RegExp(
+    r'(FirebaseAuth\s*\.\s*instance\s*\.\s*signOut|\bsignOutWithGoogle)\s*\(');
 
 /// The host sign-out the owner file must call (a call or a tear-off).
 final RegExp kHostSignOut =
@@ -35,7 +40,10 @@ List<String> signOutGuardFindings(Map<String, String> files) {
     if (path.startsWith('lib/auth/')) continue;
     final code = codeOnly(entry.value);
     if (path != kSignOutOwner && kAuthSignOutCall.hasMatch(code)) {
-      findings.add('$path calls authManager.signOut( outside $kSignOutOwner');
+      findings.add('$path uses authManager.signOut outside $kSignOutOwner');
+    }
+    if (kDirectSignOutCall.hasMatch(code)) {
+      findings.add('$path calls a Firebase sign-out directly');
     }
   }
   final owner = files[kSignOutOwner];
@@ -94,6 +102,41 @@ void main() {
       expect(findings, hasLength(1));
     });
 
+    test('a tear-off in any other file', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: youOk,
+        'lib/some/page.dart': 'onPressed: authManager.signOut,',
+      });
+      expect(findings, [
+        'lib/some/page.dart uses authManager.signOut outside $kSignOutOwner'
+      ]);
+    });
+
+    test('a direct FirebaseAuth sign-out in any other file', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: youOk,
+        'lib/some/page.dart': 'await FirebaseAuth.instance.signOut();',
+      });
+      expect(
+          findings, ['lib/some/page.dart calls a Firebase sign-out directly']);
+    });
+
+    test('a Google sign-out call in any other file', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: youOk,
+        'lib/some/page.dart': 'await signOutWithGoogle();',
+      });
+      expect(
+          findings, ['lib/some/page.dart calls a Firebase sign-out directly']);
+    });
+
+    test('a direct FirebaseAuth sign-out in You itself', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: '${youOk}await FirebaseAuth .instance .signOut ();\n',
+      });
+      expect(findings, ['$kSignOutOwner calls a Firebase sign-out directly']);
+    });
+
     test('You without the host sign-out', () {
       final findings = signOutGuardFindings({
         kSignOutOwner: '// JpSyncHost.instance.signOut was here\n'
@@ -113,7 +156,8 @@ void main() {
     final findings = signOutGuardFindings({
       'lib/quiet_room/you_widget.dart': 'JpSyncHost.instance.signOut();',
       'lib/auth/firebase_auth/firebase_auth_manager.dart':
-          'authManager.signOut();',
+          'authManager.signOut();\nawait FirebaseAuth.instance.signOut();\n'
+              'await signOutWithGoogle();\n',
       'lib/other.dart': '  // authManager.signOut() used to live here\n',
     });
     expect(findings, isEmpty);
