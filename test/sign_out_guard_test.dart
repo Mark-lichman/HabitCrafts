@@ -1,0 +1,121 @@
+// Every sign-out goes through JpSyncHost.signOut (plan 2026-12-26 two trees and design gaps,
+// Task 1.3, End state 4, issue #609).
+//
+// The guard reads every Dart file under lib/ outside lib/auth/. Only
+// lib/quiet_room/you_widget.dart may call `authManager.signOut(`, and that file must call
+// `JpSyncHost.instance.signOut` (the last sync and the store wipe) first. The scan covers all
+// of lib/, so a regenerated profile page that brings back Log Out fails it.
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// The one file outside lib/auth/ that may call the auth sign-out.
+const String kSignOutOwner = 'lib/quiet_room/you_widget.dart';
+
+/// The auth sign-out call. Spaces around the dot and before the bracket still match.
+final RegExp kAuthSignOutCall = RegExp(r'authManager\s*\.\s*signOut\s*\(');
+
+/// The host sign-out the owner file must call (a call or a tear-off).
+final RegExp kHostSignOut =
+    RegExp(r'JpSyncHost\s*\.\s*instance\s*\.\s*signOut\b');
+
+/// The source with whole-line `//` comments dropped, so a comment never counts as a call.
+String codeOnly(String source) => source
+    .split('\n')
+    .where((line) => !line.trimLeft().startsWith('//'))
+    .join('\n');
+
+/// The guard's findings for [files] (path to source, paths with forward slashes).
+/// Empty means the guard holds.
+List<String> signOutGuardFindings(Map<String, String> files) {
+  final findings = <String>[];
+  for (final entry in files.entries) {
+    final path = entry.key;
+    if (path.startsWith('lib/auth/')) continue;
+    final code = codeOnly(entry.value);
+    if (path != kSignOutOwner && kAuthSignOutCall.hasMatch(code)) {
+      findings.add('$path calls authManager.signOut( outside $kSignOutOwner');
+    }
+  }
+  final owner = files[kSignOutOwner];
+  if (owner == null) {
+    findings.add('$kSignOutOwner is missing');
+  } else if (!kHostSignOut.hasMatch(codeOnly(owner))) {
+    findings.add('$kSignOutOwner no longer calls JpSyncHost.instance.signOut');
+  }
+  return findings;
+}
+
+/// Every Dart file under lib/, keyed by its forward-slash path.
+Map<String, String> libDartFiles() {
+  final files = <String, String>{};
+  for (final entity in Directory('lib').listSync(recursive: true)) {
+    if (entity is! File || !entity.path.endsWith('.dart')) continue;
+    final path = entity.path.replaceAll('\\', '/');
+    files[path] = entity.readAsStringSync();
+  }
+  return files;
+}
+
+void main() {
+  test(
+      'lib/ calls authManager.signOut( only from You, and You calls the host first',
+      () {
+    final files = libDartFiles();
+    expect(files, contains(kSignOutOwner));
+    expect(signOutGuardFindings(files), isEmpty);
+  });
+
+  test('You calls authManager.signOut( itself', () {
+    final you = codeOnly(File(kSignOutOwner).readAsStringSync());
+    expect(kAuthSignOutCall.hasMatch(you), isTrue);
+  });
+
+  group('the guard catches', () {
+    const youOk = 'hostSignOut = JpSyncHost.instance.signOut,\n'
+        'authSignOut = (() async => authManager.signOut());\n';
+
+    test('a regenerated profile page that brings back Log Out', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: youOk,
+        'lib/components/pages/profile_page/profile_page_widget.dart':
+            "text: 'Log Out',\nonPressed: () async { await authManager.signOut(); },\n",
+      });
+      expect(findings, hasLength(1));
+      expect(findings.single, contains('profile_page_widget.dart'));
+    });
+
+    test('a spaced call in any other file', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: youOk,
+        'lib/some/page.dart': 'await authManager .signOut ();',
+      });
+      expect(findings, hasLength(1));
+    });
+
+    test('You without the host sign-out', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: '// JpSyncHost.instance.signOut was here\n'
+            'authSignOut = (() async => authManager.signOut());\n',
+      });
+      expect(findings, hasLength(1));
+      expect(findings.single,
+          contains('no longer calls JpSyncHost.instance.signOut'));
+    });
+
+    test('a missing You file', () {
+      expect(signOutGuardFindings({}), ['$kSignOutOwner is missing']);
+    });
+  });
+
+  test('the guard skips lib/auth/ and comments', () {
+    final findings = signOutGuardFindings({
+      'lib/quiet_room/you_widget.dart': 'JpSyncHost.instance.signOut();',
+      'lib/auth/firebase_auth/firebase_auth_manager.dart':
+          'authManager.signOut();',
+      'lib/other.dart': '  // authManager.signOut() used to live here\n',
+    });
+    expect(findings, isEmpty);
+  });
+}
