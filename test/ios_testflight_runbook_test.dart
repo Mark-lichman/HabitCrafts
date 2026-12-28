@@ -165,6 +165,29 @@ void main() {
       ];
       expect(tracked, isEmpty, reason: 'a signing file sits in the repo');
     });
+
+    test('every checkout step keeps no token in .git/config', () {
+      final lines = _read(_workflowPath).split('\n');
+      final starts = [
+        for (var i = 0; i < lines.length; i++)
+          if (lines[i].contains('uses: actions/checkout@')) i,
+      ];
+      expect(starts, isNotEmpty, reason: 'the workflow has no checkout step');
+      for (final start in starts) {
+        // The step's body runs until the next list item or a shallower line.
+        final indent = lines[start].indexOf('-');
+        final body = <String>[];
+        for (var i = start + 1; i < lines.length; i++) {
+          final line = lines[i];
+          if (line.trim().isEmpty) break;
+          final lead = line.length - line.trimLeft().length;
+          if (lead <= indent) break;
+          body.add(line.trim());
+        }
+        expect(body, contains('persist-credentials: false'),
+            reason: 'the checkout at line ${start + 1} persists the token');
+      }
+    });
   });
 
   group('export options template', () {
