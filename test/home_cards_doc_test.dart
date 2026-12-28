@@ -48,6 +48,15 @@ final _flowerWord = RegExp(
     r'\b(garden|gardens|bud|buds|petal|petals|blossom|blossoms)\b',
     caseSensitive: false);
 
+/// The name each doc gives the Home stage-count card. The design doc names the two trees Big
+/// tree and Little tree and holds no "Your tree" (plan 2026-12-26-two-trees-and-design-gaps,
+/// Task 1.6, PIN-20), so it names the Little tree card. Task 5.1 renames [kYourTree] to the
+/// Little tree in the code and the lessons doc, and then both entries read the one constant.
+final _cardNames = <String, String>{
+  'docs/japanese-lessons.md': kYourTree,
+  'docs/design/lessons-and-learning-tree.md': 'Little tree',
+};
+
 void main() {
   final passages = <String, String Function()>{
     'docs/japanese-lessons.md': _lessonsDocHome,
@@ -70,9 +79,9 @@ void main() {
         expect(home, contains(kChooseAnother));
       });
 
-      test('gives the stage counts to a separate Your tree card', () {
+      test('gives the stage counts to a separate tree card', () {
         final home = entry.value();
-        expect(home, contains('separate $kYourTree card'));
+        expect(home, contains('separate ${_cardNames[entry.key]} card'));
         expect(home, contains('by stage'));
         expect(home, contains('stage icon and name'));
         expect(home, contains(kSeeYourTree));

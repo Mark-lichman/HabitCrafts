@@ -13,7 +13,9 @@ Sources, SD5 Planning) and [opm-goals.md](opm-goals.md) (SD1 Starter Tree Buildi
 Syncing). Where a thing is the same, the name is the same.
 
 Scope ruling (2026-12-11): Japanese only for now. The taxonomy (SD2) keeps a general layer so a
-later subject adds its own kinds under it.
+later subject adds its own kinds under it. Each skill belongs to one subject, and only Japanese
+is vetted. A sheet in another subject still uploads, and waits for its subject (plan 2026-12-26,
+PIN-13).
 
 Regenerate the diagram after an edit to the generator:
 
@@ -39,8 +41,8 @@ starts from the object alone and can retry from it.
 - **Sheet Capturing** invokes **Sheet Uploading**.
 - **Sheet Uploading** yields **Sheet File** (Storage `users/{uid}/sheets/{sheetId}/`) and
   **Sheet Job** (`users/{uid}/jp_sheet_jobs/{sheetId}`) at state *queued*.
-- **Sheet Job** can be *queued*, *reading*, *needs review*, *added*, *failed*, *over the limit*
-  or *not Japanese*.
+- **Sheet Job** can be *queued*, *reading*, *needs review*, *added*, *failed* or *over the
+  limit*.
 - **Sheet Job** creation invokes **Cost Guarding** on the server.
 - **Cost Guarding** affects **Usage Ledger** (`users/{uid}/jp_usage/{yyyy-mm}`). It checks the App
   Check token, pages a day, uploads a day and a monthly spend cap.
@@ -75,8 +77,10 @@ stage (the asynchrony rule of opm-lesson-extraction).
   at most 4 pages, and the PDF text layer when there is one).
 - **Sheet Classifying** requires **Rendered Pages** and **LLM Engine**, and yields **Sheet
   Profile** (subject, shape, script, level guess, topic, confidence).
-- **Sheet Profile** can be *Japanese*, *not Japanese* or *unclear*. *Not Japanese* stops the job
-  and changes **Sheet Job** to *not Japanese*.
+- **Sheet Profile** can be *Japanese*, *not Japanese* or *unclear*.
+- **Sheet Classifying** affects **Sheet Job**: a sheet in any subject goes on to **Transcribing**.
+  A *not Japanese* sheet waits for its subject, and its Little tree shows "Not yet available for
+  this subject" with a Request button (plan 2026-12-26, PIN-13).
 - **Transcribing** requires **Sheet Profile**, **LLM Engine** and **OCR Engine**, and yields
   **Canonical Page** (text blocks in reading order, tables as cells, furigana beside its word,
   page and box per block, an agreement flag).
@@ -113,22 +117,34 @@ told.
   - Paradigm: **Conjugation**
   - Symbol: **Kana** (new, the starter course), **Kanji** (waits until the course has kanji)
 - **Format Picking** (plain code) requires **Item** and yields **Formats**.
-- **Skill Proposing** requires **Item** and yields **Proposed Skills**: one skill per sheet topic,
-  the first skill of the starter tree.
+- **Sheet Skill Making** requires **Item** and yields **Sheet Skill**: one skill per sheet theme,
+  named after the upload's title and shared by all its pages. Inside it, words and kanji group
+  under Vocabulary, and patterns, sentences and table rows group under Grammar (plan 2026-12-26,
+  PIN-3).
+- A **Skill** is a core skill, a small goal or a sheet skill, and belongs to one **Subject**
+  (plan 2026-12-26, PIN-13).
 
 Rule: the app reads the general kind for layout and goals, and the Japanese kind for cards.
 
 ## SD4 — Lesson Building (in-zoom)
 
-All in our own code. No AI model runs here.
+All in our own code. It reads the AI sort that SD5 saved at goal linking.
 
-- **Skill Mapping** requires **Learner Items**, **Goal Skills** and **Tool Links** (SD5), and
-  yields **Skill Links**. Each item, whether vocabulary, grammar or any other kind, maps to one
-  skill of the sheet's goal: first by Tool Links, then by topic (2026-12-26).
-- **Skill Mapping** invokes **Skill Proposing** (SD2) when no skill fits an item.
+- **Skill Mapping** requires **Learner Items**, **Core Skills** and **Skill Sort** (SD5), and
+  yields **Skill Links**. It reads two rules:
+  - The Big tree keeps its fixed core skills: Words, Kanji, Grammar, Listening and
+    Conversation. An item joins one by its kind: a word to Words, a kanji to Kanji, a grammar
+    pattern, sentence or table row to Grammar (plan 2026-12-26, PIN-18).
+  - The Little tree reads the AI sort saved at goal linking: an item joins the small goal the
+    sort named. An item the sort put under no small goal joins the sheet skill, and a failed or
+    slow sort puts every item there. Only a Japanese sheet is sorted (plan 2026-12-26, PIN-3,
+    PIN-13).
+- **Skill Mapping** invokes **Sheet Skill Making** (SD2) for an item with no small goal.
 - **Lesson Splitting** requires **Skill Links** and **Time Budget**, and yields **Lessons**
   (`users/{uid}/jp_lessons/{lessonId}`): the sheet, the skill, the order, the items, the minutes
-  and the type. A lesson takes 10 to 15 minutes, within one skill, in the sheet's order.
+  and the type. A lesson takes 10 to 15 minutes, in the sheet's order. A lesson takes the skill
+  most of its items share. A tie goes to the tied skill that comes first in the lesson's item
+  order, and the sheet skill votes like any skill (plan 2026-12-26, D2).
 - **Lessons** exhibit a lesson pill on the tree. The pill fills by its items' Learning ticks
   (plan 2026-12-16, D5).
 - **Lesson Splitting** invokes **Audio Rendering** once the lessons are saved.
@@ -156,9 +172,8 @@ All in our own code. No AI model runs here.
 Rules: a lesson moves an item from Not met into Learning. Nothing in a lesson counts toward
 Mastered. Opening the rule card during a try is help, so that try earns no tick. A misses-round
 answer, right without help after a miss the same day, earns the tick. A lesson pill fills by its
-items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). Every
-item maps to one skill before Lesson Splitting, so a lesson never spans two skills, and a skill's
-lessons sit inside it on the goal tree (2026-12-26).
+items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). A
+skill's lessons sit inside it on the Little tree (plan 2026-12-26, PIN-20).
 
 ## SD5 — Goal Linking (in-zoom)
 
@@ -168,7 +183,12 @@ lessons sit inside it on the goal tree (2026-12-26).
 - **Goal Connecting** invokes **Tool Matching** when a goal is picked.
 - **Tool Matching** yields **Tool Links**: a goal tool to a sheet item, by kana and then by
   meaning.
-- **Tool Matching** invokes **Skill Proposing** (SD2) when no skill fits the sheet.
+- **Tool Matching** invokes **Skill Sorting** on Link, for a Japanese sheet only (plan 2026-12-26,
+  PIN-13).
+- **Skill Sorting** (an AI model call) requires **Found Items** and **Small Goals**, and yields
+  **Skill Sort** (field `skillOf`, beside `goalIds`): a small goal for each item, or none. An
+  item with none goes to the sheet skill (SD2). A failed or slow sort puts every item in the
+  sheet skill, so a link never fails (plan 2026-12-26, PIN-3).
 - **Gap Finding** requires **Small Goals** and **Sheet Link**, and yields **Gaps**: a small goal
   with no sheet, and a tool that matches no item.
 - **Learner** handles **Gap Filling**, which consumes **Gaps**: add a sheet (Sheet Capturing), or
@@ -260,4 +280,6 @@ edits enter the Eval Set first. They never change a prompt by themselves.
 | Q17 | SD5 | Tool Matching: by kana only, or by meaning too, with the learner confirming? |
 | Q18 | SD6 | Does a finished practice raise the lesson card, or keep both cards equal? |
 | Q19 | SD6 | Is the nudge daily, or a weekly count? |
-| Q20 | SD4 | Skill Mapping in code only, or an AI model call for the items no tool or topic fits? |
+
+Q20 (Skill Mapping in code only, or an AI model call) is answered: the AI sort runs at goal
+linking (plan 2026-12-26, PIN-3).

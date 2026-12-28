@@ -102,7 +102,6 @@ node('J3', S.state, 1325, 270, 110, 30, 'needs review', '');
 node('J4', S.state, 1445, 270, 95, 30, 'added', '');
 node('J5', S.state, 1095, 315, 105, 30, 'failed', '');
 node('J6', S.state, 1210, 315, 125, 30, 'over the limit', '');
-node('J7', S.state, 1345, 315, 120, 30, 'not Japanese', '');
 
 node('CGD', S.det, 390, 450, 300, 80, 'Cost Guarding', 'App Check token ' + dot + 'pages a day|uploads a day ' + dot + 'a monthly spend cap');
 node('LED', S.store, 730, 440, 300, 90, 'Usage Ledger', 'users/{uid}/jp_usage/{yyyy-mm}|pages, calls and cost per account');
@@ -200,7 +199,6 @@ node('FND1', S.objTop, 720, 1070, 360, 100, 'Found Items', 'state: needs review|
 node('JOB1', S.objTop, 1180, 1070, 400, 120, 'Sheet Job', 'every stage writes its stage and progress');
 node('JB1', S.state, 1195, 1140, 110, 28, 'needs review', '');
 node('JB2', S.state, 1315, 1140, 80, 28, 'failed', '');
-node('JB3', S.state, 1405, 1140, 140, 28, 'not Japanese', '');
 
 edge('consume', 'SFL1', 'PRN', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('result', 'PRN', 'PGS', { exit: [1, 0.5], entry: [0, 0.5] });
@@ -208,7 +206,7 @@ edge('invoke', 'PRN', 'SCL', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('instr', 'PGS', 'SCL', { exit: [0.2, 1], entry: [1, 0.3], pts: [[792, 190], [700, 190], [700, 234]] });
 edge('instr', 'LLM', 'SCL', { exit: [1, 0.3], entry: [0, 0.5], pts: [[340, 261], [340, 250]] });
 edge('result', 'SCL', 'PRF', { exit: [1, 0.6], entry: [0, 0.4] });
-edge('invoke', 'SCL', 'TRN', { exit: [0.5, 1], entry: [0.5, 0], label: 'Japanese' });
+edge('invoke', 'SCL', 'TRN', { exit: [0.5, 1], entry: [0.5, 0], label: 'any subject' });
 edge('instr', 'PRF', 'TRN', { exit: [0.1, 1], entry: [1, 0.3] });
 edge('instr', 'LLM', 'TRN', { exit: [1, 0.8], entry: [0, 0.3], pts: [[330, 296], [330, 407]] });
 edge('instr', 'OCR', 'TRN', { exit: [1, 0.5], entry: [0, 0.7] });
@@ -233,7 +231,8 @@ edge('invoke', 'VAL', 'ASM', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('consume', 'VRS', 'ASM', { exit: [0.2, 1], entry: [1, 0.3], pts: [[792, 1050], [700, 1050], [700, 1104]] });
 edge('result', 'ASM', 'FND1', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('effect', 'ASM', 'JB1', { exit: [0.5, 1], entry: [0.5, 1], pts: [[530, 1210], [1250, 1210]], label: 'needs review' });
-edge('effect', 'SCL', 'JB3', { exit: [0, 0.8], entry: [1, 0.5], pts: [[350, 274], [350, 1230], [1600, 1230], [1600, 1154]], label: 'not Japanese: stop, say so' });
+// A sheet in another subject goes on: the sheet waits for its subject (plan 2026-12-26, PIN-13).
+edge('effect', 'SCL', 'JOB1', { exit: [0, 0.8], entry: [1, 0.5], pts: [[350, 274], [350, 1230], [1600, 1230], [1600, 1130]], label: 'subject: not Japanese goes on|and waits for its subject' });
 
 raw('LEG1', S.note, 40, 1450, 620, 200, LEGEND('<b>SD1 rule:</b> OCR narrows the review, it never replaces it. Every item cites the page and box it came from, so the review screen shows the crop beside the line. A sheet past 4 pages is cut to 4, and the learner is told.'));
 raw('Q1', S.gap, 700, 1450, 620, 200, esc('<b>Open</b><br>Q4: OCR Engine: Cloud Vision as a cross-check (shown), Claude vision alone, or Windows OCR offline only?<br>Q5: The model per stage: one strong model for Transcribing and Item Mining, a cheaper one for Classifying and Typing?<br>Q6: Does Romaji Converting keep the romaji as an accepted answer?<br>Q7: The A3 prompt scored 0.99 on Minna slides only. A table prompt for sheets like Mari&#39;s needs its own eval first.'));
@@ -249,7 +248,7 @@ raw('F2', S.frame, 330, 40, 1280, 1120, esc('<b>SD2 &#8212; Item Taxonomy</b> &#
 node('SUBJ', S.objTop, 380, 90, 260, 70, 'Subject', 'Japanese (today) ' + dot + 'a later subject');
 node('MAT', S.objTop, 680, 90, 260, 70, 'Material', 'a study sheet, a sample, the starter course');
 node('ITM', S.objTop, 980, 60, 560, 220, 'Item', 'kind ' + dot + 'surface ' + dot + 'reading ' + dot + 'meaning (English)|examples: spaced phrases with 漢字{かな}, English, speaker|key (a pattern&#39;s particle or ending) ' + dot + 'marked cells (a table)|level (framework: value, JLPT N5) ' + dot + 'uses ' + dot + 'topic|source: material, page, box ' + dot + 'confidence|provenance: course, extracted, sample, starter|formats: pick, hear, say, write (from the kind)');
-node('SKL', S.objTop, 380, 200, 260, 70, 'Skill', 'a small goal: items grouped|by the sheet&#39;s topic');
+node('SKL', S.objTop, 380, 200, 260, 70, 'Skill', 'a core skill, a small goal|or a sheet skill ' + dot + 'one subject');
 node('GOL', S.objTop, 680, 200, 260, 70, 'Goal', 'a big goal, which can hold up|the north star (#394)');
 
 node('G1', S.obj, 380, 360, 220, 70, 'Term', 'one thing with a meaning');
@@ -279,8 +278,8 @@ node('KND', S.ctrl, 980, 290, 560, 40, 'kind', 'a general kind (row 1) or a Japa
 
 node('FMT', S.det, 380, 770, 300, 80, 'Format Picking', 'plain code: the kind picks the formats|and the card templates');
 node('FMO', S.obj, 720, 760, 380, 80, 'Formats', 'Vocabulary: pick, hear, say, write|Grammar Point and Phrase: build, fill the key, say|Table: pick the marked cells ' + dot + 'Kana: pick, hear, write');
-node('GRP', S.det, 380, 880, 300, 80, 'Skill Proposing', 'one skill per sheet topic|the first skill of the starter tree');
-node('SKO', S.obj, 720, 880, 380, 80, 'Proposed Skills', 'opm-goals SD1|the sheet&#39;s skill opens now');
+node('GRP', S.det, 380, 880, 300, 80, 'Sheet Skill Making', 'one skill per sheet theme|named after the upload&#39;s title');
+node('SKO', S.obj, 720, 880, 380, 80, 'Sheet Skill', 'words and kanji under Vocabulary|patterns, sentences, table rows under Grammar|(plan 2026-12-26, PIN-3)');
 edge('instr', 'ITM', 'FMT', { exit: [0.1, 1], entry: [1, 0.3], pts: [[1036, 730], [700, 730], [700, 784]] });
 edge('result', 'FMT', 'FMO', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('instr', 'ITM', 'GRP', { exit: [0.05, 1], entry: [1, 0.7], pts: [[1008, 740], [710, 740], [710, 936]] });
@@ -324,22 +323,24 @@ const p3 = page('SD3 &#8212; Extraction Evaluating', 'opd-sd3', 1620, 1080);
 
 /* ═══════════════════════ SD4 — Lesson Building ═══════════════════════ */
 // Round 2 lesson design (2026-12-16): a sheet becomes 10 to 15 minute lessons, and code builds
-// every try from the lean records. No AI model runs here.
+// every try from the lean records. Skill Mapping reads two rules (plan 2026-12-26): the fixed
+// core skills of the Big tree (PIN-18), and the AI sort saved at goal linking, with the sheet
+// skill for the rest (PIN-3). A lesson takes the skill most of its items share (D2).
 
-raw('F4', S.frame, 330, 40, 1260, 1340, esc('<b>SD4 &#8212; Lesson Building</b> &#8212; in-zoomed. Code only: Skill Mapping puts each item on a skill, and every try comes from the records Item Mining wrote.'));
+raw('F4', S.frame, 330, 40, 1260, 1340, esc('<b>SD4 &#8212; Lesson Building</b> &#8212; in-zoomed. Our own code: Skill Mapping reads the core skills and the sort saved at goal linking, and every try comes from the records Item Mining wrote.'));
 
 node('LIT4', S.store, 60, 90, 230, 90, 'Learner Items', 'users/{uid}/jp_items/{itemId}|the lean records, after Looks right');
-node('GSK', S.store, 60, 195, 230, 75, 'Goal Skills', 'the skills of the sheet&#39;s goal|(opm-goals SD1)');
-node('TLK', S.obj, 60, 290, 230, 75, 'Tool Links', 'a goal tool to a sheet item|(SD5 Tool Matching)');
-node('SKM', S.det, 380, 90, 300, 90, 'Skill Mapping', 'each item (vocabulary, grammar, any kind)|to one skill: by Tool Links, then by topic');
-node('SKL', S.store, 720, 80, 400, 130, 'Skill Links', 'each item carries its skill|a skill&#39;s lessons sit inside it|on the goal tree (2026-12-26)');
-node('SPR', S.det, 1180, 100, 300, 80, 'Skill Proposing', 'SD2: a new skill for items|that no skill fits');
+node('CSK', S.ctrl, 60, 195, 230, 80, 'Core Skills', 'the Big tree, fixed|Words ' + dot + 'Kanji ' + dot + 'Grammar|Listening ' + dot + 'Conversation');
+node('SRT', S.store, 60, 290, 230, 75, 'Skill Sort', 'field skillOf, beside goalIds|saved at goal linking (SD5)');
+node('SKM', S.det, 380, 90, 300, 90, 'Skill Mapping', 'Big tree: a core skill by the item&#39;s kind|Little tree: the small goal the sort|named, else the sheet skill');
+node('SKL', S.store, 720, 80, 400, 130, 'Skill Links', 'each item carries its skill|a lesson takes the skill most of its|items share (plan 2026-12-26, D2)');
+node('SPR', S.det, 1180, 100, 300, 80, 'Sheet Skill Making', 'SD2: the sheet skill for items|the sort put under no small goal');
 node('BUD', S.ctrl, 60, 390, 230, 90, 'Time Budget', 'new card 30 s ' + dot + 'try 25 s|pattern card 2 min ' + dot + 'check 30 s|a lesson: 10 to 15 min');
 node('CAST', S.ctrl, 60, 540, 230, 90, 'Cast', 'role to Azure voice:|Ken, Yuki, Sato, Tom, Hana|staff and you from speaker');
 node('TTS', S.ctrl, 60, 680, 230, 60, 'Azure Speech', 'text to speech ' + dot + 'scores Say');
 node('ENG', S.ctrl, 60, 790, 230, 60, 'Conjugation Engine', 'checks forms (opm-lesson-extraction)');
 
-node('SPL', S.det, 380, 250, 300, 90, 'Lesson Splitting', 'within each skill, cut by the time budget|in the sheet&#39;s order' + dot + 'one general kind leads');
+node('SPL', S.det, 380, 250, 300, 90, 'Lesson Splitting', 'cut by the time budget|in the sheet&#39;s order' + dot + 'one general kind leads');
 node('LSN', S.store, 720, 240, 400, 130, 'Lessons', 'users/{uid}/jp_lessons/{lessonId}|sheet ' + dot + 'skill ' + dot + 'order ' + dot + 'items ' + dot + 'minutes ' + dot + 'type|first run done: yes or no|lesson pill fill: its items&#39; Learning ticks (plan 2026-12-16, D5)');
 node('AUD', S.det, 380, 400, 300, 90, 'Audio Rendering', 'once per item and example, async|retries from the job ' + dot + 'a slow copy too');
 node('AFL', S.store, 720, 400, 400, 80, 'Audio Files', 'Storage: users/{uid}/audio/{hash}.mp3|replays cost nothing');
@@ -358,10 +359,10 @@ node('SREC', S.store, 720, 920, 400, 100, 'Study Record', 'answers and ticks (op
 node('TPN', S.objTop, 1150, 910, 410, 110, 'Tree Panel', 'the live tree: lesson pill, items, gains|wide screen: beside the session|phone: a tree button opens it as a sheet|(plan 2026-12-16, D12)');
 
 edge('instr', 'LIT4', 'SKM', { exit: [1, 0.5], entry: [0, 0.5] });
-edge('instr', 'GSK', 'SKM', { exit: [1, 0.5], entry: [0, 0.7], pts: [[320, 232], [320, 153]] });
-edge('instr', 'TLK', 'SKM', { exit: [1, 0.5], entry: [0, 0.9], pts: [[330, 327], [330, 171]] });
+edge('instr', 'CSK', 'SKM', { exit: [1, 0.5], entry: [0, 0.7], pts: [[320, 235], [320, 153]] });
+edge('instr', 'SRT', 'SKM', { exit: [1, 0.5], entry: [0, 0.9], pts: [[330, 327], [330, 171]] });
 edge('result', 'SKM', 'SKL', { exit: [1, 0.5], entry: [0, 0.5] });
-edge('invoke', 'SKM', 'SPR', { exit: [0.5, 0], entry: [0.5, 0], pts: [[530, 66], [1330, 66]], label: 'no skill fits' });
+edge('invoke', 'SKM', 'SPR', { exit: [0.5, 0], entry: [0.5, 0], pts: [[530, 66], [1330, 66]], label: 'no small goal' });
 edge('instr', 'SKL', 'SPL', { exit: [0.1, 1], entry: [1, 0.2], pts: [[760, 228], [700, 228], [700, 268]] });
 edge('instr', 'BUD', 'SPL', { exit: [1, 0.3], entry: [0, 0.8], pts: [[340, 417], [340, 322]] });
 edge('result', 'SPL', 'LSN', { exit: [1, 0.5], entry: [0, 0.5] });
@@ -381,8 +382,8 @@ edge('instr', 'LRUN', 'TJD', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 890]
 edge('effect', 'TJD', 'SREC', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('effect', 'TJD', 'TPN', { exit: [0.5, 1], entry: [0.5, 1], pts: [[530, 1060], [1355, 1060]], label: 'after each answer' });
 
-raw('LEG4', S.note, 40, 1400, 620, 220, LEGEND('<b>SD4 rules:</b> a lesson takes 10 to 15 minutes. Its first run earns Learning ticks by the pathway rules. A repeat changes no tick and no check. Nothing in a lesson counts toward Mastered. Opening the rule card during a try is help, so that try earns no tick. A lesson pill fills by its items&#39; Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). Every item maps to one skill before Lesson Splitting, so a lesson never spans two skills (2026-12-26).'));
-raw('Q4', S.gap, 700, 1400, 620, 170, esc('<b>Open</b><br>Q13: Lesson Splitting by the time budget only, or also at the sheet&#39;s own section breaks?<br>Q14: Audio Rendering on the server after Looks right (shown), or on the device at first play?<br>Q15: The Cast voices, and the cost bar for Azure text to speech.<br>Q20: Skill Mapping in code only (shown), or an AI model call for the items no tool or topic fits?'));
+raw('LEG4', S.note, 40, 1400, 620, 220, LEGEND('<b>SD4 rules:</b> a lesson takes 10 to 15 minutes. Its first run earns Learning ticks by the pathway rules. A repeat changes no tick and no check. Nothing in a lesson counts toward Mastered. Opening the rule card during a try is help, so that try earns no tick. A lesson pill fills by its items&#39; Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). On the Big tree an item joins a fixed core skill by its kind (plan 2026-12-26, PIN-18). On the Little tree it joins the small goal the AI sort named at goal linking, or the sheet skill (plan 2026-12-26, PIN-3). A lesson takes the skill most of its items share (plan 2026-12-26, D2).'));
+raw('Q4', S.gap, 700, 1400, 620, 170, esc('<b>Open</b><br>Q13: Lesson Splitting by the time budget only, or also at the sheet&#39;s own section breaks?<br>Q14: Audio Rendering on the server after Looks right (shown), or on the device at first play?<br>Q15: The Cast voices, and the cost bar for Azure text to speech.'));
 
 const p4 = page('SD4 &#8212; Lesson Building', 'opd-sd4', 1620, 1660);
 
@@ -400,7 +401,8 @@ node('GCN', S.human, 380, 90, 300, 80, 'Goal Connecting', '&#34;Use this sheet f
 node('SGL', S.objTop, 720, 80, 400, 90, 'Sheet Link', 'users/{uid}/jp_materials/{id}|field goalIds: goal ids ' + dot + 'or none');
 node('TMT', S.det, 380, 230, 300, 90, 'Tool Matching', 'a goal tool meets a sheet item|by kana, then by meaning');
 node('TLK', S.obj, 720, 240, 400, 70, 'Tool Links', 'tool to item ' + dot + 'item to its lesson');
-node('SKP', S.det, 380, 380, 300, 80, 'Skill Proposing', 'no skill fits: the sheet&#39;s topic|becomes a proposed skill (SD2)');
+node('SKP', S.lm, 380, 380, 300, 80, 'Skill Sorting', 'on Link, Japanese only: a small goal|per item, or none (the sheet skill)');
+node('SRT5', S.objTop, 720, 380, 400, 80, 'Skill Sort', 'field skillOf, beside goalIds|a failed or slow sort: every item|in the sheet skill (plan 2026-12-26, PIN-3)');
 node('GAP', S.det, 380, 520, 300, 90, 'Gap Finding', 'a small goal with no sheet|a tool that matches no item');
 node('GPS', S.objTop, 720, 520, 400, 90, 'Gaps', 'shown on the goal tree|&#34;No sheet yet for Food talk&#34;');
 node('GFL', S.human, 380, 680, 300, 80, 'Gap Filling', 'add a sheet (Sheet Capturing)|or make a lesson from the tools');
@@ -414,7 +416,8 @@ edge('instr', 'GOL5', 'GCN', { exit: [1, 0.2], entry: [0.2, 1], pts: [[350, 338]
 edge('result', 'GCN', 'SGL', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('invoke', 'GCN', 'TMT', { exit: [0.5, 1], entry: [0.5, 0], label: 'a goal picked' });
 edge('result', 'TMT', 'TLK', { exit: [1, 0.5], entry: [0, 0.5] });
-edge('invoke', 'TMT', 'SKP', { exit: [0.5, 1], entry: [0.5, 0], label: 'no skill fits' });
+edge('invoke', 'TMT', 'SKP', { exit: [0.5, 1], entry: [0.5, 0], label: 'Link' });
+edge('result', 'SKP', 'SRT5', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('instr', 'GOL5', 'GAP', { exit: [1, 0.8], entry: [0, 0.5], pts: [[330, 392], [330, 565]] });
 edge('instr', 'SGL', 'GAP', { exit: [0.9, 1], entry: [1, 0.2], pts: [[1080, 480], [700, 480], [700, 538]] });
 edge('result', 'GAP', 'GPS', { exit: [1, 0.5], entry: [0, 0.5] });
