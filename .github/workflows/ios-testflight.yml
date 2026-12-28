@@ -1,0 +1,365 @@
+# Builds a signed iOS release and uploads it to TestFlight (plan
+# 2026-12-26-two-trees-and-design-gaps, Task 1.5). MANUAL DISPATCH ONLY, never on
+# push: a macOS run bills at roughly 10x Linux (see ios-compile.yml), and an
+# upload is a release act the operator chooses. The job skips any run that is
+# not on main, so only main ever reaches TestFlight.
+#
+# Record: uploads go to the old HabitCrafts app record (PIN-7), the BUNDLE_ID
+# below. The workflow checks that the app profile names that bundle id and that
+# both profiles match a target in ios/Runner.xcodeproj/project.pbxproj.
+#
+# Signing: two targets sign, the app (Runner) and the ImageNotification
+# extension, each with its own App Store profile. The project keeps automatic
+# signing for local work. On the runner only, this workflow switches both
+# targets to manual signing with the team id from secrets, and fills
+# ios/ExportOptions.plist from the same secrets. Nothing it writes is committed.
+#
+# Version (PIN-16): the build name is the higher of the pubspec x.y.z (any
+# -suffix and +build dropped) and the next patch above the highest version on
+# App Store Connect. The build number is the highest App Store Connect build
+# plus one. The App Store Connect API answers both. The same name and number go
+# into ios/ImageNotification/Info.plist with PlistBuddy before the build, so
+# App Store Connect sees one version for the app and its extension.
+#
+# docs/runbooks/ios-testflight.md lists the operator's one-time hand steps.
+#
+# Needs (all GitHub secrets, never files in the repo):
+#   secrets.IOS_DIST_CERT_P12_BASE64      base64 of the Apple Distribution
+#                                         certificate and its private key, .p12.
+#   secrets.IOS_DIST_CERT_PASSWORD        the password set at .p12 export.
+#   secrets.IOS_APP_PROFILE_BASE64        base64 of the app's App Store
+#                                         provisioning profile.
+#   secrets.IOS_EXTENSION_PROFILE_BASE64  base64 of the ImageNotification
+#                                         extension's App Store profile.
+#   secrets.APPLE_TEAM_ID                 the Apple developer team id.
+#   secrets.ASC_KEY_ID                    the App Store Connect API key id.
+#   secrets.ASC_ISSUER_ID                 the App Store Connect issuer id.
+#   secrets.ASC_PRIVATE_KEY_P8_BASE64     base64 of the API key's .p8 file.
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+
+# Two runs at once would read the same highest build and upload the same
+# number, so they queue. Never cancel a run halfway through an upload.
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+env:
+  # Same pin as ci.yml and ios-compile.yml.
+  FLUTTER_VERSION: "3.44.8"
+  BUNDLE_ID: com.reddevinc.habitcrafts
+
+jobs:
+  testflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Check every signing secret is set
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_APP_PROFILE_BASE64 }}
+          IOS_EXTENSION_PROFILE_BASE64: ${{ secrets.IOS_EXTENSION_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_P8_BASE64: ${{ secrets.ASC_PRIVATE_KEY_P8_BASE64 }}
+        run: |
+          missing=0
+          for name in IOS_DIST_CERT_P12_BASE64 IOS_DIST_CERT_PASSWORD \
+              IOS_APP_PROFILE_BASE64 IOS_EXTENSION_PROFILE_BASE64 APPLE_TEAM_ID \
+              ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY_P8_BASE64; do
+            if [ -z "${!name}" ]; then
+              echo "::error::secret $name is not set"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Install the certificate in a throwaway keychain
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$keychain_password"
+          printf '%s' "$IOS_DIST_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/dist.p12" -P "$IOS_DIST_CERT_PASSWORD" \
+            -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: \
+            -k "$keychain_password" "$keychain" > /dev/null
+          existing="$(security list-keychains -d user | tr -d '"' | xargs)"
+          # shellcheck disable=SC2086
+          security list-keychains -d user -s "$keychain" $existing
+          rm -f "$RUNNER_TEMP/dist.p12"
+          echo "KEYCHAIN_PATH=$keychain" >> "$GITHUB_ENV"
+
+      - name: Install both App Store profiles
+        id: profiles
+        env:
+          IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_APP_PROFILE_BASE64 }}
+          IOS_EXTENSION_PROFILE_BASE64: ${{ secrets.IOS_EXTENSION_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          buddy=/usr/libexec/PlistBuddy
+          dirs=("$HOME/Library/MobileDevice/Provisioning Profiles"
+                "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles")
+          for d in "${dirs[@]}"; do mkdir -p "$d"; done
+          install_profile() {
+            local key="$1" b64="$2" file="$RUNNER_TEMP/$1.mobileprovision"
+            printf '%s' "$b64" | base64 --decode > "$file"
+            security cms -D -i "$file" > "$RUNNER_TEMP/$key.plist"
+            local uuid name team app_id
+            uuid="$($buddy -c 'Print :UUID' "$RUNNER_TEMP/$key.plist")"
+            name="$($buddy -c 'Print :Name' "$RUNNER_TEMP/$key.plist")"
+            team="$($buddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/$key.plist")"
+            app_id="$($buddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/$key.plist")"
+            if [ "$team" != "$APPLE_TEAM_ID" ]; then
+              echo "::error::the $key profile belongs to another team"
+              exit 1
+            fi
+            if $buddy -c 'Print :ProvisionedDevices' "$RUNNER_TEMP/$key.plist" > /dev/null 2>&1; then
+              echo "::error::the $key profile lists devices, so it is not an App Store profile"
+              exit 1
+            fi
+            for d in "${dirs[@]}"; do cp "$file" "$d/$uuid.mobileprovision"; done
+            rm -f "$file" "$RUNNER_TEMP/$key.plist"
+            echo "${key}_name=$name" >> "$GITHUB_OUTPUT"
+            echo "${key}_bundle_id=${app_id#"$team."}" >> "$GITHUB_OUTPUT"
+            echo "${key}_bundle_id=${app_id#"$team."}"
+          }
+          install_profile app "$IOS_APP_PROFILE_BASE64"
+          install_profile extension "$IOS_EXTENSION_PROFILE_BASE64"
+
+      - name: Check the profiles name the old app record (PIN-7)
+        env:
+          APP_BUNDLE_ID: ${{ steps.profiles.outputs.app_bundle_id }}
+          EXT_BUNDLE_ID: ${{ steps.profiles.outputs.extension_bundle_id }}
+        run: |
+          if [ "$APP_BUNDLE_ID" != "$BUNDLE_ID" ]; then
+            echo "::error::the app profile is for $APP_BUNDLE_ID, not $BUNDLE_ID"
+            exit 1
+          fi
+          case "$EXT_BUNDLE_ID" in
+            "$BUNDLE_ID".*) ;;
+            *) echo "::error::the extension profile is for $EXT_BUNDLE_ID"; exit 1 ;;
+          esac
+
+      - name: Switch both targets to manual signing (runner only)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_BUNDLE_ID: ${{ steps.profiles.outputs.app_bundle_id }}
+          APP_PROFILE_NAME: ${{ steps.profiles.outputs.app_name }}
+          EXT_BUNDLE_ID: ${{ steps.profiles.outputs.extension_bundle_id }}
+          EXT_PROFILE_NAME: ${{ steps.profiles.outputs.extension_name }}
+        run: |
+          set -euo pipefail
+          ruby <<'RUBY'
+          require 'xcodeproj'
+          project = Xcodeproj::Project.open('ios/Runner.xcodeproj')
+          profiles = {
+            ENV.fetch('APP_BUNDLE_ID') => ENV.fetch('APP_PROFILE_NAME'),
+            ENV.fetch('EXT_BUNDLE_ID') => ENV.fetch('EXT_PROFILE_NAME'),
+          }
+          signed = {}
+          project.targets.each do |target|
+            target.build_configurations.each do |config|
+              settings = config.build_settings
+              id = settings['PRODUCT_BUNDLE_IDENTIFIER']
+              next unless profiles.key?(id)
+              settings['CODE_SIGN_STYLE'] = 'Manual'
+              settings['DEVELOPMENT_TEAM'] = ENV.fetch('APPLE_TEAM_ID')
+              settings['CODE_SIGN_IDENTITY'] = 'Apple Distribution'
+              settings['CODE_SIGN_IDENTITY[sdk=iphoneos*]'] = 'Apple Distribution'
+              settings['PROVISIONING_PROFILE_SPECIFIER'] = profiles[id]
+              signed[id] = target.name
+            end
+          end
+          missing = profiles.keys - signed.keys
+          abort("no target in project.pbxproj has bundle id #{missing.join(', ')}") unless missing.empty?
+          project.save
+          puts "manual signing set on #{signed.values.uniq.join(' and ')}"
+          RUBY
+
+      - name: Fill the export options
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_BUNDLE_ID: ${{ steps.profiles.outputs.app_bundle_id }}
+          APP_PROFILE_NAME: ${{ steps.profiles.outputs.app_name }}
+          EXT_BUNDLE_ID: ${{ steps.profiles.outputs.extension_bundle_id }}
+          EXT_PROFILE_NAME: ${{ steps.profiles.outputs.extension_name }}
+        run: |
+          set -euo pipefail
+          buddy=/usr/libexec/PlistBuddy
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          cp ios/ExportOptions.plist "$options"
+          $buddy -c "Add :teamID string $APPLE_TEAM_ID" "$options"
+          $buddy -c "Add :provisioningProfiles:$APP_BUNDLE_ID string $APP_PROFILE_NAME" "$options"
+          $buddy -c "Add :provisioningProfiles:$EXT_BUNDLE_ID string $EXT_PROFILE_NAME" "$options"
+          echo "EXPORT_OPTIONS=$options" >> "$GITHUB_ENV"
+
+      - name: Install the App Store Connect API key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_PRIVATE_KEY_P8_BASE64: ${{ secrets.ASC_PRIVATE_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          dir="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$dir"
+          printf '%s' "$ASC_PRIVATE_KEY_P8_BASE64" | base64 --decode > "$dir/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$dir/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$dir/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+
+      # PIN-16. Reads the highest version and the highest build of the app
+      # record from the App Store Connect API.
+      - name: Pick the build name and build number
+        id: version
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/asc-venv"
+          "$RUNNER_TEMP/asc-venv/bin/pip" install --quiet 'pyjwt[crypto]==2.10.1' 'requests==2.32.3'
+          "$RUNNER_TEMP/asc-venv/bin/python" - <<'PY'
+          import os, re, time
+          import jwt, requests
+
+          API = "https://api.appstoreconnect.apple.com/v1"
+          with open(os.environ["ASC_KEY_PATH"]) as f:
+              key = f.read()
+          token = jwt.encode(
+              {"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()),
+               "exp": int(time.time()) + 1200, "aud": "appstoreconnect-v1"},
+              key, algorithm="ES256",
+              headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+          session = requests.Session()
+          session.headers["Authorization"] = f"Bearer {token}"
+
+          def pages(url, params=None):
+              while url:
+                  r = session.get(url, params=params, timeout=60)
+                  r.raise_for_status()
+                  body = r.json()
+                  yield from body.get("data", [])
+                  url, params = body.get("links", {}).get("next"), None
+
+          def triple(text):
+              m = re.match(r"^\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?", text or "")
+              return tuple(int(g or 0) for g in m.groups()) if m else None
+
+          bundle_id = os.environ["BUNDLE_ID"]
+          apps = list(pages(f"{API}/apps", {"filter[bundleId]": bundle_id}))
+          apps = [a for a in apps if a["attributes"].get("bundleId") == bundle_id]
+          if len(apps) != 1:
+              raise SystemExit(f"expected one app record for {bundle_id}, found {len(apps)}")
+          app_id = apps[0]["id"]
+
+          versions = [
+              triple(v["attributes"].get("version"))
+              for v in pages(f"{API}/preReleaseVersions",
+                             {"filter[app]": app_id, "limit": 200})
+          ] + [
+              triple(v["attributes"].get("versionString"))
+              for v in pages(f"{API}/apps/{app_id}/appStoreVersions", {"limit": 200})
+          ]
+          versions = [v for v in versions if v]
+
+          builds = []
+          for b in pages(f"{API}/builds", {"filter[app]": app_id, "limit": 200}):
+              m = re.match(r"^\s*(\d+)", b["attributes"].get("version") or "")
+              if m:
+                  builds.append(int(m.group(1)))
+
+          with open("pubspec.yaml") as f:
+              pubspec = re.search(r"^version:\s*(\S+)", f.read(), re.M).group(1)
+          ours = triple(pubspec.split("+")[0].split("-")[0])
+          if ours is None:
+              raise SystemExit(f"pubspec version {pubspec} has no numeric x.y.z")
+          name = ours
+          if versions:
+              top = max(versions)
+              name = max(ours, (top[0], top[1], top[2] + 1))
+          build_name = ".".join(str(n) for n in name)
+          build_number = (max(builds) if builds else 0) + 1
+          print(f"pubspec {pubspec}; App Store Connect highest version "
+                f"{max(versions) if versions else 'none'}, highest build "
+                f"{max(builds) if builds else 'none'}")
+          print(f"build name {build_name}, build number {build_number}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"build_name={build_name}\nbuild_number={build_number}\n")
+          PY
+
+      - name: Write the build name and number into the extension
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $BUILD_NAME" ios/ImageNotification/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" ios/ImageNotification/Info.plist
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Build the signed release
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          flutter build ipa --release \
+            --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER" \
+            --export-options-plist="$EXPORT_OPTIONS"
+
+      - name: Upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          ipa="$(ls build/ios/ipa/*.ipa | head -n 1)"
+          xcrun altool --upload-app --type ios --file "$ipa" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Record the upload
+        if: success()
+        env:
+          BUILD_NAME: ${{ steps.version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+        run: |
+          {
+            echo "### iOS TestFlight"
+            echo ""
+            echo "Uploaded build name $BUILD_NAME, build number $BUILD_NUMBER."
+            echo "App Store Connect processes the build before testers see it."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the keychain, profiles and API key
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN_PATH:-}" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
+          rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision
+          rm -f "${ASC_KEY_PATH:-/nonexistent}" "${EXPORT_OPTIONS:-/nonexistent}"
