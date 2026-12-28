@@ -136,6 +136,17 @@ Future<void> tapAndSettle(WidgetTester tester, Finder target) async {
   }
 }
 
+/// Fails when a Community widget is on screen. This covers an imperative open (Navigator.push
+/// of a widget), which no stub route sees: GroupsPageWidget, Chat2MainWidget,
+/// Chat2DetailsWidget, Chat2InviteUsersWidget and ImageDetailsWidget.
+void expectNoCommunityOnScreen() {
+  expect(find.byType(GroupsPageWidget), findsNothing);
+  expect(find.byType(Chat2MainWidget), findsNothing);
+  expect(find.byType(Chat2DetailsWidget), findsNothing);
+  expect(find.byType(Chat2InviteUsersWidget), findsNothing);
+  expect(find.byType(ImageDetailsWidget), findsNothing);
+}
+
 void main() {
   setUpAll(holdHttpRequests);
 
@@ -162,7 +173,7 @@ void main() {
       await tapAndSettle(tester, find.byKey(ValueKey('nav-${tab.name}')));
       expect(app.community, isEmpty,
           reason: 'the ${tab.label} tab opened ${app.community}');
-      expect(find.byType(GroupsPageWidget), findsNothing);
+      expectNoCommunityOnScreen();
       app.router.goNamed(hostRoute);
       await tester.pumpAndSettle();
     }
@@ -181,10 +192,14 @@ void main() {
     expect(rows, greaterThanOrEqualTo(3));
 
     for (var i = 0; i < rows; i++) {
+      final before = app.opened.length;
       await tapAndSettle(tester, find.byType(QrCard).at(i));
+      // The tap landed: the row opened a route.
+      expect(app.opened.length, greaterThan(before),
+          reason: 'You page row $i opened no route');
       expect(app.community, isEmpty,
           reason: 'You page row $i opened ${app.community}');
-      expect(find.byType(GroupsPageWidget), findsNothing);
+      expectNoCommunityOnScreen();
       app.router.goNamed(YouWidget.routeName);
       await tester.pumpAndSettle();
     }
@@ -194,9 +209,9 @@ void main() {
       await tapAndSettle(tester, find.byKey(ValueKey('nav-${tab.name}')));
       expect(app.community, isEmpty,
           reason: 'the ${tab.label} tab on You opened ${app.community}');
+      expectNoCommunityOnScreen();
       app.router.goNamed(YouWidget.routeName);
       await tester.pumpAndSettle();
     }
-    expect(app.opened, isNotEmpty);
   });
 }
