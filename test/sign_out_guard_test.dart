@@ -25,8 +25,13 @@ final RegExp kDirectSignOutCall = RegExp(
 final RegExp kHostSignOut =
     RegExp(r'JpSyncHost\s*\.\s*instance\s*\.\s*signOut\b');
 
-/// The source with whole-line `//` comments dropped, so a comment never counts as a call.
+/// A `/* */` block comment, on one line or across lines.
+final RegExp kBlockComment = RegExp(r'/\*[\s\S]*?\*/');
+
+/// The source with block comments removed, then whole-line `//` comments dropped, so a
+/// comment never counts as a call.
 String codeOnly(String source) => source
+    .replaceAll(kBlockComment, '')
     .split('\n')
     .where((line) => !line.trimLeft().startsWith('//'))
     .join('\n');
@@ -147,6 +152,35 @@ void main() {
           contains('no longer calls JpSyncHost.instance.signOut'));
     });
 
+    test('You naming the host sign-out only inside a block comment', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: 'hostSignOut = /* JpSyncHost.instance.signOut */ null,\n'
+            'authSignOut = (() async => authManager.signOut());\n',
+      });
+      expect(findings,
+          ['$kSignOutOwner no longer calls JpSyncHost.instance.signOut']);
+    });
+
+    test('You naming the host sign-out only inside a multi-line block comment',
+        () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: '/*\n  JpSyncHost.instance.signOut\n*/\n'
+            'authSignOut = (() async => authManager.signOut());\n',
+      });
+      expect(findings,
+          ['$kSignOutOwner no longer calls JpSyncHost.instance.signOut']);
+    });
+
+    test('a real call after a block comment in any other file', () {
+      final findings = signOutGuardFindings({
+        kSignOutOwner: youOk,
+        'lib/some/page.dart': '/* note */ await authManager.signOut();',
+      });
+      expect(findings, [
+        'lib/some/page.dart uses authManager.signOut outside $kSignOutOwner'
+      ]);
+    });
+
     test('a missing You file', () {
       expect(signOutGuardFindings({}), ['$kSignOutOwner is missing']);
     });
@@ -159,6 +193,8 @@ void main() {
           'authManager.signOut();\nawait FirebaseAuth.instance.signOut();\n'
               'await signOutWithGoogle();\n',
       'lib/other.dart': '  // authManager.signOut() used to live here\n',
+      'lib/block.dart': '/* await authManager.signOut();\n'
+          'await FirebaseAuth.instance.signOut(); */\n',
     });
     expect(findings, isEmpty);
   });
