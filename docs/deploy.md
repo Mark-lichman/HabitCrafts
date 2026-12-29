@@ -158,7 +158,8 @@ when the upload turns on.
 
 `firebase/sheet_functions/config.js` names the extraction model (`EXTRACTOR_MODEL`), the
 provider, the key's secret name, the page cap (`PAGE_CAP`), the monthly extraction cap per
-account (`MONTHLY_EXTRACTION_CAP`) and the largest page file (`MAX_PAGE_BYTES`). Read the
+account (`MONTHLY_EXTRACTION_CAP`), the largest page file (`MAX_PAGE_BYTES`) and the
+monthly skill sort cap per account (`MONTHLY_SKILL_SORT_CAP`). Read the
 values there. This doc does not restate them, so they cannot go stale here. The voice
 and picture limits sit beside their code: `MAX_VOICE_LINES` in `voices.js` and
 `MAX_CROPS_PER_SHEET` in `pictures.js`.

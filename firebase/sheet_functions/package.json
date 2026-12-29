@@ -1,6 +1,6 @@
 {
   "name": "sheet-functions",
-  "description": "Extracts an uploaded study sheet into lean records (extractSheet), and later renders its voices and crops its pictures",
+  "description": "Extracts an uploaded study sheet into lean records (extractSheet), renders its voices, crops its pictures and sorts its items under goals (sortSheetSkills)",
   "engines": {
     "node": "22"
   },
