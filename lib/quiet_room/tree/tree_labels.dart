@@ -12,7 +12,7 @@
 // and the Little tree (one goal's tree: skills as branches, lessons inside), plan 2026-12-26,
 // Task 5.1, D20, PIN-20.
 // [sheetBranchTitle] holds the upload title fallback (PIN-9), so the Little tree pill and the
-// other screens name a sheet one way.
+// screens listed above name a sheet one way.
 
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart' show GoalSnapshot;
@@ -24,7 +24,7 @@ import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 const String kLittleTreeTitle = 'Little tree';
 
 /// The title of [sheet]: its title, else its upload's title ([LessonSheet.sheetSkill]), else
-/// its lesson label, else its id. Every screen names a sheet this way: Library > Lessons,
+/// its lesson label, else its id. These screens name a sheet this way: Library > Lessons,
 /// Tonight, the sheet lesson page and the Little tree pill. An uploaded page has no number,
 /// so a blank-title page with no upload title reads its raw id.
 String sheetBranchTitle(LessonSheet sheet) {
