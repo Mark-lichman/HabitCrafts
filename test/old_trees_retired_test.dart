@@ -6,8 +6,9 @@
 // goal's Little tree (`openMainGoalTree`, the goal tree route with the main goal's id), and an
 // account with no goal lands on the Goals tab, whose Big tree offers "+ Add a goal or a
 // skill". The Library opens on Lessons. The helpers the old page held live on in
-// lib/quiet_room/tree/tree_labels.dart (PIN-15) with the same values, except that
-// sheetBranchTitle now falls back to the upload title for a blank title.
+// lib/quiet_room/tree/tree_labels.dart (PIN-15). Task 5.1 renamed the tree card title to the
+// Little tree (PIN-20), and sheetBranchTitle falls back to the upload title for a blank title
+// (PIN-9).
 //
 // The scans read the code and the docs a reader follows, so a stale name there fails here:
 // the whole widget names and route paths are gone from lib/ and the docs, and the docs name
