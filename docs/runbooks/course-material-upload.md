@@ -47,7 +47,8 @@ operator pipeline below is the only path.
    run serves the course and the sheets.
 3. Install a build with the switch on, and only after its CI is all green.
 4. Add one short sheet from a test account. The job view moves from reading to review.
-   Tap Looks right, and the sheet's lessons show under the sheet on Your tree.
+   Tap Looks right, link the sheet to a goal, and the sheet's lessons show in that goal's
+   Little tree and in Library > Lessons.
 
 ### Limits
 

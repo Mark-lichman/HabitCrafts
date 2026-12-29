@@ -1,7 +1,8 @@
 // Opening a lesson (plan 2026-12-16-lessons-and-learning-tree, Task 13, End state 15).
 //
-// Tapping the home lesson card opens that lesson's session. A lesson pill on Your tree opens
-// that lesson's sheet lesson page (plan 2026-12-19-navigation-and-journeys, Task 5, PIN-1),
+// Tapping the home lesson card opens that lesson's session. A lesson pill on a goal's Little
+// tree (the retired Library tree page's place, plan 2026-12-26, Task 3.1) opens that lesson's
+// sheet lesson page (plan 2026-12-19-navigation-and-journeys, Task 5, PIN-1),
 // whose Start lesson opens the session. The home card names the oldest unfinished lesson
 // (PIN-11, daily_choosing.dart), on the signed-in Today, and "Choose another" opens one of the
 // other unfinished lessons. Under the app's router each tap pushes its route with the lesson's
@@ -27,7 +28,12 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart'
+    show GoalTreeWidget;
+import 'package:habit_craft/quiet_room/goals/north_star_tree_widget.dart'
+    show NorthStarTreeWidget, kAddGoalOrSkillLine;
 import 'package:habit_craft/quiet_room/lessons/daily_choosing.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
@@ -37,7 +43,6 @@ import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
     show SheetLessonPage;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart'
     show ItemStage, stageOf;
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 import 'jp_screen_harness.dart';
 
@@ -171,7 +176,7 @@ void main() {
       await settle(tester);
 
       await tapHomeLesson(tester);
-      // Home is not Your tree, so the route carries no tree marker.
+      // Home is not a tree, so the route carries no tree marker.
       expect(find.text('session ${unfinished.first.id} from null'),
           findsOneWidget);
     });
@@ -191,25 +196,29 @@ void main() {
     });
   });
 
-  group('a lesson pill on Your tree opens its lesson (End state 15)', () {
+  group("a lesson pill on a goal's Little tree opens its lesson (End state 15)",
+      () {
+    /// The Little tree of a goal whose one skill holds [lesson]'s items, over the course.
+    Widget littleTree(JpStore store, List<LessonSheet> sheets, Lesson lesson) =>
+        GoalTreeWidget(
+          goalId: 'big',
+          goals: _GoalsHolding(lesson),
+          store: store,
+          catalog: catalog,
+          loadSheets: () async => sheets,
+          loadSheetGoals: () async => const {},
+          clock: FixedClock(at(day0)),
+        );
+
     testWidgets("a tap on a pill opens that lesson's sheet lesson page",
         (tester) async {
       final store = await seededStore();
       final sheets = (await tester.runAsync(courseLessonSheets))!;
       final lesson = sheets.last.lessons.last;
-      await pumpStudyScreen(
-          tester,
-          Scaffold(
-            body: YourTree(
-              store: store,
-              lookup: catalog.byId,
-              goals: const EmptyGoalSource(),
-              clock: FixedClock(at(day0)),
-            ),
-          ));
+      await pumpStudyScreen(tester, littleTree(store, sheets, lesson));
       await settle(tester);
 
-      final pill = find.byKey(ValueKey('tree-lesson-pill ${lesson.id}'));
+      final pill = find.byKey(ValueKey('tree-lesson ${lesson.id}'));
       await tester.ensureVisible(pill);
       await tester.tap(pill);
       await settle(tester);
@@ -231,14 +240,7 @@ void main() {
       final router = GoRouter(routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => Scaffold(
-            body: YourTree(
-              store: store,
-              lookup: catalog.byId,
-              goals: const EmptyGoalSource(),
-              clock: FixedClock(at(day0)),
-            ),
-          ),
+          builder: (_, __) => littleTree(store, sheets, lesson),
         ),
         GoRoute(
           name: SheetLessonPage.routeName,
@@ -252,7 +254,7 @@ void main() {
       await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
       await settle(tester);
 
-      final pill = find.byKey(ValueKey('tree-lesson-pill ${lesson.id}'));
+      final pill = find.byKey(ValueKey('tree-lesson ${lesson.id}'));
       await tester.ensureVisible(pill);
       await tester.tap(pill);
       await tester.pumpAndSettle();
@@ -261,7 +263,10 @@ void main() {
   });
 
   group('the home lesson card with no lesson to suggest', () {
-    testWidgets('every lesson finished: the card says so and opens Your tree',
+    // An account with no goal: the card opens the Goals tab, the Big tree, which offers to add
+    // a goal (plan 2026-12-26, Task 3.1).
+    testWidgets(
+        'every lesson finished: the card says so and opens the Goals tab with no goal',
         (tester) async {
       final store = await seededStore();
       final unfinished = (await tester.runAsync(() => unfinishedOf(store)))!;
@@ -281,7 +286,8 @@ void main() {
       await tester.tap(homeLessonCard);
       await settle(tester);
       await tester.pumpAndSettle();
-      expect(find.byType(YourTreeWidget), findsOneWidget);
+      expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+      expect(find.text(kAddGoalOrSkillLine), findsOneWidget);
       expect(find.byType(LessonSessionPage), findsNothing);
     });
   });
@@ -328,4 +334,35 @@ void main() {
     expect(await readHomeLesson(store, null, catalog.byId), isNull,
         reason: 'lessons that did not load give no home lesson');
   });
+}
+
+/// Goals with one active goal, 'big', whose one skill holds [lesson]'s items, so its Little
+/// tree draws [lesson] as a pill on that skill.
+class _GoalsHolding extends GoalSource {
+  _GoalsHolding(this.lesson);
+  final Lesson lesson;
+  @override
+  Future<GoalSnapshot> load() async => GoalSnapshot(bigGoals: const [
+        BigGoal(
+          id: 'big',
+          why: 'to travel',
+          endState: 'Order in a cafe in Japanese',
+          startDay: 0,
+          dueDay: day0 + 100,
+          checkInWeekday: DateTime.sunday,
+          ifThen: IfThen(cue: 'it is Sunday', action: 'check in'),
+        ),
+      ], smallGoals: [
+        SmallGoal(
+          id: 'k1',
+          bigGoalId: 'big',
+          canDo: 'Order a drink',
+          itemIds: [for (final i in lesson.items) i.id],
+          startDay: 0,
+          endDay: day0 + 100,
+          milestoneDay: day0 + 90,
+          keyPhrase: '',
+          successQuestions: const [],
+        ),
+      ]);
 }

@@ -1,0 +1,42 @@
+// HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
+//
+// The tree labels (plan 2026-12-26 two trees and design gaps, Task 3.1, D15, PIN-15). The
+// retired Library tree page held these helpers, and the screens that outlived it still read
+// them:
+//   * [kYourTreeTitle], the title of Home's tree card;
+//   * [sheetBranchTitle], the title a sheet shows on the Library's Lessons rows, the sheet
+//     lesson page and Home's lesson card;
+//   * [treeGoalsOf], the small goals the goal offer (goal_linking_widget.dart) and the goal
+//     picker of Add a sheet list.
+// Task 3.1 keeps their values. Task 5.1 renames them (PIN-20).
+
+import '/quiet_room/goals/goal_model.dart';
+import '/quiet_room/goals/goal_source.dart' show GoalSnapshot;
+import '/quiet_room/lesson_label.dart';
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
+
+/// The title of Home's tree card.
+const String kYourTreeTitle = 'Your tree';
+
+/// The title of [sheet]: its title, else its lesson label, else its id.
+String sheetBranchTitle(LessonSheet sheet) {
+  if (sheet.title.isNotEmpty) return sheet.title;
+  final n = sheet.number;
+  return n == null ? sheet.id : lessonLabel(n);
+}
+
+/// The small goals a sheet can be linked to: the active ones of active big goals. A paused,
+/// dropped or done goal is left out. A locked goal stays, as a sheet can wait for it.
+List<SmallGoal> treeGoalsOf(GoalSnapshot goals) {
+  final activeBig = {
+    for (final b in goals.bigGoals)
+      if (b.status == GoalStatus.active) b.id
+  };
+  return [
+    for (final s in goals.smallGoals)
+      if (s.status == GoalStatus.active &&
+          !s.isDone &&
+          activeBig.contains(s.bigGoalId))
+        s
+  ];
+}

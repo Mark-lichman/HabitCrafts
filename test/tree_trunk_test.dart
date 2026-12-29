@@ -11,8 +11,8 @@
 //   * scans lib/ and fails when a file other than the shared file declares a trunk painter or a
 //     trunk layout class;
 //   * checks that both kept tree widgets call the shared file.
-// The two retiring widgets (the starter tree and Your tree) keep their own trunk code until
-// Phase 3 deletes them, so the scan exempts them by name. Phase 3 removes the exemptions.
+// The two retiring widgets (the starter tree and Your tree) kept their own trunk code until
+// Phase 3 deleted them (Task 3.1). The scan exempts no file, and a test asserts so.
 
 import 'dart:io';
 
@@ -25,11 +25,9 @@ import 'package:habit_craft/quiet_room/tree/tree_trunk.dart';
 /// The one file that may declare trunk drawing.
 const sharedTrunkFile = 'lib/quiet_room/tree/tree_trunk.dart';
 
-/// The retiring widgets, deleted in Phase 3 (PIN-10). Phase 3 empties this list.
-const exemptTrunkFiles = {
-  'lib/quiet_room/goals/starter_tree_widget.dart',
-  'lib/quiet_room/tree/your_tree_widget.dart',
-};
+/// The files the scan skips. Phase 3 deleted the two retiring widgets (Task 3.1, PIN-10), so
+/// none is left, and a test below keeps it so.
+const Set<String> exemptTrunkFiles = {};
 
 /// The kept tree widgets, which must draw their trunk through the shared file.
 const keptTreeFiles = [
@@ -187,6 +185,16 @@ void main() {
         .map((m) => m.group(1))
         .toSet();
     expect(shared, containsAll(['TreeTrunk', 'TreeTrunkPainter']));
+  });
+
+  test('the scan exempts no file, and the retired tree widgets are gone', () {
+    expect(exemptTrunkFiles, isEmpty);
+    for (final path in [
+      'lib/quiet_room/goals/starter_tree_widget.dart',
+      'lib/quiet_room/tree/your_tree_widget.dart',
+    ]) {
+      expect(File(path).existsSync(), isFalse, reason: '$path is retired');
+    }
   });
 
   test('the scan pattern catches a private trunk painter and layout', () {

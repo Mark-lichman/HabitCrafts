@@ -1,17 +1,16 @@
-// Library uses Your tree (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13, D14,
-// End state 8).
+// The Library's sheets and their Studied switches (plan 2026-12-16-lessons-and-learning-tree,
+// Task 12, D13, D14, End state 8; plan 2026-12-26, Task 3.1, #638).
 //
-// Your tree replaces the Sheets tab and the course rows of the Lessons tab (PIN-13), and is
-// the Library's first chip (plan 2026-12-19-navigation-and-journeys, Task 1). The Lessons
-// chip lists the sheet lessons, with no vocabulary card and no lesson path link (its Week rows
-// are gone: plan 2026-12-16-sheet-upload-and-extraction, Task 10,
-// test/library_week_rows_test.dart). The Library has no search box of its own: its Search
-// chip holds the topic search (test/library_hub_test.dart). Each sheet
-// on Your tree carries its Studied switch, and a change shows a one-line preview of what
-// moves and waits for a confirm before it writes (PIN-14). An account with no material
-// sees the empty tree with Add a sheet, not an error (#426 finding 4). A new course upload
-// seen while the Library is open reloads Your tree, which the Library keys by
-// LessonCatalog.changes.
+// The Sheets tab is gone (PIN-13). The Library's old tree view is retired too (plan
+// 2026-12-26, Task 3.1), so Lessons is the Library's first chip. The Lessons chip lists the
+// sheet lessons, with no vocabulary card and no lesson path link (its Week rows are gone: plan
+// 2026-12-16-sheet-upload-and-extraction, Task 10, test/library_week_rows_test.dart). The
+// Library has no search box of its own: its Search chip holds the topic search
+// (test/library_hub_test.dart). Each course sheet in Lessons carries its Studied switch under
+// its lessons, and a change shows a one-line preview of what moves and waits for a confirm
+// before it writes (PIN-14). An account with no material sees an empty Lessons view with Add a
+// sheet, not an error (#426 finding 4). A new course upload seen while the Library is open
+// reloads the Lessons view.
 
 import 'dart:async';
 import 'dart:convert';
@@ -41,7 +40,10 @@ import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
 import 'package:habit_craft/quiet_room/tree/tree_panel_widget.dart'
     show lessonPillLabel;
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
+    show kAddASheet;
+import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
+    show kYourTreeTitle, sheetBranchTitle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'caught_capture.dart';
@@ -73,10 +75,14 @@ QuietRoomLibraryWidget library() => QuietRoomLibraryWidget(
       articles: Stream<List<ArticlesRecord>>.value(const []),
     );
 
-Future<void> openTree(WidgetTester tester) async {
-  await tester.tap(find.byKey(kLibraryTreeTabKey));
+/// Taps the Lessons chip, which also reads the lessons again.
+Future<void> openLessons(WidgetTester tester) async {
+  await tester.tap(find.byKey(kLibraryLessonsTabKey));
   await settle(tester);
 }
+
+/// The Studied row of course sheet [sheetId] in the Lessons view.
+Finder studiedRow(String sheetId) => find.byKey(libraryStudiedRowKey(sheetId));
 
 /// The store the Library reads: the shared one pumpStudyScreen set.
 Future<JpStore> libraryStore(WidgetTester tester) async =>
@@ -206,7 +212,7 @@ String wordsWithout(int n) => json.encode({
 void main() {
   setUpAll(holdHttpRequests);
 
-  testWidgets('Your tree on the Library reloads when a new course upload lands',
+  testWidgets('the Lessons view reloads when a new course upload lands',
       (tester) async {
     final source = UploadingCourseSource();
     // The catalog listens to the source in the zone that sets it. Outside the fake async
@@ -219,12 +225,11 @@ void main() {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
     await settle(tester);
-    await openTree(tester);
 
-    // 第2課 is a word-only sheet, so the upload without its words drops its branch.
-    const dropped = ValueKey('tree-branch L02');
-    expect(find.byKey(dropped), findsOneWidget);
-    expect(find.byKey(const ValueKey('tree-branch L30')), findsOneWidget);
+    // 第2課 is a word-only sheet, so the upload without its words drops its rows.
+    final dropped = studiedRow('L02');
+    expect(dropped, findsOneWidget);
+    expect(studiedRow('L30'), findsOneWidget);
 
     await tester.runAsync(() async {
       source.upload(
@@ -234,55 +239,62 @@ void main() {
     await preloadCourse(tester);
     await settle(tester);
 
-    expect(find.byKey(dropped), findsNothing,
-        reason: 'Your tree reads the new upload with no restart');
+    expect(dropped, findsNothing,
+        reason: 'the Lessons view reads the new upload with no restart');
     final sheets = (await tester.runAsync(courseLessonSheets))!;
     expect(sheets.map((s) => s.id), isNot(contains('L02')));
     for (final s in sheets) {
-      expect(find.byKey(ValueKey('tree-branch ${s.id}')), findsOneWidget,
-          reason: 'the branch of ${s.id} follows the new course');
+      if (s.lessons.isEmpty) continue;
+      expect(studiedRow(s.id), findsOneWidget,
+          reason: 'the Studied row of ${s.id} follows the new course');
     }
   });
 
-  testWidgets('Library shows Your tree in place of the Sheets tab',
-      (tester) async {
+  testWidgets(
+      'the Library has no Sheets tab and no tree chip, and each sheet in Lessons '
+      'carries its Studied switch', (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
     await settle(tester);
 
     expect(find.text('Sheets'), findsNothing);
-    expect(find.byKey(kLibraryTreeTabKey), findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byKey(kLibraryTreeTabKey),
-            matching: find.text(kYourTreeTitle)),
-        findsOneWidget);
-
-    await openTree(tester);
-    expect(find.byType(YourTree), findsOneWidget);
+    expect(LibraryChip.values,
+        [LibraryChip.lessons, LibraryChip.search, LibraryChip.resources]);
+    for (final c in LibraryChip.values) {
+      expect(
+          find.descendant(
+              of: find.byKey(libraryChipKey(c)),
+              matching: find.text(kYourTreeTitle)),
+          findsNothing,
+          reason: 'no chip opens the retired tree view');
+    }
     expect(find.byType(StudiedSheetsList), findsNothing);
     final sheets = (await tester.runAsync(courseLessonSheets))!;
     expect(sheets, isNotEmpty);
     for (final s in sheets) {
-      expect(find.byKey(ValueKey('tree-branch ${s.id}')), findsOneWidget,
-          reason: 'one branch for sheet ${s.id}');
+      if (s.lessons.isEmpty || s.number == null) continue;
+      expect(
+          find.descendant(
+              of: studiedRow(s.id),
+              matching: find.byKey(sheetStudiedSwitchKey(s.number!))),
+          findsOneWidget,
+          reason: 'one Studied switch for sheet ${s.id}');
     }
-    expect(find.text(kTreeNotLoaded), findsNothing);
+    expect(find.text(kLibraryLessonsNotLoaded), findsNothing);
   });
 
-  testWidgets('the Library opens on Your tree, with no search box of its own',
+  testWidgets('the Library opens on Lessons, with no search box of its own',
       (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
     await settle(tester);
 
-    expect(find.byType(YourTree), findsOneWidget,
-        reason: 'Your tree is the first chip');
+    expect(find.byType(LibraryLessonsView), findsOneWidget,
+        reason: 'Lessons is the first chip');
     expect(find.byType(TextField), findsNothing,
         reason: 'the old search box is gone; the Search chip holds the search');
 
-    await tester.tap(find.byKey(kLibraryLessonsTabKey));
-    await settle(tester);
+    await openLessons(tester);
     expect(find.byType(TextField), findsNothing,
         reason: 'the Lessons chip has no search box either');
   });
@@ -321,13 +333,12 @@ void main() {
     await pumpStudyScreen(tester, library());
     final store = await libraryStore(tester);
     await settle(tester);
-    await openTree(tester);
+    await openLessons(tester);
 
     // 第30課 has a word list and grammar, so its one switch covers both.
     final key = sheetStudiedSwitchKey(30);
-    final branch = find.byKey(const ValueKey('tree-branch L30'));
-    expect(
-        find.descendant(of: branch, matching: find.byKey(key)), findsOneWidget);
+    expect(find.descendant(of: studiedRow('L30'), matching: find.byKey(key)),
+        findsOneWidget);
     await tester.ensureVisible(find.byKey(key));
     expect(tester.widget<Switch>(find.byKey(key)).value, isFalse);
     final before = (await tester.runAsync(() => studiedLessons(store)))!;
@@ -380,7 +391,7 @@ void main() {
     await pumpStudyScreen(tester, library());
     final store = await libraryStore(tester);
     await settle(tester);
-    await openTree(tester);
+    await openLessons(tester);
 
     final key = sheetStudiedSwitchKey(2);
     await tester.ensureVisible(find.byKey(key));
@@ -397,8 +408,8 @@ void main() {
   });
 
   testWidgets(
-      'an account with no material sees the empty tree with Add a sheet, not an error',
-      (tester) async {
+      'an account with no material sees an empty Lessons view with Add a sheet, not an '
+      'error', (tester) async {
     LessonCatalog.useSourceForTest(const NoMaterialSource());
     addTearDown(
         () => LessonCatalog.useSourceForTest(const FixtureCourseSource()));
@@ -412,11 +423,11 @@ void main() {
     final caught = CaughtCapture();
     await tester.pumpWidget(MaterialApp(home: library()));
     await settle(tester);
-    await openTree(tester);
+    await openLessons(tester);
 
-    expect(find.text(kEmptyTreeLine), findsOneWidget);
+    expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
     expect(find.text(kAddASheet), findsOneWidget);
-    expect(find.text(kTreeNotLoaded), findsNothing);
+    expect(find.text(kLibraryLessonsNotLoaded), findsNothing);
     expect(find.text('Could not open the sheets.'), findsNothing);
     expect(caught.stop().where((r) => r.reason == lessonsReason), isEmpty,
         reason: 'no material is a state of the account, not a crash record');
@@ -583,24 +594,27 @@ void main() {
       }
     });
 
-    test('J15 goes through Your tree, the preview line and Confirm', () {
+    final lessonsChip = libraryChipLabel(LibraryChip.lessons);
+
+    test('J15 goes through Lessons, the preview line and Confirm', () {
       final j15 = journey('J15');
       final steps =
           j15.split('\n').singleWhere((l) => l.startsWith('**Steps:**'));
-      expect(steps, contains('Library → $kYourTreeTitle → a sheet'));
+      expect(steps, contains('Library → $lessonsChip → a sheet'));
+      expect(j15, isNot(contains('Library → $kYourTreeTitle')));
       expect(steps, contains('$kStudiedLabel switch'));
       expect(steps, contains('preview line → $kStudiedConfirm'));
       expect(j15, contains('Nothing is written until $kStudiedConfirm'));
       expect(j15, contains(kStudiedCancel));
     });
 
-    test('J18 opens Your tree and a lesson', () {
-      expect(journey('J18'), contains('$kYourTreeTitle and a lesson'));
+    test('J18 opens Library > Lessons and a lesson', () {
+      expect(journey('J18'), contains('Library > $lessonsChip and a lesson'));
     });
 
-    test('the phone run opens Your tree and confirms the change', () {
+    test('the phone run opens Lessons and confirms the change', () {
       final step = phoneStep();
-      expect(step, contains('Open $kYourTreeTitle in the Library.'));
+      expect(step, contains('Open $lessonsChip in the Library.'));
       expect(step, contains('$kStudiedConfirm the change.'));
     });
 

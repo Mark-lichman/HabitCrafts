@@ -377,16 +377,16 @@ the home.
 
 ---
 
-## J15 — Studied sheets on Your tree
+## J15 — Studied sheets in Library > Lessons
 
 **Actor:** signed-in learner · **Status:** UNVERIFIED
 
-**Steps:** Library → Your tree → a sheet → Studied switch → read the preview line → Confirm →
+**Steps:** Library → Lessons → a sheet → Studied switch → read the preview line → Confirm →
 the next daily practice.
 
 **Assertions:**
-1. Every sheet on Your tree shows one Studied switch, for its word list and its grammar
-   together.
+1. Every course sheet in Library > Lessons shows one Studied switch, for its word list and its
+   grammar together.
 2. A tap on the switch opens a confirm. Its preview line says what the change moves, for
    example "3 goal words move from new to practice".
 3. Nothing is written until Confirm. Cancel leaves the switch and the study record as they were.
@@ -453,7 +453,7 @@ How much English → one feeling word → the celebration → the tree.
 **Actor:** signed-in learner on the phone · **Status:** UNVERIFIED
 
 **Steps:** first launch on a network → the course loads → airplane mode → close and reopen →
-Your tree and a lesson.
+Library > Lessons and a lesson.
 
 **Assertions:**
 1. An account's own course loads from the account, not from the app bundle.
@@ -474,15 +474,15 @@ Assertion 2 needs the phone (test plan section 6).
 
 **Steps:** from Today, walk each study task in the plan's Ranked paths table: daily practice, the
 suggested lesson, another lesson, a lesson's parts, word or pattern search, Discuss with Mari,
-a lesson's due items, an item's Practice now, a topic, Your tree and a drill.
+a lesson's due items, an item's Practice now, a topic, the main goal's Little tree and a drill.
 
 **Assertions:**
 1. Each task takes at most its target taps from the Ranked paths table. Only a search adds typing.
 2. Every Japanese study screen is reached inside the shell. The bar shows Today, Goals, Library,
    Progress and You, and a tab switch goes through `goToQuietRoomTab`, so it never grows the back
    stack.
-3. Every lesson row, in Your tree and in Library's Lessons, and Today's All parts open the one
-   sheet lesson page.
+3. Every lesson pill on a goal's Little tree, every row in Library's Lessons, and Today's All
+   parts open the one sheet lesson page.
 4. The Study record opens only from Progress. Devices and Sign out sit only on You.
 5. No screen or route of the old Japanese home is reachable.
 

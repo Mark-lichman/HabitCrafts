@@ -48,7 +48,7 @@ const String kPracticeFromTomorrow =
 /// The label of the button that runs the lesson again.
 const String kDoItAgain = 'Do it again';
 
-/// The label of the button that opens Your tree.
+/// The label of the button that opens the main goal's Little tree (plan 2026-12-26, Task 3.1).
 const String kSeeYourTree = 'See your tree';
 
 /// The learner's name of [stage]: the one D21 stage name every screen reads (plan
@@ -158,7 +158,7 @@ class LessonEndWidget extends StatelessWidget {
   /// Runs the lesson again, as a repeat once its first run has ended.
   final VoidCallback onAgain;
 
-  /// Opens Your tree.
+  /// Opens the main goal's Little tree.
   final VoidCallback onSeeTree;
 
   @override
