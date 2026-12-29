@@ -2,8 +2,8 @@
 //
 // The Quiet Room Today screen, built to the Today board of the target design canvas (plan
 // 2026-12-06 design update, Task 1). Top to bottom: the wordmark, the greeting, the MAIN QUEST
-// card, the Daily practice card, and the shared Quiet Room nav bar ([QuietRoomNavBar],
-// quiet_room_nav_bar.dart) pinned at the bottom.
+// card, the Daily practice card, the tools row, and the shared Quiet Room nav bar
+// ([QuietRoomNavBar], quiet_room_nav_bar.dart) pinned at the bottom.
 //
 // The habit card, "Add a habit" and the 14-day dots are retired (PIN-2), so Today reads no
 // `habits` documents. The Daily practice card's panel asks the study habit once and keeps it
