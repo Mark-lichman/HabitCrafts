@@ -10,7 +10,9 @@
 //   material `users/{uid}/jp_materials/{id}` with kind `sheet` and status `extracting`.
 //   Adding the material starts the extraction. A sheet added for a goal (Add a sheet's goal
 //   picker, plan 2026-12-26, Task 3.1) also carries that goal's id in
-//   [kSheetPickedGoalField]. The function never reads it.
+//   [kSheetPickedGoalField]. The function never reads it. It also carries the name of the
+//   first picked file in [kSheetSourceNameField], which Library > Lessons shows (plan
+//   2026-12-26, Task 4.1, PIN-14). The function never reads it.
 // - The function claims the sheet by writing `extractionStartedAt`, then moves `status` to
 //   `review` or `failed`. A failed material names why in `failure`. When the upload holds
 //   more than the page cap, the function reads the first pages only and records

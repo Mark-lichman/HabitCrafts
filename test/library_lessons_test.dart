@@ -25,8 +25,12 @@ import 'package:habit_craft/components/pages/quiet_room_library/quiet_room_libra
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart'
     show FixedClock;
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart'
+    show kSeedFlag;
 import 'package:habit_craft/quiet_room/course_source_firebase.dart'
-    show ReadySheets, sheetLeanPath;
+    show ReadySheets, debugReadySheetLeanOverride, sheetLeanPath;
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
@@ -44,6 +48,7 @@ import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
 import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
     show sheetBranchTitle;
 
+import 'course_fixture.dart' show FixtureCourseSource;
 import 'jp_screen_harness.dart' show holdHttpRequests, pumpStudyScreen;
 import 'library_tree_test.dart' show preloadCourse, settle;
 
@@ -413,6 +418,61 @@ void main() {
       expect(opened, [QuietRoomTab.library.routeName],
           reason:
               'Library > Lessons holds Add a sheet; the Goals tab has none');
+    });
+
+    // TonightPanel joins the card to its opener (`onOpenNoSheet` in TonightPanelState). The
+    // card falls back to onOpenTree when no opener is passed, so this test fails if the panel
+    // drops it: the tap would open Goals.
+    testWidgets(
+        'on Today, the no-sheet line of a course with no lesson opens the Library',
+        (tester) async {
+      // A course whose lean file holds no sheet, and no ready sheet of the learner's own.
+      LessonCatalog.useSourceForTest(const FixtureCourseSource(
+          files: {kCourseLeanFile: '{"sheets": []}'}));
+      debugReadySheetLeanOverride = () async => const [];
+      addTearDown(() {
+        debugReadySheetLeanOverride = null;
+        LessonCatalog.useSourceForTest(const FixtureCourseSource());
+      });
+      final store = (await tester.runAsync(() async {
+        final s = JpStoreMemory(clock: () => _now.toUtc());
+        await s.putMeta(kSeedFlag, _now.toUtc().toIso8601String());
+        return s;
+      }))!;
+      final opened = <String>[];
+      GoRoute stub(String name) => GoRoute(
+            name: name,
+            path: '/$name',
+            builder: (_, __) {
+              opened.add(name);
+              return Scaffold(body: Text('opened $name'));
+            },
+          );
+      final router = GoRouter(routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, __) => Scaffold(
+            body: ListView(children: [
+              TonightPanel(
+                  store: store,
+                  clock: FixedClock(_now),
+                  goals: const EmptyGoalSource()),
+            ]),
+          ),
+        ),
+        stub(QuietRoomTab.library.routeName),
+        stub(QuietRoomTab.goals.routeName),
+      ]);
+      addTearDown(router.dispose);
+      await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
+      await settle(tester);
+      expect(find.text(kHomeLessonNoSheet), findsOneWidget,
+          reason:
+              'the course holds no lesson, so the card shows the no-sheet line');
+
+      await tester.tap(find.byKey(const ValueKey('home-lesson-card')));
+      await settle(tester);
+      expect(opened, [QuietRoomTab.library.routeName]);
     });
 
     testWidgets("with a goal it still opens the main goal's Little tree",
