@@ -258,8 +258,8 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         _runs++;
       });
 
-  /// See your Little tree: the main goal's Little tree (plan 2026-12-26, Task 3.1), or the Goals tab
-  /// with no active goal ([mainGoalIdOf], [goalTreeParams]). A session opened from a tree
+  /// See your Little tree: the main goal's Little tree (plan 2026-12-26, Task 3.1), or the Goals
+  /// tab with no active goal ([mainGoalIdOf], [goalTreeParams]). A session opened from a tree
   /// pops back to it ([LessonSessionPage.fromTree]). Under the router, a session from another
   /// caller, such as Today's lesson card, pops itself and pushes the goal tree route over the
   /// screen beneath. That screen stays on the stack, so Back returns to it, and the pop

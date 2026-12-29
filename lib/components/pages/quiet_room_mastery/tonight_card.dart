@@ -441,8 +441,8 @@ String homeLessonMetaLine(Lesson lesson, LessonSheet? sheet) => [
       homeLessonSourceLine(sheet),
     ].where((s) => s.isNotEmpty).join(' · ');
 
-/// The Little tree card's stage counts: how many of [tree]'s items sit at each stage, by the one count
-/// function ([stageCountOf], learning_tree.dart) the core skills' studied count calls too
+/// The Little tree card's stage counts: how many of [tree]'s items sit at each stage, by the one
+/// count function ([stageCountOf], learning_tree.dart) the core skills' studied count calls too
 /// (#488). An item on two lessons counts once. Every stage has an entry, zero when no item
 /// sits there.
 Map<ItemStage, int> gardenCountOf(LearningTree tree) => stageCountOf([
@@ -617,8 +617,8 @@ Future<String?> openExtraPractice(
 
 /// The Tonight card: the practice card, on a finished day the Extra practice card under it, then
 /// the home lesson card ([homeLesson]), whose taps call [onOpenLesson], [onOpenLessonPage],
-/// [onOpenTree] and [onOpenNoSheet], and last the Little tree card, whose See your Little tree calls
-/// [onOpenTree].
+/// [onOpenTree] and [onOpenNoSheet], and last the Little tree card, whose See your Little tree
+/// calls [onOpenTree].
 /// It only draws; the screen that shows it resolves the launch (see the file comment).
 class TonightCard extends StatelessWidget {
   const TonightCard({

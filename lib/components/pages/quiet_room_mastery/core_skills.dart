@@ -13,8 +13,9 @@
 //   when it has a grammar lesson. Loading more sheets raises the totals. Studied counts the items
 //   past Seed, met in a lesson or practice (plan 2026-12-16-sheet-upload-and-extraction, Task 14,
 //   #488, D15, PIN-15). It calls the one stage count ([stageCountOf], learning_tree.dart) that
-//   the Little tree card's stage counts on Home call, so the two count by one rule. Marking a lesson studied
-//   moves it only once the learner meets the lesson's items, and studied never adds a point.
+//   the Little tree card's stage counts on Home call, so the two count by one rule. Marking a
+//   lesson studied moves it only once the learner meets the lesson's items, and studied never
+//   adds a point.
 // - An item of the learner's own sheet (one with a `sheetId`) counts by its kind (plan
 //   2026-12-26-two-trees-and-design-gaps, Task 3.3, PIN-18): a word toward Words, a kanji
 //   ([ItemDef.kanji]) toward Kanji, and a pattern, sentence or table row toward Grammar. A
