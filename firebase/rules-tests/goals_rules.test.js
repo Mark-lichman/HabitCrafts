@@ -117,9 +117,8 @@ function starterSkillId(n) {
 }
 
 /**
- * One batch that sets starter tree skills 1 to STARTER_TREE_SKILLS under users/{uid}/jp_goals, as
- * GoalStore.saveSmallGoals does (lib/quiet_room/goals/goal_store.dart). Each skill gates on the
- * one before it, and the first has no gate.
+ * One batch write of many skills: it sets starter tree skills 1 to STARTER_TREE_SKILLS under
+ * users/{uid}/jp_goals. Each skill gates on the one before it, and the first has no gate.
  */
 function starterTreeBatch(db, uid, extra = {}) {
   const batch = writeBatch(db);
@@ -146,7 +145,7 @@ async function storedGoalIds(uid) {
   return ids;
 }
 
-// GoalStore.saveSmallGoals writes every goal in one batch, so all land or none do.
+// One batch write of many skills: all land or none do.
 test('jp_goals: the owner can save a starter tree of 25 skills in one batch', async () => {
   const uid = newUid('alice');
   await seedProfile(uid);
@@ -158,7 +157,7 @@ test('jp_goals: the owner can save a starter tree of 25 skills in one batch', as
   if (ids.length !== want.length || want.some((id) => !ids.includes(id))) {
     throw new Error(`stored ${JSON.stringify(ids.sort())}, want ${JSON.stringify(want)}`);
   }
-  // A second Save of the same tree replaces every skill: the update arm of the same rule.
+  // A second batch of the same tree replaces every skill: the update arm of the same rule.
   await assertSucceeds(starterTreeBatch(db, uid, { status: 'paused' }).commit());
 });
 

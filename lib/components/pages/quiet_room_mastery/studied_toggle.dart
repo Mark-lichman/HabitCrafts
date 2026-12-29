@@ -20,9 +20,9 @@
 // Library no longer shows the Sheets list: the Library's Lessons chip took the Sheets tab's
 // place (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13; plan 2026-12-26, Task 3.1).
 //
-// [SheetStudiedSwitch] is the switch of one sheet. It sits under each course sheet's lessons
-// on the Library's Lessons chip (Task 12, D14, PIN-14; plan 2026-12-26, Task 3.1): a
-// course lesson's word list and grammar together. A tap shows a one-line preview of what moves
+// [SheetStudiedSwitch] is the switch of one sheet: a course lesson's word list and grammar
+// together. It sits under each course sheet's lessons on the Library's Lessons chip (Task 12,
+// D14, PIN-14; plan 2026-12-26, Task 3.1). A tap shows a one-line preview of what moves
 // ([previewSheetStudied]) and a confirm, and only Confirm writes ([changeSheetStudied]).
 //
 // The goal items come from the shared goal source by default (`SharedGoalSource`,
@@ -551,11 +551,11 @@ Future<bool> confirmSheetStudied(
     ) ??
     false;
 
-/// The Studied switch of one sheet, under each course sheet's lessons on the Library's
-/// Lessons chip: course lesson [lesson], its word list and
-/// its grammar together. A tap shows the preview line and a confirm ([confirmSheetStudied]),
-/// and only Confirm writes ([changeSheetStudied]). After a change it shows what moved. A
-/// sheet with no item in the catalog shows nothing, and so does a failed read (reported).
+/// The Studied switch of one sheet, under each course sheet's lessons on the Library's Lessons
+/// chip: course lesson [lesson], its word list and its grammar together. A tap shows the
+/// preview line and a confirm ([confirmSheetStudied]), and only Confirm writes
+/// ([changeSheetStudied]). After a change it shows what moved. A sheet with no item in the
+/// catalog shows nothing, and so does a failed read (reported).
 class SheetStudiedSwitch extends StatefulWidget {
   const SheetStudiedSwitch({
     super.key,

@@ -37,7 +37,7 @@
 // practice teaches, [kTeachPerDay]), 2 to 6 weeks. A skill that runs past the big goal's due
 // day ends on it if 2 weeks remain, and is left out if not, with every skill gated on it. The
 // kanji skill waits beside the chain, so it takes no days from it. [proposeStarterTree] also
-// counts the skills the due day left out, and gives the due day that keeps them all, so the
+// counts the skills the due day left out, and gives the due day that keeps them all, so
 // a caller can say so and offer it (onboarding plan 2026-12-11, Task 12, #397).
 //
 // A key phrase is a short kana sentence ([isKeyPhraseSentence]), never a single word and never
@@ -237,9 +237,9 @@ List<StarterSkill> starterTree({
     ).skills;
 
 /// The [starterTree] of the same inputs, with how many skills [big]'s due day left out and the
-/// due day that keeps them all (#397). [removed] names the skill keys the learner removed on the
-/// review screen: the tree leaves them out, drops them from every gate, and lays out the rest
-/// from [today], so the left-out count and the due day that keeps them all count only the kept
+/// due day that keeps them all (#397). [removed] names the skill keys a caller removed: the tree
+/// leaves them out, drops them from every gate, and lays out the rest from [today], so the
+/// left-out count and the due day that keeps them all count only the kept
 /// skills. A removed key the tree lacks changes nothing. Pure.
 StarterProposal proposeStarterTree({
   required BigGoal big,

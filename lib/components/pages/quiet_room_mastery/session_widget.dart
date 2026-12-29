@@ -156,8 +156,7 @@
 // today" (words first Mastered today, by the Big tree Words rule), the count waiting for a
 // surprise check, the items mastered today, and one level-up line when Listening or
 // Conversation crossed a level today ([sessionMomentsOf]). The day's counts follow. It shows
-// no date, no session dots (D6, no
-// streaks anywhere), and up to three offers, each only on a tap:
+// no date, no session dots (D6, no streaks anywhere), and up to three offers, each only on a tap:
 //   * One more (10): the next ten planned entries, while the ceiling leaves room;
 //   * Catch up: 10 more: the plan's catch-up block past the ceiling, only when the plan's
 //     `catchUpOffer` holds and the session reached the ceiling or finished the plan (PIN-12);

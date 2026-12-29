@@ -157,10 +157,11 @@ when the upload turns on.
 #### The model and the caps live in the config
 
 `firebase/sheet_functions/config.js` names the extraction model (`EXTRACTOR_MODEL`), the
-skill sort model (`SKILL_SORT_MODEL`), the provider, the key's secret name, the page cap (`PAGE_CAP`), the monthly extraction cap per
-account (`MONTHLY_EXTRACTION_CAP`), the largest page file (`MAX_PAGE_BYTES`) and the
-monthly skill sort cap per account (`MONTHLY_SKILL_SORT_CAP`). Read the
-values there. This doc does not restate them, so they cannot go stale here. The voice
+skill sort model (`SKILL_SORT_MODEL`), the provider, the key's secret name, the page cap
+(`PAGE_CAP`), the monthly extraction cap per account (`MONTHLY_EXTRACTION_CAP`), the
+largest page file (`MAX_PAGE_BYTES`), the monthly skill sort cap per account
+(`MONTHLY_SKILL_SORT_CAP`) and the sort's item, character and goal limits
+(`MAX_SORT_ITEMS`, `MAX_SORT_CHARS`, `MAX_SORT_GOALS`). Read the values there. This doc does not restate them, so they cannot go stale here. The voice
 and picture limits sit beside their code: `MAX_VOICE_LINES` in `voices.js` and
 `MAX_CROPS_PER_SHEET` in `pictures.js`.
 

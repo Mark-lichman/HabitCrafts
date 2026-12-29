@@ -107,17 +107,6 @@ class GoalStore extends GoalSource {
   Future<void> saveSmallGoal(SmallGoal goal) =>
       _smallDoc(goal).set(_smallData(goal));
 
-  /// Saves every goal of [goals] in one batch, each as [saveSmallGoal] saves it: all land or
-  /// none do. A starter tree holds far
-  /// fewer goals than Firestore's 500 writes a batch.
-  Future<void> saveSmallGoals(Iterable<SmallGoal> goals) {
-    final batch = firestore.batch();
-    for (final g in goals) {
-      batch.set(_smallDoc(g), _smallData(g));
-    }
-    return batch.commit();
-  }
-
   /// Saves [assessment]. A second assessment of the same small goal on the same day replaces
   /// the first.
   Future<void> saveAssessment(SelfAssessment assessment) => _goals
