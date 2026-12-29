@@ -25,6 +25,17 @@ import 'jp_screen_harness.dart';
 import 'quiet_room_today_tonight_test.dart'
     show at, catalog, day0, doneStore, seededStore, settle;
 
+/// A source with no goals that counts each read, so a test sees which cards read again.
+class CountingGoalSource extends GoalSource {
+  int loads = 0;
+
+  @override
+  Future<GoalSnapshot> load() async {
+    loads++;
+    return GoalSnapshot.empty;
+  }
+}
+
 /// The tool button labeled [label] inside Today's tools row.
 Finder tool(String label) => find.descendant(
     of: find.byKey(kTodayPracticeToolsKey),
@@ -32,8 +43,8 @@ Finder tool(String label) => find.descendant(
 
 /// Pumps Today on [store] at [day0] under a router that knows the tools' routes, and returns
 /// the router and the list each route appends its name (and drill mode) to.
-Future<(GoRouter, List<String>)> pumpToday(
-    WidgetTester tester, JpStore store) async {
+Future<(GoRouter, List<String>)> pumpToday(WidgetTester tester, JpStore store,
+    {GoalSource goals = const EmptyGoalSource()}) async {
   final pushed = <String>[];
   GoRoute stub(String name, String path) => GoRoute(
         name: name,
@@ -51,7 +62,7 @@ Future<(GoRouter, List<String>)> pumpToday(
         store: store,
         catalog: catalog,
         clock: FixedClock(at(day0)),
-        goals: const EmptyGoalSource(),
+        goals: goals,
       ),
     ),
     stub(DiscussListWidget.routeName, DiscussListWidget.routePath),
@@ -187,6 +198,26 @@ void main() {
 
     expect(find.text(discussCountLabel(1)), findsOneWidget,
         reason: 'the practice card read the record again');
+  });
+
+  testWidgets('a tool\'s return reads the MAIN QUEST card\'s goals again',
+      (tester) async {
+    final goals = CountingGoalSource();
+    final (router, _) =
+        await pumpToday(tester, await seededStore(), goals: goals);
+    final before = goals.loads;
+
+    await tester.ensureVisible(tool('Verb pairs'));
+    await tester.tap(tool('Verb pairs'));
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    await settle(tester);
+
+    // One read is the practice card's, the other the MAIN QUEST card's.
+    expect(goals.loads - before, greaterThanOrEqualTo(2),
+        reason:
+            'the practice card and the MAIN QUEST card both read the goals');
   });
 
   testWidgets('Today shows no Study record link', (tester) async {
