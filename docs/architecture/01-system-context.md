@@ -37,8 +37,9 @@ flowchart TB
     AZ["Azure Speech<br/>pronunciation scoring · role voices"]
     FN -->|"scorePronunciation"| AZ
     FN -->|"renders role voices"| AZ
-    OR["OpenRouter<br/>sheet extraction"]
+    OR["OpenRouter<br/>sheet extraction · skill sort"]
     FN -->|"extractSheet"| OR
+    FN -->|"sortSheetSkills"| OR
     FN -->|"denormalises searchTerms"| FS
     FN -->|"scheduled reminders"| FCM
 
