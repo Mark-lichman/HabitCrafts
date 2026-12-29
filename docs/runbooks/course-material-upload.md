@@ -25,7 +25,7 @@ under the sheet.
 
 ### When it is on
 
-Three entries open the upload: "Add your study sheet" in onboarding, Add a sheet at the top
+These entries open the upload: "Add your study sheet" in onboarding, Add a sheet at the top
 of Library > Lessons, and Add a sheet on a goal's Little tree. Each opens it only while
 `kSheetUploadReady` in `lib/quiet_room/onboarding/material_step.dart` is true. While it is
 false, each shows the next-update sheet and uploads nothing.
