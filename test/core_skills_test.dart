@@ -23,6 +23,9 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dar
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
+    show buildLeanSheets, ownSheetItems;
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 
 import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -122,6 +125,79 @@ SmallGoal small(String id, {int? doneDay, String big = 'b'}) => SmallGoal(
       doneDay: doneDay,
     );
 
+/// The lean records of an own sheet, one per item kind (plan 2026-12-26, Task 3.3).
+const Map<String, Object?> _leanWord = {
+  'kind': 'vocabulary',
+  'surface': '水',
+  'kana': 'みず',
+  'en': 'water',
+};
+const Map<String, Object?> _leanKanji = {
+  'kind': 'kanji',
+  'surface': '日',
+  'kana': 'ひ',
+  'en': 'sun; day',
+  'on': ['ニチ', 'ジツ'],
+  'kun': ['ひ', 'か'],
+};
+const Map<String, Object?> _leanPattern = {
+  'pattern': '〜を ください',
+  'explain': 'Asks for a thing.',
+  'key': 'を',
+};
+const Map<String, Object?> _leanPatternExample = {
+  'text': '水{みず}を ください。',
+  'en': 'Water, please.',
+};
+const Map<String, Object?> _leanSentence = {
+  'text': '日{ひ}が 出{で}ます。',
+  'en': 'The sun comes out.',
+};
+const Map<String, Object?> _leanTable = {
+  'title': 'The te form',
+  'labelCols': 1,
+  'cells': [
+    ['Verb', 'て form'],
+    ['のむ', 'のんで'],
+    ['かう', 'かって'],
+  ],
+  'marked': [
+    [1, 1, 'む ends in んで'],
+  ],
+};
+
+/// The items of a learner's own ready sheet [id] built from these lean records, as the app
+/// builds them: [buildLeanSheets], marked own, then [ownSheetItems].
+List<ItemDef> ownItems(
+  String id, {
+  List<Map<String, Object?>> items = const [],
+  List<Map<String, Object?>> examples = const [],
+  List<Map<String, Object?>> patterns = const [],
+  List<Map<String, Object?>> tables = const [],
+}) {
+  final built = buildLeanSheets(LeanDoc.fromJson({
+    'sheets': [
+      {
+        'id': id,
+        'title': 'Sheet $id',
+        'items': items,
+        'examples': examples,
+        'patterns': patterns,
+        'tables': tables,
+      },
+    ],
+  }));
+  return ownSheetItems([
+    for (final s in built)
+      LessonSheet(
+          id: s.id,
+          number: null,
+          title: s.title,
+          lessons: s.lessons,
+          own: true),
+  ]);
+}
+
 BigGoal big(String id) => BigGoal(
       id: id,
       why: 'To talk.',
@@ -215,6 +291,107 @@ void main() {
           'Words: 4 Mastered. Studied: 547 of the 632 words on your sheets.');
       expect(grammarLine(const SheetCount(mastered: 1, studied: 30, total: 80)),
           'Grammar: 1 Mastered. Studied: 30 of the 80 patterns on your sheets.');
+    });
+  });
+
+  group('own-sheet items count by kind (PIN-18)', () {
+    /// The (Words, Kanji, Grammar) totals of [items] with no mastery.
+    (int, int, int) totals(List<ItemDef> items) {
+      final s = coreSkillsOf(items: items, mastery: const {});
+      return (s.words.total, s.kanji.total, s.grammar.total);
+    }
+
+    test('an ItemDef is no kanji unless it says so', () {
+      expect(word('w1', 1).kanji, isFalse);
+      expect(sheets.where((i) => i.kanji), isEmpty);
+    });
+
+    test('a word counts toward Words', () {
+      final items = ownItems('own1', items: [_leanWord]);
+      expect([for (final i in items) (i.kind, i.kanji, i.sheetId)],
+          [(ItemKind.word, false, 'own1')]);
+      expect(totals(items), (1, 0, 0));
+    });
+
+    test('a kanji counts toward Kanji, not Words', () {
+      final items = ownItems('own2', items: [_leanKanji]);
+      expect(
+          [for (final i in items) (i.kind, i.kanji)], [(ItemKind.word, true)],
+          reason: 'ownSheetItems keeps the lean kanji kind');
+      expect(totals(items), (0, 1, 0));
+    });
+
+    test('a pattern counts toward Grammar', () {
+      final items = ownItems('own3', patterns: [_leanPattern]);
+      expect([for (final i in items) i.kind], [ItemKind.grammar]);
+      expect(totals(items), (0, 0, 1));
+    });
+
+    test('a sentence counts toward Grammar', () {
+      final items = ownItems('own4', examples: [_leanSentence]);
+      expect([for (final i in items) (i.id, i.kind)],
+          [('own4.e0', ItemKind.grammar)]);
+      expect(totals(items), (0, 0, 1));
+    });
+
+    test('a table row counts toward Grammar', () {
+      final items = ownItems('own5', tables: [_leanTable]);
+      expect([for (final i in items) i.kind], [ItemKind.tableRow]);
+      expect(totals(items), (0, 0, 1));
+    });
+
+    test(
+        'a mixed sheet counts each item by its kind beside the course, and '
+        'Listening keeps its hear-card rule', () {
+      final own = ownItems('mix',
+          items: [_leanWord, _leanKanji],
+          patterns: [_leanPattern],
+          examples: [_leanPatternExample, _leanSentence],
+          tables: [_leanTable]);
+      final byKind = {for (final i in own) i.id: i};
+      const water = 'mix.水';
+      const sun = 'mix.kanji:日';
+      expect(byKind.keys.toSet(), {water, sun, 'mix.p0', 'mix.e1', 'mix.t0'});
+      expect(byKind[sun]!.kanji, isTrue);
+      expect(byKind[water]!.kanji, isFalse);
+
+      final skills = coreSkillsOf(items: [
+        ...sheets,
+        ...own
+      ], mastery: {
+        water: masteredOn(water, 40),
+        sun: masteredOn(sun, 41),
+        'mix.p0': waiting('mix.p0'),
+        'mix.t0': masteredOn('mix.t0', 42),
+        // A course table row still counts toward none.
+        't1': masteredOn('t1', 43),
+      });
+
+      expect(skills.words.total, 4 + 1, reason: 'the course words and 水');
+      expect(skills.words.mastered, 1);
+      expect(skills.words.studied, 1);
+      expect(skills.kanji.total, 1, reason: '日 alone');
+      expect(skills.kanji.mastered, 1);
+      expect(skills.kanji.studied, 1);
+      expect(skills.grammar.total, 3 + 3,
+          reason: 'the course grammar, the pattern, the sentence and the row');
+      expect(skills.grammar.mastered, 1, reason: 'the own table row');
+      expect(skills.grammar.studied, 2, reason: 'the pattern and the row');
+      expect(skills.grammar.waiting, 1, reason: 'the pattern waits');
+
+      // Listening counts the Mastered items with a hear card, whatever their kind.
+      final heard = {
+        for (final id in [water, sun, 'mix.t0', 't1'])
+          if ([...sheets, ...own]
+              .firstWhere((i) => i.id == id)
+              .formats
+              .contains(AttemptFormat.hear))
+            id
+      };
+      expect(heard, contains(water), reason: 'the word has a hear card');
+      expect(skills.listening.units, heard.length);
+      // Conversation keeps its can-do rule: no small goal is done, so no can-do counts.
+      expect(skills.conversation.units, 0);
     });
   });
 
@@ -406,11 +583,15 @@ void main() {
     expect(
         section,
         contains('All goals loads the core skills over that merged '
-            'catalog, and only Listening counts an own-sheet item (a Mastered '
-            'one with a hear card). Words and Grammar count items on a course '
-            'lesson, so an own-sheet item adds to neither.'));
+            'catalog, and an own-sheet item counts by its kind: a word toward '
+            'Words, a kanji (`ItemDef.kanji`) toward Kanji, and a pattern, '
+            'sentence or table row toward Grammar. Listening counts a Mastered '
+            'one with a hear card, as it counts a course item.'));
     expect(section, isNot(contains('count them too')),
         reason: 'the old sentence said every core skill counts them');
+    expect(section, isNot(contains('adds to neither')),
+        reason: 'the old sentence said Words and Grammar skip own-sheet items '
+            '(plan 2026-12-26, Task 3.3)');
     expect(section, isNot(contains('Home and All goals')),
         reason: 'the Japanese home that loaded them too is deleted');
   });
