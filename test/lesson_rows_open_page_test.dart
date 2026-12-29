@@ -1,8 +1,9 @@
 // Lesson rows and Today open the sheet lesson page (plan 2026-12-19-navigation-and-journeys,
 // Task 5, D1, D12, PIN-1, PIN-12, End state 4).
 //
-// Every lesson row opens the one sheet lesson page (sheet_lesson_page.dart): a lesson's leaf
-// cluster on Your tree, and a row on the Library's Lessons chip. Today's home lesson card
+// Every lesson row opens the one sheet lesson page (sheet_lesson_page.dart): a lesson's
+// pill on a goal's Little tree (the retired Library tree page's place, plan 2026-12-26,
+// Task 3.1), and a row on the Library's Lessons chip. Today's home lesson card
 // keeps Start lesson, which opens the lesson's session, and adds All parts, which opens the
 // lesson's page. Under the app's router each tap pushes the sheet lesson route with the
 // lesson's id. With no router, as in a widget test, it pushes the page itself.
@@ -26,7 +27,10 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart'
+    show GoalTreeWidget;
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/daily_choosing.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
@@ -35,7 +39,6 @@ import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart'
     show LessonSessionPage, kLessonParam;
 import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart';
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 import 'jp_screen_harness.dart';
 
@@ -100,13 +103,50 @@ GoRouter routerOver(Widget Function() home) {
   return router;
 }
 
-Widget tree(JpStore store) => Scaffold(
-      body: YourTree(
-        store: store,
-        lookup: catalog.byId,
-        goals: const EmptyGoalSource(),
-        clock: FixedClock(at(day0)),
+class _FixedGoals extends GoalSource {
+  const _FixedGoals(this.snapshot);
+  final GoalSnapshot snapshot;
+  @override
+  Future<GoalSnapshot> load() async => snapshot;
+}
+
+/// Goals with one active goal, 'big', whose one skill holds [lesson]'s items, so its Little
+/// tree draws [lesson] as a pill on that skill.
+GoalSource goalsHolding(Lesson lesson) =>
+    _FixedGoals(GoalSnapshot(bigGoals: const [
+      BigGoal(
+        id: 'big',
+        why: 'to travel',
+        endState: 'Order in a cafe in Japanese',
+        startDay: 0,
+        dueDay: day0 + 100,
+        checkInWeekday: DateTime.sunday,
+        ifThen: IfThen(cue: 'it is Sunday', action: 'check in'),
       ),
+    ], smallGoals: [
+      SmallGoal(
+        id: 'k1',
+        bigGoalId: 'big',
+        canDo: 'Order a drink',
+        itemIds: [for (final i in lesson.items) i.id],
+        startDay: 0,
+        endDay: day0 + 100,
+        milestoneDay: day0 + 90,
+        keyPhrase: '',
+        successQuestions: const [],
+      ),
+    ]));
+
+/// The Little tree of a goal whose skill holds [lesson]'s items, over the course [sheets].
+Widget tree(JpStore store, List<LessonSheet> sheets, Lesson lesson) =>
+    GoalTreeWidget(
+      goalId: 'big',
+      goals: goalsHolding(lesson),
+      store: store,
+      catalog: catalog,
+      loadSheets: () async => sheets,
+      loadSheetGoals: () async => const {},
+      clock: FixedClock(at(day0)),
     );
 
 QuietRoomLibraryWidget library() => QuietRoomLibraryWidget(
@@ -141,18 +181,19 @@ Future<Lesson> suggestedOf(WidgetTester tester, JpStore store) async =>
 void main() {
   setUpAll(holdHttpRequests);
 
-  group('a lesson cluster on Your tree opens the sheet lesson page', () {
+  group("a lesson pill on a goal's Little tree opens the sheet lesson page",
+      () {
     testWidgets('with no router it pushes the page of that lesson',
         (tester) async {
       await preloadCourse(tester);
       final store = await seededStore();
       final sheets = (await tester.runAsync(courseLessonSheets))!;
       final lesson = sheets.last.lessons.last;
-      await pumpStudyScreen(tester, tree(store));
+      await pumpStudyScreen(tester, tree(store, sheets, lesson));
       await settle(tester);
 
       await tapAndSettle(
-          tester, find.byKey(ValueKey('tree-lesson-pill ${lesson.id}')));
+          tester, find.byKey(ValueKey('tree-lesson ${lesson.id}')));
       expect(pageOf(lesson.id), findsOneWidget);
       expect(find.byType(LessonSessionPage), findsNothing,
           reason: 'the cluster opens the page, not the session');
@@ -162,7 +203,7 @@ void main() {
       await settle(tester);
       await tester.pumpAndSettle();
       expect(find.byType(SheetLessonPage), findsNothing);
-      expect(find.byType(YourTree), findsOneWidget);
+      expect(find.byType(GoalTreeWidget), findsOneWidget);
     });
 
     testWidgets('under the router it pushes the sheet lesson route',
@@ -171,12 +212,12 @@ void main() {
       final store = await seededStore();
       final sheets = (await tester.runAsync(courseLessonSheets))!;
       final lesson = sheets.first.lessons.first;
-      final router = routerOver(() => tree(store));
+      final router = routerOver(() => tree(store, sheets, lesson));
       await pumpStudyScreen(tester, MaterialApp.router(routerConfig: router));
       await settle(tester);
 
       await tapAndSettle(
-          tester, find.byKey(ValueKey('tree-lesson-pill ${lesson.id}')));
+          tester, find.byKey(ValueKey('tree-lesson ${lesson.id}')));
       expect(find.text('sheet lesson page ${lesson.id}'), findsOneWidget);
       expect(find.textContaining('lesson session'), findsNothing);
     });

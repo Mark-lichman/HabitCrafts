@@ -1576,7 +1576,8 @@ void main() {
         SubjectRequestStore? requests,
         double width = 1000,
         Future<void> Function(JpStoreMemory store)? seed,
-        void Function()? onLoadSheets}) async {
+        void Function()? onLoadSheets,
+        List<LessonSheet>? sheets}) async {
       final store = await tester.runAsync(() async {
         final s = await storeWith(coffeeMastery());
         await seed?.call(s);
@@ -1594,7 +1595,7 @@ void main() {
           catalog: catalog,
           loadSheets: () async {
             onLoadSheets?.call();
-            return littleSheets();
+            return sheets ?? littleSheets();
           },
           loadSheetGoals: () async =>
               links ??
@@ -1809,6 +1810,75 @@ void main() {
             findsOneWidget,
             reason: lesson);
       }
+    });
+
+    // The carried defect of Task 2.2 (plan 2026-12-26, Task 3.1, PIN-9, operator ruling
+    // 2026-12-28, fork A): a linked vetted sheet whose every item the AI sort placed under a
+    // goal skill holds no lesson in its sheet skill, so it draws no empty titled branch.
+    final sorted = sheetSkillId('s1');
+    List<LessonSheet> sortedSheets() => [
+          ...littleSheets(),
+          LessonSheet(
+            id: 's1',
+            number: null,
+            title: 'Coffee words',
+            own: true,
+            sheetSkill: SheetSkill(id: sorted, title: 'Coffee words'),
+            lessons: [
+              Lesson(
+                  sheetId: 's1',
+                  number: 1,
+                  items: const [
+                    LessonItem(
+                        id: 's1-w1', kind: LessonItemKind.word, label: 's1-w1')
+                  ],
+                  tries: const [],
+                  minutes: 1,
+                  skillId: 'order'),
+            ],
+          ),
+        ];
+
+    test(
+        'a linked vetted sheet whose every item sorts under goal skills has no '
+        'sheet skill, and an unvetted one keeps its branch', () {
+      final goals = twoActiveGoals();
+      final coffee = littleTreeLessonsOf(
+        goal: goals.bigGoals.firstWhere((b) => b.id == 'coffee'),
+        smallGoals: goals.smallGoals,
+        sheets: sortedSheets(),
+        mastery: coffeeMastery(),
+        formatsOf: (_) => const {},
+        sheetGoals: {
+          'm1': {'order'},
+          'f1': {'greet'},
+          's1': {'order'},
+        },
+      );
+      expect([for (final s in coffee.sheetSkills) s.skill.id], [menu, french]);
+      expect([for (final p in coffee.bySkill['order']!) p.lesson.id],
+          contains('s1.1'));
+    });
+
+    testWidgets(
+        'a linked vetted sheet whose every item sorts under goal skills draws '
+        'no sheet skill branch', (tester) async {
+      await pumpLittle(tester, 'coffee', sheets: sortedSheets(), links: {
+        'm1': {'order'},
+        'f1': {'greet'},
+        's1': {'order'},
+      });
+      expect(find.byKey(ValueKey('tree-sheet-skill $sorted')), findsNothing);
+      expect(find.text('Coffee words'), findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('tree-branch-order')),
+              matching: lessonPill('s1.1')),
+          findsOneWidget);
+      // The other sheet skills still draw.
+      expect(find.byKey(ValueKey('tree-sheet-skill $menu')), findsOneWidget);
+      expect(find.byKey(ValueKey('tree-sheet-skill $french')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(

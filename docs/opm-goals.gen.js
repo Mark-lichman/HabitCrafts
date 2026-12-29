@@ -92,7 +92,7 @@ node('BG3', S.state, 600, 170, 90, 32, 'dropped', '');
 node('BG4', S.state, 700, 170, 90, 32, 'complete', '');
 node('BGS', S.human, 60, 190, 230, 70, 'Big Goal Setting', 'the why, the end state, the pace');
 
-node('ST0', S.detZ, 380, 320, 300, 80, 'Starter Tree Building', 'four templates|in-zoomed in OPD SD1');
+node('ST0', S.detZ, 380, 320, 300, 80, 'Starter Tree Building', 'four templates, data only, no screen|in-zoomed in OPD SD1');
 node('SGS', S.human, 720, 320, 260, 80, 'Small Goal Setting', 'one skill at a time, by hand');
 
 node('SG', S.objTop, 380, 450, 600, 200, 'Small Goal (a skill)', 'can-do ' + dot + 'tools (items) ' + dot + 'key phrase ' + dot + '3 success questions|start day ' + dot + 'end day ' + dot + 'milestone day ' + dot + 'if-then');
@@ -118,7 +118,6 @@ edge('result', 'BGS', 'BIG', { exit: [1, 0.5], entry: [0, 0.6] });
 edge('instr', 'BIG', 'ST0', { exit: [0.3, 1], entry: [0.5, 0] });
 edge('instr', 'CRS', 'ST0', { exit: [1, 0.3], entry: [0, 0.6], pts: [[330, 491], [330, 368]] });
 edge('instr', 'REC', 'ST0', { exit: [0.5, 0], entry: [0.1, 0.8], pts: [[175, 610], [410, 610]] });
-edge('result', 'ST0', 'SG', { exit: [0.5, 1], entry: [0.25, 0], label: 'on Save, every kept skill' });
 edge('agent', 'LRN', 'SGS', { exit: [1, 0.5], entry: [0.5, 0], pts: [[850, 115]] });
 edge('result', 'SGS', 'SG', { exit: [0.5, 1], entry: [0.75, 0] });
 edge('part', 'SG', 'GATE', { exit: [1, 0.1], entry: [0, 0.5] });
@@ -131,23 +130,23 @@ edge('result', 'SLF', 'ASM', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('effect', 'SLF', 'SG4', { exit: [1, 0.3], entry: [1, 0.5], pts: [[1000, 722], [1000, 576]], label: 'done' });
 edge('effect', 'LSY', 'FSG', { exit: [1, 0.5], entry: [0, 0.5] });
 
-raw('LEG0', S.note, 40, 1130, 520, 170, LEGEND('<b>SD rule:</b> a skill opens only when every skill in its gate is done. Nothing saves from a starter tree until the learner taps Save.'));
+raw('LEG0', S.note, 40, 1130, 520, 170, LEGEND('<b>SD rule:</b> a skill opens only when every skill in its gate is done. A starter tree is template data: no screen shows it and nothing saves from it.'));
 
 const p0 = page('SD &#8212; Goal Pursuing', 'opd-sd', 1350, 1340);
 
 /* ═══════════════════════ SD1 — Starter Tree Building ═══════════════════════ */
-// The in-zoom of Starter Tree Building: lib/quiet_room/goals/starter_tree.dart (Task 7) and the
-// starter tree screen (Task 8). One template process per StarterTemplate, named by tmpl().
+// The in-zoom of Starter Tree Building: lib/quiet_room/goals/starter_tree.dart (Task 7), the
+// template data. One template process per StarterTemplate, named by tmpl(). The starter tree
+// screen and its review and save are retired (plan 2026-12-26, Task 3.1), so no learner picks a
+// template here and nothing saves: the module only proposes.
 
-raw('F1', S.frame, 330, 40, 1240, 1240, esc('<b>SD1 &#8212; Starter Tree Building</b> &#8212; in-zoomed. Pure: no widget, no Firebase, no clock. Code: <i>starter_tree.dart</i>.'));
+raw('F1', S.frame, 330, 40, 1240, 1240, esc('<b>SD1 &#8212; Starter Tree Building</b> &#8212; in-zoomed. Template data: no screen, no Firebase, no clock. Code: <i>starter_tree.dart</i>.'));
 
-node('LRN1', S.ctrl, 60, 90, 230, 50, 'Learner', '');
 node('BIG1', S.obj, 60, 520, 230, 90, 'Big Goal', 'due day|practice days a week (1 to 7)');
 node('CRS1', S.obj, 380, 80, 300, 70, 'Course', 'word and grammar lesson sheets');
 node('REC1', S.obj, 720, 80, 300, 70, 'Study Record', 'whether an item left Learning');
 
-node('TPK', S.human, 1080, 190, 260, 70, 'Template Picking', 'one of four');
-node('TPL', S.obj, 1080, 300, 260, 70, 'Starter Template', 'id ' + dot + 'label');
+node('TPL', S.obj, 1080, 300, 260, 70, 'Starter Template', 'id ' + dot + 'label|one of four, named by the caller');
 node('SHG', S.det, 380, 190, 640, 70, 'Sheet Gathering', 'sheetsOf, less every sheet whose items have all left Learning');
 node('SHT', S.obj, 380, 300, 640, 60, 'Open Lesson Sheets', 'lesson ' + dot + 'kind (words or grammar) ' + dot + 'items');
 
@@ -159,16 +158,10 @@ tmpl('T4', 'everydayTalk', 1270, 420, 280, 110, 'Everyday talk', 'the word sheet
 node('PROP', S.obj, 560, 590, 640, 80, 'Proposed Skills', 'key ' + dot + 'can-do ' + dot + 'tools ' + dot + 'key phrase (kana)|gate: keys of earlier skills ' + dot + 'roots ' + dot + 'waits for');
 node('DPL', S.det, 560, 700, 640, 140, 'Day Placing', 'one after another from today; a span of 2 to 6 weeks at the pace;|past the due day: ends on it if 2 weeks remain, else left out with its dependents;|tools all in the goal&#39;s small goals that are active and not done, locked or not: left out;|a later skill gated on it gates on the existing small goal and on the left-out skill&#39;s own gate,|and starts after its end day and after each skill of that gate ends;|the kanji waiting skill is left out when an existing small goal waits on kanji items');
 node('TREE', S.obj, 560, 850, 640, 80, 'Starter Tree', 'each skill: start day ' + dot + 'end day = milestone day|gate (keys of earlier skills, ids of existing small goals) ' + dot + 'roots ' + dot + 'success questions');
-node('REV', S.human, 560, 980, 300, 80, 'Starter Tree Reviewing', 'remove or edit a skill|nothing saves yet');
-node('SAV', S.det, 900, 980, 300, 80, 'Starter Tree Saving', 'on the Save tap, all at once|gate keys become small goal ids');
-node('SG1b', S.objTop, 900, 1110, 300, 80, 'Small Goals', 'every kept skill with its gate|a gated skill shows as locked');
-node('FS1', S.store, 1290, 1105, 250, 90, 'Firestore', 'users/{uid}/jp_goals');
 
 edge('instr', 'CRS1', 'SHG', { exit: [0.5, 1], entry: [0.2, 0] });
 edge('instr', 'REC1', 'SHG', { exit: [0.5, 1], entry: [0.7, 0] });
 edge('result', 'SHG', 'SHT', { exit: [0.5, 1], entry: [0.5, 0] });
-edge('agent', 'LRN1', 'TPK', { exit: [1, 0.5], entry: [0.5, 0], pts: [[1210, 115]] });
-edge('result', 'TPK', 'TPL', { exit: [0.5, 1], entry: [0.5, 0] });
 // The other template processes fork off one trunk below Starter Template, above the template row.
 edge('instr', 'TPL', 'T1', { exit: [0.3, 1], entry: [0.8, 0], pts: [[1158, 378], [594, 378]] });
 edge('instr', 'TPL', 'T2', { exit: [0.3, 1], entry: [0.8, 0], pts: [[1158, 378], [894, 378]] });
@@ -185,16 +178,8 @@ edge('result', 'T4', 'PROP', { exit: [0.5, 1], entry: [1, 0.5], pts: [[1410, 630
 edge('consume', 'PROP', 'DPL', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('instr', 'BIG1', 'DPL', { exit: [1, 0.5], entry: [0, 0.5], pts: [[420, 565], [420, 770]], label: 'due day, pace' });
 edge('result', 'DPL', 'TREE', { exit: [0.5, 1], entry: [0.5, 0] });
-edge('consume', 'TREE', 'REV', { exit: [0.25, 1], entry: [0.5, 0] });
-edge('agent', 'LRN1', 'REV', { exit: [0.5, 1], entry: [0, 0.5], pts: [[175, 1020]] });
-edge('effect', 'REV', 'TREE', { exit: [0.2, 0], entry: [0.05, 1], label: 'edits' });
-// Saving consumes the tree itself, straight down past the right edge of Starter Tree Reviewing.
-edge('consume', 'TREE', 'SAV', { exit: [0.765625, 1], entry: [0.5, 0], label: 'on Save' });
-edge('result', 'SAV', 'SG1b', { exit: [0.5, 1], entry: [0.5, 0] });
-// The save itself writes the goal documents, so the Firestore link starts at the process.
-edge('result', 'SAV', 'FS1', { exit: [1, 0.5], entry: [0.5, 0], pts: [[1415, 1020]], label: 'one batch' });
 
-raw('LEG1', S.note, 40, 1300, 560, 170, LEGEND('<b>SD1 rule:</b> a template only proposes. A gate names only earlier skills and existing small goals, every tool is in the course, and every end day falls on or before the big goal&#39;s due day.'));
+raw('LEG1', S.note, 40, 1300, 560, 170, LEGEND('<b>SD1 rule:</b> a template only proposes, and no screen shows or saves the proposal. A gate names only earlier skills and existing small goals, every tool is in the course, and every end day falls on or before the big goal&#39;s due day.'));
 
 const p1 = page('SD1 &#8212; Starter Tree Building', 'opd-sd1', 1600, 1500);
 

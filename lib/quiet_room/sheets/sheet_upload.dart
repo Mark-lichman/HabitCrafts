@@ -8,7 +8,9 @@
 // - The app uploads the sheet's pages, PDFs or pictures, under `users/{uid}/sheets/{id}/`,
 //   named `page-1`, `page-2` and so on in the order the learner picked them, then adds the
 //   material `users/{uid}/jp_materials/{id}` with kind `sheet` and status `extracting`.
-//   Adding the material starts the extraction.
+//   Adding the material starts the extraction. A sheet added for a goal (Add a sheet's goal
+//   picker, plan 2026-12-26, Task 3.1) also carries that goal's id in
+//   [kSheetPickedGoalField]. The function never reads it.
 // - The function claims the sheet by writing `extractionStartedAt`, then moves `status` to
 //   `review` or `failed`. A failed material names why in `failure`. When the upload holds
 //   more than the page cap, the function reads the first pages only and records
@@ -45,6 +47,12 @@ const Duration kExtractionTimeout = Duration(seconds: 300);
 /// server clock plus the time the add took to reach the server, so [SheetJob] can read the
 /// server's `extractionStartedAt` on the device. See [SheetJob.serverAhead] for the limit.
 const String kSheetAddedServerAtField = 'addedServerAt';
+
+/// The material field that holds the small goal id the learner picked at Add a sheet (plan
+/// 2026-12-26, Task 3.1, PIN-3). The goal offer after Looks right reads it and starts with
+/// that goal chosen (`SheetGoalLinks.pickedGoal`, goal_linking_widget.dart). Link still saves
+/// the links and runs the AI sort.
+const String kSheetPickedGoalField = 'pickedGoalId';
 
 /// The most pages the extraction reads: `PAGE_CAP` in firebase/sheet_functions/config.js.
 const int kSheetPageCap = 4;
@@ -287,16 +295,31 @@ class SheetUploader {
   /// Adds the sheet [sheetId] to the account, which starts its extraction. The material
   /// carries the device's `addedAt` and the server's [kSheetAddedServerAtField], so
   /// [SheetJob.deadline] can judge the timeout on one clock.
-  Future<void> add(String sheetId) => _materials.doc(sheetId).set({
+  Future<void> add(String sheetId) => _set(sheetId, null);
+
+  /// [add] with the goal the learner picked at Add a sheet, [pickedGoalId], in
+  /// [kSheetPickedGoalField], so the goal offer after Looks right starts with that goal
+  /// chosen (plan 2026-12-26, Task 3.1, PIN-3). With no goal it is [add].
+  Future<void> addForGoal(String sheetId, String? pickedGoalId) =>
+      pickedGoalId == null || pickedGoalId.isEmpty
+          ? add(sheetId)
+          : _set(sheetId, pickedGoalId);
+
+  Future<void> _set(String sheetId, String? pickedGoalId) =>
+      _materials.doc(sheetId).set({
         ...CourseMaterial.sheet(sheetId, addedAt: now().toUtc()).toMap(),
         kSheetAddedServerAtField: FieldValue.serverTimestamp(),
+        if (pickedGoalId != null) kSheetPickedGoalField: pickedGoalId,
       });
 
   /// Starts the extraction of the sheet [sheetId] again: deletes its material and adds it
-  /// once more, since only a new material starts the function. Its pages stay.
+  /// once more, since only a new material starts the function. Its pages stay, and so does
+  /// the goal picked at Add a sheet.
   Future<void> retry(String sheetId) async {
-    await _materials.doc(sheetId).delete();
-    await add(sheetId);
+    final ref = _materials.doc(sheetId);
+    final picked = (await ref.get()).data()?[kSheetPickedGoalField];
+    await ref.delete();
+    await addForGoal(sheetId, picked is String ? picked : null);
   }
 
   /// The sheet [sheetId]'s job, at each change. Null while the material is absent.

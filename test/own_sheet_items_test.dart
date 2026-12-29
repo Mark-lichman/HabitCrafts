@@ -5,8 +5,8 @@
 // buildLeanSheets mints an uploaded sheet's item ids from the sheet id, so the course catalog
 // holds none of them. ownSheetItems makes one item per lesson item of an own sheet, under the
 // same id. With them, an answer on an uploaded lesson records against a known item, folds into
-// mastery, fills the lesson pill on Your tree and grows the item's leaves, and the daily plan
-// can take the item.
+// mastery, fills the lesson pill on a linked goal's Little tree and grows the item's leaves, and
+// the daily plan can take the item.
 //
 // A replay of the study record erases the mastery of an id its lookup does not know. So each
 // replay reads replayLookup, which holds the same items: the sync's replay (JpSync, the
@@ -57,7 +57,10 @@ import 'package:habit_craft/quiet_room/course_source_firebase.dart'
     show debugReadySheetLeanOverride, readySheetLean, readySheetLeanStrict;
 import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart'
     show AllGoalsWidget;
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart'
+    show GoalTreeWidget;
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
@@ -69,7 +72,6 @@ import 'package:habit_craft/quiet_room/lessons/lesson_tries.dart'
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 import 'package:habit_craft/quiet_room/tree/session_layout.dart'
     show LessonSessionScreen;
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 import 'package:habit_craft/quiet_room/word_gloss.dart' show WordGlossary;
 
 import 'caught_capture.dart';
@@ -119,11 +121,42 @@ Future<List<LessonSheet>> _ownSheets() => withReadySheets(() async => const [],
 /// A course catalog that knows no item of the learner's sheet.
 ItemDefLike? _courseKnowsNone(String id) => null;
 
-class _NoGoals extends GoalSource {
-  const _NoGoals();
+/// One active goal, 'big', with one active skill, k1, that holds no item, so the learner's
+/// sheet shows on its Little tree only through the sheet's link to k1.
+class _OneGoal extends GoalSource {
+  const _OneGoal();
   @override
-  Future<GoalSnapshot> load() async => GoalSnapshot.empty;
+  Future<GoalSnapshot> load() async => const GoalSnapshot(bigGoals: [
+        BigGoal(
+          id: 'big',
+          why: 'to travel',
+          endState: 'Order in a cafe in Japanese',
+          startDay: 0,
+          dueDay: 100000,
+          checkInWeekday: DateTime.sunday,
+          ifThen: IfThen(cue: 'it is Sunday', action: 'check in'),
+        ),
+      ], smallGoals: [
+        SmallGoal(
+          id: 'k1',
+          bigGoalId: 'big',
+          canDo: 'Order a drink',
+          itemIds: [],
+          startDay: 0,
+          endDay: 100000,
+          milestoneDay: 99000,
+          keyPhrase: '',
+          successQuestions: [],
+        ),
+      ]);
 }
+
+/// A course catalog with no item, so the Little tree knows none of the sheet's items.
+final _noItems = ItemCatalog.fromDocs({
+  'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+}, {
+  'lessons': <Map<String, dynamic>>[],
+});
 
 void _tall(WidgetTester tester) {
   tester.view.physicalSize = const Size(800, 2400);
@@ -399,8 +432,8 @@ void main() {
 
   group('An answer on a ready-sheet lesson', () {
     testWidgets(
-        'changes the item\'s mastery and fills its lesson pill on Your tree, with leaves',
-        (tester) async {
+        "changes the item's mastery and fills its lesson pill on a linked goal's Little "
+        'tree, with leaves', (tester) async {
       _tall(tester);
       final sheets = await _ownSheets();
       final lesson = sheets.single.lessons
@@ -441,25 +474,30 @@ void main() {
           growth.leaves.firstWhere((l) => l.format == AttemptFormat.pick).have,
           1);
 
-      // Your tree, over a course catalog that knows none of the sheet's items, fills the
-      // lesson's pill.
+      // The Little tree of a goal the sheet is linked to, over a course catalog that knows
+      // none of the sheet's items, fills the lesson's pill (the retired Library tree page once
+      // drew it: plan 2026-12-26, Task 3.1).
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: YourTree(
-            store: store,
-            sheets: sheets,
-            lookup: _courseKnowsNone,
-            goals: const _NoGoals(),
-            clock: FixedClock(_now),
-            uploadReady: false,
-          ),
+        home: GoalTreeWidget(
+          goalId: 'big',
+          goals: const _OneGoal(),
+          store: store,
+          catalog: _noItems,
+          loadSheets: () async => sheets,
+          loadSheetGoals: () async => {
+            _sheetId: {'k1'}
+          },
+          clock: FixedClock(_now),
+          uploadReady: false,
         ),
       ));
-      await tester.pumpAndSettle();
-      final fill = tester
-          .widget<LinearProgressIndicator>(
-              find.byKey(ValueKey('tree-pill-fill ${lesson.id}')))
-          .value!;
+      final pillFill = find.byKey(ValueKey('lesson-pill-fill ${lesson.id}'));
+      for (var i = 0; i < 200 && pillFill.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)));
+        await tester.pump();
+      }
+      final fill = tester.widget<LinearProgressIndicator>(pillFill).value!;
       expect(fill, greaterThan(0));
       expect(
           fill,

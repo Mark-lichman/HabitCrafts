@@ -85,14 +85,22 @@
 // (Navigator.canPop): a tree pushed from All goals has one, a tree opened by route with no
 // screen below it has none (operator ruling, Checkpoint 2, 2026-12-10).
 //
-// An active goal offers "Build a starter tree" (starter_tree_widget.dart, plan 2026-12-09, Task
-// 8): a primary button on a goal with no skills, a quiet link on a goal with skills.
+// An active goal offers Add a sheet ([kAddASheet]), which asks which goal first, and each of
+// its skills with no lesson and no linked sheet shows a dashed goal gap with Add a sheet for
+// this goal ([kGapAddSheet]), which skips the picker (plan 2026-12-26, Task 3.1, #638,
+// sheet_job_widget.dart, `openAddSheet`). The gaps show once the lessons load. After an
+// upload the tree loads again. The starter tree page is retired: `starter_tree.dart` stays as
+// template data with no screen (PIN-11).
+//
+// [openMainGoalTree] opens the main goal's Little tree, or the Goals tab with no active goal.
+// Home's tree card and lesson card, and the lesson end's See your tree, open it (Task 3.1).
 
 import 'dart:async';
 import 'dart:ui' show PathMetric;
 
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart';
 import '/components/pages/quiet_room_mastery/attempt.dart'
@@ -121,8 +129,13 @@ import '/quiet_room/progress_marks.dart' show MarkDot, MarkKind, SkillDot;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/onboarding/material_step.dart' show kSheetUploadReady;
 import '/quiet_room/sheets/goal_linking_widget.dart'
     show SheetGoalLinks, kGoalLinksReadReason;
+import '/quiet_room/sheets/sheet_job_widget.dart'
+    show kAddASheet, kGapAddSheet, kGapLine, openAddSheet;
+import '/quiet_room/sheets/sheet_review_widget.dart' show SheetReviewer;
+import '/quiet_room/sheets/sheet_upload.dart' show SheetUploader;
 import '/quiet_room/tree/learning_tree.dart' show LessonPill, learningTreeOf;
 import '/quiet_room/tree/lesson_pill.dart';
 import '/quiet_room/tree/tree_trunk.dart';
@@ -135,7 +148,6 @@ import 'north_star_tree_widget.dart' show NorthStarTreeWidget;
 import 'self_assessment_widget.dart'
     show SelfAssessmentWidget, assessmentsOf, kYouSaidTag;
 import 'skill_detail_widget.dart';
-import 'starter_tree_widget.dart' show StarterTreeWidget, kBuildStarterTreeLine;
 import 'subject_request_store.dart';
 
 /// Shown when the account holds no goal to draw.
@@ -231,6 +243,8 @@ class LittleTreeLessons {
 ///   Vocabulary and Grammar (`sheetSkillGroupOfLesson`).
 /// * A sheet in a subject that is not vetted keeps its sheet skill, which shows
 ///   [kNotYetAvailableLine] in place of its lessons (`SheetSkillBranch.available`).
+/// * A vetted sheet skill that holds no lesson, because the AI sort placed every item under
+///   small goals, is left out, so no empty titled branch draws (Task 3.1, PIN-9).
 ///
 /// [smallGoals] holds every small goal on the account, in goal order. [sheetGoals] maps a
 /// lean sheet id to the small goal ids its material is linked to (`goalLinksBySheet`). The
@@ -282,14 +296,18 @@ LittleTreeLessons littleTreeLessonsOf({
     bySkill: bySkill,
     sheetSkills: [
       for (final e in sheetSkills.entries)
-        SheetSkillBranch(
-          skill: e.value.$1,
-          subject: e.value.$2,
-          groups: {
-            for (final g in SheetSkillGroup.values)
-              if (groups[e.key]![g] case final pills?) g: pills,
-          },
-        ),
+        // A vetted sheet skill that holds no lesson after the sort draws no branch, so no
+        // empty titled card shows (Task 3.1, PIN-9). A sheet skill that is not vetted keeps
+        // its branch for the not-yet-available line.
+        if (!isVettedSubject(e.value.$2) || groups[e.key]!.isNotEmpty)
+          SheetSkillBranch(
+            skill: e.value.$1,
+            subject: e.value.$2,
+            groups: {
+              for (final g in SheetSkillGroup.values)
+                if (groups[e.key]![g] case final pills?) g: pills,
+            },
+          ),
     ],
   );
 }
@@ -485,6 +503,71 @@ BigGoal? mainGoalOf(Iterable<BigGoal> bigGoals) {
   return active.isEmpty ? null : active.first;
 }
 
+/// The reason a failed goal read carries when a link opens the main goal's Little tree.
+const String kMainGoalReadReason =
+    'while finding the main goal to open its tree';
+
+/// The id of the main goal ([mainGoalOf]) on [goals], or the app's shared goal source when
+/// null. Null when no goal is active, or when the goals fail to load (reported).
+Future<String?> mainGoalIdOf({GoalSource? goals}) async {
+  try {
+    return mainGoalOf((await (goals ?? sharedGoalSource()).load()).bigGoals)
+        ?.id;
+  } catch (e, s) {
+    reportCaught(e, s, reason: kMainGoalReadReason);
+    return null;
+  }
+}
+
+/// The query parameters of the goal tree route for the goal [goalId]: that goal's Little
+/// tree. With no goal they are empty, so the route opens the Goals tab, the Big tree.
+Map<String, String> goalTreeParams(String? goalId) =>
+    goalId == null || goalId.isEmpty ? const {} : {'goal': goalId};
+
+/// Opens the main goal's Little tree (plan 2026-12-26, Task 3.1, #638). Every link that once
+/// opened the retired tree pages opens it. An account with no active goal lands on the Goals
+/// tab, the Big tree, which offers "+ Add a goal or a skill" (`kAddGoalOrSkillLine`). Under
+/// the app's router it pushes the goal tree route by name, so Back returns to the caller.
+/// With no router, as in a widget test, it pushes the screen with what the caller holds.
+/// Completes when the tree closes.
+Future<void> openMainGoalTree(
+  BuildContext context, {
+  GoalSource? goals,
+  JpStore? store,
+  Future<List<LessonSheet>> Function()? loadSheets,
+  Clock clock = const SystemClock(),
+}) async {
+  final id = await mainGoalIdOf(goals: goals);
+  if (!context.mounted) return;
+  if (GoRouter.maybeOf(context) != null) {
+    await context.pushNamed<void>(GoalTreeWidget.routeName,
+        queryParameters: goalTreeParams(id));
+    return;
+  }
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => mainGoalTreeScreen(id,
+        goals: goals, store: store, loadSheets: loadSheets, clock: clock),
+  ));
+}
+
+/// The screen the goal tree route shows for [goalId]: that goal's Little tree, or with no
+/// goal the Goals tab's Big tree.
+Widget mainGoalTreeScreen(
+  String? goalId, {
+  GoalSource? goals,
+  JpStore? store,
+  Future<List<LessonSheet>> Function()? loadSheets,
+  Clock clock = const SystemClock(),
+}) =>
+    goalId == null || goalId.isEmpty
+        ? NorthStarTreeWidget(goals: goals, store: store)
+        : GoalTreeWidget(
+            goalId: goalId,
+            goals: goals,
+            store: store,
+            loadSheets: loadSheets,
+            clock: clock);
+
 /// The short-term goal among [bigGoals]: the goal in progress that Today's MAIN QUEST card
 /// shows (operator ruling 1, 2026-12-13). Among the active goals that no other active goal
 /// supports ([BigGoal.supportsGoalId]), the one due first (ties by id). A north star that an
@@ -630,6 +713,9 @@ class GoalTreeWidget extends StatefulWidget {
     this.loadSheetGoals,
     this.requests,
     this.clock = const SystemClock(),
+    this.uploadReady = kSheetUploadReady,
+    this.uploader,
+    this.reviewer,
   });
 
   static String routeName = 'quietRoomGoalTree';
@@ -660,6 +746,15 @@ class GoalTreeWidget extends StatefulWidget {
 
   /// Handed to a lesson's page.
   final Clock clock;
+
+  /// Whether Add a sheet opens the upload: `kSheetUploadReady`. Tests pass their own.
+  final bool uploadReady;
+
+  /// The upload Add a sheet opens. Null uses the signed-in account on Firebase.
+  final SheetUploader? uploader;
+
+  /// The review the upload's job view opens. Null uses the uploader's account on Firebase.
+  final SheetReviewer? reviewer;
 
   @override
   State<GoalTreeWidget> createState() => _GoalTreeWidgetState();
@@ -999,17 +1094,28 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     if (mounted) await _load();
   }
 
-  /// Opens the starter tree for [goal] (starter_tree_widget.dart, plan 2026-12-09, Task 8).
-  Future<void> _openStarterTree(BigGoal goal) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => StarterTreeWidget(
-        bigGoalId: goal.id,
+  /// Add a sheet (sheet_job_widget.dart, `openAddSheet`, plan 2026-12-26, Task 3.1). With no
+  /// [goalId] it asks which goal first. A goal gap passes its skill's id, so it skips the
+  /// picker. Then the tree loads again with the sheets read anew.
+  Future<void> _addSheet({String? goalId}) async {
+    await openAddSheet(context,
+        goalId: goalId,
         goals: _source,
-        store: _store,
-        catalog: _catalog ?? widget.catalog,
-      ),
-    ));
+        uploader: widget.uploader,
+        reviewer: widget.reviewer,
+        uploadReady: widget.uploadReady);
     if (mounted) await _load();
+  }
+
+  /// Whether [b]'s skill is a goal gap: the lessons loaded, it is active and not done (a
+  /// paused or dropped skill asks for no sheet, as the goal picker leaves it out), no lesson
+  /// sits in it, and no sheet is linked to it.
+  bool _isGap(SkillBranch b) {
+    if (_sheets == null || b.status == SkillStatus.done) return false;
+    if (b.skill.status != GoalStatus.active) return false;
+    final id = b.skill.id;
+    if (_lessons.bySkill[id]?.isNotEmpty ?? false) return false;
+    return !_sheetGoals.values.any((goals) => goals.contains(id));
   }
 
   /// The words of the button that opens the goal's upkeep, or null when its status offers no
@@ -1162,21 +1268,14 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           ],
           if (tree.goal.status == GoalStatus.active) ...[
             const SizedBox(height: 16),
-            // A goal with no skills offers a starter tree as its call to action. A goal with
-            // skills keeps it as a quiet link.
+            // Add a sheet asks which goal first (#638).
             Align(
               alignment: Alignment.centerLeft,
-              child: tree.branches.isEmpty
-                  ? QrPrimaryButton(
-                      key: const ValueKey('tree-starter'),
-                      label: kBuildStarterTreeLine,
-                      onPressed: () => _openStarterTree(tree.goal),
-                    )
-                  : QrQuietLink(
-                      key: const ValueKey('tree-starter'),
-                      label: kBuildStarterTreeLine,
-                      onPressed: () => _openStarterTree(tree.goal),
-                    ),
+              child: QrSecondaryButton(
+                key: const ValueKey('tree-add-sheet'),
+                label: kAddASheet,
+                onPressed: () => unawaited(_addSheet()),
+              ),
             ),
             const SizedBox(height: 8),
             Align(
@@ -1463,7 +1562,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       padding: EdgeInsets.only(top: 22),
       child: TreeTwig(length: _stub),
     );
-    return InkWell(
+    final branch = InkWell(
       key: ValueKey('tree-branch-${b.skill.id}'),
       borderRadius: BorderRadius.circular(_pillRadius),
       onTap: () => _openSkill(b),
@@ -1490,7 +1589,45 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         ],
       ),
     );
+    // A goal gap: a skill of an active goal with no lesson and no sheet, under its branch.
+    // Its Add a sheet for this goal skips the goal picker (#638).
+    if (_goal?.status != GoalStatus.active || !_isGap(b)) return branch;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        branch,
+        Padding(
+          padding:
+              EdgeInsets.only(left: left ? 0 : _stub, right: left ? _stub : 0),
+          child: _gap(t, b.skill.id),
+        ),
+      ],
+    );
   }
+
+  /// The goal gap under the skill [skillId]: a dashed box with [kGapLine] and Add a sheet for
+  /// this goal, which opens the upload for that skill with no goal picker.
+  Widget _gap(QuietRoomTokens t, String skillId) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: CustomPaint(
+          key: ValueKey('tree-gap $skillId'),
+          painter: DashedBorderPainter(color: t.inkSubtle, radius: 16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(kGapLine, style: qrText(t, size: 12.5, color: t.inkMuted)),
+                QrQuietLink(
+                  key: ValueKey('tree-gap-add $skillId'),
+                  label: kGapAddSheet,
+                  onPressed: () => unawaited(_addSheet(goalId: skillId)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 
   /// The roots row at the foot of the trunk: the core skills some skill adds to
   /// ([GoalTree.roots]), each with its colour dot.

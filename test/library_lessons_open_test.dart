@@ -3,13 +3,13 @@
 //
 // On the phone a signed-in learner had no way to open an uploaded lesson: no screen linked
 // to the lesson path, the Library's Lessons rows took no tap, and a Sheets row held only its
-// Studied switch. Since Task 12, Your tree holds the course lessons in place of the Sheets tab
-// and the Lessons tab's course rows. Since plan 2026-12-19-navigation-and-journeys, Task 1, the
-// Lessons chip lists the sheet lessons and has no link to the lesson path (PIN-6). Since Task 5
-// of that plan, each lesson row opens the sheet lesson page (PIN-1). The cases:
-// a row on the Lessons chip opens that lesson's sheet lesson page, under the app router by its
-// route name and with no router as a page; a lesson pill on the Library's Your tree opens that
-// lesson's sheet lesson page;
+// Studied switch. Since Task 12, the Sheets tab is gone. Since plan
+// 2026-12-19-navigation-and-journeys, Task 1, the Lessons chip lists the sheet lessons and has
+// no link to the lesson path (PIN-6). Since Task 5 of that plan, each lesson row opens the
+// sheet lesson page (PIN-1). Since plan 2026-12-26, Task 3.1, the Library's tree view is
+// retired and each course sheet's Studied switch sits under its rows on the Lessons chip. The
+// cases: a row on the Lessons chip opens that lesson's sheet lesson page, under the app router
+// by its route name and with no router as a page; a Studied switch there keeps its own tap;
 // the Library has no course row and no Sheets tab left; and on the Sheets list, which the
 // Library no longer shows, a row opens its lesson's sheet lesson page (hosted alone and under
 // the app router) and the Studied switch keeps its own tap. Task 6 of that plan deleted the
@@ -127,9 +127,12 @@ void main() {
     expect(find.byType(LessonSessionPage), findsNothing);
   });
 
+  // The Studied switch moved from the retired Library tree view to the Lessons chip, under
+  // its sheet's lesson rows (plan 2026-12-26, Task 3.1). Its tap asks for a confirm and pushes
+  // no sheet lesson route.
   testWidgets(
-      'a lesson pill on the Library\'s Your tree pushes that lesson\'s sheet lesson '
-      'route', (tester) async {
+      'a Studied switch on the Lessons chip keeps its own tap and pushes no route',
+      (tester) async {
     await preloadCourse(tester);
     String? pushed;
     final router = GoRouter(routes: [
@@ -147,15 +150,18 @@ void main() {
     await pumpStudyScreen(tester, const SizedBox());
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await settle(tester);
-    await tester.tap(find.byKey(kLibraryTreeTabKey));
-    await settle(tester);
 
-    final pill = find.byKey(const ValueKey('tree-lesson-pill L30.1'));
-    await tester.ensureVisible(pill);
-    await tester.tap(pill);
+    final toggle = find.byKey(sheetStudiedSwitchKey(30));
+    expect(
+        find.descendant(
+            of: find.byKey(libraryStudiedRowKey('L30')), matching: toggle),
+        findsOneWidget);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
     await settle(tester);
-    expect(find.text('the sheet lesson page'), findsOneWidget);
-    expect(pushed, 'L30.1');
+    expect(find.byKey(kStudiedConfirmKey), findsOneWidget);
+    expect(find.text('the sheet lesson page'), findsNothing);
+    expect(pushed, isNull);
   });
 
   testWidgets('the Library has no Sheets tab and opens no page on a chip tap',
@@ -164,8 +170,8 @@ void main() {
     await pumpStudyScreen(tester, library());
     await settle(tester);
 
-    for (final chip in [kLibraryTreeTabKey, kLibraryLessonsTabKey]) {
-      await tester.tap(find.byKey(chip));
+    for (final chip in LibraryChip.values) {
+      await tester.tap(find.byKey(libraryChipKey(chip)));
       await settle(tester);
       expect(find.text('Sheets'), findsNothing);
       expect(find.byType(StudiedSheetsList), findsNothing);

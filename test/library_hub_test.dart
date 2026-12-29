@@ -1,10 +1,10 @@
 // The Library is the study hub (plan 2026-12-19-navigation-and-journeys, Task 1, PIN-2,
 // PIN-6, #564).
 //
-// Its chips are Your tree, Lessons, Search and Resources, in that order, and it opens on Your
-// tree. Each chip, tapped, shows its own view: Your tree; the sheet lessons, each row opening
-// its sheet lesson page (Task 5); the topic search with no back button, in place of the old
-// search box; and the Resources articles. An account with sheets and no course lists its sheet
+// Its chips are Lessons, Search and Resources, in that order, and it opens on Lessons: the
+// Library's tree view is retired (plan 2026-12-26, Task 3.1). Each chip, tapped, shows its own
+// view: the sheet lessons, each row opening its sheet lesson page (Task 5); the topic search
+// with no back button, in place of the old search box; and the Resources articles. An account with sheets and no course lists its sheet
 // lessons on the Lessons chip, and its Search opens with no error. The Japanese vocabulary card
 // and the link to the lesson path are gone. A tap on the Lessons chip reads the lessons again, so
 // a sheet that became ready shows and a read that failed is retried (#594).
@@ -35,8 +35,8 @@ import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart'
     show ReadySheet;
 import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
     show SheetLessonPage;
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart'
-    show YourTree, kYourTreeTitle;
+import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
+    show kYourTreeTitle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'caught_capture.dart';
@@ -77,7 +77,6 @@ Future<void> tapChip(WidgetTester tester, ValueKey<String> key) async {
 /// The text each chip shows, left to right.
 List<String> chipLabels(WidgetTester tester) {
   final keys = [
-    kLibraryTreeTabKey,
     kLibraryLessonsTabKey,
     kLibrarySearchTabKey,
     kLibraryResourcesTabKey,
@@ -144,15 +143,16 @@ void main() {
   setUpAll(holdHttpRequests);
 
   testWidgets(
-      'the chips read Your tree, Lessons, Search and Resources, '
-      'and the Library opens on Your tree', (tester) async {
+      'the chips read Lessons, Search and Resources, '
+      'and the Library opens on Lessons', (tester) async {
     await preloadCourse(tester);
     await pumpStudyScreen(tester, library());
     await settle(tester);
 
-    expect(
-        chipLabels(tester), [kYourTreeTitle, 'Lessons', 'Search', 'Resources']);
-    expect(find.byType(YourTree), findsOneWidget);
+    expect(chipLabels(tester), ['Lessons', 'Search', 'Resources']);
+    expect(find.text(kYourTreeTitle), findsNothing,
+        reason: 'no chip opens the retired tree view');
+    expect(find.byType(LibraryLessonsView), findsOneWidget);
     expect(find.byType(TextField), findsNothing,
         reason: 'the old search box is gone');
   });
@@ -166,9 +166,9 @@ void main() {
         ]));
     await settle(tester);
 
-    // Lessons: the sheet lessons Your tree draws, with no vocabulary card and no path link.
+    // Lessons: the sheet lessons, with no vocabulary card and no path link.
     await tapChip(tester, kLibraryLessonsTabKey);
-    expect(find.byType(YourTree), findsNothing);
+    expect(find.byType(LibraryLessonsView), findsOneWidget);
     final sheets = (await tester.runAsync(courseLessonSheets))!;
     for (final s in sheets) {
       for (final l in s.lessons) {
@@ -198,9 +198,9 @@ void main() {
     expect(find.text('Reading tips'), findsOneWidget);
     expect(find.text('How to read a graded reader'), findsOneWidget);
 
-    // Your tree again.
-    await tapChip(tester, kLibraryTreeTabKey);
-    expect(find.byType(YourTree), findsOneWidget);
+    // Lessons again.
+    await tapChip(tester, kLibraryLessonsTabKey);
+    expect(find.byType(LibraryLessonsView), findsOneWidget);
     expect(find.text('Reading tips'), findsNothing);
   });
 
@@ -255,7 +255,7 @@ void main() {
       }
     }
 
-    testWidgets('a sheet that became ready in Your tree shows on the next tap',
+    testWidgets('a sheet that became ready elsewhere shows on the next tap',
         (tester) async {
       final sheet = await oneSheet(tester);
       var ready = false;
@@ -269,11 +269,9 @@ void main() {
       await tapChip(tester, kLibraryLessonsTabKey);
       expect(find.text(kLibraryLessonsEmpty), findsOneWidget);
 
-      await tapChip(tester, kLibraryTreeTabKey);
       final before = reads;
       await tapChip(tester, kLibrarySearchTabKey);
       await tapChip(tester, kLibraryResourcesTabKey);
-      await tapChip(tester, kLibraryTreeTabKey);
       expect(reads, before, reason: 'only the Lessons chip reads the lessons');
 
       ready = true;
@@ -444,13 +442,15 @@ void main() {
           'and ${labels.last}';
       expect(home, contains('The Library\'s chips are $named,'));
       expect(
-          home, contains('it opens on ${libraryChipLabel(LibraryChip.tree)}.'));
+          home,
+          contains(
+              'it opens on ${libraryChipLabel(LibraryChip.values.first)}.'));
     });
 
-    test('says what the Lessons, Search and Your tree chips hold', () {
+    test('says what the Lessons and Search chips hold', () {
       expect(
           home,
-          contains('The Lessons chip lists the sheet lessons Your tree draws '
+          contains('The Lessons chip lists the sheet lessons '
               '(`courseLessonSheets`), and a row opens that lesson\'s sheet '
               'lesson page.'));
       expect(home, contains('It has no Week rows and no vocabulary card'));
@@ -458,10 +458,9 @@ void main() {
           home,
           contains('The Search chip embeds the topic search with no back '
               'button.'));
-      expect(
-          home,
-          contains('The Your tree chip shows each sheet with its lessons and '
-              'its Studied switch'));
+      expect(home,
+          contains("Each course sheet's lessons end with its Studied switch"));
+      expect(home, contains('Add a sheet asks which goal the sheet is for'));
     });
 
     test('names the tests that hold those sentences, and each exists', () {
@@ -470,6 +469,7 @@ void main() {
         'test/library_week_rows_test.dart',
         'test/library_lessons_open_test.dart',
         'test/library_tree_test.dart',
+        'test/sheet_goal_picker_test.dart',
       ]) {
         expect(home, contains('`$path`'));
         expect(File(path).existsSync(), isTrue, reason: '$path is missing');
@@ -481,6 +481,8 @@ void main() {
       expect(home, isNot(contains('links to the lesson path')));
       expect(home, isNot(contains('Lessons tab')));
       expect(home, isNot(contains('Your tree tab')));
+      expect(home, isNot(contains('Your tree chip')));
+      expect(home, isNot(contains('opens on Your tree')));
     });
   });
 }

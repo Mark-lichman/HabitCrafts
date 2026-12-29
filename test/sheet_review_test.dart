@@ -8,7 +8,8 @@
 //
 // Nothing from the sheet reaches the lessons before Looks right: the course source reads only
 // a ready sheet's lean records, and the lesson building adds them after the course's own
-// sheets. After Looks right, Your tree shows the sheet's lessons on the sheet's own branch.
+// sheets. After Looks right, the Library's Lessons view lists the sheet's lessons (the
+// Library's tree page that once drew them is retired: plan 2026-12-26, Task 3.1).
 //
 // Firestore is fake_cloud_firestore. Storage is a map of files.
 
@@ -22,8 +23,13 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
-import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/backend/backend.dart' show ArticlesRecord;
+import 'package:habit_craft/components/pages/quiet_room_library/quiet_room_library_widget.dart'
+    show
+        LibraryLessonsView,
+        QuietRoomLibraryWidget,
+        libraryLessonRowKey,
+        libraryStudiedRowKey;
 import 'package:habit_craft/quiet_room/course_source.dart';
 import 'package:habit_craft/quiet_room/course_source_firebase.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
@@ -37,14 +43,12 @@ import 'package:habit_craft/quiet_room/sheets/goal_linking_widget.dart'
     show
         SheetSortItem,
         SkillSort,
-        kGoalLinksReadReason,
         kGoalOfferTitle,
         kSkillSortReason,
         sheetSortItemsOf;
 import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_review_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 import 'caught_capture.dart';
 
@@ -606,8 +610,8 @@ void main() {
         final popped = <bool?>[];
         final stalled = Completer<void>();
         var writes = 0;
-        // Each open builds a fresh reviewer, as sheet_job_widget.dart and
-        // your_tree_widget.dart do.
+        // Each open builds a fresh reviewer, as sheet_job_widget.dart's job view and sheet
+        // jobs do.
         SheetReviewer fresh() => SheetReviewer(
               uid: _uid,
               firestore: h.firestore,
@@ -996,30 +1000,34 @@ void main() {
   group(
       "The app's own lesson load adds a sheet only after Looks right "
       '(End states 4 and 15)', () {
-    // courseLessonSheets is the one seam Home, the daily practice launch, the session page
-    // and Your tree read ready sheets through. The override stands in only for the Firebase
-    // read inside readySheets (the reader courseLessonSheets joins), so these cases fail if
-    // the seam stops joining it.
+    // courseLessonSheets is the one seam Home, the daily practice launch, the session page,
+    // the Little tree and the Library's Lessons read ready sheets through. The override stands
+    // in only for the Firebase read inside readySheets (the reader courseLessonSheets joins),
+    // so these cases fail if the seam stops joining it.
     tearDown(() => debugReadySheetLeanOverride = null);
 
-    /// Your tree as the app builds it: no loadSheets, so it reads courseLessonSheets.
-    Future<void> pumpDefaultTree(WidgetTester tester, _Harness h) async {
+    /// The Library as the app builds it: no loadSheets, so its Lessons read
+    /// courseLessonSheets.
+    Future<void> pumpDefaultLibrary(WidgetTester tester, _Harness h) async {
       debugReadySheetLeanOverride = h.ready.sheets;
       _tall(tester);
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: YourTree(
-            store: JpStoreMemory(clock: () => _t0),
-            lookup: (_) => null,
-            goals: const EmptyGoalSource(),
-            clock: FixedClock(_t0),
-            uploadReady: true,
-            reviewer: h.reviewer,
-          ),
+        home: QuietRoomLibraryWidget(
+          articles: Stream<List<ArticlesRecord>>.value(const []),
+          goals: const EmptyGoalSource(),
+          uploadReady: true,
+          reviewer: h.reviewer,
         ),
       ));
       await tester.pumpAndSettle();
     }
+
+    /// The lesson rows of the ready sheet [_id] in the Lessons view.
+    List<Finder> sheetRows() => [
+          for (final l
+              in buildLeanSheets(LeanDoc.fromJson(_lean())).single.lessons)
+            find.byKey(libraryLessonRowKey(l.id)),
+        ];
 
     test(
         'courseLessonSheets lists the sheet after the course, and only once ready',
@@ -1038,90 +1046,115 @@ void main() {
     });
 
     testWidgets(
-        'Your tree with no loadSheets shows the ready sheet on its branch',
+        'the Library with no loadSheets lists the ready sheet\'s lessons',
         (tester) async {
       final h = _Harness();
       await h.material(_id, kSheetReady);
-      await pumpDefaultTree(tester, h);
+      await pumpDefaultLibrary(tester, h);
 
-      final branch = _key('tree-branch $_id');
-      expect(branch, findsOneWidget);
-      expect(find.descendant(of: branch, matching: find.text('At the cafe')),
-          findsOneWidget);
+      final rows = sheetRows();
+      expect(rows, isNotEmpty);
+      for (final row in rows) {
+        // The course's own lessons come first, so the list scrolls to the sheet's rows.
+        await tester.scrollUntilVisible(row, 400,
+            scrollable: find
+                .descendant(
+                    of: find.byType(LibraryLessonsView),
+                    matching: find.byType(Scrollable))
+                .first);
+        expect(row, findsOneWidget);
+        expect(
+            find.descendant(
+                of: row, matching: find.textContaining('At the cafe')),
+            findsOneWidget);
+      }
     });
 
     testWidgets(
-        'Your tree with no loadSheets shows no branch for a sheet in review',
+        'the Library with no loadSheets lists no lesson of a sheet in review',
         (tester) async {
       final h = _Harness();
       await h.material(_id, kSheetReview);
-      await pumpDefaultTree(tester, h);
+      await pumpDefaultLibrary(tester, h);
+      // The sheet jobs at the top of the list show it as waiting for a check.
+      expect(_key('sheets-waiting $_id'), findsOneWidget);
 
-      expect(_key('tree-branch $_id'), findsNothing);
-      expect(_key('tree-sheet-waiting $_id'), findsOneWidget);
+      // A ready sheet's rows would follow the course's last lesson, so scroll to the end.
+      await tester.drag(
+          find
+              .descendant(
+                  of: find.byType(LibraryLessonsView),
+                  matching: find.byType(Scrollable))
+              .first,
+          const Offset(0, -100000));
+      await tester.pumpAndSettle();
+      for (final row in sheetRows()) {
+        expect(row, findsNothing);
+      }
     });
   });
 
-  group('After Looks right, Your tree (End state 15)', () {
-    Future<void> pumpTree(WidgetTester tester, _Harness h,
+  group("After Looks right, the Library's Lessons (End state 15)", () {
+    Future<void> pumpLibrary(WidgetTester tester, _Harness h,
         {bool uploadReady = true}) async {
       _tall(tester);
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: YourTree(
-            store: JpStoreMemory(clock: () => _t0),
-            loadSheets: () =>
-                withReadySheets(() async => _course, ready: h.ready.sheets),
-            lookup: (_) => null,
-            goals: const EmptyGoalSource(),
-            clock: FixedClock(_t0),
-            uploadReady: uploadReady,
-            reviewer: h.reviewer,
-          ),
+        home: QuietRoomLibraryWidget(
+          articles: Stream<List<ArticlesRecord>>.value(const []),
+          loadSheets: () =>
+              withReadySheets(() async => _course, ready: h.ready.sheets),
+          goals: const EmptyGoalSource(),
+          uploadReady: uploadReady,
+          reviewer: h.reviewer,
         ),
       ));
       await tester.pumpAndSettle();
     }
 
+    final cut = buildLeanSheets(LeanDoc.fromJson(_lean())).single;
+
     testWidgets(
-        "a sheet in review shows as waiting, and after Looks right its lessons show on "
-        "its own branch", (tester) async {
+        'a sheet in review shows as waiting, and after Looks right its lessons are '
+        'listed', (tester) async {
       final h = _Harness();
       await h.material(_id, kSheetReview);
-      await pumpTree(tester, h);
+      await pumpLibrary(tester, h);
 
-      expect(_key('tree-sheet-waiting $_id'), findsOneWidget);
-      expect(_key('tree-branch $_id'), findsNothing);
-      expect(_key('tree-branch L01'), findsOneWidget);
+      expect(_key('sheets-waiting $_id'), findsOneWidget);
+      for (final l in cut.lessons) {
+        expect(find.byKey(libraryLessonRowKey(l.id)), findsNothing);
+      }
+      expect(find.byKey(libraryLessonRowKey(_course.first.lessons.first.id)),
+          findsOneWidget);
 
-      await _tap(tester, _key('tree-sheet-check $_id'));
+      await _tap(tester, _key('sheets-check $_id'));
       expect(_key('sheet-review $_id'), findsOneWidget);
       await _tap(tester, _key('sheet-review-looks-right'));
 
       expect(_key('sheet-review $_id'), findsNothing);
-      expect(_key('tree-sheet-waiting $_id'), findsNothing);
-      final branch = _key('tree-branch $_id');
-      expect(branch, findsOneWidget);
-      expect(find.descendant(of: branch, matching: find.text('At the cafe')),
-          findsOneWidget);
-      final cut = buildLeanSheets(LeanDoc.fromJson(_lean())).single;
+      expect(_key('sheets-waiting $_id'), findsNothing);
+      expect(cut.lessons, isNotEmpty);
       for (final l in cut.lessons) {
+        final row = find.byKey(libraryLessonRowKey(l.id));
+        expect(row, findsOneWidget);
         expect(
             find.descendant(
-                of: branch, matching: _key('tree-lesson-pill ${l.id}')),
+                of: row, matching: find.textContaining('At the cafe')),
             findsOneWidget);
       }
       // The sheet has no course lesson number, so it carries no Studied switch.
-      expect(_key('tree-studied $_id'), findsNothing);
+      expect(find.byKey(libraryStudiedRowKey(_id)), findsNothing);
     });
 
     testWidgets('with upload off, no sheet shows as waiting', (tester) async {
       final h = _Harness();
       await h.material(_id, kSheetReview);
-      await pumpTree(tester, h, uploadReady: false);
+      await pumpLibrary(tester, h, uploadReady: false);
 
-      expect(_key('tree-sheet-waiting $_id'), findsNothing);
-      expect(_key('tree-branch $_id'), findsNothing);
+      expect(_key('sheets-waiting $_id'), findsNothing);
+      for (final l in cut.lessons) {
+        expect(find.byKey(libraryLessonRowKey(l.id)), findsNothing);
+      }
     });
   });
 
@@ -1250,7 +1283,7 @@ void main() {
     });
 
     testWidgets(
-        'Your tree draws its branches when the waiting-sheets read never answers',
+        'the sheet jobs show Add a sheet when the waiting-sheets read never answers',
         (tester) async {
       final files = _Files();
       final stalled = SheetReviewer(
@@ -1264,12 +1297,8 @@ void main() {
       _tall(tester);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
-          body: YourTree(
-            store: JpStoreMemory(clock: () => _t0),
-            loadSheets: () async => _course,
-            lookup: (_) => null,
+          body: SheetJobsPanel(
             goals: const EmptyGoalSource(),
-            clock: FixedClock(_t0),
             uploadReady: true,
             reviewer: stalled,
             waitingTimeout: short,
@@ -1280,21 +1309,18 @@ void main() {
       await tester.pump(short * 2);
       await tester.pump();
 
-      expect(_key('tree-branch L01'), findsOneWidget);
-      // The goal links read the same materials, so it stalls too, within the same bound.
-      expect(caught.reasons, [
-        'while loading the sheets that wait for a check',
-        kGoalLinksReadReason,
-      ]);
+      expect(_key('sheets-add'), findsOneWidget);
+      expect(caught.reasons, [kSheetJobsReadReason]);
       for (final r in caught.reports) {
         expect(r.error, isA<TimeoutException>());
       }
     });
 
-    test('the waiting-sheets bound of Your tree is the ready-sheet bound', () {
+    test('the waiting-sheets bound of the sheet jobs is the ready-sheet bound',
+        () {
       final ready = ReadySheets(
           uid: _uid, firestore: _StalledFirestore(), read: _Files().read);
-      expect(const YourTree().waitingTimeout, ready.timeout);
+      expect(const SheetJobsPanel().waitingTimeout, ready.timeout);
       expect(kSheetReadTimeout, const Duration(seconds: 10));
     });
   });
