@@ -1980,6 +1980,19 @@ void main() {
         () {
       expect([for (final s in sheets) lessonSheetNameOf(s)],
           ['第2課', 'Café menu', 'Trip notes']);
+      // A starter sheet's number goes through lessonLabel, never a bare 第N課.
+      final starter =
+          LessonSheet(id: 'S01', number: -19, title: '', lessons: [one('S01')]);
+      expect(lessonSheetNameOf(starter), 'Starter lesson 1');
+      // An own sheet's page title wins over its upload title.
+      final page = LessonSheet(
+          id: 'u1p2',
+          number: null,
+          title: 'Page 2',
+          own: true,
+          sheetSkill: SheetSkill(id: sheetSkillId('u1'), title: 'Café menu'),
+          lessons: [one('u1p2')]);
+      expect(lessonSheetNameOf(page), 'Page 2');
     });
 
     testWidgets(
