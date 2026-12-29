@@ -210,7 +210,9 @@ void main() {
       expect(LibraryChip.values.map(libraryChipLabel),
           ['Lessons', 'Search', 'Resources']);
       expect(LibraryChip.values.map(libraryChipLabel),
-          isNot(contains(kYourTreeTitle)));
+          isNot(contains('Your' ' tree')));
+      expect(LibraryChip.values.map(libraryChipLabel),
+          isNot(contains(kLittleTreeTitle)));
     });
 
     test('the goal tree route names the goal, or nothing for the Goals tab',
@@ -305,8 +307,10 @@ void main() {
   });
 
   group('the helpers moved to tree_labels.dart keep their values (PIN-15)', () {
-    test('the tree card title is unchanged', () {
-      expect(kYourTreeTitle, 'Your tree');
+    // Task 3.1 kept the tree card title. Task 5.1 renamed it to the Little tree (PIN-20), and
+    // test/tree_names_test.dart pins its value.
+    test('the tree card title names the Little tree', () {
+      expect(kLittleTreeTitle, 'Little tree');
     });
 
     test("a sheet's title is its title, else its lesson label, else its id",

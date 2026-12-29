@@ -25,10 +25,10 @@ under the sheet.
 
 ### When it is on
 
-Two entries open the upload: "Add your study sheet" in onboarding and Add a sheet on Your
-tree. Both open it only while `kSheetUploadReady` in
-`lib/quiet_room/onboarding/material_step.dart` is true. While it is false, both show the
-next-update sheet and upload nothing.
+Three entries open the upload: "Add your study sheet" in onboarding, Add a sheet at the top
+of Library > Lessons, and Add a sheet on a goal's Little tree. Each opens it only while
+`kSheetUploadReady` in `lib/quiet_room/onboarding/material_step.dart` is true. While it is
+false, each shows the next-update sheet and uploads nothing.
 
 The switch follows the committed sheet eval. To read the eval's result, run
 `pipeline/.venv/Scripts/python pipeline/jp/sheet_eval.py check pipeline/jp/tests/fixtures/sheets/eval_report.json`.

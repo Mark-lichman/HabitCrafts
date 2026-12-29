@@ -3,20 +3,23 @@
 // The tree labels (plan 2026-12-26 two trees and design gaps, Task 3.1, D15, PIN-15). The
 // retired Library tree page held these helpers, and the screens that outlived it still read
 // them:
-//   * [kYourTreeTitle], the title of Home's tree card;
+//   * [kLittleTreeTitle], the title of Home's tree card;
 //   * [sheetBranchTitle], the title a sheet shows on the Library's Lessons rows, the sheet
 //     lesson page and Home's lesson card;
 //   * [treeGoalsOf], the small goals the goal offer (goal_linking_widget.dart) and the goal
 //     picker of Add a sheet list.
-// Task 3.1 keeps their values. Task 5.1 renames them (PIN-20).
+// The two trees are the Big tree (the subject tree: goals as branches, the fixed core skills)
+// and the Little tree (one goal's tree: skills as branches, lessons inside), plan 2026-12-26,
+// Task 5.1, D20, PIN-20.
 
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart' show GoalSnapshot;
 import '/quiet_room/lesson_label.dart';
 import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 
-/// The title of Home's tree card.
-const String kYourTreeTitle = 'Your tree';
+/// The name of one goal's tree: the title of Home's tree card, the lesson session's tree
+/// button and its panel.
+const String kLittleTreeTitle = 'Little tree';
 
 /// The title of [sheet]: its title, else its lesson label, else its id.
 String sheetBranchTitle(LessonSheet sheet) {

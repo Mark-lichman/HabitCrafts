@@ -43,10 +43,11 @@
 //     The home lesson card is the way in to New: daily practice takes New from the lessons the
 //     learner added, and foundation items, which sit on no lesson, pass the filter, so a learner
 //     with no lesson answer and no studied lesson gets New from a first lesson here;
-//   * last, the Your tree card (Task 14, board LTHome, #492, D21): the course's items by stage
-//     ([gardenCountOf], the one count the core skills' studied count calls too), each count
-//     beside the stage's icon and name, an "i" on the stage names (PIN-16), and See your
-//     tree. It shows while the course holds a sheet.
+//   * last, the Little tree card (Task 14, board LTHome, #492, D21, named by plan 2026-12-26,
+//     Task 5.1, PIN-20): the course's items by stage ([gardenCountOf], the one count the core
+//     skills' studied count calls too), each count beside the stage's icon and name, an "i" on
+//     the stage names (PIN-16), and See your Little tree. It shows while the course holds a
+//     sheet.
 //
 // Over the cards, [TonightPanel] shows the first-run tip once ([TreeTermsTip]). Under them it
 // asks the study habit once ([StudyHabitCard], study_habit.dart), as the prototype's "when"
@@ -104,7 +105,7 @@ import '/quiet_room/quiet_room_nav_bar.dart'
 import '/components/pages/quiet_room_library/quiet_room_library_widget.dart'
     show QuietRoomLibraryWidget;
 import '/quiet_room/tree/tree_labels.dart'
-    show kYourTreeTitle, sheetBranchTitle;
+    show kLittleTreeTitle, sheetBranchTitle;
 import '../quiet_room_grammar/jp_study_kit.dart';
 import 'attempt.dart';
 import 'discuss_list_widget.dart' show DiscussListWidget, kDiscussWithMari;
@@ -400,11 +401,6 @@ const String kChooseAnother = 'Choose another';
 /// The title of the list [kChooseAnother] opens.
 const String kChooseALesson = 'Choose a lesson';
 
-/// The title of Home's Your tree card, over the stage counts (plan
-/// 2026-12-16-sheet-upload-and-extraction, Task 14, D21: it was "Your garden").
-/// It reads the tree label [kYourTreeTitle] (tree_labels.dart), which Task 5.1 renames.
-const String kYourTree = kYourTreeTitle;
-
 /// The home lesson card's line when the course's lessons did not load (reported).
 const String kHomeLessonNotLoaded =
     'Could not load your lessons. Check that you are signed in and online, then open the '
@@ -415,7 +411,7 @@ const String kHomeLessonNotLoaded =
 /// where Add a sheet sits at the top, since the Goals tab has none ([openNoSheetFromHome],
 /// plan 2026-12-26, Task 4.1).
 const String kHomeLessonNoSheet =
-    'No lessons yet. Add a sheet on Your tree to grow your first lesson.';
+    'No lessons yet. Add a sheet on your $kLittleTreeTitle to grow your first lesson.';
 
 /// The home lesson card's line when every lesson has had its first run. A tap opens the main
 /// goal's Little tree.
@@ -445,7 +441,7 @@ String homeLessonMetaLine(Lesson lesson, LessonSheet? sheet) => [
       homeLessonSourceLine(sheet),
     ].where((s) => s.isNotEmpty).join(' · ');
 
-/// Your tree's stage counts: how many of [tree]'s items sit at each stage, by the one count
+/// The Little tree card's stage counts: how many of [tree]'s items sit at each stage, by the one count
 /// function ([stageCountOf], learning_tree.dart) the core skills' studied count calls too
 /// (#488). An item on two lessons counts once. Every stage has an entry, zero when no item
 /// sits there.
@@ -455,7 +451,7 @@ Map<ItemStage, int> gardenCountOf(LearningTree tree) => stageCountOf([
           for (final i in p.items) i.itemId,
     ], (id) => tree.item(id)!.stage);
 
-/// What the home lesson card and the Your tree card show: the unfinished lessons, oldest
+/// What the home lesson card and the Little tree card show: the unfinished lessons, oldest
 /// first, and the stage counts. Pure: it holds what [homeLessonOf] read.
 class HomeLesson {
   const HomeLesson({
@@ -621,7 +617,7 @@ Future<String?> openExtraPractice(
 
 /// The Tonight card: the practice card, on a finished day the Extra practice card under it, then
 /// the home lesson card ([homeLesson]), whose taps call [onOpenLesson], [onOpenLessonPage],
-/// [onOpenTree] and [onOpenNoSheet], and last the Your tree card, whose See your tree calls
+/// [onOpenTree] and [onOpenNoSheet], and last the Little tree card, whose See your Little tree calls
 /// [onOpenTree].
 /// It only draws; the screen that shows it resolves the launch (see the file comment).
 class TonightCard extends StatelessWidget {
@@ -661,7 +657,7 @@ class TonightCard extends StatelessWidget {
   /// Opens a lesson's sheet lesson page: All parts on the home lesson card (D12, PIN-12).
   final ValueChanged<Lesson>? onOpenLessonPage;
 
-  /// The home lesson card's lessons and the Your tree card's stage counts. Null with
+  /// The home lesson card's lessons and the Little tree card's stage counts. Null with
   /// [homeLessonFailed] false shows neither card: the lessons are still being read.
   final HomeLesson? homeLesson;
 
@@ -672,8 +668,8 @@ class TonightCard extends StatelessWidget {
   /// chosen under "Choose another".
   final ValueChanged<Lesson>? onOpenLesson;
 
-  /// Opens the main goal's Little tree ([openTreeFromHome]): See your tree on the Your tree
-  /// card, or a tap on the home lesson card when every lesson has had its first run.
+  /// Opens the main goal's Little tree ([openTreeFromHome]): See your Little tree on the
+  /// Little tree card, or a tap on the home lesson card when every lesson has had its first run.
   final VoidCallback? onOpenTree;
 
   /// Opens where the no-sheet line leads ([openNoSheetFromHome]): a tap on the home lesson
@@ -807,15 +803,15 @@ class TonightCard extends StatelessWidget {
     );
   }
 
-  /// Home's Your tree card (Task 14, board LTHome, #492, D21): its own card under the lesson
+  /// Home's Little tree card (Task 14, board LTHome, #492, D21): its own card under the lesson
   /// card, with the course's items by stage, each count beside the stage's icon and name
-  /// ([stageIcon], [stageName]), first stage to last, and See your tree.
+  /// ([stageIcon], [stageName]), first stage to last, and See your Little tree.
   Widget _treeCard(QuietRoomTokens t, HomeLesson home) => QrCard(
         key: const ValueKey('home-tree-card'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // The stage names are tree words, so their "i" sits beside the title (PIN-16).
           Row(children: [
-            Text(kYourTree,
+            Text(kLittleTreeTitle,
                 style: qrText(t,
                     size: 15.5, weight: FontWeight.w600, color: t.inkStrong)),
             const TreeTermInfoButton(term: TreeTerm.stages),

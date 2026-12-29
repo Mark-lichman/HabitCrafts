@@ -207,7 +207,7 @@ void main() {
     });
 
     testWidgets(
-        "the Your tree card's stage names open their note, then How your tree grows",
+        "the Little tree card's stage names open their note, then How your tree grows",
         (tester) async {
       final store = await quietStore();
       await pumpToday(tester, store);

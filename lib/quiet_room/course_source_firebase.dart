@@ -214,7 +214,7 @@ List<String> sheetIdsWithStatus(
 }
 
 /// How long a sheet read on the lesson load may take: [ReadySheets.timeout] by default and
-/// the waiting-sheets read of Your tree. The course source's own `manifestTimeout` matches it.
+/// the waiting-sheets read of Library > Lessons (`SheetJobsPanel`). The course source's own `manifestTimeout` matches it.
 const Duration kSheetReadTimeout = Duration(seconds: 10);
 
 /// The lean records of an account's ready sheets: each `sheet` material at [kSheetReady],
@@ -367,7 +367,7 @@ class ReadySheets {
 
 /// Replaces the Firebase read of [readySheets] and [readySheetsStrict], and so of their
 /// shims [readySheetLean] and [readySheetLeanStrict], in tests, so a test drives the app's
-/// own ready-sheet seams (`courseLessonSheets`, Your tree's default load, `replayLookup`)
+/// own ready-sheet seams (`courseLessonSheets`, which the Little tree loads, `replayLookup`)
 /// with no Firebase app.
 @visibleForTesting
 Future<List<ReadySheet>> Function()? debugReadySheetLeanOverride;

@@ -124,7 +124,8 @@ Map<String, String> skillOfField(Object? value) {
 }
 
 /// The field of a sheet material that holds the ids of its lean sheets, written with the
-/// links, so Your tree knows which branches the links belong to without reading the file.
+/// links, so each goal's Little tree knows which sheets the links belong to without reading
+/// the file.
 const String kLeanSheetIdsField = 'leanSheetIds';
 
 /// The field of a sheet material that holds the name of the first file the learner picked,

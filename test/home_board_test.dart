@@ -1,8 +1,9 @@
 // Tests for Home drawn from board LTHome (plan 2026-12-16-sheet-upload-and-extraction, Task 14,
 // #492, D21, PIN-11, End state 10): the practice card, then the lesson card with its minutes
-// and its source, then a separate Your tree card. The Your tree card shows the items by stage,
-// each count beside the stage's icon and name (`stageIcon()` and `stageName()`,
-// lesson_end_widget.dart), and See your tree. No garden, bud, petal or blossom word appears.
+// and its source, then a separate Little tree card (named by plan 2026-12-26, Task 5.1, PIN-20).
+// The Little tree card shows the items by stage, each count beside the stage's icon and name
+// (`stageIcon()` and `stageName()`, lesson_end_widget.dart), and See your Little tree. No
+// garden, bud, petal or blossom word appears.
 //
 // The sheets and lessons are made up (D4).
 
@@ -16,6 +17,8 @@ import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_review_widget.dart'
     show lessonCutLine;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
+import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
+    show kLittleTreeTitle;
 
 import 'jp_screen_harness.dart';
 
@@ -100,7 +103,7 @@ void main() {
 
   group('Home follows board LTHome', () {
     testWidgets(
-        'the practice card, then the lesson card, then the Your tree card',
+        'the practice card, then the lesson card, then the Little tree card',
         (tester) async {
       await pumpHome(tester);
       expect(practiceCard, findsOneWidget);
@@ -110,7 +113,7 @@ void main() {
           lessThan(tester.getRect(lessonCard).top));
       expect(tester.getRect(lessonCard).bottom,
           lessThan(tester.getRect(treeCard).top),
-          reason: 'the Your tree card is its own card under the lesson card');
+          reason: 'the Little tree card is its own card under the lesson card');
     });
 
     testWidgets('the lesson card names its minutes and its source',
@@ -166,11 +169,11 @@ void main() {
     });
 
     testWidgets(
-        'the Your tree card shows every stage count beside its icon and name',
+        'the Little tree card shows every stage count beside its icon and name',
         (tester) async {
       await pumpHome(tester);
-      expect(inCard(treeCard, find.text(kYourTree)), findsOneWidget);
-      expect(kYourTree, 'Your tree');
+      expect(inCard(treeCard, find.text(kLittleTreeTitle)), findsOneWidget);
+      expect(kLittleTreeTitle, 'Little tree');
       for (final s in ItemStage.values) {
         final row =
             inCard(treeCard, find.byKey(ValueKey('home-stage ${s.name}')));
@@ -187,10 +190,10 @@ void main() {
         expect(tester.getSemantics(row).label, '${stageName(s)}: ${garden[s]}');
       }
       // The lesson card no longer carries the stage counts.
-      expect(inCard(lessonCard, find.text(kYourTree)), findsNothing);
+      expect(inCard(lessonCard, find.text(kLittleTreeTitle)), findsNothing);
     });
 
-    testWidgets('See your tree opens Your tree', (tester) async {
+    testWidgets('See your Little tree opens the Little tree', (tester) async {
       var opened = 0;
       await pumpHome(tester, onOpenTree: () => opened++);
       final see = inCard(treeCard, find.text(kSeeYourTree));
@@ -200,7 +203,7 @@ void main() {
       expect(opened, 1);
     });
 
-    testWidgets('a course with no sheet shows no Your tree card',
+    testWidgets('a course with no sheet shows no Little tree card',
         (tester) async {
       await pumpHome(tester,
           homeLesson: HomeLesson(

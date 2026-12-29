@@ -43,12 +43,16 @@ import 'package:habit_craft/quiet_room/tree/tree_panel_widget.dart'
 import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
     show kAddASheet;
 import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
-    show kYourTreeTitle, sheetBranchTitle;
+    show sheetBranchTitle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'caught_capture.dart';
 import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests, pumpStudyScreen;
+
+/// The label of the retired Library tree view, built from parts. Task 5.1 (plan 2026-12-26,
+/// PIN-20) renamed the tree label it shared to the Little tree.
+const String _retiredTreeLabel = 'Your' ' tree';
 
 Map<String, dynamic> _read(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
@@ -264,7 +268,7 @@ void main() {
       expect(
           find.descendant(
               of: find.byKey(libraryChipKey(c)),
-              matching: find.text(kYourTreeTitle)),
+              matching: find.text(_retiredTreeLabel)),
           findsNothing,
           reason: 'no chip opens the retired tree view');
     }
@@ -601,7 +605,7 @@ void main() {
       final steps =
           j15.split('\n').singleWhere((l) => l.startsWith('**Steps:**'));
       expect(steps, contains('Library → $lessonsChip → a sheet'));
-      expect(j15, isNot(contains('Library → $kYourTreeTitle')));
+      expect(j15, isNot(contains('Library → $_retiredTreeLabel')));
       expect(steps, contains('$kStudiedLabel switch'));
       expect(steps, contains('preview line → $kStudiedConfirm'));
       expect(j15, contains('Nothing is written until $kStudiedConfirm'));

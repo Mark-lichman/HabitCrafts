@@ -94,7 +94,8 @@
 // template data with no screen (PIN-11).
 //
 // [openMainGoalTree] opens the main goal's Little tree, or the Goals tab with no active goal.
-// Home's tree card and lesson card, and the lesson end's See your tree, open it (Task 3.1).
+// Home's Little tree card and lesson card, and the lesson end's See your Little tree, open it
+// (Task 3.1).
 
 import 'dart:async';
 import 'dart:ui' show PathMetric;

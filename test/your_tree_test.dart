@@ -653,8 +653,8 @@ void main() {
       expect(row, isNot(contains('/quietRoom' 'YourTree')));
       expect(
           row,
-          contains('the Your tree route is removed with its screen and with no '
-              'redirect'));
+          contains('the old Library tree route is removed with its screen and '
+              'with no redirect'));
       expect(
           row, contains("any other session opens the main goal's Little tree"));
     });
@@ -667,7 +667,7 @@ void main() {
       final row = _navRow();
       expect(
           row,
-          contains('dropped its `from` read would make See your tree push a '
+          contains('dropped its `from` read would make $kSeeYourTree push a '
               'second tree over the first'));
       expect(row, isNot(contains('fill from before the lesson')));
     });

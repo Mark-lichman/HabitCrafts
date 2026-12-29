@@ -28,8 +28,8 @@
 // never opens a fixed vocabulary lesson. Under it the same panel shows the home lesson card
 // (plan 2026-12-16-lessons-and-learning-tree, Task 13): the oldest unfinished lesson with its
 // items, minutes and source and Choose another, and a tap opens that lesson's session. Under the
-// lesson card, the Your tree card while the course holds a sheet shows the course's items by
-// stage and See your tree.
+// lesson card, the Little tree card while the course holds a sheet shows the course's items by
+// stage and See your Little tree.
 //
 // Under the Daily practice card sits the tools row ([kTodayPracticeTools], plan
 // 2026-12-26-two-trees-and-design-gaps, Task 3.2, #640): Conjugation, Verb pairs, Numbers and
