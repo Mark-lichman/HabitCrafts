@@ -25,8 +25,9 @@
 // #493, PIN-3, PIN-13, PIN-20). Each skill's lessons sit inside its branch as lesson pills
 // (lesson_pill.dart), with the four pill states, the just-done ring and, under the tree, the
 // legend carried over from board LTSheets. A tap on a pill opens the lesson's page. Each
-// upload linked to a skill of the goal adds its sheet skill as a branch, titled after the
-// upload, with its lessons under Vocabulary and Grammar. A sheet in a subject that is not
+// upload linked to a skill of the goal adds its sheet skill as a branch while a lesson sits in
+// it, and always for a subject that is not vetted, titled after the upload, with its lessons
+// under Vocabulary and Grammar. A sheet in a subject that is not
 // vetted shows [kNotYetAvailableLine] and a Request button there, which saves through the
 // subject request store (subject_request_store.dart) and then reads [kRequestedLine]
 // ([littleTreeLessonsOf] places the lessons). The lessons load after the tree shows: until

@@ -153,9 +153,10 @@
 // The end card follows the MTMoments board (design update plan 2026-12-06, Task 11). It leads
 // with the goal line, the main goal's first open skill with its items past Learning and what
 // is to go ("I can talk about food · 31 of 40 · 9 to go", [goalLineOf]). Then come "Words +N
-// today" (words first Mastered today, by the Big tree Words rule), the count waiting for a surprise check, the items
-// mastered today, and one level-up line when Listening or Conversation crossed a level today
-// ([sessionMomentsOf]). The day's counts follow. It shows no date, no session dots (D6, no
+// today" (words first Mastered today, by the Big tree Words rule), the count waiting for a
+// surprise check, the items mastered today, and one level-up line when Listening or
+// Conversation crossed a level today ([sessionMomentsOf]). The day's counts follow. It shows
+// no date, no session dots (D6, no
 // streaks anywhere), and up to three offers, each only on a tap:
 //   * One more (10): the next ten planned entries, while the ceiling leaves room;
 //   * Catch up: 10 more: the plan's catch-up block past the ceiling, only when the plan's

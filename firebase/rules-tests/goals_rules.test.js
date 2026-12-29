@@ -146,7 +146,7 @@ async function storedGoalIds(uid) {
   return ids;
 }
 
-// The starter tree's Save writes every kept skill in one batch (plan 2026-12-09, Task 8, D2).
+// GoalStore.saveSmallGoals writes every goal in one batch, so all land or none do.
 test('jp_goals: the owner can save a starter tree of 25 skills in one batch', async () => {
   const uid = newUid('alice');
   await seedProfile(uid);

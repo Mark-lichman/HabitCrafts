@@ -157,7 +157,7 @@ when the upload turns on.
 #### The model and the caps live in the config
 
 `firebase/sheet_functions/config.js` names the extraction model (`EXTRACTOR_MODEL`), the
-provider, the key's secret name, the page cap (`PAGE_CAP`), the monthly extraction cap per
+skill sort model (`SKILL_SORT_MODEL`), the provider, the key's secret name, the page cap (`PAGE_CAP`), the monthly extraction cap per
 account (`MONTHLY_EXTRACTION_CAP`), the largest page file (`MAX_PAGE_BYTES`) and the
 monthly skill sort cap per account (`MONTHLY_SKILL_SORT_CAP`). Read the
 values there. This doc does not restate them, so they cannot go stale here. The voice

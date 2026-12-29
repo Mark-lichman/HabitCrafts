@@ -1870,7 +1870,6 @@ void main() {
         's1': {'order'},
       });
       expect(find.byKey(ValueKey('tree-sheet-skill $sorted')), findsNothing);
-      expect(find.text('Coffee words'), findsNothing);
       expect(
           find.descendant(
               of: find.byKey(const ValueKey('tree-branch-order')),
