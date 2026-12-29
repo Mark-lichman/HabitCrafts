@@ -9,9 +9,9 @@
 //   * The header names the sheet. An own sheet reads its source file and the day it was
 //     added, such as "number.pdf · today" ([sheetSourceLine]). Each page of one upload is
 //     its own sheet with its own group and menu, and all its pages copy the upload's file
-//     and day. So a page that shares its upload with another shown page adds its place,
-//     such as "number.pdf · today · page 2" ([sheetPageNumbers]). A course sheet has no
-//     file, so it reads its title. The header ends with the sheet's menu ([sheetMenuKey]).
+//     and day. So a page that shares its upload with another shown page adds its place in
+//     the whole upload, such as "number.pdf · today · page 2" ([sheetPageNumbers]). A
+//     course sheet has no file, so it reads its title. The header ends with the sheet's menu ([sheetMenuKey]).
 //   * The menu holds See on Goals, which opens the Goals tab. It holds no delete: delete
 //     waits for its own plan (PIN-12).
 //   * [SheetGoalsLink] is the page's link to the Goals tab.
@@ -93,21 +93,23 @@ String sheetSourceLine(LessonSheet sheet, DateTime now, {int? page}) {
 }
 
 /// The page number of each shown sheet of [sheets] that shares its upload with another shown
-/// sheet, by sheet id: 1 for the upload's first shown page, in list order. A shown sheet has a
-/// lesson. The pages of one upload share its sheet skill ([LessonSheet.sheetSkill]) and copy
-/// its source name and add time, so without the number their headers read the same. A sheet
-/// alone in its upload, or with no sheet skill, gets none.
+/// sheet, by sheet id. A shown sheet has a lesson. The number is the page's place among every
+/// sheet of its upload in list order, from 1, shown or not, as `lessonPillLabelsOf` counts it
+/// on the Little tree. The pages of one upload share its sheet skill
+/// ([LessonSheet.sheetSkill]) and copy its source name and add time, so without the number
+/// their headers read the same. A sheet shown alone in its upload, or with no sheet skill,
+/// gets none.
 Map<String, int> sheetPageNumbers(List<LessonSheet> sheets) {
-  final pages = <String, List<String>>{};
+  final pages = <String, List<LessonSheet>>{};
   for (final sheet in sheets) {
     final source = sheet.sheetSkill?.id;
-    if (source == null || sheet.lessons.isEmpty) continue;
-    (pages[source] ??= []).add(sheet.id);
+    if (source != null) (pages[source] ??= []).add(sheet);
   }
   return {
-    for (final ids in pages.values)
-      if (ids.length > 1)
-        for (final (i, id) in ids.indexed) id: i + 1,
+    for (final all in pages.values)
+      if (all.where((s) => s.lessons.isNotEmpty).length > 1)
+        for (final (i, s) in all.indexed)
+          if (s.lessons.isNotEmpty) s.id: i + 1,
   };
 }
 

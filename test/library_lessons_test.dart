@@ -44,7 +44,10 @@ import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
     show SheetUploadPage, kSheetPickLabel;
 import 'package:habit_craft/quiet_room/sheets/sheet_list_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
-import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart'
+    show ItemStage, LessonPill;
+import 'package:habit_craft/quiet_room/tree/lesson_pill.dart'
+    show lessonPillLabelsOf;
 import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
     show sheetBranchTitle;
 
@@ -429,6 +432,57 @@ void main() {
           ]),
           {'a': 1, 'c': 2},
           reason: 'm2 shows one page, and a sheet with no skill has no source');
+      expect(
+          sheetPageNumbers([
+            page('g', skill, empty: true),
+            page('h', skill),
+            page('i', skill),
+          ]),
+          {'h': 2, 'i': 3},
+          reason: 'a page with no lesson keeps its place in the upload');
+      expect(
+          sheetPageNumbers([
+            page('j', skill),
+            page('k', skill, empty: true),
+            page('l', skill),
+          ]),
+          {'j': 1, 'l': 3},
+          reason: 'a hidden middle page keeps the later page at its place');
+      expect(
+          sheetPageNumbers([
+            page('m', skill, empty: true),
+            page('n', skill),
+          ]),
+          isEmpty,
+          reason: 'one shown page beside a hidden page takes no number');
+    });
+
+    test('Library page numbers match the Little tree pill labels', () {
+      const skill = SheetSkill(id: 'sheet-skill-m1', title: 'Counting');
+      LessonSheet page(String id, {bool empty = false}) => LessonSheet(
+          id: id,
+          number: null,
+          title: 'Counting',
+          lessons: empty
+              ? const []
+              : [
+                  Lesson(
+                      sheetId: id, number: 1, items: [], tries: [], minutes: 1),
+                ],
+          own: true,
+          sheetSkill: skill);
+      final sheets = [page('g', empty: true), page('h'), page('i')];
+      final pills = [
+        for (final s in sheets)
+          for (final l in s.lessons)
+            LessonPill(lesson: l, items: const [], firstRunDone: false),
+      ];
+      final labels = lessonPillLabelsOf(pills, sheets);
+      final numbers = sheetPageNumbers(sheets);
+      for (final s in sheets.where((s) => s.lessons.isNotEmpty)) {
+        expect(labels[s.lessons.single.id], contains('page ${numbers[s.id]}'),
+            reason: 'one page reads one number on both screens');
+      }
     });
   });
 
