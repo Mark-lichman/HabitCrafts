@@ -1791,6 +1791,16 @@ void main() {
           endsWith(kPillJustDoneLine));
     });
 
+    // The carried defects of Task 2.2 and Phase 3 (plan 2026-12-26, PIN-9, operator rulings
+    // 2026-12-28 fork A and 2026-12-29 fork B): each Little tree pill names its own sheet,
+    // title first, as Library > Lessons, Tonight and the sheet lesson page do.
+    String pillSemantics(WidgetTester tester, String id) => tester
+        .widget<Semantics>(find
+            .descendant(of: lessonPill(id), matching: find.byType(Semantics))
+            .first)
+        .properties
+        .label!;
+
     testWidgets(
         'the sheet skill carries the upload\'s title, with Vocabulary and '
         'Grammar inside', (tester) async {
@@ -1798,20 +1808,80 @@ void main() {
       final branch = find.byKey(ValueKey('tree-sheet-skill $menu'));
       expect(find.descendant(of: branch, matching: find.text('Café menu')),
           findsOneWidget);
-      for (final (group, lesson) in [
-        (SheetSkillGroup.vocabulary, 'm1.1'),
-        (SheetSkillGroup.grammar, 'm1.2'),
+      for (final (group, lesson, label) in [
+        (SheetSkillGroup.vocabulary, 'm1.1', 'Café menu · Lesson 1'),
+        (SheetSkillGroup.grammar, 'm1.2', 'Café menu · Lesson 2'),
       ]) {
         expect(find.descendant(of: branch, matching: find.text(group.label)),
             findsOneWidget);
-        expect(
-            find.descendant(
-                of: find.byKey(
-                    ValueKey('tree-sheet-group-lessons $menu ${group.name}')),
-                matching: lessonPill(lesson)),
+        final pill = find.descendant(
+            of: find.byKey(
+                ValueKey('tree-sheet-group-lessons $menu ${group.name}')),
+            matching: lessonPill(lesson));
+        expect(pill, findsOneWidget, reason: lesson);
+        expect(find.descendant(of: pill, matching: find.text(label)),
             findsOneWidget,
             reason: lesson);
+        expect(pillSemantics(tester, lesson), startsWith('$label, '),
+            reason: lesson);
       }
+    });
+
+    testWidgets(
+        'two sibling pages in one sheet skill, one in Vocabulary and one in '
+        'Grammar, each show their page position', (tester) async {
+      final coffee = sheetSkillId('u1');
+      LessonSheet page(String id, LessonItem item) => LessonSheet(
+            id: id,
+            number: null,
+            title: 'Coffee words',
+            own: true,
+            sheetSkill: SheetSkill(id: coffee, title: 'Coffee words'),
+            lessons: [
+              Lesson(
+                  sheetId: id,
+                  number: 1,
+                  items: [item],
+                  tries: const [],
+                  minutes: 1,
+                  skillId: coffee),
+            ],
+          );
+      await pumpLittle(tester, 'coffee', sheets: [
+        ...littleSheets(),
+        page(
+            'u1a',
+            const LessonItem(
+                id: 'u1a-w1', kind: LessonItemKind.word, label: 'u1a')),
+        page(
+            'u1b',
+            const LessonItem(
+                id: 'u1b-p1', kind: LessonItemKind.pattern, label: '〜がほしい')),
+      ], links: {
+        'm1': {'order'},
+        'f1': {'greet'},
+        'u1a': {'order'},
+        'u1b': {'order'},
+      });
+      for (final (group, id, label) in [
+        (
+          SheetSkillGroup.vocabulary,
+          'u1a.1',
+          'Coffee words, page 1 · Lesson 1'
+        ),
+        (SheetSkillGroup.grammar, 'u1b.1', 'Coffee words, page 2 · Lesson 1'),
+      ]) {
+        final pill = find.descendant(
+            of: find.byKey(
+                ValueKey('tree-sheet-group-lessons $coffee ${group.name}')),
+            matching: lessonPill(id));
+        expect(pill, findsOneWidget, reason: id);
+        expect(find.descendant(of: pill, matching: find.text(label)),
+            findsOneWidget,
+            reason: id);
+        expect(pillSemantics(tester, id), startsWith('$label, '), reason: id);
+      }
+      expect(tester.takeException(), isNull);
     });
 
     // The carried defect of Task 2.2 (plan 2026-12-26, Task 3.1, PIN-9, operator ruling
@@ -1861,16 +1931,6 @@ void main() {
       expect([for (final p in coffee.bySkill['order']!) p.lesson.id],
           contains('s1.1'));
     });
-
-    // The carried defects of Task 2.2 and Phase 3 (plan 2026-12-26, PIN-9, operator rulings
-    // 2026-12-28 fork A and 2026-12-29 fork B): each Little tree pill names its own sheet,
-    // title first, as Library > Lessons, Tonight and the sheet lesson page do.
-    String pillSemantics(WidgetTester tester, String id) => tester
-        .widget<Semantics>(find
-            .descendant(of: lessonPill(id), matching: find.byType(Semantics))
-            .first)
-        .properties
-        .label!;
 
     testWidgets(
         'two sheets in one skill branch: each pill names its own sheet, title '
