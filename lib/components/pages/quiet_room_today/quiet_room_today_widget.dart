@@ -31,11 +31,13 @@
 // lesson card, the Your tree card while the course holds a sheet shows the course's items by
 // stage and See your tree.
 //
-// Today has no quiet links (plan 2026-12-19-navigation-and-journeys, Task 9, PIN-5, PIN-13).
-// The drills and the Discuss with Mari list sit in Library's Practice tools, and the Study
-// record opens from Progress only. While the Discuss list holds N marks, the practice card
-// shows "Discuss with Mari (N)" (tonight_card.dart). At 0 it shows nothing. Neither card waits
-// on the other: the Daily practice card shows while the goals load.
+// Under the Daily practice card sits the tools row ([kTodayPracticeTools], plan
+// 2026-12-26-two-trees-and-design-gaps, Task 3.2, #640): Conjugation, Verb pairs, Numbers and
+// counters and Discuss with Mari, each one tap from Today. A tool's return reads the practice
+// card and the MAIN QUEST card again. The Study record opens from Progress only. The practice
+// card keeps its own Discuss rule: while the Discuss list holds N marks it shows "Discuss with
+// Mari (N)" (tonight_card.dart), and at 0 nothing. Neither card waits on the other: the Daily
+// practice card shows while the goals load.
 
 import 'dart:async';
 
@@ -45,6 +47,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
+import '/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
+    show QuietRoomDrillsWidget;
+import '/components/pages/quiet_room_mastery/discuss_list_widget.dart'
+    show DiscussListWidget, kDiscussWithMari;
 import '/components/pages/quiet_room_mastery/item_catalog.dart'
     show ItemCatalog;
 import '/components/pages/quiet_room_mastery/jp_store.dart' show JpStore;
@@ -53,7 +59,7 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/local_day.dart'
     show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/tonight_card.dart'
-    show TonightPanel, readyLine;
+    show TonightPanel, TonightPanelState, readyLine;
 import '/quiet_room/goals/all_goals_widget.dart' show AllGoalsWidget;
 import '/quiet_room/goals/big_goal_widget.dart' show BigGoalWidget;
 import '/quiet_room/goals/goal_model.dart' show SkillStatus;
@@ -69,6 +75,42 @@ import '/quiet_room/goals/goal_tree_widget.dart'
         shortTermGoalOf;
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
+
+/// The key of Today's tools row.
+const ValueKey<String> kTodayPracticeToolsKey =
+    ValueKey('today-practice-tools');
+
+/// One tool on Today's tools row: its button's label, and the route and query it opens.
+typedef TodayPracticeTool = ({
+  String label,
+  String route,
+  Map<String, String> params,
+});
+
+/// The tools on Today's row, in the order it shows them: the Conjugation, Verb pairs and
+/// Numbers and counters drills, then the Discuss with Mari list (#640).
+final List<TodayPracticeTool> kTodayPracticeTools = [
+  (
+    label: 'Conjugation',
+    route: QuietRoomDrillsWidget.routeName,
+    params: const {'mode': 'conjugation'},
+  ),
+  (
+    label: 'Verb pairs',
+    route: QuietRoomDrillsWidget.routeName,
+    params: const {'mode': 'pairs'},
+  ),
+  (
+    label: 'Numbers and counters',
+    route: QuietRoomDrillsWidget.routeName,
+    params: const {'mode': 'reference'},
+  ),
+  (
+    label: kDiscussWithMari,
+    route: DiscussListWidget.routeName,
+    params: const {},
+  ),
+];
 
 class QuietRoomTodayWidget extends StatefulWidget {
   const QuietRoomTodayWidget({
@@ -104,6 +146,9 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
   /// The MAIN QUEST card, read again when a screen it opened returns.
   final _quest = GlobalKey<_MainQuestCardState>();
 
+  /// The Daily practice card's panel, read again when a tool it does not own returns.
+  final _panel = GlobalKey<TonightPanelState>();
+
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
@@ -133,6 +178,8 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
                   ),
                   const SizedBox(height: 9),
                   _dailyPractice(),
+                  const SizedBox(height: 12),
+                  _tools(t),
                 ],
               ),
             ),
@@ -150,8 +197,51 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
         catalog: widget.catalog,
         clock: widget.clock,
         goals: widget.goals,
+        panelKey: _panel,
         onDiscussReturn: () => _quest.currentState?.refresh(),
       );
+
+  /// The tools row: the three drills and the Discuss with Mari list, each one tap from Today.
+  Widget _tools(QuietRoomTokens t) => Wrap(
+        key: kTodayPracticeToolsKey,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final tool in kTodayPracticeTools) _toolButton(t, tool),
+        ],
+      );
+
+  Widget _toolButton(QuietRoomTokens t, TodayPracticeTool tool) => Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => unawaited(_openTool(tool)),
+          child: Container(
+            constraints:
+                const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
+            decoration: BoxDecoration(
+              color: t.surface,
+              border: Border.all(color: t.border, width: 1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Text(tool.label,
+                style: GoogleFonts.schibstedGrotesk(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: t.inkStrong)),
+          ),
+        ),
+      );
+
+  /// Opens [tool], then reads the Daily practice card and the MAIN QUEST card again: a drill
+  /// writes self-graded marks, and the Discuss list changes the marks and may write answers.
+  Future<void> _openTool(TodayPracticeTool tool) async {
+    await context.pushNamed(tool.route, queryParameters: tool.params);
+    if (!mounted) return;
+    await _panel.currentState?.refresh();
+    if (mounted) _quest.currentState?.refresh();
+  }
 
   Widget _wordmark(QuietRoomTokens t) => Row(
         children: [
@@ -398,6 +488,7 @@ class DailyPracticeCard extends StatelessWidget {
     this.catalog,
     this.clock = const SystemClock(),
     this.goals = const SharedGoalSource(),
+    this.panelKey,
     this.onDiscussReturn,
   });
 
@@ -414,11 +505,15 @@ class DailyPracticeCard extends StatelessWidget {
   /// The learner's goals, which the daily practice draws from.
   final GoalSource goals;
 
+  /// The panel's key, so the screen can call [TonightPanelState.refresh].
+  final GlobalKey<TonightPanelState>? panelKey;
+
   /// Passed to [TonightPanel.onDiscussReturn].
   final VoidCallback? onDiscussReturn;
 
   @override
   Widget build(BuildContext context) => TonightPanel(
+        key: panelKey,
         store: store,
         catalog: catalog,
         clock: clock,
