@@ -153,7 +153,7 @@
 // The end card follows the MTMoments board (design update plan 2026-12-06, Task 11). It leads
 // with the goal line, the main goal's first open skill with its items past Learning and what
 // is to go ("I can talk about food · 31 of 40 · 9 to go", [goalLineOf]). Then come "Words +N
-// today" (words first Mastered today), the count waiting for a surprise check, the items
+// today" (words first Mastered today, by the Big tree Words rule), the count waiting for a surprise check, the items
 // mastered today, and one level-up line when Listening or Conversation crossed a level today
 // ([sessionMomentsOf]). The day's counts follow. It shows no date, no session dots (D6, no
 // streaks anywhere), and up to three offers, each only on a tap:
@@ -203,11 +203,11 @@ import 'core_skills.dart'
     show
         LevelStep,
         SkillLevel,
+        countsToWords,
         kConversationLevels,
         kListeningLevels,
         levelLine,
-        levelOf,
-        onWordSheet;
+        levelOf;
 import 'discuss_list_widget.dart' show DiscussToggle;
 import 'item_detail_widget.dart' show countedProgressOf;
 import 'drill_recorder.dart' show DrillAnswer, kAnswerNotSaved;
@@ -787,7 +787,8 @@ class SessionMoments {
   /// on the main goal.
   final String? goalLine;
 
-  /// The words on a word sheet first Mastered today: the Words points of the day.
+  /// The words first Mastered today, counted by the Big tree Words rule ([countsToWords],
+  /// core_skills.dart): the Words points of the day.
   final int wordsToday;
 
   /// Every item that waits for a surprise check now.
@@ -856,7 +857,7 @@ SessionMoments sessionMomentsOf({
     if (on == null || on > day) continue;
     final item = catalog.byId(s.itemId);
     if (item == null) continue;
-    if (on == day && onWordSheet(item)) wordsToday++;
+    if (on == day && countsToWords(item)) wordsToday++;
     if (item.formats.contains(AttemptFormat.hear)) {
       heardNow++;
       if (on < day) heardBefore++;

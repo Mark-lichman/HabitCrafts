@@ -245,6 +245,62 @@ void main() {
       expect(wordsTodayLine(m.wordsToday), 'Words +1 today');
     });
 
+    test(
+        'Words +N today counts by the Big tree Words rule: an own-sheet word '
+        'adds, a kanji, a pattern and a word on no sheet do not', () {
+      // Each item is written out by hand, so the expected counts do not come from the rule
+      // under test (countsToWords, core_skills.dart).
+      ItemDef made(String id, ItemKind kind,
+              {String? sheetId, bool kanji = false}) =>
+          ItemDef(
+            id: id,
+            kind: kind,
+            title: id,
+            prereqLevel: 1,
+            sheetId: sheetId,
+            kanji: kanji,
+            probes: [
+              ProbeDef(id: 'typed', template: 'typed', text: id, answer: id)
+            ],
+          );
+      final ownWord = made('own-word', ItemKind.word, sheetId: 'own1');
+      final ownKanji =
+          made('own-kanji', ItemKind.word, sheetId: 'own1', kanji: true);
+      final ownPattern = made('own-pattern', ItemKind.grammar, sheetId: 'own1');
+      final looseWord = made('loose-word', ItemKind.word);
+      final all = catalog.withItems([ownWord, ownKanji, ownPattern, looseWord]);
+      int wordsOf(Map<ItemDef, int> masteredDays) => sessionMomentsOf(
+              day: today,
+              catalog: all,
+              mastery: {
+                for (final e in masteredDays.entries)
+                  e.key.id: mastered(e.key, e.value)
+              },
+              goals: goals())
+          .wordsToday;
+
+      expect(wordsOf({ownWord: today}), 1,
+          reason: 'an own-sheet word that is no kanji is a Words point');
+      expect(wordsOf({ownKanji: today}), 0,
+          reason: 'an own-sheet kanji counts toward Kanji, not Words');
+      expect(wordsOf({ownPattern: today}), 0,
+          reason: 'an own-sheet pattern counts toward Grammar');
+      expect(wordsOf({looseWord: today}), 0,
+          reason: 'a word with no sheet and no lesson is on no Words bar');
+      expect(wordsOf({ownWord: today - 1}), 0,
+          reason: 'an own-sheet word Mastered before today is not of today');
+      // The course word and the own-sheet word add up; the other items add nothing.
+      expect(
+          wordsOf({
+            words[0]: today,
+            ownWord: today,
+            ownKanji: today,
+            ownPattern: today,
+            looseWord: today,
+          }),
+          2);
+    });
+
     test('the waiting count is every item that waits for a surprise check', () {
       final s = states()
         // Mastered, then a missed check: it waits again.
