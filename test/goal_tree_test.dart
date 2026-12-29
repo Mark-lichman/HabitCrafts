@@ -15,8 +15,9 @@
 // 7): each skill holds its lessons as pills in the four LTSheets states, with the legend and
 // the just-done ring, and no lesson draws outside a skill branch. A sheet skill carries its
 // upload's title with Vocabulary and Grammar groups, and shows on every linked goal's Little
-// tree. A sheet in a subject that is not vetted shows "Not yet available for this subject"
-// and a Request button that saves and then reads "Requested". The goldens under test/goldens/
+// tree while a lesson sits in it, and always for a subject that is not vetted. A sheet in a
+// subject that is not vetted shows "Not yet available for this subject" and a Request button
+// that saves and then reads "Requested". The goldens under test/goldens/
 // hold one lesson pill per state; after a deliberate change, run
 // `flutter test --update-goldens test/goal_tree_test.dart` and review the new images.
 //
@@ -2001,6 +2002,24 @@ void main() {
       for (final s in kVettedSubjects) {
         expect(rule, contains(s), reason: '$s is not in the subject rule');
       }
+    });
+
+    // The design doc states when a sheet skill shows as `littleTreeLessonsOf` draws it (plan
+    // 2026-12-26, Task 3.1, PIN-9, operator ruling 2026-12-28, fork A): an empty vetted sheet
+    // skill is left out, and an unvetted one always shows.
+    test(
+        'the design doc says a sheet skill shows while a lesson sits in it, '
+        'and always for a subject that is not vetted', () {
+      final flat = File('docs/design/lessons-and-learning-tree.md')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      const shows = "The sheet skill shows on every linked goal's Little tree";
+      expect(
+          flat,
+          contains('$shows while a lesson sits in it, and always for a '
+              'subject that is not vetted.'));
+      expect(flat, isNot(contains('$shows.')),
+          reason: 'the doc says an empty vetted sheet skill shows');
     });
   });
 

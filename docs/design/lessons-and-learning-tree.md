@@ -182,7 +182,8 @@ Each tree reads its own rule.
   each item, or none. An item with none goes to the sheet skill: one per sheet theme, named after
   the upload's title and shared by all its pages, with words and kanji under Vocabulary and
   patterns, sentences and table rows under Grammar. A failed or slow sort puts every item in the
-  sheet skill, so a link never fails. The sheet skill shows on every linked goal's Little tree.
+  sheet skill, so a link never fails. The sheet skill shows on every linked goal's Little tree
+  while a lesson sits in it, and always for a subject that is not vetted.
   A course item joins the small goal that lists its catalog id, the first in goal order if two
   list it (plan 2026-12-26, D3). A course item that matches no small goal joins no sheet skill and does not vote (plan
   2026-12-26, D3).

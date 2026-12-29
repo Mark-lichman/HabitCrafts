@@ -27,7 +27,8 @@
 // is cut ([skillSortRequestOf]), so one such item never costs the sheet its sort.
 //
 // Each goal's Little tree reads the links ([SheetGoalLinks.bySheet], goal_tree_widget.dart):
-// a linked skill is no gap, and the sheet's sheet skill shows on the tree.
+// a linked skill is no gap, and the sheet's sheet skill shows on the tree while a lesson sits
+// in it, and always for a subject that is not vetted.
 //
 // Add a sheet asks which goal first ([pickSheetGoal], [SheetGoalPickerPage], plan 2026-12-26,
 // Task 3.1, #638). It lists the same small goals as the offer. A goal gap's Add a sheet for
