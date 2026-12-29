@@ -434,8 +434,14 @@ void main() {
       expect(find.byKey(const ValueKey('today-card')), findsOneWidget,
           reason: 'back on Today');
       expect(find.byKey(kTonightDiscussKey), findsNothing,
-          reason: 'the list holds no mark, so Today shows no Discuss link');
-      expect(find.textContaining(kDiscussWithMari), findsNothing);
+          reason: 'the list holds no mark, so the practice card shows no '
+              'Discuss link');
+      // Today's tools row links the list at any count (#640), so the check is the card's.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('today-card')),
+              matching: find.textContaining(kDiscussWithMari)),
+          findsNothing);
     });
 
     testWidgets('a mark carried through export and import shows in the list',

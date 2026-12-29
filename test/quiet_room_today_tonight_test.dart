@@ -5,7 +5,8 @@
 // app." with what the practice moved, and the Extra practice card. Today has no quiet links
 // (plan 2026-12-19-navigation-and-journeys, Task 9): while the Discuss list holds N marks the
 // practice card shows "Discuss with Mari (N)", and the list's return makes the card read the
-// record again. At 0 it shows no Discuss link. Today builds the shared widget
+// record again. At 0 the practice card shows no Discuss link, and Today's tools row
+// (test/today_practice_tools_test.dart) still links the list. Today builds the shared widget
 // (tonight_card.dart). Under the practice card Today shows one lesson card (plan
 // 2026-12-16-lessons-and-learning-tree, Task 13, End state 9): the oldest unfinished lesson
 // and Choose another. test/lesson_launch_test.dart covers its tap. Under it sits the Your tree
@@ -660,7 +661,7 @@ void main() {
 
   // Today has no quiet links (plan 2026-12-19-navigation-and-journeys, Task 9, PIN-5). While
   // the Discuss with Mari list holds N marks, the practice card shows "Discuss with Mari (N)",
-  // and at 0 nothing (D13, PIN-13): the list then opens from Library's Practice tools.
+  // and at 0 nothing (D13, PIN-13): the list then opens from Today's tools row (#640).
   group('the practice card shows the Discuss count (PIN-13)', () {
     test('the label carries the count in brackets', () {
       expect(discussCountLabel(1), 'Discuss with Mari (1)');
@@ -671,20 +672,17 @@ void main() {
       ('a day under way', seededStore),
       ('a finished day', doneStore),
     ]) {
-      testWidgets('$name: no Discuss link at 0 marks', (tester) async {
+      // The tools row links the list at any count (#640), so the check is the practice card's.
+      testWidgets('$name: no Discuss link on the practice card at 0 marks',
+          (tester) async {
         await pumpToday(tester, await build());
         expect(lessonCard, findsOneWidget);
         expect(find.byKey(kTonightDiscussKey), findsNothing);
-        expect(find.textContaining(kDiscussWithMari), findsNothing);
-        for (final label in [
-          'Conjugation',
-          'Verb pairs',
-          'Numbers and counters',
-          'Study record',
-        ]) {
-          expect(find.text(label), findsNothing,
-              reason: 'Today has no quiet links');
-        }
+        expect(
+            find.descendant(
+                of: lessonCard,
+                matching: find.textContaining(kDiscussWithMari)),
+            findsNothing);
       });
 
       testWidgets('$name: "Discuss with Mari (2)" on the practice card',
@@ -702,8 +700,12 @@ void main() {
             find.descendant(
                 of: lessonCard, matching: find.text('Discuss with Mari (2)')),
             findsOneWidget);
-        expect(find.textContaining(kDiscussWithMari), findsOneWidget,
-            reason: 'one Discuss link, on the practice card');
+        expect(
+            find.descendant(
+                of: lessonCard,
+                matching: find.textContaining(kDiscussWithMari)),
+            findsOneWidget,
+            reason: 'one Discuss link on the practice card');
       });
     }
 
@@ -828,7 +830,10 @@ void main() {
           goals: const EmptyGoalSource(), day: back);
       expect(welcomeCard, findsOneWidget);
       expect(find.byKey(kTonightDiscussKey), findsNothing);
-      expect(find.textContaining(kDiscussWithMari), findsNothing);
+      expect(
+          find.descendant(
+              of: welcomeCard, matching: find.textContaining(kDiscussWithMari)),
+          findsNothing);
     });
   });
 
