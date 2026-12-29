@@ -44,7 +44,10 @@ import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
     show SheetUploadPage, kSheetPickLabel;
 import 'package:habit_craft/quiet_room/sheets/sheet_list_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_upload.dart';
-import 'package:habit_craft/quiet_room/tree/learning_tree.dart' show ItemStage;
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart'
+    show ItemStage, LessonPill;
+import 'package:habit_craft/quiet_room/tree/lesson_pill.dart'
+    show lessonPillLabelsOf;
 import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
     show sheetBranchTitle;
 
@@ -349,6 +352,137 @@ void main() {
       expect(own.sourceName, 'number.pdf');
       expect(own.addedAt, added);
       expect(sheetSourceLine(own, _now), 'number.pdf · today');
+    });
+
+    // The carried defect of Task 4.1: every page of one upload copies the material's source
+    // name and add time, so each page's header read the same "number.pdf · today". A page
+    // that shares its source with another shown page now names its place in the upload.
+    testWidgets(
+        'the pages of one upload name their page, so the headers differ',
+        (tester) async {
+      await preloadCourse(tester);
+      final firestore = FakeFirebaseFirestore();
+      final lean = _lean('m1');
+      final page2 = {
+        ...(lean['sheets']! as List).single as Map<String, Object?>,
+        'id': 'm1-p2',
+        'title': 'More counting',
+      };
+      final files = {
+        sheetLeanPath('u1', 'm1'): _encode({
+          'sheets': [...lean['sheets']! as List, page2],
+        }),
+      };
+      final sheets = (await tester.runAsync(() async {
+        await firestore.doc('users/u1/jp_materials/m1').set({
+          'kind': 'sheet',
+          'status': kSheetReady,
+          'addedAt': _now.toUtc(),
+          kSheetSourceNameField: 'number.pdf',
+        });
+        final ready = ReadySheets(
+            uid: 'u1', firestore: firestore, read: (path) async => files[path]);
+        return withReadySheets(() async => const [], ready: ready.sheets);
+      }))!;
+      expect(sheets.map((s) => s.id), ['m1', 'm1-p2'],
+          reason: 'one material with two lean pages makes two sheets');
+      expect(sheets.map((s) => sheetSourceLine(s, _now)).toSet(),
+          {'number.pdf · today'},
+          reason: 'both pages copy the material source name and add time');
+
+      await _pumpLibrary(tester, sheets);
+      final first =
+          _in(sheetHeaderKey('m1'), find.text('number.pdf · today · page 1'));
+      final second = _in(
+          sheetHeaderKey('m1-p2'), find.text('number.pdf · today · page 2'));
+      expect(first, findsOneWidget);
+      expect(second, findsOneWidget);
+      expect(tester.widget<Text>(first).data,
+          isNot(tester.widget<Text>(second).data),
+          reason: 'the learner can tell the two groups apart');
+      for (final id in ['m1', 'm1-p2']) {
+        expect(_in(sheetGroupKey(id), find.byKey(sheetMenuKey(id))),
+            findsOneWidget,
+            reason: 'each page keeps its own group and menu');
+      }
+    });
+
+    test('a page number shows only when two shown sheets share a source', () {
+      const skill = SheetSkill(id: 'sheet-skill-m1', title: 'Counting');
+      const other = SheetSkill(id: 'sheet-skill-m2', title: 'Cafe');
+      const lessons = [
+        Lesson(sheetId: 'x', number: 1, items: [], tries: [], minutes: 1),
+      ];
+      LessonSheet page(String id, SheetSkill? s, {bool empty = false}) =>
+          LessonSheet(
+              id: id,
+              number: null,
+              title: id,
+              lessons: empty ? const [] : lessons,
+              own: true,
+              sheetSkill: s);
+      expect(
+          sheetPageNumbers([
+            page('a', skill),
+            page('b', other),
+            page('c', skill),
+            page('d', null),
+            page('e', null),
+            page('f', other, empty: true),
+          ]),
+          {'a': 1, 'c': 2},
+          reason: 'm2 shows one page, and a sheet with no skill has no source');
+      expect(
+          sheetPageNumbers([
+            page('g', skill, empty: true),
+            page('h', skill),
+            page('i', skill),
+          ]),
+          {'h': 2, 'i': 3},
+          reason: 'a page with no lesson keeps its place in the upload');
+      expect(
+          sheetPageNumbers([
+            page('j', skill),
+            page('k', skill, empty: true),
+            page('l', skill),
+          ]),
+          {'j': 1, 'l': 3},
+          reason: 'a hidden middle page keeps the later page at its place');
+      expect(
+          sheetPageNumbers([
+            page('m', skill, empty: true),
+            page('n', skill),
+          ]),
+          isEmpty,
+          reason: 'one shown page beside a hidden page takes no number');
+    });
+
+    test('Library page numbers match the Little tree pill labels', () {
+      const skill = SheetSkill(id: 'sheet-skill-m1', title: 'Counting');
+      LessonSheet page(String id, {bool empty = false}) => LessonSheet(
+          id: id,
+          number: null,
+          title: 'Counting',
+          lessons: empty
+              ? const []
+              : [
+                  Lesson(
+                      sheetId: id, number: 1, items: [], tries: [], minutes: 1),
+                ],
+          own: true,
+          sheetSkill: skill);
+      final sheets = [page('g', empty: true), page('h'), page('i')];
+      final pills = [
+        for (final s in sheets)
+          for (final l in s.lessons)
+            LessonPill(lesson: l, items: const [], firstRunDone: false),
+      ];
+      final labels = lessonPillLabelsOf(pills, sheets);
+      final numbers = sheetPageNumbers(sheets);
+      for (final s in sheets.where((s) => s.lessons.isNotEmpty)) {
+        expect(labels[s.lessons.single.id], contains('page ${numbers[s.id]}'),
+            reason: 'one page reads one number on both screens');
+      }
     });
   });
 
