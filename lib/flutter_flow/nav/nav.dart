@@ -274,7 +274,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
             itemId: params.getParam('item', ParamType.String) ?? '',
           ),
         ),
-        // The Discuss with Mari list (plan 2026-11-06, Task 4), from Library's Practice tools and
+        // The Discuss with Mari list (plan 2026-11-06, Task 4), from Today's tools row and
         // from Today's practice card. It reads the marks itself, so a refresh lands on the same
         // list.
         FFRoute(

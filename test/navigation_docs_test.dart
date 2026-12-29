@@ -214,7 +214,10 @@ void main() {
     test('the what-is-new section covers the one app shell', () {
       final section = _whatIsNew();
       expect(section, contains('lesson page'));
-      expect(section, contains('Practice tools'));
+      // The drills moved from the Library's Practice tools to Today's tools row (plan
+      // 2026-12-26-two-trees-and-design-gaps, Task 4.1, #640).
+      expect(section, contains("Today's tools row"));
+      expect(section, isNot(contains('Practice tools')));
       expect(section, contains('Search'));
       expect(section, contains('Welcome back'));
     });

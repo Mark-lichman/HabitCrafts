@@ -212,8 +212,8 @@ void main() {
   });
 
   // Task 9 deletes Today's quiet links, so no comment in lib may still name them as a way in.
-  // The Discuss list opens from Today's tools row and practice card, and, until Task 4.1, from
-  // Library's Practice tools.
+  // The Discuss list opens from Today's tools row and practice card. Task 4.1 removed the
+  // Library's tools block.
   test('no lib comment names Today\'s quiet links as a way in', () {
     final stale = <String>[];
     for (final entity in Directory('lib').listSync(recursive: true)) {

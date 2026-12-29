@@ -274,6 +274,16 @@ class ReadySheets {
       for (final d in snap.docs)
         if (ids.contains(d.id)) d.id: CourseMaterial.fromMap(d.id, d.data()),
     };
+    // The source file name and the add time, which Library > Lessons shows (Task 4.1,
+    // PIN-14). A Firestore read gives the time as a Timestamp.
+    final sources = {
+      for (final d in snap.docs)
+        if (ids.contains(d.id))
+          d.id: (
+            name: _sourceName(d.data()[kSheetSourceNameField]),
+            at: _addedAt(d.data()['addedAt']),
+          ),
+    };
     final store = await _cache();
     // The lean files read together, so stalled reads cost one bound, not one per sheet.
     // Future.wait keeps the order of ids, so the sheets stay oldest first.
@@ -298,9 +308,20 @@ class ReadySheets {
             skillOf: materials[ids[k]]?.skillOf ?? const {},
             subject: materials[ids[k]]?.subject ?? kSubjectJapanese,
             uploadTitle: uploadTitleOf(sheets, ids[k]),
+            sourceName: sources[ids[k]]?.name,
+            addedAt: sources[ids[k]]?.at,
           ),
     ];
   }
+
+  static String? _sourceName(Object? value) =>
+      value is String && value.trim().isNotEmpty ? value.trim() : null;
+
+  static DateTime? _addedAt(Object? value) => switch (value) {
+        Timestamp t => t.toDate().toUtc(),
+        DateTime d => d.toUtc(),
+        _ => null,
+      };
 
   Future<CourseCache?> _cache() async {
     final open = cache;

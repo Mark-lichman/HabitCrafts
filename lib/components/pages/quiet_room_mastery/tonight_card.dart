@@ -17,7 +17,7 @@
 //     Mari list holds N marks, the card ends with "Discuss with Mari (N)" ([discussCountLabel],
 //     plan 2026-12-19-navigation-and-journeys, Task 9, D13, PIN-13), which opens the list. On
 //     a Welcome back day the same link sits under the Welcome back card (Task 12). At 0 it
-//     shows no link: the list opens from Library's Practice tools.
+//     shows no link: the list opens from Today's tools row (`kTodayPracticeTools`).
 //     On a finished day: "Done. Close the app." ([kDoneCloseApp]) and what the practice moved
 //     on the goal ([lessonMovedOf]). A day whose plan held nothing is never done (#322): the
 //     card says the course is empty ([kTonightCourseEmpty]) or that nothing is due
@@ -36,8 +36,10 @@
 //     sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys, Task 5,
 //     D12, PIN-12). "Choose another" lists the other unfinished lessons, oldest first, and a tap
 //     opens one. With no sheet, or every lesson finished, the card says so and opens the main
-//     goal's Little tree ([openTreeFromHome], plan 2026-12-26, Task 3.1), or the Goals tab
-//     with no active goal.
+//     goal's Little tree ([openTreeFromHome], plan 2026-12-26, Task 3.1). With no sheet and
+//     no active goal it opens Library > Lessons, where Add a sheet sits at the top
+//     ([openNoSheetFromHome], Task 4.1). Every lesson finished with no active goal opens the
+//     Goals tab.
 //     The home lesson card is the way in to New: daily practice takes New from the lessons the
 //     learner added, and foundation items, which sit on no lesson, pass the filter, so a learner
 //     with no lesson answer and no studied lesson gets New from a first lesson here;
@@ -94,7 +96,12 @@ import '/quiet_room/tree/learning_tree.dart'
     show ItemStage, LearningTree, learningTreeOf, stageCountOf;
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
 import '/quiet_room/tree/tree_term_info.dart';
-import '/quiet_room/goals/goal_tree_widget.dart' show openMainGoalTree;
+import '/quiet_room/goals/goal_tree_widget.dart'
+    show mainGoalIdOf, openMainGoalTree;
+import '/quiet_room/quiet_room_nav_bar.dart'
+    show QuietRoomTab, goToQuietRoomTab;
+import '/components/pages/quiet_room_library/quiet_room_library_widget.dart'
+    show QuietRoomLibraryWidget;
 import '/quiet_room/tree/tree_labels.dart'
     show kYourTreeTitle, sheetBranchTitle;
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -403,7 +410,9 @@ const String kHomeLessonNotLoaded =
     'app again.';
 
 /// The home lesson card's line when the course holds no sheet. A tap opens the main goal's
-/// Little tree, which offers Add a sheet, or the Goals tab with no active goal.
+/// Little tree, which offers Add a sheet. With no active goal it opens Library > Lessons,
+/// where Add a sheet sits at the top, since the Goals tab has none ([openNoSheetFromHome],
+/// plan 2026-12-26, Task 4.1).
 const String kHomeLessonNoSheet =
     'No lessons yet. Add a sheet on Your tree to grow your first lesson.';
 
@@ -541,6 +550,34 @@ Future<void> openTreeFromHome(
         loadSheets: sheets == null ? null : () async => sheets,
         clock: clock);
 
+/// Opens where the home lesson card's no-sheet line ([kHomeLessonNoSheet]) leads: the main
+/// goal's Little tree, which offers Add a sheet ([openTreeFromHome]). With no active goal,
+/// or a goal read that failed (reported), it opens Library > Lessons instead, where Add a
+/// sheet sits at the top: the Goals tab has no Add a sheet (plan 2026-12-26, Task 4.1).
+/// Under the app's router that is a tab switch ([goToQuietRoomTab]). With no router, as in a
+/// widget test, it pushes the Library over [context]. Completes when the screen it opened
+/// closes, or at once after a tab switch.
+Future<void> openNoSheetFromHome(
+  BuildContext context, {
+  GoalSource? goals,
+  JpStore? store,
+  List<LessonSheet>? sheets,
+  Clock clock = const SystemClock(),
+}) async {
+  final id = await mainGoalIdOf(goals: goals);
+  if (!context.mounted) return;
+  if (id != null && id.isNotEmpty) {
+    return openTreeFromHome(context,
+        goals: goals, store: store, sheets: sheets, clock: clock);
+  }
+  if (GoRouter.maybeOf(context) != null) {
+    goToQuietRoomTab(context, QuietRoomTab.library);
+    return;
+  }
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => QuietRoomLibraryWidget(goals: goals, clock: clock)));
+}
+
 /// Builds an extra practice for [launch]'s day (plan_builder.dart, `extra: true`) and opens it
 /// on a session over [context], and completes when the session closes, with null. When the
 /// plan is empty nothing opens, and it returns the line that says why
@@ -603,6 +640,7 @@ class TonightCard extends StatelessWidget {
     this.onOpenLesson,
     this.onOpenLessonPage,
     this.onOpenTree,
+    this.onOpenNoSheet,
     this.discussCount = 0,
     this.onOpenDiscuss,
     this.habit,
@@ -633,8 +671,12 @@ class TonightCard extends StatelessWidget {
   final ValueChanged<Lesson>? onOpenLesson;
 
   /// Opens the main goal's Little tree ([openTreeFromHome]): See your tree on the Your tree
-  /// card, or a tap on the home lesson card when no lesson is left to suggest.
+  /// card, or a tap on the home lesson card when every lesson has had its first run.
   final VoidCallback? onOpenTree;
+
+  /// Opens where the no-sheet line leads ([openNoSheetFromHome]): a tap on the home lesson
+  /// card when the course holds no sheet. Null falls back to [onOpenTree].
+  final VoidCallback? onOpenNoSheet;
 
   /// Today's launch. Null while it resolves, or when it failed ([error]).
   final Launch? launch;
@@ -704,7 +746,7 @@ class TonightCard extends StatelessWidget {
     final VoidCallback? onTap = home == null
         ? null
         : lesson == null
-            ? onOpenTree
+            ? (home.noSheet ? (onOpenNoSheet ?? onOpenTree) : onOpenTree)
             : (onOpenLesson == null ? null : () => onOpenLesson!(lesson));
     Widget quiet(Key key, String label, VoidCallback onPressed) => TextButton(
           key: key,
@@ -1385,6 +1427,16 @@ class TonightPanelState extends State<TonightPanel>
     if (mounted) await _resolve();
   }
 
+  /// Opens where the no-sheet line leads ([openNoSheetFromHome]), then reads the card again.
+  Future<void> _openNoSheet() async {
+    await openNoSheetFromHome(context,
+        goals: widget.goals,
+        store: _store,
+        sheets: _home?.sheets,
+        clock: widget.clock);
+    if (mounted) await _resolve();
+  }
+
   /// Opens the main goal's Little tree from Home, then reads the card again.
   Future<void> _openTree() async {
     await openTreeFromHome(context,
@@ -1499,6 +1551,7 @@ class TonightPanelState extends State<TonightPanel>
         onOpenLesson: (l) => unawaited(_openLesson(l)),
         onOpenLessonPage: (l) => unawaited(_openLessonPage(l)),
         onOpenTree: () => unawaited(_openTree()),
+        onOpenNoSheet: () => unawaited(_openNoSheet()),
         discussCount: _discuss,
         onOpenDiscuss: () => unawaited(_openDiscuss()),
         habit: _habit,
