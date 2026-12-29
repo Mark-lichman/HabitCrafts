@@ -336,8 +336,9 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         ),
         // All goals, the goal tree and the skill detail (plan 2026-11-30, Task 15). Each reads
         // the account's goals itself, so a deep link or a refresh lands on the same goal or
-        // skill. The tree with no goal is the Goals tab: the north star tree when any goal
-        // supports another, else the main goal's tree (plan 2026-12-11 onboarding, Task 10).
+        // skill. The tree with no goal is the Goals tab: the Big tree (NorthStarTreeWidget), in
+        // every case. A named goal shows that goal's Little tree (plan 2026-12-26, Task 2.2,
+        // #639).
         FFRoute(
           name: AllGoalsWidget.routeName,
           path: AllGoalsWidget.routePath,

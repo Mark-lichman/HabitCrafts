@@ -31,6 +31,8 @@ import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart'
+    show ReadySheet;
 import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
     show SheetLessonPage;
 import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart'
@@ -371,7 +373,7 @@ void main() {
 
     Future<void> pumpSheetOnly(WidgetTester tester) async {
       LessonCatalog.useSourceForTest(const SheetOnlySource());
-      debugReadySheetLeanOverride = () async => [leanSheet()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(leanSheet())];
       // pumpStudyScreen loads the course grammar first, which this account lacks.
       SharedPreferences.setMockInitialValues(const {});
       debugSetSharedJpStore(JpStoreMemory());

@@ -28,7 +28,10 @@
 // line.
 //
 // Once the sheet is ready, the screen opens the goal offer (Task 5, D4, PIN-4,
-// goal_linking_widget.dart), then closes.
+// goal_linking_widget.dart), then closes. It passes the offer the items of the lesson cut
+// ([sheetSortItemsOf]), the material's subject and the reviewer's AI sort, which Link runs
+// (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3, PIN-3). A subject read that
+// fails is reported and reads as Japanese, as an absent field does (A2).
 //
 // Every Firebase client is a parameter, so tests run on fake_cloud_firestore and a map of
 // files.
@@ -89,6 +92,7 @@ const String kCountGapPrefix = 'count gap:';
 
 /// The reason a failed warnings read carries to the crash reporter.
 const String kSheetReviewWarningsReason = 'sheet review warnings';
+const String kSheetReviewSubjectReason = 'sheet review subject';
 
 /// Whether [warnings] hold a count gap, so the review shows [kSheetReviewMissingLine].
 bool hasCountGap(Iterable<String> warnings) =>
@@ -174,12 +178,14 @@ class SheetReviewer {
     required this.read,
     required this.write,
     DateTime Function()? now,
+    this.sort,
   }) : now = now ?? DateTime.now;
 
-  /// The signed-in account's reviewer, on Firebase.
+  /// The signed-in account's reviewer, on Firebase, with the app's AI sort.
   factory SheetReviewer.firebase(String uid) => SheetReviewer(
         uid: uid,
         firestore: FirebaseFirestore.instance,
+        sort: firebaseSkillSort,
         read: (path) =>
             FirebaseStorage.instance.ref(path).getData(32 * 1024 * 1024),
         write: (path, bytes, type) async {
@@ -194,6 +200,11 @@ class SheetReviewer {
   final ReadSheetFile read;
   final WriteSheetFile write;
   final DateTime Function() now;
+
+  /// The AI sort the goal offer runs at Link ([SkillSort], plan
+  /// 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3). Null sorts nothing, so every item
+  /// goes to the sheet skill, as a failed sort does.
+  final SkillSort? sort;
 
   CollectionReference<Map<String, dynamic>> get _materials =>
       firestore.collection('users/$uid/jp_materials');
@@ -237,6 +248,16 @@ class SheetReviewer {
         for (final w in raw)
           if (w is String) w
     ];
+  }
+
+  /// The subject of the sheet [sheetId]'s material ([kSubjectField]), Japanese when absent
+  /// ([subjectOf]).
+  Future<String> subject(String sheetId) async {
+    if (!isSheetId(sheetId)) {
+      throw CourseUnavailable('not a sheet id: $sheetId');
+    }
+    return subjectOf(
+        (await _materials.doc(sheetId).get()).data()?[kSubjectField]);
   }
 
   /// The sheet [sheetId]'s lean file, decoded. Throws [CourseUnavailable] when it is absent
@@ -457,6 +478,19 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
   void _remove(List<Object?> list, int index) =>
       setState(() => list.removeAt(index));
 
+  /// The material's subject, bounded. A failed or slow read is reported and reads as
+  /// Japanese, as an absent field does (A2).
+  Future<String> _subject() async {
+    try {
+      return await widget.reviewer
+          .subject(widget.sheetId)
+          .timeout(kSheetReadTimeout);
+    } catch (e, s) {
+      reportCaught(e, s, reason: kSheetReviewSubjectReason);
+      return kSubjectJapanese;
+    }
+  }
+
   Future<void> _looksRight() async {
     final doc = _doc;
     if (doc == null || _locked) return;
@@ -484,6 +518,8 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
     if (!mounted) return;
     if (failed == null) {
       // The sheet is ready: offer the learner's goals, then close.
+      final subject = await _subject();
+      if (!mounted) return;
       await openGoalOffer(
         context,
         links: SheetGoalLinks(
@@ -494,6 +530,9 @@ class _SheetReviewPageState extends State<SheetReviewPage> {
             if (s['id'] case final String id) id
         ],
         goals: widget.goals,
+        items: sheetSortItemsOf(_cut()),
+        subject: subject,
+        sort: widget.reviewer.sort,
       );
       if (mounted) Navigator.of(context).pop(true);
       return;

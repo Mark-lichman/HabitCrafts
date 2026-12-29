@@ -51,6 +51,8 @@ import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show withOwnSheetItems, withReadySheets;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart'
+    show ReadySheet;
 
 import 'caught_capture.dart';
 import 'course_fixture.dart';
@@ -177,7 +179,7 @@ void main() {
     testWidgets('shows the sheet lesson card and no pick-material line',
         (tester) async {
       LessonCatalog.useSourceForTest(const _NoMaterialSource());
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       // The oracle: the course catalog throws for this account.
       await tester.runAsync(() =>
           expectLater(ItemCatalog.load(), throwsA(isA<CourseNoMaterial>())));
@@ -263,7 +265,7 @@ void main() {
     // session.
     testWidgets('opens the seed step over the sheet items', (tester) async {
       LessonCatalog.useSourceForTest(const _NoMaterialSource());
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       final caught = CaughtCapture();
       final store = JpStoreMemory(clock: () => _now);
 
@@ -318,7 +320,7 @@ void main() {
         withOwnSheetItems(
             ItemCatalog.noCourse,
             (await tester.runAsync(() => withReadySheets(() async => const [],
-                ready: () async => [_lean()]))));
+                ready: () async => [ReadySheet(_lean())]))));
 
     Future<void> tapConfirm(WidgetTester tester) async {
       final confirm = find.text('Confirm');
@@ -459,7 +461,7 @@ void main() {
       var reads = 0;
       final error = await noCourseError(_offline, () async {
         reads++;
-        return const <LeanSheet>[];
+        return const <ReadySheet>[];
       });
       expect(error, same(_offline));
       expect(reads, 0);
@@ -467,7 +469,7 @@ void main() {
 
     for (final failure in const [null, CourseNoMaterial()]) {
       test('$failure with no ready sheet is no material', () async {
-        expect(await noCourseError(failure, () async => const <LeanSheet>[]),
+        expect(await noCourseError(failure, () async => const <ReadySheet>[]),
             isA<CourseNoMaterial>());
       });
 
@@ -477,7 +479,8 @@ void main() {
       });
 
       test('$failure with sheets now is a course not loaded', () async {
-        final error = await noCourseError(failure, () async => [_lean()]);
+        final error =
+            await noCourseError(failure, () async => [ReadySheet(_lean())]);
         expect(error, isA<CourseUnavailable>());
         expect(error, isNot(isA<CourseNoMaterial>()));
       });

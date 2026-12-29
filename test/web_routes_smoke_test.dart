@@ -50,6 +50,8 @@ import 'package:habit_craft/quiet_room/goals/all_goals_widget.dart';
 import 'package:habit_craft/quiet_room/goals/big_goal_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/north_star_tree_widget.dart'
+    show NorthStarTreeWidget;
 import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart';
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 import 'package:habit_craft/quiet_room/goals/starter_tree_widget.dart';
@@ -574,9 +576,13 @@ final _routeScreens = <String, Type>{
 /// The goal screens (plan 2026-11-30, Tasks 15, 16, 17 and 24) and the line each shows once it
 /// has read an account with no goals. The line proves the screen loaded, not only that it was
 /// built: a screen still loading shows a spinner, and one whose load threw shows the error.
+/// Each path opens with no query, so the Type is the screen the router builds for that case:
+/// the Goals route with no goal named is the Big tree, [NorthStarTreeWidget].
 final _goalScreens = <String, (Type, String)>{
   AllGoalsWidget.routePath: (AllGoalsWidget, kNoGoalLine),
-  GoalTreeWidget.routePath: (GoalTreeWidget, kNoGoalLine),
+  // The Goals route with no goal named builds the Big tree (plan 2026-12-26, Task 2.2, #639),
+  // which shows the same line for an account with no goals.
+  GoalTreeWidget.routePath: (NorthStarTreeWidget, kNoGoalLine),
   SkillDetailWidget.routePath: (SkillDetailWidget, kNoSkillLine),
   // Setting a small goal (Task 16): with no big goal it says to set one first.
   GoalSetupWidget.routePath: (GoalSetupWidget, kNoBigGoalLine),

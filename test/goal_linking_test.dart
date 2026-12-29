@@ -108,12 +108,15 @@ class _Files {
 }
 
 class _Harness {
-  _Harness() {
+  _Harness({this.sort}) {
     files.files[sheetLeanPath(_uid, _id)] = _encode(_lean());
   }
 
   final firestore = FakeFirebaseFirestore();
   final files = _Files();
+
+  /// The reviewer's AI sort, or null for none.
+  final SkillSort? sort;
 
   late final SheetReviewer reviewer = SheetReviewer(
     uid: _uid,
@@ -121,6 +124,7 @@ class _Harness {
     read: files.read,
     write: files.write,
     now: () => _t0,
+    sort: sort,
   );
 
   late final ReadySheets ready =
@@ -437,6 +441,67 @@ void main() {
 
       await _tap(tester, _key('goal-offer-not-now'));
       expect(popped, [true]);
+    });
+
+    testWidgets(
+        'the offer receives the sheet\'s items, and Link saves the sort\'s skillOf '
+        'beside the goal ids in one update (Task 2.1, D3)', (tester) async {
+      final calls = <(List<String>, List<SheetSortItem>)>[];
+      final h = _Harness(sort: (goals, items) async {
+        calls.add(([for (final g in goals) g.id], items));
+        return [
+          for (final i in items) i.surface == '水' ? goals.first.id : null
+        ];
+      });
+      await h.material(_id, kSheetReview);
+      final updates = <Map<String, Object?>>[];
+      final sub = h.firestore
+          .doc('users/$_uid/jp_materials/$_id')
+          .snapshots()
+          .listen((s) => updates.add({...?s.data()}));
+      addTearDown(sub.cancel);
+      final popped = <bool?>[];
+      await _pumpReview(tester, h, goals: _Goals(_snapshot), popped: popped);
+
+      await _tap(tester, _key('sheet-review-looks-right'));
+      final before = updates.length;
+      await _tap(tester, _key('goal-offer k1'));
+      await _tap(tester, _key('goal-offer-link'));
+
+      final expected =
+          sheetSortItemsOf(buildLeanSheets(LeanDoc.fromJson(_lean())));
+      expect(expected.map((i) => i.surface), containsAll(['水', 'ねこ']));
+      expect(calls, hasLength(1));
+      expect(calls.single.$1, ['k1']);
+      expect(calls.single.$2, expected);
+      expect(popped, [true]);
+      final data = await h.data(_id);
+      expect(data?[kGoalIdsField], ['k1']);
+      expect(data?[kSkillOfField], {'$_id.水': 'k1'});
+      // The links and the map land in one material update.
+      final linked = updates.skip(before).toList();
+      expect(linked, hasLength(1));
+      expect(linked.single[kGoalIdsField], ['k1']);
+      expect(linked.single[kSkillOfField], {'$_id.水': 'k1'});
+    });
+
+    testWidgets('a sort that fails still links, with an empty skillOf',
+        (tester) async {
+      final h = _Harness(sort: (goals, items) async => throw StateError('x'));
+      await h.material(_id, kSheetReview);
+      final caught = CaughtCapture();
+      final popped = <bool?>[];
+      await _pumpReview(tester, h, goals: _Goals(_snapshot), popped: popped);
+
+      await _tap(tester, _key('sheet-review-looks-right'));
+      await _tap(tester, _key('goal-offer k2'));
+      await _tap(tester, _key('goal-offer-link'));
+
+      expect(popped, [true]);
+      final data = await h.data(_id);
+      expect(data?[kGoalIdsField], ['k2']);
+      expect(data?[kSkillOfField], isEmpty);
+      expect(caught.reasons, [kSkillSortReason]);
     });
 
     testWidgets(

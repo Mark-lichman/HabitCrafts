@@ -13,12 +13,24 @@
 // not open. Each read and write is bounded, so a call that never answers never holds the
 // learner on the screen.
 //
+// Link also runs the AI sort (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3,
+// PIN-3, OPM SD4). The review passes the sheet's items and its subject. For a vetted subject
+// ([isVettedSubject]) the offer sends the linked small goals and the items to the sort client
+// ([SkillSort], in the app the `sortSheetSkills` callable, firebase/sheet_functions/skills.js)
+// with a timeout. Each item the reply places under a linked goal goes into the material's
+// [kSkillOfField], saved beside [kGoalIdsField] in one material update. A failed or slow sort
+// is reported and saves an empty map, so every item goes to the sheet skill and the link
+// still saves. An unvetted subject gets no call. An item with nothing for the sort to read,
+// as an untitled table has, is left out of the request ([sheetSortItemsOf]), and a long field
+// is cut ([skillSortRequestOf]), so one such item never costs the sheet its sort.
+//
 // Your tree reads the links ([SheetGoalLinks.bySheet]) and hands them to the tree model
 // (learning_tree.dart): a linked goal is no gap, and the sheet shows under it.
 
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart' show qrText;
@@ -26,6 +38,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/course_source_firebase.dart' show kSheetReadTimeout;
 import '/quiet_room/goals/goal_model.dart' show SmallGoal;
 import '/quiet_room/goals/goal_source.dart';
+import '/quiet_room/lessons/lesson_model.dart' show LessonItem, LessonSheet;
 import '/quiet_room/materials.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
@@ -45,6 +58,157 @@ const String kGoalOfferSaveFailedLine =
 const String kGoalLinkSaveReason = 'goal offer link';
 const String kGoalOfferLoadReason = 'goal offer goals load';
 const String kGoalLinksReadReason = 'goal links read';
+const String kSkillSortReason = 'goal offer skill sort';
+
+/// The callable that sorts a sheet's items under small goals
+/// (firebase/sheet_functions/skills.js).
+const String kSkillSortFunction = 'sortSheetSkills';
+
+/// The region the sheet functions run in (firebase/sheet_functions).
+const String kSheetFunctionsRegion = 'us-central1';
+
+/// How long the AI sort may take before Link saves an empty map.
+const Duration kSkillSortTimeout = Duration(seconds: 30);
+
+/// One item of a sheet that the AI sort places: its lesson item id, and what the sort
+/// reads, its surface, meaning and kind.
+@immutable
+class SheetSortItem {
+  const SheetSortItem({
+    required this.id,
+    required this.surface,
+    required this.meaning,
+    required this.kind,
+  });
+
+  /// The lesson item id, the key of [kSkillOfField]. It is never sent.
+  final String id;
+  final String surface;
+  final String meaning;
+
+  /// The lesson item kind's name: `word`, `pattern`, `sentence` or `table`.
+  final String kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SheetSortItem &&
+      other.id == id &&
+      other.surface == surface &&
+      other.meaning == meaning &&
+      other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(id, surface, meaning, kind);
+
+  @override
+  String toString() => 'SheetSortItem($id, $surface, $kind)';
+}
+
+/// The longest field the sort callable reads: `MAX_FIELD_CHARS` in
+/// firebase/sheet_functions/skills.js. A longer goal field refuses the whole request there,
+/// so [skillSortRequestOf] cuts each field to it.
+const int kSkillSortFieldChars = 500;
+
+/// [text] cut to [kSkillSortFieldChars] UTF-16 units, as the callable counts them, and never
+/// between the halves of a surrogate pair.
+String skillSortField(String text) {
+  if (text.length <= kSkillSortFieldChars) return text;
+  final last = text.codeUnitAt(kSkillSortFieldChars - 1);
+  final splitsPair = last >= 0xD800 && last <= 0xDBFF;
+  return text.substring(
+      0, splitsPair ? kSkillSortFieldChars - 1 : kSkillSortFieldChars);
+}
+
+/// What the sort reads as the surface of [item]: its label, else its meaning when the label
+/// is blank, as an untitled table's is. Null when both are blank: the sort has nothing to
+/// read.
+String? _sortSurfaceOf(LessonItem item) {
+  if (item.label.trim().isNotEmpty) return item.label;
+  if (item.en.trim().isNotEmpty) return item.en;
+  return null;
+}
+
+/// The items of [sheets] the AI sort places: each lesson item once, in sheet and lesson
+/// order. An item with nothing for the sort to read ([_sortSurfaceOf]) is left out, so it
+/// goes to the sheet skill and the other items still sort.
+List<SheetSortItem> sheetSortItemsOf(Iterable<LessonSheet> sheets) {
+  final seen = <String>{};
+  return [
+    for (final s in sheets)
+      for (final l in s.lessons)
+        for (final i in l.items)
+          if (seen.add(i.id))
+            if (_sortSurfaceOf(i) case final String surface)
+              SheetSortItem(
+                  id: i.id, surface: surface, meaning: i.en, kind: i.kind.name),
+  ];
+}
+
+/// The request the [kSkillSortFunction] callable takes for [goals] and [items]: each goal's
+/// id, can-do line and key phrase, and each item's surface, meaning and kind, in order, each
+/// field cut by [skillSortField]. An item id is never sent.
+Map<String, Object?> skillSortRequestOf(
+        List<SmallGoal> goals, List<SheetSortItem> items) =>
+    {
+      'goals': [
+        for (final g in goals)
+          {
+            'id': g.id,
+            'canDo': skillSortField(g.canDo),
+            'keyPhrase': skillSortField(g.keyPhrase),
+          }
+      ],
+      'items': [
+        for (final i in items)
+          {
+            'surface': skillSortField(i.surface),
+            'meaning': skillSortField(i.meaning),
+            'kind': skillSortField(i.kind),
+          }
+      ],
+    };
+
+/// Sorts [items] under [goals]: the reply holds one small goal id, or null, per item, in
+/// item order. Throws when the sort fails.
+typedef SkillSort = Future<List<String?>> Function(
+    List<SmallGoal> goals, List<SheetSortItem> items);
+
+/// The app's [SkillSort]: the [kSkillSortFunction] callable, sent [skillSortRequestOf].
+Future<List<String?>> firebaseSkillSort(
+    List<SmallGoal> goals, List<SheetSortItem> items) async {
+  final callable = FirebaseFunctions.instanceFor(region: kSheetFunctionsRegion)
+      .httpsCallable(kSkillSortFunction,
+          options: HttpsCallableOptions(timeout: kSkillSortTimeout));
+  final reply = await callable.call<Object?>(skillSortRequestOf(goals, items));
+  return skillSortReplyOf(reply.data);
+}
+
+/// The goal ids of a sort reply `{skills: [id or null, …]}`. Throws a [FormatException] for
+/// any other shape.
+List<String?> skillSortReplyOf(Object? data) {
+  final skills = data is Map ? data['skills'] : null;
+  if (skills is! List || skills.any((s) => s != null && s is! String)) {
+    throw const FormatException('the skill sort reply holds no skills list');
+  }
+  return [for (final s in skills) s as String?];
+}
+
+/// The skill map of a sort [reply] for [items]: each item id to the goal the reply names,
+/// when it is one of [goalIds]. An item the reply places nowhere is left out, so it goes to
+/// the sheet skill. Throws a [FormatException] when the reply does not hold one entry per
+/// item.
+Map<String, String> skillMapOf(
+    List<SheetSortItem> items, List<String?> reply, Iterable<String> goalIds) {
+  if (reply.length != items.length) {
+    throw FormatException(
+        'the skill sort gave ${reply.length} answers for ${items.length} items');
+  }
+  final goals = goalIds.toSet();
+  return {
+    for (final (k, i) in items.indexed)
+      if (reply[k] case final String g when goals.contains(g)) i.id: g,
+  };
+}
 
 /// Writes [fields] over the material [materialId].
 typedef UpdateMaterial = Future<void> Function(
@@ -75,12 +239,14 @@ class SheetGoalLinks {
       firestore.collection('users/$uid/jp_materials');
 
   /// Links the material [materialId], whose lean sheets are [leanSheetIds], to [goalIds],
-  /// in place of any links it had.
+  /// in place of any links it had, with the AI sort's [skillOf] map in the same update.
   Future<void> save(
-      String materialId, List<String> goalIds, List<String> leanSheetIds) {
+      String materialId, List<String> goalIds, List<String> leanSheetIds,
+      {Map<String, String> skillOf = const {}}) {
     final fields = <String, Object?>{
       kGoalIdsField: goalIds,
       kLeanSheetIdsField: leanSheetIds,
+      kSkillOfField: skillOf,
     };
     final update = _update ??
         (String id, Map<String, Object?> f) => _materials.doc(id).update(f);
@@ -99,7 +265,8 @@ class SheetGoalLinks {
 /// Opens the goal offer of the material [materialId] over [context], and completes when the
 /// learner leaves it. Reads the goals from [goals], or the app's shared goal source when null.
 /// With no goal to offer, or when the goals fail or pass [timeout] (reported), it opens
-/// nothing.
+/// nothing. [items], [subject], [sort] and [sortTimeout] feed the AI sort at Link
+/// ([GoalOfferPage]).
 Future<void> openGoalOffer(
   BuildContext context, {
   required SheetGoalLinks links,
@@ -107,6 +274,10 @@ Future<void> openGoalOffer(
   required List<String> leanSheetIds,
   GoalSource? goals,
   Duration timeout = kSheetReadTimeout,
+  List<SheetSortItem> items = const [],
+  String subject = kSubjectJapanese,
+  SkillSort? sort,
+  Duration sortTimeout = kSkillSortTimeout,
 }) async {
   List<SmallGoal> offer;
   try {
@@ -123,6 +294,10 @@ Future<void> openGoalOffer(
       materialId: materialId,
       leanSheetIds: leanSheetIds,
       goals: offer,
+      items: items,
+      subject: subject,
+      sort: sort,
+      sortTimeout: sortTimeout,
     ),
   ));
 }
@@ -135,6 +310,10 @@ class GoalOfferPage extends StatefulWidget {
     required this.materialId,
     required this.leanSheetIds,
     required this.goals,
+    this.items = const [],
+    this.subject = kSubjectJapanese,
+    this.sort,
+    this.sortTimeout = kSkillSortTimeout,
   });
 
   final SheetGoalLinks links;
@@ -143,6 +322,19 @@ class GoalOfferPage extends StatefulWidget {
 
   /// The small goals to offer, in the order shown.
   final List<SmallGoal> goals;
+
+  /// The sheet's items, for the AI sort ([sheetSortItemsOf]).
+  final List<SheetSortItem> items;
+
+  /// The sheet's subject. Only a vetted subject gets the sort ([isVettedSubject]).
+  final String subject;
+
+  /// The AI sort client. Null sorts nothing, so every item goes to the sheet skill, as a
+  /// failed sort does.
+  final SkillSort? sort;
+
+  /// How long [sort] may take.
+  final Duration sortTimeout;
 
   @override
   State<GoalOfferPage> createState() => _GoalOfferPageState();
@@ -153,20 +345,51 @@ class _GoalOfferPageState extends State<GoalOfferPage> {
   bool _busy = false;
   bool _failed = false;
 
+  /// The last sort's goal ids and map, so a Link retried after a failed save sorts the same
+  /// goals only once.
+  (String, Map<String, String>)? _sorted;
+
+  /// The AI sort's map for the linked [goals], or an empty map when the subject is not
+  /// vetted, there is no item or no client, or the sort fails or passes its timeout
+  /// (reported). It never throws, so a failed sort never blocks the link.
+  Future<Map<String, String>> _skillOf(List<SmallGoal> goals) async {
+    final sort = widget.sort;
+    if (sort == null ||
+        widget.items.isEmpty ||
+        !isVettedSubject(widget.subject)) {
+      return const {};
+    }
+    final key = [for (final g in goals) g.id].join('\n');
+    if (_sorted case (final k, final map) when k == key) return map;
+    try {
+      final reply = await sort(goals, widget.items).timeout(widget.sortTimeout);
+      final map =
+          skillMapOf(widget.items, reply, [for (final g in goals) g.id]);
+      _sorted = (key, map);
+      return map;
+    } catch (e, s) {
+      reportCaught(e, s, reason: kSkillSortReason);
+      return const {};
+    }
+  }
+
   Future<void> _link() async {
     if (_busy || _chosen.isEmpty) return;
     setState(() {
       _busy = true;
       _failed = false;
     });
+    final linked = [
+      for (final g in widget.goals)
+        if (_chosen.contains(g.id)) g
+    ];
+    final skillOf = await _skillOf(linked);
     try {
       await widget.links.save(
         widget.materialId,
-        [
-          for (final g in widget.goals)
-            if (_chosen.contains(g.id)) g.id
-        ],
+        [for (final g in linked) g.id],
         widget.leanSheetIds,
+        skillOf: skillOf,
       );
     } catch (e, s) {
       reportCaught(e, s, reason: kGoalLinkSaveReason);

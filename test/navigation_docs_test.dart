@@ -99,6 +99,46 @@ void main() {
       expect(text, isNot(contains('the 14 routes')));
     });
 
+    // Plan 2026-12-26 two trees and design gaps, Task 2.2 (#639, End state 7): the Goals tab
+    // shows the Big tree in every case, so its row no longer offers the main goal's tree.
+    test('03-navigation.md\'s Goals row names the Big tree and no hand-off',
+        () {
+      final row = _read('docs/architecture/03-navigation.md')
+          .split('\n')
+          .firstWhere((l) => l.startsWith('| Goals |'), orElse: () => '');
+      expect(row, isNotEmpty, reason: 'the shell table has no Goals row');
+      expect(row, contains('Big tree'));
+      expect(row, isNot(contains("or the main goal's tree")));
+    });
+
+    // The nav.dart row of the adopted-files register restates the same rule, so it holds the
+    // same ban. The oracle for the rule is the Goals screen's own source: its build draws the
+    // Big tree's title and builds no goal tree in place of it.
+    test('the adopted-files nav.dart row says the Goals tab draws the Big tree',
+        () {
+      final row = _read('docs/architecture/adopted-files.md')
+          .split('\n')
+          .firstWhere(
+              (l) => l.startsWith('| `lib/flutter_flow/nav/nav.dart` |'),
+              orElse: () => '');
+      expect(row, isNotEmpty, reason: 'the register has no nav.dart row');
+      expect(row, contains('which draws the Big tree in every case'));
+      expect(row, contains('so the learner would lose the Big tree'));
+      expect(row, isNot(contains("and the main goal's tree otherwise")));
+      expect(row, isNot(contains('would lose the north star tree')));
+
+      final screen = _read('lib/quiet_room/goals/north_star_tree_widget.dart');
+      final start = screen.indexOf('  Widget build(BuildContext context)');
+      final end = screen.indexOf('  Widget _star(');
+      expect(start, isNot(-1), reason: 'the Goals screen has no build');
+      expect(end, greaterThan(start), reason: 'no _star after build');
+      final build = screen.substring(start, end);
+      expect(build, contains('QrHeading(kNorthStarTitle'));
+      expect(build, isNot(contains('GoalTreeWidget(')),
+          reason: 'the Goals screen hands off to a goal tree again, so the '
+              'row and this test are stale');
+    });
+
     test('03-navigation.md names no retired route', () {
       final text = _read('docs/architecture/03-navigation.md');
       for (final gone in _retiredNames) {

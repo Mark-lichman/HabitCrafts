@@ -55,7 +55,9 @@ operator pipeline below is the only path.
 account and the largest page file. Read the values there. The function reads no page past
 the page cap, and the job view names the pages it read. Past the monthly cap,
 the job view shows the cap line, and the learner waits for the next calendar month (UTC).
-Each extraction, extraction count check, voice and picture crop adds to the account's count in
+The skill sort has its own monthly cap in the same file. Past it, every item of a linked
+sheet goes to the sheet skill, and no job fails.
+Each extraction, extraction count check, voice, picture crop and skill sort adds to the account's count in
 `users/<uid>/jp_usage/<yyyy-mm>`, which only the server writes.
 
 ### If an in-app sheet fails

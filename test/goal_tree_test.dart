@@ -8,8 +8,17 @@
 // The quest tree (plan 2026-12-06 design update, Task 6, End states 1 and 5; board
 // MTQuestTree): each node says what it adds, a done node shows its day, the feeling picked in
 // "I did it" and a "you said" tag, a ready skill has a gold outline and an inline "I did it",
-// "+ New small goal" sits at the bottom, and on a tree for a goal that is not the main goal
-// the Goals tab opens the Goals tab page, the main goal's tree when no goal supports another.
+// "+ New small goal" sits at the bottom, and on any goal's tree the Goals tab opens the Goals
+// tab page, the Big tree.
+//
+// The Little tree (plan 2026-12-26 two trees and design gaps, Task 2.2, #493, End states 2 and
+// 7): each skill holds its lessons as pills in the four LTSheets states, with the legend and
+// the just-done ring, and no lesson draws outside a skill branch. A sheet skill carries its
+// upload's title with Vocabulary and Grammar groups, and shows on every linked goal's Little
+// tree. A sheet in a subject that is not vetted shows "Not yet available for this subject"
+// and a Request button that saves and then reads "Requested". The goldens under test/goldens/
+// hold one lesson pill per state; after a deliberate change, run
+// `flutter test --update-goldens test/goal_tree_test.dart` and review the new images.
 //
 // Board 22 (plan 2026-12-11 onboarding, Task 11, End states 4 and 6): the skills are paired
 // pills in gate order, a locked skill has its gate caption under its pill, the milestone node
@@ -20,6 +29,7 @@
 // The goals and items are made up (D4).
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +38,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:habit_craft/auth/base_auth_user_provider.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart'
-    show ItemKind;
+    show AttemptFormat, ItemKind;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
@@ -47,9 +57,19 @@ import 'package:habit_craft/quiet_room/goals/north_star_tree_widget.dart'
 import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart'
     show SelfAssessmentWidget, kYouSaidTag;
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
+import 'package:habit_craft/quiet_room/goals/subject_request_store.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
+    show SheetLessonPage;
+import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart'
+    show SheetSkillGroup, sheetSkillId;
+import 'package:habit_craft/quiet_room/materials.dart' show kVettedSubjects;
 import 'package:habit_craft/quiet_room/progress_marks.dart' show SkillDot;
 import 'package:habit_craft/quiet_room/quiet_room_controls.dart';
 import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
+import 'package:habit_craft/quiet_room/tree/learning_tree.dart'
+    show ItemGrowth, ItemStage, LessonPill, TreeLeaf;
+import 'package:habit_craft/quiet_room/tree/lesson_pill.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -227,8 +247,10 @@ SelfAssessment felt(String skillId, int day, String feeling) => SelfAssessment(
 QuietRoomTab? navCurrent(WidgetTester tester) =>
     tester.widget<QuietRoomNavBar>(find.byType(QuietRoomNavBar)).current;
 
-/// The quest log (Progress) and the goal tree (Goals) under one router, opened on the quest
-/// log. Today, Library and You are stubs.
+/// The quest log (Progress) and the Goals tab under one router, opened on the quest log. The
+/// goal tree route is built as nav.dart builds it: no goal named is the Goals tab page, the
+/// Big tree ([NorthStarTreeWidget]), and a named goal is that goal's Little tree. Today,
+/// Library and You are stubs.
 Future<GoRouter> pumpGoalTabs(
     WidgetTester tester, GoalSource source, JpStoreMemory store) async {
   tester.view.physicalSize = const Size(1000, 3000);
@@ -240,12 +262,18 @@ Future<GoRouter> pumpGoalTabs(
       GoRoute(
         name: GoalTreeWidget.routeName,
         path: GoalTreeWidget.routePath,
-        builder: (_, state) => GoalTreeWidget(
-          goalId: state.uri.queryParameters['goal'],
-          goals: source,
-          store: store,
-          catalog: catalog,
-        ),
+        builder: (_, state) {
+          final goal = state.uri.queryParameters['goal'];
+          return goal == null || goal.isEmpty
+              ? NorthStarTreeWidget(
+                  goals: source, store: store, catalog: catalog)
+              : GoalTreeWidget(
+                  goalId: goal,
+                  goals: source,
+                  store: store,
+                  catalog: catalog,
+                );
+        },
       ),
       GoRoute(
         name: AllGoalsWidget.routeName,
@@ -746,16 +774,17 @@ void main() {
     });
   });
 
-  // Phase 1 ruling (End state 1): on a tree for a goal that is not the main goal, the Goals tab
-  // is not the current tab, and a tap on it opens the Goals tab page. No goal in these fixtures
-  // supports another, so that page is the main goal's tree (onboarding plan Task 10).
+  // Plan 2026-12-26 two trees and design gaps, Task 2.2 (#639, End state 7): the Goals tab
+  // page is the Big tree in every case. So no Little tree is the current tab, the main goal's
+  // included, and a tap on the Goals tab opens the Big tree. No goal in these fixtures supports
+  // another, and the hand-off to the main goal's tree is gone.
   group('the Goals tab', () {
-    testWidgets('marks the main goal\'s tree current, and no other tree',
+    testWidgets('marks no Little tree current, the main goal\'s included',
         (tester) async {
       final store = await tester.runAsync(() => storeWith(coffeeMastery()));
       for (final (id, current) in [
-        (null, QuietRoomTab.goals),
-        ('coffee', QuietRoomTab.goals),
+        (null, null),
+        ('coffee', null),
         ('trip', null),
         ('kyoto', null),
         ('gone', null),
@@ -773,12 +802,13 @@ void main() {
     });
 
     for (final (second, title, branch) in [
+      ('coffee', 'Coffee with Takako-san.', 'order'),
       ('trip', 'A trip.', 'pack'),
       ('kyoto', 'A day in Kyoto.', 'ask'),
     ]) {
       testWidgets(
-          'Progress, a goal row for a second goal ($second), then Goals, shows '
-          'the main goal\'s tree', (tester) async {
+          'Progress, a goal row ($second), then Goals, shows the Big tree '
+          'titled kNorthStarTitle', (tester) async {
         final store = await tester.runAsync(() => storeWith(coffeeMastery()));
         final router =
             await pumpGoalTabs(tester, FakeGoals(twoActiveGoals()), store!);
@@ -795,9 +825,15 @@ void main() {
         await tapThrough(tester, find.byKey(const ValueKey('nav-goals')));
 
         expect(find.byType(AllGoalsWidget), findsNothing);
-        expect(find.byType(GoalTreeWidget), findsOneWidget);
-        expect(find.text('Coffee with Takako-san.'), findsOneWidget);
-        expect(find.byKey(const ValueKey('tree-branch-order')), findsOneWidget);
+        expect(find.byType(GoalTreeWidget), findsNothing);
+        expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+        expect(find.text(kNorthStarTitle), findsOneWidget);
+        expect(find.byKey(const ValueKey('north-add')), findsOneWidget);
+        // Every goal is a branch of the Big tree, the one just left included.
+        for (final id in ['coffee', 'trip', 'kyoto']) {
+          expect(find.byKey(ValueKey('north-branch-$id')), findsOneWidget,
+              reason: id);
+        }
         expect(find.byKey(ValueKey('tree-branch-$branch')), findsNothing);
         expect(navCurrent(tester), QuietRoomTab.goals);
         expect(router.routerDelegate.currentConfiguration.uri.path,
@@ -1033,7 +1069,7 @@ void main() {
 
     testWidgets(
         'under the router, All goals pushed over the Goals tab shows a back '
-        'arrow that goes back to the tree', (tester) async {
+        'arrow that goes back to the Big tree', (tester) async {
       final store = await tester.runAsync(() => storeWith(const {}));
       await pumpGoalTabs(
           tester,
@@ -1041,16 +1077,17 @@ void main() {
               GoalSnapshot(bigGoals: [big('trip', status: GoalStatus.paused)])),
           store!);
       await tapThrough(tester, find.byKey(const ValueKey('nav-goals')));
-      expect(find.text(kNoActiveGoalLine), findsOneWidget);
+      expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+      expect(find.byKey(const ValueKey('north-branch-trip')), findsOneWidget);
       expect(back, findsNothing);
 
-      await tapThrough(tester, find.byKey(const ValueKey('tree-all-goals')));
+      await tapThrough(tester, find.byKey(const ValueKey('north-all-goals')));
       expect(find.byType(AllGoalsWidget), findsOneWidget);
       expect(back, findsOneWidget);
 
       await tapThrough(tester, back);
       expect(find.byType(AllGoalsWidget), findsNothing);
-      expect(find.text(kNoActiveGoalLine), findsOneWidget);
+      expect(find.text(kNorthStarTitle), findsOneWidget);
       expect(back, findsNothing);
     });
 
@@ -1167,7 +1204,8 @@ void main() {
       expect(back, findsNothing);
 
       await tapThrough(tester, find.byKey(const ValueKey('nav-goals')));
-      expect(find.byType(GoalTreeWidget), findsOneWidget);
+      expect(find.byType(NorthStarTreeWidget), findsOneWidget);
+      expect(find.byType(GoalTreeWidget), findsNothing);
       expect(navCurrent(tester), QuietRoomTab.goals);
       expect(back, findsNothing);
     });
@@ -1484,6 +1522,19 @@ void main() {
       expect(find.text('Kanji from zero.'), findsOneWidget);
     });
 
+    // PIN-17: the link names the Big tree's title, and the old words are gone from lib/.
+    test('the link up reads "Up to your goals", and the old line is gone', () {
+      expect(kUpToNorthStarLine, 'Up to your goals');
+      final hits = [
+        for (final f in Directory('lib').listSync(recursive: true))
+          if (f is File &&
+              f.path.endsWith('.dart') &&
+              f.readAsStringSync().contains('Up to your north star'))
+            f.path
+      ];
+      expect(hits, isEmpty);
+    });
+
     testWidgets('a goal that supports none has no link up', (tester) async {
       final store = await tester.runAsync(() => storeWith(coffeeMastery()));
       // coffee is the north star here: kanji supports it, it supports none.
@@ -1514,6 +1565,527 @@ void main() {
       expect(find.byKey(const ValueKey('tree-up')), findsNothing);
     });
   });
+
+  // Plan 2026-12-26 two trees and design gaps, Task 2.2 (#493, PIN-3, PIN-13, End state 2).
+  group('the Little tree lessons', () {
+    final menu = sheetSkillId('m1');
+    final french = sheetSkillId('f1');
+
+    Future<void> pumpLittle(WidgetTester tester, String goalId,
+        {Map<String, Set<String>>? links,
+        SubjectRequestStore? requests,
+        double width = 1000,
+        Future<void> Function(JpStoreMemory store)? seed,
+        void Function()? onLoadSheets}) async {
+      final store = await tester.runAsync(() async {
+        final s = await storeWith(coffeeMastery());
+        await seed?.call(s);
+        return s;
+      });
+      tester.view.physicalSize = Size(width, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: GoalTreeWidget(
+          key: ValueKey('little-$goalId'),
+          goalId: goalId,
+          goals: FakeGoals(twoActiveGoals()),
+          store: store,
+          catalog: catalog,
+          loadSheets: () async {
+            onLoadSheets?.call();
+            return littleSheets();
+          },
+          loadSheetGoals: () async =>
+              links ??
+              {
+                'm1': {'order'},
+                'f1': {'greet'}
+              },
+          requests: requests,
+        ),
+      ));
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+    }
+
+    Finder lessonPill(String id) => find.byKey(ValueKey('tree-lesson $id'));
+
+    test(
+        'a pure read places each lesson in its skill and each sheet skill on '
+        'its linked goal', () {
+      final goals = twoActiveGoals();
+      LittleTreeLessons of(String id) => littleTreeLessonsOf(
+            goal: goals.bigGoals.firstWhere((b) => b.id == id),
+            smallGoals: goals.smallGoals,
+            sheets: littleSheets(),
+            mastery: coffeeMastery(),
+            formatsOf: (_) => const {},
+            sheetGoals: {
+              'm1': {'order', 'ask'},
+              'f1': {'greet'},
+            },
+          );
+      final coffee = of('coffee');
+      List<String> ids(String skill) =>
+          [for (final p in coffee.bySkill[skill] ?? const []) p.lesson.id];
+      // A course lesson ties greet and order: the first in item order wins.
+      expect(ids('greet'), ['L01.1', 'L01.3']);
+      // The AI sort placed m1.3 under order.
+      expect(ids('order'), ['L01.2', 'm1.3']);
+      expect(ids('chat'), isEmpty);
+      expect([for (final s in coffee.sheetSkills) s.skill.id], [menu, french]);
+      final m1 = coffee.sheetSkills.first;
+      expect(m1.skill.title, 'Café menu');
+      expect(m1.available, isTrue);
+      expect(m1.groups.keys,
+          [SheetSkillGroup.vocabulary, SheetSkillGroup.grammar]);
+      expect(
+          [for (final p in m1.groups[SheetSkillGroup.vocabulary]!) p.lesson.id],
+          ['m1.1']);
+      expect([for (final p in m1.groups[SheetSkillGroup.grammar]!) p.lesson.id],
+          ['m1.2']);
+      expect(coffee.sheetSkills.last.available, isFalse);
+      // kyoto holds ask, linked to m1: its sheet skill shows there too, French does not.
+      final kyoto = of('kyoto');
+      expect([for (final s in kyoto.sheetSkills) s.skill.id], [menu]);
+      expect(kyoto.bySkill, isEmpty);
+      // trip links to no sheet, and no course item is in its skill.
+      expect(of('trip').isEmpty, isTrue);
+    });
+
+    testWidgets('each skill holds its lessons as pills, with the legend',
+        (tester) async {
+      await pumpLittle(tester, 'coffee');
+
+      for (final (skill, lessons) in [
+        ('greet', ['L01.1', 'L01.3']),
+        ('order', ['L01.2', 'm1.3']),
+      ]) {
+        for (final id in lessons) {
+          expect(
+              find.descendant(
+                  of: find.byKey(ValueKey('tree-branch-$skill')),
+                  matching: lessonPill(id)),
+              findsOneWidget,
+              reason: '$id in $skill');
+        }
+      }
+      // The four states: L01.1 ready (every item past Learning), L01.2 growing, L01.3 done
+      // (Mastered), m1.1 not started (dashed).
+      for (final (id, state) in [
+        ('L01.1', LessonPillState.ready),
+        ('L01.2', LessonPillState.growing),
+        ('L01.3', LessonPillState.done),
+        ('m1.1', LessonPillState.notStarted),
+      ]) {
+        expect(find.byKey(ValueKey('lesson-pill-state $id ${state.name}')),
+            findsOneWidget,
+            reason: id);
+      }
+      expect(find.byKey(const ValueKey('lesson-pill-dashed m1.1')),
+          findsOneWidget);
+      final legend = find.byKey(const ValueKey('lesson-pill-legend'));
+      expect(legend, findsOneWidget);
+      for (final s in LessonPillState.values) {
+        expect(
+            find.descendant(
+                of: legend, matching: find.text(lessonPillStateName(s))),
+            findsOneWidget,
+            reason: s.name);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (name, width) in [('wide', 1000.0), ('phone', 360.0)]) {
+      testWidgets('no lesson draws outside a skill branch ($name)',
+          (tester) async {
+        await pumpLittle(tester, 'coffee', width: width);
+        final branches = [
+          for (final e in find
+              .byWidgetPredicate((w) =>
+                  w.key is ValueKey<String> &&
+                  (((w.key as ValueKey<String>)
+                          .value
+                          .startsWith('tree-card-')) ||
+                      (w.key as ValueKey<String>)
+                          .value
+                          .startsWith('tree-sheet-skill ')))
+              .evaluate())
+            tester.getRect(find.byWidget(e.widget)),
+        ];
+        expect(branches, isNotEmpty);
+        final pills = find.byType(LessonPillView);
+        expect(pills, findsAtLeastNWidgets(6));
+        for (final e in pills.evaluate()) {
+          final pill = e.widget as LessonPillView;
+          final r = tester.getRect(find.byWidget(pill));
+          expect(
+              branches.any((b) =>
+                  b.left <= r.left &&
+                  b.top <= r.top &&
+                  b.right >= r.right &&
+                  b.bottom >= r.bottom),
+              isTrue,
+              reason: '${pill.pill.lesson.id} at $r is in no skill branch');
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets(
+        'a tap on a pill opens its sheet lesson page, and the tree loads '
+        'again after the page closes', (tester) async {
+      var loads = 0;
+      await pumpLittle(tester, 'coffee', onLoadSheets: () => loads++);
+      final before = loads;
+      expect(before, greaterThan(0));
+      expect(find.byType(SheetLessonPage), findsNothing);
+
+      final pill = lessonPill('L01.1');
+      await tester.ensureVisible(pill);
+      await tester.tap(pill);
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+          tester.widget<SheetLessonPage>(find.byType(SheetLessonPage)).lessonId,
+          'L01.1');
+
+      Navigator.of(tester.element(find.byType(SheetLessonPage))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+      expect(find.byType(SheetLessonPage), findsNothing);
+      expect(lessonPill('L01.1'), findsOneWidget);
+      expect(loads, greaterThan(before),
+          reason: 'the tree loads again after its lesson page closes');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the lesson just done wears the gold ring', (tester) async {
+      await pumpLittle(tester, 'coffee',
+          seed: (s) => s
+              .markLessonDone('L01.2', atUtc: DateTime.utc(2026, 12, 20))
+              .then((_) => s.markLessonDone('L01.1',
+                  atUtc: DateTime.utc(2026, 12, 19))));
+      expect(find.byKey(const ValueKey('lesson-pill-just-done L01.2')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('lesson-pill-just-done L01.1')),
+          findsNothing);
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey('lesson-pill-status L01.2')))
+              .data,
+          endsWith(kPillJustDoneLine));
+    });
+
+    testWidgets(
+        'the sheet skill carries the upload\'s title, with Vocabulary and '
+        'Grammar inside', (tester) async {
+      await pumpLittle(tester, 'coffee');
+      final branch = find.byKey(ValueKey('tree-sheet-skill $menu'));
+      expect(find.descendant(of: branch, matching: find.text('Café menu')),
+          findsOneWidget);
+      for (final (group, lesson) in [
+        (SheetSkillGroup.vocabulary, 'm1.1'),
+        (SheetSkillGroup.grammar, 'm1.2'),
+      ]) {
+        expect(find.descendant(of: branch, matching: find.text(group.label)),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: find.byKey(
+                    ValueKey('tree-sheet-group-lessons $menu ${group.name}')),
+                matching: lessonPill(lesson)),
+            findsOneWidget,
+            reason: lesson);
+      }
+    });
+
+    testWidgets(
+        'a sheet linked to two goals shows its sheet skill on both '
+        'goals\' Little trees', (tester) async {
+      final links = {
+        'm1': {'order', 'ask'}
+      };
+      for (final goal in ['coffee', 'kyoto']) {
+        await pumpLittle(tester, goal, links: links);
+        final branch = find.byKey(ValueKey('tree-sheet-skill $menu'));
+        expect(branch, findsOneWidget, reason: goal);
+        expect(find.descendant(of: branch, matching: find.text('Café menu')),
+            findsOneWidget,
+            reason: goal);
+      }
+      // A goal with no linked skill shows none.
+      await pumpLittle(tester, 'trip', links: links);
+      expect(find.byKey(ValueKey('tree-sheet-skill $menu')), findsNothing);
+    });
+
+    testWidgets(
+        'a sheet in a subject that is not vetted says so, and Request saves '
+        'and then reads "Requested"', (tester) async {
+      final db = FakeFirebaseFirestore();
+      final requests = SubjectRequestStore(firestore: db, uid: 'learner-1');
+      await pumpLittle(tester, 'coffee', requests: requests);
+
+      final branch = find.byKey(ValueKey('tree-sheet-skill $french'));
+      expect(find.descendant(of: branch, matching: find.text('Le café')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: branch, matching: find.text(kNotYetAvailableLine)),
+          findsOneWidget);
+      // Its lessons do not show.
+      expect(lessonPill('f1.1'), findsNothing);
+      final button = find.byKey(ValueKey('tree-request $french'));
+      expect(tester.widget(button), isA<QrSecondaryButton>());
+      expect(
+          find.descendant(of: button, matching: find.text(kRequestSubjectLine)),
+          findsOneWidget);
+
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+      expect(find.descendant(of: button, matching: find.text(kRequestedLine)),
+          findsOneWidget);
+      expect(tester.widget<QrSecondaryButton>(button).onPressed, isNull);
+      final saved = await tester.runAsync(() =>
+          db.doc('users/learner-1/$kSubjectRequestsCollection/French').get());
+      expect(saved!.data()?[kSubjectRequestSubjectField], 'French');
+    });
+
+    testWidgets('a subject already requested reads "Requested" on load',
+        (tester) async {
+      final db = FakeFirebaseFirestore();
+      final requests = SubjectRequestStore(firestore: db, uid: 'learner-1');
+      await tester.runAsync(() => requests.request('French'));
+      await pumpLittle(tester, 'coffee', requests: requests);
+      final button = find.byKey(ValueKey('tree-request $french'));
+      expect(find.descendant(of: button, matching: find.text(kRequestedLine)),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'a Little tree whose only lessons sit in a sheet that is not vetted '
+        'draws no pill and no legend', (tester) async {
+      // kyoto holds no course lesson (the pure read above), so f1 is its only sheet.
+      await pumpLittle(tester, 'kyoto', links: {
+        'f1': {'ask'}
+      });
+      expect(find.byKey(ValueKey('tree-not-yet-available $french')),
+          findsOneWidget);
+      expect(find.byType(LessonPillView), findsNothing);
+      expect(find.byKey(const ValueKey('lesson-pill-legend')), findsNothing);
+      // The mirror: the vetted m1 on the same tree draws its pills and the legend.
+      await pumpLittle(tester, 'kyoto', links: {
+        'm1': {'ask'}
+      });
+      expect(find.byType(LessonPillView), findsWidgets);
+      expect(find.byKey(const ValueKey('lesson-pill-legend')), findsOneWidget);
+    });
+
+    testWidgets('a failed lesson read still draws the tree, with no lesson',
+        (tester) async {
+      final store = await tester.runAsync(() => storeWith(coffeeMastery()));
+      await pumpScreen(
+          tester,
+          GoalTreeWidget(
+            goalId: 'coffee',
+            goals: FakeGoals(coffeeGoals()),
+            store: store,
+            catalog: catalog,
+            loadSheets: () async => throw StateError('no sheets'),
+            loadSheetGoals: () async => const {},
+          ));
+      expect(find.byKey(const ValueKey('tree-branch-order')), findsOneWidget);
+      expect(find.byType(LessonPillView), findsNothing);
+      expect(find.byKey(const ValueKey('lesson-pill-legend')), findsNothing);
+    });
+
+    test(
+        'the design doc holds the not-yet-available line and each vetted '
+        'subject in its subject rule', () {
+      final doc = File('docs/design/lessons-and-learning-tree.md')
+          .readAsStringSync()
+          .replaceAll('\r\n', '\n');
+      expect(kNotYetAvailableLine, 'Not yet available for this subject');
+      expect(doc, contains(kNotYetAvailableLine));
+      final start = doc.indexOf('\n### Subjects\n');
+      expect(start, isNot(-1), reason: 'the doc has no subject rule');
+      final rest = doc.substring(start + 1);
+      final end = rest.indexOf('\n#', 1);
+      final rule = end == -1 ? rest : rest.substring(0, end);
+      expect(kVettedSubjects, isNotEmpty);
+      for (final s in kVettedSubjects) {
+        expect(rule, contains(s), reason: '$s is not in the subject rule');
+      }
+    });
+  });
+
+  // One golden per lesson pill state, and the just-done ring (#493). Text draws in the test
+  // font's boxes, so the images match on every platform within a small tolerance.
+  group('the lesson pill goldens', () {
+    late GoldenFileComparator saved;
+    setUpAll(() {
+      final current = saved = goldenFileComparator;
+      if (current is LocalFileComparator) {
+        goldenFileComparator = _TolerantComparator(
+            Uri.parse('${current.basedir}goal_tree_test.dart'));
+      }
+    });
+    tearDownAll(() => goldenFileComparator = saved);
+
+    LessonPill pillOf(ItemStage stage, {bool started = false}) => LessonPill(
+          lesson: const Lesson(
+              sheetId: 'g', number: 1, items: [], tries: [], minutes: 1),
+          items: [
+            ItemGrowth(
+              itemId: 'g1',
+              stage: stage,
+              leaves: [
+                TreeLeaf(
+                    format: AttemptFormat.hear,
+                    have: switch (stage) {
+                      ItemStage.seed => started ? 1 : 0,
+                      ItemStage.leaves => 1,
+                      _ => 3,
+                    },
+                    need: 3),
+              ],
+              petals: stage == ItemStage.blossom ? 3 : 0,
+            ),
+          ],
+          firstRunDone: started,
+        );
+
+    for (final (name, pill, justDone) in [
+      ('not_started', pillOf(ItemStage.seed), false),
+      ('growing', pillOf(ItemStage.leaves, started: true), false),
+      ('ready', pillOf(ItemStage.bud, started: true), false),
+      ('done', pillOf(ItemStage.blossom, started: true), false),
+      ('just_done', pillOf(ItemStage.leaves, started: true), true),
+    ]) {
+      testWidgets('the $name pill', (tester) async {
+        tester.view.physicalSize = const Size(260, 180);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+            body: Center(
+              child: RepaintBoundary(
+                key: const ValueKey('golden-pill'),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: SizedBox(
+                      width: 200,
+                      child: LessonPillView(pill: pill, justDone: justDone)),
+                ),
+              ),
+            ),
+          ),
+        ));
+        final want = switch (name) {
+          'not_started' => LessonPillState.notStarted,
+          'ready' => LessonPillState.ready,
+          'done' => LessonPillState.done,
+          _ => LessonPillState.growing,
+        };
+        expect(lessonPillStateOf(pill), want);
+        await expectLater(find.byKey(const ValueKey('golden-pill')),
+            matchesGoldenFile('goldens/lesson_pill_$name.png'));
+      });
+    }
+  });
+}
+
+/// A golden comparator that passes a diff of at most half a percent of the pixels, so an
+/// anti-aliasing edge that differs between platforms does not fail the pill goldens.
+class _TolerantComparator extends LocalFileComparator {
+  _TolerantComparator(super.testFile);
+
+  @override
+  Future<bool> compare(Uint8List imageBytes, Uri golden) async {
+    final result = await GoldenFileComparator.compareLists(
+        imageBytes, await getGoldenBytes(golden));
+    if (result.passed || result.diffPercent <= 0.005) {
+      result.dispose();
+      return true;
+    }
+    final error = await generateFailureOutput(result, golden, basedir);
+    result.dispose();
+    throw FlutterError(error);
+  }
+}
+
+/// The sheets of the Little tree tests. L01 is a course sheet over the made-up words: L01.1
+/// holds the first two (greet and order tie, greet first), L01.2 the third (order), L01.3 the
+/// first (greet). m1 is an upload, "Café menu": two lessons in its sheet skill, one a word and
+/// one a pattern, and one the AI sort placed under order. f1 is an upload in French, a
+/// subject that is not vetted.
+List<LessonSheet> littleSheets() {
+  final ids = wordIds;
+  LessonItem w(String id) =>
+      LessonItem(id: id, kind: LessonItemKind.word, label: id);
+  Lesson l(String sheet, int n, List<LessonItem> items, {String? skill}) =>
+      Lesson(
+          sheetId: sheet,
+          number: n,
+          items: items,
+          tries: const [],
+          minutes: 1,
+          skillId: skill);
+  final menu = sheetSkillId('m1');
+  final french = sheetSkillId('f1');
+  return [
+    LessonSheet(id: 'L01', number: 1, title: 'Greetings', lessons: [
+      l('L01', 1, [w(ids[0]), w(ids[1])]),
+      l('L01', 2, [w(ids[2])]),
+      l('L01', 3, [w(ids[0])]),
+    ]),
+    LessonSheet(
+      id: 'm1',
+      number: null,
+      title: 'Café menu',
+      own: true,
+      sheetSkill: SheetSkill(id: menu, title: 'Café menu'),
+      lessons: [
+        l('m1', 1, [w('m1-w1'), w('m1-w2')], skill: menu),
+        l(
+            'm1',
+            2,
+            [
+              const LessonItem(
+                  id: 'm1-p1', kind: LessonItemKind.pattern, label: '〜をください')
+            ],
+            skill: menu),
+        l('m1', 3, [w('m1-w3')], skill: 'order'),
+      ],
+    ),
+    LessonSheet(
+      id: 'f1',
+      number: null,
+      title: 'Le café',
+      own: true,
+      sheetSkill: SheetSkill(id: french, title: 'Le café'),
+      subject: 'French',
+      lessons: [
+        l('f1', 1, [w('f1-w1')], skill: french),
+      ],
+    ),
+  ];
 }
 
 /// Every Material button on screen sits inside a shared Quiet Room control, so none draws the

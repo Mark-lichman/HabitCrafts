@@ -62,6 +62,8 @@ import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart';
+import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart'
+    show ReadySheet;
 import 'package:habit_craft/quiet_room/lessons/lesson_tries.dart'
     show choiceOrder, templateOf;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
@@ -111,8 +113,8 @@ LeanSheet _lean() => LeanDoc.fromJson({
 
 /// The course's sheets with no lesson of their own, then the ready sheet, as the app's
 /// lesson seam builds them.
-Future<List<LessonSheet>> _ownSheets() =>
-    withReadySheets(() async => const [], ready: () async => [_lean()]);
+Future<List<LessonSheet>> _ownSheets() => withReadySheets(() async => const [],
+    ready: () async => [ReadySheet(_lean())]);
 
 /// A course catalog that knows no item of the learner's sheet.
 ItemDefLike? _courseKnowsNone(String id) => null;
@@ -504,7 +506,7 @@ void main() {
         'opens a ready-sheet lesson for an account with no course, and the answer folds',
         (tester) async {
       LessonCatalog.useSourceForTest(const _NoMaterialSource());
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       // The oracle: the course catalog this page would read throws for this account.
       await expectLater(ItemCatalog.load(), throwsA(isA<CourseNoMaterial>()));
       final caught = CaughtCapture();
@@ -541,7 +543,7 @@ void main() {
         'a course whose files fail to read says the lesson did not open',
         (tester) async {
       LessonCatalog.useSourceForTest(const _BrokenSource());
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       final lessonId = await waterLessonId();
       final caught = CaughtCapture();
 
@@ -751,7 +753,7 @@ void main() {
       testWidgets(
           "$name stores today's plan with the own-sheet item over a course-only "
           'catalog', (tester) async {
-        debugReadySheetLeanOverride = () async => [_lean()];
+        debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
         final store = (await tester.runAsync(() async {
           final s = await _storeWithWaterPick();
           await s.putMeta(kSeedFlag, _now.toIso8601String());
@@ -812,7 +814,7 @@ void main() {
         tester.widget<Text>(find.byKey(ValueKey(key))).data!;
 
     testWidgets('on the All goals core skills bars', (tester) async {
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       final store = await masteredWater(tester);
       await pumpStudyScreen(
           tester,
@@ -980,7 +982,8 @@ void main() {
         );
 
     Future<List<LessonSheet>> kanaSheets() =>
-        withReadySheets(() async => const [], ready: () async => [kanaLean()]);
+        withReadySheets(() async => const [],
+            ready: () async => [ReadySheet(kanaLean())]);
 
     test(
         'a course word keeps its English alone when an own sheet holds the same kana, '
@@ -1046,7 +1049,7 @@ void main() {
               prereqLevel: 1)
           : null;
       final lookup = await replayLookup(
-          course: () async => course, ready: () async => [_lean()]);
+          course: () async => course, ready: () async => [ReadySheet(_lean())]);
       expect(lookup(_water)?.formats, contains(AttemptFormat.pick));
       expect((lookup('course.1') as ItemDef?)?.title, 'course word');
       expect(lookup('nowhere'), isNull);
@@ -1060,7 +1063,8 @@ void main() {
 
     test('an account with no course reads its own sheets alone', () async {
       final lookup = await replayLookup(
-          course: () async => noCourseLookup, ready: () async => [_lean()]);
+          course: () async => noCourseLookup,
+          ready: () async => [ReadySheet(_lean())]);
       expect((lookup(_water) as ItemDef?)?.sheetId, _sheetId);
     });
 
@@ -1085,7 +1089,7 @@ void main() {
       await expectLater(
           replayLookup(
               course: () async => throw const CourseUnavailable('offline'),
-              ready: () async => [_lean()]),
+              ready: () async => [ReadySheet(_lean())]),
           throwsA(isA<CourseUnavailable>()));
     });
 
@@ -1096,7 +1100,7 @@ void main() {
       });
 
       test('reads the course catalog and the ready sheets', () async {
-        debugReadySheetLeanOverride = () async => [_lean()];
+        debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
         final course = await ItemCatalog.load();
         final lookup = await replayLookup();
         expect((lookup(_water) as ItemDef?)?.sheetId, _sheetId);
@@ -1121,7 +1125,7 @@ void main() {
           () async {
         LessonCatalog.useSourceForTest(const _NoMaterialSource());
         expect(identical(await courseItemLookup(), noCourseLookup), isTrue);
-        debugReadySheetLeanOverride = () async => [_lean()];
+        debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
         final lookup = await replayLookup();
         expect((lookup(_water) as ItemDef?)?.sheetId, _sheetId);
       });
@@ -1162,7 +1166,7 @@ void main() {
       await store.rebuild(
           await replayLookup(
               course: () async => _courseKnowsNone,
-              ready: () async => [_lean()]),
+              ready: () async => [ReadySheet(_lean())]),
           _scheduler);
       await _expectWaterKept(store, reason: 'after the replay');
 
@@ -1178,7 +1182,8 @@ void main() {
         store: store,
         remote: JpRemoteMemory(),
         lookup: await replayLookup(
-            course: () async => _courseKnowsNone, ready: () async => [_lean()]),
+            course: () async => _courseKnowsNone,
+            ready: () async => [ReadySheet(_lean())]),
         scheduler: _scheduler,
         deviceName: 'Android phone',
         clock: () => _now,
@@ -1222,7 +1227,7 @@ void main() {
     test(
         'the sync host reads the ready sheets by default, so its sync keeps it',
         () async {
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       final store = await _storeWithWaterPick();
       final rig = hostOn(store);
 
@@ -1250,7 +1255,7 @@ void main() {
           reason: 'the answer still waits, so the next sync replays');
       await _expectWaterKept(store, reason: 'after the failed read');
 
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       await rig.host.resume();
 
       expect(rig.errors, hasLength(1));
@@ -1278,7 +1283,7 @@ void main() {
         () async {
       // A sheet-only account: no course catalog, and one ready sheet.
       LessonCatalog.useSourceForTest(const _NoMaterialSource());
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       final store = await _storeWithWaterPick();
       await store.putMeta(kMasteryRuleMetaKey, '');
 
@@ -1306,7 +1311,7 @@ void main() {
       tester.view.physicalSize = const Size(1200, 20000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      debugReadySheetLeanOverride = () async => [_lean()];
+      debugReadySheetLeanOverride = () async => [ReadySheet(_lean())];
       final store = (await tester.runAsync(_storeWithWaterPick))!;
       final course = ItemCatalog.fromDocs({
         'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},

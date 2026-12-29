@@ -1,10 +1,14 @@
-// Tests for the north star tree (plan 2026-12-11 onboarding, Task 10, #394, End state 6): a big
-// goal can support another, the big goal setup offers "This supports…" with the account's other
-// goals and never a cycle, and the Goals tab draws the north star with its supporting goals as
-// branches, a goal under a goal included. With no goal supporting another, the Goals tab shows
-// the main goal's tree as before. Tapping a branch opens that goal's tree.
+// Tests for the Big tree (plan 2026-12-11 onboarding, Task 10, #394, End state 6; plan
+// 2026-12-26 two trees and design gaps, Task 2.2, #639, End state 7): a big goal can support
+// another, the big goal setup offers "This supports…" with the account's other goals and never
+// a cycle, and the Goals tab draws the north star with its supporting goals as branches, a goal
+// under a goal included. The Goals tab is the Big tree in every case, titled "Your goals" with
+// "+ Add a goal or a skill": with no goal supporting another it draws every goal as a branch,
+// and it never hands the tab to the main goal's tree. Tapping a branch opens that goal's tree.
 //
 // The goals are made up (D4).
+
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,9 +18,13 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/quiet_room/goals/big_goal_widget.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart'
+    show GoalSetupWidget;
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
 import 'package:habit_craft/quiet_room/goals/north_star_tree_widget.dart';
+import 'package:habit_craft/quiet_room/quiet_room_controls.dart'
+    show QrSecondaryButton;
 import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -171,6 +179,24 @@ void main() {
       expect(ids..sort(), ['a', 'b', 'c']);
     });
 
+    test('the goals on no chain are loose: active first, then due first', () {
+      final goals = GoalSnapshot(bigGoals: [
+        ...starGoals().bigGoals,
+        big('rest', due: 10, status: GoalStatus.paused),
+        big('soon', due: 20),
+      ], smallGoals: [
+        small('pack', 'trip', doneDay: 3),
+        small('book', 'trip'),
+      ]);
+      final loose = looseGoalsOf(goals, northStarsOf(goals));
+      expect([for (final n in loose) n.goal.id], ['soon', 'trip', 'rest']);
+      expect(loose[1].supporters, isEmpty);
+      expect(skillsDoneLine(loose[1]), '1 of 2 skills done');
+      // With no link every goal is loose.
+      expect([for (final n in looseGoalsOf(plainGoals(), const [])) n.goal.id],
+          ['trip', 'life']);
+    });
+
     test('two north stars draw the active one due first, first', () {
       final goals = GoalSnapshot(bigGoals: [
         big('late', due: 900),
@@ -219,21 +245,116 @@ void main() {
               of: find.byKey(const ValueKey('north-branch-read')),
               matching: find.text('1 of 2 skills done')),
           findsOneWidget);
-      expect(find.byKey(const ValueKey('north-branch-trip')), findsNothing);
+      // The trip is on no chain: it hangs from the loose trunk, not under the north star.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('north-supporters-life')),
+              matching: find.byKey(const ValueKey('north-branch-trip'))),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('north-loose')),
+              matching: find.byKey(const ValueKey('north-branch-trip'))),
+          findsOneWidget);
+      expect(find.text(kNorthStarTitle), findsOneWidget);
+      expect(find.byKey(const ValueKey('north-add')), findsOneWidget);
       expect(navCurrent(tester), QuietRoomTab.goals);
     });
 
-    testWidgets('with no goal supporting another, shows the main goal\'s tree',
+    // #639: the Big tree in every case, so no hand-off to the main goal's tree.
+    for (final (name, goals) in [
+      ('with no goal supporting another', plainGoals()),
+      ('with a north star', starGoals()),
+      ('with no goal', GoalSnapshot.empty),
+    ]) {
+      testWidgets(
+          '$name, shows the Big tree titled "Your goals" with '
+          '"+ Add a goal or a skill"', (tester) async {
+        await pumpScreen(tester, screenOf(goals));
+
+        expect(find.byType(GoalTreeWidget), findsNothing);
+        expect(find.text(kNorthStarTitle), findsOneWidget);
+        final add = find.byKey(const ValueKey('north-add'));
+        expect(tester.widget(add), isA<QrSecondaryButton>());
+        expect(
+            find.descendant(of: add, matching: find.text(kAddGoalOrSkillLine)),
+            findsOneWidget);
+        expect(navCurrent(tester), QuietRoomTab.goals);
+        // Every goal is on the Big tree: a north star or a branch.
+        for (final g in goals.bigGoals) {
+          final on = find
+                  .byKey(ValueKey('north-star-${g.id}'))
+                  .evaluate()
+                  .length +
+              find.byKey(ValueKey('north-branch-${g.id}')).evaluate().length;
+          expect(on, 1, reason: g.id);
+        }
+      });
+    }
+
+    testWidgets('with no goal supporting another, every goal is a branch',
         (tester) async {
       await pumpScreen(tester, screenOf(plainGoals()));
-
       expect(find.byKey(const ValueKey('north-trunk')), findsNothing);
-      expect(find.byType(GoalTreeWidget), findsOneWidget);
-      final tree = tester.widget<GoalTreeWidget>(find.byType(GoalTreeWidget));
-      expect(tree.goalId, isNull);
+      for (final (id, title) in [
+        ('trip', 'A trip.'),
+        ('life', 'A year in Japan.')
+      ]) {
+        final branch = find.byKey(ValueKey('north-branch-$id'));
+        expect(find.descendant(of: branch, matching: find.text(title)),
+            findsOneWidget,
+            reason: id);
+      }
+      await tapThrough(tester, find.byKey(const ValueKey('north-branch-life')));
+      expect(tester.widget<GoalTreeWidget>(find.byType(GoalTreeWidget)).goalId,
+          'life');
+    });
+
+    testWidgets(
+        'with no goal, says so, and the add action opens the big goal setup',
+        (tester) async {
+      await pumpScreen(tester, screenOf(GoalSnapshot.empty));
+      expect(find.byKey(const ValueKey('north-no-goal')), findsOneWidget);
+      await tapThrough(tester, find.byKey(const ValueKey('north-add')));
+      expect(find.byType(BigGoalWidget), findsOneWidget);
+    });
+
+    testWidgets(
+        'with an active goal, the add action offers a new goal or a skill for '
+        'the main goal', (tester) async {
+      await pumpScreen(tester, screenOf(plainGoals()));
+      await tapThrough(tester, find.byKey(const ValueKey('north-add')));
+      expect(find.text(kAddAGoalLine), findsOneWidget);
+      expect(find.text(kAddASkillLine), findsOneWidget);
+      await tapThrough(tester, find.byKey(const ValueKey('north-add-skill')));
+      final setup =
+          tester.widget<GoalSetupWidget>(find.byType(GoalSetupWidget));
       // The main goal: the active goal due first.
-      expect(find.text('A trip.'), findsOneWidget);
-      expect(navCurrent(tester), QuietRoomTab.goals);
+      expect(setup.bigGoalId, 'trip');
+    });
+
+    testWidgets('the add action\'s goal choice opens the big goal setup',
+        (tester) async {
+      await pumpScreen(tester, screenOf(plainGoals()));
+      await tapThrough(tester, find.byKey(const ValueKey('north-add')));
+      await tapThrough(tester, find.byKey(const ValueKey('north-add-goal')));
+      expect(find.byType(BigGoalWidget), findsOneWidget);
+      expect(tester.widget<BigGoalWidget>(find.byType(BigGoalWidget)).goalId,
+          isNull);
+    });
+
+    test('the title is "Your goals", and "Your north star" is gone from lib/',
+        () {
+      expect(kNorthStarTitle, 'Your goals');
+      expect(kAddGoalOrSkillLine, '+ Add a goal or a skill');
+      final hits = [
+        for (final f in Directory('lib').listSync(recursive: true))
+          if (f is File &&
+              f.path.endsWith('.dart') &&
+              f.readAsStringSync().contains('Your north star'))
+            f.path
+      ];
+      expect(hits, isEmpty);
     });
 
     testWidgets('tapping a branch opens that goal\'s tree', (tester) async {
