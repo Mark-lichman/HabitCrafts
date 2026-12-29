@@ -7,6 +7,10 @@
 // * four states ([LessonPillState]): Not started (a dashed outline), Growing, Ready and Done,
 //   each with its leaf icon. They name the learning tree model's pill states
 //   ([LessonPill.status], learning_tree.dart), with growing split by whether anything started;
+// * a label per pill that names its own sheet, such as "Café menu · Lesson 1"
+//   ([lessonPillLabelsOf]): a skill can hold lessons of several sheets, and each sheet
+//   numbers its lessons from 1. Sibling pages of one upload with one sheet name add their page
+//   position. With no label given, a pill reads "Lesson N";
 // * a status line per pill: the state's name, then a detail, such as "Growing · 3 of 21
 //   ticks". The pill reads one label, with no bare percent before it (#490);
 // * a gold ring on the lesson just done: the lesson of the latest `lesson_done` event
@@ -26,7 +30,10 @@ import '/quiet_room/goals/goal_model.dart' show SkillStatus;
 import '/quiet_room/goals/goal_tree_widget.dart' show DashedBorderPainter;
 import '../lessons/lesson_end_widget.dart'
     show pillTicksLine, stageIcon, stageName;
+import '../lessons/lesson_model.dart' show LessonSheet;
 import 'learning_tree.dart';
+import 'tree_labels.dart' show sheetBranchTitle;
+import 'tree_panel_widget.dart' show lessonPillLabel;
 
 /// The status detail of a lesson not started: a tap opens it.
 const String kPillOpenLine = 'open';
@@ -89,12 +96,64 @@ String lessonPillStatusLine(LessonPill pill, {bool justDone = false}) {
   return justDone ? '$line · $kPillJustDoneLine' : line;
 }
 
-/// The one label a screen reader hears for [pill]: "Lesson 1, 27 of 110 ticks, Growing", with
-/// no bare percent before it (#490). [justDone] adds its cue.
-String lessonPillSemanticsLabel(LessonPill pill, {bool justDone = false}) {
-  final label = 'Lesson ${pill.lesson.number}, ${pillTicksLine(pill)}, '
+/// The one label a screen reader hears for [pill]: "Café menu · Lesson 1, 27 of 110 ticks,
+/// Growing", with no bare percent before it (#490). [label] is the pill's own label, and
+/// defaults to "Lesson N". [justDone] adds its cue.
+String lessonPillSemanticsLabel(LessonPill pill,
+    {bool justDone = false, String? label}) {
+  final line = '${label ?? lessonPillLabel(pill.lesson)}, '
+      '${pillTicksLine(pill)}, '
       '${lessonPillStateName(lessonPillStateOf(pill))}';
-  return justDone ? '$label, $kPillJustDoneLine' : label;
+  return justDone ? '$line, $kPillJustDoneLine' : line;
+}
+
+/// The sheet name a Little tree pill shows for [sheet]: [sheetBranchTitle], as Library >
+/// Lessons, Tonight and the sheet lesson page show it. The upload's title stands in only when
+/// the sheet's title is empty.
+String _lessonPillSheetName(LessonSheet sheet) {
+  final upload = sheet.sheetSkill?.title ?? '';
+  return sheet.title.isEmpty && upload.isNotEmpty
+      ? upload
+      : sheetBranchTitle(sheet);
+}
+
+/// Each lesson id of one branch's [pills] to its pill label ([lessonPillLabel]), named after
+/// its own sheet among [sheets] ([_lessonPillSheetName]). Two or more pages of one upload in
+/// the branch that share a sheet name, from equal or blank titles, add their page position,
+/// such as "Coffee words, page 2". The position counts the upload's pages in [sheets] order,
+/// from 1. A pill whose sheet is not in [sheets] reads "Lesson N". Pure.
+Map<String, String> lessonPillLabelsOf(
+    Iterable<LessonPill> pills, Iterable<LessonSheet> sheets) {
+  final all = sheets.toList();
+  final byId = {for (final s in all) s.id: s};
+  final inBranch = {
+    for (final p in pills)
+      if (byId[p.lesson.sheetId] case final s?) s.id: s
+  };
+  // The sheets of the branch under each upload and sheet name.
+  final named = <(String, String), Set<String>>{};
+  for (final s in inBranch.values) {
+    if (s.sheetSkill case final skill?) {
+      (named[(skill.id, _lessonPillSheetName(s))] ??= {}).add(s.id);
+    }
+  }
+  String nameOf(LessonSheet s) {
+    final name = _lessonPillSheetName(s);
+    final skill = s.sheetSkill;
+    if (skill == null || named[(skill.id, name)]!.length < 2) return name;
+    final pages = [
+      for (final o in all)
+        if (o.sheetSkill?.id == skill.id) o.id
+    ];
+    return '$name, page ${pages.indexOf(s.id) + 1}';
+  }
+
+  final names = {for (final s in inBranch.values) s.id: nameOf(s)};
+  return {
+    for (final p in pills)
+      p.lesson.id:
+          lessonPillLabel(p.lesson, sheetTitle: names[p.lesson.sheetId]),
+  };
 }
 
 /// The lesson of the latest `lesson_done` event among [events], or null before the first. An
@@ -163,17 +222,22 @@ Widget lessonPillShape(QuietRoomTokens t, LessonPillState state,
   );
 }
 
-/// One lesson as a pill: its state's leaf icon, its number, its tick fill and its status
+/// One lesson as a pill: its state's leaf icon, its label, its tick fill and its status
 /// line, with a gold ring when [justDone]. It reads one label ([lessonPillSemanticsLabel]).
 class LessonPillView extends StatelessWidget {
   const LessonPillView({
     super.key,
     required this.pill,
+    this.label,
     this.justDone = false,
     this.onTap,
   });
 
   final LessonPill pill;
+
+  /// The pill's label, such as "Café menu · Lesson 1" ([lessonPillLabelsOf]). Null reads
+  /// "Lesson N".
+  final String? label;
 
   /// Whether this is the lesson just done: it wears the gold ring.
   final bool justDone;
@@ -202,7 +266,7 @@ class LessonPillView extends StatelessWidget {
                   color: look.leaf),
               const SizedBox(width: 6),
               Expanded(
-                child: Text('Lesson ${pill.lesson.number}',
+                child: Text(label ?? lessonPillLabel(pill.lesson),
                     style: qrText(t,
                         size: 14, weight: FontWeight.w600, color: t.inkStrong)),
               ),
@@ -252,7 +316,7 @@ class LessonPillView extends StatelessWidget {
     return Semantics(
       container: true,
       button: onTap != null,
-      label: lessonPillSemanticsLabel(pill, justDone: justDone),
+      label: lessonPillSemanticsLabel(pill, justDone: justDone, label: label),
       onTap: onTap,
       excludeSemantics: true,
       child: ConstrainedBox(

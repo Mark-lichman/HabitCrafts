@@ -59,6 +59,7 @@ import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart'
     show SelfAssessmentWidget, kYouSaidTag;
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
 import 'package:habit_craft/quiet_room/goals/subject_request_store.dart';
+import 'package:habit_craft/quiet_room/lesson_label.dart' show lessonLabel;
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
     show SheetLessonPage;
@@ -1790,6 +1791,16 @@ void main() {
           endsWith(kPillJustDoneLine));
     });
 
+    // The carried defects of Task 2.2 and Phase 3 (plan 2026-12-26, PIN-9, operator rulings
+    // 2026-12-28 fork A and 2026-12-29 fork B): each Little tree pill names its own sheet,
+    // title first, as Library > Lessons, Tonight and the sheet lesson page do.
+    String pillSemantics(WidgetTester tester, String id) => tester
+        .widget<Semantics>(find
+            .descendant(of: lessonPill(id), matching: find.byType(Semantics))
+            .first)
+        .properties
+        .label!;
+
     testWidgets(
         'the sheet skill carries the upload\'s title, with Vocabulary and '
         'Grammar inside', (tester) async {
@@ -1797,20 +1808,80 @@ void main() {
       final branch = find.byKey(ValueKey('tree-sheet-skill $menu'));
       expect(find.descendant(of: branch, matching: find.text('Café menu')),
           findsOneWidget);
-      for (final (group, lesson) in [
-        (SheetSkillGroup.vocabulary, 'm1.1'),
-        (SheetSkillGroup.grammar, 'm1.2'),
+      for (final (group, lesson, label) in [
+        (SheetSkillGroup.vocabulary, 'm1.1', 'Café menu · Lesson 1'),
+        (SheetSkillGroup.grammar, 'm1.2', 'Café menu · Lesson 2'),
       ]) {
         expect(find.descendant(of: branch, matching: find.text(group.label)),
             findsOneWidget);
-        expect(
-            find.descendant(
-                of: find.byKey(
-                    ValueKey('tree-sheet-group-lessons $menu ${group.name}')),
-                matching: lessonPill(lesson)),
+        final pill = find.descendant(
+            of: find.byKey(
+                ValueKey('tree-sheet-group-lessons $menu ${group.name}')),
+            matching: lessonPill(lesson));
+        expect(pill, findsOneWidget, reason: lesson);
+        expect(find.descendant(of: pill, matching: find.text(label)),
             findsOneWidget,
             reason: lesson);
+        expect(pillSemantics(tester, lesson), startsWith('$label, '),
+            reason: lesson);
       }
+    });
+
+    testWidgets(
+        'two sibling pages in one sheet skill, one in Vocabulary and one in '
+        'Grammar, each show their page position', (tester) async {
+      final coffee = sheetSkillId('u1');
+      LessonSheet page(String id, LessonItem item) => LessonSheet(
+            id: id,
+            number: null,
+            title: 'Coffee words',
+            own: true,
+            sheetSkill: SheetSkill(id: coffee, title: 'Coffee words'),
+            lessons: [
+              Lesson(
+                  sheetId: id,
+                  number: 1,
+                  items: [item],
+                  tries: const [],
+                  minutes: 1,
+                  skillId: coffee),
+            ],
+          );
+      await pumpLittle(tester, 'coffee', sheets: [
+        ...littleSheets(),
+        page(
+            'u1a',
+            const LessonItem(
+                id: 'u1a-w1', kind: LessonItemKind.word, label: 'u1a')),
+        page(
+            'u1b',
+            const LessonItem(
+                id: 'u1b-p1', kind: LessonItemKind.pattern, label: '〜がほしい')),
+      ], links: {
+        'm1': {'order'},
+        'f1': {'greet'},
+        'u1a': {'order'},
+        'u1b': {'order'},
+      });
+      for (final (group, id, label) in [
+        (
+          SheetSkillGroup.vocabulary,
+          'u1a.1',
+          'Coffee words, page 1 · Lesson 1'
+        ),
+        (SheetSkillGroup.grammar, 'u1b.1', 'Coffee words, page 2 · Lesson 1'),
+      ]) {
+        final pill = find.descendant(
+            of: find.byKey(
+                ValueKey('tree-sheet-group-lessons $coffee ${group.name}')),
+            matching: lessonPill(id));
+        expect(pill, findsOneWidget, reason: id);
+        expect(find.descendant(of: pill, matching: find.text(label)),
+            findsOneWidget,
+            reason: id);
+        expect(pillSemantics(tester, id), startsWith('$label, '), reason: id);
+      }
+      expect(tester.takeException(), isNull);
     });
 
     // The carried defect of Task 2.2 (plan 2026-12-26, Task 3.1, PIN-9, operator ruling
@@ -1859,6 +1930,134 @@ void main() {
       expect([for (final s in coffee.sheetSkills) s.skill.id], [menu, french]);
       expect([for (final p in coffee.bySkill['order']!) p.lesson.id],
           contains('s1.1'));
+    });
+
+    testWidgets(
+        'two sheets in one skill branch: each pill names its own sheet, title '
+        'first', (tester) async {
+      await pumpLittle(tester, 'coffee', sheets: sortedSheets(), links: {
+        'm1': {'order'},
+        'f1': {'greet'},
+        's1': {'order'},
+      });
+      final order = find.byKey(const ValueKey('tree-branch-order'));
+      for (final (id, label) in [
+        ('L01.2', 'Greetings · Lesson 2'),
+        ('m1.3', 'Café menu · Lesson 3'),
+        ('s1.1', 'Coffee words · Lesson 1'),
+      ]) {
+        expect(find.descendant(of: lessonPill(id), matching: find.text(label)),
+            findsOneWidget,
+            reason: id);
+        expect(find.descendant(of: order, matching: lessonPill(id)),
+            findsOneWidget,
+            reason: id);
+        expect(pillSemantics(tester, id), startsWith('$label, '), reason: id);
+      }
+      expect(
+          find.descendant(
+              of: lessonPill('L01.1'),
+              matching: find.text('Greetings · Lesson 1')),
+          findsOneWidget);
+      // A course sheet with a title shows its title, never its 第N課 label.
+      expect(find.textContaining(lessonLabel(1)), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    List<LessonSheet> siblingSheets() {
+      final coffee = sheetSkillId('u1');
+      final snack = sheetSkillId('u2');
+      LessonSheet page(String id, String title, String skill, String upload) =>
+          LessonSheet(
+            id: id,
+            number: null,
+            title: title,
+            own: true,
+            sheetSkill: SheetSkill(id: skill, title: upload),
+            lessons: [
+              Lesson(
+                  sheetId: id,
+                  number: 1,
+                  items: [
+                    LessonItem(
+                        id: '$id-w1', kind: LessonItemKind.word, label: id)
+                  ],
+                  tries: const [],
+                  minutes: 1,
+                  skillId: 'order'),
+            ],
+          );
+      return [
+        ...littleSheets(),
+        // One upload: two pages share a title, and a third has its own.
+        page('u1a', 'Coffee words', coffee, 'Coffee words'),
+        page('u1b', 'Coffee words', coffee, 'Coffee words'),
+        page('u1c', 'Milk words', coffee, 'Coffee words'),
+        // Another upload: two pages with blank titles fall back to the upload title.
+        page('u2a', '', snack, 'Snack menu'),
+        page('u2b', '', snack, 'Snack menu'),
+      ];
+    }
+
+    testWidgets(
+        'two sibling pages of one upload that share a sheet name each show '
+        'their page position', (tester) async {
+      await pumpLittle(tester, 'coffee', sheets: siblingSheets(), links: {
+        'm1': {'order'},
+        'f1': {'greet'},
+        'u1a': {'order'},
+        'u1b': {'order'},
+        'u1c': {'order'},
+        'u2a': {'order'},
+        'u2b': {'order'},
+      });
+      for (final (id, label) in [
+        ('u1a.1', 'Coffee words, page 1 · Lesson 1'),
+        ('u1b.1', 'Coffee words, page 2 · Lesson 1'),
+        ('u1c.1', 'Milk words · Lesson 1'),
+        ('u2a.1', 'Snack menu, page 1 · Lesson 1'),
+        ('u2b.1', 'Snack menu, page 2 · Lesson 1'),
+      ]) {
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('tree-branch-order')),
+                matching: lessonPill(id)),
+            findsOneWidget,
+            reason: id);
+        expect(find.descendant(of: lessonPill(id), matching: find.text(label)),
+            findsOneWidget,
+            reason: id);
+        expect(pillSemantics(tester, id), startsWith('$label, '), reason: id);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    test(
+        'a pill label reads the sheet title, else the upload title, else the '
+        'course label, and a pill with no known sheet reads Lesson N', () {
+      Lesson one(String sheet) => Lesson(
+          sheetId: sheet,
+          number: 1,
+          items: const [],
+          tries: const [],
+          minutes: 1);
+      LessonPill pill(String sheet) =>
+          LessonPill(lesson: one(sheet), items: const [], firstRunDone: false);
+      final sheets = [
+        LessonSheet(id: 'L02', number: 2, title: '', lessons: [one('L02')]),
+        LessonSheet(
+            id: 'b1',
+            number: null,
+            title: '',
+            own: true,
+            sheetSkill: SheetSkill(id: sheetSkillId('b'), title: 'Bakery'),
+            lessons: [one('b1')]),
+      ];
+      final labels =
+          lessonPillLabelsOf([pill('L02'), pill('b1'), pill('gone')], sheets);
+      expect(labels['L02.1'], '${lessonLabel(2)} · Lesson 1');
+      expect(labels['b1.1'], 'Bakery · Lesson 1');
+      expect(labels['gone.1'], 'Lesson 1');
     });
 
     testWidgets(
