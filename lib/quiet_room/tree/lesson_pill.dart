@@ -7,6 +7,9 @@
 // * four states ([LessonPillState]): Not started (a dashed outline), Growing, Ready and Done,
 //   each with its leaf icon. They name the learning tree model's pill states
 //   ([LessonPill.status], learning_tree.dart), with growing split by whether anything started;
+// * the sheet's name ([LessonPill.sheetName]) in a small line above "Lesson N": a skill can
+//   hold lessons of several sheets, and each sheet numbers its lessons from 1, so two
+//   "Lesson 1" pills read apart. The screen-reader label starts with it too;
 // * a status line per pill: the state's name, then a detail, such as "Growing · 3 of 21
 //   ticks". The pill reads one label, with no bare percent before it (#490);
 // * a gold ring on the lesson just done: the lesson of the latest `lesson_done` event
@@ -89,10 +92,12 @@ String lessonPillStatusLine(LessonPill pill, {bool justDone = false}) {
   return justDone ? '$line · $kPillJustDoneLine' : line;
 }
 
-/// The one label a screen reader hears for [pill]: "Lesson 1, 27 of 110 ticks, Growing", with
-/// no bare percent before it (#490). [justDone] adds its cue.
+/// The one label a screen reader hears for [pill]: "第2課, Lesson 1, 27 of 110 ticks,
+/// Growing", its sheet's name first, with no bare percent before it (#490). A pill with no
+/// sheet name starts at "Lesson 1". [justDone] adds its cue.
 String lessonPillSemanticsLabel(LessonPill pill, {bool justDone = false}) {
-  final label = 'Lesson ${pill.lesson.number}, ${pillTicksLine(pill)}, '
+  final sheet = pill.sheetName.isEmpty ? '' : '${pill.sheetName}, ';
+  final label = '${sheet}Lesson ${pill.lesson.number}, ${pillTicksLine(pill)}, '
       '${lessonPillStateName(lessonPillStateOf(pill))}';
   return justDone ? '$label, $kPillJustDoneLine' : label;
 }
@@ -163,8 +168,9 @@ Widget lessonPillShape(QuietRoomTokens t, LessonPillState state,
   );
 }
 
-/// One lesson as a pill: its state's leaf icon, its number, its tick fill and its status
-/// line, with a gold ring when [justDone]. It reads one label ([lessonPillSemanticsLabel]).
+/// One lesson as a pill: its sheet's name, its state's leaf icon, its number, its tick fill
+/// and its status line, with a gold ring when [justDone]. It reads one label
+/// ([lessonPillSemanticsLabel]).
 class LessonPillView extends StatelessWidget {
   const LessonPillView({
     super.key,
@@ -195,6 +201,14 @@ class LessonPillView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (pill.sheetName.isNotEmpty) ...[
+              Text(pill.sheetName,
+                  key: ValueKey('lesson-pill-sheet $id'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: qrText(t, size: 11, color: t.inkMuted)),
+              const SizedBox(height: 2),
+            ],
             Row(children: [
               Icon(look.icon,
                   key: ValueKey('lesson-pill-state $id ${state.name}'),

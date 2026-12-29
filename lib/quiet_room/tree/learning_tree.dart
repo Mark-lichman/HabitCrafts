@@ -32,6 +32,7 @@ import '../../components/pages/quiet_room_mastery/mastery_rule.dart'
     show MasteryState, MasteryStatus, kChecksToMaster;
 import '../goals/goal_model.dart'
     show SkillStatus, SmallGoal, itemsPastLearning, skillStatus;
+import '../lesson_label.dart' show lessonLabel;
 import '../lessons/lesson_model.dart' show Lesson, LessonSheet;
 
 /// The five stages an item grows through (D6).
@@ -165,15 +166,30 @@ ItemGrowth itemGrowthOf(
       itemId: itemId, stage: stage, leaves: leaves, petals: petals);
 }
 
-/// One lesson as a pill: its items' growth and its tick fill (D5).
+/// The name a lesson pill shows for its [sheet]: the 第N課 label of a numbered course sheet,
+/// else the sheet's title, else its upload's title, else its id. Each sheet numbers its
+/// lessons from 1, so the name tells two "Lesson 1" pills of one skill apart (#493).
+String lessonSheetNameOf(LessonSheet sheet) {
+  if (sheet.number case final int n) return lessonLabel(n);
+  if (sheet.title.trim().isNotEmpty) return sheet.title;
+  final upload = sheet.sheetSkill?.title ?? '';
+  return upload.trim().isNotEmpty ? upload : sheet.id;
+}
+
+/// One lesson as a pill: its items' growth, its tick fill (D5) and its sheet's name.
 class LessonPill {
   const LessonPill({
     required this.lesson,
     required this.items,
     required this.firstRunDone,
+    this.sheetName = '',
   });
 
   final Lesson lesson;
+
+  /// The name of the lesson's sheet ([lessonSheetNameOf]), or empty when the pill was made
+  /// without its sheet.
+  final String sheetName;
 
   /// The growth of each item the lesson teaches, in lesson order.
   final List<ItemGrowth> items;
@@ -323,6 +339,7 @@ LearningTree learningTreeOf({
               lesson: l,
               items: [for (final i in l.items) growth(i.id)],
               firstRunDone: lessonsDone.contains(l.id),
+              sheetName: lessonSheetNameOf(s),
             ),
         ],
         goals: [

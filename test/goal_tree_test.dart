@@ -68,7 +68,13 @@ import 'package:habit_craft/quiet_room/progress_marks.dart' show SkillDot;
 import 'package:habit_craft/quiet_room/quiet_room_controls.dart';
 import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart'
-    show ItemGrowth, ItemStage, LessonPill, TreeLeaf;
+    show
+        ItemGrowth,
+        ItemStage,
+        LessonPill,
+        TreeLeaf,
+        learningTreeOf,
+        lessonSheetNameOf;
 import 'package:habit_craft/quiet_room/tree/lesson_pill.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
@@ -1793,8 +1799,12 @@ void main() {
         'Grammar inside', (tester) async {
       await pumpLittle(tester, 'coffee');
       final branch = find.byKey(ValueKey('tree-sheet-skill $menu'));
-      expect(find.descendant(of: branch, matching: find.text('Café menu')),
-          findsOneWidget);
+      // The branch title, by key: each pill inside names its sheet too.
+      final title = find.descendant(
+          of: branch,
+          matching: find.byKey(ValueKey('tree-sheet-skill-title $menu')));
+      expect(title, findsOneWidget);
+      expect(tester.widget<Text>(title).data, 'Café menu');
       for (final (group, lesson) in [
         (SheetSkillGroup.vocabulary, 'm1.1'),
         (SheetSkillGroup.grammar, 'm1.2'),
@@ -1821,9 +1831,11 @@ void main() {
         await pumpLittle(tester, goal, links: links);
         final branch = find.byKey(ValueKey('tree-sheet-skill $menu'));
         expect(branch, findsOneWidget, reason: goal);
-        expect(find.descendant(of: branch, matching: find.text('Café menu')),
-            findsOneWidget,
-            reason: goal);
+        final title = find.descendant(
+            of: branch,
+            matching: find.byKey(ValueKey('tree-sheet-skill-title $menu')));
+        expect(title, findsOneWidget, reason: goal);
+        expect(tester.widget<Text>(title).data, 'Café menu', reason: goal);
       }
       // A goal with no linked skill shows none.
       await pumpLittle(tester, 'trip', links: links);
@@ -1931,6 +1943,89 @@ void main() {
       for (final s in kVettedSubjects) {
         expect(rule, contains(s), reason: '$s is not in the subject rule');
       }
+    });
+  });
+
+  // A skill branch can hold lessons of several sheets, and each sheet numbers its lessons from
+  // 1. Each pill names its sheet, so two "Lesson 1" pills read apart (#493, operator ruling
+  // fork A, 2026-12-28).
+  group('the lesson pill names its sheet', () {
+    Lesson one(String sheet) => Lesson(
+        sheetId: sheet,
+        number: 1,
+        items: const [],
+        tries: const [],
+        minutes: 1);
+    final sheets = [
+      LessonSheet(
+          id: 'L02', number: 2, title: 'At the station', lessons: [one('L02')]),
+      LessonSheet(
+          id: 'u1',
+          number: null,
+          title: 'Café menu',
+          own: true,
+          sheetSkill: SheetSkill(id: sheetSkillId('u1'), title: 'Café menu'),
+          lessons: [one('u1')]),
+      LessonSheet(
+          id: 'u2',
+          number: null,
+          title: '',
+          own: true,
+          sheetSkill: SheetSkill(id: sheetSkillId('u2'), title: 'Trip notes'),
+          lessons: [one('u2')]),
+    ];
+
+    test(
+        'the sheet name: 第N課 when numbered, else its title, else the upload title',
+        () {
+      expect([for (final s in sheets) lessonSheetNameOf(s)],
+          ['第2課', 'Café menu', 'Trip notes']);
+    });
+
+    testWidgets(
+        'two Lesson 1 pills from different sheets each show their sheet',
+        (tester) async {
+      final tree = learningTreeOf(
+          sheets: sheets, mastery: const {}, formatsOf: (_) => null);
+      final pills = [for (final b in tree.branches) ...b.pills];
+      expect([for (final p in pills) p.lesson.number], [1, 1, 1]);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Column(children: [
+            for (final p in pills)
+              LessonPillView(key: ValueKey('pill ${p.lesson.id}'), pill: p),
+          ]),
+        ),
+      ));
+      for (final (id, name) in [
+        ('L02.1', '第2課'),
+        ('u1.1', 'Café menu'),
+        ('u2.1', 'Trip notes'),
+      ]) {
+        final pill = find.byKey(ValueKey('pill $id'));
+        expect(
+            find.descendant(
+                of: pill,
+                matching: find.byKey(ValueKey('lesson-pill-sheet $id'))),
+            findsOneWidget,
+            reason: id);
+        expect(find.descendant(of: pill, matching: find.text(name)),
+            findsOneWidget,
+            reason: id);
+        expect(find.descendant(of: pill, matching: find.text('Lesson 1')),
+            findsOneWidget,
+            reason: id);
+        final label = tester.getSemantics(pill).label;
+        expect(label, startsWith('$name, Lesson 1, '), reason: id);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    test('a pill with no sheet name keeps the plain label', () {
+      final pill =
+          LessonPill(lesson: one('g'), items: const [], firstRunDone: false);
+      expect(pill.sheetName, isEmpty);
+      expect(lessonPillSemanticsLabel(pill), startsWith('Lesson 1, '));
     });
   });
 
