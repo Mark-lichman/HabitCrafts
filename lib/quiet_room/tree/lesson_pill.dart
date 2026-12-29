@@ -110,7 +110,7 @@ String lessonPillSemanticsLabel(LessonPill pill,
 /// The sheet name a Little tree pill shows for [sheet]: [sheetBranchTitle], as Library >
 /// Lessons, Tonight and the sheet lesson page show it. The upload's title stands in only when
 /// the sheet's title is empty.
-String lessonPillSheetName(LessonSheet sheet) {
+String _lessonPillSheetName(LessonSheet sheet) {
   final upload = sheet.sheetSkill?.title ?? '';
   return sheet.title.isEmpty && upload.isNotEmpty
       ? upload
@@ -118,7 +118,7 @@ String lessonPillSheetName(LessonSheet sheet) {
 }
 
 /// Each lesson id of one branch's [pills] to its pill label ([lessonPillLabel]), named after
-/// its own sheet among [sheets] ([lessonPillSheetName]). Two or more pages of one upload in
+/// its own sheet among [sheets] ([_lessonPillSheetName]). Two or more pages of one upload in
 /// the branch that share a sheet name, from equal or blank titles, add their page position,
 /// such as "Coffee words, page 2". The position counts the upload's pages in [sheets] order,
 /// from 1. A pill whose sheet is not in [sheets] reads "Lesson N". Pure.
@@ -134,11 +134,11 @@ Map<String, String> lessonPillLabelsOf(
   final named = <(String, String), Set<String>>{};
   for (final s in inBranch.values) {
     if (s.sheetSkill case final skill?) {
-      (named[(skill.id, lessonPillSheetName(s))] ??= {}).add(s.id);
+      (named[(skill.id, _lessonPillSheetName(s))] ??= {}).add(s.id);
     }
   }
   String nameOf(LessonSheet s) {
-    final name = lessonPillSheetName(s);
+    final name = _lessonPillSheetName(s);
     final skill = s.sheetSkill;
     if (skill == null || named[(skill.id, name)]!.length < 2) return name;
     final pages = [

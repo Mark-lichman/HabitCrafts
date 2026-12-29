@@ -1345,13 +1345,13 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         ),
       );
 
-  /// [pills] inside a skill: each lesson as a pill (lesson_pill.dart), named by [labels]
-  /// ([_branchLabels]), the lesson just done with its gold ring. A tap opens the lesson's page.
   /// The pill labels of one branch's [pills]: each names its own sheet, with the page position
   /// when sibling pages of one upload share a name (`lessonPillLabelsOf`, PIN-9).
   Map<String, String> _branchLabels(Iterable<LessonPill> pills) =>
       lessonPillLabelsOf(pills, _sheets ?? const []);
 
+  /// [pills] inside a skill: each lesson as a pill (lesson_pill.dart), named by [labels]
+  /// ([_branchLabels]), the lesson just done with its gold ring. A tap opens the lesson's page.
   Widget _pills(List<LessonPill> pills,
           {required Key key, required Map<String, String> labels}) =>
       Padding(
