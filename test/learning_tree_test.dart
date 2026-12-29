@@ -1,8 +1,9 @@
 // The tree model (plan 2026-12-16-lessons-and-learning-tree, Task 6, End state 3).
 //
 // From the fold's item states and the lessons, each item gets its stage (PIN-6) and its leaf
-// dots, each lesson pill its tick fill (D5), each skill pill its past-Learning fill, each sheet
-// its branch, and each goal with no sheet a gap. The model is pure and reads no store.
+// dots, each lesson pill its tick fill (D5), and each sheet its branch. The model reads no goal:
+// the Little tree's _isGap is the only gap rule (plan 2026-12-26, Task 3.1). The model is pure
+// and reads no store.
 //
 // Tick counts come from kFormatCreditsNeeded and check counts from kChecksToMaster, never from
 // literals: code owns every rule number.
@@ -112,22 +113,6 @@ final List<LessonSheet> _courseSheets = buildCourseSheets(
 
 /// The catalog's formats of item [id], as callers pass them.
 Set<AttemptFormat>? _catalogFormatsOf(String id) => _catalog.byId(id)?.formats;
-
-SmallGoal _skill(String id, List<String> itemIds,
-        {List<String> gate = const [], int? doneDay}) =>
-    SmallGoal(
-      id: id,
-      bigGoalId: 'big',
-      canDo: 'can do $id',
-      itemIds: itemIds,
-      startDay: 0,
-      endDay: 100,
-      milestoneDay: 90,
-      keyPhrase: '',
-      successQuestions: const [],
-      gate: gate,
-      doneDay: doneDay,
-    );
 
 void main() {
   group('the stage of an item (PIN-6)', () {
@@ -292,84 +277,7 @@ void main() {
     });
   });
 
-  group('a skill pill fills by its items past Learning', () {
-    test('ticks fill a lesson pill but not a skill pill on the same items', () {
-      final lesson = _wordLesson('S1', 1, ['a', 'b']);
-      final mastery = {
-        'a': _learning('a', {_pick: 1, _hear: 1}),
-        'b': _learning('b', {_say: 1}),
-      };
-      final tree = learningTreeOf(
-        sheets: [
-          LessonSheet(id: 'S1', number: 1, title: '', lessons: [lesson])
-        ],
-        mastery: mastery,
-        formatsOf: _wordFormatsOf,
-        smallGoals: [
-          _skill('k', ['a', 'b'])
-        ],
-      );
-      expect(tree.branches.single.pills.single.fill, greaterThan(0));
-      final skill = tree.skills.single;
-      expect(skill.past, 0);
-      expect(skill.total, 2);
-      expect(skill.fill, 0);
-      expect(skill.status, SkillStatus.growing);
-    });
-
-    test('an item past Learning moves the skill pill, Mastered or not', () {
-      final tree = learningTreeOf(
-        sheets: const [],
-        mastery: {
-          'a': _past('a', _wordFormats),
-          'b': _past('b', _wordFormats,
-              checks: kChecksToMaster, status: MasteryStatus.mastered),
-        },
-        formatsOf: _wordFormatsOf,
-        smallGoals: [
-          _skill('k', ['a', 'b', 'c'])
-        ],
-      );
-      final skill = tree.skills.single;
-      expect(skill.past, 2);
-      expect(skill.fill, closeTo(2 / 3, 1e-9));
-      expect(skill.status, SkillStatus.growing);
-    });
-
-    test('skill pills keep the skill tree\'s four states', () {
-      final all = [
-        _skill('done', ['a'], doneDay: 5),
-        _skill('ready', ['a']),
-        _skill('growing', ['a', 'b']),
-        _skill('locked', ['b'], gate: ['growing']),
-      ];
-      final tree = learningTreeOf(
-        sheets: const [],
-        mastery: {'a': _past('a', _wordFormats)},
-        formatsOf: _wordFormatsOf,
-        smallGoals: all,
-      );
-      expect({
-        for (final s in tree.skills) s.skill.id: s.status
-      }, {
-        'done': SkillStatus.done,
-        'ready': SkillStatus.ready,
-        'growing': SkillStatus.growing,
-        'locked': SkillStatus.locked,
-      });
-    });
-
-    test('a skill with no items has an empty fill', () {
-      final tree = learningTreeOf(
-          sheets: const [],
-          mastery: const {},
-          formatsOf: _wordFormatsOf,
-          smallGoals: [_skill('k', [])]);
-      expect(tree.skills.single.fill, 0);
-    });
-  });
-
-  group('branches and gaps', () {
+  group('branches', () {
     test('each sheet is one branch, its lessons as pills in sheet order', () {
       final s1 = LessonSheet(id: 'S1', number: 1, title: 'One', lessons: [
         _wordLesson('S1', 1, ['a']),
@@ -386,53 +294,17 @@ void main() {
       expect(tree.branches.last.pills.map((p) => p.lesson.id), ['S2.1']);
     });
 
-    test('the branch fill sums its pills\' ticks', () {
-      final s1 = LessonSheet(id: 'S1', number: 1, title: '', lessons: [
-        _wordLesson('S1', 1, ['a']),
-        _wordLesson('S1', 2, ['b']),
-      ]);
-      final tree = learningTreeOf(
-        sheets: [s1],
-        mastery: {
-          'a': _learning('a', {_pick: 1}),
-          'b': _past('b', _wordFormats)
-        },
-        formatsOf: _wordFormatsOf,
-      );
-      final b = tree.branches.single;
-      expect(b.ticks, 1 + _wordNeed);
-      expect(b.need, 2 * _wordNeed);
-    });
-
-    test('a goal with no sheet is a gap, and a goal with one is not', () {
+    test('a tree with a sheet has a branch, and a tree with none has none', () {
       final sheet = LessonSheet(id: 'S1', number: 1, title: '', lessons: [
         _wordLesson('S1', 1, ['a', 'b'])
       ]);
       final tree = learningTreeOf(
-        sheets: [sheet],
-        mastery: const {},
-        formatsOf: _wordFormatsOf,
-        smallGoals: [
-          _skill('covered', ['a', 'x']),
-          _skill('uncovered', ['x', 'y']),
-          _skill('empty', []),
-        ],
-      );
-      expect(tree.gaps.map((g) => g.skill.id), ['uncovered', 'empty']);
-      expect(tree.isEmpty, isFalse);
-    });
+          sheets: [sheet], mastery: const {}, formatsOf: _wordFormatsOf);
+      expect(tree.branches, isNotEmpty);
 
-    test('with no sheet, every goal is a gap and the tree is empty', () {
-      final tree = learningTreeOf(
-          sheets: const [],
-          mastery: const {},
-          formatsOf: _wordFormatsOf,
-          smallGoals: [
-            _skill('k', ['a'])
-          ]);
-      expect(tree.branches, isEmpty);
-      expect(tree.gaps.map((g) => g.skill.id), ['k']);
-      expect(tree.isEmpty, isTrue);
+      final none = learningTreeOf(
+          sheets: const [], mastery: const {}, formatsOf: _wordFormatsOf);
+      expect(none.branches, isEmpty);
     });
 
     test('an item looks up its growth on the tree', () {
@@ -543,5 +415,22 @@ void main() {
     expect(src, isNot(contains('DateTime.now')));
     expect(src, isNot(contains('Random')));
     expect(src, isNot(contains("package:flutter/")));
+  });
+
+  test(
+      'the model keeps no skill pill and no goal gap: the Little tree _isGap is the only '
+      'gap rule (plan 2026-12-26, Task 3.1 fork A)', () {
+    final src =
+        File('lib/quiet_room/tree/learning_tree.dart').readAsStringSync();
+    for (final gone in [
+      'SkillPill',
+      'GoalGap',
+      'smallGoals',
+      'sheetGoals',
+      'this.gaps',
+      'this.skills',
+    ]) {
+      expect(src, isNot(contains(gone)), reason: gone);
+    }
   });
 }
