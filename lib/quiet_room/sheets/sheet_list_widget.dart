@@ -7,8 +7,11 @@
 //     Studied switch. The Library builds the lesson rows and the switch; this file draws the
 //     group around them.
 //   * The header names the sheet. An own sheet reads its source file and the day it was
-//     added, such as "number.pdf · today" ([sheetSourceLine]). A course sheet has no file,
-//     so it reads its title. The header ends with the sheet's menu ([sheetMenuKey]).
+//     added, such as "number.pdf · today" ([sheetSourceLine]). Each page of one upload is
+//     its own sheet with its own group and menu, and all its pages copy the upload's file
+//     and day. So a page that shares its upload with another shown page adds its place,
+//     such as "number.pdf · today · page 2" ([sheetPageNumbers]). A course sheet has no
+//     file, so it reads its title. The header ends with the sheet's menu ([sheetMenuKey]).
 //   * The menu holds See on Goals, which opens the Goals tab. It holds no delete: delete
 //     waits for its own plan (PIN-12).
 //   * [SheetGoalsLink] is the page's link to the Goals tab.
@@ -77,14 +80,35 @@ String sheetDateLabel(DateTime at, DateTime now) {
 /// The header line of [sheet], seen at [now] (PIN-14). An own sheet reads its source file and
 /// the day it was added, "number.pdf · today". An upload that saved no file name reads its
 /// title in the file's place, and one with no add time leaves the day out. A course sheet
-/// reads its title ([sheetBranchTitle]).
-String sheetSourceLine(LessonSheet sheet, DateTime now) {
+/// reads its title ([sheetBranchTitle]). A [page] number ends the line, "number.pdf · today ·
+/// page 2" ([sheetPageNumbers]).
+String sheetSourceLine(LessonSheet sheet, DateTime now, {int? page}) {
   if (!sheet.own) return sheetBranchTitle(sheet);
   final added = sheet.addedAt;
   return [
     sheet.sourceName ?? sheetBranchTitle(sheet),
     if (added != null) sheetDateLabel(added, now),
+    if (page != null) 'page $page',
   ].join(' · ');
+}
+
+/// The page number of each shown sheet of [sheets] that shares its upload with another shown
+/// sheet, by sheet id: 1 for the upload's first shown page, in list order. A shown sheet has a
+/// lesson. The pages of one upload share its sheet skill ([LessonSheet.sheetSkill]) and copy
+/// its source name and add time, so without the number their headers read the same. A sheet
+/// alone in its upload, or with no sheet skill, gets none.
+Map<String, int> sheetPageNumbers(List<LessonSheet> sheets) {
+  final pages = <String, List<String>>{};
+  for (final sheet in sheets) {
+    final source = sheet.sheetSkill?.id;
+    if (source == null || sheet.lessons.isEmpty) continue;
+    (pages[source] ??= []).add(sheet.id);
+  }
+  return {
+    for (final ids in pages.values)
+      if (ids.length > 1)
+        for (final (i, id) in ids.indexed) id: i + 1,
+  };
 }
 
 /// The sheets of Library > Lessons, one group per sheet with a lesson. See the file comment.
@@ -115,6 +139,7 @@ class SheetList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = QuietRoomTokens.of(context);
+    final pages = sheetPageNumbers(sheets);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -124,7 +149,7 @@ class SheetList extends StatelessWidget {
               key: sheetGroupKey(sheet.id),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _header(t, sheet),
+                _header(t, sheet, page: pages[sheet.id]),
                 for (final lesson in sheet.lessons) lessonRow(sheet, lesson),
                 if (studied(sheet) case final s?) s,
                 const SizedBox(height: QuietRoomMetrics.space8),
@@ -134,12 +159,12 @@ class SheetList extends StatelessWidget {
     );
   }
 
-  Widget _header(QuietRoomTokens t, LessonSheet sheet) => Padding(
+  Widget _header(QuietRoomTokens t, LessonSheet sheet, {int? page}) => Padding(
         key: sheetHeaderKey(sheet.id),
         padding: const EdgeInsets.only(bottom: 6),
         child: Row(children: [
           Expanded(
-            child: Text(sheetSourceLine(sheet, now),
+            child: Text(sheetSourceLine(sheet, now, page: page),
                 style: qrText(t,
                     size: 13.5, weight: FontWeight.w600, color: t.inkStrong)),
           ),
