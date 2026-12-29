@@ -355,9 +355,10 @@ Finder get practiceStart => find.descendant(
     of: find.byKey(const ValueKey('today-card')),
     matching: find.byType(QrLoudButton));
 
-/// The Practice tools button labeled [label] on the Library's first view.
+/// The button labeled [label] on Today's tools row (plan 2026-12-26, Task 3.2 and Task 4.1,
+/// #640): the drills and the Discuss list open from Today, not from the Library.
 Finder tool(String label) => find.descendant(
-    of: find.byKey(kLibraryPracticeToolsKey),
+    of: find.byKey(kTodayPracticeToolsKey),
     matching: find.widgetWithText(InkWell, label));
 
 /// A Discuss toggle on screen.
@@ -506,15 +507,14 @@ void main() {
   });
 
   testWidgets(
-      'rank 10: Open the Discuss list, at most 2 taps through Library at 0',
+      "rank 10: Open the Discuss list, at most 2 taps through Today's tools row at 0",
       (tester) async {
     final j = await openToday(tester);
     expect(find.byKey(kTonightDiscussKey), findsNothing,
-        reason: 'Today shows no Discuss link at 0');
-    await j.tapTab(QuietRoomTab.library);
+        reason: "Today's practice card shows no Discuss link at 0");
     await j.tap(tool(kDiscussWithMari));
     expect(j.openedNames, [DiscussListWidget.routeName]);
-    expectAtMost(10, j.taps, 2, 'Library, then Discuss with Mari');
+    expectAtMost(10, j.taps, 2, "Discuss with Mari on Today's tools row");
   });
 
   testWidgets("rank 11: Review a lesson's due items, at most 2 taps",
@@ -594,10 +594,9 @@ void main() {
 
   testWidgets('rank 15: Run a drill, at most 2 taps', (tester) async {
     final j = await openToday(tester);
-    await j.tapTab(QuietRoomTab.library);
     await j.tap(tool('Conjugation'));
     expect(j.openedNames, [QuietRoomDrillsWidget.routeName]);
     expect(j.opened.single.query['mode'], 'conjugation');
-    expectAtMost(15, j.taps, 2, 'Library, then Conjugation');
+    expectAtMost(15, j.taps, 2, "Conjugation on Today's tools row");
   });
 }

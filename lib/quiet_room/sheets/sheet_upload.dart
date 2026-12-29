@@ -10,7 +10,9 @@
 //   material `users/{uid}/jp_materials/{id}` with kind `sheet` and status `extracting`.
 //   Adding the material starts the extraction. A sheet added for a goal (Add a sheet's goal
 //   picker, plan 2026-12-26, Task 3.1) also carries that goal's id in
-//   [kSheetPickedGoalField]. The function never reads it.
+//   [kSheetPickedGoalField]. The function never reads it. It also carries the name of the
+//   first picked file in [kSheetSourceNameField], which Library > Lessons shows (plan
+//   2026-12-26, Task 4.1, PIN-14). The function never reads it.
 // - The function claims the sheet by writing `extractionStartedAt`, then moves `status` to
 //   `review` or `failed`. A failed material names why in `failure`. When the upload holds
 //   more than the page cap, the function reads the first pages only and records
@@ -299,27 +301,40 @@ class SheetUploader {
 
   /// [add] with the goal the learner picked at Add a sheet, [pickedGoalId], in
   /// [kSheetPickedGoalField], so the goal offer after Looks right starts with that goal
-  /// chosen (plan 2026-12-26, Task 3.1, PIN-3). With no goal it is [add].
-  Future<void> addForGoal(String sheetId, String? pickedGoalId) =>
-      pickedGoalId == null || pickedGoalId.isEmpty
-          ? add(sheetId)
-          : _set(sheetId, pickedGoalId);
+  /// chosen (plan 2026-12-26, Task 3.1, PIN-3). [sourceName], the name of the first picked
+  /// file, goes in [kSheetSourceNameField], so Library > Lessons names the sheet by it (Task
+  /// 4.1, PIN-14). With neither it is [add].
+  Future<void> addForGoal(String sheetId, String? pickedGoalId,
+      {String? sourceName}) {
+    final goal =
+        pickedGoalId == null || pickedGoalId.isEmpty ? null : pickedGoalId;
+    final name =
+        sourceName == null || sourceName.trim().isEmpty ? null : sourceName;
+    return goal == null && name == null
+        ? add(sheetId)
+        : _set(sheetId, goal, sourceName: name);
+  }
 
-  Future<void> _set(String sheetId, String? pickedGoalId) =>
+  Future<void> _set(String sheetId, String? pickedGoalId,
+          {String? sourceName}) =>
       _materials.doc(sheetId).set({
         ...CourseMaterial.sheet(sheetId, addedAt: now().toUtc()).toMap(),
         kSheetAddedServerAtField: FieldValue.serverTimestamp(),
         if (pickedGoalId != null) kSheetPickedGoalField: pickedGoalId,
+        if (sourceName != null) kSheetSourceNameField: sourceName,
       });
 
   /// Starts the extraction of the sheet [sheetId] again: deletes its material and adds it
-  /// once more, since only a new material starts the function. Its pages stay, and so does
-  /// the goal picked at Add a sheet.
+  /// once more, since only a new material starts the function. Its pages stay, and so do
+  /// the goal picked at Add a sheet and the source file name.
   Future<void> retry(String sheetId) async {
     final ref = _materials.doc(sheetId);
-    final picked = (await ref.get()).data()?[kSheetPickedGoalField];
+    final data = (await ref.get()).data();
+    final picked = data?[kSheetPickedGoalField];
+    final name = data?[kSheetSourceNameField];
     await ref.delete();
-    await addForGoal(sheetId, picked is String ? picked : null);
+    await addForGoal(sheetId, picked is String ? picked : null,
+        sourceName: name is String ? name : null);
   }
 
   /// The sheet [sheetId]'s job, at each change. Null while the material is absent.

@@ -175,7 +175,9 @@ Future<List<LessonSheet>> courseLessonSheets() => withReadySheets(
 ///
 /// Each ready sheet builds with its material's skill map, and an item the map does not name
 /// takes the upload's sheet skill (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D2,
-/// D3, PIN-2, PIN-3). Its sheet carries that [SheetSkill] and the material's subject.
+/// D3, PIN-2, PIN-3). Its sheet carries that [SheetSkill] and the material's subject, and
+/// the upload's source file name and add time, which Library > Lessons shows (Task 4.1,
+/// PIN-14).
 Future<List<LessonSheet>> withReadySheets(
   Future<List<LessonSheet>> Function() course, {
   required Future<List<ReadySheet>> Function() ready,
@@ -219,7 +221,9 @@ Future<List<LessonSheet>> withReadySheets(
           lessons: s.lessons,
           own: true,
           sheetSkill: r.sheetSkill,
-          subject: r.subject),
+          subject: r.subject,
+          sourceName: r.sourceName,
+          addedAt: r.addedAt),
   ];
 }
 

@@ -127,6 +127,12 @@ Map<String, String> skillOfField(Object? value) {
 /// links, so Your tree knows which branches the links belong to without reading the file.
 const String kLeanSheetIdsField = 'leanSheetIds';
 
+/// The field of a sheet material that holds the name of the first file the learner picked,
+/// such as `number.pdf` (plan 2026-12-26-two-trees-and-design-gaps, Task 4.1, PIN-14). The
+/// pages upload as `page-1` and on, so the material is the one place the name stays. Library
+/// > Lessons names the sheet by it.
+const String kSheetSourceNameField = 'sourceName';
+
 /// The links of the ready sheets among [materials]: each lean sheet id to the goal ids its
 /// material is linked to. A sheet not yet ready links nothing, and a value that is not a
 /// string is skipped.

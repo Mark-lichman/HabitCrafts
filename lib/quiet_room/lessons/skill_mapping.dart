@@ -81,6 +81,8 @@ class ReadySheet {
     this.skillOf = const {},
     this.subject = kSubjectJapanese,
     String? uploadTitle,
+    this.sourceName,
+    this.addedAt,
   })  : materialId = materialId ?? sheet.id,
         uploadTitle = uploadTitle ?? uploadTitleOf([sheet], sheet.id);
 
@@ -102,6 +104,13 @@ class ReadySheet {
 
   /// The upload's title ([uploadTitleOf]), which names the sheet skill.
   final String uploadTitle;
+
+  /// The name of the upload's first picked file (`kSheetSourceNameField`), or null when the
+  /// material holds none.
+  final String? sourceName;
+
+  /// When the learner added the upload (the material's `addedAt`), in UTC, or null.
+  final DateTime? addedAt;
 
   /// The upload's sheet skill.
   SheetSkill get sheetSkill =>
@@ -147,6 +156,8 @@ List<LessonSheet> withCourseSkills(
           own: s.own,
           sheetSkill: s.sheetSkill,
           subject: s.subject,
+          sourceName: s.sourceName,
+          addedAt: s.addedAt,
           lessons: List.unmodifiable([
             for (final l in s.lessons) l.withSkill(lessonSkill(l.items, map)),
           ]),
