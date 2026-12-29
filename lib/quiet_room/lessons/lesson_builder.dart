@@ -237,8 +237,9 @@ Future<List<LessonSheet>> withReadySheets(
 /// ([templateOf]), so the item's formats are the formats its tries ask. A try lists its right
 /// choice first, and the daily session shows a probe's options as given, so each probe's
 /// options are the try's choices in the order the lesson screen shows them ([choiceOrder]).
-/// A word is a word, a table a table row, and a pattern or a sentence a grammar point. None
-/// of them has a course lesson number. Pure.
+/// A word is a word, a table a table row, and a pattern or a sentence a grammar point. A word
+/// made from a lean `kanji` item keeps its [ItemDef.kanji] flag, so the Big tree counts it
+/// toward Kanji (`coreSkillsOf`, PIN-18). None of them has a course lesson number. Pure.
 List<ItemDef> ownSheetItems(Iterable<LessonSheet> sheets) {
   final out = <ItemDef>[];
   final seen = <String>{};
@@ -279,6 +280,7 @@ List<ItemDef> ownSheetItems(Iterable<LessonSheet> sheets) {
           prereqLevel: level,
           probes: [...?probes[item.id]?.values],
           sheetId: sheet.id,
+          kanji: item.kanji,
         ));
       }
     }
@@ -403,6 +405,7 @@ class _Word {
         en: en ?? item.en,
         picture: item.picture,
         sameKana: sameKana ?? item.sameKana,
+        kanji: item.kanji,
       ),
       kind,
       forms,
@@ -545,6 +548,7 @@ _Sheet _fromLean(LeanSheet s) {
           kana: i.kana,
           en: i.en,
           picture: i.picture,
+          kanji: i.isKanji,
         ),
         i.kind,
         [i.surface, i.kana],

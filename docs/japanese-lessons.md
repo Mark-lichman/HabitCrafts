@@ -309,8 +309,9 @@ A failed course load keeps no catalog, and a new account gets a new one.
 The items of the learner's own ready sheets join the catalog that Today, Tonight, Review and
 Welcome back build their plans from, and the lookup of Your tree and the lesson session
 (`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. All goals loads the core skills
-over that merged catalog, and only Listening counts an own-sheet item (a Mastered one with a hear
-card). Words and Grammar count items on a course lesson, so an own-sheet item adds to neither. Every
+over that merged catalog, and an own-sheet item counts by its kind: a word toward Words, a kanji
+(`ItemDef.kanji`) toward Kanji, and a pattern, sentence or table row toward Grammar. Listening
+counts a Mastered one with a hear card, as it counts a course item. Every
 replay of the log reads `replayLookup`, which holds them, because a replay keeps no mastery for
 an id its lookup does not know.
 Each item has a stable id, the join key between the catalog, the attempt log and the schedule: a
