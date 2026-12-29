@@ -2052,11 +2052,25 @@ void main() {
             own: true,
             sheetSkill: SheetSkill(id: sheetSkillId('b'), title: 'Bakery'),
             lessons: [one('b1')]),
+        // A numbered, titled course sheet leads with its title, as Library rows do.
+        LessonSheet(
+            id: 'L03', number: 3, title: 'Shop words', lessons: [one('L03')]),
+        // A numbered sheet with an empty title reads its upload title, never 第N課.
+        LessonSheet(
+            id: 'n1',
+            number: 4,
+            title: '',
+            own: true,
+            sheetSkill: SheetSkill(id: sheetSkillId('n'), title: 'Noodles'),
+            lessons: [one('n1')]),
       ];
-      final labels =
-          lessonPillLabelsOf([pill('L02'), pill('b1'), pill('gone')], sheets);
+      final labels = lessonPillLabelsOf(
+          [pill('L02'), pill('b1'), pill('L03'), pill('n1'), pill('gone')],
+          sheets);
       expect(labels['L02.1'], '${lessonLabel(2)} · Lesson 1');
       expect(labels['b1.1'], 'Bakery · Lesson 1');
+      expect(labels['L03.1'], 'Shop words · Lesson 1');
+      expect(labels['n1.1'], 'Noodles · Lesson 1');
       expect(labels['gone.1'], 'Lesson 1');
     });
 

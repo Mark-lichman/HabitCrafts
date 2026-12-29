@@ -109,7 +109,9 @@ String lessonPillSemanticsLabel(LessonPill pill,
 
 /// The sheet name a Little tree pill shows for [sheet]: [sheetBranchTitle], as Library >
 /// Lessons, Tonight and the sheet lesson page show it. The upload's title stands in only when
-/// the sheet's title is empty.
+/// the sheet's title is empty. That empty-title arm differs from [sheetBranchTitle] on purpose,
+/// which would read the 第N課 label there, so keep this wrapper (Phase 3 Checkpoint ruling,
+/// fork B, 2026-12-29).
 String _lessonPillSheetName(LessonSheet sheet) {
   final upload = sheet.sheetSkill?.title ?? '';
   return sheet.title.isEmpty && upload.isNotEmpty
