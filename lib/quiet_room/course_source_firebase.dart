@@ -259,7 +259,9 @@ class ReadySheets {
   /// from the same materials read (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D2,
   /// PIN-2). A missing or bad `skillOf` field gives an empty map, and a missing subject reads
   /// as Japanese ([CourseMaterial.fromMap]). All the lean sheets of one material share its
-  /// upload title ([uploadTitleOf]), so its pages share one sheet skill.
+  /// upload title ([uploadTitleOf]), so its pages share one sheet skill. It also carries the
+  /// material's source file name ([kSheetSourceNameField]) and add time (`addedAt`, in UTC,
+  /// [materialTime]), read from the document data, for Library > Lessons (Task 4.1, PIN-14).
   ///
   /// With [strict], a lean file that does not read throws too, so the caller never takes a
   /// part of the ready sheets for all of them ([readySheetsStrict]).
@@ -273,6 +275,16 @@ class ReadySheets {
     final materials = {
       for (final d in snap.docs)
         if (ids.contains(d.id)) d.id: CourseMaterial.fromMap(d.id, d.data()),
+    };
+    // The source file name and the add time, which Library > Lessons shows (Task 4.1,
+    // PIN-14). A Firestore read gives the time as a Timestamp.
+    final sources = {
+      for (final d in snap.docs)
+        if (ids.contains(d.id))
+          d.id: (
+            name: _sourceName(d.data()[kSheetSourceNameField]),
+            at: materialTime(d.data()['addedAt']),
+          ),
     };
     final store = await _cache();
     // The lean files read together, so stalled reads cost one bound, not one per sheet.
@@ -298,9 +310,14 @@ class ReadySheets {
             skillOf: materials[ids[k]]?.skillOf ?? const {},
             subject: materials[ids[k]]?.subject ?? kSubjectJapanese,
             uploadTitle: uploadTitleOf(sheets, ids[k]),
+            sourceName: sources[ids[k]]?.name,
+            addedAt: sources[ids[k]]?.at,
           ),
     ];
   }
+
+  static String? _sourceName(Object? value) =>
+      value is String && value.trim().isNotEmpty ? value.trim() : null;
 
   Future<CourseCache?> _cache() async {
     final open = cache;

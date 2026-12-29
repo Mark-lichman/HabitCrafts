@@ -1345,9 +1345,16 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         ),
       );
 
-  /// [pills] inside a skill: each lesson as a pill (lesson_pill.dart), the lesson just done
-  /// with its gold ring. A tap opens the lesson's page.
-  Widget _pills(List<LessonPill> pills, {required Key key}) => Padding(
+  /// The pill labels of one branch's [pills]: each names its own sheet, with the page position
+  /// when sibling pages of one upload share a name (`lessonPillLabelsOf`, PIN-9).
+  Map<String, String> _branchLabels(Iterable<LessonPill> pills) =>
+      lessonPillLabelsOf(pills, _sheets ?? const []);
+
+  /// [pills] inside a skill: each lesson as a pill (lesson_pill.dart), named by [labels]
+  /// ([_branchLabels]), the lesson just done with its gold ring. A tap opens the lesson's page.
+  Widget _pills(List<LessonPill> pills,
+          {required Key key, required Map<String, String> labels}) =>
+      Padding(
         key: key,
         padding: const EdgeInsets.only(top: 10),
         child: Wrap(
@@ -1358,6 +1365,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
               LessonPillView(
                 key: ValueKey('tree-lesson ${p.lesson.id}'),
                 pill: p,
+                label: labels[p.lesson.id],
                 justDone: _justDone == p.lesson.id,
                 onTap: () => unawaited(_openLesson(p)),
               ),
@@ -1372,6 +1380,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       {required bool left}) {
     final id = s.skill.id;
     final requested = _requested.contains(s.subject);
+    final labels = _branchLabels([for (final g in s.groups.values) ...g]);
     final body = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Column(
@@ -1389,7 +1398,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
                   style: qrText(t,
                       size: 13, weight: FontWeight.w600, color: t.inkMuted)),
               _pills(e.value,
-                  key: ValueKey('tree-sheet-group-lessons $id ${e.key.name}')),
+                  key: ValueKey('tree-sheet-group-lessons $id ${e.key.name}'),
+                  labels: labels),
             ]
           else ...[
             const SizedBox(height: 6),
@@ -1538,7 +1548,9 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
           ],
           // The skill's lessons sit inside it (plan 2026-12-26, Task 2.2, #493).
           if (_lessons.bySkill[b.skill.id] case final pills?)
-            _pills(pills, key: ValueKey('tree-skill-lessons ${b.skill.id}')),
+            _pills(pills,
+                key: ValueKey('tree-skill-lessons ${b.skill.id}'),
+                labels: _branchLabels(pills)),
         ],
       ),
     );

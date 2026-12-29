@@ -43,10 +43,10 @@ flowchart TD
     TODAY -->|"Start lesson"| SESSION["lesson session"]
     TODAY -->|"All parts"| LPAGE["sheet lesson page"]
     TODAY -->|"Your tree card"| GOALSCREENS
-    LIB -->|"Lessons chip"| LPAGE
+    TODAY -->|"tools row"| TOOLS["drills, Discuss with Mari"]
+    LIB -->|"Lessons chip: each sheet and its lessons"| LPAGE
     LIB -->|"Add a sheet: which goal, then the upload"| UPLOAD["sheet upload"]
     LIB -->|"Search chip"| ITEM["item page, topic page"]
-    LIB -->|"Practice tools"| TOOLS["drills, Discuss with Mari"]
     LPAGE -->|"Grammar, Words, Speak, Review these"| PARTS["lesson parts"]
     PROG --> RECORD["Study record"]
     GOALS --> GOALSCREENS["Big tree, a goal's Little tree, skill, I did it"]

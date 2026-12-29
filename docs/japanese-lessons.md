@@ -17,8 +17,11 @@ models the pipeline stage by stage. This file says how the lesson data got here.
 - **One lesson page per sheet lesson:** a lesson row in Library's Lessons, a lesson on a goal's
   Little tree and Today's All parts all open the same page. It holds Start lesson and the parts Grammar,
   Words, Speak this lesson and Review these, walked as a path with a Next after each part.
-- **Search and Practice tools in Library:** the Search chip finds a word, a pattern or a topic.
-  The Practice tools section holds the three drills and the Discuss with Mari list.
+- **Search in Library, tools on Today:** the Search chip finds a word, a pattern or a topic.
+  Today's tools row holds the three drills and the Discuss with Mari list.
+- **Library > Lessons manages your sheets:** Add a sheet always sits at the top. Each sheet
+  shows its source file and the day you added it, such as "number.pdf · today", then its
+  lessons, its Studied switch and a menu. The page links to the Goals tab.
 - **Discuss with Mari everywhere you meet an item:** the toggle shows on lesson session cards,
   on search rows and on the lesson page's item rows.
 - **One place for each thing:** the Study record opens only from Progress. Devices and Sign out
@@ -27,7 +30,9 @@ models the pipeline stage by stage. This file says how the lesson data got here.
   to the first practice session. Every learner string counts ticks.
 - **Tree words explained:** each tree term on Today has an "i" that opens How your tree grows.
 - **One tree page:** the old tree pages are gone. Every link to them opens the main goal's
-  Little tree, or the Goals tab with no goal. Add a sheet asks which goal first.
+  Little tree, or the Goals tab with no goal. The one exception is the lesson card's no-sheet
+  line, which opens Library > Lessons with no goal, because Add a sheet sits there. Add a sheet
+  asks which goal first.
 - **Sheet upload fixes:** Home shows sheet lessons for an account with no course, a failed sheet
   keeps its row so Try again stays in reach, a deleted course leaves the phone, the sheet review
   warns when something may be missing, and sheet lessons fit 10 to 15 minutes.
@@ -146,15 +151,24 @@ the lesson card and the Your tree card wait behind it, and Not now or Start brin
 `test/lesson_launch_test.dart` holds the tap, and `test/home_cards_doc_test.dart` holds this
 paragraph to the card labels. The Library's chips are Lessons, Search and Resources,
 and it opens on Lessons. The Lessons chip lists the sheet lessons (`courseLessonSheets`), and a
-row opens that lesson's sheet lesson page. It has no Week rows and no vocabulary card
+row opens that lesson's sheet lesson page. It is where the learner sees and manages sheets
+(`lib/quiet_room/sheets/sheet_list_widget.dart`, `test/library_lessons_test.dart`): each sheet's
+lessons sit under a header that names the sheet's source file and the day it was added, such as
+"number.pdf · today", and ends with the sheet's menu. A course sheet has no file, so its header
+names its title. The menu's See on Goals opens the Goals tab, and so does the page's See your
+goals link. It has no Week rows and no vocabulary card
 (`test/library_hub_test.dart`, `test/library_week_rows_test.dart`). The Search
-chip embeds the topic search with no back button. Over the rows, Add a sheet asks which goal the
+chip embeds the topic search with no back button. Over the rows, at every count, Add a sheet
+asks which goal the
 sheet is for, then opens the upload, and a goal gap on a goal's Little tree skips that question
 (`test/sheet_goal_picker_test.dart`). Each course sheet's lessons end with its Studied switch,
 which asks for a confirm after a line of what moves (`test/library_lessons_open_test.dart`,
 `test/library_tree_test.dart`). Each goal's Little tree on the Goals tab draws the lessons. Today
-has no quiet links: the drills and the Discuss with Mari list sit in Library's Practice tools,
-and the Study record opens from Progress only. While the Discuss list holds N marks, Today's
+has no quiet links: the drills and the Discuss with Mari list open from Today's tools row under
+the practice card (`test/today_practice_tools_test.dart`), and the Library holds no tools
+(`test/library_practice_tools_test.dart`). The Study record opens from Progress only. With no
+sheet, a tap on the lesson card's line opens the main goal's Little tree, and with no active goal
+Library > Lessons, where Add a sheet sits. While the Discuss list holds N marks, Today's
 practice card shows "Discuss with Mari (N)", and at 0 nothing. `nav.dart` serves Today at `/` and
 `/homePage` signed in, and the login signed out. `test/quiet_room_today_links_test.dart` holds
 that. When the Discuss list returns, the Today card reads the record again.
@@ -164,20 +178,20 @@ items due, the coming days' load, answer times, session lengths) is on the Study
 
 | Screen | File | What it does |
 | --- | --- | --- |
-| Today | `quiet_room_today/quiet_room_today_widget.dart` | the MAIN QUEST card, then the daily practice card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by `TonightPanel`: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the practice moved on the goal, and the Extra practice card. After a break, the Welcome back card in its place. Over it the goals' milestone reminders. Under it the lesson card and the Your tree card. While Welcome back shows, the lesson card and the Your tree card wait behind it, and Not now or Start brings them back. No session dots. No quiet links: while the Discuss with Mari list holds N marks, the practice card shows "Discuss with Mari (N)", which opens it, and at 0 nothing. On a Welcome back day the same link sits under the Welcome back card. The drills open from Library's Practice tools, and the Study record from Progress. No number strip and no search: search and By use live in the Library's Search chip. The core skills show on All goals |
-| Lessons | `quiet_room_library/quiet_room_library_widget.dart` | the Library's Lessons chip and its first view, with no route of its own: Add a sheet and the sheets that wait for a check or failed (`SheetJobsPanel`, `lib/quiet_room/sheets/sheet_job_widget.dart`), then the sheet lessons (`courseLessonSheets`), one row per lesson naming its sheet and its number, and each course sheet's Studied switch. A row opens that lesson's sheet lesson page. The numbered lesson path is deleted with its route |
+| Today | `quiet_room_today/quiet_room_today_widget.dart` | the MAIN QUEST card, then the daily practice card, which is the Tonight card in `quiet_room_mastery/tonight_card.dart`, drawn by `TonightPanel`: one card count, then its parts that add up to it (`todaySectionsLine`), and Start or Resume, no minutes. On a finished day, "Done. Close the app." with what the practice moved on the goal, and the Extra practice card. After a break, the Welcome back card in its place. Over it the goals' milestone reminders. Under it the lesson card and the Your tree card. While Welcome back shows, the lesson card and the Your tree card wait behind it, and Not now or Start brings them back. No session dots. No quiet links: while the Discuss with Mari list holds N marks, the practice card shows "Discuss with Mari (N)", which opens it, and at 0 nothing. On a Welcome back day the same link sits under the Welcome back card. Under the practice card the tools row opens the drills and the Discuss with Mari list, each one tap from Today, and the Study record opens from Progress. No number strip and no search: search and By use live in the Library's Search chip. The core skills show on All goals |
+| Lessons | `quiet_room_library/quiet_room_library_widget.dart` | the Library's Lessons chip and its first view, with no route of its own: Add a sheet and the sheets that wait for a check or failed (`SheetJobsPanel`, `lib/quiet_room/sheets/sheet_job_widget.dart`), then the sheet lessons (`courseLessonSheets`), grouped by sheet under a header that names its source file and day, with the sheet's menu (`SheetList`, `lib/quiet_room/sheets/sheet_list_widget.dart`), and a link to the Goals tab, one row per lesson naming its sheet and its number, and each course sheet's Studied switch. A row opens that lesson's sheet lesson page. The numbered lesson path is deleted with its route |
 | Sheet lesson page | `lib/quiet_room/lessons/sheet_lesson_page.dart` | one sheet lesson, such as `L02.1`, at `/quietRoomSheetLesson?lesson=<lesson id>`: its title, its item count and minutes, then its parts as a guided path, Start lesson, Grammar, Words, Speak this lesson and Review these, with a Next after each part and a row per part. Grammar opens the Grammar screen, Words the Vocabulary screen and Speak this lesson the Grammar speaking drill, each on the sheet's number and only where the course holds that material, so an uploaded sheet shows only Start lesson and Review these. Review these runs the lesson's due items and is off when nothing is due. Under the parts, its items, each by its list label and meaning. A row of an item the catalog holds opens its item page and carries the Discuss with Mari toggle. A particle's Review the lesson opens the sheet lesson page of its Mari lesson, where the course has that lesson. The numbered lesson page is deleted with its route |
 | Topics | `quiet_room_mastery/topics_widget.dart` | the Library's Search chip, with no route of its own: one search box over the topic index (`topic_index.dart`): a use, a pattern, a word, an English meaning, a conjugation form or a counter. Without a query, the browse sets: By use, Verb forms, Verb groups, Counters and tables, Words by lesson, Due today and Not yet known |
 | Topic page | `quiet_room_mastery/topic_page_widget.dart` | one topic: its counts by state and its roll-up pill, Practice this topic, its items each with its state and no date (only an item not yet queued says so), and Related topics. A particle's Review the lesson opens this page at the particle when no Mari lesson teaches it, or when the course has no sheet lesson for the lesson that does, under the Back to practice bar |
 | Item page | `quiet_room_mastery/item_detail_widget.dart` | one item, as board LTItem draws it: a play button beside the heading; the stage chip and the status band ("Learning, 7 of 10 ticks", `statusBandLine` in `tree/item_tree_widget.dart`); the rule line (in Learning the tick rule with the ticks to go, while it waits for a surprise check "The next comes on a day you do not know.", once Mastered "You know (the word) for good."); then the item's tree: Mastered, Check 1 to 3 with their windows, Left Learning, the format pills with their dots and the "i" that explains them, and the seed with its lesson and day. It shows no date and no countdown, and no "Seen clear". "Part of: (the skill)" links each open skill that uses the item to its skill detail. Then the Discuss with Mari toggle and Practice now, then Still to do, the Say-it counts on a grammar point, and History, its attempt history newest first, where a right answer in a format already full reads "not counted". On a word, the vocabulary speaking screen's listens sit under their own heading, "Practice listens, not counted", so they never read as the counting Say the word card (plan 2026-11-06, ASK-4) |
 | Review session | `quiet_room_mastery/review_page.dart`, `session_widget.dart` | the day's review queue, one item per screen, then the end card (see "The study record and the daily review"). Every unanswered card shows Review the lesson, and every card shows the Discuss with Mari toggle |
-| Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Library's Practice tools, and from "Discuss with Mari (N)" on Today's practice card while it holds marks: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
+| Discuss with Mari | `quiet_room_mastery/discuss_list_widget.dart` | opened from Today's tools row, and from "Discuss with Mari (N)" on Today's practice card while it holds marks: the items marked to raise with Mari, each row opening its item page, each cleared with Discussed |
 | Welcome back | `quiet_room_mastery/welcome_back_widget.dart` | a card on Today in place of the Tonight card, after a break: the days away, the items in today's practice, New paused, Start, and Not now for the rest of the day. No route of its own |
 | Seed confirmation | `quiet_room_mastery/seed_confirm_widget.dart` | on a first launch, shown in place by the Review session (`review_page.dart`) when Today's Start opens it: one tick per lesson already studied, then Confirm. No route of its own |
 | Study record | `quiet_room_mastery/mastery_debug_widget.dart` | every item under its state with its next due day, shown only while it is not waiting for a surprise check (never a check date), the coming days' load, answer times and session lengths; rebuild, export and import |
 | Grammar | `quiet_room_grammar/quiet_room_grammar_widget.dart` | opened from a sheet lesson page's Grammar part and from a card's Review the lesson, at the idea: Mari's pattern, goal and example, then the drafted lesson: tap-to-choose practice, typed answers on each fill-in item, show-answer, and two self-check marks from Mari's tracking columns (Can use it, Review), kept on the phone. A 漢字 toggle swaps every sentence, option and answer to its kanji version, with the tap-a-word reading hint. The grammar speaking drill opens from the sheet lesson page's "Speak this lesson", not from this screen |
 | Grammar speaking drill | `quiet_room_grammar/quiet_room_speak_widget.dart` | one grammar lesson's sentences, point by point, each point's examples then its practice items with the answer filled in: play the sentence, speak it once, and get a score by sound from Azure Pronunciation Assessment. Needs the internet. Signs in anonymously in the background to score. Anything it cannot score falls back to self-check (below) |
-| Drills | `quiet_room_grammar/quiet_room_drills_widget.dart` | opened from Library's Practice tools and from a card's Review the lesson, at the idea: number tables (sound-change cells in amber, special readings in blue), verb pairs, conjugation |
+| Drills | `quiet_room_grammar/quiet_room_drills_widget.dart` | opened from Today's tools row and from a card's Review the lesson, at the idea: number tables (sound-change cells in amber, special readings in blue), verb pairs, conjugation |
 | Vocabulary | `quiet_room_lesson/quiet_room_lesson_widget.dart` | opened from a sheet lesson page's Words part and from a card's Review the lesson, at the idea: recall-first word cards, each word with its context; English hidden until tapped, then Knew it or Not yet; tap to hear |
 | Vocabulary speaking | `quiet_room_practice/quiet_room_practice_widget.dart` | reached from the Vocabulary screen: show the illustration, say the word, and see what was heard |
 
@@ -482,7 +496,7 @@ Opening a lesson writes no attempt.
 
 Mark keeps his own list of items to raise with his tutor, Mari. Every session card, every search item row, every item row on a sheet lesson page and the
 item page carry a **Discuss with Mari** toggle, and the list (`discuss_list_widget.dart`) opens
-from Library's Practice tools, and from "Discuss with Mari (N)" on Today's practice card while
+from Today's tools row, and from "Discuss with Mari (N)" on Today's practice card while
 it holds N marks. At 0 Today shows no Discuss link. Each row opens its item, and **Discussed** clears the mark once
 the item was raised. A mark has an optional note, which the list shows. A note is set through
 `JpStore.setDiscuss`, which trims it and stores a blank as none.

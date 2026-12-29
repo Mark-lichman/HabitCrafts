@@ -172,7 +172,8 @@ class _SheetUploadPageState extends State<SheetUploadPage> {
         problem = sheetFilesProblem(files);
         if (problem == null) {
           id = await widget.uploader.upload(files);
-          await widget.uploader.addForGoal(id, widget.pickedGoalId);
+          await widget.uploader.addForGoal(id, widget.pickedGoalId,
+              sourceName: files.first.name);
         }
       }
     } catch (e, s) {

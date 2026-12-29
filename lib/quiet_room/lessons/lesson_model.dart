@@ -457,7 +457,9 @@ class LessonSheet {
       required this.lessons,
       this.own = false,
       this.sheetSkill,
-      this.subject = kSubjectJapanese});
+      this.subject = kSubjectJapanese,
+      this.sourceName,
+      this.addedAt});
 
   /// The sheet id, such as `L02`.
   final String id;
@@ -479,6 +481,15 @@ class LessonSheet {
   /// The subject the sheet belongs to: its material's, and [kSubjectJapanese] for a course
   /// sheet (D13, PIN-13).
   final String subject;
+
+  /// The name of the first file the learner picked for an [own] sheet, such as `number.pdf`
+  /// (`kSheetSourceNameField`), or null for a course sheet or an upload that saved none.
+  /// Library > Lessons names the sheet by it (plan 2026-12-26-two-trees-and-design-gaps,
+  /// Task 4.1, PIN-14).
+  final String? sourceName;
+
+  /// When the learner added an [own] sheet, in UTC, or null when unknown.
+  final DateTime? addedAt;
 }
 
 /// One lesson: a cut of one sheet's items, aimed at the lesson minutes target.
