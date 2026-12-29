@@ -54,8 +54,9 @@
 //
 // [TonightCard] only draws: [TonightPanel] resolves the launch and hands it the launch, what
 // moved, the home lesson ([HomeLesson]) and its taps: Start, Extra practice, `onOpenLesson`,
-// `onOpenLessonPage`, `onOpenTree` and `onOpenDiscuss`. The panel opens the Review session for
-// Start, which shows the seed confirmation itself on a first launch (review_page.dart).
+// `onOpenLessonPage`, `onOpenTree`, `onOpenNoSheet` and `onOpenDiscuss`. The panel opens the
+// Review session for Start, which shows the seed confirmation itself on a first launch
+// (review_page.dart).
 //
 // When the launch is a return after a break (`LaunchDecision.welcomeBack`, relaunch.dart, D9,
 // PIN-9), [TonightPanel] shows the Welcome back card (welcome_back_widget.dart) in place of the
@@ -619,8 +620,9 @@ Future<String?> openExtraPractice(
 }
 
 /// The Tonight card: the practice card, on a finished day the Extra practice card under it, then
-/// the home lesson card ([homeLesson]), whose taps call [onOpenLesson], [onOpenLessonPage] and
-/// [onOpenTree], and last the Your tree card, whose See your tree calls [onOpenTree].
+/// the home lesson card ([homeLesson]), whose taps call [onOpenLesson], [onOpenLessonPage],
+/// [onOpenTree] and [onOpenNoSheet], and last the Your tree card, whose See your tree calls
+/// [onOpenTree].
 /// It only draws; the screen that shows it resolves the launch (see the file comment).
 class TonightCard extends StatelessWidget {
   const TonightCard({
