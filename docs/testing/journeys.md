@@ -408,7 +408,7 @@ the next daily practice.
 **Steps:** the goal → New small goal → four steps: pick the can-do (a recommended goal or
 "Write my own", then the tools, can-do and key phrase), why (borrowed from the big goal), done
 looks like (3 drafted "Did I" questions), plan (end date, milestone, suggested if-then) → summary
-card → Save → the tree.
+card → Save → the goal's Little tree.
 
 **Assertions:**
 1. The recommended choices stay within the number the spec sets
@@ -419,7 +419,7 @@ card → Save → the tree.
    milestone date are required. The if-then is one tap to skip.
 4. The pace line shows the math, and warns when open goals need more than the daily new limit.
 5. From "Have an exam?", the exam date becomes the end date.
-6. The new skill appears on the tree as growing, and its new items enter the next daily practice.
+6. The new skill appears on the Little tree as growing, and its new items enter the next daily practice.
 
 **Covered by:** `test/goal_setup_test.dart`, `test/goal_tree_test.dart`.
 
@@ -432,7 +432,7 @@ card → Save → the tree.
 **Preconditions:** a small goal with nothing left in Learning.
 
 **Steps:** the milestone reminder or the ready card → "I did it" → success questions → help →
-How much English → one feeling word → the celebration → the tree.
+How much English → one feeling word → the celebration → the goal's Little tree.
 
 **Assertions:**
 1. "I did it" opens only when nothing in the small goal is in Learning. Items waiting for a
@@ -440,7 +440,7 @@ How much English → one feeling word → the celebration → the tree.
 2. Every answer takes one tap. "Not yet" and "A lot" never block completion.
 3. The celebration quotes the learner's key phrase.
 4. The English answer joins the trend on the big goal. It is never a pass mark.
-5. The tree counts one more skill done, and a skill gated on it opens.
+5. The Little tree counts one more skill done, and a skill gated on it opens.
 6. The day before the milestone, a reminder shows the key phrase. On the day, the app asks "Did
    it happen?".
 

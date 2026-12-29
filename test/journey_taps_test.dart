@@ -578,7 +578,7 @@ void main() {
         'typing, then the topic, then Practice this topic');
   });
 
-  // Since plan 2026-12-26 Task 3.1, Today's See your tree opens the main goal's Little tree,
+  // Since plan 2026-12-26 Task 3.1, Today's See your Little tree opens the main goal's Little tree,
   // whose skill holds the suggested lesson's items, so the lesson shows as a pill there.
   testWidgets("rank 14: Open the main goal's tree and a lesson, at most 2 taps",
       (tester) async {
@@ -589,7 +589,8 @@ void main() {
     expect(tester.widget<GoalTreeWidget>(tree).goalId, _mainGoal.id);
     await j.tap(find.byKey(ValueKey('tree-lesson ${j.lesson.id}')));
     expect(pageOf(j.lesson.id), findsOneWidget);
-    expectAtMost(14, j.taps, 2, "Today's See your tree, then the lesson");
+    expectAtMost(
+        14, j.taps, 2, "Today's See your Little tree, then the lesson");
   });
 
   testWidgets('rank 15: Run a drill, at most 2 taps', (tester) async {

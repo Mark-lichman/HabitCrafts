@@ -1,16 +1,18 @@
 // The Home passages of the docs against the cards Home draws (plan
 // 2026-12-16-sheet-upload-and-extraction, Task 14, board LTHome, #492, D21). Home shows the
-// lesson card with its items, minutes and source, and a separate Your tree card with the
-// course's items by stage and See your tree. The docs said the lesson card held "a small
+// lesson card with its items, minutes and source, and a separate Little tree card with the
+// course's items by stage and See your Little tree. The docs said the lesson card held "a small
 // garden count", which is the card Task 14 split and the word D21 replaced. Each passage must
 // name the labels the code holds, read from the code, and must hold no flower word.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
-    show kChooseAnother, kYourTree;
+    show kChooseAnother;
 import 'package:habit_craft/quiet_room/lessons/lesson_end_widget.dart'
     show kSeeYourTree;
+import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
+    show kLittleTreeTitle;
 
 String _read(String path) =>
     File(path).readAsStringSync().replaceAll('\r\n', '\n');
@@ -48,21 +50,19 @@ final _flowerWord = RegExp(
     r'\b(garden|gardens|bud|buds|petal|petals|blossom|blossoms)\b',
     caseSensitive: false);
 
-/// The name each doc gives the Home stage-count card. The design doc names the two trees Big
-/// tree and Little tree and holds no "Your tree" (plan 2026-12-26-two-trees-and-design-gaps,
-/// Task 1.6, PIN-20), so it names the Little tree card. Task 5.1 renames [kYourTree] to the
-/// Little tree in the code and the lessons doc, and then both entries read the one constant.
+/// The name each doc gives the Home stage-count card. Both docs name the two trees Big tree and
+/// Little tree (plan 2026-12-26-two-trees-and-design-gaps, Tasks 1.6 and 5.1, PIN-20), so both
+/// entries read the one constant, [kLittleTreeTitle].
 final _cardNames = <String, String>{
-  'docs/japanese-lessons.md': kYourTree,
-  'docs/design/lessons-and-learning-tree.md': 'Little tree',
+  'docs/japanese-lessons.md': kLittleTreeTitle,
+  'docs/design/lessons-and-learning-tree.md': kLittleTreeTitle,
 };
 
-/// The see-link label each doc gives the tree card. D20 names the Little tree in See your tree,
-/// so the design doc reads "See your Little tree". Task 5.1 points both entries at
-/// [kSeeYourTree] once it renames the constant.
+/// The see-link label each doc gives the tree card: [kSeeYourTree], which names the Little
+/// tree (D20).
 final _seeLinks = <String, String>{
   'docs/japanese-lessons.md': kSeeYourTree,
-  'docs/design/lessons-and-learning-tree.md': 'See your Little tree',
+  'docs/design/lessons-and-learning-tree.md': kSeeYourTree,
 };
 
 void main() {

@@ -16,7 +16,7 @@
 //   column would cap the width, and the wide arm would never show.
 // * At the run's end the page shows What grew (lesson_end_widget.dart), with the lesson
 //   pill's fill before and after the run. Do it again starts a new run, which is a repeat
-//   once the first run has ended. See your tree shows the main goal's Little tree
+//   once the first run has ended. See your Little tree shows the main goal's Little tree
 //   (goal_tree_widget.dart, plan 2026-12-26, Task 3.1), or the Goals tab with no active goal,
 //   see `_seeTree`: a session marked as opened from a tree (`from=tree`) pops back to that
 //   tree. Since a pill opens the sheet lesson page (Task 5), no in-app tap sets the marker,
@@ -79,7 +79,7 @@ const String kLessonNotOpened = 'Could not open the lesson:';
 }
 
 /// Opens the session of lesson [lessonId]. The future completes when the session is popped.
-/// Under the router, See your tree pops the session, so the future completes and the caller
+/// Under the router, See your Little tree pops the session, so the future completes and the caller
 /// may await it and reread. A session with no tree marker then pushes the main goal's Little
 /// tree over the caller. A session with nothing beneath, as after a web reload, has no caller
 /// to complete.
@@ -88,7 +88,7 @@ const String kLessonNotOpened = 'Could not open the lesson:';
 /// lesson. With no router, as in a widget test, it pushes [LessonSessionPage] with what the
 /// caller already holds.
 ///
-/// A caller on a tree may pass [fromTree], so See your tree pops back to it and this future
+/// A caller on a tree may pass [fromTree], so See your Little tree pops back to it and this future
 /// completes (see [LessonSessionPage.fromTree]).
 Future<void> openLessonSession(
   BuildContext context,
@@ -140,7 +140,7 @@ class LessonSessionPage extends StatefulWidget {
   final String lessonId;
 
   /// Whether this session was opened from a tree, so that tree waits beneath it.
-  /// See your tree then pops back to it. The pop completes the push that
+  /// See your Little tree then pops back to it. The pop completes the push that
   /// [openLessonSession] awaits, and the tree rereads the record. The router completes a
   /// push only on a pop: a `go` to the goal tree route would keep the old tree's State with
   /// the fill from before the lesson.
@@ -258,8 +258,8 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         _runs++;
       });
 
-  /// See your tree: the main goal's Little tree (plan 2026-12-26, Task 3.1), or the Goals tab
-  /// with no active goal ([mainGoalIdOf], [goalTreeParams]). A session opened from a tree
+  /// See your Little tree: the main goal's Little tree (plan 2026-12-26, Task 3.1), or the Goals
+  /// tab with no active goal ([mainGoalIdOf], [goalTreeParams]). A session opened from a tree
   /// pops back to it ([LessonSessionPage.fromTree]). Under the router, a session from another
   /// caller, such as Today's lesson card, pops itself and pushes the goal tree route over the
   /// screen beneath. That screen stays on the stack, so Back returns to it, and the pop

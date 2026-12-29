@@ -416,7 +416,7 @@ void main() {
       // connection.
       expect(
           find.text(
-              'This sheet is no longer waiting for your check. Go back to Your tree.'),
+              'This sheet is no longer waiting for your check. Go back to Library > Lessons.'),
           findsOneWidget);
       expect(find.text(kSheetReviewNotInReviewLine), findsOneWidget);
       expect(find.text(kSheetReviewSaveFailedLine), findsNothing);
