@@ -11,7 +11,8 @@
 //     its own sheet with its own group and menu, and all its pages copy the upload's file
 //     and day. So a page that shares its upload with another shown page adds its place in
 //     the whole upload, such as "number.pdf · today · page 2" ([sheetPageNumbers]). A
-//     course sheet has no file, so it reads its title. The header ends with the sheet's menu ([sheetMenuKey]).
+//     course sheet has no file, so it reads its title.
+//     The header ends with the sheet's menu ([sheetMenuKey]).
 //   * The menu holds See on Goals, which opens the Goals tab. It holds no delete: delete
 //     waits for its own plan (PIN-12).
 //   * [SheetGoalsLink] is the page's link to the Goals tab.
