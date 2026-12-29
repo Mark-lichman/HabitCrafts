@@ -208,12 +208,6 @@ class SheetBranch {
 
   final LessonSheet sheet;
   final List<LessonPill> pills;
-
-  /// The Learning ticks across the branch's pills.
-  int get ticks => pills.fold(0, (sum, p) => sum + p.ticks);
-
-  /// The Learning ticks the branch's pills need.
-  int get need => pills.fold(0, (sum, p) => sum + p.need);
 }
 
 /// The whole learning tree: one branch per sheet.
@@ -230,9 +224,6 @@ class LearningTree {
 
   /// The growth of item [itemId] on a sheet, or null for an item on no sheet.
   ItemGrowth? item(String itemId) => _items[itemId];
-
-  /// True when the tree has no sheet.
-  bool get isEmpty => branches.isEmpty;
 }
 
 /// The learning tree of [sheets] over the fold's item states [mastery].
