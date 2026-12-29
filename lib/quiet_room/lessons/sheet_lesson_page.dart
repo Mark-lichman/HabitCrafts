@@ -63,7 +63,7 @@ import '/components/pages/quiet_room_mastery/topic_page_widget.dart'
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../tree/tree_panel_widget.dart' show lessonPillLabel;
-import '../tree/your_tree_widget.dart' show sheetBranchTitle;
+import '../tree/tree_labels.dart' show sheetBranchTitle;
 import 'lesson_builder.dart' show courseLessonSheets, withOwnSheetItems;
 import 'lesson_model.dart';
 import 'lesson_session_page.dart'

@@ -548,11 +548,17 @@ class LessonItem {
     this.en = '',
     this.picture,
     this.sameKana = false,
+    this.kanji = false,
   });
 
   /// The id the study record keys it by.
   final String id;
   final LessonItemKind kind;
+
+  /// True for a word made from a lean `kanji` item ([LeanItem.isKanji]). Its [kind] stays
+  /// [LessonItemKind.word], so the lesson teaches it as a word, and `ownSheetItems` keeps the
+  /// flag so the Big tree counts it toward Kanji (plan 2026-12-26, Task 3.3, PIN-18).
+  final bool kanji;
 
   /// The word as printed, or the pattern, sentence or table title.
   final String label;

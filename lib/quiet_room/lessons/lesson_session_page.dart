@@ -4,8 +4,8 @@
 // End state 15). `/quietRoomLessonSession?lesson=<lesson id>` opens one lesson, such as
 // `L02.1`. The home lesson card's Start lesson opens it (Task 13), and so does the sheet lesson
 // page's Start lesson (plan 2026-12-19-navigation-and-journeys, Task 4), through
-// [openLessonSession]. A lesson pill on Your tree opens the sheet lesson page (Task 5 of that
-// plan).
+// [openLessonSession]. A lesson pill on a goal's Little tree opens the sheet lesson page (Task
+// 5 of that plan; plan 2026-12-26, Task 2.2).
 //
 // The page reads the course's lessons itself (`courseLessonSheets`), so a link or a web
 // reload lands on the same lesson. A lesson id the course does not hold says so (S4).
@@ -16,12 +16,13 @@
 //   column would cap the width, and the wide arm would never show.
 // * At the run's end the page shows What grew (lesson_end_widget.dart), with the lesson
 //   pill's fill before and after the run. Do it again starts a new run, which is a repeat
-//   once the first run has ended. See your tree shows Your tree (your_tree_widget.dart),
-//   see `_seeTree`: a session marked as opened from Your tree (`from=tree`) pops back to that
+//   once the first run has ended. See your tree shows the main goal's Little tree
+//   (goal_tree_widget.dart, plan 2026-12-26, Task 3.1), or the Goals tab with no active goal,
+//   see `_seeTree`: a session marked as opened from a tree (`from=tree`) pops back to that
 //   tree. Since a pill opens the sheet lesson page (Task 5), no in-app tap sets the marker,
 //   and a link or a web reload with it still reaches this arm. Any other session under the
-//   router pushes Your tree over the screen beneath it, so Back returns to that screen, such
-//   as Today.
+//   router pushes the goal tree route over the screen beneath it, so Back returns to that
+//   screen, such as Today.
 // * A lesson on the learner's own sheet plays the sheet's cached role voices, and device
 //   speech for a line with none (role_audio.dart, plan 2026-12-16-sheet-upload-and-extraction,
 //   Task 6, D6). A course lesson keeps device speech.
@@ -42,7 +43,8 @@ import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/quiet_room/report_caught.dart';
 import '../tree/learning_tree.dart' show LessonPill;
 import '../tree/session_layout.dart' show LessonSessionScreen;
-import '../tree/your_tree_widget.dart' show YourTreeWidget;
+import '../goals/goal_tree_widget.dart'
+    show GoalTreeWidget, goalTreeParams, mainGoalIdOf, mainGoalTreeScreen;
 import 'lesson_builder.dart'
     show courseItemLookup, courseLessonSheets, lookupWithOwnSheets;
 import 'lesson_end_widget.dart';
@@ -56,11 +58,11 @@ const String kLessonParam = 'lesson';
 /// The route's query parameter that names the screen that opened the session.
 const String kLessonFromParam = 'from';
 
-/// [kLessonFromParam]'s value when the session was opened from Your tree. No in-app tap sets it
+/// [kLessonFromParam]'s value when the session was opened from a tree. No in-app tap sets it
 /// since Task 5, so only a link or a web reload carries it.
 const String kLessonFromTree = 'tree';
 
-/// Whether [from], the route's [kLessonFromParam] value, names Your tree.
+/// Whether [from], the route's [kLessonFromParam] value, names a tree.
 bool lessonFromTree(String? from) => from == kLessonFromTree;
 
 /// The line before the reason when the lesson does not open.
@@ -78,14 +80,15 @@ const String kLessonNotOpened = 'Could not open the lesson:';
 
 /// Opens the session of lesson [lessonId]. The future completes when the session is popped.
 /// Under the router, See your tree pops the session, so the future completes and the caller
-/// may await it and reread. A session with no tree marker then pushes Your tree over the
-/// caller. A session with nothing beneath, as after a web reload, has no caller to complete.
+/// may await it and reread. A session with no tree marker then pushes the main goal's Little
+/// tree over the caller. A session with nothing beneath, as after a web reload, has no caller
+/// to complete.
 ///
 /// Under the app's router it pushes the lesson session route, so the web address names the
 /// lesson. With no router, as in a widget test, it pushes [LessonSessionPage] with what the
 /// caller already holds.
 ///
-/// A caller on Your tree may pass [fromTree], so See your tree pops back to it and this future
+/// A caller on a tree may pass [fromTree], so See your tree pops back to it and this future
 /// completes (see [LessonSessionPage.fromTree]).
 Future<void> openLessonSession(
   BuildContext context,
@@ -136,10 +139,10 @@ class LessonSessionPage extends StatefulWidget {
   /// The lesson's id, such as `L02.1`.
   final String lessonId;
 
-  /// Whether this session was opened from Your tree, so that tree waits beneath it.
+  /// Whether this session was opened from a tree, so that tree waits beneath it.
   /// See your tree then pops back to it. The pop completes the push that
-  /// [openLessonSession] awaits, and Your tree rereads the record. The router completes a
-  /// push only on a pop: a `go` to the Your tree route would keep the old tree's State with
+  /// [openLessonSession] awaits, and the tree rereads the record. The router completes a
+  /// push only on a pop: a `go` to the goal tree route would keep the old tree's State with
   /// the fill from before the lesson.
   final bool fromTree;
 
@@ -255,33 +258,40 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         _runs++;
       });
 
-  /// See your tree. A session opened from Your tree pops back to it
-  /// ([LessonSessionPage.fromTree]). Under the router, a session from another caller, such
-  /// as Today's lesson card, pops itself and pushes Your tree over the screen beneath. That
-  /// screen stays on the stack, so Back returns to it, and the pop completes its await so it
-  /// reads itself again. With nothing beneath, as after a web reload, it goes to the Your
-  /// tree route. Your tree reads the record as it starts.
-  void _seeTree() {
+  /// See your tree: the main goal's Little tree (plan 2026-12-26, Task 3.1), or the Goals tab
+  /// with no active goal ([mainGoalIdOf], [goalTreeParams]). A session opened from a tree
+  /// pops back to it ([LessonSessionPage.fromTree]). Under the router, a session from another
+  /// caller, such as Today's lesson card, pops itself and pushes the goal tree route over the
+  /// screen beneath. That screen stays on the stack, so Back returns to it, and the pop
+  /// completes its await so it reads itself again. With nothing beneath, as after a web
+  /// reload, it goes to the goal tree route. The tree reads the record as it starts.
+  Future<void> _seeTree() async {
     final router = GoRouter.maybeOf(context);
+    final navigator = Navigator.of(context);
+    final back = router?.canPop() ?? navigator.canPop();
+    if (widget.fromTree && back) {
+      router != null ? router.pop() : navigator.pop();
+      return;
+    }
+    final goalId = await mainGoalIdOf();
+    if (!mounted) return;
+    final params = goalTreeParams(goalId);
     if (router != null) {
-      if (router.canPop()) {
+      if (back) {
         router.pop();
-        if (!widget.fromTree) {
-          unawaited(router.pushNamed<void>(YourTreeWidget.routeName));
-        }
+        unawaited(router.pushNamed<void>(GoalTreeWidget.routeName,
+            queryParameters: params));
       } else {
-        context.goNamed(YourTreeWidget.routeName);
+        context.goNamed(GoalTreeWidget.routeName, queryParameters: params);
       }
       return;
     }
-    final navigator = Navigator.of(context);
-    if (widget.fromTree && navigator.canPop()) {
-      navigator.pop();
-      return;
-    }
+    final sheets = _sheets;
     unawaited(navigator.pushReplacement(MaterialPageRoute<void>(
-      builder: (_) => YourTreeWidget(
-          store: _store, sheets: _sheets, lookup: _lookup, clock: widget.clock),
+      builder: (_) => mainGoalTreeScreen(goalId,
+          store: _store,
+          loadSheets: sheets == null ? null : () async => sheets,
+          clock: widget.clock),
     )));
   }
 
@@ -298,7 +308,7 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         pill: end.$2,
         pillBefore: _before,
         onAgain: _again,
-        onSeeTree: _seeTree,
+        onSeeTree: () => unawaited(_seeTree()),
       );
     } else {
       body = LessonSessionScreen(

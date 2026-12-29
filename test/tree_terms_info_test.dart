@@ -1,9 +1,10 @@
-// Tree words and their "i" notes on Today and Your tree (plan
-// 2026-12-19-navigation-and-journeys, Task 14, D8, PIN-8, D16, PIN-16, End state 10).
+// Tree words and their "i" notes on Today (plan 2026-12-19-navigation-and-journeys, Task 14,
+// D8, PIN-8, D16, PIN-16, End state 10).
 //
 // Today's practice card reads "N to water" and "M to plant", each with its plain word beside
-// it. Each tree term on Today and Your tree, water, plant and the stage names, has an "i"
-// that opens a short note with a link to How your tree grows. Today asks the study habit once
+// it. Each tree term on Today, water, plant and the stage names on its tree card, has an "i"
+// that opens a short note with a link to How your tree grows. The Library's tree page, whose
+// crown carried the stage names too, is retired (plan 2026-12-26, Task 3.1). Today asks the study habit once
 // and shows one first-run tip once. The stage names stay as `stageName()` shows them, and
 // `ItemStage` keeps its stored names.
 
@@ -22,12 +23,10 @@ import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_w
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_end_widget.dart'
     show stageName;
-import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/study_habit.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 import 'package:habit_craft/quiet_room/tree/tree_guide_page.dart';
 import 'package:habit_craft/quiet_room/tree/tree_term_info.dart';
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 import 'jp_screen_harness.dart';
 
@@ -229,45 +228,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(treeTermNoteKey(TreeTerm.water)), findsNothing);
       expect(find.byType(TreeGuidePage), findsNothing);
-    });
-  });
-
-  group('each tree term on Your tree has an "i" (End state 10)', () {
-    testWidgets('the stage names open their note, then How your tree grows',
-        (tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      const sheets = [
-        LessonSheet(id: 'L01', number: 1, title: 'Greetings', lessons: [
-          Lesson(
-            sheetId: 'L01',
-            number: 1,
-            items: [
-              LessonItem(
-                  id: 'w1',
-                  kind: LessonItemKind.word,
-                  label: 'おはよう',
-                  kana: 'おはよう'),
-            ],
-            tries: [],
-            minutes: 1,
-          ),
-        ]),
-      ];
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: YourTreeView(
-            tree: learningTreeOf(
-                sheets: sheets, mastery: const {}, formatsOf: (_) => null),
-            onOpenLesson: (_) {},
-            onAddSheet: () {},
-          ),
-        ),
-      ));
-      await tester.pumpAndSettle();
-      await openNoteThenGuide(tester, find.byKey(const ValueKey('tree-crown')),
-          TreeTerm.stages, treeTermNote(TreeTerm.stages));
     });
   });
 

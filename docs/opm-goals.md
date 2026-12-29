@@ -6,8 +6,9 @@ starter tree, Task 9 (D4, End state 5):
 - **SD — Goal Pursuing**: big goal, small goal (a skill) with its gate and roots, small goal
   setup, skill status, "I did it", and the two in-zoomed processes.
 - **SD1 — Starter Tree Building**: the starter tree module (`lib/quiet_room/goals/starter_tree.dart`)
-  with its four templates, and the review screen where the learner keeps, edits or removes each
-  skill before Save.
+  with its four templates. It is template data with no review screen: the starter tree screen,
+  its route and its Save are retired (plan 2026-12-26, Task 3.1), so the module only proposes
+  and nothing saves from it.
 - **SD2 — Live Syncing**: one account open on the phone and the web. Each app reloads the course
   when the manifest changes, shows a goal saved on the other device, and pulls an answer given
   on the other device, with no restart and no resume.
@@ -46,8 +47,8 @@ OPL sentences:
 2. **Big Goal** can be active, paused, dropped or complete.
 3. **Starter Tree Building** requires **Big Goal**, **Course**, **Study Record** and the
    **Small Goals** of the same **Big Goal** that are active and not done, locked or not (a skill
-   they cover is left out, see SD1 sentence 8). It yields **Small Goal** for every kept skill
-   when the learner taps Save. It zooms into SD1.
+   they cover is left out, see SD1 sentence 8). It yields a proposal that no screen shows and
+   nothing saves, so it yields no **Small Goal**. It zooms into SD1.
 4. **Learner** handles **Small Goal Setting**, which yields one **Small Goal** at a time, by hand.
 5. **Small Goal** consists of a can-do, its tools (items), a key phrase, 3 success questions,
    its days, **Gate** and **Roots**. **Gate** lists the small goals that must be done first.
@@ -66,7 +67,8 @@ OPL sentences:
 
 1. **Sheet Gathering** requires **Course** and **Study Record**. It yields
    **Open Lesson Sheets**: every word and grammar lesson sheet with an item still in Learning.
-2. **Learner** handles **Template Picking**, which yields **Starter Template**, one of four.
+2. **Starter Template** is one of four, named by the caller of `starterTree`. No screen in the
+   app calls it, so no learner picks one.
 3. **Talk with a person** consumes **Open Lesson Sheets** and yields **Proposed Skills**: up to
    4 topic skills and a repair skill with no gate, a story skill gated on all of them, and an
    advice skill gated on the story skill.
@@ -88,12 +90,9 @@ OPL sentences:
    (on each that does) and on the left-out skill's own gate, and starts after its end day (the
    last one) and after each skill of that gate ends. The kanji waiting
    skill of a Read a book tree is left out when an existing **Small Goal** waits on kanji items.
-9. **Learner** handles **Starter Tree Reviewing**, which changes **Starter Tree**: a skill is
-   removed or edited. Nothing saves yet.
-10. **Starter Tree Saving** consumes **Starter Tree** on the Save tap and yields **Small Goals**,
-    all at once, each gate naming small goal ids, in **Firestore** (`users/{uid}/jp_goals`), in
-    one batch. A gated skill shows as locked. A waiting kanji
-    skill also carries the gate id 'kanji items', which names no skill, so it stays locked.
+9. **Starter Tree** is the end of the in-zoom: no screen shows it for review and nothing saves
+   it. The starter tree screen, its review and its Save are retired (plan 2026-12-26, Task 3.1).
+   A waiting kanji skill carries the gate id 'kanji items', which names no skill.
 
 ## SD2 — Live Syncing
 

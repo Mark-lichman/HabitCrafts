@@ -2,8 +2,10 @@
 //
 // The goal offer of a learner's own study sheet (plan 2026-12-16-sheet-upload-and-extraction,
 // Task 5, D4, PIN-4). After Looks right the review screen (sheet_review_widget.dart) opens
-// the offer. It lists the small goals Your tree shows ([treeGoalsOf]), read through the app's
-// shared goal source ([sharedGoalSource]) when no source is passed. The learner picks the
+// the offer. It lists the small goals a sheet can be linked to ([treeGoalsOf],
+// tree_labels.dart), read through the app's shared goal source ([sharedGoalSource]) when no
+// source is passed. The goal picked at Add a sheet ([kSheetPickedGoalField]) starts chosen
+// (plan 2026-12-26, Task 3.1, PIN-3), so Link still saves and runs the sort. The learner picks the
 // goals the sheet helps with, and Link stores their ids in the material's [kGoalIdsField],
 // with the material's lean sheet ids in [kLeanSheetIdsField]. The links sit on the material,
 // never on the goal document, because a goal save replaces the whole goal document. The
@@ -24,8 +26,15 @@
 // as an untitled table has, is left out of the request ([sheetSortItemsOf]), and a long field
 // is cut ([skillSortRequestOf]), so one such item never costs the sheet its sort.
 //
-// Your tree reads the links ([SheetGoalLinks.bySheet]) and hands them to the tree model
-// (learning_tree.dart): a linked goal is no gap, and the sheet shows under it.
+// Each goal's Little tree reads the links ([SheetGoalLinks.bySheet], goal_tree_widget.dart):
+// a linked skill is no gap, and the sheet's sheet skill shows on the tree while a lesson sits
+// in it, and always for a subject that is not vetted.
+//
+// Add a sheet asks which goal first ([pickSheetGoal], [SheetGoalPickerPage], plan 2026-12-26,
+// Task 3.1, #638). It lists the same small goals as the offer. A goal gap's Add a sheet for
+// this goal skips the picker, since its goal is known. With no goal to offer, or when the
+// goals do not load, the picker does not open and the upload opens with no goal. None of
+// these also goes on with no goal, so an upload is never blocked.
 
 import 'dart:async';
 
@@ -42,7 +51,8 @@ import '/quiet_room/lessons/lesson_model.dart' show LessonItem, LessonSheet;
 import '/quiet_room/materials.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
-import '/quiet_room/tree/your_tree_widget.dart' show treeGoalsOf;
+import '/quiet_room/sheets/sheet_upload.dart' show kSheetPickedGoalField;
+import '/quiet_room/tree/tree_labels.dart' show treeGoalsOf;
 
 /// The goal offer's words.
 const String kGoalOfferTitle = 'Link this sheet to a goal';
@@ -54,7 +64,15 @@ const String kGoalOfferSavingLine = 'Saving…';
 const String kGoalOfferSaveFailedLine =
     'That did not save. Check the connection and try again.';
 
+/// The goal picker's words (Add a sheet, plan 2026-12-26, Task 3.1, #638).
+const String kSheetGoalPickTitle = 'Which goal is this sheet for?';
+const String kSheetGoalPickLine =
+    'Pick the goal first. After the sheet is read, you can link it to more goals.';
+const String kSheetGoalPickNoneLabel = 'None of these';
+
 /// The reasons a failure carries to the crash reporter.
+const String kSheetGoalPickLoadReason = 'goal picker goals load';
+const String kPickedGoalReadReason = 'goal offer picked goal read';
 const String kGoalLinkSaveReason = 'goal offer link';
 const String kGoalOfferLoadReason = 'goal offer goals load';
 const String kGoalLinksReadReason = 'goal links read';
@@ -253,6 +271,14 @@ class SheetGoalLinks {
     return update(materialId, fields).timeout(timeout);
   }
 
+  /// The small goal id the learner picked at Add a sheet for the material [materialId]
+  /// ([kSheetPickedGoalField]), or null when none was picked.
+  Future<String?> pickedGoal(String materialId) async {
+    final snap = await _materials.doc(materialId).get().timeout(timeout);
+    final id = snap.data()?[kSheetPickedGoalField];
+    return id is String && id.isNotEmpty ? id : null;
+  }
+
   /// Each ready sheet's lean sheet id to the goal ids it is linked to ([goalLinksBySheet]).
   Future<Map<String, Set<String>>> bySheet() async {
     final snap = await _materials.get().timeout(timeout);
@@ -288,12 +314,21 @@ Future<void> openGoalOffer(
     return;
   }
   if (offer.isEmpty || !context.mounted) return;
+  // The goal picked at Add a sheet starts chosen. A failed read starts with none (reported).
+  String? picked;
+  try {
+    picked = await links.pickedGoal(materialId);
+  } catch (e, s) {
+    reportCaught(e, s, reason: kPickedGoalReadReason);
+  }
+  if (!context.mounted) return;
   await Navigator.of(context).push<void>(MaterialPageRoute(
     builder: (_) => GoalOfferPage(
       links: links,
       materialId: materialId,
       leanSheetIds: leanSheetIds,
       goals: offer,
+      chosen: {if (picked != null) picked},
       items: items,
       subject: subject,
       sort: sort,
@@ -310,6 +345,7 @@ class GoalOfferPage extends StatefulWidget {
     required this.materialId,
     required this.leanSheetIds,
     required this.goals,
+    this.chosen = const {},
     this.items = const [],
     this.subject = kSubjectJapanese,
     this.sort,
@@ -322,6 +358,10 @@ class GoalOfferPage extends StatefulWidget {
 
   /// The small goals to offer, in the order shown.
   final List<SmallGoal> goals;
+
+  /// The goal ids that start chosen: the goal picked at Add a sheet (PIN-3). An id that is
+  /// not in [goals] is left out.
+  final Set<String> chosen;
 
   /// The sheet's items, for the AI sort ([sheetSortItemsOf]).
   final List<SheetSortItem> items;
@@ -344,6 +384,15 @@ class _GoalOfferPageState extends State<GoalOfferPage> {
   final Set<String> _chosen = {};
   bool _busy = false;
   bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _chosen.addAll([
+      for (final g in widget.goals)
+        if (widget.chosen.contains(g.id)) g.id
+    ]);
+  }
 
   /// The last sort's goal ids and map, so a Link retried after a failed save sorts the same
   /// goals only once.
@@ -473,6 +522,103 @@ class _GoalOfferPageState extends State<GoalOfferPage> {
                       ),
                     ],
                   ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the goal picker of Add a sheet returned: the small goal the learner picked, or null
+/// for None of these, or when no goal could be offered.
+class SheetGoalPick {
+  const SheetGoalPick(this.goalId);
+
+  final String? goalId;
+}
+
+/// Asks which goal a new sheet is for, before its upload (plan 2026-12-26, Task 3.1, #638).
+/// Reads the goals from [goals], or the app's shared goal source when null. Completes with
+/// the pick, or null when the learner went back. With no goal to offer, or when the goals
+/// fail or pass [timeout] (reported), it opens nothing and completes with no goal, so the
+/// upload still opens.
+Future<SheetGoalPick?> pickSheetGoal(
+  BuildContext context, {
+  GoalSource? goals,
+  Duration timeout = kSheetReadTimeout,
+}) async {
+  List<SmallGoal> offer;
+  try {
+    offer = treeGoalsOf(
+        await (goals ?? sharedGoalSource()).load().timeout(timeout));
+  } catch (e, s) {
+    reportCaught(e, s, reason: kSheetGoalPickLoadReason);
+    return const SheetGoalPick(null);
+  }
+  if (offer.isEmpty) return const SheetGoalPick(null);
+  if (!context.mounted) return null;
+  return Navigator.of(context).push<SheetGoalPick>(MaterialPageRoute(
+    builder: (_) => SheetGoalPickerPage(goals: offer),
+  ));
+}
+
+/// The goal picker of Add a sheet: one row per small goal, and None of these. A tap pops
+/// with the pick.
+class SheetGoalPickerPage extends StatelessWidget {
+  const SheetGoalPickerPage({super.key, required this.goals});
+
+  /// The small goals to offer, in the order shown.
+  final List<SmallGoal> goals;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = QuietRoomTokens.of(context);
+    return Scaffold(
+      backgroundColor: t.canvas,
+      appBar: AppBar(
+        backgroundColor: t.canvas,
+        foregroundColor: t.ink,
+        elevation: 0,
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: QuietRoomMetrics.readMax),
+              child: Padding(
+                padding: const EdgeInsets.all(QuietRoomMetrics.gutter),
+                child: Column(
+                  key: const ValueKey('sheet-goal-picker'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const QrHeading(kSheetGoalPickTitle),
+                    const SizedBox(height: QuietRoomMetrics.space8),
+                    Text(kSheetGoalPickLine, style: qrText(t, size: 15)),
+                    const SizedBox(height: QuietRoomMetrics.space16),
+                    for (final g in goals) ...[
+                      QrSecondaryButton(
+                        key: ValueKey('sheet-goal-pick ${g.id}'),
+                        label: g.canDo,
+                        onPressed: () =>
+                            Navigator.of(context).pop(SheetGoalPick(g.id)),
+                      ),
+                      const SizedBox(height: QuietRoomMetrics.space8),
+                    ],
+                    const SizedBox(height: QuietRoomMetrics.space8),
+                    Align(
+                      child: QrQuietLink(
+                        key: const ValueKey('sheet-goal-pick-none'),
+                        label: kSheetGoalPickNoneLabel,
+                        onPressed: () => Navigator.of(context)
+                            .pop(const SheetGoalPick(null)),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -15,8 +15,9 @@
 // 7): each skill holds its lessons as pills in the four LTSheets states, with the legend and
 // the just-done ring, and no lesson draws outside a skill branch. A sheet skill carries its
 // upload's title with Vocabulary and Grammar groups, and shows on every linked goal's Little
-// tree. A sheet in a subject that is not vetted shows "Not yet available for this subject"
-// and a Request button that saves and then reads "Requested". The goldens under test/goldens/
+// tree while a lesson sits in it, and always for a subject that is not vetted. A sheet in a
+// subject that is not vetted shows "Not yet available for this subject" and a Request button
+// that saves and then reads "Requested". The goldens under test/goldens/
 // hold one lesson pill per state; after a deliberate change, run
 // `flutter test --update-goldens test/goal_tree_test.dart` and review the new images.
 //
@@ -1576,7 +1577,8 @@ void main() {
         SubjectRequestStore? requests,
         double width = 1000,
         Future<void> Function(JpStoreMemory store)? seed,
-        void Function()? onLoadSheets}) async {
+        void Function()? onLoadSheets,
+        List<LessonSheet>? sheets}) async {
       final store = await tester.runAsync(() async {
         final s = await storeWith(coffeeMastery());
         await seed?.call(s);
@@ -1594,7 +1596,7 @@ void main() {
           catalog: catalog,
           loadSheets: () async {
             onLoadSheets?.call();
-            return littleSheets();
+            return sheets ?? littleSheets();
           },
           loadSheetGoals: () async =>
               links ??
@@ -1811,6 +1813,74 @@ void main() {
       }
     });
 
+    // The carried defect of Task 2.2 (plan 2026-12-26, Task 3.1, PIN-9, operator ruling
+    // 2026-12-28, fork A): a linked vetted sheet whose every item the AI sort placed under a
+    // goal skill holds no lesson in its sheet skill, so it draws no empty titled branch.
+    final sorted = sheetSkillId('s1');
+    List<LessonSheet> sortedSheets() => [
+          ...littleSheets(),
+          LessonSheet(
+            id: 's1',
+            number: null,
+            title: 'Coffee words',
+            own: true,
+            sheetSkill: SheetSkill(id: sorted, title: 'Coffee words'),
+            lessons: [
+              Lesson(
+                  sheetId: 's1',
+                  number: 1,
+                  items: const [
+                    LessonItem(
+                        id: 's1-w1', kind: LessonItemKind.word, label: 's1-w1')
+                  ],
+                  tries: const [],
+                  minutes: 1,
+                  skillId: 'order'),
+            ],
+          ),
+        ];
+
+    test(
+        'a linked vetted sheet whose every item sorts under goal skills has no '
+        'sheet skill, and an unvetted one keeps its branch', () {
+      final goals = twoActiveGoals();
+      final coffee = littleTreeLessonsOf(
+        goal: goals.bigGoals.firstWhere((b) => b.id == 'coffee'),
+        smallGoals: goals.smallGoals,
+        sheets: sortedSheets(),
+        mastery: coffeeMastery(),
+        formatsOf: (_) => const {},
+        sheetGoals: {
+          'm1': {'order'},
+          'f1': {'greet'},
+          's1': {'order'},
+        },
+      );
+      expect([for (final s in coffee.sheetSkills) s.skill.id], [menu, french]);
+      expect([for (final p in coffee.bySkill['order']!) p.lesson.id],
+          contains('s1.1'));
+    });
+
+    testWidgets(
+        'a linked vetted sheet whose every item sorts under goal skills draws '
+        'no sheet skill branch', (tester) async {
+      await pumpLittle(tester, 'coffee', sheets: sortedSheets(), links: {
+        'm1': {'order'},
+        'f1': {'greet'},
+        's1': {'order'},
+      });
+      expect(find.byKey(ValueKey('tree-sheet-skill $sorted')), findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('tree-branch-order')),
+              matching: lessonPill('s1.1')),
+          findsOneWidget);
+      // The other sheet skills still draw.
+      expect(find.byKey(ValueKey('tree-sheet-skill $menu')), findsOneWidget);
+      expect(find.byKey(ValueKey('tree-sheet-skill $french')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets(
         'a sheet linked to two goals shows its sheet skill on both '
         'goals\' Little trees', (tester) async {
@@ -1931,6 +2001,24 @@ void main() {
       for (final s in kVettedSubjects) {
         expect(rule, contains(s), reason: '$s is not in the subject rule');
       }
+    });
+
+    // The design doc states when a sheet skill shows as `littleTreeLessonsOf` draws it (plan
+    // 2026-12-26, Task 3.1, PIN-9, operator ruling 2026-12-28, fork A): an empty vetted sheet
+    // skill is left out, and an unvetted one always shows.
+    test(
+        'the design doc says a sheet skill shows while a lesson sits in it, '
+        'and always for a subject that is not vetted', () {
+      final flat = File('docs/design/lessons-and-learning-tree.md')
+          .readAsStringSync()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      const shows = "The sheet skill shows on every linked goal's Little tree";
+      expect(
+          flat,
+          contains('$shows while a lesson sits in it, and always for a '
+              'subject that is not vetted.'));
+      expect(flat, isNot(contains('$shows.')),
+          reason: 'the doc says an empty vetted sheet skill shows');
     });
   });
 

@@ -466,8 +466,8 @@ class _MaterialStepState extends State<MaterialStep> {
 
 /// Opens the next-update sheet (D3). It completes true when the learner asks for the samples.
 ///
-/// With [offerSample] false, as on Your tree (plan 2026-12-16-lessons-and-learning-tree,
-/// Task 11), which has no sample list to open, the sheet shows [kNextUpdateOnlyLine] and
+/// With [offerSample] false, as on the sheet job page (sheet_job_widget.dart), which has no
+/// sample list to open, the sheet shows [kNextUpdateOnlyLine] and
 /// Close only, so it offers no button that leads nowhere.
 Future<bool?> showNextUpdateSheet(BuildContext context,
         {bool offerSample = true}) =>

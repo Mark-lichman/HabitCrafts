@@ -312,12 +312,19 @@ class ItemDef implements ItemDefLike {
     this.lesson,
     this.prereqs = const [],
     this.sheetId,
+    this.kanji = false,
   });
 
   @override
   final String id;
   @override
   final ItemKind kind;
+
+  /// True for a word of the learner's own sheet made from a lean `kanji` item. Its [kind]
+  /// stays [ItemKind.word] (the data model has no kanji kind), and the Big tree counts it
+  /// toward Kanji, not Words (`coreSkillsOf`, plan 2026-12-26, Task 3.3, PIN-18). Always
+  /// false for an item of the course.
+  final bool kanji;
 
   /// The learner's own sheet the item comes from (plan 2026-12-16-sheet-upload-and-extraction,
   /// `ownSheetItems` in lesson_builder.dart), or null for an item of the course. Its probes
