@@ -97,6 +97,7 @@ import '/quiet_room/study_habit.dart';
 import '/quiet_room/tree/learning_tree.dart'
     show ItemStage, LearningTree, learningTreeOf, stageCountOf;
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
+import '/quiet_room/tree/lesson_pill.dart' show sheetNamesOf;
 import '/quiet_room/tree/tree_term_info.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
     show mainGoalIdOf, openMainGoalTree;
@@ -486,13 +487,22 @@ class HomeLesson {
     return null;
   }
 
-  /// [lesson]'s title: its sheet's branch title and its number, as its pill reads.
+  /// [lesson]'s title: its sheet's name and its number, as its pill reads. Two pages of one
+  /// upload that would read one name add their page position ([sheetNamesOf]), such as
+  /// "Snack menu, page 2 · Lesson 1". The rule compares the course's sheets that hold a lesson.
   String titleOf(Lesson lesson) {
     final s = sheetOf(lesson);
     return s == null
         ? lessonPillLabel(lesson)
-        : lessonPillLabel(lesson, sheetTitle: sheetBranchTitle(s));
+        : lessonPillLabel(lesson,
+            sheetTitle: _names[s.id] ?? sheetBranchTitle(s));
   }
+
+  /// The name of each sheet that holds a lesson ([sheetNamesOf]), by sheet id.
+  Map<String, String> get _names => sheetNamesOf([
+        for (final s in sheets)
+          if (s.lessons.isNotEmpty) s
+      ], sheets);
 }
 
 /// The home lesson of [standing] over the fold's item states [mastery]. [formatsOf] names an

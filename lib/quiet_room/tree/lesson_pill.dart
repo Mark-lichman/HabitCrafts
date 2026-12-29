@@ -107,23 +107,18 @@ String lessonPillSemanticsLabel(LessonPill pill,
   return justDone ? '$line, $kPillJustDoneLine' : line;
 }
 
-/// Each lesson id of one branch's [pills] to its pill label ([lessonPillLabel]), named after
-/// its own sheet among [sheets] ([sheetBranchTitle], as Library > Lessons, Tonight and the
-/// sheet lesson page name it). Two or more pages of one upload in the branch that share a sheet
-/// name, from equal or blank titles, add their page position, such as "Coffee words, page 2".
-/// The position counts the upload's pages in [sheets] order, from 1. A pill whose sheet is not
-/// in [sheets] reads "Lesson N". Pure.
-Map<String, String> lessonPillLabelsOf(
-    Iterable<LessonPill> pills, Iterable<LessonSheet> sheets) {
-  final all = sheets.toList();
-  final byId = {for (final s in all) s.id: s};
-  final inBranch = {
-    for (final p in pills)
-      if (byId[p.lesson.sheetId] case final s?) s.id: s
-  };
-  // The sheets of the branch under each upload and sheet name.
+/// Each sheet of [shown] to the name a screen shows for it, by sheet id: its title
+/// ([sheetBranchTitle]). Two or more shown pages of one upload that share that title, from
+/// equal or blank titles, add their page position, such as "Coffee words, page 2". The
+/// position counts the upload's pages in [all] order, from 1, shown or not. The Little tree
+/// pill ([lessonPillLabelsOf]), Tonight (`HomeLesson.titleOf`) and the sheet lesson page all
+/// call this one rule. Pure.
+Map<String, String> sheetNamesOf(
+    Iterable<LessonSheet> shown, Iterable<LessonSheet> all) {
+  final sheets = {for (final s in shown) s.id: s};
+  // The shown sheets under each upload and sheet name.
   final named = <(String, String), Set<String>>{};
-  for (final s in inBranch.values) {
+  for (final s in sheets.values) {
     if (s.sheetSkill case final skill?) {
       (named[(skill.id, sheetBranchTitle(s))] ??= {}).add(s.id);
     }
@@ -139,7 +134,20 @@ Map<String, String> lessonPillLabelsOf(
     return '$name, page ${pages.indexOf(s.id) + 1}';
   }
 
-  final names = {for (final s in inBranch.values) s.id: nameOf(s)};
+  return {for (final s in sheets.values) s.id: nameOf(s)};
+}
+
+/// Each lesson id of one branch's [pills] to its pill label ([lessonPillLabel]), named after
+/// its own sheet among [sheets] ([sheetNamesOf] over the branch's sheets, as Tonight and the
+/// sheet lesson page name it). A pill whose sheet is not in [sheets] reads "Lesson N". Pure.
+Map<String, String> lessonPillLabelsOf(
+    Iterable<LessonPill> pills, Iterable<LessonSheet> sheets) {
+  final all = sheets.toList();
+  final byId = {for (final s in all) s.id: s};
+  final names = sheetNamesOf([
+    for (final p in pills)
+      if (byId[p.lesson.sheetId] case final s?) s
+  ], all);
   return {
     for (final p in pills)
       p.lesson.id:
