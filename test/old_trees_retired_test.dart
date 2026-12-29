@@ -313,8 +313,9 @@ void main() {
       expect(kLittleTreeTitle, 'Little tree');
     });
 
-    test("a sheet's title is its title, else its lesson label, else its id",
-        () {
+    test(
+        "a sheet's title is its title, else its upload's title, else its "
+        'lesson label, else its id', () {
       expect(
           sheetBranchTitle(const LessonSheet(
               id: 'L30', number: 30, title: 'At the cafe', lessons: [])),
@@ -327,6 +328,37 @@ void main() {
           sheetBranchTitle(const LessonSheet(
               id: 'sheetA', number: null, title: '', lessons: [])),
           'sheetA');
+      // An uploaded page with a blank title reads its upload's title on every screen: Library
+      // > Lessons, Tonight, the sheet lesson page and the Little tree pill (PIN-9).
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u1a',
+              number: null,
+              title: '',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u1', title: 'Snack menu'),
+              lessons: [])),
+          'Snack menu');
+      // A titled page keeps its own title over the upload's.
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u1b',
+              number: null,
+              title: 'Drinks',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u1', title: 'Snack menu'),
+              lessons: [])),
+          'Drinks');
+      // A blank upload title falls through to the id.
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u2a',
+              number: null,
+              title: '',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u2', title: ''),
+              lessons: [])),
+          'u2a');
     });
 
     test(

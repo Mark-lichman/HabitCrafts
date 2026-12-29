@@ -5,12 +5,14 @@
 // them:
 //   * [kLittleTreeTitle], the title of Home's tree card;
 //   * [sheetBranchTitle], the title a sheet shows on the Library's Lessons rows, the sheet
-//     lesson page and Home's lesson card;
+//     lesson page, Home's lesson card and the Little tree pill;
 //   * [treeGoalsOf], the small goals the goal offer (goal_linking_widget.dart) and the goal
 //     picker of Add a sheet list.
 // The two trees are the Big tree (the subject tree: goals as branches, the fixed core skills)
 // and the Little tree (one goal's tree: skills as branches, lessons inside), plan 2026-12-26,
 // Task 5.1, D20, PIN-20.
+// [sheetBranchTitle] holds the upload title fallback (PIN-9), so the Little tree pill and the
+// other screens name a sheet one way.
 
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart' show GoalSnapshot;
@@ -21,9 +23,14 @@ import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 /// button and its panel.
 const String kLittleTreeTitle = 'Little tree';
 
-/// The title of [sheet]: its title, else its lesson label, else its id.
+/// The title of [sheet]: its title, else its upload's title ([LessonSheet.sheetSkill]), else
+/// its lesson label, else its id. Every screen names a sheet this way: Library > Lessons,
+/// Tonight, the sheet lesson page and the Little tree pill. An uploaded page has no number,
+/// so a blank-title page with no upload title reads its raw id.
 String sheetBranchTitle(LessonSheet sheet) {
   if (sheet.title.isNotEmpty) return sheet.title;
+  final upload = sheet.sheetSkill?.title ?? '';
+  if (upload.isNotEmpty) return upload;
   final n = sheet.number;
   return n == null ? sheet.id : lessonLabel(n);
 }
