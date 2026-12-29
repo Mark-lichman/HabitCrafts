@@ -3,7 +3,7 @@
 //
 // After Looks right, the review screen opens the goal offer. The offer reads the goals through
 // the app's shared goal source and stores the chosen goal ids in the material's `goalIds`,
-// never on the goal document. The tree model reads the links: a linked goal is no gap, and
+// never on the goal document. The Little tree reads the links: a linked goal is no gap, and
 // the goal's Little tree shows the sheet's skill. A goal with no linked sheet stays a gap. The
 // review opens from Check it in the Library's sheet jobs (SheetJobsPanel), where the retired
 // Library tree page once held it (plan 2026-12-26, Task 3.1).
@@ -31,7 +31,6 @@ import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/materials.dart';
 import 'package:habit_craft/quiet_room/sheets/goal_linking_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_review_widget.dart';
-import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
     show SheetJobsPanel;
 
@@ -247,93 +246,11 @@ Future<void> _pumpReview(WidgetTester tester, _Harness h,
   await tester.pumpAndSettle();
 }
 
-LessonSheet _sheet(String id, List<String> itemIds) =>
-    LessonSheet(id: id, number: null, title: id, lessons: [
-      Lesson(
-        sheetId: id,
-        number: 1,
-        items: [
-          for (final i in itemIds)
-            LessonItem(id: i, kind: LessonItemKind.word, label: i),
-        ],
-        tries: const [],
-        minutes: 1,
-      ),
-    ]);
-
 void main() {
   // The Little tree's runAsync turns would let a Google Fonts fetch fail into a test.
   setUpAll(holdHttpRequests);
 
-  group('The tree model reads the links (PIN-4)', () {
-    test(
-        'a linked goal is no gap and its sheet carries it, and a goal with no linked '
-        'sheet stays a gap', () {
-      final goals = [
-        _skill('k1', 'Order a drink', ['zz1']),
-        _skill('k2', 'Ask for the bill', ['zz2']),
-      ];
-      final unlinked = learningTreeOf(
-        sheets: [
-          _sheet('sheetA', ['a1'])
-        ],
-        mastery: const {},
-        formatsOf: (_) => null,
-        smallGoals: goals,
-      );
-      expect([for (final g in unlinked.gaps) g.skill.id], ['k1', 'k2']);
-      expect(unlinked.branches.single.goals, isEmpty);
-
-      final tree = learningTreeOf(
-        sheets: [
-          _sheet('sheetA', ['a1'])
-        ],
-        mastery: const {},
-        formatsOf: (_) => null,
-        smallGoals: goals,
-        sheetGoals: {
-          'sheetA': {'k1'},
-        },
-      );
-      expect([for (final g in tree.gaps) g.skill.id], ['k2']);
-      expect([for (final g in tree.branches.single.goals) g.id], ['k1']);
-    });
-
-    test(
-        'a link to a sheet that is not on the tree, or to a goal not shown, '
-        'fills no gap', () {
-      final tree = learningTreeOf(
-        sheets: [
-          _sheet('sheetA', ['a1'])
-        ],
-        mastery: const {},
-        formatsOf: (_) => null,
-        smallGoals: [
-          _skill('k1', 'Order a drink', ['zz1'])
-        ],
-        sheetGoals: {
-          'sheetB': {'k1'},
-          'sheetA': {'gone'},
-        },
-      );
-      expect([for (final g in tree.gaps) g.skill.id], ['k1']);
-      expect(tree.branches.single.goals, isEmpty);
-    });
-
-    test('a goal whose items sit on a sheet is still no gap', () {
-      final tree = learningTreeOf(
-        sheets: [
-          _sheet('L01', ['zz1'])
-        ],
-        mastery: const {},
-        formatsOf: (_) => null,
-        smallGoals: [
-          _skill('k1', 'Order a drink', ['zz1'])
-        ],
-      );
-      expect(tree.gaps, isEmpty);
-    });
-
+  group('The goal links (PIN-4)', () {
     test('the links come from ready sheet materials only', () {
       final links = goalLinksBySheet([
         CourseMaterial.fromMap('m1', const {
