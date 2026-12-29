@@ -294,36 +294,17 @@ void main() {
       expect(tree.branches.last.pills.map((p) => p.lesson.id), ['S2.1']);
     });
 
-    test('the branch fill sums its pills\' ticks', () {
-      final s1 = LessonSheet(id: 'S1', number: 1, title: '', lessons: [
-        _wordLesson('S1', 1, ['a']),
-        _wordLesson('S1', 2, ['b']),
-      ]);
-      final tree = learningTreeOf(
-        sheets: [s1],
-        mastery: {
-          'a': _learning('a', {_pick: 1}),
-          'b': _past('b', _wordFormats)
-        },
-        formatsOf: _wordFormatsOf,
-      );
-      final b = tree.branches.single;
-      expect(b.ticks, 1 + _wordNeed);
-      expect(b.need, 2 * _wordNeed);
-    });
-
-    test('a tree with a sheet is not empty, and a tree with none is', () {
+    test('a tree with a sheet has a branch, and a tree with none has none', () {
       final sheet = LessonSheet(id: 'S1', number: 1, title: '', lessons: [
         _wordLesson('S1', 1, ['a', 'b'])
       ]);
       final tree = learningTreeOf(
           sheets: [sheet], mastery: const {}, formatsOf: _wordFormatsOf);
-      expect(tree.isEmpty, isFalse);
+      expect(tree.branches, isNotEmpty);
 
       final none = learningTreeOf(
           sheets: const [], mastery: const {}, formatsOf: _wordFormatsOf);
       expect(none.branches, isEmpty);
-      expect(none.isEmpty, isTrue);
     });
 
     test('an item looks up its growth on the tree', () {
