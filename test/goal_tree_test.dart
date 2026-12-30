@@ -72,6 +72,8 @@ import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart'
     show ItemGrowth, ItemStage, LessonPill, TreeLeaf;
 import 'package:habit_craft/quiet_room/tree/lesson_pill.dart';
+import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
+    show sheetBranchTitle;
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -2072,6 +2074,12 @@ void main() {
       expect(labels['L03.1'], 'Shop words · Lesson 1');
       expect(labels['n1.1'], 'Noodles · Lesson 1');
       expect(labels['gone.1'], 'Lesson 1');
+      // The pill names each sheet as Library > Lessons, Tonight and the sheet lesson page do
+      // ([sheetBranchTitle]), the blank-title uploaded page included (PIN-9).
+      for (final s in sheets) {
+        expect(labels['${s.id}.1'], '${sheetBranchTitle(s)} · Lesson 1',
+            reason: s.id);
+      }
     });
 
     testWidgets(

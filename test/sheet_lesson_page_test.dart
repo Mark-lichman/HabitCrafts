@@ -441,6 +441,60 @@ void main() {
     }
   });
 
+  group('the page title of sibling pages of one upload (PIN-9)', () {
+    Lesson one(String sheet) => Lesson(
+        sheetId: sheet,
+        number: 1,
+        items: const [],
+        tries: const [],
+        minutes: 1);
+    const snack = SheetSkill(id: 'sheet:u1', title: 'Snack menu');
+    LessonSheet page(String id, {String title = '', bool lessons = true}) =>
+        LessonSheet(
+            id: id,
+            number: null,
+            title: title,
+            own: true,
+            sheetSkill: snack,
+            lessons: lessons ? [one(id)] : const []);
+
+    test('two pages that read one name add their place in the whole upload',
+        () {
+      // u1b holds no lesson: it counts toward the place, and shows no title.
+      final sheets = [page('u1a'), page('u1b', lessons: false), page('u1c')];
+      expect(sheetLessonPageName(sheets[0], sheets), 'Snack menu, page 1');
+      expect(sheetLessonPageName(sheets[2], sheets), 'Snack menu, page 3');
+    });
+
+    test('equal titles collide the same way, distinct ones do not', () {
+      final same = [page('u1a', title: 'Menu'), page('u1b', title: 'Menu')];
+      expect(sheetLessonPageName(same[1], same), 'Menu, page 2');
+      final distinct = [page('u1a', title: 'Menu'), page('u1b')];
+      expect(sheetLessonPageName(distinct[0], distinct), 'Menu');
+      expect(sheetLessonPageName(distinct[1], distinct), 'Snack menu');
+      // A page with no sibling that holds a lesson reads its title alone.
+      final alone = [page('u1a'), page('u1b', lessons: false)];
+      expect(sheetLessonPageName(alone[0], alone), 'Snack menu');
+      expect(sheetLessonPageName(alone[0], null), 'Snack menu');
+    });
+
+    testWidgets('the page title reads the page position', (tester) async {
+      final sheets = [...await loadSheets(tester), page('u1a'), page('u1b')];
+      await pumpStudyScreen(
+          tester,
+          SheetLessonPage(
+              lessonId: 'u1b.1',
+              store: JpStoreMemory(),
+              sheets: sheets,
+              catalog: catalog,
+              clock: clock,
+              probeBuilder: fakeProbe));
+      await settle(tester);
+      expect(find.text('Snack menu, page 2 · Lesson 1'), findsOneWidget);
+      expect(find.text('Snack menu · Lesson 1'), findsNothing);
+    });
+  });
+
   testWidgets('a lesson id the course does not hold says so (S4)',
       (tester) async {
     final sheets = await loadSheets(tester);

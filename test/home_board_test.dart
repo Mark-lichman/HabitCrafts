@@ -214,6 +214,68 @@ void main() {
       expect(treeCard, findsNothing);
     });
 
+    group('sibling pages of one upload (PIN-9)', () {
+      const snack = SheetSkill(id: 'sheet:u1', title: 'Snack menu');
+      LessonSheet page(String id, {String title = ''}) => LessonSheet(
+              id: id,
+              number: null,
+              title: title,
+              own: true,
+              sheetSkill: snack,
+              lessons: [
+                lessonOf(id, 1, ['$id-w'])
+              ]);
+
+      test('two pages that read one name add their page position', () {
+        final blank = HomeLesson(sheets: [
+          page('u1a'),
+          page('u1b'),
+          course
+        ], unfinished: [
+          for (final s in [page('u1a'), page('u1b')]) s.lessons.first
+        ], garden: garden);
+        expect(blank.titleOf(blank.unfinished[0]),
+            'Snack menu, page 1 · Lesson 1');
+        expect(blank.titleOf(blank.unfinished[1]),
+            'Snack menu, page 2 · Lesson 1');
+        // Equal titles collide the same way.
+        final titled = HomeLesson(
+            sheets: [page('u1a', title: 'Menu'), page('u1b', title: 'Menu')],
+            unfinished: [page('u1b').lessons.first],
+            garden: garden);
+        expect(titled.titleOf(titled.unfinished[0]), 'Menu, page 2 · Lesson 1');
+        // Distinct names, and a sheet of no upload, read their names alone.
+        final distinct = HomeLesson(
+            sheets: [page('u1a', title: 'Menu'), page('u1b'), course],
+            unfinished: [page('u1b').lessons.first, course.lessons.first],
+            garden: garden);
+        expect(
+            distinct.titleOf(distinct.unfinished[0]), 'Snack menu · Lesson 1');
+        expect(distinct.titleOf(distinct.unfinished[1]), 'Shopping · Lesson 1');
+      });
+
+      testWidgets('the lesson card and Choose another read the page position',
+          (tester) async {
+        final pages = [page('u1a'), page('u1b')];
+        await pumpHome(tester,
+            homeLesson: HomeLesson(
+                sheets: pages,
+                unfinished: [for (final s in pages) s.lessons.first],
+                garden: garden));
+        expect(inCard(lessonCard, find.text('Snack menu, page 1 · Lesson 1')),
+            findsOneWidget);
+        await tester.tap(find.text(kChooseAnother));
+        await tester.pumpAndSettle();
+        final others = find.byKey(const ValueKey('home-lesson-others'));
+        expect(
+            find.descendant(
+                of: others,
+                matching: find.text('Snack menu, page 2 · Lesson 1')),
+            findsOneWidget);
+        expect(find.text('Snack menu · Lesson 1'), findsNothing);
+      });
+    });
+
     testWidgets('no garden, bud, petal or blossom word appears (D21)',
         (tester) async {
       await pumpHome(tester);

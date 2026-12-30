@@ -6,7 +6,9 @@
 // goal's Little tree (`openMainGoalTree`, the goal tree route with the main goal's id), and an
 // account with no goal lands on the Goals tab, whose Big tree offers "+ Add a goal or a
 // skill". The Library opens on Lessons. The helpers the old page held live on in
-// lib/quiet_room/tree/tree_labels.dart (PIN-15) with the same values.
+// lib/quiet_room/tree/tree_labels.dart (PIN-15). Task 5.1 renamed the tree card title to the
+// Little tree (PIN-20), and sheetBranchTitle falls back to the upload title for a blank title
+// (PIN-9).
 //
 // The scans read the code and the docs a reader follows, so a stale name there fails here:
 // the whole widget names and route paths are gone from lib/ and the docs, and the docs name
@@ -306,15 +308,16 @@ void main() {
     });
   });
 
-  group('the helpers moved to tree_labels.dart keep their values (PIN-15)', () {
+  group('the helpers moved to tree_labels.dart (PIN-15)', () {
     // Task 3.1 kept the tree card title. Task 5.1 renamed it to the Little tree (PIN-20), and
     // test/tree_names_test.dart pins its value.
     test('the tree card title names the Little tree', () {
       expect(kLittleTreeTitle, 'Little tree');
     });
 
-    test("a sheet's title is its title, else its lesson label, else its id",
-        () {
+    test(
+        "a sheet's title is its title, else its upload's title, else its "
+        'lesson label, else its id', () {
       expect(
           sheetBranchTitle(const LessonSheet(
               id: 'L30', number: 30, title: 'At the cafe', lessons: [])),
@@ -327,6 +330,37 @@ void main() {
           sheetBranchTitle(const LessonSheet(
               id: 'sheetA', number: null, title: '', lessons: [])),
           'sheetA');
+      // An uploaded page with a blank title reads its upload's title on every screen: Library
+      // > Lessons, Tonight, the sheet lesson page and the Little tree pill (PIN-9).
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u1a',
+              number: null,
+              title: '',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u1', title: 'Snack menu'),
+              lessons: [])),
+          'Snack menu');
+      // A titled page keeps its own title over the upload's.
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u1b',
+              number: null,
+              title: 'Drinks',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u1', title: 'Snack menu'),
+              lessons: [])),
+          'Drinks');
+      // A blank upload title falls through to the id.
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u2a',
+              number: null,
+              title: '',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u2', title: ''),
+              lessons: [])),
+          'u2a');
     });
 
     test(
