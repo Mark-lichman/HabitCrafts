@@ -2,6 +2,8 @@
 //
 // The release sets the pubspec version above the live base on main and raises the build. The
 // test asserts "above the base", never "base plus one", so a later release bump keeps it green.
+// The build must also sit above the build installed on the operator's phone, or the phone
+// install is refused as a downgrade.
 
 import 'dart:io';
 
@@ -10,6 +12,11 @@ import 'package:flutter_test/flutter_test.dart';
 /// The live base on main before this plan's bump: 1.4.3-sheets+82.
 const List<int> _base = [1, 4, 3];
 const int _baseBuild = 82;
+
+/// The build installed on the operator's phone: com.reddevinc.habitcrafts.quietroom versionCode
+/// 91 (1.4.3-sheets). Android refuses `adb install -r` of a lower versionCode with
+/// INSTALL_FAILED_VERSION_DOWNGRADE, so the release build must sit above it.
+const int _phoneInstalledBuild = 91;
 
 /// Orders two (major, minor, patch) triples: negative, zero or positive, like compareTo.
 int _compareTriple(List<int> a, List<int> b) {
@@ -40,6 +47,10 @@ void main() {
         reason: '$version is not above the live base $_base');
     expect(int.parse(m.group(5)!), greaterThan(_baseBuild),
         reason: 'the build number is not above the live base build');
+    expect(int.parse(m.group(5)!), greaterThan(_phoneInstalledBuild),
+        reason:
+            'the build number is not above build $_phoneInstalledBuild on the '
+            "operator's phone, so adb install -r fails with a version downgrade");
   });
 
   test('the triple compare orders major, then minor, then patch', () {
