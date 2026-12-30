@@ -42,7 +42,7 @@ flowchart TD
     TODAY -->|"Start or Resume"| PRACTICE["daily practice session"]
     TODAY -->|"Start lesson"| SESSION["lesson session"]
     TODAY -->|"All parts"| LPAGE["sheet lesson page"]
-    TODAY -->|"Your tree card"| GOALSCREENS
+    TODAY -->|"Little tree card"| GOALSCREENS
     TODAY -->|"tools row"| TOOLS["drills, Discuss with Mari"]
     LIB -->|"Lessons chip: each sheet and its lessons"| LPAGE
     LIB -->|"Add a sheet: which goal, then the upload"| UPLOAD["sheet upload"]

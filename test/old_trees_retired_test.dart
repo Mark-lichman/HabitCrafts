@@ -6,7 +6,9 @@
 // goal's Little tree (`openMainGoalTree`, the goal tree route with the main goal's id), and an
 // account with no goal lands on the Goals tab, whose Big tree offers "+ Add a goal or a
 // skill". The Library opens on Lessons. The helpers the old page held live on in
-// lib/quiet_room/tree/tree_labels.dart (PIN-15) with the same values.
+// lib/quiet_room/tree/tree_labels.dart (PIN-15). Task 5.1 renamed the tree card title to the
+// Little tree (PIN-20), and sheetBranchTitle falls back to the upload title for a blank title
+// (PIN-9).
 //
 // The scans read the code and the docs a reader follows, so a stale name there fails here:
 // the whole widget names and route paths are gone from lib/ and the docs, and the docs name
@@ -60,6 +62,15 @@ List<File> _files(String path, {Set<String> exts = const {'.dart', '.md'}}) {
     for (final e in dir.listSync(recursive: true))
       if (e is File && exts.any((x) => e.path.endsWith(x))) e
   ]..sort((a, b) => a.path.compareTo(b.path));
+}
+
+/// The lesson [slug] in [dir], or in its archive folder once the servitor moves it.
+File _lessonFile(String slug, {String dir = 'docs/learnings'}) {
+  final paths = ['$dir/$slug.md', '$dir/archive/$slug.md'];
+  for (final p in paths) {
+    if (File(p).existsSync()) return File(p);
+  }
+  fail('lesson $slug is in neither of $paths');
 }
 
 /// The lines of [files] that match [pattern], as `path:line: text`.
@@ -210,7 +221,9 @@ void main() {
       expect(LibraryChip.values.map(libraryChipLabel),
           ['Lessons', 'Search', 'Resources']);
       expect(LibraryChip.values.map(libraryChipLabel),
-          isNot(contains(kYourTreeTitle)));
+          isNot(contains('Your' ' tree')));
+      expect(LibraryChip.values.map(libraryChipLabel),
+          isNot(contains(kLittleTreeTitle)));
     });
 
     test('the goal tree route names the goal, or nothing for the Goals tab',
@@ -304,13 +317,16 @@ void main() {
     });
   });
 
-  group('the helpers moved to tree_labels.dart keep their values (PIN-15)', () {
-    test('the tree card title is unchanged', () {
-      expect(kYourTreeTitle, 'Your tree');
+  group('the helpers moved to tree_labels.dart (PIN-15)', () {
+    // Task 3.1 kept the tree card title. Task 5.1 renamed it to the Little tree (PIN-20), and
+    // test/tree_names_test.dart pins its value.
+    test('the tree card title names the Little tree', () {
+      expect(kLittleTreeTitle, 'Little tree');
     });
 
-    test("a sheet's title is its title, else its lesson label, else its id",
-        () {
+    test(
+        "a sheet's title is its title, else its upload's title, else its "
+        'lesson label, else its id', () {
       expect(
           sheetBranchTitle(const LessonSheet(
               id: 'L30', number: 30, title: 'At the cafe', lessons: [])),
@@ -323,6 +339,130 @@ void main() {
           sheetBranchTitle(const LessonSheet(
               id: 'sheetA', number: null, title: '', lessons: [])),
           'sheetA');
+      // An uploaded page with a blank title reads its upload's title on every screen: Library
+      // > Lessons, Tonight, the sheet lesson page and the Little tree pill (PIN-9).
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u1a',
+              number: null,
+              title: '',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u1', title: 'Snack menu'),
+              lessons: [])),
+          'Snack menu');
+      // A titled page keeps its own title over the upload's.
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u1b',
+              number: null,
+              title: 'Drinks',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u1', title: 'Snack menu'),
+              lessons: [])),
+          'Drinks');
+      // A blank upload title falls through to the id.
+      expect(
+          sheetBranchTitle(const LessonSheet(
+              id: 'u2a',
+              number: null,
+              title: '',
+              own: true,
+              sheetSkill: SheetSkill(id: 'sheet:u2', title: ''),
+              lessons: [])),
+          'u2a');
+    });
+
+    test('a lesson resolves from the hot folder first, then from the archive',
+        () {
+      final root = Directory.systemTemp.createTempSync('lesson_file_');
+      addTearDown(() => root.deleteSync(recursive: true));
+      Directory('${root.path}/archive').createSync();
+      final archived = File('${root.path}/archive/l.md')
+        ..writeAsStringSync('old');
+      expect(_lessonFile('l', dir: root.path).path, archived.path);
+      final hot = File('${root.path}/l.md')..writeAsStringSync('new');
+      expect(_lessonFile('l', dir: root.path).path, hot.path);
+      expect(() => _lessonFile('gone', dir: root.path),
+          throwsA(isA<TestFailure>()));
+    });
+
+    test(
+        'the lesson on the blank-title sheet name matches the code: the pill '
+        'wrapper is gone and its greps still hit the source', () {
+      // Built from parts, so this file does not hold the deleted name whole.
+      const wrapper = 'lessonPill' 'SheetName';
+      for (final f in _files('lib', exts: const {'.dart'})) {
+        expect(f.readAsStringSync(), isNot(contains(wrapper)),
+            reason: '${f.path} names the deleted pill wrapper');
+      }
+
+      const dir = 'docs/learnings';
+      const slug = 'a-blank-title-own-sheet-reads-its-upload-title-in-'
+          'sheetbranchtitle-and-the-pill-wrapper-is-gone';
+      // The retired lesson said the wrapper must stay. No lesson file, hot or
+      // archived, keeps that name.
+      expect([
+        for (final f in _files(dir, exts: const {'.md'}))
+          if (f.path.contains('pill-wrapper-must-stay')) f.path
+      ], isEmpty);
+      final lesson = _lessonFile(slug, dir: dir).readAsStringSync();
+      final fields = [for (final line in lesson.split('\n')) line.trim()];
+      expect(fields, contains('name: $slug'));
+      expect(fields, contains('slug: $slug'));
+      for (final stale in const [
+        'must stay',
+        'needs an operator ruling',
+        'Verify still present',
+      ]) {
+        expect(lesson, isNot(contains(stale)),
+            reason: 'the lesson no longer says "$stale"');
+      }
+
+      final verify = lesson
+          .split('\n')
+          .where((line) => line.startsWith('Verify before acting:'))
+          .single;
+      final greps = {
+        for (final m in RegExp(r'`([^`]+)` in `([^`]+)`').allMatches(verify))
+          m.group(2)!: m.group(1)!
+      };
+      expect(greps.keys, {
+        'lib/quiet_room/tree/tree_labels.dart',
+        'lib/quiet_room/lessons/lesson_builder.dart',
+        'lib/quiet_room/tree/lesson_pill.dart',
+      });
+      greps.forEach((path, grep) {
+        expect(File(path).readAsStringSync(), contains(grep),
+            reason: 'the lesson says to grep $grep in $path');
+      });
+    });
+
+    test(
+        'the seeded pill-name lesson lists no open ruling and links the lesson '
+        'that resolved them', () {
+      const dir = 'docs/learnings';
+      const seeded = 'a-seeded-task-that-draws-new-text-failed-the-merge-gate-'
+          'on-a-sibling-test-asserting-that-text-absent-and-the-fix-landed-'
+          'after-it';
+      const resolved = 'a-blank-title-own-sheet-reads-its-upload-title-in-'
+          'sheetbranchtitle-and-the-pill-wrapper-is-gone';
+      final lesson = File('$dir/$seeded.md').readAsStringSync();
+      // Both rulings were resolved in Phase 5: sheetNamesOf adds the page position, and the
+      // pill reads sheetBranchTitle, which checks the title first.
+      for (final stale in const [
+        'Unresolved rulings',
+        'still read alike',
+        'label first',
+      ]) {
+        expect(lesson, isNot(contains(stale)),
+            reason: 'the lesson no longer says "$stale"');
+      }
+      expect(lesson, contains('[[$resolved]]'));
+      expect(File('$dir/$resolved.md').existsSync(), isTrue,
+          reason: 'the linked lesson exists');
+      expect(File('lib/quiet_room/tree/lesson_pill.dart').readAsStringSync(),
+          allOf(contains('sheetNamesOf('), contains('sheetBranchTitle(')),
+          reason: 'the pill reads one name rule');
     });
 
     test(

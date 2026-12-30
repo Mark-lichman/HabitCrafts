@@ -7,7 +7,7 @@
 //     Task 7, board MTQuestLog): a bar per skill, Kanji included. Words, Kanji and Grammar read
 //     as Mastered and studied out of the sheets, Listening and Conversation as N of 10, and
 //     each skill has a "Next: …" line. Studied counts the items past Seed, by the count Home's
-//     Your tree card uses (#488);
+//     Little tree card uses (#488);
 //   * the main goal ([mainGoalOf], goal_tree_widget.dart): the active goal due first, with its
 //     skills done ("2 of 7 skills done");
 //   * the other goals, each with its skills done, and "Paused", "Dropped" or "Complete" when it

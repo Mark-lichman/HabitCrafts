@@ -10,11 +10,11 @@
 //   caller has the pill from before the run, the ticks the run grew;
 // * a note that daily practice continues from tomorrow;
 // * Do it again, with its note that a repeat grows nothing (PIN-3);
-// * See your tree.
+// * See your Little tree.
 //
 // The widget reads no store: the caller hands it the finished run ([LessonRun], from
 // `LessonSessionWidget.onFinished`) and the pill after it ([lessonPillOf] over the fold's
-// states). The callers wire Do it again and See your tree to their routes.
+// states). The callers wire Do it again and See your Little tree to their routes.
 
 import 'package:flutter/material.dart';
 
@@ -28,6 +28,7 @@ import '../../components/pages/quiet_room_mastery/mastery_rule.dart'
 import '../../components/pages/quiet_room_mastery/right_answer.dart'
     show progressGainLabel;
 import '../tree/learning_tree.dart';
+import '../tree/tree_labels.dart' show kLittleTreeTitle;
 import 'lesson_model.dart';
 import 'lesson_session_widget.dart' show LessonRun, kLessonEndNotSaved;
 import 'lesson_tries.dart' show kRepeatGrowsNothing;
@@ -49,7 +50,8 @@ const String kPracticeFromTomorrow =
 const String kDoItAgain = 'Do it again';
 
 /// The label of the button that opens the main goal's Little tree (plan 2026-12-26, Task 3.1).
-const String kSeeYourTree = 'See your tree';
+/// It names the Little tree ([kLittleTreeTitle], Task 5.1, PIN-20).
+const String kSeeYourTree = 'See your $kLittleTreeTitle';
 
 /// The learner's name of [stage]: the one D21 stage name every screen reads (plan
 /// 2026-12-16-sheet-upload-and-extraction, Task 11). The item grows as a tree, so the

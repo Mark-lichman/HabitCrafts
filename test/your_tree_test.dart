@@ -1,10 +1,10 @@
-// See your tree after a lesson, the lesson session page and the item's tree (plan
+// See your Little tree after a lesson, the lesson session page and the item's tree (plan
 // 2026-12-16-lessons-and-learning-tree, Task 11, End state 7; plan 2026-12-26, Task 3.1, #638).
 //
 // The Library's old tree page and its route are retired (Task 3.1): the goal's Little tree
 // draws the lessons now, and test/goal_tree_test.dart covers it. The lesson session page runs
-// the lesson, then shows What grew, whose See your tree opens the main goal's Little tree (the
-// goal tree route with the main goal's id, `mainGoalOf`), or the Goals tab's Big tree when the
+// the lesson, then shows What grew, whose See your Little tree opens the main goal's Little tree
+// (the goal tree route with the main goal's id, `mainGoalOf`), or the Goals tab's Big tree when the
 // account has no active goal. It pops back to the tree beneath a session marked from a tree,
 // and pushes the tree over the screen beneath any other session, so Back returns to that
 // screen (a go to the goal tree route only when nothing is beneath). The item's tree shows the
@@ -177,7 +177,7 @@ Future<void> _runGradedLesson(WidgetTester tester) async {
   expect(find.text(kWhatGrew), findsOneWidget);
 }
 
-/// Taps See your tree. The tap reads the main goal first, so it lets that read finish.
+/// Taps See your Little tree. The tap reads the main goal first, so it lets that read finish.
 Future<void> _tapSeeTree(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('lesson-see-tree')));
   await tester.pump();
@@ -263,7 +263,7 @@ String _navRow() => File('docs/architecture/adopted-files.md')
 void main() {
   setUpAll(holdHttpRequests);
 
-  group('See your tree after a lesson', () {
+  group('See your Little tree after a lesson', () {
     testWidgets(
         'under the router, a session marked from the tree pops back to the tree beneath '
         'it', (tester) async {
@@ -553,8 +553,8 @@ void main() {
     }
 
     testWidgets(
-        "runs the lesson, shows What grew, and See your tree opens the main goal's "
-        'Little tree', (tester) async {
+        'runs the lesson, shows What grew, and See your Little tree opens the main '
+        "goal's Little tree", (tester) async {
       _useGoals(_withGoal);
       final store = await pumpPage(tester, 'L01.1');
       expect(
@@ -653,8 +653,8 @@ void main() {
       expect(row, isNot(contains('/quietRoom' 'YourTree')));
       expect(
           row,
-          contains('the Your tree route is removed with its screen and with no '
-              'redirect'));
+          contains('the old Library tree route is removed with its screen and '
+              'with no redirect'));
       expect(
           row, contains("any other session opens the main goal's Little tree"));
     });
@@ -667,7 +667,7 @@ void main() {
       final row = _navRow();
       expect(
           row,
-          contains('dropped its `from` read would make See your tree push a '
+          contains('dropped its `from` read would make $kSeeYourTree push a '
               'second tree over the first'));
       expect(row, isNot(contains('fill from before the lesson')));
     });

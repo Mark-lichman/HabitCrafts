@@ -36,7 +36,7 @@ import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart'
 import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart'
     show SheetLessonPage;
 import 'package:habit_craft/quiet_room/tree/tree_labels.dart'
-    show kYourTreeTitle;
+    show kLittleTreeTitle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'caught_capture.dart';
@@ -150,7 +150,10 @@ void main() {
     await settle(tester);
 
     expect(chipLabels(tester), ['Lessons', 'Search', 'Resources']);
-    expect(find.text(kYourTreeTitle), findsNothing,
+    // The retired tree view's chip label, and the tree label it would carry today.
+    expect(find.text('Your' ' tree'), findsNothing,
+        reason: 'no chip opens the retired tree view');
+    expect(find.text(kLittleTreeTitle), findsNothing,
         reason: 'no chip opens the retired tree view');
     expect(find.byType(LibraryLessonsView), findsOneWidget);
     expect(find.byType(TextField), findsNothing,

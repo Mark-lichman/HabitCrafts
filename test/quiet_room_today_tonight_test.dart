@@ -9,7 +9,7 @@
 // (test/today_practice_tools_test.dart) still links the list. Today builds the shared widget
 // (tonight_card.dart). Under the practice card Today shows one lesson card (plan
 // 2026-12-16-lessons-and-learning-tree, Task 13, End state 9): the oldest unfinished lesson
-// and Choose another. test/lesson_launch_test.dart covers its tap. Under it sits the Your tree
+// and Choose another. test/lesson_launch_test.dart covers its tap. Under it sits the Little tree
 // card with the stage counts (plan 2026-12-16-sheet-upload-and-extraction, Task 14, board
 // LTHome; test/home_board_test.dart covers it).
 //
@@ -251,7 +251,7 @@ final Finder homeLessonCard = find.byKey(const ValueKey('home-lesson-card'));
 final Finder treeCard = find.byKey(const ValueKey('home-tree-card'));
 
 /// The texts of the Tonight card (the practice card, the Extra practice card when it shows,
-/// then the home lesson card and the Your tree card), without the heading each screen gives
+/// then the home lesson card and the Little tree card), without the heading each screen gives
 /// the practice card.
 List<String?> tonightTexts(WidgetTester tester) {
   const headings = {
@@ -856,7 +856,7 @@ void main() {
 
   // Home pairs daily practice with one lesson (plan 2026-12-16-lessons-and-learning-tree,
   // Task 13, D11, PIN-11). The lesson card names the oldest unfinished lesson, its items,
-  // minutes and source, with Choose another while another lesson is unfinished. The Your tree
+  // minutes and source, with Choose another while another lesson is unfinished. The Little tree
   // card under it holds the stage counts (plan 2026-12-16-sheet-upload-and-extraction, Task 14).
   group('home shows daily practice and one lesson card (End state 9)', () {
     /// The home lesson the card should show for [store], read as the screens read it.
@@ -889,7 +889,7 @@ void main() {
             findsOneWidget);
         expect(inCard(find.text('Start')), findsNothing,
             reason: 'the practice card holds the one loud Start');
-        // The Your tree card, under the lesson card: one count per stage, the course's items
+        // The Little tree card, under the lesson card: one count per stage, the course's items
         // by stage (board LTHome, Task 14).
         expect(treeCard, findsOneWidget);
         expect(tester.getRect(homeLessonCard).bottom,

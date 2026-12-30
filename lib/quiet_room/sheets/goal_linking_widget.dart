@@ -52,12 +52,12 @@ import '/quiet_room/materials.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/sheets/sheet_upload.dart' show kSheetPickedGoalField;
-import '/quiet_room/tree/tree_labels.dart' show treeGoalsOf;
+import '/quiet_room/tree/tree_labels.dart' show kLittleTreeTitle, treeGoalsOf;
 
 /// The goal offer's words.
 const String kGoalOfferTitle = 'Link this sheet to a goal';
 const String kGoalOfferLine =
-    'Pick each goal this sheet helps with. Your tree then shows the sheet under it.';
+    "Pick each goal this sheet helps with. Each goal's $kLittleTreeTitle then shows the sheet.";
 const String kGoalOfferLinkLabel = 'Link';
 const String kGoalOfferNotNowLabel = 'Not now';
 const String kGoalOfferSavingLine = 'Saving…';

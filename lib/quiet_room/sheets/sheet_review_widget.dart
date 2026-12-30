@@ -77,7 +77,7 @@ const String kSheetReviewLoadFailedLine =
 const String kSheetReviewSaveFailedLine =
     'That did not save. Check the connection and try again.';
 const String kSheetReviewNotInReviewLine =
-    'This sheet is no longer waiting for your check. Go back to Your tree.';
+    'This sheet is no longer waiting for your check. Go back to Library > Lessons.';
 const String kSheetReviewLoadingLine = 'Loading your sheet…';
 const String kSheetReviewSavingLine = 'Saving your sheet…';
 
@@ -226,7 +226,8 @@ class SheetReviewer {
   Future<List<String>> failed() async => (await jobs()).failed;
 
   /// The sheets waiting for the learner's check and the sheets that failed, from one read
-  /// of the materials, each oldest added first. Your tree draws a row for each (#565).
+  /// of the materials, each oldest added first. Library > Lessons draws a row for each
+  /// (`SheetJobsPanel`, #565).
   Future<({List<String> waiting, List<String> failed})> jobs() async {
     final docs = (await _materials.get()).docs;
     return (
