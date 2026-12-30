@@ -17,7 +17,11 @@
 //   through [kSheetExtracting], [kSheetReview] or [kSheetFailed], then [kSheetReady]. The
 //   upload and the job view are lib/quiet_room/sheets/. After Looks right the learner may link
 //   it to small goals: their ids sit in its [kGoalIdsField] (Task 5, D4, PIN-4,
-//   goal_linking_widget.dart).
+//   goal_linking_widget.dart). The goal offer's AI sort saves each item's small goal beside
+//   them, in [kSkillOfField] (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3, PIN-3).
+// - A sheet belongs to one subject, in its [kSubjectField]. Every sheet so far is Japanese, so
+//   an absent field reads as [kSubjectJapanese] (D13, PIN-13, A2). Only a subject in
+//   [kVettedSubjects] has a skill tree and gets the AI sort.
 //
 // A kind this build does not know reads as null and is skipped. The app writes a material
 // only when the learner adds it, and never writes back one it read, so a build older than a
@@ -80,9 +84,55 @@ const String kSheetReady = 'ready';
 /// material, never on the goal document, so a goal save never drops them.
 const String kGoalIdsField = 'goalIds';
 
+/// The field of a sheet material that maps each of its lesson item ids to the small goal the
+/// AI sort placed it under (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3, PIN-3).
+/// The goal offer writes it with [kGoalIdsField]. An item it does not name goes to the
+/// sheet skill (`skill_mapping.dart`).
+const String kSkillOfField = 'skillOf';
+
+/// The field of a sheet material that names its subject (D13, PIN-13).
+const String kSubjectField = 'subject';
+
+/// The subject a material with no [kSubjectField] reads as: every sheet uploaded so far is
+/// Japanese (assumption A2). Course sheets read as it too.
+const String kSubjectJapanese = 'Japanese';
+
+/// The subjects that have a skill tree and get the AI sort (#645). Japanese alone for now.
+const List<String> kVettedSubjects = [kSubjectJapanese];
+
+/// True when [subject] is in [kVettedSubjects].
+bool isVettedSubject(String subject) => kVettedSubjects.contains(subject);
+
+/// The subject a [kSubjectField] value reads as: its text, or [kSubjectJapanese] when it is
+/// absent, blank or not text.
+String subjectOf(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value : kSubjectJapanese;
+
+/// The skill map a [kSkillOfField] value reads as: every entry when it is a map of text to
+/// text, else none. A bad field gives an empty map, so its items go to the sheet skill.
+Map<String, String> skillOfField(Object? value) {
+  if (value is! Map) return const {};
+  final out = <String, String>{};
+  for (final e in value.entries) {
+    final k = e.key, v = e.value;
+    if (k is! String || v is! String || k.isEmpty || v.isEmpty) {
+      return const {};
+    }
+    out[k] = v;
+  }
+  return Map.unmodifiable(out);
+}
+
 /// The field of a sheet material that holds the ids of its lean sheets, written with the
-/// links, so Your tree knows which branches the links belong to without reading the file.
+/// links, so each goal's Little tree knows which sheets the links belong to without reading
+/// the file.
 const String kLeanSheetIdsField = 'leanSheetIds';
+
+/// The field of a sheet material that holds the name of the first file the learner picked,
+/// such as `number.pdf` (plan 2026-12-26-two-trees-and-design-gaps, Task 4.1, PIN-14). The
+/// pages upload as `page-1` and on, so the material is the one place the name stays. Library
+/// > Lessons names the sheet by it.
+const String kSheetSourceNameField = 'sourceName';
 
 /// The links of the ready sheets among [materials]: each lean sheet id to the goal ids its
 /// material is linked to. A sheet not yet ready links nothing, and a value that is not a
@@ -110,6 +160,8 @@ class CourseMaterial {
     this.addedAt,
     this.goalIds = const [],
     this.leanSheetIds = const [],
+    this.skillOf = const {},
+    this.subject = kSubjectJapanese,
   });
 
   /// The learner's sheet [id], new: its pages are uploaded and its extraction starts when it
@@ -147,6 +199,8 @@ class CourseMaterial {
       addedAt: added is DateTime ? added : null,
       goalIds: _strings(data[kGoalIdsField]),
       leanSheetIds: _strings(data[kLeanSheetIdsField]),
+      skillOf: skillOfField(data[kSkillOfField]),
+      subject: subjectOf(data[kSubjectField]),
     );
   }
 
@@ -169,6 +223,13 @@ class CourseMaterial {
   /// A sheet's lean sheet ids, written with its links ([kLeanSheetIdsField]).
   final List<String> leanSheetIds;
 
+  /// A sheet's lesson item ids to the small goal the AI sort placed each under
+  /// ([kSkillOfField]), empty when it has none or the field is bad.
+  final Map<String, String> skillOf;
+
+  /// The material's subject ([kSubjectField]), [kSubjectJapanese] when absent.
+  final String subject;
+
   /// True when this build can load the material: the starter course, or a sample with a
   /// plain id ([isSampleId]).
   bool get loadable =>
@@ -183,6 +244,8 @@ class CourseMaterial {
         if (addedAt != null) 'addedAt': addedAt,
         if (goalIds.isNotEmpty) kGoalIdsField: goalIds,
         if (leanSheetIds.isNotEmpty) kLeanSheetIdsField: leanSheetIds,
+        if (skillOf.isNotEmpty) kSkillOfField: skillOf,
+        if (subject != kSubjectJapanese) kSubjectField: subject,
       };
 
   @override
@@ -194,11 +257,23 @@ class CourseMaterial {
       other.status == status &&
       other.addedAt == addedAt &&
       listEquals(other.goalIds, goalIds) &&
-      listEquals(other.leanSheetIds, leanSheetIds);
+      listEquals(other.leanSheetIds, leanSheetIds) &&
+      mapEquals(other.skillOf, skillOf) &&
+      other.subject == subject;
 
   @override
-  int get hashCode => Object.hash(id, kind, sampleId, status, addedAt,
-      Object.hashAll(goalIds), Object.hashAll(leanSheetIds));
+  int get hashCode => Object.hash(
+      id,
+      kind,
+      sampleId,
+      status,
+      addedAt,
+      Object.hashAll(goalIds),
+      Object.hashAll(leanSheetIds),
+      Object.hashAllUnordered([
+        for (final e in skillOf.entries) Object.hash(e.key, e.value),
+      ]),
+      subject);
 
   @override
   String toString() => 'CourseMaterial($id, ${kind?.name}, $sampleId)';

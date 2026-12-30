@@ -13,8 +13,13 @@
 //   when it has a grammar lesson. Loading more sheets raises the totals. Studied counts the items
 //   past Seed, met in a lesson or practice (plan 2026-12-16-sheet-upload-and-extraction, Task 14,
 //   #488, D15, PIN-15). It calls the one stage count ([stageCountOf], learning_tree.dart) that
-//   Your tree's stage counts on Home call, so the two count by one rule. Marking a lesson studied
-//   moves it only once the learner meets the lesson's items, and studied never adds a point.
+//   the Little tree card's stage counts on Home call, so the two count by one rule. Marking a
+//   lesson studied moves it only once the learner meets the lesson's items, and studied never
+//   adds a point.
+// - An item of the learner's own sheet (one with a `sheetId`) counts by its kind (plan
+//   2026-12-26-two-trees-and-design-gaps, Task 3.3, PIN-18): a word toward Words, a kanji
+//   ([ItemDef.kanji]) toward Kanji, and a pattern, sentence or table row toward Grammar. A
+//   course table row still counts toward none.
 // - Listening and Conversation run to a named level out of [kLevelTop]: "Listening 6 / 10: slow,
 //   clear talk". Listening counts the Mastered items that have a hear card: the hear format
 //   feeds Listening. Conversation counts the can-dos of the small goals marked done.
@@ -134,8 +139,8 @@ class CoreSkills {
 
   final SheetCount words;
 
-  /// Kanji, counted like Words. The course has no kanji item kind, so it holds nothing until a
-  /// later course adds kanji items (the data model stays as it is, design update PIN-5).
+  /// Kanji, counted like Words, from the kanji of the learner's own sheets ([ItemDef.kanji],
+  /// PIN-18). The course has no kanji item, so a learner with no own kanji sees none.
   final SheetCount kanji;
   final SheetCount grammar;
   final SkillLevel listening;
@@ -150,6 +155,26 @@ bool onWordSheet(ItemDef item) =>
 bool onGrammarSheet(ItemDef item) =>
     (item.kind == ItemKind.grammar || item.kind == ItemKind.particle) &&
     item.lesson != null;
+
+/// Whether [item] counts toward Words on the Big tree: a word on a course word sheet, or a
+/// word of the learner's own sheet that is not a kanji (PIN-18).
+bool countsToWords(ItemDef item) => item.sheetId == null
+    ? onWordSheet(item)
+    : item.kind == ItemKind.word && !item.kanji;
+
+/// Whether [item] counts toward Kanji on the Big tree: a kanji of the learner's own sheet. The
+/// course has no kanji item, so only an own sheet adds one (PIN-18).
+bool countsToKanji(ItemDef item) =>
+    item.sheetId != null && item.kind == ItemKind.word && item.kanji;
+
+/// Whether [item] counts toward Grammar on the Big tree: a grammar point or a particle on a
+/// course grammar sheet, or a pattern, sentence or table row of the learner's own sheet
+/// (PIN-18).
+bool countsToGrammar(ItemDef item) => item.sheetId == null
+    ? onGrammarSheet(item)
+    : item.kind == ItemKind.grammar ||
+        item.kind == ItemKind.particle ||
+        item.kind == ItemKind.tableRow;
 
 /// The item points in [mastery]: one per item that ever reached Mastered, on the day it first
 /// did. Pure.
@@ -212,9 +237,9 @@ CoreSkills coreSkillsOf({
       .where((p) => p.kind == PointKind.canDo)
       .length;
   return CoreSkills(
-    words: count(onWordSheet),
-    kanji: SheetCount.none,
-    grammar: count(onGrammarSheet),
+    words: count(countsToWords),
+    kanji: count(countsToKanji),
+    grammar: count(countsToGrammar),
     listening: levelOf(heard, kListeningLevels),
     conversation: levelOf(canDos, kConversationLevels),
   );

@@ -2,11 +2,12 @@
 // MTQuestLog): the core skills panel on All goals shows a bar per skill in its real units, adds
 // Kanji, and gives each skill a "Next: …" line. Words and Grammar read as Mastered and studied
 // (spec docs/learning-and-mastery-pathways.md, "Points"). Listening and Conversation read as
-// N of 10. The quest list keeps the main goal first.
+// N of 10. The quest list keeps the main goal first, and the core skills sit above it (plan
+// 2026-12-26 two trees and design gaps, Task 2.2, #641, PIN-4).
 //
 // The page is titled Progress (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #491,
 // D14), and keeps its goal list, Core skills and Study record. Studied counts the items past
-// Seed (#488, D15), as Home's Your tree card counts them (garden_counts_test.dart). These
+// Seed (#488, D15), as Home's Little tree card counts them (garden_counts_test.dart). These
 // tests read what the panel shows. The goals and items are made up (D4).
 
 import 'dart:async';
@@ -397,11 +398,20 @@ void main() {
             greaterThan(mainY),
             reason: id);
       }
-      // The quest list sits above the core skills.
+      // The core skills sit above Main goal and the other goals (#641, PIN-4), and the
+      // headings stay.
+      final coreY =
+          tester.getTopLeft(find.byKey(const ValueKey('core-skills'))).dy;
+      expect(coreY, lessThan(mainY));
       expect(
-          tester.getTopLeft(find.byKey(const ValueKey('core-skills'))).dy,
-          greaterThan(
+          coreY,
+          lessThan(
               tester.getTopLeft(find.byKey(const ValueKey('goal-others'))).dy));
+      for (final heading in ['Core skills', 'Main goal', 'Other goals']) {
+        expect(find.text(heading), findsOneWidget, reason: heading);
+      }
+      expect(tester.getTopLeft(find.text('Core skills')).dy,
+          lessThan(tester.getTopLeft(find.text('Main goal')).dy));
     });
   });
 

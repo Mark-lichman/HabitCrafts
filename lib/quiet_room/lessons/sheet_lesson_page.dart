@@ -63,7 +63,8 @@ import '/components/pages/quiet_room_mastery/topic_page_widget.dart'
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/report_caught.dart';
 import '../tree/tree_panel_widget.dart' show lessonPillLabel;
-import '../tree/your_tree_widget.dart' show sheetBranchTitle;
+import '../tree/lesson_pill.dart' show sheetNamesOf;
+import '../tree/tree_labels.dart' show sheetBranchTitle;
 import 'lesson_builder.dart' show courseLessonSheets, withOwnSheetItems;
 import 'lesson_model.dart';
 import 'lesson_session_page.dart'
@@ -112,6 +113,19 @@ ValueKey<String> sheetLessonPartKey(SheetLessonPart part) =>
 /// The key of the item row of [itemId].
 ValueKey<String> sheetLessonItemKey(String itemId) =>
     ValueKey('sheet-lesson-item $itemId');
+
+/// The name the page title gives [sheet] among the course's [sheets], as Tonight names it
+/// (`HomeLesson.titleOf`): its title ([sheetBranchTitle]), with its page position when another
+/// page of its upload that holds a lesson reads the same name ([sheetNamesOf]), such as
+/// "Snack menu, page 2". Pure.
+String sheetLessonPageName(LessonSheet sheet, List<LessonSheet>? sheets) {
+  final all = sheets ?? [sheet];
+  final shown = [
+    for (final s in all)
+      if (s.lessons.isNotEmpty) s
+  ];
+  return sheetNamesOf(shown, all)[sheet.id] ?? sheetBranchTitle(sheet);
+}
 
 /// The parts of a lesson on [sheet], in path order. Pure.
 ///
@@ -474,7 +488,9 @@ class _SheetLessonPageState extends State<SheetLessonPage> {
 
     final seen = <String>{};
     final rows = <Widget>[
-      Text(lessonPillLabel(lesson, sheetTitle: sheetBranchTitle(sheet)),
+      Text(
+          lessonPillLabel(lesson,
+              sheetTitle: sheetLessonPageName(sheet, _sheets)),
           style: qrTitle(t, size: 26)),
       note(sheetLessonLine(lesson)),
       Padding(

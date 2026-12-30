@@ -42,12 +42,10 @@ import '/quiet_room/goals/goal_tree_widget.dart';
 import '/quiet_room/goals/north_star_tree_widget.dart';
 import '/quiet_room/goals/self_assessment_widget.dart';
 import '/quiet_room/goals/skill_detail_widget.dart';
-import '/quiet_room/goals/starter_tree_widget.dart';
 import '/quiet_room/lessons/lesson_session_page.dart'
     show LessonSessionPage, kLessonFromParam, kLessonParam, lessonFromTree;
 import '/quiet_room/lessons/sheet_lesson_page.dart' show SheetLessonPage;
 import '/quiet_room/tree/tree_guide_page.dart' show TreeGuidePage;
-import '/quiet_room/tree/your_tree_widget.dart' show YourTreeWidget;
 import '/quiet_room/onboarding/onboarding_gate.dart';
 import '/quiet_room/onboarding/onboarding_state.dart'
     show firebaseOnboardingCheck;
@@ -276,7 +274,7 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
             itemId: params.getParam('item', ParamType.String) ?? '',
           ),
         ),
-        // The Discuss with Mari list (plan 2026-11-06, Task 4), from Library's Practice tools and
+        // The Discuss with Mari list (plan 2026-11-06, Task 4), from Today's tools row and
         // from Today's practice card. It reads the marks itself, so a refresh lands on the same
         // list.
         FFRoute(
@@ -284,14 +282,11 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           path: DiscussListWidget.routePath,
           builder: (context, params) => const DiscussListWidget(),
         ),
-        // Your tree and the lesson session (plan 2026-12-16-lessons-and-learning-tree, Task
-        // 11). Each reads the course's lessons and the record itself, so a link or a web
-        // reload lands on the same tree or lesson.
-        FFRoute(
-          name: YourTreeWidget.routeName,
-          path: YourTreeWidget.routePath,
-          builder: (context, params) => const YourTreeWidget(),
-        ),
+        // The lesson session (plan 2026-12-16-lessons-and-learning-tree, Task 11). It reads
+        // the course's lessons and the record itself, so a link or a web reload lands on the
+        // same lesson. The Library tree route that Task 11 registered beside it is removed
+        // with its screen and with no redirect (plan 2026-12-26, Task 3.1), so its old path
+        // lands on the error route. Its links open the main goal's Little tree.
         FFRoute(
           name: LessonSessionPage.routeName,
           path: LessonSessionPage.routePath,
@@ -336,8 +331,9 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         ),
         // All goals, the goal tree and the skill detail (plan 2026-11-30, Task 15). Each reads
         // the account's goals itself, so a deep link or a refresh lands on the same goal or
-        // skill. The tree with no goal is the Goals tab: the north star tree when any goal
-        // supports another, else the main goal's tree (plan 2026-12-11 onboarding, Task 10).
+        // skill. The tree with no goal is the Goals tab: the Big tree (NorthStarTreeWidget), in
+        // every case. A named goal shows that goal's Little tree (plan 2026-12-26, Task 2.2,
+        // #639).
         FFRoute(
           name: AllGoalsWidget.routeName,
           path: AllGoalsWidget.routePath,
@@ -361,22 +357,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           ),
         ),
         // Setting a small goal (plan 2026-11-30, Task 16). With no `goal` it serves the main
-        // goal, so a reload lands on the same setup.
+        // goal, so a reload lands on the same setup. The starter tree route that once sat
+        // after it is removed with its screen and with no redirect (plan 2026-12-26, Task
+        // 3.1), so its old path lands on the error route.
         FFRoute(
           name: GoalSetupWidget.routeName,
           path: GoalSetupWidget.routePath,
           builder: (context, params) => GoalSetupWidget(
             bigGoalId: params.getParam('goal', ParamType.String),
             againSkillId: params.getParam('again', ParamType.String),
-          ),
-        ),
-        // The starter tree for one big goal (plan 2026-12-09 starter tree, Task 8). With no
-        // `goal` it serves the main goal. Nothing saves until the learner taps Save.
-        FFRoute(
-          name: StarterTreeWidget.routeName,
-          path: StarterTreeWidget.routePath,
-          builder: (context, params) => StarterTreeWidget(
-            bigGoalId: params.getParam('goal', ParamType.String),
           ),
         ),
         // "I did it" for one small goal, and then-and-now on a big goal (plan 2026-11-30,

@@ -1,9 +1,9 @@
 // Tests for the one stage count (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #488,
 // D15, PIN-15, End state 9): `stageCountOf` in learning_tree.dart counts items by stage, and
-// both Your tree's stage counts on Home (`gardenCountOf`, tonight_card.dart) and the core
-// skills' studied count (`coreSkillsOf`, core_skills.dart) call it. "Studied" counts the items
-// past Seed: met in a lesson or practice, whether or not their lesson was marked studied. So
-// Home and Progress count by one rule.
+// both the Little tree card's stage counts on Home (`gardenCountOf`, tonight_card.dart) and
+// the core skills' studied count (`coreSkillsOf`, core_skills.dart) call it. "Studied" counts
+// the items past Seed: met in a lesson or practice, whether or not their lesson was marked
+// studied. So Home and Progress count by one rule.
 //
 // The items are a small made-up course (D4).
 
@@ -82,7 +82,7 @@ final mastery = {
   'f': mastered('f'),
 };
 
-/// The same six words as Your tree holds them: two lessons on one sheet, and `a` again on a
+/// The same six words as the Little tree holds them: two lessons on one sheet, and `a` again on a
 /// second sheet, so one item sits on two lessons.
 final sheets = [
   LessonSheet(id: 'S1', number: 1, title: 'One', lessons: [
@@ -133,7 +133,8 @@ void main() {
       formatsOf: (_) => const {AttemptFormat.pick},
     );
 
-    test("Home's stage counts are stageCountOf over Your tree's items", () {
+    test("Home's stage counts are stageCountOf over the Little tree's items",
+        () {
       final garden = gardenCountOf(tree);
       expect(
           garden,

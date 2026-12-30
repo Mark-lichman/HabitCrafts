@@ -12,8 +12,8 @@ A signed-in learner lives in one shell: a bottom bar with five tabs, in this ord
 | Tab | Route name | Screen |
 |---|---|---|
 | Today | `homePage` | the signed-in home (`QuietRoomTodayWidget`, behind the start gate) |
-| Goals | `quietRoomGoalTree` | the north star tree, or the main goal's tree |
-| Library | `libraryPage` | the Quiet Room Library, with its Your tree, Lessons, Search and Resources chips |
+| Goals | `quietRoomGoalTree` | the Big tree (`NorthStarTreeWidget`), in every case; a tap on a goal opens its Little tree |
+| Library | `libraryPage` | the Quiet Room Library, with its Lessons, Search and Resources chips; it opens on Lessons |
 | Progress | `quietRoomGoals` | the quest log, which holds the only Study record link |
 | You | `quietRoomYou` | the You page: account, Devices and Sign out |
 
@@ -42,13 +42,14 @@ flowchart TD
     TODAY -->|"Start or Resume"| PRACTICE["daily practice session"]
     TODAY -->|"Start lesson"| SESSION["lesson session"]
     TODAY -->|"All parts"| LPAGE["sheet lesson page"]
-    TODAY -->|"Your tree card"| TREE["Your tree"]
-    LIB -->|"Lessons chip, Your tree chip"| LPAGE
+    TODAY -->|"Little tree card"| GOALSCREENS
+    TODAY -->|"tools row"| TOOLS["drills, Discuss with Mari"]
+    LIB -->|"Lessons chip: each sheet and its lessons"| LPAGE
+    LIB -->|"Add a sheet: which goal, then the upload"| UPLOAD["sheet upload"]
     LIB -->|"Search chip"| ITEM["item page, topic page"]
-    LIB -->|"Practice tools"| TOOLS["drills, Discuss with Mari"]
     LPAGE -->|"Grammar, Words, Speak, Review these"| PARTS["lesson parts"]
     PROG --> RECORD["Study record"]
-    GOALS --> GOALSCREENS["goal tree, skill, I did it"]
+    GOALS --> GOALSCREENS["Big tree, a goal's Little tree, skill, I did it"]
     YOU --> PROFILE["profile page"]
 ```
 

@@ -43,6 +43,8 @@ import 'package:habit_craft/components/pages/quiet_room_practice/pronunciation_s
 import 'package:habit_craft/quiet_room/report_caught.dart';
 import 'package:record/record.dart' show AndroidAudioSource, AudioEncoder;
 
+import 'support/lesson_file.dart';
+
 const _goodFixture =
     'firebase/speech_functions/fixtures/azure-reply-L26-1-mark.json';
 const _badFixture =
@@ -1298,9 +1300,9 @@ void main() {
     });
 
     test('the device-run lesson names each level with its constant', () {
-      final lesson = File('docs/learnings/'
-              'azure-scoring-constants-need-a-real-device-run.md')
-          .readAsStringSync();
+      final lesson =
+          lessonFile('azure-scoring-constants-need-a-real-device-run')
+              .readAsStringSync();
       final body = lesson
           .substring(lesson.indexOf('---', 3) + 3)
           .replaceAll(RegExp(r'\s+'), ' ');

@@ -9,7 +9,9 @@
 // This file loads an explicit list of trigger modules, never a *.test.js
 // file. voices.js (Task 6) and pictures.js (Task 7) export their own
 // triggers, as `triggers` or as their exports, and each loads only once its
-// file exists, so those tasks need no edit here. A trigger module loads with
+// file exists, so those tasks need no edit here. skills.js (plan
+// 2026-12-26-two-trees-and-design-gaps, Task 2.1) exports the callable
+// `sortSheetSkills` the same way. A trigger module loads with
 // no npm package: it reads firebase-functions only inside a `triggers` getter
 // or function, so its test file runs with plain `node --test` (PIN-16).
 //
@@ -22,7 +24,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const TRIGGER_MODULES = ['voices.js', 'pictures.js'];
+const TRIGGER_MODULES = ['voices.js', 'pictures.js', 'skills.js'];
 
 function projectId() {
   if (process.env.GCLOUD_PROJECT) return process.env.GCLOUD_PROJECT;

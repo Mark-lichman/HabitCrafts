@@ -15,7 +15,8 @@
 //   the toggle). That count is stricter than the target's and still meets 2.
 //
 // The router holds the app's real screens where a path goes on past them: Today, the Library,
-// Your tree, the sheet lesson page, the lesson session and the topic page. A screen that ends
+// the goal tree (the main goal's Little tree, or the Big tree with no goal), the sheet lesson
+// page, the lesson session and the topic page. A screen that ends
 // a path is a stub that records its route name and query: the Review session, the Discuss
 // list, the drills, and the Grammar, Words and Speak screens. Their own tests cover them.
 //
@@ -63,7 +64,12 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/topic_index.dart
 import 'package:habit_craft/components/pages/quiet_room_mastery/topic_page_widget.dart'
     show TopicPageWidget, kPracticeThisTopic;
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart'
+    show GoalTreeWidget;
+import 'package:habit_craft/quiet_room/goals/north_star_tree_widget.dart'
+    show NorthStarTreeWidget;
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart'
     show courseLessonSheets;
@@ -72,7 +78,6 @@ import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart'
     show LessonSessionPage, kLessonParam;
 import 'package:habit_craft/quiet_room/lessons/sheet_lesson_page.dart';
 import 'package:habit_craft/quiet_room/quiet_room_nav_bar.dart';
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
 
@@ -160,8 +165,10 @@ LessonSheet fullSheetOf(List<LessonSheet> sheets) => sheets.firstWhere((s) =>
     sheetLessonParts(s, catalog).length == SheetLessonPart.values.length);
 
 /// Opens signed-in Today on a fresh record, under a router that holds every route the ranked
-/// paths reach. [discussMarks] marks that many items for Discuss with Mari first.
-Future<Journey> openToday(WidgetTester tester, {int discussMarks = 0}) async {
+/// paths reach. [discussMarks] marks that many items for Discuss with Mari first. [goalsOf]
+/// gives the account's goals from the suggested lesson; with none the account has no goal.
+Future<Journey> openToday(WidgetTester tester,
+    {int discussMarks = 0, GoalSource Function(Lesson lesson)? goalsOf}) async {
   // The course reads run outside the test's fake clock. A read first made inside one test's
   // fake zone never completes in the next test.
   final sheets = (await tester.runAsync(() async {
@@ -200,7 +207,7 @@ Future<Journey> openToday(WidgetTester tester, {int discussMarks = 0}) async {
           return Scaffold(body: Text('opened $name'));
         },
       );
-  const goals = EmptyGoalSource();
+  final GoalSource goals = goalsOf?.call(lesson) ?? const EmptyGoalSource();
   final router = GoRouter(
     initialLocation: HomePageWidget.routePath,
     routes: [
@@ -216,11 +223,24 @@ Future<Journey> openToday(WidgetTester tester, {int discussMarks = 0}) async {
         builder: (_, __) => QuietRoomLibraryWidget(
             articles: Stream<List<ArticlesRecord>>.value(const [])),
       ),
+      // The goal tree route as nav.dart builds it: a goal's Little tree, or with no goal the
+      // Big tree. The course sheets stand in for the account's sheets, and no sheet is linked.
       GoRoute(
-        name: YourTreeWidget.routeName,
-        path: YourTreeWidget.routePath,
-        builder: (_, __) => YourTreeWidget(
-            store: store, lookup: catalog.byId, goals: goals, clock: clock),
+        name: GoalTreeWidget.routeName,
+        path: GoalTreeWidget.routePath,
+        builder: (_, state) {
+          final goal = state.uri.queryParameters['goal'];
+          return goal == null || goal.isEmpty
+              ? NorthStarTreeWidget(goals: goals, store: store)
+              : GoalTreeWidget(
+                  goalId: goal,
+                  goals: goals,
+                  store: store,
+                  catalog: catalog,
+                  loadSheets: () async => sheets,
+                  loadSheetGoals: () async => const {},
+                  clock: clock);
+        },
       ),
       GoRoute(
         name: SheetLessonPage.routeName,
@@ -285,6 +305,43 @@ Future<Journey> openToday(WidgetTester tester, {int discussMarks = 0}) async {
   return Journey(tester, store, lesson, sheet, opened);
 }
 
+/// The account's main goal on rank 14's walk.
+const _mainGoal = BigGoal(
+  id: 'big',
+  why: 'to travel',
+  endState: 'Order in a cafe in Japanese',
+  startDay: 0,
+  dueDay: day0 + 100,
+  checkInWeekday: DateTime.sunday,
+  ifThen: IfThen(cue: 'it is Sunday', action: 'check in'),
+);
+
+class _FixedGoals extends GoalSource {
+  const _FixedGoals(this.snapshot);
+  final GoalSnapshot snapshot;
+  @override
+  Future<GoalSnapshot> load() async => snapshot;
+}
+
+/// Goals with [_mainGoal] and one active skill that holds [lesson]'s items, so the main goal's
+/// Little tree draws [lesson] as a pill on that skill.
+GoalSource _goalsHolding(Lesson lesson) => _FixedGoals(GoalSnapshot(
+      bigGoals: const [_mainGoal],
+      smallGoals: [
+        SmallGoal(
+          id: 'k1',
+          bigGoalId: _mainGoal.id,
+          canDo: 'Order a drink',
+          itemIds: [for (final i in lesson.items) i.id],
+          startDay: 0,
+          endDay: day0 + 100,
+          milestoneDay: day0 + 90,
+          keyPhrase: '',
+          successQuestions: const [],
+        ),
+      ],
+    ));
+
 /// The sheet lesson page of [lessonId] on screen.
 Finder pageOf(String lessonId) => find
     .byWidgetPredicate((w) => w is SheetLessonPage && w.lessonId == lessonId);
@@ -298,9 +355,10 @@ Finder get practiceStart => find.descendant(
     of: find.byKey(const ValueKey('today-card')),
     matching: find.byType(QrLoudButton));
 
-/// The Practice tools button labeled [label] on the Library's first view.
+/// The button labeled [label] on Today's tools row (plan 2026-12-26, Task 3.2 and Task 4.1,
+/// #640): the drills and the Discuss list open from Today, not from the Library.
 Finder tool(String label) => find.descendant(
-    of: find.byKey(kLibraryPracticeToolsKey),
+    of: find.byKey(kTodayPracticeToolsKey),
     matching: find.widgetWithText(InkWell, label));
 
 /// A Discuss toggle on screen.
@@ -449,15 +507,14 @@ void main() {
   });
 
   testWidgets(
-      'rank 10: Open the Discuss list, at most 2 taps through Library at 0',
+      "rank 10: Open the Discuss list, at most 2 taps through Today's tools row at 0",
       (tester) async {
     final j = await openToday(tester);
     expect(find.byKey(kTonightDiscussKey), findsNothing,
-        reason: 'Today shows no Discuss link at 0');
-    await j.tapTab(QuietRoomTab.library);
+        reason: "Today's practice card shows no Discuss link at 0");
     await j.tap(tool(kDiscussWithMari));
     expect(j.openedNames, [DiscussListWidget.routeName]);
-    expectAtMost(10, j.taps, 2, 'Library, then Discuss with Mari');
+    expectAtMost(10, j.taps, 2, "Discuss with Mari on Today's tools row");
   });
 
   testWidgets("rank 11: Review a lesson's due items, at most 2 taps",
@@ -521,22 +578,26 @@ void main() {
         'typing, then the topic, then Practice this topic');
   });
 
-  testWidgets('rank 14: Open Your tree and a lesson, at most 2 taps',
+  // Since plan 2026-12-26 Task 3.1, Today's See your Little tree opens the main goal's Little tree,
+  // whose skill holds the suggested lesson's items, so the lesson shows as a pill there.
+  testWidgets("rank 14: Open the main goal's tree and a lesson, at most 2 taps",
       (tester) async {
-    final j = await openToday(tester);
+    final j = await openToday(tester, goalsOf: _goalsHolding);
     await j.tap(find.byKey(const ValueKey('home-tree-see')));
-    expect(find.byType(YourTreeWidget), findsOneWidget);
-    await j.tap(find.byKey(ValueKey('tree-lesson-pill ${j.lesson.id}')));
+    final tree = find.byType(GoalTreeWidget);
+    expect(tree, findsOneWidget);
+    expect(tester.widget<GoalTreeWidget>(tree).goalId, _mainGoal.id);
+    await j.tap(find.byKey(ValueKey('tree-lesson ${j.lesson.id}')));
     expect(pageOf(j.lesson.id), findsOneWidget);
-    expectAtMost(14, j.taps, 2, "Today's See your tree, then the lesson");
+    expectAtMost(
+        14, j.taps, 2, "Today's See your Little tree, then the lesson");
   });
 
   testWidgets('rank 15: Run a drill, at most 2 taps', (tester) async {
     final j = await openToday(tester);
-    await j.tapTab(QuietRoomTab.library);
     await j.tap(tool('Conjugation'));
     expect(j.openedNames, [QuietRoomDrillsWidget.routeName]);
     expect(j.opened.single.query['mode'], 'conjugation');
-    expectAtMost(15, j.taps, 2, 'Library, then Conjugation');
+    expectAtMost(15, j.taps, 2, "Conjugation on Today's tools row");
   });
 }

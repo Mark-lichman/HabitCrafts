@@ -8,8 +8,8 @@
 //   * plant: a new item from a lesson the learner started. The card reads "M to plant" with
 //     its plain word, new items, beside it ([plantLine], [plantPlainWord]);
 //   * the stages: the five names `stageName()` shows (lesson_end_widget.dart, plan 2 D21),
-//     Seed to Full tree. `ItemStage` keeps its stored names. Today's Your tree card and the
-//     Your tree page show them.
+//     Seed to Full tree. `ItemStage` keeps its stored names. Today's Little tree card shows
+//     them. The retired Library tree page showed them too.
 // Each term has an "i" ([TreeTermInfoButton]). A tap opens a short note
 // ([showTreeTermNote]) with a link to How your tree grows ([openTreeGuide],
 // tree_guide_page.dart), the full reference.

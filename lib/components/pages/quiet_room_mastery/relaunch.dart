@@ -46,8 +46,9 @@ import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/lessons/lesson_builder.dart' show courseLessonSheets;
 import '/quiet_room/course_source.dart'
     show CourseNoMaterial, CourseUnavailable;
-import '/quiet_room/course_source_firebase.dart' show readySheetLeanStrict;
-import '/quiet_room/lessons/lesson_model.dart' show LeanSheet, LessonSheet;
+import '/quiet_room/course_source_firebase.dart' show readySheetsStrict;
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
+import '/quiet_room/lessons/skill_mapping.dart' show ReadySheet;
 import '/quiet_room/report_caught.dart';
 import 'fsrs.dart';
 import 'item_catalog.dart';
@@ -104,7 +105,7 @@ Future<List<LessonSheet>?> launchLessons(
 /// none ([ready]), so a learner whose read failed is not told to pick a material (#564).
 /// [launchLessons] and the ready-sheet read have reported each failure, so this reports none.
 Future<Object> noCourseError(Object? failure,
-    [Future<List<LeanSheet>> Function() ready = readySheetLeanStrict]) async {
+    [Future<List<ReadySheet>> Function() ready = readySheetsStrict]) async {
   if (failure != null && failure is! CourseNoMaterial) return failure;
   try {
     final sheets = await ready();
@@ -112,7 +113,7 @@ Future<Object> noCourseError(Object? failure,
     // The sheets read now and not before, so the lessons did not load this time.
     return const CourseUnavailable('the ready sheets did not load');
   } on Object catch (e) {
-    // quiet: readySheetLean reported this read's failure inside launchLessons
+    // quiet: readySheets reported this read's failure inside launchLessons
     return e;
   }
 }

@@ -1,9 +1,9 @@
-// Tests for the signed-in Today screen with no quiet links (plan
-// 2026-12-19-navigation-and-journeys, Task 9, PIN-5, PIN-13). Signed in, nav.dart serves
-// QuietRoomTodayWidget at `/` and `/homePage`, and the old Japanese home is deleted (Task 3).
-// Today shows no drill, Discuss with Mari or Study record link under the Daily practice card:
-// the drills and the Discuss list sit in Library's Practice tools
-// (test/library_practice_tools_test.dart), and the Study record opens from Progress only. The
+// Tests for the links on the signed-in Today screen. Signed in, nav.dart serves
+// QuietRoomTodayWidget at `/` and `/homePage`, and the old Japanese home is deleted (plan
+// 2026-12-19-navigation-and-journeys, Task 3). The quiet links are gone (Task 9, PIN-5), and
+// under the Daily practice card sits the tools row (plan 2026-12-26-two-trees-and-design-gaps,
+// Task 3.2, #640): the three drills and the Discuss with Mari list. The Study record opens from
+// Progress only. test/today_practice_tools_test.dart covers each tool's route and return. The
 // practice card's "Discuss with Mari (N)" is covered in test/quiet_room_today_tonight_test.dart.
 //
 // Today reads no habits (plan 2026-12-06 design update, Task 1, PIN-2). Its MAIN QUEST card
@@ -43,9 +43,9 @@ class FailingGoals extends GoalSource {
   Future<GoalSnapshot> load() async => throw StateError('offline');
 }
 
-/// Pumps a signed-in Today under a router that knows the retired quiet links' routes, and
-/// returns the list each route appends its name (and drill mode) to, so a push to one shows.
-/// [goals] defaults to no goals.
+/// Pumps a signed-in Today under a router that knows the tools' routes and the Study record's,
+/// and returns the list each route appends its name (and drill mode) to, so a push to one
+/// shows. [goals] defaults to no goals.
 Future<List<String>> pumpToday(WidgetTester tester,
     {GoalSource goals = const EmptyGoalSource()}) async {
   final pushed = <String>[];
@@ -72,68 +72,83 @@ Future<List<String>> pumpToday(WidgetTester tester,
   return pushed;
 }
 
-/// The labels of the retired quiet links (PIN-5, PIN-13).
-const List<String> retiredLinks = [
+/// The labels of the tools row, in its order (#640).
+const List<String> toolLabels = [
   'Conjugation',
   'Verb pairs',
   'Numbers and counters',
   kDiscussWithMari,
-  'Study record',
 ];
 
-/// Expects Today to show none of the retired quiet links, as a button or as text, and no
-/// Discuss with Mari link of any count.
-void expectNoQuietLinks() {
-  for (final label in retiredLinks) {
+/// Expects Today to show the tools row with each tool once, no retired quiet link as a
+/// TextButton, no Study record link, and, with no Discuss mark, no counted Discuss link.
+void expectToolsRow() {
+  final row = find.byKey(kTodayPracticeToolsKey);
+  expect(row, findsOneWidget, reason: 'the tools row is on Today');
+  for (final label in toolLabels) {
+    expect(
+        find.descendant(of: row, matching: find.widgetWithText(InkWell, label)),
+        findsOneWidget,
+        reason: '$label is a tool on Today');
+    expect(find.text(label), findsOneWidget,
+        reason: '$label shows once, in the tools row');
     expect(find.widgetWithText(TextButton, label), findsNothing,
-        reason: '$label is no longer a link on Today');
-    expect(find.text(label), findsNothing, reason: '$label is not on Today');
+        reason: 'the old quiet link for $label is gone');
   }
-  expect(find.textContaining(kDiscussWithMari), findsNothing,
-      reason: 'the Discuss list holds no mark, so Today shows no Discuss link');
+  expect(find.text('Study record'), findsNothing,
+      reason: 'the Study record opens from Progress only');
+  expect(find.textContaining(kDiscussWithMari), findsOneWidget,
+      reason: 'the Discuss list holds no mark, so only the tools row links it');
 }
 
 void main() {
   setUpAll(holdHttpRequests);
 
   testWidgets(
-      'a signed-in Today shows no drill, Discuss or Study record link, and opens none',
+      'a signed-in Today shows the tools row and no Study record link, and opens none',
       (tester) async {
     final pushed = await pumpToday(tester);
     expect(find.text(DailyPracticeCard.title), findsOneWidget);
-    expectNoQuietLinks();
+    expectToolsRow();
     // Signed in already: a Sign in to sync link has no place here.
     expect(find.text('Sign in to sync'), findsNothing);
-    expect(pushed, isEmpty);
+    expect(pushed, isEmpty, reason: 'no tool opens until it is tapped');
   });
 
-  testWidgets('nothing sits under the Daily practice card on Today',
+  testWidgets('the tools row sits under the Daily practice card on Today',
       (tester) async {
     await pumpToday(tester);
     final card = tester.getRect(find.byType(DailyPracticeCard));
+    final row = find.byKey(kTodayPracticeToolsKey);
+    expect(tester.getRect(row).top, greaterThanOrEqualTo(card.bottom),
+        reason: 'the tools row sits under the card');
     final buttons = find.byType(TextButton);
     final below = [
       for (var i = 0; i < buttons.evaluate().length; i++)
         if (tester.getRect(buttons.at(i)).top >= card.bottom) i,
     ];
-    expect(below, isEmpty, reason: 'the quiet links under the card are gone');
+    expect(below, isEmpty,
+        reason: 'the old quiet links under the card are gone');
+    final tools = find.descendant(of: row, matching: find.byType(InkWell));
+    expect(tools, findsNWidgets(toolLabels.length),
+        reason: 'the four tools are what sits under the card');
   });
 
-  // Offline the goal load may never answer, or may fail. Today still shows no quiet link then.
+  // Offline the goal load may never answer, or may fail. Today still shows the tools row then.
   // These tests pump frames, not pumpAndSettle, as a screen still loading may never settle.
-  testWidgets('a signed-in Today shows no quiet link while the goals load',
+  testWidgets('a signed-in Today shows the tools row while the goals load',
       (tester) async {
     await pumpToday(tester, goals: PendingGoals());
     expect(find.byKey(const ValueKey('quest-card')), findsNothing,
         reason: 'the goals have not answered');
-    expectNoQuietLinks();
+    expectToolsRow();
   });
 
-  testWidgets('a signed-in Today shows no quiet link when the goals fail',
+  testWidgets('a signed-in Today shows the tools row when the goals fail',
       (tester) async {
     await pumpToday(tester, goals: const FailingGoals());
     expect(find.text('Your goals did not load.'), findsOneWidget);
-    expectNoQuietLinks();
+    expectToolsRow();
   });
 
   test('Today builds no JapaneseQuietLinks: the class is deleted (PIN-5)', () {
@@ -143,8 +158,8 @@ void main() {
     expect(source, isNot(contains('JapaneseQuietLinks')));
     expect(source, isNot(contains('MasteryDebugWidget')),
         reason: 'only Progress opens the Study record (End state 7)');
-    expect(source, isNot(contains('QuietRoomDrillsWidget')),
-        reason: 'the drills open from Library\'s Practice tools');
+    expect(source, contains('QuietRoomDrillsWidget'),
+        reason: 'the drills open from Today\'s tools row (#640)');
   });
 
   // The Daily practice card must not wait on the goals either: offline the goal load may
@@ -197,7 +212,8 @@ void main() {
   });
 
   // Task 9 deletes Today's quiet links, so no comment in lib may still name them as a way in.
-  // The Discuss list opens from Library's Practice tools and from Today's practice card.
+  // The Discuss list opens from Today's tools row and practice card. Task 4.1 removed the
+  // Library's tools block.
   test('no lib comment names Today\'s quiet links as a way in', () {
     final stale = <String>[];
     for (final entity in Directory('lib').listSync(recursive: true)) {

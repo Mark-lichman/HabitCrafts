@@ -3,8 +3,10 @@
 //
 // After Looks right, the review screen opens the goal offer. The offer reads the goals through
 // the app's shared goal source and stores the chosen goal ids in the material's `goalIds`,
-// never on the goal document. The tree model reads the links: a linked goal is no gap, and
-// Your tree shows the sheet under that goal. A goal with no linked sheet stays a gap.
+// never on the goal document. The Little tree reads the links: a linked goal is no gap, and
+// the goal's Little tree shows the sheet's skill. A goal with no linked sheet stays a gap. The
+// review opens from Check it in the Library's sheet jobs (SheetJobsPanel), where the retired
+// Library tree page once held it (plan 2026-12-26, Task 3.1).
 //
 // Firestore is fake_cloud_firestore. Storage is a map of files.
 
@@ -16,20 +18,24 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/quiet_room/course_source_firebase.dart';
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart'
+    show GoalTreeWidget;
 import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/materials.dart';
 import 'package:habit_craft/quiet_room/sheets/goal_linking_widget.dart';
 import 'package:habit_craft/quiet_room/sheets/sheet_review_widget.dart';
-import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
-import 'package:habit_craft/quiet_room/tree/your_tree_widget.dart';
+import 'package:habit_craft/quiet_room/sheets/sheet_job_widget.dart'
+    show SheetJobsPanel;
 
 import 'caught_capture.dart';
+import 'jp_screen_harness.dart' show holdHttpRequests;
 
 const _uid = 'u1';
 const _id = 'sheetA';
@@ -108,12 +114,15 @@ class _Files {
 }
 
 class _Harness {
-  _Harness() {
+  _Harness({this.sort}) {
     files.files[sheetLeanPath(_uid, _id)] = _encode(_lean());
   }
 
   final firestore = FakeFirebaseFirestore();
   final files = _Files();
+
+  /// The reviewer's AI sort, or null for none.
+  final SkillSort? sort;
 
   late final SheetReviewer reviewer = SheetReviewer(
     uid: _uid,
@@ -121,6 +130,7 @@ class _Harness {
     read: files.read,
     write: files.write,
     now: () => _t0,
+    sort: sort,
   );
 
   late final ReadySheets ready =
@@ -154,25 +164,63 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpTree(
+/// The Library's sheet jobs, where a sheet waiting for review shows its Check it.
+Future<void> _pumpJobs(
     WidgetTester tester, _Harness h, GoalSource goals) async {
   _tall(tester);
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
-      body: YourTree(
-        store: JpStoreMemory(clock: () => _t0),
-        loadSheets: () =>
-            withReadySheets(() async => const [], ready: h.ready.sheets),
-        lookup: (_) => null,
+      body: SheetJobsPanel(
         goals: goals,
-        clock: FixedClock(_t0),
-        uploadReady: true,
         reviewer: h.reviewer,
+        uploadReady: true,
       ),
     ),
   ));
   await tester.pumpAndSettle();
 }
+
+/// A course with no item, so the Little tree loads no shipped catalog.
+final _catalog = ItemCatalog.fromDocs({
+  'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
+}, {
+  'lessons': <Map<String, dynamic>>[],
+});
+
+/// The goal's Little tree over the ready sheets and the links stored on their materials.
+Future<void> _pumpLittle(
+    WidgetTester tester, _Harness h, GoalSource goals) async {
+  _tall(tester);
+  final store = await tester.runAsync(() async => JpStoreMemory());
+  await tester.pumpWidget(MaterialApp(
+    home: GoalTreeWidget(
+      goalId: 'big',
+      goals: goals,
+      store: store,
+      catalog: _catalog,
+      loadSheets: () =>
+          withReadySheets(() async => const [], ready: h.ready.sheets),
+      loadSheetGoals: SheetGoalLinks(uid: _uid, firestore: h.firestore).bySheet,
+      clock: FixedClock(_t0),
+      uploadReady: true,
+      reviewer: h.reviewer,
+    ),
+  ));
+  // The tree reads its store, its sheets and their links in real async work. Skill k2 is
+  // linked to no sheet in these tests, so its gap marks the end of the load.
+  for (var i = 0; i < 200 && _key('tree-gap k2').evaluate().isEmpty; i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+    await tester.pump();
+  }
+  expect(_key('tree-gap k2'), findsOneWidget,
+      reason: 'the Little tree did not load its sheets');
+}
+
+/// A sheet skill branch on the Little tree.
+final Finder _sheetSkill = find.byWidgetPredicate((w) =>
+    w.key is ValueKey<String> &&
+    (w.key! as ValueKey<String>).value.startsWith('tree-sheet-skill '));
 
 /// Opens the review of [_id] from a plain page, with no goal source passed.
 Future<void> _pumpReview(WidgetTester tester, _Harness h,
@@ -198,90 +246,11 @@ Future<void> _pumpReview(WidgetTester tester, _Harness h,
   await tester.pumpAndSettle();
 }
 
-LessonSheet _sheet(String id, List<String> itemIds) =>
-    LessonSheet(id: id, number: null, title: id, lessons: [
-      Lesson(
-        sheetId: id,
-        number: 1,
-        items: [
-          for (final i in itemIds)
-            LessonItem(id: i, kind: LessonItemKind.word, label: i),
-        ],
-        tries: const [],
-        minutes: 1,
-      ),
-    ]);
-
 void main() {
-  group('The tree model reads the links (PIN-4)', () {
-    test(
-        'a linked goal is no gap and its sheet carries it, and a goal with no linked '
-        'sheet stays a gap', () {
-      final goals = [
-        _skill('k1', 'Order a drink', ['zz1']),
-        _skill('k2', 'Ask for the bill', ['zz2']),
-      ];
-      final unlinked = learningTreeOf(
-        sheets: [
-          _sheet('sheetA', ['a1'])
-        ],
-        mastery: const {},
-        formatsOf: (_) => null,
-        smallGoals: goals,
-      );
-      expect([for (final g in unlinked.gaps) g.skill.id], ['k1', 'k2']);
-      expect(unlinked.branches.single.goals, isEmpty);
+  // The Little tree's runAsync turns would let a Google Fonts fetch fail into a test.
+  setUpAll(holdHttpRequests);
 
-      final tree = learningTreeOf(
-        sheets: [
-          _sheet('sheetA', ['a1'])
-        ],
-        mastery: const {},
-        formatsOf: (_) => null,
-        smallGoals: goals,
-        sheetGoals: {
-          'sheetA': {'k1'},
-        },
-      );
-      expect([for (final g in tree.gaps) g.skill.id], ['k2']);
-      expect([for (final g in tree.branches.single.goals) g.id], ['k1']);
-    });
-
-    test(
-        'a link to a sheet that is not on the tree, or to a goal not shown, '
-        'fills no gap', () {
-      final tree = learningTreeOf(
-        sheets: [
-          _sheet('sheetA', ['a1'])
-        ],
-        mastery: const {},
-        formatsOf: (_) => null,
-        smallGoals: [
-          _skill('k1', 'Order a drink', ['zz1'])
-        ],
-        sheetGoals: {
-          'sheetB': {'k1'},
-          'sheetA': {'gone'},
-        },
-      );
-      expect([for (final g in tree.gaps) g.skill.id], ['k1']);
-      expect(tree.branches.single.goals, isEmpty);
-    });
-
-    test('a goal whose items sit on a sheet is still no gap', () {
-      final tree = learningTreeOf(
-        sheets: [
-          _sheet('L01', ['zz1'])
-        ],
-        mastery: const {},
-        formatsOf: (_) => null,
-        smallGoals: [
-          _skill('k1', 'Order a drink', ['zz1'])
-        ],
-      );
-      expect(tree.gaps, isEmpty);
-    });
-
+  group('The goal links (PIN-4)', () {
     test('the links come from ready sheet materials only', () {
       final links = goalLinksBySheet([
         CourseMaterial.fromMap('m1', const {
@@ -312,22 +281,18 @@ void main() {
 
   group('After Looks right, the goal offer (End state 5)', () {
     testWidgets(
-        'stores the chosen goal on the sheet, and Your tree shows the sheet under that '
-        'goal with no gap', (tester) async {
+        "stores the chosen goal on the sheet, and the goal's Little tree shows the sheet "
+        'with no gap for that goal', (tester) async {
       final h = _Harness();
       await h.material(_id, kSheetReview);
       final goals = _Goals(_snapshot);
-      await _pumpTree(tester, h, goals);
+      await _pumpJobs(tester, h, goals);
 
-      expect(_key('tree-gap k1'), findsOneWidget);
-      expect(_key('tree-gap k2'), findsOneWidget);
-      // A paused goal shows no gap, and the offer leaves it out.
-      expect(_key('tree-gap k3'), findsNothing);
-
-      await _tap(tester, _key('tree-sheet-check $_id'));
+      await _tap(tester, _key('sheets-check $_id'));
       await _tap(tester, _key('sheet-review-looks-right'));
 
-      // The review opened the offer over itself, with the goals the tree shows.
+      // The review opened the offer over itself, with the goals the tree shows: a paused goal
+      // is left out.
       expect(find.text(kGoalOfferTitle), findsOneWidget);
       expect(_key('goal-offer k1'), findsOneWidget);
       expect(_key('goal-offer k2'), findsOneWidget);
@@ -345,30 +310,34 @@ void main() {
       expect(data?[kGoalIdsField], ['k1']);
       expect(data?[kLeanSheetIdsField], [_id]);
 
-      // The tree read the link: no gap for the linked goal, and the sheet shows under it.
+      // The Little tree reads the link: no gap for the linked goal, the sheet's skill shows,
+      // and a paused goal shows no gap.
+      await _pumpLittle(tester, h, goals);
       expect(_key('tree-gap k1'), findsNothing);
       expect(_key('tree-gap k2'), findsOneWidget);
-      final branch = _key('tree-branch $_id');
-      expect(branch, findsOneWidget);
-      expect(
-          find.descendant(
-              of: branch, matching: _key('tree-branch-goal $_id k1')),
-          findsOneWidget);
-      expect(
-          find.descendant(
-              of: _key('tree-branch-goal $_id k1'),
-              matching: find.text('Order a drink'),
-              matchRoot: true),
-          findsOneWidget);
+      expect(_key('tree-gap k3'), findsNothing);
+      expect(_sheetSkill, findsOneWidget);
+    });
+
+    testWidgets('before a link, each active goal is a gap and no sheet shows',
+        (tester) async {
+      final h = _Harness();
+      await h.material(_id, kSheetReady);
+      await _pumpLittle(tester, h, _Goals(_snapshot));
+      expect(_key('tree-gap k1'), findsOneWidget);
+      expect(_key('tree-gap k2'), findsOneWidget);
+      expect(_key('tree-gap k3'), findsNothing);
+      expect(_sheetSkill, findsNothing);
     });
 
     testWidgets('Not now links nothing, and the goal stays a gap',
         (tester) async {
       final h = _Harness();
       await h.material(_id, kSheetReview);
-      await _pumpTree(tester, h, _Goals(_snapshot));
+      final goals = _Goals(_snapshot);
+      await _pumpJobs(tester, h, goals);
 
-      await _tap(tester, _key('tree-sheet-check $_id'));
+      await _tap(tester, _key('sheets-check $_id'));
       await _tap(tester, _key('sheet-review-looks-right'));
       await _tap(tester, _key('goal-offer k1'));
       await _tap(tester, _key('goal-offer-not-now'));
@@ -376,9 +345,9 @@ void main() {
       final data = await h.data(_id);
       expect(data?['status'], kSheetReady);
       expect(data?[kGoalIdsField], isNull);
-      expect(_key('tree-branch $_id'), findsOneWidget);
+      await _pumpLittle(tester, h, goals);
       expect(_key('tree-gap k1'), findsOneWidget);
-      expect(_key('tree-branch-goal $_id k1'), findsNothing);
+      expect(_sheetSkill, findsNothing);
     });
 
     testWidgets('with no goal source passed, the offer reads sharedGoalSource',
@@ -437,6 +406,67 @@ void main() {
 
       await _tap(tester, _key('goal-offer-not-now'));
       expect(popped, [true]);
+    });
+
+    testWidgets(
+        'the offer receives the sheet\'s items, and Link saves the sort\'s skillOf '
+        'beside the goal ids in one update (Task 2.1, D3)', (tester) async {
+      final calls = <(List<String>, List<SheetSortItem>)>[];
+      final h = _Harness(sort: (goals, items) async {
+        calls.add(([for (final g in goals) g.id], items));
+        return [
+          for (final i in items) i.surface == '水' ? goals.first.id : null
+        ];
+      });
+      await h.material(_id, kSheetReview);
+      final updates = <Map<String, Object?>>[];
+      final sub = h.firestore
+          .doc('users/$_uid/jp_materials/$_id')
+          .snapshots()
+          .listen((s) => updates.add({...?s.data()}));
+      addTearDown(sub.cancel);
+      final popped = <bool?>[];
+      await _pumpReview(tester, h, goals: _Goals(_snapshot), popped: popped);
+
+      await _tap(tester, _key('sheet-review-looks-right'));
+      final before = updates.length;
+      await _tap(tester, _key('goal-offer k1'));
+      await _tap(tester, _key('goal-offer-link'));
+
+      final expected =
+          sheetSortItemsOf(buildLeanSheets(LeanDoc.fromJson(_lean())));
+      expect(expected.map((i) => i.surface), containsAll(['水', 'ねこ']));
+      expect(calls, hasLength(1));
+      expect(calls.single.$1, ['k1']);
+      expect(calls.single.$2, expected);
+      expect(popped, [true]);
+      final data = await h.data(_id);
+      expect(data?[kGoalIdsField], ['k1']);
+      expect(data?[kSkillOfField], {'$_id.水': 'k1'});
+      // The links and the map land in one material update.
+      final linked = updates.skip(before).toList();
+      expect(linked, hasLength(1));
+      expect(linked.single[kGoalIdsField], ['k1']);
+      expect(linked.single[kSkillOfField], {'$_id.水': 'k1'});
+    });
+
+    testWidgets('a sort that fails still links, with an empty skillOf',
+        (tester) async {
+      final h = _Harness(sort: (goals, items) async => throw StateError('x'));
+      await h.material(_id, kSheetReview);
+      final caught = CaughtCapture();
+      final popped = <bool?>[];
+      await _pumpReview(tester, h, goals: _Goals(_snapshot), popped: popped);
+
+      await _tap(tester, _key('sheet-review-looks-right'));
+      await _tap(tester, _key('goal-offer k2'));
+      await _tap(tester, _key('goal-offer-link'));
+
+      expect(popped, [true]);
+      final data = await h.data(_id);
+      expect(data?[kGoalIdsField], ['k2']);
+      expect(data?[kSkillOfField], isEmpty);
+      expect(caught.reasons, [kSkillSortReason]);
     });
 
     testWidgets(

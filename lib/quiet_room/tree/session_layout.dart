@@ -31,6 +31,7 @@ import '/quiet_room/report_caught.dart';
 import '../lessons/lesson_model.dart';
 import '../lessons/lesson_session_widget.dart';
 import 'learning_tree.dart';
+import 'tree_labels.dart' show kLittleTreeTitle;
 import 'tree_panel_widget.dart';
 
 /// The narrowest width that shows the tree panel beside the session (D12). Below it, the
@@ -46,8 +47,8 @@ const double kTreePanelWidth = 340;
 /// The gap between the session and the panel.
 const double kSessionPanelGap = 24;
 
-/// The tree button's label.
-const String kTreeButtonLabel = 'Your tree';
+/// The tree button's label: the Little tree.
+const String kTreeButtonLabel = kLittleTreeTitle;
 
 /// Whether a layout [width] px wide shows the panel beside the session.
 bool isWideLayout(double width) => width >= kWideLayoutBreakpoint;

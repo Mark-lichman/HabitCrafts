@@ -15,6 +15,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/jp_event.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/study_export.dart';
 
+import 'support/lesson_file.dart';
+
 final t0 = DateTime.utc(2026, 3, 2, 12);
 DateTime at(int day, [int minute = 0]) =>
     t0.add(Duration(days: day, minutes: minute));
@@ -232,9 +234,9 @@ void main() {
     test(
         'the lesson on the export line type names greps that still hit the '
         'source', () {
-      const lessonPath = 'docs/learnings/attempt-extra-map-compares-by-key-'
-          'order-and-can-shadow-the-export-line-type.md';
-      final lesson = File(lessonPath).readAsStringSync();
+      final lesson = lessonFile('attempt-extra-map-compares-by-key-'
+              'order-and-can-shadow-the-export-line-type')
+          .readAsStringSync();
       final verify = const LineSplitter()
           .convert(lesson)
           .where((line) => line.startsWith('Verify before acting:'))

@@ -22,6 +22,7 @@
 
 import '../../components/pages/quiet_room_mastery/attempt.dart'
     show AttemptFormat;
+import '../materials.dart' show kSubjectJapanese;
 
 /// The lean file's name in the account's course folder (`lean.LEAN_FILE` in the pipeline).
 const String kCourseLeanFile = 'jp_lessons_lean.json';
@@ -424,6 +425,29 @@ List<_Json> _records(_Json json, String key, String where) {
 // ---------------------------------------------------------------------------
 // Lessons
 
+/// The Little tree skill of one upload that holds the items the AI sort placed nowhere
+/// (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1, D3, PIN-3). All the pages of an
+/// upload share it. `skill_mapping.dart` makes it.
+class SheetSkill {
+  const SheetSkill({required this.id, required this.title});
+
+  /// The skill id a lesson carries ([Lesson.skillId]): `sheetSkillId` of the upload.
+  final String id;
+
+  /// The upload's title.
+  final String title;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SheetSkill && other.id == id && other.title == title;
+
+  @override
+  int get hashCode => Object.hash(id, title);
+
+  @override
+  String toString() => 'SheetSkill($id, $title)';
+}
+
 /// A sheet cut into lessons, in the sheet's order.
 class LessonSheet {
   const LessonSheet(
@@ -431,7 +455,11 @@ class LessonSheet {
       required this.number,
       required this.title,
       required this.lessons,
-      this.own = false});
+      this.own = false,
+      this.sheetSkill,
+      this.subject = kSubjectJapanese,
+      this.sourceName,
+      this.addedAt});
 
   /// The sheet id, such as `L02`.
   final String id;
@@ -446,6 +474,22 @@ class LessonSheet {
   /// True for a sheet the learner uploaded and confirmed (`withReadySheets`). The course
   /// catalog holds none of its items, so `ownSheetItems` makes them.
   final bool own;
+
+  /// The sheet skill of an [own] sheet's upload, or null for a course sheet.
+  final SheetSkill? sheetSkill;
+
+  /// The subject the sheet belongs to: its material's, and [kSubjectJapanese] for a course
+  /// sheet (D13, PIN-13).
+  final String subject;
+
+  /// The name of the first file the learner picked for an [own] sheet, such as `number.pdf`
+  /// (`kSheetSourceNameField`), or null for a course sheet or an upload that saved none.
+  /// Library > Lessons names the sheet by it (plan 2026-12-26-two-trees-and-design-gaps,
+  /// Task 4.1, PIN-14).
+  final String? sourceName;
+
+  /// When the learner added an [own] sheet, in UTC, or null when unknown.
+  final DateTime? addedAt;
 }
 
 /// One lesson: a cut of one sheet's items, aimed at the lesson minutes target.
@@ -456,9 +500,26 @@ class Lesson {
     required this.items,
     required this.tries,
     required this.minutes,
+    this.skillId,
   });
 
+  /// This lesson under the skill [skillId].
+  Lesson withSkill(String? skillId) => Lesson(
+        sheetId: sheetId,
+        number: number,
+        items: items,
+        tries: tries,
+        minutes: minutes,
+        skillId: skillId,
+      );
+
   final String sheetId;
+
+  /// The Little tree skill the lesson sits in, or null when it sits in none (plan
+  /// 2026-12-26-two-trees-and-design-gaps, Task 2.1, D2, PIN-2): a small goal id, or the id
+  /// of its upload's [SheetSkill]. The skill most of its items share wins (`lessonSkill` in
+  /// skill_mapping.dart).
+  final String? skillId;
 
   /// 1 for the sheet's first lesson, in sheet order.
   final int number;
@@ -498,11 +559,17 @@ class LessonItem {
     this.en = '',
     this.picture,
     this.sameKana = false,
+    this.kanji = false,
   });
 
   /// The id the study record keys it by.
   final String id;
   final LessonItemKind kind;
+
+  /// True for a word made from a lean `kanji` item ([LeanItem.isKanji]). Its [kind] stays
+  /// [LessonItemKind.word], so the lesson teaches it as a word, and `ownSheetItems` keeps the
+  /// flag so the Big tree counts it toward Kanji (plan 2026-12-26, Task 3.3, PIN-18).
+  final bool kanji;
 
   /// The word as printed, or the pattern, sentence or table title.
   final String label;

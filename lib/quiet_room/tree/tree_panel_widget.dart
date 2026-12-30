@@ -44,9 +44,10 @@ import '/quiet_room/progress_marks.dart' show FormatTickDots, kBoardFormatOrder;
 import '../lessons/lesson_end_widget.dart' show stageIcon, stageName;
 import '../lessons/lesson_model.dart' show Lesson;
 import 'learning_tree.dart';
+import 'tree_labels.dart' show kLittleTreeTitle;
 
-/// The panel's heading.
-const String kTreePanelTitle = 'Your tree';
+/// The panel's heading: the Little tree.
+const String kTreePanelTitle = kLittleTreeTitle;
 
 /// The heading over the newest gains.
 const String kNewestGains = 'Newest gains';

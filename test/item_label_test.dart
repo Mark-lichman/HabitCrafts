@@ -3,16 +3,15 @@
 //
 // The item label helper looks up a word item's JpWord by its item id. The item page shows the
 // English and the kanji form. A list that holds two words with the same kana shows each one's
-// English beside it, on the skill page and on the starter tree. A list with one word of a kana
-// keeps the plain kana.
+// English beside it on the skill page. A list with one word of a kana keeps the plain kana. The
+// starter tree page that also listed tools is retired (plan 2026-12-26, Task 3.1).
 //
 // The test course (test/fixtures/course) has two words read はし: 橋 "bridge" (L32_06) and 箸
-// "chopsticks" (L33_06). The starter tree runs on a made-up course with one shared kana.
+// "chopsticks" (L33_06).
 
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,9 +24,7 @@ import 'package:habit_craft/quiet_room/course_source.dart'
     show kCourseLessonsFile;
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
-import 'package:habit_craft/quiet_room/goals/goal_store.dart';
 import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
-import 'package:habit_craft/quiet_room/goals/starter_tree_widget.dart';
 import 'package:habit_craft/quiet_room/item_label.dart';
 import 'package:habit_craft/quiet_room/lesson_catalog.dart';
 
@@ -294,44 +291,6 @@ void main() {
       expect(inside(row(chopsticksId), find.text('はし (chopsticks)')),
           findsOneWidget);
       expect(inside(row(lone.id), find.text(lone.title)), findsOneWidget);
-    });
-  });
-
-  group('the starter tree', () {
-    /// One word lesson with two words read かさ: an umbrella and a pile.
-    final sameKana = ItemCatalog.fromDocs({
-      'conjugation': {'forms': <String>[], 'verbs': <Map<String, dynamic>>[]},
-    }, {
-      'lessons': [
-        {
-          'lesson': 1,
-          'items': [
-            {'id': 'w1', 'kana': 'かさ', 'gloss': 'umbrella'},
-            {'id': 'w2', 'kana': 'かさ', 'gloss': 'pile'},
-            {'id': 'w3', 'kana': 'いぬ', 'gloss': 'dog'},
-          ],
-        },
-      ],
-    });
-
-    testWidgets('lists two tools with the same kana with their English',
-        (tester) async {
-      final goals =
-          GoalStore(firestore: FakeFirebaseFirestore(), uid: 'learner-1');
-      await tester.runAsync(() => goals.saveBigGoal(bigGoal()));
-      await pumpScreen(
-          tester,
-          StarterTreeWidget(
-              bigGoalId: 'five',
-              goals: goals,
-              store: JpStoreMemory(),
-              catalog: sameKana,
-              clock: clock));
-      final pick = find.byKey(const ValueKey('starter-template-everydayTalk'));
-      await tester.ensureVisible(pick);
-      await tester.tap(pick);
-      await settle(tester);
-      expect(find.text('Tools: かさ (umbrella), かさ (pile), いぬ'), findsOneWidget);
     });
   });
 }

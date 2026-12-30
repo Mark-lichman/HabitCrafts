@@ -1,24 +1,28 @@
 // HAND-WRITTEN. Not FlutterFlow output, so S3 has nothing to adopt.
 //
-// The north star tree (plan 2026-12-11 onboarding, Task 10, #394, D8, End state 6; board 21 of
-// the Target Design canvas). A big goal may support another big goal
-// ([BigGoal.supportsGoalId], goal_model.dart). The goal at the top of a chain of such links is
-// a north star. This page draws it as a tree:
-//   * the north star: a gold node with the goal's end state, at the top;
-//   * the trunk: a line from the north star down past its branches;
+// The Big tree (plan 2026-12-11 onboarding, Task 10, #394, D8; plan 2026-12-26 two trees and design
+// gaps, Task 2.2, #639, PIN-20; boards 21 and BigTree of the Target Design canvas). A big goal
+// may support another big goal ([BigGoal.supportsGoalId], goal_model.dart). The goal at the top
+// of a chain of such links is a north star. The page is titled [kNorthStarTitle] and draws:
+//   * each north star: a gold node with the goal's end state, at the top;
+//   * its trunk: a line from the north star down past its branches, drawn by the shared trunk
+//     ([TreeTrunk], tree_trunk.dart, plan 2026-12-26, Task 1.1);
 //   * a branch per supporting goal: its end state, its skills done ("1 of 2 skills done") and
 //     its status when it is not active. A goal that supports a supporting goal hangs under that
-//     goal as a branch of its own, one level in.
-// Tapping the north star or a branch opens that goal's tree (goal_tree_widget.dart). A goal on
-// no chain is not on this page. "See all goals" opens All goals, which lists every goal.
+//     goal as a branch of its own, one level in;
+//   * every goal on no chain as a branch of its own trunk ([looseGoalsOf]), active first, then
+//     due first;
+//   * "See all goals", which opens All goals, and [kAddGoalOrSkillLine], which opens the big
+//     goal setup, or with an active goal offers a new goal or a skill for the main goal.
+// Tapping the north star or a branch opens that goal's Little tree (goal_tree_widget.dart).
 //
 // The page is the Goals tab (quiet_room_nav_bar.dart): nav.dart builds it for
-// `/quietRoomGoalTree` with no goal named. When no goal supports another, it shows the main
-// goal's tree ([GoalTreeWidget] with no goal named), as the Goals tab did before. It listens to
-// the live goals (`listenToGoals`, goal_source.dart), so a link saved on another device moves
-// the tab between the two.
+// `/quietRoomGoalTree` with no goal named. It is the Big tree in every case, with no goal, with
+// no link and with a north star, so it never hands the tab to a goal's Little tree. It listens
+// to the live goals (`listenToGoals`, goal_source.dart), so a goal saved on another device
+// shows.
 //
-// [northStarsOf] is the pure read the page shows. A link to a goal not on the account, or to the
+// [northStarsOf] is the pure read of the chains. A link to a goal not on the account, or to the
 // goal itself, is no link. A cycle a broken save left on the account draws each goal once.
 
 import 'dart:async';
@@ -33,13 +37,23 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/tree_trunk.dart';
 import 'all_goals_widget.dart' show AllGoalsWidget, goalStatusLabel;
+import 'big_goal_widget.dart' show BigGoalWidget;
 import 'goal_model.dart';
+import 'goal_setup_widget.dart' show GoalSetupWidget;
 import 'goal_source.dart';
-import 'goal_tree_widget.dart' show GoalTreeWidget;
+import 'goal_tree_widget.dart' show GoalTreeWidget, kNoGoalLine, mainGoalOf;
 
-/// The north star page's title.
-const String kNorthStarTitle = 'Your north star';
+/// The Big tree's title, on the Goals tab (board BigTree, #639).
+const String kNorthStarTitle = 'Your goals';
+
+/// The add action at the foot of the Big tree, in every case (board BigTree, #639).
+const String kAddGoalOrSkillLine = '+ Add a goal or a skill';
+
+/// The two choices the add action offers when a goal is active.
+const String kAddAGoalLine = 'A new goal';
+const String kAddASkillLine = 'A skill for your main goal';
 
 /// One goal on the north star tree, with the goals that support it.
 class NorthStarNode {
@@ -132,7 +146,40 @@ List<NorthStarNode> northStarsOf(GoalSnapshot goals) {
   ];
 }
 
-/// The Goals tab: the north star tree, or the main goal's tree when no goal supports another.
+/// The goals of [goals] on no chain of [stars] ([northStarsOf]), each a node with no
+/// supporters: active first, then due first (ties by id). Pure.
+List<NorthStarNode> looseGoalsOf(
+    GoalSnapshot goals, Iterable<NorthStarNode> stars) {
+  final placed = {
+    for (final s in stars)
+      for (final n in s.all) n.goal.id
+  };
+  final loose = [
+    for (final g in goals.bigGoals)
+      if (!placed.contains(g.id)) g
+  ]..sort((a, b) {
+      final aActive = a.status == GoalStatus.active ? 0 : 1;
+      final bActive = b.status == GoalStatus.active ? 0 : 1;
+      return aActive != bActive ? aActive - bActive : _byDue(a, b);
+    });
+  return [
+    for (final g in loose)
+      () {
+        final skills = [
+          for (final s in goals.smallGoals)
+            if (s.bigGoalId == g.id) s
+        ];
+        return NorthStarNode(
+          goal: g,
+          supporters: const [],
+          skills: skills.length,
+          done: skills.where((s) => s.isDone).length,
+        );
+      }(),
+  ];
+}
+
+/// The Goals tab: the Big tree, with every goal on it.
 class NorthStarTreeWidget extends StatefulWidget {
   const NorthStarTreeWidget({super.key, this.goals, this.store, this.catalog});
 
@@ -152,6 +199,12 @@ class NorthStarTreeWidget extends StatefulWidget {
 class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
   GoalSource? _source;
   List<NorthStarNode> _stars = const [];
+
+  /// The goals on no chain ([looseGoalsOf]).
+  List<NorthStarNode> _loose = const [];
+
+  /// The main goal ([mainGoalOf]), which the add action's skill choice adds to.
+  BigGoal? _main;
   bool _loaded = false;
   Object? _error;
 
@@ -205,6 +258,8 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
       if (mounted && load == _loads) {
         setState(() {
           _stars = northStarsOf(goals);
+          _loose = looseGoalsOf(goals, _stars);
+          _main = mainGoalOf(goals.bigGoals);
           _loaded = true;
         });
       }
@@ -235,16 +290,59 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
     if (mounted) await _load();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // No goal supports another: the Goals tab shows the main goal's tree, as before.
-    if (_loaded && _stars.isEmpty) {
-      return GoalTreeWidget(
-          goals: widget.goals, store: widget.store, catalog: widget.catalog);
-    }
-    return QuietRoomNavFrame(
-        current: QuietRoomTab.goals, child: _screen(context));
+  /// Opens [screen] over the Big tree, then loads the goals again.
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) await _load();
   }
+
+  /// [kAddGoalOrSkillLine]: with no active goal it opens the big goal setup. With one, it asks
+  /// whether to add a new goal or a skill for the main goal (the small goal setup).
+  Future<void> _add() async {
+    final main = _main;
+    final newGoal = BigGoalWidget(goals: _source, store: widget.store);
+    if (main == null) return _push(newGoal);
+    final pick = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              QrSecondaryButton(
+                key: const ValueKey('north-add-goal'),
+                label: kAddAGoalLine,
+                onPressed: () => Navigator.of(sheet).pop(false),
+              ),
+              const SizedBox(height: 10),
+              QrSecondaryButton(
+                key: const ValueKey('north-add-skill'),
+                label: kAddASkillLine,
+                onPressed: () => Navigator.of(sheet).pop(true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || pick == null) return;
+    await _push(pick
+        ? GoalSetupWidget(
+            bigGoalId: main.id,
+            goals: _source,
+            store: widget.store,
+            catalog: widget.catalog)
+        : newGoal);
+  }
+
+  // The Big tree is the Goals tab page in every case (#639): it never hands the tab to a goal's
+  // Little tree.
+  @override
+  Widget build(BuildContext context) =>
+      QuietRoomNavFrame(current: QuietRoomTab.goals, child: _screen(context));
 
   Widget _screen(BuildContext context) {
     final back = Navigator.canPop(context);
@@ -265,12 +363,44 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
             _star(t, star),
             const SizedBox(height: 20),
           ],
+          // The goals on no chain, each a branch of one trunk.
+          if (_loose.isNotEmpty) ...[
+            TreeTrunk(
+              trunkKey: const ValueKey('north-loose-trunk'),
+              width: _trunkWidth,
+              left: _trunkInset,
+              bottom: 12,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: Column(
+                  key: const ValueKey('north-loose'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [for (final g in _loose) _branch(t, g)],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (_stars.isEmpty && _loose.isEmpty)
+            Text(kNoGoalLine,
+                key: const ValueKey('north-no-goal'),
+                style: qrText(t, size: 15, color: t.inkMuted))
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: QrQuietLink(
+                key: const ValueKey('north-all-goals'),
+                label: 'See all goals',
+                onPressed: _openAllGoals,
+              ),
+            ),
+          const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
-            child: QrQuietLink(
-              key: const ValueKey('north-all-goals'),
-              label: 'See all goals',
-              onPressed: _openAllGoals,
+            child: QrSecondaryButton(
+              key: const ValueKey('north-add'),
+              label: kAddGoalOrSkillLine,
+              onPressed: () => unawaited(_add()),
             ),
           ),
         ],
@@ -320,14 +450,12 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
 
   /// The goals that support [node], each a branch off a trunk line.
   Widget _supporters(QuietRoomTokens t, NorthStarNode node, {Key? key}) =>
-      Stack(children: [
-        Positioned(
-          left: 14,
-          top: 0,
-          bottom: 12,
-          child: Container(key: key, width: 3, color: t.brand300),
-        ),
-        Padding(
+      TreeTrunk(
+        trunkKey: key,
+        width: _trunkWidth,
+        left: _trunkInset,
+        bottom: 12,
+        child: Padding(
           padding: const EdgeInsets.only(left: 16),
           child: Column(
             key: ValueKey('north-supporters-${node.goal.id}'),
@@ -338,7 +466,16 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
             ],
           ),
         ),
-      ]);
+      );
+
+  /// The trunk's width here, thinner than the goal tree's.
+  static const double _trunkWidth = 3;
+
+  /// A branch's twig length.
+  static const double _branchLength = 14;
+
+  /// The trunk's inset from the left edge, kept apart from the twig length.
+  static const double _trunkInset = 14;
 
   /// The line under a goal's end state: its skills done, and its status when not active.
   static String _detail(NorthStarNode node) {
@@ -354,7 +491,7 @@ class _NorthStarTreeWidgetState extends State<NorthStarTreeWidget> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(children: [
               // The branch leaves the trunk.
-              Container(width: 14, height: 3, color: t.brand300),
+              const TreeTwig(length: _branchLength),
               Expanded(
                 child: InkWell(
                   key: ValueKey('north-branch-${node.goal.id}'),

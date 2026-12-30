@@ -25,10 +25,10 @@ under the sheet.
 
 ### When it is on
 
-Two entries open the upload: "Add your study sheet" in onboarding and Add a sheet on Your
-tree. Both open it only while `kSheetUploadReady` in
-`lib/quiet_room/onboarding/material_step.dart` is true. While it is false, both show the
-next-update sheet and upload nothing.
+These entries open the upload: "Add your study sheet" in onboarding, Add a sheet at the top
+of Library > Lessons, and Add a sheet on a goal's Little tree. Each opens it only while
+`kSheetUploadReady` in `lib/quiet_room/onboarding/material_step.dart` is true. While it is
+false, each shows the next-update sheet and uploads nothing.
 
 The switch follows the committed sheet eval. To read the eval's result, run
 `pipeline/.venv/Scripts/python pipeline/jp/sheet_eval.py check pipeline/jp/tests/fixtures/sheets/eval_report.json`.
@@ -47,7 +47,8 @@ operator pipeline below is the only path.
    run serves the course and the sheets.
 3. Install a build with the switch on, and only after its CI is all green.
 4. Add one short sheet from a test account. The job view moves from reading to review.
-   Tap Looks right, and the sheet's lessons show under the sheet on Your tree.
+   Tap Looks right, link the sheet to a goal, and the sheet's lessons show in that goal's
+   Little tree and in Library > Lessons.
 
 ### Limits
 
@@ -55,7 +56,9 @@ operator pipeline below is the only path.
 account and the largest page file. Read the values there. The function reads no page past
 the page cap, and the job view names the pages it read. Past the monthly cap,
 the job view shows the cap line, and the learner waits for the next calendar month (UTC).
-Each extraction, extraction count check, voice and picture crop adds to the account's count in
+The skill sort has its own monthly cap in the same file. Past it, every item of a linked
+sheet goes to the sheet skill, and no job fails.
+Each extraction, extraction count check, voice, picture crop and skill sort adds to the account's count in
 `users/<uid>/jp_usage/<yyyy-mm>`, which only the server writes.
 
 ### If an in-app sheet fails

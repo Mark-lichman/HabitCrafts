@@ -3,7 +3,7 @@
 // The starter tree (plan 2026-12-09 starter tree, Task 7, D1, O2, O3, End state 1): from a big
 // goal, a template the learner picks, the course, the day and the pace, a proposed set of small
 // goals with gates and roots. [starterTree] is pure: no Flutter widget, no Firebase, no clock.
-// It only proposes. Nothing saves until the learner taps Save on the starter tree screen (D2).
+// It only proposes. No screen shows or saves it (plan 2026-12-26, Task 3.1, PIN-11).
 // It reads [SmallGoalDraft] and the lesson sheets from goal_setup_widget.dart, where small goal
 // setup keeps them, and calls no widget code.
 //
@@ -37,8 +37,8 @@
 // practice teaches, [kTeachPerDay]), 2 to 6 weeks. A skill that runs past the big goal's due
 // day ends on it if 2 weeks remain, and is left out if not, with every skill gated on it. The
 // kanji skill waits beside the chain, so it takes no days from it. [proposeStarterTree] also
-// counts the skills the due day left out, and gives the due day that keeps them all, so the
-// starter tree screen can say so and offer it (onboarding plan 2026-12-11, Task 12, #397).
+// counts the skills the due day left out, and gives the due day that keeps them all, so
+// a caller can say so and offer it (onboarding plan 2026-12-11, Task 12, #397).
 //
 // A key phrase is a short kana sentence ([isKeyPhraseSentence]), never a single word and never
 // a pattern with its 〜 cut out (#395). A grammar skill takes the first such sentence of its own
@@ -63,7 +63,7 @@ import 'goal_setup_widget.dart'
         goalLessonName,
         sheetsOf;
 
-/// The four shapes of a starter tree (O3). The learner picks one. [id] names the template in
+/// The four shapes of a starter tree (O3). A caller picks one. [id] names the template in
 /// the goals diagram (`opmTemplate=<id>`, Task 9).
 enum StarterTemplate {
   talkWithAPerson('Talk with a person'),
@@ -237,9 +237,9 @@ List<StarterSkill> starterTree({
     ).skills;
 
 /// The [starterTree] of the same inputs, with how many skills [big]'s due day left out and the
-/// due day that keeps them all (#397). [removed] names the skill keys the learner removed on the
-/// review screen: the tree leaves them out, drops them from every gate, and lays out the rest
-/// from [today], so the left-out count and the due day that keeps them all count only the kept
+/// due day that keeps them all (#397). [removed] names the skill keys a caller removed: the tree
+/// leaves them out, drops them from every gate, and lays out the rest from [today], so the
+/// left-out count and the due day that keeps them all count only the kept
 /// skills. A removed key the tree lacks changes nothing. Pure.
 StarterProposal proposeStarterTree({
   required BigGoal big,

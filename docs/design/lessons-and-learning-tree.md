@@ -27,7 +27,7 @@ https://claude.ai/artifact/SMeTRiT3VZmqURRrVk43Bw, page "Round 3 and the learnin
 | R3Table | Pick the marked cell |
 | R3Role | Role-play, with voices labeled by role |
 | R3End | The lesson end, "What grew" |
-| LTSheets | Your tree: one branch per sheet, lessons as pills |
+| LTSheets | The retired sheet tree: one branch per sheet, lessons as pills |
 | LTItem | One item's tree, from Seed to Full tree |
 | LTHome | Home: daily practice beside one lesson |
 | LTStages | The item stages: Seed, Sapling, Young tree, Fruit, Full tree |
@@ -75,10 +75,10 @@ Home shows these cards (board LTHome):
 - the daily practice card
 - one lesson card: the oldest unfinished lesson with its items, minutes and source, and
   "Choose another"
-- a separate Your tree card: the course's items by stage, each count beside its stage icon and
-  name, with "See your tree"
+- a separate Little tree card: the course's items by stage, each count beside its stage icon and
+  name, with "See your Little tree"
 
-Tapping the lesson card opens that lesson's session. The Your tree card shows while the course
+Tapping the lesson card opens that lesson's session. The Little tree card shows while the course
 holds a sheet.
 
 ## The tries (D7, D9)
@@ -147,58 +147,65 @@ no store.
 ## Two trees, one design (#626, #493)
 
 Mark ruled on 2026-12-26 that the app keeps two trees, and that both draw from one shared tree
-layout: a trunk with branches on alternate sides.
+layout: a trunk with branches on alternate sides. On 2026-12-27 he named them the Big tree and
+the Little tree (plan 2026-12-26, PIN-20).
 
 | Tree | Board | Trunk | Branches | Where |
 | --- | --- | --- | --- | --- |
-| The big picture tree | BigTree | The north star | The goals that hold it up | Goals tab |
-| A goal tree | BranchTree | One shorter-term goal | Its skills, with that skill's lessons inside | Tap a goal on the big picture tree |
+| The Big tree | BigTree | The north star | The goals that hold it up, and the fixed core skills | Goals tab |
+| The Little tree | BranchTree | One shorter-term goal | Its skills, with that skill's lessons inside | Tap a goal on the Big tree |
 
-- The Goals tab is the one tree page, at two zoom levels: the big picture, then one goal.
+- The Goals tab is the one tree page, at two zoom levels: the Big tree, then one goal's Little
+  tree.
 - Library > Lessons is where a learner sees and manages sheets. Each sheet lists its lessons, with
   a Studied switch and a menu. The page links to the Goals tab.
-- Onboarding shows the new goal's tree empty, with a dashed goal gap and Add a sheet. It picks no
-  skills, so board StarterTree retires.
+- Onboarding shows the new goal's Little tree empty, with a dashed goal gap and Add a sheet. It
+  picks no skills, so board StarterTree retires.
 - Board LTSheets retires as a page. Its pill states, legend and just-done ring carry over to the
-  lesson pills inside a skill.
-- The item stages and the item's own tree (board LTItem) stay as they are.
-- Sheet extraction pulls the vocabulary, grammar and other elements from a sheet and maps each
-  one to a skill. The OPM diagram (Object-Process Methodology, the sheet-opm model) shows this
-  mapping.
+  lesson pills inside a skill on the Little tree.
+- The item stages and the item's own tree (board LTItem) stay as they are. The item page shows
+  the item's own tree, from Seed to Full tree.
+- Sheet extraction pulls the vocabulary, grammar and other elements from a sheet, and the two
+  skill rules below put each one on a skill. The OPM diagram (Object-Process Methodology,
+  `docs/opm-sheet-extraction.md` SD4 Skill Mapping) shows this mapping.
 
-The section below describes Your tree as it ships today. It holds until a plan builds the goal
-tree on the shared layout.
+### How an item finds its skill
 
+Each tree reads its own rule.
 
-Your tree (board LTSheets) replaces the Sheets tab and the course rows of the Lessons tab in
-Library. Resources stays. The Week rows stayed here too, until plan
-2026-12-16-sheet-upload-and-extraction (D11, Task 10, #425) removed them.
+- **The Big tree keeps its fixed core skills** (plan 2026-12-26, PIN-18): Words, Kanji, Grammar,
+  Listening and Conversation. An item joins one by its kind: a word to Words, a kanji to Kanji,
+  a grammar pattern, sentence or table row to Grammar. Own-sheet items count by kind too. The
+  Big tree gains no other skill.
+- **The Little tree reads an AI sort at goal linking** (plan 2026-12-26, PIN-3). When the
+  learner taps Link in the goal offer, an AI model names a small goal of the linked goals for
+  each item, or none. An item with none goes to the sheet skill: one per sheet theme, named after
+  the upload's title and shared by all its pages, with words and kanji under Vocabulary and
+  patterns, sentences and table rows under Grammar. A failed or slow sort puts every item in the
+  sheet skill, so a link never fails. The sheet skill shows on every linked goal's Little tree
+  while a lesson sits in it, and always for a subject that is not vetted.
+  A course item joins the small goal that lists its catalog id, the first in goal order if two
+  list it (plan 2026-12-26, D3). A course item that matches no small goal joins no sheet skill and does not vote (plan
+  2026-12-26, D3).
+- **A lesson sits in one skill** (plan 2026-12-26, D2). A lesson takes the skill most of its
+  items share. A tie goes to the tied skill that comes first in the lesson's item order, and the
+  sheet skill votes like any skill.
 
-- The goal sits at the top.
-- Each sheet is one branch. Its lessons are pills, oldest at the bottom.
-- A goal with no sheet shows a dashed gap.
-- With no material, the tree is empty and shows Add a sheet.
-- A lesson pill opens that lesson's sheet lesson page, whose Start lesson opens the session.
-- The Studied switch sits on each sheet, with a one-line preview of what changes and a confirm.
+### Subjects
 
-The item page shows the item's own tree, from Seed to Full tree (board LTItem).
+Mark ruled on 2026-12-27 that each skill belongs to one subject (plan 2026-12-26, PIN-13).
 
-### Deleting a lesson, a sheet or the course (#560)
+- Only a vetted subject gets skill mapping. Japanese is the one vetted subject for now.
+- A sheet in another subject still uploads. Its Little tree shows
+  "Not yet available for this subject" with a Request button, and a tap saves a request under
+  the account.
+- A sheet with no subject reads as Japanese, and so do the course sheets.
+- Every subject will ship its own Big tree. This plan builds the Japanese one only.
 
-Mark ruled on 2026-12-26 that a learner can delete a lesson, a sheet or the whole course, and
-that the progress tied to it goes too.
+### Delete
 
-| What | Where | The confirm says |
-| --- | --- | --- |
-| A lesson | The lesson's menu in Library > Lessons, or its pill's menu in the goal tree, Delete lesson | "Delete Lesson 3? Its 8 items and their progress go too." |
-| A sheet | The sheet's menu in Library > Lessons, Delete sheet | "Delete this sheet? Its 4 lessons, 30 items and their progress go too." |
-| The course | The course menu in Library > Lessons, Delete course | "Delete the whole course? Every sheet, lesson and item goes, with all progress." |
-
-- The confirm names the counts, and its button names the action, such as Delete sheet.
-- An item that a kept lesson also teaches stays, with its progress.
-- Nothing deleted comes back. The confirm is the only guard.
-- After a delete, the trees redraw. With no material left, the goal tree shows Add a sheet.
-- Every lesson has Delete lesson.
+Deleting a lesson, a sheet or the course moved to its own plan, with a sync design for deletes.
+Issue #560 holds Mark's ruling and the confirm wording.
 
 ## The layout (D12)
 
@@ -223,7 +230,7 @@ The lesson end, "What grew" (board R3End), shows:
 - the lesson pill's new fill
 - a note that daily practice continues from tomorrow
 - Do it again, which grows nothing
-- See your tree
+- See your Little tree
 
 ## Adding a sheet: the wait (#562)
 

@@ -12,20 +12,25 @@
 // If an artboard appears later, it wins over this.
 //
 // The Library is the study hub (plan 2026-12-19-navigation-and-journeys, Task 1, PIN-2). Its
-// four chips, in order:
-//   * Your tree ([YourTree], your_tree_widget.dart), the first view: one branch per sheet,
-//     its lessons as pills, and each sheet's Studied switch with a preview line and a confirm
-//     (plan 2026-12-16-lessons-and-learning-tree, Task 12, D13, D14). A lesson pill opens that
-//     lesson's sheet lesson page. An account with no material sees the empty tree with Add a
-//     sheet. Over the tree sits Practice tools ([kLibraryPracticeTools], plan
-//     2026-12-19-navigation-and-journeys, Task 10, PIN-4, PIN-13): the Conjugation, Verb
-//     pairs and Numbers and counters drills and the Discuss with Mari list. When a tool
-//     returns, Your tree reads the record again.
-//   * Lessons: every sheet lesson, the same lessons Your tree draws (`courseLessonSheets`), so
-//     an account with sheets and no course lists them too (#564). A row opens that lesson's
-//     sheet lesson page ([openSheetLessonPage], plan 2026-12-19-navigation-and-journeys,
-//     Task 5, PIN-1). The Japanese vocabulary card and the link to the numbered lesson path
-//     are gone (PIN-6).
+// three chips, in order:
+//   * Lessons ([LibraryLessonsView]), the first view (plan 2026-12-26, Task 3.1, #638), where
+//     the learner sees and manages sheets (Task 4.1, #572, #573, PIN-14): the sheet jobs on
+//     top ([SheetJobsPanel], sheet_job_widget.dart): Add a sheet at every count, which asks
+//     which goal first, then a row for each sheet that waits for the learner's check or
+//     failed. Under them the link to the Goals tab ([SheetGoalsLink]), then each sheet with
+//     its lessons (`courseLessonSheets`, [SheetList] in sheets/sheet_list_widget.dart), so
+//     an account with sheets and no course lists them too (#564). Each sheet's header names
+//     its source file and the day it was added, such as "number.pdf · today", and ends with
+//     its menu. When two or more shown pages come from one upload, each page header ends
+//     with its place, such as "number.pdf · today · page 2". Each course sheet's lessons
+//     end with its Studied switch, with a preview line and a confirm (plan
+//     2026-12-16-lessons-and-learning-tree, Task 12, D14). A row opens that lesson's sheet
+//     lesson page ([openSheetLessonPage], plan
+//     2026-12-19-navigation-and-journeys, Task 5, PIN-1). The Japanese vocabulary card and
+//     the link to the numbered lesson path are gone (PIN-6). The drills and the Discuss with
+//     Mari list open from Today's tools row (`kTodayPracticeTools`, plan 2026-12-26, Task
+//     3.2 and Task 4.1, #640), not from the Library. The tree view that was the first chip is
+//     retired: each goal's Little tree on the Goals tab now draws the lessons.
 //   * Search: the topic search ([QuietRoomTopicsWidget]), embedded with no back button. It
 //     replaces the Library's old search box.
 //   * Resources: the Firestore articles, ordered, each opening its detail page.
@@ -33,13 +38,15 @@
 // The Library is the Library tab (plan 2026-12-06 design update, Task 1): it shows the shared
 // Quiet Room nav bar ([QuietRoomNavBar]). nav.dart serves it at `libraryPage`.
 //
-// Your tree, the Lessons list and Search reload when a new course upload arrives while the
-// Library is open ([LessonCatalog.changes], plan 2026-12-09-starter-tree, Task 1).
+// The Lessons view and Search reload when a new course upload arrives while the Library is
+// open ([LessonCatalog.changes], plan 2026-12-09-starter-tree, Task 1).
 //
-// That notifier does not change when a sheet becomes ready or a sheet read is retried. Your
-// tree and Search are built again on each chip tap, so they read again then. The Lessons list
-// is held by this screen, so a tap on the Lessons chip reads it again (`_showChip`). That tap
-// is also how the learner retries a read that failed.
+// That notifier does not change when a sheet becomes ready or a sheet read is retried. Each
+// chip tap builds its view again, so it reads again then. A tap on the Lessons chip is also
+// how the learner retries a read that failed. An upload, a review or a retry on the sheet
+// jobs also reads the lessons again.
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -48,10 +55,8 @@ import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/components/pages/library_detail_page/library_detail_page_widget.dart';
-import '/components/pages/quiet_room_grammar/quiet_room_drills_widget.dart'
-    show QuietRoomDrillsWidget;
-import '/components/pages/quiet_room_mastery/discuss_list_widget.dart'
-    show DiscussListWidget, kDiscussWithMari;
+import '/components/pages/quiet_room_mastery/local_day.dart'
+    show Clock, SystemClock;
 import '/components/pages/quiet_room_mastery/topics_widget.dart'
     show QuietRoomTopicsWidget;
 import '/quiet_room/course_source.dart' show CourseNoMaterial;
@@ -62,11 +67,29 @@ import '/quiet_room/lessons/sheet_lesson_page.dart' show openSheetLessonPage;
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
-import '/quiet_room/tree/your_tree_widget.dart'
-    show YourTree, kYourTreeTitle, sheetBranchTitle;
+import '/components/pages/quiet_room_mastery/studied_toggle.dart'
+    show SheetStudiedSwitch;
+import '/quiet_room/goals/goal_source.dart' show GoalSource, SharedGoalSource;
+import '/quiet_room/goals/north_star_tree_widget.dart' show NorthStarTreeWidget;
+import '/quiet_room/onboarding/material_step.dart' show kSheetUploadReady;
+import '/quiet_room/sheets/sheet_job_widget.dart' show SheetJobsPanel;
+import '/quiet_room/sheets/sheet_list_widget.dart'
+    show SheetGoalsLink, SheetList;
+import '/quiet_room/sheets/sheet_review_widget.dart' show SheetReviewer;
+import '/quiet_room/sheets/sheet_upload.dart' show SheetUploader;
+import '/quiet_room/tree/tree_labels.dart' show sheetBranchTitle;
 
 class QuietRoomLibraryWidget extends StatefulWidget {
-  const QuietRoomLibraryWidget({super.key, this.articles, this.loadSheets});
+  const QuietRoomLibraryWidget({
+    super.key,
+    this.articles,
+    this.loadSheets,
+    this.goals,
+    this.uploader,
+    this.reviewer,
+    this.uploadReady = kSheetUploadReady,
+    this.clock = const SystemClock(),
+  });
 
   /// The resources to show in place of the Firestore query. Tests only: a widget test
   /// cannot open Firestore. Null reads Firestore.
@@ -74,9 +97,24 @@ class QuietRoomLibraryWidget extends StatefulWidget {
   final Stream<List<ArticlesRecord>>? articles;
 
   /// Reads the sheet lessons the Lessons chip lists. Null reads the course's lessons and
-  /// the learner's ready sheets (`courseLessonSheets`), as Your tree does.
+  /// the learner's ready sheets (`courseLessonSheets`).
   @visibleForTesting
   final Future<List<LessonSheet>> Function()? loadSheets;
+
+  /// Handed to the sheet jobs ([SheetJobsPanel]): the goals of Add a sheet's picker and of
+  /// the goal offer, the upload, the review, and whether upload is on. Null and
+  /// `kSheetUploadReady` are the app's own.
+  @visibleForTesting
+  final GoalSource? goals;
+  @visibleForTesting
+  final SheetUploader? uploader;
+  @visibleForTesting
+  final SheetReviewer? reviewer;
+  @visibleForTesting
+  final bool uploadReady;
+
+  /// The clock each sheet's header names its day from ("number.pdf · today").
+  final Clock clock;
 
   static String routeName = 'quietRoomLibrary';
   static String routePath = '/quietRoomLibrary';
@@ -85,56 +123,12 @@ class QuietRoomLibraryWidget extends StatefulWidget {
   State<QuietRoomLibraryWidget> createState() => _QuietRoomLibraryWidgetState();
 }
 
-/// The title of the Practice tools section on Your tree's view (PIN-4).
-const String kLibraryPracticeToolsTitle = 'Practice tools';
-
-/// The key of the Practice tools section.
-const ValueKey<String> kLibraryPracticeToolsKey =
-    ValueKey('library-practice-tools');
-
-/// One Practice tool: its button's label, and the route and query it opens.
-typedef LibraryPracticeTool = ({
-  String label,
-  String route,
-  Map<String, String> params,
-});
-
-/// The Practice tools, in the order the section shows them: the Conjugation, Verb pairs and
-/// Numbers and counters drills, then the Discuss with Mari list (PIN-4, PIN-13).
-final List<LibraryPracticeTool> kLibraryPracticeTools = [
-  (
-    label: 'Conjugation',
-    route: QuietRoomDrillsWidget.routeName,
-    params: const {'mode': 'conjugation'},
-  ),
-  (
-    label: 'Verb pairs',
-    route: QuietRoomDrillsWidget.routeName,
-    params: const {'mode': 'pairs'},
-  ),
-  (
-    label: 'Numbers and counters',
-    route: QuietRoomDrillsWidget.routeName,
-    params: const {'mode': 'reference'},
-  ),
-  (
-    label: kDiscussWithMari,
-    route: DiscussListWidget.routeName,
-    params: const {},
-  ),
-];
-
-/// The share of the space under the chips that Practice tools may take. The rest stays
-/// Your tree's, and the section scrolls inside its share on a short screen or a large text
-/// scale.
-const double kLibraryPracticeToolsMaxShare = 0.4;
-
-/// The Library's chips, in the order the bar shows them.
-enum LibraryChip { tree, lessons, search, resources }
+/// The Library's chips, in the order the bar shows them. Lessons is the first view (plan
+/// 2026-12-26, Task 3.1).
+enum LibraryChip { lessons, search, resources }
 
 /// The label of [chip].
 String libraryChipLabel(LibraryChip chip) => switch (chip) {
-      LibraryChip.tree => kYourTreeTitle,
       LibraryChip.lessons => 'Lessons',
       LibraryChip.search => 'Search',
       LibraryChip.resources => 'Resources',
@@ -142,14 +136,10 @@ String libraryChipLabel(LibraryChip chip) => switch (chip) {
 
 /// The key of [chip]'s button.
 ValueKey<String> libraryChipKey(LibraryChip chip) => switch (chip) {
-      LibraryChip.tree => kLibraryTreeTabKey,
       LibraryChip.lessons => kLibraryLessonsTabKey,
       LibraryChip.search => kLibrarySearchTabKey,
       LibraryChip.resources => kLibraryResourcesTabKey,
     };
-
-/// The key of the Your tree chip.
-const ValueKey<String> kLibraryTreeTabKey = ValueKey('library-tab-tree');
 
 /// The key of the Lessons chip.
 const ValueKey<String> kLibraryLessonsTabKey = ValueKey('library-tab-lessons');
@@ -164,6 +154,10 @@ const ValueKey<String> kLibraryResourcesTabKey =
 /// The key of the Lessons chip's row for the lesson [lessonId], such as `L02.1`.
 ValueKey<String> libraryLessonRowKey(String lessonId) =>
     ValueKey('library-lesson-row $lessonId');
+
+/// The key of the Lessons view's row that holds the Studied switch of the sheet [sheetId].
+ValueKey<String> libraryStudiedRowKey(String sheetId) =>
+    ValueKey('library-studied-row $sheetId');
 
 /// The Lessons chip's line when the account holds no lesson.
 const String kLibraryLessonsEmpty = 'Nothing here yet.';
@@ -184,8 +178,26 @@ String libraryLessonLine(Lesson lesson) => [
       '${lesson.shownMinutes} min',
     ].join(' · ');
 
+/// The Lessons view (plan 2026-12-26, Task 3.1 and Task 4.1): [jobs], the sheet jobs with Add
+/// a sheet, then [children], the Goals link and the sheets with their lessons, or the line
+/// that says why there is none. The Library keys it by the course changes, so it is built
+/// anew after each.
+class LibraryLessonsView extends StatelessWidget {
+  const LibraryLessonsView(
+      {super.key, required this.jobs, required this.children});
+
+  final Widget jobs;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+        children: [jobs, ...children],
+      );
+}
+
 class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
-  LibraryChip _chip = LibraryChip.tree;
+  LibraryChip _chip = LibraryChip.lessons;
 
   // The sheet lessons of the Lessons chip. Null until the first read ends.
   List<LessonSheet>? _sheets;
@@ -193,9 +205,6 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
   bool _sheetsFailed = false;
   // Counts the reads, so a slow read that a newer one overtook changes nothing.
   int _sheetReads = 0;
-  // Counts the Practice tools that returned. Your tree is keyed by it, so it reads the
-  // record again after a drill.
-  int _toolReturns = 0;
 
   @override
   void initState() {
@@ -211,16 +220,16 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
     super.dispose();
   }
 
-  /// Reloads the Lessons list, and rebuilds so Your tree and Search, keyed by the change
-  /// count, read the new course.
+  /// Reloads the Lessons list, and rebuilds so the Lessons view and Search, keyed by the
+  /// change count, read the new course.
   void _courseChanged() {
     if (mounted) setState(() {});
     _loadSheets();
   }
 
   /// Shows [chip]'s view. A tap on the Lessons chip also reads the lessons again, because a
-  /// sheet approved or retried in Your tree does not change [LessonCatalog.changes]. The
-  /// list on screen stays until that read ends.
+  /// sheet approved or retried does not change [LessonCatalog.changes]. The list on screen
+  /// stays until that read ends.
   void _showChip(LibraryChip chip) {
     setState(() => _chip = chip);
     if (chip == LibraryChip.lessons) _loadSheets();
@@ -285,12 +294,9 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
             const SizedBox(height: 14),
             Expanded(
                 child: switch (_chip) {
-              // A new course upload gives a new key, so the tree reads the new course.
-              LibraryChip.tree => _treeView(
-                  t,
-                  YourTree(
-                      key: ValueKey('library-tree $changes $_toolReturns'))),
-              LibraryChip.lessons => _lessons(t),
+              // A new course upload gives a new key, so the view reads the new course.
+              LibraryChip.lessons =>
+                _lessonsView(t, ValueKey('library-lessons $changes')),
               LibraryChip.search => QuietRoomTopicsWidget(
                   key: ValueKey('library-search $changes'), showBack: false),
               LibraryChip.resources => _resources(t),
@@ -327,99 +333,86 @@ class _QuietRoomLibraryWidgetState extends State<QuietRoomLibraryWidget> {
     );
   }
 
-  /// The first view: Practice tools over [tree]. The section takes at most
-  /// [kLibraryPracticeToolsMaxShare] of the height and scrolls inside it.
-  Widget _treeView(QuietRoomTokens t, Widget tree) => LayoutBuilder(
-        builder: (context, box) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight: box.maxHeight * kLibraryPracticeToolsMaxShare),
-              child: SingleChildScrollView(child: _practiceTools(t)),
-            ),
-            Expanded(child: tree),
-          ],
+  /// The first view: the Lessons view ([LibraryLessonsView], keyed by [key]), with Add a sheet
+  /// on top at every count.
+  Widget _lessonsView(QuietRoomTokens t, Key key) => LibraryLessonsView(
+        key: key,
+        jobs: SheetJobsPanel(
+          goals: widget.goals,
+          uploader: widget.uploader,
+          reviewer: widget.reviewer,
+          uploadReady: widget.uploadReady,
+          onChanged: _loadSheets,
         ),
-      );
-
-  /// The Practice tools section: the three drills and the Discuss with Mari list.
-  Widget _practiceTools(QuietRoomTokens t) => Padding(
-        key: kLibraryPracticeToolsKey,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(kLibraryPracticeToolsTitle,
-                style: GoogleFonts.schibstedGrotesk(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 11.5 * 0.04,
-                    color: t.inkSubtle)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final tool in kLibraryPracticeTools) _toolButton(t, tool),
-            ]),
-          ],
-        ),
-      );
-
-  Widget _toolButton(QuietRoomTokens t, LibraryPracticeTool tool) => Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => _openTool(tool),
-          child: Container(
-            constraints:
-                const BoxConstraints(minHeight: QuietRoomMetrics.targetMin),
-            decoration: BoxDecoration(
-              color: t.surface,
-              border: Border.all(color: t.border, width: 1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Text(tool.label,
-                style: GoogleFonts.schibstedGrotesk(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                    color: t.inkStrong)),
-          ),
-        ),
-      );
-
-  /// Opens [tool], then has Your tree read the record again when it returns.
-  Future<void> _openTool(LibraryPracticeTool tool) async {
-    await context.pushNamed(tool.route, queryParameters: tool.params);
-    if (mounted) setState(() => _toolReturns++);
-  }
-
-  Widget _lessons(QuietRoomTokens t) {
-    final sheets = _sheets;
-    if (sheets == null) return _spinner(t);
-    if (_sheetsFailed) return _empty(t, kLibraryLessonsNotLoaded);
-    final rows = [
-      for (final sheet in sheets)
-        for (final lesson in sheet.lessons) (sheet: sheet, lesson: lesson),
-    ];
-    if (rows.isEmpty) return _empty(t, kLibraryLessonsEmpty);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-      children: [
-        for (final r in rows)
+        children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 9),
-            child: _row(
-              t,
-              key: libraryLessonRowKey(r.lesson.id),
-              title: lessonPillLabel(r.lesson,
-                  sheetTitle: sheetBranchTitle(r.sheet)),
-              subtitle: libraryLessonLine(r.lesson),
-              meta: r.sheet.own ? 'Your sheet' : null,
-              onTap: () => openSheetLessonPage(context, r.lesson.id,
-                  sheets: widget.loadSheets == null ? null : sheets),
-            ),
+            child: SheetGoalsLink(onPressed: _openGoals),
           ),
-      ],
+          ..._lessons(t),
+        ],
+      );
+
+  /// Opens the Goals tab: the page's Goals link and each sheet menu's See on Goals. Under the
+  /// app's router it switches tabs ([goToQuietRoomTab]). With no router, as in a widget test,
+  /// it pushes the Big tree, then reads the lessons again when it closes.
+  Future<void> _openGoals() async {
+    if (GoRouter.maybeOf(context) != null) {
+      goToQuietRoomTab(context, QuietRoomTab.goals);
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => NorthStarTreeWidget(goals: widget.goals)));
+    if (mounted) await _loadSheets();
+  }
+
+  /// The Lessons view's sheets ([SheetList]): each sheet's header with its source file, date
+  /// and menu, then its lessons, then its Studied switch. Or the line that says why there is
+  /// none.
+  List<Widget> _lessons(QuietRoomTokens t) {
+    final sheets = _sheets;
+    if (sheets == null) return [_spinner(t)];
+    if (_sheetsFailed) return [_empty(t, kLibraryLessonsNotLoaded)];
+    if (sheets.every((s) => s.lessons.isEmpty)) {
+      return [_empty(t, kLibraryLessonsEmpty)];
+    }
+    return [
+      SheetList(
+        sheets: sheets,
+        now: widget.clock.now(),
+        onOpenGoals: () => unawaited(_openGoals()),
+        studied: _studiedSwitch,
+        lessonRow: (sheet, lesson) => Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: _row(
+            t,
+            key: libraryLessonRowKey(lesson.id),
+            title: lessonPillLabel(lesson, sheetTitle: sheetBranchTitle(sheet)),
+            subtitle: libraryLessonLine(lesson),
+            meta: sheet.own ? 'Your sheet' : null,
+            onTap: () => openSheetLessonPage(context, lesson.id,
+                sheets: widget.loadSheets == null ? null : sheets),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// The Studied switch of [sheet] (plan 2026-12-16-lessons-and-learning-tree, Task 12, D14,
+  /// `SheetStudiedSwitch` in studied_toggle.dart): a preview line, then a confirm. None when
+  /// the sheet has no course lesson number, which the studied set is keyed by. It moved here
+  /// with the retired tree view (plan 2026-12-26, Task 3.1).
+  Widget? _studiedSwitch(LessonSheet sheet) {
+    final n = sheet.number;
+    if (n == null) return null;
+    return Padding(
+      key: libraryStudiedRowKey(sheet.id),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: SheetStudiedSwitch(
+        key: ValueKey('library-studied ${sheet.id}'),
+        lesson: n,
+        goals: widget.goals ?? const SharedGoalSource(),
+      ),
     );
   }
 
