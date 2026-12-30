@@ -243,6 +243,15 @@ it. The list is short on purpose, and an unlisted unreachable file is a finding.
 
 > Verify the file is still unreachable: `grep -rn 'leitner.dart\|LeitnerScheduler' lib test`
 
+2. `lib/quiet_room/goals/starter_tree.dart` has no caller in app code since the starter tree page
+   retired. Only `test/starter_tree_test.dart` and `test/opm_goals_sync_test.dart` import it.
+   PIN-11 of `docs/plans/2026-12-26-two-trees-and-design-gaps.md` keeps it as the template data
+   that the goals OPM sync test checks against `docs/opm-goals.md`. Delete it when no plan wants
+   starter templates, together with those two tests and the existence check in
+   `test/old_trees_retired_test.dart`.
+
+> Verify the file is still unreachable: `grep -rln 'goals/starter_tree.dart' lib test`
+
 Enforced by: tool/standards/unreachable.dart (counts each hand-written file that no app file imports, minus this exemption list), recorded in tool/standards_counts.txt and compared by tool/check_standards_counts.sh in the `standards-checks` job of .github/workflows/ci.yml (which fails on any change in the count).
 
 ## S10. A green check must have asserted something
