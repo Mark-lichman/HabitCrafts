@@ -8,7 +8,7 @@
 // skill". The Library opens on Lessons. The helpers the old page held live on in
 // lib/quiet_room/tree/tree_labels.dart (PIN-15). Task 5.1 renamed the tree card title to the
 // Little tree (PIN-20), and sheetBranchTitle falls back to the upload title for a blank title
-// (PIN-9).
+// (Phase 4 Checkpoint ruling, fork B, 2026-12-29).
 //
 // The scans read the code and the docs a reader follows, so a stale name there fails here:
 // the whole widget names and route paths are gone from lib/ and the docs, and the docs name
@@ -32,6 +32,7 @@ import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/tree/tree_labels.dart';
 
 import 'jp_screen_harness.dart' show holdHttpRequests;
+import 'support/lesson_file.dart';
 
 /// The retired widget names, whole, built from parts.
 final List<String> _retiredNames = [
@@ -62,15 +63,6 @@ List<File> _files(String path, {Set<String> exts = const {'.dart', '.md'}}) {
     for (final e in dir.listSync(recursive: true))
       if (e is File && exts.any((x) => e.path.endsWith(x))) e
   ]..sort((a, b) => a.path.compareTo(b.path));
-}
-
-/// The lesson [slug] in [dir], or in its archive folder once the servitor moves it.
-File _lessonFile(String slug, {String dir = 'docs/learnings'}) {
-  final paths = ['$dir/$slug.md', '$dir/archive/$slug.md'];
-  for (final p in paths) {
-    if (File(p).existsSync()) return File(p);
-  }
-  fail('lesson $slug is in neither of $paths');
 }
 
 /// The lines of [files] that match [pattern], as `path:line: text`.
@@ -340,7 +332,8 @@ void main() {
               id: 'sheetA', number: null, title: '', lessons: [])),
           'sheetA');
       // An uploaded page with a blank title reads its upload's title on every screen: Library
-      // > Lessons, Tonight, the sheet lesson page and the Little tree pill (PIN-9).
+      // > Lessons, Tonight, the sheet lesson page and the Little tree pill (Phase 4 Checkpoint
+      // ruling, fork B, 2026-12-29).
       expect(
           sheetBranchTitle(const LessonSheet(
               id: 'u1a',
@@ -379,10 +372,10 @@ void main() {
       Directory('${root.path}/archive').createSync();
       final archived = File('${root.path}/archive/l.md')
         ..writeAsStringSync('old');
-      expect(_lessonFile('l', dir: root.path).path, archived.path);
+      expect(lessonFile('l', dir: root.path).path, archived.path);
       final hot = File('${root.path}/l.md')..writeAsStringSync('new');
-      expect(_lessonFile('l', dir: root.path).path, hot.path);
-      expect(() => _lessonFile('gone', dir: root.path),
+      expect(lessonFile('l', dir: root.path).path, hot.path);
+      expect(() => lessonFile('gone', dir: root.path),
           throwsA(isA<TestFailure>()));
     });
 
@@ -405,7 +398,7 @@ void main() {
         for (final f in _files(dir, exts: const {'.md'}))
           if (f.path.contains('pill-wrapper-must-stay')) f.path
       ], isEmpty);
-      final lesson = _lessonFile(slug, dir: dir).readAsStringSync();
+      final lesson = lessonFile(slug, dir: dir).readAsStringSync();
       final fields = [for (final line in lesson.split('\n')) line.trim()];
       expect(fields, contains('name: $slug'));
       expect(fields, contains('slug: $slug'));
@@ -446,7 +439,7 @@ void main() {
           'after-it';
       const resolved = 'a-blank-title-own-sheet-reads-its-upload-title-in-'
           'sheetbranchtitle-and-the-pill-wrapper-is-gone';
-      final lesson = File('$dir/$seeded.md').readAsStringSync();
+      final lesson = lessonFile(seeded, dir: dir).readAsStringSync();
       // Both rulings were resolved in Phase 5: sheetNamesOf adds the page position, and the
       // pill reads sheetBranchTitle, which checks the title first.
       for (final stale in const [
@@ -458,8 +451,9 @@ void main() {
             reason: 'the lesson no longer says "$stale"');
       }
       expect(lesson, contains('[[$resolved]]'));
-      expect(File('$dir/$resolved.md').existsSync(), isTrue,
-          reason: 'the linked lesson exists');
+      // The linked lesson exists: lessonFile fails, naming both paths, when it is in
+      // neither the hot folder nor the archive.
+      lessonFile(resolved, dir: dir);
       expect(File('lib/quiet_room/tree/lesson_pill.dart').readAsStringSync(),
           allOf(contains('sheetNamesOf('), contains('sheetBranchTitle(')),
           reason: 'the pill reads one name rule');

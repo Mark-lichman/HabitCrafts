@@ -113,7 +113,10 @@ void main() {
     test('GLOSSARY.md defines the Big tree and the Little tree', () {
       final rows = File('GLOSSARY.md').readAsLinesSync();
       expect(rows.where((l) => l.startsWith('| Big tree |')), hasLength(1));
-      expect(rows.where((l) => l.startsWith('| Little tree |')), hasLength(1));
+      final little = rows.where((l) => l.startsWith('| Little tree |'));
+      expect(little, hasLength(1));
+      // The Little tree row quotes the See your Little tree label, so it tracks the constant.
+      expect(little.single, contains(kSeeYourTree));
     });
   });
 

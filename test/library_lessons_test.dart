@@ -5,9 +5,11 @@
 // to the Goals tab. Add a sheet sits at the top at every count (#572). Each sheet's header
 // names its source file and the day it was added, such as "number.pdf · today" (#573). The
 // upload saves the first picked file's name on the material, and the ready sheet read carries
-// it with the add time, so the header reads them from the account.
+// it with the add time, so the header reads them from the account. When two or more shown
+// pages come from one upload, each header ends with its place, such as
+// "number.pdf · today · page 2".
 //
-// The carried defect of Task 3.1 (PIN-9, Phase 3 ask ruled 2026-12-29, fork B): Home's no-sheet
+// The carried defect of Task 3.1 (Phase 3 ask ruled 2026-12-29, fork B): Home's no-sheet
 // line says Add a sheet, but with no active goal its tap opened the Goals tab, which has no Add
 // a sheet. It now opens Library > Lessons, where Add a sheet sits. With a goal it still opens
 // the main goal's Little tree.
@@ -486,7 +488,9 @@ void main() {
     });
   });
 
-  group("Home's no-sheet line (carried defect of Task 3.1, PIN-9)", () {
+  group(
+      "Home's no-sheet line (carried defect of Task 3.1, Phase 3 ask, fork B)",
+      () {
     HomeLesson noSheet() => HomeLesson(
         sheets: const [],
         unfinished: const [],

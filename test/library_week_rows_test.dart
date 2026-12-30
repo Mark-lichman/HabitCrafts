@@ -4,8 +4,8 @@
 //
 // The Week rows listed the Firestore `lessons` collection: older HabitCrafts content with no
 // subtitle and no tap. D11 of the sheet upload plan removed them, and with them the tab's
-// stream of that collection. The Lessons chip now lists the sheet lessons Your tree draws
-// (`courseLessonSheets`). With none, it says so, and it never waits on a stream. Until the
+// stream of that collection. The Lessons chip now lists the sheet lessons the Little tree
+// draws (`courseLessonSheets`). With none, it says so, and it never waits on a stream. Until the
 // first read ends it shows no empty line, and a failed read says so and is reported.
 
 import 'dart:async';

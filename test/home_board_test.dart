@@ -214,7 +214,8 @@ void main() {
       expect(treeCard, findsNothing);
     });
 
-    group('sibling pages of one upload (PIN-9)', () {
+    group('sibling pages of one upload (Phase 3 Checkpoint ruling, fork B)',
+        () {
       const snack = SheetSkill(id: 'sheet:u1', title: 'Snack menu');
       LessonSheet page(String id, {String title = ''}) => LessonSheet(
               id: id,

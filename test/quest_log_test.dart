@@ -7,7 +7,7 @@
 //
 // The page is titled Progress (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #491,
 // D14), and keeps its goal list, Core skills and Study record. Studied counts the items past
-// Seed (#488, D15), as Home's Your tree card counts them (garden_counts_test.dart). These
+// Seed (#488, D15), as Home's Little tree card counts them (garden_counts_test.dart). These
 // tests read what the panel shows. The goals and items are made up (D4).
 
 import 'dart:async';

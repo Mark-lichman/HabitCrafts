@@ -1793,7 +1793,7 @@ void main() {
           endsWith(kPillJustDoneLine));
     });
 
-    // The carried defects of Task 2.2 and Phase 3 (plan 2026-12-26, PIN-9, operator rulings
+    // The carried defects of Task 2.2 and Phase 3 (plan 2026-12-26, operator rulings
     // 2026-12-28 fork A and 2026-12-29 fork B): each Little tree pill names its own sheet,
     // title first, as Library > Lessons, Tonight and the sheet lesson page do.
     String pillSemantics(WidgetTester tester, String id) => tester
@@ -1886,7 +1886,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    // The carried defect of Task 2.2 (plan 2026-12-26, Task 3.1, PIN-9, operator ruling
+    // The carried defect of Task 2.2 (plan 2026-12-26, Task 3.1, operator ruling
     // 2026-12-28, fork A): a linked vetted sheet whose every item the AI sort placed under a
     // goal skill holds no lesson in its sheet skill, so it draws no empty titled branch.
     final sorted = sheetSkillId('s1');
@@ -2075,7 +2075,8 @@ void main() {
       expect(labels['n1.1'], 'Noodles · Lesson 1');
       expect(labels['gone.1'], 'Lesson 1');
       // The pill names each sheet as Library > Lessons, Tonight and the sheet lesson page do
-      // ([sheetBranchTitle]), the blank-title uploaded page included (PIN-9).
+      // ([sheetBranchTitle]), the blank-title uploaded page included (Phase 4 Checkpoint
+      // ruling, fork B, 2026-12-29).
       for (final s in sheets) {
         expect(labels['${s.id}.1'], '${sheetBranchTitle(s)} · Lesson 1',
             reason: s.id);
@@ -2225,7 +2226,7 @@ void main() {
     });
 
     // The design doc states when a sheet skill shows as `littleTreeLessonsOf` draws it (plan
-    // 2026-12-26, Task 3.1, PIN-9, operator ruling 2026-12-28, fork A): an empty vetted sheet
+    // 2026-12-26, Task 3.1, operator ruling 2026-12-28, fork A): an empty vetted sheet
     // skill is left out, and an unvetted one always shows.
     test(
         'the design doc says a sheet skill shows while a lesson sits in it, '

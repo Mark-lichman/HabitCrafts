@@ -441,7 +441,9 @@ void main() {
     }
   });
 
-  group('the page title of sibling pages of one upload (PIN-9)', () {
+  group(
+      'the page title of sibling pages of one upload '
+      '(Phase 5 Checkpoint ruling, fork A)', () {
     Lesson one(String sheet) => Lesson(
         sheetId: sheet,
         number: 1,
