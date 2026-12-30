@@ -64,6 +64,15 @@ List<File> _files(String path, {Set<String> exts = const {'.dart', '.md'}}) {
   ]..sort((a, b) => a.path.compareTo(b.path));
 }
 
+/// The lesson [slug] in [dir], or in its archive folder once the servitor moves it.
+File _lessonFile(String slug, {String dir = 'docs/learnings'}) {
+  final paths = ['$dir/$slug.md', '$dir/archive/$slug.md'];
+  for (final p in paths) {
+    if (File(p).existsSync()) return File(p);
+  }
+  fail('lesson $slug is in neither of $paths');
+}
+
 /// The lines of [files] that match [pattern], as `path:line: text`.
 List<String> _hits(List<File> files, RegExp pattern) => [
       for (final f in files)
@@ -363,6 +372,20 @@ void main() {
           'u2a');
     });
 
+    test('a lesson resolves from the hot folder first, then from the archive',
+        () {
+      final root = Directory.systemTemp.createTempSync('lesson_file_');
+      addTearDown(() => root.deleteSync(recursive: true));
+      Directory('${root.path}/archive').createSync();
+      final archived = File('${root.path}/archive/l.md')
+        ..writeAsStringSync('old');
+      expect(_lessonFile('l', dir: root.path).path, archived.path);
+      final hot = File('${root.path}/l.md')..writeAsStringSync('new');
+      expect(_lessonFile('l', dir: root.path).path, hot.path);
+      expect(() => _lessonFile('gone', dir: root.path),
+          throwsA(isA<TestFailure>()));
+    });
+
     test(
         'the lesson on the blank-title sheet name matches the code: the pill '
         'wrapper is gone and its greps still hit the source', () {
@@ -376,12 +399,15 @@ void main() {
       const dir = 'docs/learnings';
       const slug = 'a-blank-title-own-sheet-reads-its-upload-title-in-'
           'sheetbranchtitle-and-the-pill-wrapper-is-gone';
-      // The retired lesson said the wrapper must stay. No lesson file keeps that name.
+      // The retired lesson said the wrapper must stay. No lesson file, hot or
+      // archived, keeps that name.
       expect([
-        for (final f in Directory(dir).listSync())
-          if (f.path.contains('pill-wrapper-must-stay')) f.path
+        for (final d in const [dir, '$dir/archive'])
+          if (Directory(d).existsSync())
+            for (final f in Directory(d).listSync())
+              if (f.path.contains('pill-wrapper-must-stay')) f.path
       ], isEmpty);
-      final lesson = File('$dir/$slug.md').readAsStringSync();
+      final lesson = _lessonFile(slug, dir: dir).readAsStringSync();
       final fields = [for (final line in lesson.split('\n')) line.trim()];
       expect(fields, contains('name: $slug'));
       expect(fields, contains('slug: $slug'));
