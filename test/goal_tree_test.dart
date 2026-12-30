@@ -2075,7 +2075,8 @@ void main() {
       expect(labels['n1.1'], 'Noodles · Lesson 1');
       expect(labels['gone.1'], 'Lesson 1');
       // The pill names each sheet as Library > Lessons, Tonight and the sheet lesson page do
-      // ([sheetBranchTitle]), the blank-title uploaded page included (PIN-9).
+      // ([sheetBranchTitle]), the blank-title uploaded page included (Phase 4 Checkpoint
+      // ruling, fork B, 2026-12-29).
       for (final s in sheets) {
         expect(labels['${s.id}.1'], '${sheetBranchTitle(s)} · Lesson 1',
             reason: s.id);

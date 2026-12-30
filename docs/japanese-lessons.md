@@ -21,7 +21,9 @@ models the pipeline stage by stage. This file says how the lesson data got here.
   Today's tools row holds the three drills and the Discuss with Mari list.
 - **Library > Lessons manages your sheets:** Add a sheet always sits at the top. Each sheet
   shows its source file and the day you added it, such as "number.pdf · today", then its
-  lessons, its Studied switch and a menu. The page links to the Goals tab.
+  lessons, its Studied switch and a menu. When two or more shown pages come from one upload,
+  each page header ends with its place, such as "number.pdf · today · page 2". The page links
+  to the Goals tab.
 - **Discuss with Mari everywhere you meet an item:** the toggle shows on lesson session cards,
   on search rows and on the lesson page's item rows.
 - **One place for each thing:** the Study record opens only from Progress. Devices and Sign out
@@ -154,7 +156,9 @@ and it opens on Lessons. The Lessons chip lists the sheet lessons (`courseLesson
 row opens that lesson's sheet lesson page. It is where the learner sees and manages sheets
 (`lib/quiet_room/sheets/sheet_list_widget.dart`, `test/library_lessons_test.dart`): each sheet's
 lessons sit under a header that names the sheet's source file and the day it was added, such as
-"number.pdf · today", and ends with the sheet's menu. A course sheet has no file, so its header
+"number.pdf · today", and ends with the sheet's menu. When two or more shown pages come from
+one upload, each page header ends with its place, such as "number.pdf · today · page 2". A
+course sheet has no file, so its header
 names its title. The menu's See on Goals opens the Goals tab, and so does the page's See your
 goals link. It has no Week rows and no vocabulary card
 (`test/library_hub_test.dart`, `test/library_week_rows_test.dart`). The Search

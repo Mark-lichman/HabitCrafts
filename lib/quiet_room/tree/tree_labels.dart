@@ -11,8 +11,8 @@
 // The two trees are the Big tree (the subject tree: goals as branches, the fixed core skills)
 // and the Little tree (one goal's tree: skills as branches, lessons inside), plan 2026-12-26,
 // Task 5.1, D20, PIN-20.
-// [sheetBranchTitle] holds the upload title fallback (PIN-9), so the Little tree pill and the
-// screens listed above name a sheet one way.
+// [sheetBranchTitle] holds the upload title fallback (Phase 4 Checkpoint ruling, fork B,
+// 2026-12-29), so the Little tree pill and the screens listed above name a sheet one way.
 
 import '/quiet_room/goals/goal_model.dart';
 import '/quiet_room/goals/goal_source.dart' show GoalSnapshot;

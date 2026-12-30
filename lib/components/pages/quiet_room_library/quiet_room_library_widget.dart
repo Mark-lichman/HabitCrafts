@@ -21,7 +21,8 @@
 //     its lessons (`courseLessonSheets`, [SheetList] in sheets/sheet_list_widget.dart), so
 //     an account with sheets and no course lists them too (#564). Each sheet's header names
 //     its source file and the day it was added, such as "number.pdf · today", and ends with
-//     its menu. Each course sheet's lessons end with its Studied switch, with a preview line
+//     its menu. When two or more shown pages come from one upload, each page header ends
+//     with its place, such as "number.pdf · today · page 2". Each course sheet's lessons end with its Studied switch, with a preview line
 //     and a confirm (plan 2026-12-16-lessons-and-learning-tree, Task 12, D14). A row opens
 //     that lesson's sheet lesson page ([openSheetLessonPage], plan
 //     2026-12-19-navigation-and-journeys, Task 5, PIN-1). The Japanese vocabulary card and
