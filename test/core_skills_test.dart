@@ -2,7 +2,7 @@
 // docs/learning-and-mastery-pathways.md, "Points"): Words and Grammar show Mastered (the points)
 // and studied, out of everything on the sheets, and more sheets raise the totals. Studied counts
 // the items past Seed (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #488, D15), by the
-// count Home's Your tree card uses (garden_counts_test.dart). Listening and
+// count Home's Little tree card uses (garden_counts_test.dart). Listening and
 // Conversation run to a named level. The points come from the goal model's rules (Task 23): a
 // unit counts once, on the day it reached Mastered, and a can-do on the day its skill is done.
 //

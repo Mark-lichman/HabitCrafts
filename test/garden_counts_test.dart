@@ -1,9 +1,9 @@
 // Tests for the one stage count (plan 2026-12-16-sheet-upload-and-extraction, Task 14, #488,
 // D15, PIN-15, End state 9): `stageCountOf` in learning_tree.dart counts items by stage, and
-// both the Little tree card's stage counts on Home (`gardenCountOf`, tonight_card.dart) and the core
-// skills' studied count (`coreSkillsOf`, core_skills.dart) call it. "Studied" counts the items
-// past Seed: met in a lesson or practice, whether or not their lesson was marked studied. So
-// Home and Progress count by one rule.
+// both the Little tree card's stage counts on Home (`gardenCountOf`, tonight_card.dart) and
+// the core skills' studied count (`coreSkillsOf`, core_skills.dart) call it. "Studied" counts
+// the items past Seed: met in a lesson or practice, whether or not their lesson was marked
+// studied. So Home and Progress count by one rule.
 //
 // The items are a small made-up course (D4).
 

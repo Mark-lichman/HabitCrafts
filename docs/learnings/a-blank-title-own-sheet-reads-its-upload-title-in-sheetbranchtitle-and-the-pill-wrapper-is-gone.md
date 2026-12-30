@@ -3,7 +3,7 @@ name: a-blank-title-own-sheet-reads-its-upload-title-in-sheetbranchtitle-and-the
 description: sheetBranchTitle holds the upload title fallback for a blank-title uploaded sheet, and the Little tree pill wrapper is deleted
 metadata:
   type: project
-  keywords: [sheetBranchTitle, lessonPillSheetName, sheetNamesOf, lesson_pill.dart, tree_labels.dart, blank title, own sheet, number null, raw sheet id, upload title, sheetSkill title, page position, PIN-9]
+  keywords: [sheetBranchTitle, lessonPillSheetName, sheetNamesOf, lesson_pill.dart, tree_labels.dart, blank title, own sheet, number null, raw sheet id, upload title, sheetSkill title, page position]
   provenance: code-verified
   slug: a-blank-title-own-sheet-reads-its-upload-title-in-sheetbranchtitle-and-the-pill-wrapper-is-gone
   phase: 5

@@ -246,7 +246,8 @@ class LittleTreeLessons {
 /// * A sheet in a subject that is not vetted keeps its sheet skill, which shows
 ///   [kNotYetAvailableLine] in place of its lessons (`SheetSkillBranch.available`).
 /// * A vetted sheet skill that holds no lesson, because the AI sort placed every item under
-///   small goals, is left out, so no empty titled branch draws (Task 3.1, PIN-9).
+///   small goals, is left out, so no empty titled branch draws (Task 3.1, Phase 2 Checkpoint
+///   ruling, fork A, 2026-12-28).
 ///
 /// [smallGoals] holds every small goal on the account, in goal order. [sheetGoals] maps a
 /// lean sheet id to the small goal ids its material is linked to (`goalLinksBySheet`). The
@@ -299,8 +300,8 @@ LittleTreeLessons littleTreeLessonsOf({
     sheetSkills: [
       for (final e in sheetSkills.entries)
         // A vetted sheet skill that holds no lesson after the sort draws no branch, so no
-        // empty titled card shows (Task 3.1, PIN-9). A sheet skill that is not vetted keeps
-        // its branch for the not-yet-available line.
+        // empty titled card shows (Task 3.1, Phase 2 Checkpoint ruling, fork A, 2026-12-28).
+        // A sheet skill that is not vetted keeps its branch for the not-yet-available line.
         if (!isVettedSubject(e.value.$2) || groups[e.key]!.isNotEmpty)
           SheetSkillBranch(
             skill: e.value.$1,
@@ -1347,7 +1348,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
       );
 
   /// The pill labels of one branch's [pills]: each names its own sheet, with the page position
-  /// when sibling pages of one upload share a name (`lessonPillLabelsOf`, PIN-9).
+  /// when sibling pages of one upload share a name (`lessonPillLabelsOf`, Phase 3 Checkpoint
+  /// ruling, fork B, 2026-12-29, and Phase 5 ask, fork A).
   Map<String, String> _branchLabels(Iterable<LessonPill> pills) =>
       lessonPillLabelsOf(pills, _sheets ?? const []);
 
