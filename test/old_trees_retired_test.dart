@@ -364,6 +364,56 @@ void main() {
     });
 
     test(
+        'the lesson on the blank-title sheet name matches the code: the pill '
+        'wrapper is gone and its greps still hit the source', () {
+      // Built from parts, so this file does not hold the deleted name whole.
+      const wrapper = 'lessonPill' 'SheetName';
+      for (final f in _files('lib', exts: const {'.dart'})) {
+        expect(f.readAsStringSync(), isNot(contains(wrapper)),
+            reason: '${f.path} names the deleted pill wrapper');
+      }
+
+      const dir = 'docs/learnings';
+      const slug = 'a-blank-title-own-sheet-reads-its-upload-title-in-'
+          'sheetbranchtitle-and-the-pill-wrapper-is-gone';
+      // The retired lesson said the wrapper must stay. No lesson file keeps that name.
+      expect([
+        for (final f in Directory(dir).listSync())
+          if (f.path.contains('pill-wrapper-must-stay')) f.path
+      ], isEmpty);
+      final lesson = File('$dir/$slug.md').readAsStringSync();
+      final fields = [for (final line in lesson.split('\n')) line.trim()];
+      expect(fields, contains('name: $slug'));
+      expect(fields, contains('slug: $slug'));
+      for (final stale in const [
+        'must stay',
+        'needs an operator ruling',
+        'Verify still present',
+      ]) {
+        expect(lesson, isNot(contains(stale)),
+            reason: 'the lesson no longer says "$stale"');
+      }
+
+      final verify = lesson
+          .split('\n')
+          .where((line) => line.startsWith('Verify before acting:'))
+          .single;
+      final greps = {
+        for (final m in RegExp(r'`([^`]+)` in `([^`]+)`').allMatches(verify))
+          m.group(2)!: m.group(1)!
+      };
+      expect(greps.keys, {
+        'lib/quiet_room/tree/tree_labels.dart',
+        'lib/quiet_room/lessons/lesson_builder.dart',
+        'lib/quiet_room/tree/lesson_pill.dart',
+      });
+      greps.forEach((path, grep) {
+        expect(File(path).readAsStringSync(), contains(grep),
+            reason: 'the lesson says to grep $grep in $path');
+      });
+    });
+
+    test(
         'the goals a sheet can link to are the active skills of active big goals',
         () {
       const pausedBig = BigGoal(
