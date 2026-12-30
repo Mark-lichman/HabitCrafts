@@ -21,6 +21,16 @@ The gate was green, because both lessons were still hot. The defect stayed laten
 Two older tests carry the same read: `test/study_export_test.dart` and `test/pronunciation_service_test.dart`. Audits listed them as out of the slice, so they were left.
 The helper is private to one file. Each fix therefore needs a copy, and a third copy is the likely next step.
 
+Operator ruling (phase 5 hand land): the two parked tests, `test/study_export_test.dart` line 237 and `test/pronunciation_service_test.dart` line 1301, are fixed in Phase 6 as a seeded task.
+Phase 5 landed without them. Until Phase 6 lands, both still read one hot `docs/learnings` path and fail if the memory tool archives that lesson.
+Phase 6 should use one shared archive-aware helper, not a third private copy.
+
+Phase 6 update (task seed-1, landed): the fix is done. The audit log says `test/support/lesson_file.dart` now holds a public `lessonFile`, and `test/old_trees_retired_test.dart`, `test/study_export_test.dart` and `test/pronunciation_service_test.dart` all use it.
+So the helper is no longer private to one file, and the "two more tests exposed" state in the title is closed. Read the paragraphs above as history.
+The seed-1 audit (Nit, note) found this lesson still said "private"; this update is the fix.
+The grep for `_lessonFile` now finds only an unrelated const in `test/quiet_room_practice_test.dart`.
+Evidence limit: I read this from the seed-1 audit and the gate log (gate green at the same tree), not from the landed tip. Phase 6 grounding: the refinery worktree folder was gone and my working directory was branch `exp/extraction-lab`. Verify still present before acting: Glob `test/support/lesson_file.dart`.
+
 Rule: when a task fixes a class of defect with a helper, put the helper in a shared test file.
 After the merge, grep `test/` for the old pattern, `docs/learnings`, and fix every hit.
 Treat a sibling task branched before the merge as likely to repeat the pattern.

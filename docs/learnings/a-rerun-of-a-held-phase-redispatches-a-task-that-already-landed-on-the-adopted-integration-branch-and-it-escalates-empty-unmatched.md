@@ -25,4 +25,15 @@ Rule: before a rerun on an adopted integration branch, list which tasks are alre
 Drop them from the rerun, or expect to close them by hand. Do not read `held:escalation` on a rerun as proof that code is missing.
 First read each escalation probe. If it says the task tip is an ancestor of the integration tip, the work landed.
 
+Resolution (phase 5, second rerun, run bb997728): the hypothesis held. The rerun again ended `held:escalation` only because it re-dispatched task 5.1, which had merged in the first run at 93668fd.
+The Lead checked with git: `git merge-base --is-ancestor` showed the 5.1 tip inside integration tip 51b8ca2. Pin transfer refused 5.1 as `empty-unmatched`.
+The manual land worked. This is the escalation-completion land recipe the Lead used:
+1. Detach the `_refinery` worktree at origin/working (1f6ac63).
+2. Run `git merge --no-ff 51b8ca2`. It made 8cd9379.
+3. Run the full resolved gate on 8cd9379. It passed.
+4. Run one `land-advance` (exit 0), then `sync-follower` (exit 0).
+Origin then showed 8cd9379, then the learnings commit 212c031.
+Rule add-on: when every escalation probe says "ancestor of the integration tip", do not fix code. Land the integration tip by hand with this recipe.
+This resolution came from the Lead's git checks. I did not re-run them.
+
 Evidence: the phase 5 audit log and the escalation detail. I did not read git state at the tip. The refinery worktree folder was gone and my working directory was a different branch.
