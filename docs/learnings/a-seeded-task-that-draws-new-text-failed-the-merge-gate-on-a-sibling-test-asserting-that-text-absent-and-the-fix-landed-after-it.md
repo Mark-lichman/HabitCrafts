@@ -29,9 +29,8 @@ The seed task was not merged: the land lists only tasks 3.1, 3.2 and 3.3, and `l
 The pattern: when an audit flags a test that pins state a sibling task flips, land the test fix before the sibling merges, or the sibling fails the gate.
 Prefer a keyed assertion over a text absence assertion for "this branch is not drawn".
 
-Unresolved rulings that travel with the seed:
-- Pills of one upload with equal or blank page titles still read alike.
-- The pill name checks the 第N課 label first, but `sheetBranchTitle` in `lib/quiet_room/tree/tree_labels.dart` checks the title first. A titled numbered sheet would read differently on the pill and in Library rows.
+Both rulings that traveled with the seed were resolved in Phase 5: the pill, Tonight and the sheet lesson page read one name rule.
+See [[a-blank-title-own-sheet-reads-its-upload-title-in-sheetbranchtitle-and-the-pill-wrapper-is-gone]].
 
 Related: [[tests-must-not-pin-state-a-later-task-flips]] (repo lesson, archived).
 

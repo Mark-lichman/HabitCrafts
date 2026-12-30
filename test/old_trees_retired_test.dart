@@ -414,6 +414,34 @@ void main() {
     });
 
     test(
+        'the seeded pill-name lesson lists no open ruling and links the lesson '
+        'that resolved them', () {
+      const dir = 'docs/learnings';
+      const seeded = 'a-seeded-task-that-draws-new-text-failed-the-merge-gate-'
+          'on-a-sibling-test-asserting-that-text-absent-and-the-fix-landed-'
+          'after-it';
+      const resolved = 'a-blank-title-own-sheet-reads-its-upload-title-in-'
+          'sheetbranchtitle-and-the-pill-wrapper-is-gone';
+      final lesson = File('$dir/$seeded.md').readAsStringSync();
+      // Both rulings were resolved in Phase 5: sheetNamesOf adds the page position, and the
+      // pill reads sheetBranchTitle, which checks the title first.
+      for (final stale in const [
+        'Unresolved rulings',
+        'still read alike',
+        'label first',
+      ]) {
+        expect(lesson, isNot(contains(stale)),
+            reason: 'the lesson no longer says "$stale"');
+      }
+      expect(lesson, contains('[[$resolved]]'));
+      expect(File('$dir/$resolved.md').existsSync(), isTrue,
+          reason: 'the linked lesson exists');
+      expect(File('lib/quiet_room/tree/lesson_pill.dart').readAsStringSync(),
+          allOf(contains('sheetNamesOf('), contains('sheetBranchTitle(')),
+          reason: 'the pill reads one name rule');
+    });
+
+    test(
         'the goals a sheet can link to are the active skills of active big goals',
         () {
       const pausedBig = BigGoal(
