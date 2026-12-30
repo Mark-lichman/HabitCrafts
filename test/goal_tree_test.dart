@@ -29,8 +29,10 @@
 //
 // The goals and items are made up (D4).
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -2244,14 +2246,18 @@ void main() {
     });
   });
 
-  // One golden per lesson pill state, and the just-done ring (#493). Text draws in the test
-  // font's boxes, so the images match on every platform within a small tolerance.
+  // One golden per lesson pill state, and the just-done ring (#493). Text and the leaf icon
+  // draw as glyphs of the test font, and the platform's glyph rasterizer draws their edges:
+  // Windows and Linux differ there by a pixel row. So the comparison blanks each glyph run's
+  // box in both images, and each test pins the pill's texts and icon by its widgets instead.
+  // The shapes, fills, borders and ring outside those boxes match on every platform.
   group('the lesson pill goldens', () {
     late GoldenFileComparator saved;
+    _TolerantComparator? tolerant;
     setUpAll(() {
       final current = saved = goldenFileComparator;
       if (current is LocalFileComparator) {
-        goldenFileComparator = _TolerantComparator(
+        goldenFileComparator = tolerant = _TolerantComparator(
             Uri.parse('${current.basedir}goal_tree_test.dart'));
       }
     });
@@ -2314,22 +2320,50 @@ void main() {
           _ => LessonPillState.growing,
         };
         expect(lessonPillStateOf(pill), want);
-        await expectLater(find.byKey(const ValueKey('golden-pill')),
-            matchesGoldenFile('goldens/lesson_pill_$name.png'));
+        // The glyphs the comparison blanks: the label, the status line and the leaf icon.
+        expect(find.text('Lesson 1'), findsOneWidget);
+        expect(find.text(lessonPillStatusLine(pill, justDone: justDone)),
+            findsOneWidget);
+        final icon = tester.widget<Icon>(find.byKey(
+            ValueKey('lesson-pill-state ${pill.lesson.id} ${want.name}')));
+        final look = lessonPillLook(
+            QuietRoomTokens.of(tester.element(find.byType(LessonPillView))),
+            want);
+        expect(icon.icon, look.icon);
+        expect(icon.color, look.leaf);
+        final golden = find.byKey(const ValueKey('golden-pill'));
+        final origin = tester.getTopLeft(golden);
+        final glyphs =
+            find.descendant(of: golden, matching: find.byType(RichText));
+        expect(glyphs, findsNWidgets(3));
+        tolerant?.masks = [
+          for (final e in glyphs.evaluate())
+            if (e.renderObject case final RenderBox box)
+              (box.localToGlobal(Offset.zero) - origin & box.size).inflate(1),
+        ];
+        expect(tolerant == null || tolerant!.masks.length == 3, isTrue);
+        await expectLater(
+            golden, matchesGoldenFile('goldens/lesson_pill_$name.png'));
+        tolerant?.masks = const [];
       });
     }
   });
 }
 
-/// A golden comparator that passes a diff of at most half a percent of the pixels, so an
-/// anti-aliasing edge that differs between platforms does not fail the pill goldens.
+/// A golden comparator that blanks [masks] in both images, then passes a diff of at most
+/// half a percent of the pixels, so an anti-aliasing edge that differs between platforms does
+/// not fail the pill goldens. The pill goldens set [masks] to their glyph boxes: the glyph
+/// rasterizer differs by platform (DirectWrite on Windows, FreeType on Linux).
 class _TolerantComparator extends LocalFileComparator {
   _TolerantComparator(super.testFile);
+
+  /// The boxes to blank, in image pixels from the image's top left.
+  List<Rect> masks = const [];
 
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {
     final result = await GoldenFileComparator.compareLists(
-        imageBytes, await getGoldenBytes(golden));
+        await _masked(imageBytes), await _masked(await getGoldenBytes(golden)));
     if (result.passed || result.diffPercent <= 0.005) {
       result.dispose();
       return true;
@@ -2337,6 +2371,36 @@ class _TolerantComparator extends LocalFileComparator {
     final error = await generateFailureOutput(result, golden, basedir);
     result.dispose();
     throw FlutterError(error);
+  }
+
+  /// [png] with every pixel inside [masks] set to clear, as a PNG. With no masks, [png].
+  Future<Uint8List> _masked(List<int> png) async {
+    final bytes = Uint8List.fromList(png);
+    if (masks.isEmpty) return bytes;
+    final codec = await ui.instantiateImageCodec(bytes);
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    final (w, h) = (image.width, image.height);
+    final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!
+        .buffer
+        .asUint8List();
+    image.dispose();
+    for (final r in masks) {
+      final left = r.left.floor().clamp(0, w),
+          right = r.right.ceil().clamp(0, w);
+      final top = r.top.floor().clamp(0, h),
+          bottom = r.bottom.ceil().clamp(0, h);
+      for (var y = top; y < bottom; y++) {
+        rgba.fillRange((y * w + left) * 4, (y * w + right) * 4, 0);
+      }
+    }
+    final done = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+        rgba, w, h, ui.PixelFormat.rgba8888, done.complete);
+    final blanked = await done.future;
+    final out = (await blanked.toByteData(format: ui.ImageByteFormat.png))!;
+    blanked.dispose();
+    return out.buffer.asUint8List();
   }
 }
 
