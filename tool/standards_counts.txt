@@ -10,9 +10,13 @@
 # screen-imports re-measured on integration/two-trees-and-design-gaps/phase-2 after the Little
 # tree added screen-folder imports in lib/quiet_room/goals/goal_tree_widget.dart and
 # lib/quiet_room/tree/lesson_pill.dart.
+# screen-imports re-measured at 166 on integration/two-trees-and-design-gaps/phase-6 (from
+# b465195) after the two-trees plan retired the StarterTree and YourTree pages and their
+# screen-folder imports. unreachable stays 1 because S9 now lists the template data in
+# lib/quiet_room/goals/starter_tree.dart as an exemption (PIN-11).
 catch-endings 14 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/catch_endings.dart
 disposal 7 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/disposal.dart
 asset-decodes 2 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/one_way.dart asset-decodes
-screen-imports 179 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/one_way.dart screen-imports
+screen-imports 166 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/one_way.dart screen-imports
 prod-refs 1 bash tool/standards/prod_refs.sh
 unreachable 1 d=/c/src/flutter/bin/dart; [ -x "$d" ] || d=dart; "$d" run tool/standards/unreachable.dart
