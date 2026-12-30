@@ -402,10 +402,8 @@ void main() {
       // The retired lesson said the wrapper must stay. No lesson file, hot or
       // archived, keeps that name.
       expect([
-        for (final d in const [dir, '$dir/archive'])
-          if (Directory(d).existsSync())
-            for (final f in Directory(d).listSync())
-              if (f.path.contains('pill-wrapper-must-stay')) f.path
+        for (final f in _files(dir, exts: const {'.md'}))
+          if (f.path.contains('pill-wrapper-must-stay')) f.path
       ], isEmpty);
       final lesson = _lessonFile(slug, dir: dir).readAsStringSync();
       final fields = [for (final line in lesson.split('\n')) line.trim()];
