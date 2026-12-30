@@ -177,4 +177,14 @@ part 'today_part.dart';
       contains('lib/components/pages/quiet_room_mastery/leitner.dart'),
     );
   });
+
+  // PIN-11 of docs/plans/2026-12-26-two-trees-and-design-gaps.md keeps the
+  // starter tree template data after its page retired, so S9 must list it.
+  test('the real S9 exemption list names starter_tree.dart', () {
+    final exemptions = s9Exemptions(
+      File('docs/standards.md').readAsStringSync(),
+    );
+
+    expect(exemptions, contains('lib/quiet_room/goals/starter_tree.dart'));
+  });
 }
