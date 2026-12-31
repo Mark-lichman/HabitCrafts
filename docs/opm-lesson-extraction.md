@@ -286,8 +286,8 @@ OPL sentences:
     grown" before and after, and its goal. The stage names are the ones `stageName()` returns:
     Seed, Sapling, Young tree, Fruit, Full tree. Grown means Young tree or further (plan
     2026-12-30, PIN-3). It writes no attempt, so it moves no grade, schedule or state. The
-    design doc `docs/design/lessons-and-learning-tree.md` ("The lesson end") holds the block's
-    words and its answers to the seven questions in #675.
+    design doc `docs/design/lessons-and-learning-tree.md` ("The lesson end") holds the open
+    answers for Mark's ruling.
 
 ## SD6 — Mastery Judging
 
