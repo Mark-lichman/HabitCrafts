@@ -535,7 +535,7 @@ node('MS3', S.state, 985, 1570, 65, 30, 'waiting', '');
 node('MS4', S.state + 'fillColor=#fff2cc;', 1055, 1570, 75, 30, 'mastered', '');
 // The lesson end (plan 2026-12-30, PIN-1): What Grew reads the Mastery State before and after
 // a lesson run, in the stage names stageName() returns. Code: lib/quiet_room/lessons/.
-node('LEND', S.obj, 1220, 1500, 360, 140, 'What Grew', 'the lesson end, after its last answer|each item: stage and gains ' + dot + 'the lesson pill|skill and goal block (plan 2026-12-30, PIN-1):|stage moves ' + dot + 'the skill, N of M grown, before and after|stage names from stageName()|writes no attempt');
+node('LEND', S.obj, 1220, 1500, 360, 140, 'What Grew', 'the lesson end, after its last answer|each item: stage and gains ' + dot + 'the lesson pill|skill and goal block (plan 2026-12-30, PIN-1):|stage moves ' + dot + 'the skill, N of M grown, before and after|stage names from stageName()|writes no attempt|code: lib/quiet_room/lessons/lesson_end_widget.dart');
 
 edge('consume', 'ASSET5', 'CAT5', { exit: [1, 0.5], entry: [0, 0.4] });
 edge('consume', 'CAT5', 'SEED', { exit: [0.2, 1], entry: [1, 0.5], pts: [[1040, 247]] });
