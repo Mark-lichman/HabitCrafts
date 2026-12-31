@@ -934,6 +934,34 @@ void main() {
       expect(inCard(home.titleOf(first)), findsNothing);
     });
 
+    testWidgets(
+        'Choose another: with more lessons than fit the screen, the sheet title sits '
+        'below the top inset (#674)', (tester) async {
+      const inset = 48.0;
+      await pumpToday(tester, await seededStore());
+      // A phone with a status bar. pumpStudyScreen's tear-down resets the view.
+      tester.view.physicalSize = kPhoneView;
+      tester.view.padding = const FakeViewPadding(top: inset);
+      tester.view.viewPadding = const FakeViewPadding(top: inset);
+      await tester.pump();
+
+      final choose = find.byKey(const ValueKey('home-lesson-choose'));
+      await tester.ensureVisible(choose);
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+
+      final list = find.byKey(const ValueKey('home-lesson-others'));
+      final position = tester
+          .state<ScrollableState>(
+              find.descendant(of: list, matching: find.byType(Scrollable)))
+          .position;
+      expect(position.maxScrollExtent, greaterThan(0),
+          reason: 'the list holds more lessons than fit the screen');
+      expect(position.pixels, 0);
+      expect(tester.getRect(find.text(kChooseALesson)).top,
+          greaterThanOrEqualTo(inset));
+    });
+
     testWidgets('lessons that did not load: the lesson card says so',
         (tester) async {
       await pumpStudyScreen(
