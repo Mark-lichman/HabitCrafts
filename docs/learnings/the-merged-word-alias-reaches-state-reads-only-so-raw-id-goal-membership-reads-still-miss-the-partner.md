@@ -22,7 +22,7 @@ An audit seat found them, and a late fix mapped `goalItemIds()` to partners in `
 
 These sites compared raw ids after phase 2, and phase 3 fixed each site:
 
-- `studiedMove` in `lib/components/pages/quiet_room_mastery/studied_toggle.dart`. It took a `mergedWords` argument. The Studied notice skips a merged-away word.
+- `studiedMove` in `lib/components/pages/quiet_room_mastery/studied_toggle.dart`. It took a `mergedWords` argument. The Studied notice skips a merged-away word and gives its goal place to the partner.
 - `coveredByOpenGoals` in `lib/quiet_room/goals/goal_setup_widget.dart`. It builds `inOpenGoals` from `mergedWords`. An open skill that lists either word of a pair hides both from `recommendSmallGoals`.
 - `openSkillsOf` in `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`. It took a `mergedWords` argument. The partner's page shows a "Part of" line for a skill that lists only the merged-away id.
 

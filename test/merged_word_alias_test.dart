@@ -969,5 +969,23 @@ Future<void> main() async {
             reason: '${m[1]} in ${m[2]}');
       }
     });
+
+    test('says the Studied notice gives the goal place to the partner', () {
+      final site = File(lesson)
+          .readAsLinesSync()
+          .singleWhere((l) => l.startsWith('- `studiedMove` in '));
+      expect(site, contains('gives its goal place to the partner'));
+    });
+  });
+
+  // The widget case "the partner's page ..." above proves the behavior. This case holds the
+  // doc row to it.
+  test('the Item page row of the lessons doc names the merged-word case', () {
+    final row = File('docs/japanese-lessons.md')
+        .readAsLinesSync()
+        .singleWhere((l) => l.startsWith('| Item page |'));
+    final partOf = RegExp(r'"Part of: [^"]*" links [^.]*\.').firstMatch(row);
+    expect(partOf, isNotNull, reason: 'the row has no "Part of" sentence');
+    expect(partOf![0], contains('a word a lesson merged into it'));
   });
 }
