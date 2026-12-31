@@ -267,9 +267,9 @@ at the Phase 1 checkpoint.
    ready is the one goal change a lesson can cause. Status: recommended, awaiting Mark's ruling.
 4. **A small or zero change.** Recommended: when no item reached Young tree, the skill line
    shows its count once, with no arrow and no "+0". Under it: "Planted today. Right answers on
-   different days grow them, and daily practice brings them back." Reason: a lesson's items
-   leave Sapling only after ticks on different days (`kFormatCreditsNeeded`), so "planted" is
-   the honest word for a first run. Status: recommended, awaiting Mark's ruling.
+   different days grow them, and daily practice brings them back." Reason: most items
+   need ticks on different days to leave Sapling (`kFormatCreditsNeeded`: Pick 1, Hear 3, Say 3,
+   Write 3), so "planted" is the honest word for a first run where no item reached Young tree. Status: recommended, awaiting Mark's ruling.
 5. **Repeats.** Recommended: a repeat keeps its line "This was a repeat, so the tree stays as it
    was." The move lines are left out. The skill and goal lines show their counts once, with no
    arrow. Reason: a repeated lesson changes nothing (`Source.lessonRepeat`), and the counts still
