@@ -1086,9 +1086,9 @@ String thenLine(ThenAndNow r) =>
     'Then: set on ${dayLabel(r.skill.startDay)}, with ${r.total} '
     '${r.total == 1 ? 'item' : 'items'} to learn.';
 
-/// "Now: 2 of 3 past Learning, 1 Mastered."
+/// "Now: 2 of 3 grown, 1 Mastered."
 String nowLine(ThenAndNow r) =>
-    'Now: ${r.past} of ${r.total} past Learning, ${r.mastered} Mastered.';
+    'Now: ${r.past} of ${r.total} grown, ${r.mastered} Mastered.';
 
 /// Then-and-now on a big goal: a look back, never a test.
 class ThenAndNowWidget extends StatefulWidget {

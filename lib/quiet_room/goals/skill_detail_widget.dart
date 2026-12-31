@@ -6,8 +6,8 @@
 // (goal_tree_widget.dart) or from "Part of" on an item page.
 //
 // From the top: a back link to the goal's tree, the can-do, the key phrase, the milestone, how
-// many items are past Learning and "N already yours" (items Mastered before the skill began,
-// [alreadyYours]). Then the items in three sections with counts: Mastered, Waiting for a check
+// many items are past Learning ("2 of 3 grown", with [kGrownMeansLine] under it) and
+// "N already yours" (items Mastered before the skill began, [alreadyYours]). Then the items in three sections with counts: Mastered, Waiting for a check
 // and Learning ([skillItemPlaceOf], the item page's own split). The grammar points sit in their
 // own Patterns section. Each row names its state, and a Learning row shows its W/S/H/P tick
 // dots. A word whose kana another word of the skill shares shows its English beside it
@@ -51,10 +51,12 @@ import '/components/pages/quiet_room_mastery/session_widget.dart'
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
 import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
+import '/quiet_room/lessons/lesson_end_widget.dart' show stageName;
 import '/quiet_room/progress_marks.dart' show FormatTickRow;
 import '/quiet_room/quiet_room_controls.dart'
     show QrPrimaryButton, QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/learning_tree.dart' show ItemStage;
 import 'goal_model.dart';
 import 'goal_setup_widget.dart' show dayLabel;
 import 'goal_source.dart';
@@ -79,11 +81,16 @@ const String kBackToGoalLine = 'Back to the goal';
 /// 11).
 const String kPracticeThemNow = 'Practice them now';
 
+/// What "grown" means, under the count (plan 2026-12-30-lesson-end-and-fixes, Task 3.1, #672).
+/// An item past Learning is at the bud stage or further, and [stageName] names that stage.
+final String kGrownMeansLine =
+    'Grown means ${stageName(ItemStage.bud)} or further.';
+
 /// Where one item of a skill stands.
 enum SkillItemState { mastered, waiting, learning }
 
-/// The state of an item in [state], for the skill's gate and its "past Learning" count. No
-/// state yet, or New, reads as learning.
+/// The state of an item in [state], for the skill's gate and its "grown" count. No state yet,
+/// or New, reads as learning.
 SkillItemState skillItemStateOf(MasteryState? state) => switch (state?.status) {
       MasteryStatus.mastered => SkillItemState.mastered,
       MasteryStatus.waiting => SkillItemState.waiting,
@@ -364,8 +371,11 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
                 style: qrText(t, size: 14, color: t.ink)),
           ],
           const SizedBox(height: 6),
-          Text('$past of ${skill.itemIds.length} past Learning',
+          Text('$past of ${skill.itemIds.length} grown',
               style: qrText(t, size: 14, color: t.inkMuted)),
+          Text(kGrownMeansLine,
+              key: const ValueKey('skill-grown-means'),
+              style: qrText(t, size: 13, color: t.inkMuted)),
           if (mine > 0)
             Text(alreadyYoursLine(mine),
                 key: const ValueKey('skill-already-yours'),

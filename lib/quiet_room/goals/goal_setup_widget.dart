@@ -931,7 +931,7 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         _serves(t, big),
         _heading(t, 'Recommended for you'),
         if (_recs.isEmpty)
-          Text('Every sheet is past Learning or in a goal already.',
+          Text('Every sheet is grown or in a goal already.',
               style: qrText(t, size: 14, color: t.inkMuted)),
         for (final (i, r) in _recs.indexed)
           Padding(

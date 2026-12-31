@@ -228,6 +228,17 @@ void main() {
       expect(inside(row(oddId), find.text(oddId)), findsOneWidget);
     });
 
+    testWidgets('counts the grown items and says what grown means',
+        (tester) async {
+      await pumpPlain(tester);
+      // The two Mastered and the two waiting words, of all seven items.
+      expect(find.text('4 of 7 grown'), findsOneWidget);
+      expect(
+          inside(find.byKey(const ValueKey('skill-grown-means')),
+              find.text(kGrownMeansLine)),
+          findsOneWidget);
+    });
+
     testWidgets('puts the grammar points under Patterns', (tester) async {
       await pumpPlain(tester);
       expect(inside(section('patterns'), find.text('$kPatternsHeading · 1')),

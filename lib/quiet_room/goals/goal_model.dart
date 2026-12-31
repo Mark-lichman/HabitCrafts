@@ -191,11 +191,12 @@ class Measure {
     );
   }
 
-  /// The app judges the learning measure: the goal's items past Learning.
+  /// The app judges the learning measure: the goal's items past Learning, which the learner
+  /// reads as "grown".
   static const Measure learningByApp = Measure(
       kind: MeasureKind.learning,
       judge: MeasureJudge.app,
-      description: 'Its words and grammar past Learning');
+      description: 'Its words and grammar grown');
 
   /// The learner judges the real-world measure: the milestone, all 3 success questions "yes".
   static const Measure milestoneByLearner = Measure(

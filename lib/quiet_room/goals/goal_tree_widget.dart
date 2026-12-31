@@ -10,7 +10,7 @@
 //     shared trunk ([TreeTrunk], tree_trunk.dart, plan 2026-12-26, Task 1.1);
 //   * the goal skills (small goals) as pills in gate order ([inGateOrder]), two to a row
 //     ([pairsOf]), one each side of the trunk. Each pill holds its can-do, one bar of its items
-//     past Learning ("2 of 3 past Learning"), what it adds, and its status. A locked skill's pill
+//     past Learning ("2 of 3 grown"), what it adds, and its status. A locked skill's pill
 //     is dashed, with its gate caption under it: "Opens after: I can order." A gate id that
 //     names no skill stays shut and shows the id;
 //   * the roots row: the core skills some skill on the tree adds to ([addsOf]), in [CoreSkill]
@@ -611,8 +611,8 @@ String crownLine(GoalTree tree) =>
 /// The milestone node's day: "Due Fri, Jan 9", the goal's due day.
 String milestoneLine(GoalTree tree) => 'Due ${dayLabel(tree.goal.dueDay)}';
 
-/// The bar's words: "2 of 3 past Learning".
-String pastLine(SkillBranch b) => '${b.past} of ${b.total} past Learning';
+/// The bar's words: "2 of 3 grown".
+String pastLine(SkillBranch b) => '${b.past} of ${b.total} grown';
 
 /// What a locked skill waits for: "Opens after: I can order."
 String gateLine(SkillBranch b) => 'Opens after: ${b.gate.join(', ')}';

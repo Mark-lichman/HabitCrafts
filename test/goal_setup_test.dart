@@ -619,6 +619,22 @@ void main() {
       expect(find.text(kWriteMyOwn), findsOneWidget);
     });
 
+    testWidgets('with no sheet left to recommend it says every sheet is grown',
+        (tester) async {
+      await pumpScreen(
+          tester,
+          setup([],
+              goals: GoalSnapshot(bigGoals: [
+                big('coffee')
+              ], smallGoals: [
+                small('talk', [for (final i in catalog.items) i.id],
+                    endDay: today + 14)
+              ])));
+      expect(find.byKey(const ValueKey('goal-rec-0')), findsNothing);
+      expect(find.text('Every sheet is grown or in a goal already.'),
+          findsOneWidget);
+    });
+
     testWidgets(
         'a recommendation saves after Next through the four steps, every field set',
         (tester) async {
