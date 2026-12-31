@@ -855,6 +855,60 @@ Future<void> main() async {
       expect(await sheetIn(c.grown()), findsNothing);
     });
 
+    // No word has any state here, so only the open goal can hide the sheet.
+    test('an open goal that lists either word of the pair covers both', () {
+      final c = cases.first;
+      expect(
+          coveredByOpenGoals([c.merged, c.plain], mergedWords: c.mergedWords),
+          {'expensive', 'tall', 'cheap'});
+      expect(
+          coveredByOpenGoals([c.partner, c.plain], mergedWords: c.mergedWords),
+          {'expensive', 'tall', 'cheap'});
+      expect(
+          coveredByOpenGoals([c.plain], mergedWords: c.mergedWords), {'cheap'});
+      expect(coveredByOpenGoals(const <String>[], mergedWords: c.mergedWords),
+          isEmpty);
+      // With no pair known, a goal covers the ids it lists and no other.
+      expect(coveredByOpenGoals([c.merged, c.plain]), {'tall', 'cheap'});
+
+      bool recommended(List<String> goalIds) => recommendSmallGoals(
+              catalog: _pairCourse,
+              today: today,
+              leftLearning: leftLearningIn(const {}, c.mergedWords),
+              inOpenGoals:
+                  coveredByOpenGoals(goalIds, mergedWords: c.mergedWords),
+              max: 100)
+          .any((d) => d.toolIds.contains(c.partner));
+      expect(recommended([c.merged, c.plain]), isFalse);
+      expect(recommended([c.partner, c.plain]), isFalse);
+      expect(recommended([c.plain]), isTrue);
+      expect(recommended([c.merged]), isTrue);
+      expect(recommended(const []), isTrue);
+    });
+
+    testWidgets(
+        'the setup screen drops a sheet that an open goal covers through '
+        'either word of the pair', (tester) async {
+      final c = cases.first..arrange();
+      final store = (await tester.runAsync(() => _storeWith(const {})))!;
+      Future<Finder> sheetWith(List<String> items) async {
+        await _pump(
+            tester,
+            GoalSetupWidget(
+                key: UniqueKey(),
+                goals: _Goals(c.goals(items: items)),
+                store: store,
+                catalog: _pairCourse,
+                clock: FixedClock(at(today))));
+        expect(find.byKey(const ValueKey('goal-own')), findsOneWidget);
+        return find.textContaining('${goalLessonName(8, capital: true)} words');
+      }
+
+      expect(await sheetWith([c.merged, c.plain]), findsNothing);
+      expect(await sheetWith([c.partner, c.plain]), findsNothing);
+      expect(await sheetWith([c.plain]), findsOneWidget);
+    });
+
     testWidgets('the setup screen counts the merged-away word as known',
         (tester) async {
       final c = cases.first..arrange();
