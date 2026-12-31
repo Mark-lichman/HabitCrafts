@@ -513,6 +513,76 @@ void main() {
           containsAll(['L03_01', 'L08_01', 'conj.te.g1']));
       expect(studiedMoveNotice(m), '3 items move from new to practice.');
     });
+
+    test(
+        'a merged-away word moves nowhere, and its partner takes its goal place, '
+        'each way', () {
+      final pair = [
+        ...items,
+        word('expensive', 7, 'たかい', 'expensive'),
+        word('tall', 7, 'たかい', 'tall'),
+      ];
+      for (final on in [true, false]) {
+        final m = studiedMove(
+            items: pair,
+            before: on ? words3 : words37,
+            after: on ? words37 : words3,
+            statuses: const {},
+            goalIds: const {'tall'},
+            mergedWords: const {'tall': 'expensive'});
+        expect([for (final i in m.goalItems) i.id], ['expensive']);
+        expect(m.otherItems, isEmpty);
+        expect(
+            studiedMoveNotice(m),
+            '1 goal word moves '
+            '${on ? 'from new to practice' : 'from practice to new'}.');
+      }
+    });
+
+    test('a merged-away goal word whose partner is Mastered names no move', () {
+      final m = studiedMove(
+          items: [
+            ...items,
+            word('expensive', 7, 'たかい', 'expensive'),
+            word('tall', 7, 'たかい', 'tall'),
+          ],
+          before: words3,
+          after: words37,
+          statuses: const {'expensive': MasteryStatus.mastered},
+          goalIds: const {'tall'},
+          mergedWords: const {'tall': 'expensive'});
+      expect(m.isEmpty, isTrue);
+    });
+  });
+
+  // The change and the sheet preview both read the pairs, through the loader they are given.
+  group('a goal that lists only a merged-away word names one goal word', () {
+    final partner = courseWords(2)[0].id, merged = courseWords(2)[1].id;
+    final goals = OneGoal([merged]);
+    Future<Map<String, String>> pairs() async => {merged: partner};
+
+    void expectPartnerOnly(StudiedMove m) {
+      expect([for (final i in m.goalItems) i.id], [partner]);
+      expect([for (final i in m.otherItems) i.id], isNot(contains(merged)));
+      expect(studiedMoveNotice(m), startsWith('1 goal word and '));
+    }
+
+    test('after a lesson change', () async {
+      final store = JpStoreMemory();
+      await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
+      expectPartnerOnly(await changeStudied(
+          store, course, StudiedKind.words, 2, true,
+          goals: goals, loadMerged: pairs));
+    });
+
+    test('in a sheet preview and after the sheet change', () async {
+      final store = JpStoreMemory();
+      await setStudied(store, StudiedKind.words, 3, true, atUtc: t0);
+      expectPartnerOnly(await previewSheetStudied(store, course, 2, true,
+          goals: goals, loadMerged: pairs));
+      expectPartnerOnly(await changeSheetStudied(store, course, 2, true,
+          goals: goals, loadMerged: pairs));
+    });
   });
 
   group('changeStudied', () {
