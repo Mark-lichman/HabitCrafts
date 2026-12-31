@@ -22,7 +22,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.d
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart'
-    show ItemDetailWidget, PracticeSessionWidget;
+    show ItemDetailWidget, PracticeSessionWidget, openSkillsOf;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
@@ -527,6 +527,29 @@ Future<void> main() async {
         final session = tester
             .widget<PracticeSessionWidget>(find.byType(PracticeSessionWidget));
         expect([for (final i in session.items) i.id], [c.partner]);
+      });
+
+      testWidgets(
+          "the partner's page names a skill that lists the merged id alone",
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        await _pump(
+            tester,
+            ItemDetailWidget(
+                itemId: c.partner,
+                goals: _Goals(c.goals(items: [c.merged])),
+                store: store,
+                catalog: c.catalog));
+        expect(find.textContaining('Part of: $canDo'), findsOneWidget);
+        // The merged-away word's own page still names it, and another word's page does not.
+        List<String> skillsOf(String id) => [
+              for (final s in openSkillsOf(id, c.goals(items: [c.merged]),
+                  mergedWords: c.mergedWords))
+                s.id
+            ];
+        expect(skillsOf(c.merged), ['prices']);
+        expect(skillsOf(c.plain), isEmpty);
       });
 
       testWidgets('the "I did it" screen opens its questions', (tester) async {
