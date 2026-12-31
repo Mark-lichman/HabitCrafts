@@ -49,7 +49,8 @@ import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/relaunch.dart' show launchLessons;
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
-import '/quiet_room/lessons/lesson_builder.dart' show withOwnSheetItems;
+import '/quiet_room/lessons/lesson_builder.dart'
+    show mergedWordsOf, withOwnSheetItems;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
@@ -103,6 +104,10 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
   ItemCatalog? _catalog;
   GoalSnapshot _goals = GoalSnapshot.empty;
   Map<String, MasteryState> _mastery = const {};
+
+  /// The words the lessons merged into another word (`goalItemState`, goal_model.dart, #673).
+  /// None until the lessons load with the core skills.
+  MergedWords _mergedWords = const {};
   CoreSkills? _skills;
   bool _loaded = false;
   Object? _error;
@@ -191,6 +196,7 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
           _courseCatalog ??= widget.catalog ?? await ItemCatalog.load();
       final lessons = await launchLessons();
       if (!mounted || load != _loads) return;
+      setState(() => _mergedWords = mergedWordsOf(lessons));
       final catalog = _catalog = withOwnSheetItems(course, lessons);
       final skills = await loadCoreSkills(store, catalog, goals: goals);
       if (mounted && load == _loads) setState(() => _skills = skills);
@@ -307,7 +313,8 @@ class _AllGoalsWidgetState extends State<AllGoalsWidget> {
       );
 
   Widget _row(QuietRoomTokens t, BigGoal goal) {
-    final tree = goalTreeOf(goal, _goals.smallGoals, _mastery);
+    final tree = goalTreeOf(goal, _goals.smallGoals, _mastery,
+        mergedWords: _mergedWords);
     final status = goalStatusLabel(goal.status);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

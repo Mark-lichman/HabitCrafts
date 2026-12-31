@@ -65,6 +65,7 @@ import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/components/pages/quiet_room_mastery/studied.dart';
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/lesson_label.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
 import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/report_caught.dart';
 import 'big_goal_widget.dart';
@@ -155,11 +156,14 @@ IfThen suggestIfThen(String canDo, String keyPhrase) {
 }
 
 /// How many of [ids] were Mastered before [today]: the tools already yours. A goal saved today
-/// starts today, so this matches skill detail's [alreadyYours] (Mastered before startDay). Pure.
+/// starts today, so this matches skill detail's [alreadyYours] (Mastered before startDay). A
+/// word in [mergedWords] reads the word it joined ([goalItemState]). Pure.
 int alreadyYoursOf(
-        Iterable<String> ids, Map<String, MasteryState> mastery, int today) =>
+        Iterable<String> ids, Map<String, MasteryState> mastery, int today,
+        {MergedWords mergedWords = const {}}) =>
     ids
-        .where((id) => switch (mastery[id]?.masteredOn) {
+        .where((id) =>
+            switch (goalItemState(id, mastery, mergedWords)?.masteredOn) {
               final int day => day < today,
               null => false,
             })
@@ -349,8 +353,8 @@ class SmallGoalDraft {
 }
 
 /// Up to [max] recommended small goals, seen on [today]: one per lesson sheet that still has an
-/// item not past Learning ([leftLearning]) and not in an open goal ([inOpenGoals]). Word and
-/// grammar sheets take turns, each by lesson number. Pure.
+/// item not past Learning ([leftLearning], read through [goalItemState]) and not in an open
+/// goal ([inOpenGoals]). Word and grammar sheets take turns, each by lesson number. Pure.
 List<SmallGoalDraft> recommendSmallGoals({
   required ItemCatalog catalog,
   required int today,
@@ -475,6 +479,10 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
   GoalSnapshot _goals = GoalSnapshot.empty;
   ItemCatalog? _catalog;
   Map<String, MasteryState> _mastery = const {};
+
+  /// The words the lessons merged into another word (#673). None until they load, after the
+  /// screen shows.
+  MergedWords _mergedWords = const {};
   Set<String> _met = const {};
   List<SheetTools> _sheets = const [];
   List<SmallGoalDraft> _recs = const [];
@@ -575,12 +583,7 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
           _mastery = mastery;
           _met = met;
           _sheets = sheetsOf(catalog);
-          _recs = recommendSmallGoals(
-            catalog: catalog,
-            today: today,
-            leftLearning: _left,
-            inOpenGoals: goals.goalItemIds().toSet(),
-          );
+          _recs = _recommend(catalog, today);
           _loaded = true;
         });
         final againId = widget.againSkillId;
@@ -591,18 +594,33 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
           _start(SmallGoalDraft.again(again, today), ownQuestions: true);
         }
       }
+      final merged = await loadMergedWords();
+      if (mounted && load == _loads) {
+        setState(() {
+          _mergedWords = merged;
+          _recs = _recommend(catalog, today);
+        });
+      }
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the small goal setup');
       if (mounted && load == _loads) setState(() => _error = e);
     }
   }
 
-  bool _left(String id) => leftLearning(_mastery[id]);
+  List<SmallGoalDraft> _recommend(ItemCatalog catalog, int today) =>
+      recommendSmallGoals(
+        catalog: catalog,
+        today: today,
+        leftLearning: _left,
+        inOpenGoals: _goals.goalItemIds().toSet(),
+      );
+
+  bool _left(String id) => leftLearningIn(_mastery, _mergedWords)(id);
 
   /// Met on a studied lesson, or seen in a lesson already.
   bool _known(String id) {
     if (_met.contains(id)) return true;
-    final s = _mastery[id];
+    final s = goalItemState(id, _mastery, _mergedWords);
     return s != null && s.status != MasteryStatus.neu;
   }
 
@@ -939,7 +957,8 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
                     const SizedBox(height: 4),
                     Text(
                         alreadyYoursOfLine(
-                            alreadyYoursOf(r.toolIds, _mastery, _today),
+                            alreadyYoursOf(r.toolIds, _mastery, _today,
+                                mergedWords: _mergedWords),
                             r.toolIds.length),
                         key: ValueKey('goal-rec-yours-$i'),
                         style: qrText(t,

@@ -1,0 +1,723 @@
+// Tests for the one alias lookup of a merged-away word (plan 2026-12-30-lesson-end-and-fixes,
+// Task 2.1, #673, PIN-2, PIN-7, PIN-10, End state 2).
+//
+// The lesson builder's same-kana rule folds a word into an earlier word of its sheet with the
+// same kana and surface, so no lesson teaches the second word's id. A skill still lists that
+// id. `mergedWordsOf` reads the pairs from the lesson sheets, course and uploaded, and
+// `goalItemState` reads the partner's state for a merged-away id. Each reader that judges a
+// skill or goal item's state is checked over a course sheet and over an uploaded sheet.
+//
+// The words are made up (D4). No case asserts the words after a count, so the wording can
+// change on its own.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:habit_craft/components/pages/quiet_room_mastery/attempt.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.dart'
+    show DrillAnswer;
+import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart'
+    show ItemDetailWidget, PracticeSessionWidget;
+import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/plan_builder.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/seed.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.dart'
+    show SessionWidget, sessionMomentsOf;
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
+import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart'
+    show MainQuestCard;
+import 'package:habit_craft/quiet_room/course_source_firebase.dart'
+    show debugReadySheetLeanOverride;
+import 'package:habit_craft/quiet_room/goals/goal_checks.dart';
+import 'package:habit_craft/quiet_room/goals/goal_model.dart';
+import 'package:habit_craft/quiet_room/goals/goal_setup_widget.dart';
+import 'package:habit_craft/quiet_room/goals/goal_source.dart';
+import 'package:habit_craft/quiet_room/goals/goal_tree_widget.dart';
+import 'package:habit_craft/quiet_room/goals/self_assessment_widget.dart';
+import 'package:habit_craft/quiet_room/goals/skill_detail_widget.dart';
+import 'package:habit_craft/quiet_room/goals/starter_tree.dart';
+import 'package:habit_craft/quiet_room/lesson_catalog.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_builder.dart';
+import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
+import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart';
+
+import 'caught_capture.dart';
+import 'course_fixture.dart';
+import 'jp_screen_harness.dart' show holdHttpRequests;
+
+const int today = 300;
+const String canDo = 'I can talk about prices.';
+
+/// 10:00 local on [day].
+DateTime at(int day) => dayStart(day).add(const Duration(hours: 6));
+
+// ---------------------------------------------------------------------------
+// The two sheets. Each holds たかい twice with one surface: "tall" joins "expensive".
+
+const List<(String, String, String, String)> _words = [
+  ('expensive', '高い', 'たかい', 'expensive'),
+  ('tall', '高い', 'たかい', 'tall'),
+  ('cheap', '安い', 'やすい', 'cheap'),
+];
+
+final String _courseWords = json.encode({
+  'lessons': [
+    {
+      'lesson': 8,
+      'items': [
+        for (final (id, surface, kana, en) in _words)
+          {
+            'id': id,
+            'kana': kana,
+            'gloss': en,
+            'kanji': [surface],
+          },
+      ],
+    },
+  ],
+});
+
+final String _grammar =
+    File('$kTestCourseDir/jp_grammar.json').readAsStringSync();
+
+Map<String, dynamic> _map(String text) =>
+    json.decode(text) as Map<String, dynamic>;
+
+LeanSheet _lean(String id, Iterable<(String, String, String, String)> words,
+        {String prefix = 'up-'}) =>
+    LeanDoc.fromJson({
+      'sheets': [
+        {
+          'id': id,
+          'title': 'Prices',
+          'items': [
+            for (final (word, surface, kana, en) in words)
+              {
+                'id': '$prefix$word',
+                'kind': 'vocabulary',
+                'surface': surface,
+                'kana': kana,
+                'en': en,
+              },
+          ],
+          'examples': <Object>[],
+          'patterns': <Object>[],
+          'tables': <Object>[],
+        },
+      ],
+    }).sheets.single;
+
+final ItemCatalog _pairCourse =
+    ItemCatalog.fromDocs(_map(_grammar), _map(_courseWords));
+
+/// One sheet with a same-kana pair, and what the readers need about it.
+class _Case {
+  _Case(this.name, this.prefix, this.sheets, this.catalog, this.arrange);
+
+  final String name;
+  final String prefix;
+  final List<LessonSheet> sheets;
+
+  /// The account's catalog with the sheet's items.
+  final ItemCatalog catalog;
+
+  /// Makes the app's own course and ready-sheet reads give the sheet.
+  final void Function() arrange;
+
+  String get partner => '${prefix}expensive';
+  String get merged => '${prefix}tall';
+  String get plain => '${prefix}cheap';
+  List<String> get ids => [partner, merged, plain];
+
+  MergedWords get mergedWords => mergedWordsOf(sheets);
+
+  /// The two words the lessons teach have left Learning on [on]. The merged-away word holds
+  /// no state, since no lesson teaches it.
+  Map<String, MasteryState> grown({int on = today}) => {
+        for (final id in [partner, plain])
+          id: MasteryState(
+              itemId: id, status: MasteryStatus.waiting, leftLearningOn: on),
+      };
+
+  Map<String, MasteryState> mastered({int on = today}) => {
+        for (final id in [partner, plain])
+          id: MasteryState(
+              itemId: id,
+              status: MasteryStatus.mastered,
+              leftLearningOn: on - 20,
+              masteredOn: on,
+              checks: kChecksToMaster),
+      };
+
+  /// Only the plain word has left Learning: the partner is still in it.
+  Map<String, MasteryState> partnerLearning() => {
+        ...grown(),
+        partner: MasteryState(itemId: partner, status: MasteryStatus.learning),
+      };
+
+  SmallGoal skill({List<String>? items}) => SmallGoal(
+        id: 'prices',
+        bigGoalId: 'shop',
+        canDo: canDo,
+        itemIds: items ?? ids,
+        startDay: today - 30,
+        endDay: today + 30,
+        milestoneDay: today + 28,
+        keyPhrase: 'たかいです',
+        successQuestions: const ['One?', 'Two?', 'Three?'],
+      );
+
+  GoalSnapshot goals({List<String>? items}) =>
+      GoalSnapshot(bigGoals: const [_big], smallGoals: [skill(items: items)]);
+}
+
+const BigGoal _big = BigGoal(
+  id: 'shop',
+  why: 'To shop.',
+  endState: 'A day at the shops.',
+  startDay: today - 30,
+  dueDay: today + 100,
+  checkInWeekday: DateTime.sunday,
+  ifThen: IfThen(cue: 'I am tired', action: 'do the lesson'),
+);
+
+class _Goals extends GoalSource {
+  const _Goals(this.snapshot);
+
+  final GoalSnapshot snapshot;
+
+  @override
+  Future<GoalSnapshot> load() async => snapshot;
+}
+
+late final List<_Case> cases;
+
+Future<void> _makeCases() async {
+  final ready = [ReadySheet(_lean('sheetA', _words))];
+  final own =
+      await withReadySheets(() async => const [], ready: () async => ready);
+  final course = buildCourseSheets(JpLessonsDoc.fromJson(_map(_courseWords)),
+      JpGrammarDoc.fromJson(_map(_grammar)));
+  cases = [
+    _Case('a course sheet', '', course, _pairCourse, () {
+      LessonCatalog.useSourceForTest(
+          FixtureCourseSource(files: {'jp_lessons.json': _courseWords}));
+    }),
+    _Case(
+        'an uploaded sheet',
+        'up-',
+        own,
+        withOwnSheetItems(
+            ItemCatalog.fromDocs(
+                _map(_grammar),
+                _map(File('$kTestCourseDir/jp_lessons.json')
+                    .readAsStringSync())),
+            own), () {
+      debugReadySheetLeanOverride = () async => ready;
+    }),
+  ];
+}
+
+/// The right answers that take [item] out of Learning on [lastDay], one tick a day.
+List<Attempt> leaves(ItemDef item, int lastDay) => [
+      for (final f in item.formats)
+        for (var k = kFormatCreditsNeeded[f]! - 1; k >= 0; k--)
+          () {
+            final p = item.scoredProbes
+                .firstWhere((p) => formatOfTemplate(p.template) == f);
+            return Attempt(
+              itemId: item.id,
+              probeId: p.id,
+              template: p.template,
+              production: p.production,
+              selfGraded: p.selfGraded,
+              atUtc: at(lastDay - k).toUtc(),
+              localDay: lastDay - k,
+              grade: Grade.clear,
+              rating: fsrsRatingFor(Grade.clear),
+              hintLevel: 0,
+              wasDue: true,
+              source: Source.review,
+              sessionId: 'test',
+            );
+          }(),
+    ];
+
+Future<JpStoreMemory> _storeWith(Map<String, MasteryState> states) async {
+  final store = JpStoreMemory();
+  for (final s in states.values) {
+    await store.putMastery(s);
+  }
+  return store;
+}
+
+Future<void> _pump(WidgetTester tester, Widget screen) async {
+  tester.view.physicalSize = const Size(1000, 6000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(home: screen));
+  await _settle(tester);
+}
+
+/// Lets the screen's loads finish.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+}
+
+Future<void> main() async {
+  await _makeCases();
+
+  setUpAll(holdHttpRequests);
+
+  tearDown(() {
+    debugReadySheetLeanOverride = null;
+    LessonCatalog.useSourceForTest(const FixtureCourseSource());
+  });
+
+  group('the pairs', () {
+    for (final c in cases) {
+      test('${c.name} gives the merged-away id its partner', () {
+        expect(c.mergedWords, {c.merged: c.partner});
+        // The rule itself is unchanged: the lessons teach the partner, both meanings on it.
+        final taught = [
+          for (final s in c.sheets)
+            for (final l in s.lessons)
+              for (final i in l.items)
+                if (i.kind == LessonItemKind.word) i
+        ];
+        expect([for (final i in taught) i.id], [c.partner, c.plain]);
+        expect(taught.first.en, 'expensive${kMeaningJoin}tall');
+      });
+    }
+
+    test('a course from lean records gives its pairs too', () {
+      final sheets =
+          buildLeanSheets(LeanDoc(sheets: [_lean('L08', _words, prefix: '')]));
+      expect(mergedWordsOf(sheets), {'tall': 'expensive'});
+    });
+
+    test('two surfaces of one kana stay two words, so there is no pair', () {
+      final sheets = buildLeanSheets(LeanDoc(sheets: [
+        _lean('L08', const [
+          ('bridge', '橋', 'はし', 'bridge'),
+          ('chopsticks', '箸', 'はし', 'chopsticks'),
+        ])
+      ]));
+      expect(mergedWordsOf(sheets), isEmpty);
+    });
+
+    test('an id another sheet still teaches is not merged away', () {
+      final sheets = buildLeanSheets(LeanDoc(sheets: [
+        _lean('L08', _words, prefix: ''),
+        _lean('L09', [_words[1]], prefix: ''),
+      ]));
+      expect(sheets.first.mergedInto, {'tall': 'expensive'});
+      expect(mergedWordsOf(sheets), isEmpty);
+    });
+
+    test('the course skill map keeps the pairs', () {
+      final c = cases.first;
+      expect(mergedWordsOf(withCourseSkills(c.sheets, [c.skill()])),
+          c.mergedWords);
+    });
+
+    test('no sheets give no pair, and a failed load is reported once',
+        () async {
+      expect(mergedWordsOf(null), isEmpty);
+      final caught = CaughtCapture();
+      expect(
+          await loadMergedWords(() async => throw StateError('off')), isEmpty);
+      expect(caught.reports, hasLength(1));
+    });
+  });
+
+  test('a merged-away id reads its partner, and any other id its own state',
+      () {
+    final c = cases.first;
+    final mastery = c.partnerLearning();
+    expect(goalItemState(c.merged, mastery, c.mergedWords), mastery[c.partner]);
+    expect(goalItemState(c.plain, mastery, c.mergedWords), mastery[c.plain]);
+    expect(goalItemState('odd', mastery, c.mergedWords), isNull);
+  });
+
+  for (final c in cases) {
+    group('over ${c.name}', () {
+      GoalTree tree(Map<String, MasteryState> mastery) =>
+          goalTreeOf(_big, [c.skill()], mastery, mergedWords: c.mergedWords);
+
+      test('the tree counts N of N and the skill is ready', () {
+        final b = tree(c.grown()).branches.single;
+        expect((b.past, b.total), (3, 3));
+        expect(b.status, SkillStatus.ready);
+      });
+
+      test('while the partner is in Learning, neither word counts', () {
+        final b = tree(c.partnerLearning()).branches.single;
+        expect((b.past, b.total), (1, 3));
+        expect(b.status, SkillStatus.growing);
+      });
+
+      test('the self-check opens, and its counts reach the end', () {
+        final skill = c.skill();
+        expect(
+            selfAssessmentOpens(skill, [skill], c.grown(),
+                mergedWords: c.mergedWords),
+            isTrue);
+        expect(
+            notReadyLines(skill, [skill], c.grown(),
+                mergedWords: c.mergedWords),
+            isEmpty);
+        expect(
+            stillLearning(skill, c.partnerLearning(),
+                mergedWords: c.mergedWords),
+            2);
+
+        final units =
+            unitsOf(_big, [skill], c.mastered(), mergedWords: c.mergedWords);
+        expect(units, (soFar: 3, waiting: 0));
+        final row = thenAndNowOf(_big, [skill], c.mastered(), const [],
+                mergedWords: c.mergedWords)
+            .single;
+        expect((row.past, row.mastered, row.total), (3, 3, 3));
+        final words = plusOneLines(skill,
+                kindOf: (_) => ItemKind.word,
+                mastery: c.mastered(),
+                mergedWords: c.mergedWords)
+            .first;
+        expect(words.skill, CoreSkill.words);
+        expect(words.label, startsWith('+3 '));
+        expect(words.note, isNull);
+      });
+
+      test('already yours counts the merged-away id with its partner', () {
+        final before = c.mastered(on: today - 40);
+        expect(alreadyYours(c.skill(), before, mergedWords: c.mergedWords), 3);
+        expect(alreadyYoursOf(c.ids, before, today, mergedWords: c.mergedWords),
+            3);
+      });
+
+      test('the goal checks see every tool past Learning', () {
+        String stretch(Map<String, MasteryState> mastery) =>
+            smallGoalRuleChecks(
+              canDo: canDo,
+              toolIds: c.ids,
+              known: (_) => true,
+              leftLearning: leftLearningIn(mastery, c.mergedWords),
+              today: today,
+              endDay: today + 14,
+              milestoneDay: today + 14,
+              big: _big,
+            ).firstWhere((k) => k.id == 'C4').message;
+        expect(stretch(c.grown()), contains('Add something new?'));
+        expect(stretch(c.partnerLearning()),
+            isNot(contains('Add something new?')));
+      });
+
+      test('the session end reads the skill as ready', () {
+        final line = sessionMomentsOf(
+                day: today,
+                catalog: c.catalog,
+                mastery: c.grown(),
+                goals: c.goals(),
+                mergedWords: c.mergedWords)
+            .goalLine;
+        expect(line, contains('3 of 3'));
+        expect(line, contains('ready'));
+      });
+
+      group('the Today done card', () {
+        final log = [
+          for (final (id, day) in [(c.partner, today), (c.plain, today - 1)])
+            ...leaves(c.catalog.byId(id)!, day)
+        ];
+
+        test('lists the skill as ready, and counts the word once', () {
+          final m = lessonMovedOf(log, c.catalog.byId, today,
+              goals: c.goals(), mergedWords: c.mergedWords);
+          expect(m.ready, [canDo]);
+          expect(m.leftLearning, 1);
+          // It was ready yesterday already, so it is no news the day after.
+          final next = lessonMovedOf(log, c.catalog.byId, today + 1,
+              goals: c.goals(), mergedWords: c.mergedWords);
+          expect(next.ready, isEmpty);
+        });
+
+        test('counts the partner for a skill that lists the merged id alone',
+            () {
+          final m = lessonMovedOf(log, c.catalog.byId, today,
+              goals: c.goals(items: [c.merged, c.plain]),
+              mergedWords: c.mergedWords);
+          expect(m.onGoal, isTrue);
+          expect(m.leftLearning, 1);
+          expect(m.ready, [canDo]);
+        });
+      });
+
+      testWidgets('the goal tree screen shows N of N and offers "I did it"',
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        await _pump(
+            tester,
+            GoalTreeWidget(
+                goals: _Goals(c.goals()), store: store, catalog: c.catalog));
+        expect(find.textContaining('3 of 3'), findsOneWidget);
+        expect(
+            find.byKey(const ValueKey('tree-did-it-prices')), findsOneWidget);
+      });
+
+      testWidgets('the skill detail screen shows N of N, each word in a check',
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        await _pump(
+            tester,
+            SkillDetailWidget(
+                skillId: 'prices',
+                goals: _Goals(c.goals()),
+                store: store,
+                catalog: c.catalog));
+        expect(find.textContaining('3 of 3'), findsOneWidget);
+        expect(find.byKey(const ValueKey('skill-i-did-it')), findsOneWidget);
+        expect(find.text('$kSectionWaiting · 3'), findsOneWidget);
+        expect(find.byKey(const ValueKey('skill-practice-now')), findsNothing);
+      });
+
+      testWidgets(
+          'Practice them now asks the partner once, never the merged id',
+          (tester) async {
+        c.arrange();
+        final store =
+            (await tester.runAsync(() => _storeWith(c.partnerLearning())))!;
+        await _pump(
+            tester,
+            SkillDetailWidget(
+                skillId: 'prices',
+                goals: _Goals(c.goals()),
+                store: store,
+                catalog: c.catalog,
+                probeBuilder: (_, r) => Text('probe ${r.item.id}')));
+        await tester.tap(find.byKey(const ValueKey('skill-practice-now')));
+        await _settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        final session = tester
+            .widget<PracticeSessionWidget>(find.byType(PracticeSessionWidget));
+        expect([for (final i in session.items) i.id], [c.partner]);
+      });
+
+      testWidgets('the "I did it" screen opens its questions', (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        await _pump(
+            tester,
+            SelfAssessmentWidget(
+                skillId: 'prices',
+                goals: _Goals(c.goals()),
+                store: store,
+                catalog: c.catalog));
+        expect(find.byKey(const ValueKey('ia-q0-yes')), findsOneWidget);
+        expect(find.text(kNotReadyLine), findsNothing);
+      });
+
+      testWidgets('then and now counts N of N', (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        await _pump(
+            tester,
+            ThenAndNowWidget(
+                goalId: 'shop', goals: _Goals(c.goals()), store: store));
+        expect(find.textContaining('Now: 3 of 3'), findsOneWidget);
+      });
+
+      testWidgets("Today's main quest card names the skill as ready",
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        await _pump(
+            tester,
+            Scaffold(
+                body: MainQuestCard(goals: _Goals(c.goals()), store: store)));
+        expect(find.text(readyLine(canDo)), findsOneWidget);
+      });
+
+      testWidgets('the session end card reads the skill as ready',
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        // One pattern outside the skill, so the answer moves none of its words.
+        final asked = c.catalog.ofKind(ItemKind.grammar).first;
+        await _pump(
+            tester,
+            Scaffold(
+                body: SessionWidget(
+                    plan: DayPlan(
+                      day: today,
+                      builtAtUtc: at(today).toUtc(),
+                      entries: [
+                        QueueEntry(
+                            itemId: asked.id,
+                            kind: asked.kind,
+                            section: PlanSection.practice,
+                            costSeconds: 10,
+                            wasDue: true,
+                            lesson: asked.lesson),
+                      ],
+                      daysMissed: 0,
+                      targetSeconds: kTargetSeconds,
+                      ceilingSeconds: kCeilingSeconds,
+                      newSkip: NewSkip.none,
+                      stretchOffer: false,
+                      stretchEntries: const [],
+                      catchUpOffer: false,
+                      catchUpEntries: const [],
+                    ),
+                    store: store,
+                    clock: FixedClock(at(today)),
+                    catalog: c.catalog,
+                    goals: _Goals(c.goals()),
+                    probeBuilder: (_, r) {
+                      final probe = r.item.scoredProbes.first;
+                      return TextButton(
+                          onPressed: () => r.onAnswer(DrillAnswer(
+                              itemId: r.item.id,
+                              probeId: probe.id,
+                              template: probe.template,
+                              production: probe.production,
+                              selfGraded: probe.selfGraded,
+                              grade: Grade.clear)),
+                          child: const Text('answer clear'));
+                    })));
+        await tester.tap(find.text('answer clear'));
+        await _settle(tester);
+        await tester.tap(find.text('Next'));
+        await _settle(tester);
+        expect(find.textContaining('3 of 3'), findsOneWidget);
+      });
+
+      testWidgets("Today's done card lists the skill as ready", (tester) async {
+        c.arrange();
+        // Made in the real zone: a store made in the test's own zone never finishes a write
+        // there.
+        final store = (await tester.runAsync(() async {
+          final store = JpStoreMemory();
+          await seedFromLessons(today - 9, store, c.catalog,
+              nowUtc: at(today - 9).toUtc());
+          for (final id in [c.partner, c.plain]) {
+            for (final a in leaves(c.catalog.byId(id)!, today)) {
+              await store.recordAnswer(a,
+                  item: c.catalog.byId(id), scheduler: const FsrsScheduler());
+            }
+          }
+          final launch = await onLaunch(at(today), store, c.catalog);
+          await store.putDay(launch.record!.copyWith(completed: true));
+          return store;
+        }))!;
+        await _pump(
+            tester,
+            Scaffold(
+                body: ListView(children: [
+              TonightPanel(
+                  store: store,
+                  catalog: c.catalog,
+                  clock: FixedClock(at(today)),
+                  goals: _Goals(c.goals())),
+            ])));
+        expect(find.text(readyLine(canDo)), findsOneWidget);
+      });
+    });
+  }
+
+  // A course sheet only: the catalog holds no merged-away id of an uploaded sheet, so its row
+  // opens no page.
+  testWidgets(
+      "a tap on the merged-away word's row opens the partner's page, and any "
+      'other row opens its own', (tester) async {
+    final c = cases.first..arrange();
+    final store = (await tester.runAsync(() => _storeWith(c.mastered())))!;
+    await _pump(
+        tester,
+        SkillDetailWidget(
+            skillId: 'prices',
+            goals: _Goals(c.goals()),
+            store: store,
+            catalog: c.catalog));
+    for (final (row, opened) in const [
+      ('tall', 'expensive'),
+      ('expensive', 'expensive'),
+      ('cheap', 'cheap'),
+    ]) {
+      await tester.tap(find.byKey(ValueKey('skill-item-$row')));
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final page = find.byType(ItemDetailWidget);
+      expect(tester.widget<ItemDetailWidget>(page).itemId, opened,
+          reason: 'the row of $row');
+      Navigator.of(tester.element(page)).pop();
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(page, findsNothing);
+    }
+  });
+
+  // The goal setup and the starter tree propose over the course catalog's own lesson sheets,
+  // which hold no uploaded word.
+  group('what the course proposes', () {
+    test('a sheet whose taught words left Learning is not proposed again', () {
+      final c = cases.first;
+      List<String?> recommended(Map<String, MasteryState> mastery) => [
+            for (final d in recommendSmallGoals(
+                catalog: _pairCourse,
+                today: today,
+                leftLearning: leftLearningIn(mastery, c.mergedWords),
+                max: 100))
+              if (d.toolIds.contains(c.merged)) d.source
+          ];
+      expect(recommended(c.partnerLearning()), hasLength(1));
+      expect(recommended(c.grown()), isEmpty);
+
+      bool proposed(Map<String, MasteryState> mastery) => starterTree(
+            big: _big,
+            template: StarterTemplate.everydayTalk,
+            catalog: _pairCourse,
+            today: today,
+            practiceDaysPerWeek: 7,
+            leftLearning: leftLearningIn(mastery, c.mergedWords),
+          ).any((s) => s.draft.toolIds.contains(c.merged));
+      expect(proposed(c.partnerLearning()), isTrue);
+      expect(proposed(c.grown()), isFalse);
+    });
+
+    testWidgets('the setup screen drops the sheet from its recommendations',
+        (tester) async {
+      final c = cases.first..arrange();
+      Future<Finder> sheetIn(Map<String, MasteryState> mastery) async {
+        final store = (await tester.runAsync(() => _storeWith(mastery)))!;
+        await _pump(
+            tester,
+            GoalSetupWidget(
+                key: UniqueKey(),
+                goals: const _Goals(
+                    GoalSnapshot(bigGoals: [_big], smallGoals: [])),
+                store: store,
+                catalog: _pairCourse,
+                clock: FixedClock(at(today))));
+        expect(find.byKey(const ValueKey('goal-own')), findsOneWidget);
+        return find.textContaining('${goalLessonName(8, capital: true)} words');
+      }
+
+      expect(await sheetIn(c.partnerLearning()), findsOneWidget);
+      expect(await sheetIn(c.grown()), findsNothing);
+    });
+  });
+}
