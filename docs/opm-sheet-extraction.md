@@ -174,7 +174,8 @@ All in our own code. It reads the AI sort that SD5 saved at goal linking.
 Rules: a lesson moves an item from Not met into Learning. Nothing in a lesson counts toward
 Mastered. Opening the rule card during a try is help, so that try earns no tick. A misses-round
 answer, right without help after a miss the same day, earns the tick. A lesson pill fills by its
-items' Learning ticks, and a skill pill by its items past Learning (plan 2026-12-16, D5). A
+items' Learning ticks, and a skill pill by its grown items (plan 2026-12-16, D5). Grown means
+Young tree or further, in the stage names `stageName()` returns (plan 2026-12-30, PIN-8). A
 skill's lessons sit inside it on the Little tree (plan 2026-12-26, PIN-20).
 
 ## SD5 — Goal Linking (in-zoom)
