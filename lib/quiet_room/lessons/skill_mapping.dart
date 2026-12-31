@@ -158,6 +158,7 @@ List<LessonSheet> withCourseSkills(
           subject: s.subject,
           sourceName: s.sourceName,
           addedAt: s.addedAt,
+          mergedInto: s.mergedInto,
           lessons: List.unmodifiable([
             for (final l in s.lessons) l.withSkill(lessonSkill(l.items, map)),
           ]),

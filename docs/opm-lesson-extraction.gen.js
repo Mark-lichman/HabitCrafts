@@ -537,7 +537,9 @@ node('MS3', S.state, 985, 1570, 65, 30, 'waiting', '');
 node('MS4', S.state + 'fillColor=#fff2cc;', 1055, 1570, 75, 30, 'mastered', '');
 // The lesson end (plan 2026-12-30, PIN-1): What Grew reads the Mastery State before and after
 // a lesson run, in the stage names stageName() returns. Code: lib/quiet_room/lessons/.
-node('LEND', S.obj, 1220, 1500, 360, 140, 'What Grew', 'the lesson end, after its last answer|each item: stage and gains ' + dot + 'the lesson pill|skill and goal block (plan 2026-12-30, PIN-1):|stage moves ' + dot + 'the skill, N of M grown, before and after|stage names from stageName()|writes no attempt|code: lib/quiet_room/lessons/lesson_end_widget.dart');
+// The block follows Mark's rulings of 2026-12-31, held in docs/design/lessons-and-learning-tree.md
+// ("The lesson end").
+node('LEND', S.obj, 1220, 1500, 360, 210, 'What Grew', 'the lesson end, after its last answer|each item: stage and gains ' + dot + 'the lesson pill|skill and goal block (plan 2026-12-30, PIN-1):|one line per kind of stage move|the skill, N of M grown, before and after|the goal, N of M skills done, once ' + dot + 'a ready line|no item reached Young tree: count once, Not grown yet|a repeat: no move lines, each count once|a lesson in no skill: only the move lines|See your Little tree (main) ' + dot + 'Do it again|stage names from stageName()|writes no attempt|code: lib/quiet_room/lessons/lesson_end_widget.dart');
 
 edge('consume', 'ASSET5', 'CAT5', { exit: [1, 0.5], entry: [0, 0.4] });
 edge('consume', 'CAT5', 'SEED', { exit: [0.2, 1], entry: [1, 0.5], pts: [[1040, 247]] });
@@ -578,7 +580,7 @@ edge('consume', 'MST', 'MJ', { exit: [1, 0.5], entry: [1, 0.5], pts: [[1170, 157
 // Routed outside the Discuss column (DISC, DMK, R5D span x 1320 to 1580) and past LRN5b (to 1730).
 edge('instr', 'CAT5', 'MJ', { exit: [1, 0.5], entry: [1, 0.2], pts: [[1740, 135], [1740, 1425]], label: 'formats' });
 // Two objects: a tagged link, since an instrument link must end on a process.
-edge('tagged', 'MST', 'LEND', { exit: [1, 0.8], entry: [0, 0.714], label: 'read before and|after the run' });
+edge('tagged', 'MST', 'LEND', { exit: [1, 0.8], entry: [0, 0.476], label: 'read before and|after the run' });
 
 raw('LEG5', S.note, 40, 1550, 300, 170, LEGEND('<b>SD5 rule:</b> a seed is not an answer; only real answers move an item toward Mastered.'));
 

@@ -563,7 +563,8 @@ only when the pools run short. The session shows its three parts in this order
   nothing, so it earns nothing and is never a miss.
 - **Practice**: items in Learning. Goal items from studied lessons first, then goal items a
   lesson taught, with `kStudiedWordPlaces` places kept for studied words no goal uses, latest
-  lesson first.
+  lesson first. In New and Practice, a goal word that a lesson merged into another word gives
+  its place to that word (`mergedWordsOf` in `lesson_builder.dart`).
 - **Keep**: today's surprise checks, at most `kChecksPerDay` (`check_scheduler.dart`), and about
   1 day in `kResurfaceEvery` one Mastered item that FSRS says is due. Keep fills first, so when
   space is short Practice shrinks before Keep does. The part's name never says "check".

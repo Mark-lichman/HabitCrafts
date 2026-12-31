@@ -59,6 +59,9 @@
 // An item has left Learning when it waits for a surprise check or is Mastered ([leftLearning]).
 // An item with no state yet, or a New one, is still in Learning, as in the goal model
 // (`skillStatus`, goal_model.dart). No check date is shown anywhere on the tree.
+// A word the lessons merged into another word reads that word's state (`goalItemState`,
+// goal_model.dart, #673), so its skill can reach N of N. The merged words come from the sheets,
+// so until the lessons load such a word still counts as in Learning.
 //
 // [goalTreeOf] is the pure read the screen shows. The screen loads the goals from [GoalSource]
 // (the app's goal source by default, `sharedGoalSource`, goal_source.dart) and the item states from
@@ -121,7 +124,7 @@ import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/course_source.dart' show CourseNoMaterial;
 import '/quiet_room/course_source_firebase.dart' show signedInUid;
 import '/quiet_room/lessons/lesson_builder.dart'
-    show courseLessonSheets, lookupWithOwnSheets, noCourseLookup;
+    show courseLessonSheets, lookupWithOwnSheets, mergedWordsOf, noCourseLookup;
 import '/quiet_room/lessons/lesson_model.dart' show LessonSheet, SheetSkill;
 import '/quiet_room/lessons/sheet_lesson_page.dart' show openSheetLessonPage;
 import '/quiet_room/lessons/skill_mapping.dart'
@@ -322,6 +325,13 @@ bool leftLearning(MasteryState? state) => switch (state?.status) {
       _ => false,
     };
 
+/// The `leftLearning` test of the goal model over [mastery]: whether an item has left Learning,
+/// read through [goalItemState], so a word the lessons merged into another ([mergedWords])
+/// leaves with that word. Pure.
+bool Function(String itemId) leftLearningIn(
+        Map<String, MasteryState> mastery, MergedWords mergedWords) =>
+    (id) => leftLearning(goalItemState(id, mastery, mergedWords));
+
 /// One branch of the tree: a goal skill, its status, its bar, its open gate, what it adds and,
 /// once done, its latest self-assessment.
 class SkillBranch {
@@ -406,11 +416,13 @@ class GoalTree {
 
 /// The tree of [goal] over every small goal in [smallGoals] and the item states [mastery].
 /// [kindOf] names each item's kind for what a node adds; null leaves [SkillBranch.adds] null.
-/// [assessments] give each done skill its latest "I did it". Pure.
+/// [assessments] give each done skill its latest "I did it". [mergedWords] are the words the
+/// lessons merged into another, which count with that word ([goalItemState]). Pure.
 GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
     Map<String, MasteryState> mastery,
     {ItemKind? Function(String itemId)? kindOf,
-    Iterable<SelfAssessment> assessments = const []}) {
+    Iterable<SelfAssessment> assessments = const [],
+    MergedWords mergedWords = const {}}) {
   final all = smallGoals.toList();
   final byId = {for (final s in all) s.id: s};
   final latest = <String, SelfAssessment>{};
@@ -418,7 +430,7 @@ GoalTree goalTreeOf(BigGoal goal, Iterable<SmallGoal> smallGoals,
     final seen = latest[a.smallGoalId];
     if (seen == null || a.day > seen.day) latest[a.smallGoalId] = a;
   }
-  bool left(String id) => leftLearning(mastery[id]);
+  final left = leftLearningIn(mastery, mergedWords);
   final skills = inGateOrder([
     for (final s in all)
       if (s.bigGoalId == goal.id) s
@@ -925,7 +937,8 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
         ? null
         : goalTreeOf(goal, _smallGoals, _mastery,
             kindOf: catalog == null ? null : (id) => catalog.byId(id)?.kind,
-            assessments: _assessments);
+            assessments: _assessments,
+            mergedWords: mergedWordsOf(sheets));
   }
 
   /// Reads the sheets, their goal links and the lesson ends, then draws the lessons into the

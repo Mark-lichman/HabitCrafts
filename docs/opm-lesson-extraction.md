@@ -282,8 +282,13 @@ OPL sentences:
     (`lib/quiet_room/lessons/lesson_end_widget.dart`). It reads each lesson item's **Mastery
     State** before the run and after it, and the skill and goal links of the goal tree
     (`lib/quiet_room/goals/`). It shows each item's stage and gains, the lesson pill, and a skill
-    and goal block (plan 2026-12-30, PIN-1): the stage moves, the lesson's skill as "N of M
-    grown" before and after, and its goal. The stage names are the ones `stageName()` returns:
+    and goal block (plan 2026-12-30, PIN-1). The block follows Mark's rulings of 2026-12-31.
+    It shows one line per kind of stage move that happened, the lesson's skill as "N of M grown"
+    before and after, and the goal's "N of M skills done" count once. A ready line shows when the
+    lesson made the skill ready. When no item reached Young tree, the skill's count shows once,
+    with a "Not grown yet" line under it. A repeat shows no move lines and each count once. A
+    lesson in no skill shows only the move lines. See your Little tree is the main button, with
+    Do it again beside it. The stage names are the ones `stageName()` returns:
     Seed, Sapling, Young tree, Fruit, Full tree. Grown means Young tree or further (plan
     2026-12-30, PIN-3). It writes no attempt, so it moves no grade, schedule or state. The
     design doc `docs/design/lessons-and-learning-tree.md` ("The lesson end") holds the block's

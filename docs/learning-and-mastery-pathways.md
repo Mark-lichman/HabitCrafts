@@ -225,7 +225,8 @@ Home shows daily practice beside one lesson suggestion: the oldest unfinished le
    1 new item, so the goal keeps moving.
 4. **Sheets first.** Practice draws goal items from sheets, then goal items a lesson taught. It
    keeps `kStudiedWordPlaces` places for studied words that no goal uses, latest lesson first. If
-   goal items run short, studied words fill the rest.
+   goal items run short, studied words fill the rest. In New and Practice, a goal word that a
+   lesson merged into another word gives its place to that word.
 5. **Two kinds of new.** "New to the learner" means not on a sheet, so it needs teaching. "New to
    Learning" means met on a sheet but not yet practiced. The daily count of new items (Learning
    rule 9) counts both kinds. At most `kTeachPerDay` of them are new to the learner.
@@ -312,7 +313,8 @@ required free text.
 
 ### Rules
 
-- A goal skill can be marked done only when its words and grammar have left Learning.
+- A goal skill can be marked done only when its words and grammar have left Learning. A word that
+  a lesson merged into another word counts with that word.
 - The whole big goal (for example, coffee with Takako-san) can be marked complete at any time.
   Unfinished items stay in Learning and can join a new goal.
 - A goal skill's can-do adds 1 Conversation on the learner's word. The "you said" tag shows it is

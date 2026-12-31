@@ -55,7 +55,8 @@ OPL sentences:
    **Roots** are the core skills it builds: words, kanji, grammar, listening, conversation.
 6. **Skill Status Judging** requires **Study Record** and changes **Small Goal** to locked while
    a skill in its gate is not done, growing while an item is in Learning, and ready when every
-   item has left Learning.
+   item has left Learning. An item that a lesson merged into another word counts with that word
+   (`goalItemState` in `lib/quiet_room/goals/goal_model.dart`).
 7. **Learner** handles **Self-Assessing** ("I did it") on a ready **Small Goal**. It yields
    **Self-Assessment** and changes **Small Goal** to done.
 8. **Live Syncing** affects the goal documents in Firestore (`users/{uid}/jp_goals`). It zooms
@@ -67,6 +68,7 @@ OPL sentences:
 
 1. **Sheet Gathering** requires **Course** and **Study Record**. It yields
    **Open Lesson Sheets**: every word and grammar lesson sheet with an item still in Learning.
+   A merged word counts as in SD sentence 6.
 2. **Starter Template** is one of four, named by the caller of `starterTree`. No screen in the
    app calls it, so no learner picks one.
 3. **Talk with a person** consumes **Open Lesson Sheets** and yields **Proposed Skills**: up to
