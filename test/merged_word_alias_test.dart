@@ -10,6 +10,7 @@
 // The words are made up (D4). No case asserts the words after a count, so the wording can
 // change on its own.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -550,6 +551,50 @@ Future<void> main() async {
             ];
         expect(skillsOf(c.merged), ['prices']);
         expect(skillsOf(c.plain), isEmpty);
+      });
+
+      testWidgets(
+          "the partner's page keeps that skill while a reload reads the lessons",
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        final goals = _Goals(c.goals(items: [c.merged]));
+        Widget page(String itemId) => ItemDetailWidget(
+            itemId: itemId, goals: goals, store: store, catalog: c.catalog);
+        final line = find.textContaining('Part of: $canDo');
+        await _pump(tester, page(c.partner));
+        expect(line, findsOneWidget);
+
+        // From here each read of the ready sheets waits, so no merged words load.
+        final ready = debugReadySheetLeanOverride;
+        final held = Completer<void>();
+        var reads = 0;
+        debugReadySheetLeanOverride = () async {
+          reads++;
+          await held.future;
+          return ready == null ? const [] : await ready();
+        };
+        await tester.tap(line);
+        await _settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(SkillDetailWidget), findsOneWidget);
+        final before = reads;
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await _settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(SkillDetailWidget), findsNothing);
+        expect(reads, greaterThan(before), reason: 'the page reloaded');
+        expect(line, findsOneWidget);
+
+        // The kept words still match by item: another word's page shows no such line.
+        await _pump(tester, page(c.plain));
+        expect(line, findsNothing);
+        await _pump(tester, page(c.partner));
+        expect(line, findsOneWidget);
+
+        held.complete();
+        await _settle(tester);
+        expect(line, findsOneWidget);
       });
 
       testWidgets('the "I did it" screen opens its questions', (tester) async {

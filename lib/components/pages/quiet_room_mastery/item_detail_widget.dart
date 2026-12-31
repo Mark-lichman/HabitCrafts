@@ -485,6 +485,10 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   /// they fail to.
   List<SmallGoal> _skills = const [];
 
+  /// The words the lessons merged into another word. None until they load. They cover the
+  /// whole account, so they stay when the page moves to another item.
+  MergedWords _mergedWords = const {};
+
   /// Bumped per load, so a load for an item no longer shown is dropped.
   int _loads = 0;
 
@@ -596,8 +600,9 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   }
 
   /// Reads the open skills that hold the item from the goals (no model change). A failure is
-  /// reported and leaves no "Part of" line. The merged words load after the first lines show,
-  /// and can only add a line: a failed load of them gives none ([loadMergedWords]).
+  /// reported and leaves no "Part of" line. The merged words load after the first lines show.
+  /// A reload keeps the last merged words until the new ones load, so a line they give stays
+  /// while the load runs. A failed load of them gives none ([loadMergedWords]).
   Future<void> _loadSkills(int load) async {
     try {
       final source = widget.goals ?? sharedGoalSource();
@@ -605,14 +610,17 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       if (mounted && load == _loads) {
         setState(() {
           _source = source;
-          _skills = openSkillsOf(widget.itemId, goals);
+          _skills =
+              openSkillsOf(widget.itemId, goals, mergedWords: _mergedWords);
         });
       }
       if (goals.openSmallGoals().isEmpty) return;
       final merged = await loadMergedWords();
       if (mounted && load == _loads) {
-        setState(() =>
-            _skills = openSkillsOf(widget.itemId, goals, mergedWords: merged));
+        setState(() {
+          _mergedWords = merged;
+          _skills = openSkillsOf(widget.itemId, goals, mergedWords: merged);
+        });
       }
     } catch (e, s) {
       reportCaught(e, s,
