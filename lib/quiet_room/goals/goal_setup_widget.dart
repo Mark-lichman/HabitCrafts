@@ -12,8 +12,8 @@
 // ([recommendSmallGoals]) and "Write my own". A recommendation is one lesson sheet: its words or
 // grammar are the tools, with a can-do, a key phrase, 3 success questions, an end date 2 weeks
 // out and a milestone on the end date already filled in. Each shows "N of its M already yours":
-// its tools Mastered before today ([alreadyYoursOf]). A sheet whose every item has left Learning, or
-// sits in an open goal, is not recommended. A word the lessons merged into another reads that
+// its tools Mastered before today ([alreadyYoursOf]). A sheet whose every item has left Learning,
+// or sits in an open goal, is not recommended. A word the lessons merged into another reads that
 // word's state here (`goalItemState`, goal_model.dart). Once picked, step 1 holds the tools (the
 // tools list shows before the can-do), the can-do and the key phrase.
 //
