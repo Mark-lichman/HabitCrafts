@@ -27,6 +27,8 @@
 //     fill a place too, it counts toward the day's cap of new items, and it pauses with New.
 //     With the lesson cut, it must also pass the recent-lesson filter New passes, which a
 //     foundation item passes too.
+//     In New and Practice, a goal's merged-away word gives its place to its partner, the word
+//     it joined (`mergedWordsOf`, lesson_builder.dart), when the lesson cut is given.
 //   * Keep: today's surprise checks, at most [kChecksPerDay] (check_scheduler.dart), and about
 //     1 day in [kResurfaceEvery] one Mastered item that FSRS says is due ([resurfacesByFsrs]).
 //

@@ -24,8 +24,9 @@
 //
 // A word the lessons merged into another word reads that word's state everywhere on the screen
 // (`goalItemState`, goal_model.dart, plan 2026-12-30-lesson-end-and-fixes, Task 2.1, #673), and
-// "Practice them now" asks that word in its place. A tap on its row opens that word's item page.
-// The merged words load after the states show (`loadMergedWords`, lesson_builder.dart).
+// "Practice them now" asks that word in its place. A tap on its row opens that word's item page
+// when the catalog holds the merged-away id, as for a course sheet. The merged words load after
+// the states show (`loadMergedWords`, lesson_builder.dart).
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
