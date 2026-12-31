@@ -236,7 +236,7 @@ The lesson end, "What grew" (board R3End), shows:
 ### The skill and goal block (#675)
 
 Plan 2026-12-30 extends What grew with a skill and goal block. It adds no new screen
-(plan 2026-12-30, PIN-1). The block sits under the heading, above the item list. It answers how
+(plan 2026-12-30, PIN-1). Its place on the screen is the build's choice. It answers how
 the learner's tree grew from this lesson.
 
 Words in the block:

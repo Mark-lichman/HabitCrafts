@@ -35,6 +35,8 @@ const E = {
   instr:   'endArrow=oval;endFill=0;strokeColor=#333333;',
   agent:   'endArrow=oval;endFill=1;strokeColor=#333333;',
   effect:  'startArrow=block;startFill=1;endArrow=block;endFill=1;strokeColor=#333333;',
+  // A tagged structural link between two objects; its label names the relation.
+  tagged:  'endArrow=open;endFill=0;strokeColor=#333333;',
   invoke:  'endArrow=openThin;endFill=0;strokeColor=#e07b00;strokeWidth=2.5;dashed=1;dashPattern=10 5;',
   gapLink: 'endArrow=none;strokeColor=#b85450;strokeWidth=1.5;dashed=1;dashPattern=4 4;',
   measure: 'endArrow=none;strokeColor=#6c8ebf;strokeWidth=1.2;dashed=1;dashPattern=3 3;',
@@ -76,7 +78,7 @@ const LEGEND = (extra) => esc('<b>Legend</b><br>'
   + '<b style="color:#1f5fa9">blue ellipse = LM stage</b> (gets a DSPy signature) &#183; '
   + '<b style="color:#666">grey ellipse = deterministic</b> (plain code) &#183; '
   + '<b style="color:#b07000">orange ellipse = human</b><br>'
-  + '&#8594; solid = consumption / result &#183; &#8596; = effect &#183; &#8212;&#9675; = instrument &#183; &#8212;&#9679; = agent<br>'
+  + '&#8594; solid = consumption / result &#183; &#8596; = effect &#183; &#8212;&#9675; = instrument &#183; &#8212;&#9679; = agent &#183; &#8212;&gt; open = tagged link (object to object)<br>'
   + '<b style="color:#e07b00">&#8212; &#8212;&#8594; orange dashed = asynchronous invocation</b> (queue hop, carries an Envelope)<br>'
   + '<b style="color:#b85450">red dashed box = a gap the schema could not close</b> &#8212; see # MISSING in extraction_schemas.py'
   + (extra ? '<br>' + extra : ''));
@@ -575,7 +577,8 @@ edge('consume', 'SRS', 'SCH', { exit: [0, 0.5], entry: [0, 0.5], pts: [[350, 156
 edge('consume', 'MST', 'MJ', { exit: [1, 0.5], entry: [1, 0.5], pts: [[1170, 1570], [1170, 1447]], label: 'last state' });
 // Routed outside the Discuss column (DISC, DMK, R5D span x 1320 to 1580) and past LRN5b (to 1730).
 edge('instr', 'CAT5', 'MJ', { exit: [1, 0.5], entry: [1, 0.2], pts: [[1740, 135], [1740, 1425]], label: 'formats' });
-edge('instr', 'MST', 'LEND', { exit: [1, 0.8], entry: [0, 0.714], label: 'before and|after the run' });
+// Two objects: a tagged link, since an instrument link must end on a process.
+edge('tagged', 'MST', 'LEND', { exit: [1, 0.8], entry: [0, 0.714], label: 'read before and|after the run' });
 
 raw('LEG5', S.note, 40, 1550, 300, 170, LEGEND('<b>SD5 rule:</b> a seed is not an answer; only real answers move an item toward Mastered.'));
 
