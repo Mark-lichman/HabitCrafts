@@ -638,6 +638,60 @@ Future<void> main() async {
     });
   }
 
+  // Daily practice (`buildPlan`) gives a goal place to the word that moves the skill.
+  group('daily practice', () {
+    MasteryState inLearning(String id) =>
+        MasteryState(itemId: id, status: MasteryStatus.learning);
+
+    /// The Practice part of today's plan, in order.
+    Future<List<String>> practice(
+        _Case c, List<String> skillItems, List<String> learning,
+        {required bool withLessons}) async {
+      final store =
+          await _storeWith({for (final id in learning) id: inLearning(id)});
+      final plan = await buildPlan(
+          day: today,
+          store: store,
+          catalog: c.catalog,
+          goals: c.goals(items: skillItems),
+          clock: FixedClock(at(today)),
+          lessons: withLessons ? c.sheets : null);
+      return [
+        for (final e in plan.entries)
+          if (e.section == PlanSection.practice) e.itemId
+      ];
+    }
+
+    for (final c in cases) {
+      test(
+          'over ${c.name}, the partner takes the goal place of a skill that '
+          'lists the merged id alone', () async {
+        final skill = [c.merged, c.plain];
+        final learning = [c.partner, c.plain];
+        expect(await practice(c, skill, learning, withLessons: true),
+            [c.partner, c.plain]);
+        // With no lesson cut there is no pair: the partner is no goal item, so it comes
+        // after the goal's own word.
+        expect(await practice(c, skill, learning, withLessons: false),
+            [c.plain, c.partner]);
+      });
+    }
+
+    // A course sheet only: the catalog holds no merged-away id of an uploaded sheet, so
+    // practice can never ask it.
+    test(
+        'the partner comes before the merged-away word, which keeps no goal '
+        'place', () async {
+      final c = cases.first;
+      final skill = [c.merged, c.partner, c.plain];
+      final learning = [c.partner, c.merged];
+      expect(await practice(c, skill, learning, withLessons: true),
+          [c.partner, c.merged]);
+      expect(await practice(c, skill, learning, withLessons: false),
+          [c.merged, c.partner]);
+    });
+  });
+
   // A course sheet only: the catalog holds no merged-away id of an uploaded sheet, so its row
   // opens no page.
   testWidgets(

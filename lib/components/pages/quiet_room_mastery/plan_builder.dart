@@ -53,6 +53,7 @@ import 'dart:convert';
 
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/lessons/daily_choosing.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show mergedWordsOf;
 import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/report_caught.dart';
 import 'attempt.dart';
@@ -702,7 +703,8 @@ List<AttemptFormat>? formatsAfterUnscoredSay(ItemDef item, QueueEntry entry) {
 /// the course cut into lessons (lesson_builder.dart): given, New and the untouched items of
 /// Practice come only from the unfinished lessons added in the recent window
 /// ([LessonStanding.newItemScope]), apart from the lesson-free foundation items, which pass.
-/// Null keeps the New sources unfiltered.
+/// Null keeps the New sources unfiltered. Given, a goal's merged-away word also gives its
+/// place to its partner ([mergedWordsOf]).
 Future<DayPlan> buildPlan({
   int? day,
   PlanBudget budget = PlanBudget.standard,
@@ -827,9 +829,13 @@ Future<DayPlan> buildPlan({
   planned.addAll(keepTaken.map((e) => e.itemId));
 
   // The open goals' items, nearest due date first. A closed small goal (paused, dropped,
-  // locked or done) uses none, so its studied items stay in the studied pool.
+  // locked or done) uses none, so its studied items stay in the studied pool. A merged-away
+  // word gives its place to its partner, the word whose state the skill reads
+  // (`goalItemState`, goal_model.dart), each partner once. With no lesson cut there is no
+  // pair, so each id stands for itself.
+  final merged = mergedWordsOf(lessons);
   final goalIds = [
-    for (final id in goals.goalItemIds())
+    for (final id in {for (final g in goals.goalItemIds()) merged[g] ?? g})
       if (items.containsKey(id)) id
   ];
   final hasGoals = goalIds.isNotEmpty;
