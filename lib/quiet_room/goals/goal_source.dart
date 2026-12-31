@@ -79,7 +79,7 @@ class GoalSnapshot {
   }
 
   /// The item ids of the open small goals, each once, nearest end day first. Practice draws
-  /// these first.
+  /// these first, with a merged-away id as its partner (`buildPlan`, plan_builder.dart).
   List<String> goalItemIds() => {
         for (final s in openSmallGoals()) ...s.itemIds,
       }.toList();
