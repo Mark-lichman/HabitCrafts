@@ -940,4 +940,34 @@ Future<void> main() async {
           contains(' ${c.ids.length} of ${c.ids.length} '));
     });
   });
+
+  group('the lesson on raw id goal reads', () {
+    const lesson = 'docs/learnings/the-merged-word-alias-reaches-state-reads-'
+        'only-so-raw-id-goal-membership-reads-still-miss-the-partner.md';
+    // A site bullet reads "- `name` in `path`. ...".
+    final bullet = RegExp(r'^- `(\w+)` in `([^`]+)`', multiLine: true);
+
+    test('names no site as still open', () {
+      final text = File(lesson).readAsStringSync();
+      expect(text, isNot(contains('still compare')));
+      expect(text, isNot(contains('omits a "Part of" line')));
+      expect(text, isNot(contains('can count a merged-away word')));
+      expect(text, isNot(contains('does not hide the partner')));
+    });
+
+    test('each site it calls fixed takes the merged words', () {
+      final sites = bullet.allMatches(File(lesson).readAsStringSync()).toList();
+      expect({for (final m in sites) m[1]},
+          {'studiedMove', 'coveredByOpenGoals', 'openSkillsOf'});
+      for (final m in sites) {
+        final code = File(m[2]!).readAsStringSync();
+        // The declaration, from the name to the end of its parameter list.
+        final declared = RegExp('\\b${m[1]}\\([^)]*\\)[^;{=]*(=>|\\{)')
+            .allMatches(code)
+            .map((d) => d[0]!);
+        expect(declared.where((d) => d.contains('mergedWords')), isNotEmpty,
+            reason: '${m[1]} in ${m[2]}');
+      }
+    });
+  });
 }
