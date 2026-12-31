@@ -24,8 +24,8 @@
 //
 // A word the lessons merged into another word reads that word's state everywhere on the screen
 // (`goalItemState`, goal_model.dart, plan 2026-12-30-lesson-end-and-fixes, Task 2.1, #673), and
-// "Practice them now" asks that word in its place. The merged words load after the states show
-// (`loadMergedWords`, lesson_builder.dart).
+// "Practice them now" asks that word in its place. A tap on its row opens that word's item page.
+// The merged words load after the states show (`loadMergedWords`, lesson_builder.dart).
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -300,8 +300,11 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens the item page of [itemId]. A merged-away word opens the word it joined, whose
+  /// answers move the skill.
   Future<void> _openItem(String itemId) async {
-    await openItemDetail(context, itemId, store: _store, catalog: _catalog);
+    await openItemDetail(context, _mergedWords[itemId] ?? itemId,
+        store: _store, catalog: _catalog);
     if (mounted) await _load();
   }
 

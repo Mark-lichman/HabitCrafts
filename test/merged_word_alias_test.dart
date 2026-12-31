@@ -22,7 +22,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.d
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart'
-    show PracticeSessionWidget;
+    show ItemDetailWidget, PracticeSessionWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
@@ -637,6 +637,38 @@ Future<void> main() async {
       });
     });
   }
+
+  // A course sheet only: the catalog holds no merged-away id of an uploaded sheet, so its row
+  // opens no page.
+  testWidgets(
+      "a tap on the merged-away word's row opens the partner's page, and any "
+      'other row opens its own', (tester) async {
+    final c = cases.first..arrange();
+    final store = (await tester.runAsync(() => _storeWith(c.mastered())))!;
+    await _pump(
+        tester,
+        SkillDetailWidget(
+            skillId: 'prices',
+            goals: _Goals(c.goals()),
+            store: store,
+            catalog: c.catalog));
+    for (final (row, opened) in const [
+      ('tall', 'expensive'),
+      ('expensive', 'expensive'),
+      ('cheap', 'cheap'),
+    ]) {
+      await tester.tap(find.byKey(ValueKey('skill-item-$row')));
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final page = find.byType(ItemDetailWidget);
+      expect(tester.widget<ItemDetailWidget>(page).itemId, opened,
+          reason: 'the row of $row');
+      Navigator.of(tester.element(page)).pop();
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(page, findsNothing);
+    }
+  });
 
   // The goal setup and the starter tree propose over the course catalog's own lesson sheets,
   // which hold no uploaded word.
