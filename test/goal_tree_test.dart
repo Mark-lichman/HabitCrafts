@@ -153,7 +153,7 @@ final catalog = ItemCatalog.fromDocs({
 /// The ids the made-up catalog gives the three words, in order.
 List<String> get wordIds => [for (final i in catalog.items) i.id];
 
-/// The coffee goal: greet (done), order (growing, 1 of 3 past Learning), chat (locked behind
+/// The coffee goal: greet (done), order (growing, 2 of 3 grown), chat (locked behind
 /// order). A paused goal and a goal due sooner but dropped sit beside it.
 GoalSnapshot coffeeGoals() {
   final ids = wordIds;
@@ -551,7 +551,7 @@ void main() {
       }
       // The other goal's skill is not on this tree.
       expect(find.byKey(const ValueKey('tree-branch-pack')), findsNothing);
-      expect(find.text('2 of 3 past Learning'), findsOneWidget);
+      expect(find.text('2 of 3 grown'), findsOneWidget);
       expect(find.byKey(const ValueKey('tree-roots')), findsOneWidget);
       // Every item is a word, so no skill adds to Grammar though "order" names it (ruling 4A).
       for (final r in ['words', 'conversation']) {
