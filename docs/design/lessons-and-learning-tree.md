@@ -249,7 +249,8 @@ Words in the block:
   screens use (plan 2026-12-30, PIN-2).
 
 Each answer below is Mark's ruling on one of the seven questions in #675. He ruled at the Phase 1
-checkpoint of plan 2026-12-30, on 2026-12-31. Each Status names its row in that run's ledger.
+checkpoint of plan 2026-12-30, on 2026-12-31. Each Status names its row in the ledger of
+WAR run 9c7f4a3c.
 
 1. **What moved.** Ruled: one line per kind of stage move, in stage order, for example
    "9 Seeds became Saplings" and "1 Sapling became a Young tree". A line shows only for a move
