@@ -84,11 +84,11 @@ No ADR.
 - **Binding guardrails:** the D18 merge rule and stored data stay unchanged · stage names only from `stageName()` · rule numbers stay in code · only Task 1.1 and Task 2.2 edit the design doc · every reader that judges a skill or goal item's state uses the one alias lookup (PIN-2, PIN-7) · no Phase 4 work starts before Mark rules on the Phase 1 design (PIN-5).
 - **End state:**
   1. The design doc section "The lesson end" answers the 7 questions in #675 with Mark's rulings, and no answer still reads "awaiting Mark's ruling" · check: `grep -q "awaiting Mark's ruling" docs/design/lessons-and-learning-tree.md || echo RULED` prints `RULED`.
-  2. A merged-away id reads as grown once its partner has grown, so a skill shows N of N grown, its goal can complete, and the Today done card lists it as ready · check: `flutter test test/merged_word_alias_test.dart`.
-  3. No user-facing string in the goal screens says "past Learning", the three screens read "N of M grown", and no doc line says items or patterns "past Learning" · check: `flutter test test/grown_wording_test.dart`.
-  4. A sheet lesson page with no part done shows exactly one "Start lesson" control · check: `flutter test test/sheet_lesson_page_test.dart`.
-  5. The Choose a lesson title sits below the top inset · check: `flutter test test/quiet_room_today_tonight_test.dart`.
-  6. What grew shows the skill and goal block as ruled in phase 1 · check: `flutter test test/lesson_end_test.dart`.
+  2. A merged-away id reads as grown once its partner has grown, so a skill shows N of N grown, its goal can complete, and the Today done card lists it as ready · check: `/c/src/flutter/bin/flutter test test/merged_word_alias_test.dart`.
+  3. No user-facing string in the goal screens says "past Learning", the three screens read "N of M grown", and no doc line says items or patterns "past Learning" · check: `/c/src/flutter/bin/flutter test test/grown_wording_test.dart`.
+  4. A sheet lesson page with no part done shows exactly one "Start lesson" control · check: `/c/src/flutter/bin/flutter test test/sheet_lesson_page_test.dart`.
+  5. The Choose a lesson title sits below the top inset · check: `/c/src/flutter/bin/flutter test test/quiet_room_today_tonight_test.dart`.
+  6. What grew shows the skill and goal block as ruled in phase 1 · check: `/c/src/flutter/bin/flutter test test/lesson_end_test.dart`.
   7. The whole suite passes · gate: `flutter analyze` and `flutter test`.
 
 ## Build order (for /war)
@@ -111,15 +111,15 @@ Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the ru
 ### Task 2.1: One alias lookup for merged-away ids
 - Files: `lib/quiet_room/lessons/lesson_builder.dart`, `lib/quiet_room/goals/goal_model.dart`, `lib/quiet_room/goals/goal_checks.dart`, `lib/quiet_room/goals/goal_tree_widget.dart`, `lib/quiet_room/goals/skill_detail_widget.dart`, `lib/quiet_room/goals/self_assessment_widget.dart`, `lib/quiet_room/goals/goal_setup_widget.dart`, `lib/quiet_room/goals/starter_tree.dart`, `lib/quiet_room/goals/all_goals_widget.dart`, `lib/quiet_room/tree/learning_tree.dart`, `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `lib/components/pages/quiet_room_mastery/session_widget.dart`, `lib/components/pages/quiet_room_today/quiet_room_today_widget.dart`, `test/merged_word_alias_test.dart`
 - Plan slice: derive the merged-away id → partner id pairs from the same rule `_sameKanaRule` applies, for every sheet it runs on, course and uploaded, without changing that rule (PIN-2, PIN-10). Give the goal code one lookup with a public name: a merged-away id reads its partner's mastery state. Route every reader that judges a skill or goal item's state through it (PIN-7): `leftLearning` counts, goal completion, the tree counts in `goalTreeOf`, skill detail, the self-check, goal setup, the starter tree, and the Today done card's ready check and counts in `lessonMovedOf`. If the lookup reaches `goalTreeOf` by a new parameter, pass it from each caller in the listed files. Test over a course sheet and an uploaded sheet with a same-kana pair: once the partner leaves Learning, the skill counts N of N, the goal can complete, and `lessonMovedOf` lists the skill as ready.
-- Done when: `flutter test test/merged_word_alias_test.dart`
+- Done when: `/c/src/flutter/bin/flutter test test/merged_word_alias_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
 - target repo: superproject
 
-### Task 2.2: Write Mark's rulings into the design doc
-- Files: `docs/design/lessons-and-learning-tree.md`
-- Plan slice: replace each "recommended, awaiting Mark's ruling" mark in the section "The lesson end" with the ruling Mark gave at the Phase 1 checkpoint, as recorded in the run's adjudication rows (PIN-9). Change no other part of the doc.
+### Task 2.2: Write Mark's rulings into the design doc and OPM
+- Files: `docs/design/lessons-and-learning-tree.md`, `docs/opm-lesson-extraction.md`, `docs/opm-lesson-extraction.gen.js`, `docs/opm-lesson-extraction.drawio`
+- Plan slice: Replace each "recommended, awaiting Mark's ruling" mark in the design doc section "The lesson end" with the ruling Mark gave at the Phase 1 checkpoint, as recorded in adjudication rows RULE-1 to RULE-8 (PIN-9). Answer 4 takes the #682 fix from RULE-4: the reason holds for every item with no per-format numbers, and the copy reads "Not grown yet". Then re-sync docs/opm-lesson-extraction.md and its generator to the ruled block, regenerate the .drawio with node docs/opm-lesson-extraction.gen.js, and keep test_drawio_is_a_fresh_run_of_the_generator green. Change no other part of the design doc.
 - Done when: None — a docs-only task, checked by End state 1's grep.
 - requiresTest: false
 - requiresPackaging: false
@@ -131,7 +131,7 @@ Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the ru
 ### Task 3.1: "N of M grown" on the goal screens (#672)
 - Files: `lib/quiet_room/goals/goal_tree_widget.dart`, `lib/quiet_room/goals/skill_detail_widget.dart`, `lib/quiet_room/goals/self_assessment_widget.dart`, `lib/quiet_room/goals/goal_model.dart`, `lib/quiet_room/goals/goal_setup_widget.dart`, `docs/learning-and-mastery-pathways.md`, `test/grown_wording_test.dart`, `test/goal_tree_test.dart`, `test/skill_detail_sections_test.dart`, `test/self_assessment_test.dart`, `test/goal_setup_test.dart`
 - Plan slice: change `pastLine`, the skill detail count line, the self-check `Now:` line, the goal model's learning measure description and the goal setup empty line to "grown" (PIN-3). Skill detail adds "Grown means Young tree or further". Change the two "past Learning" lines in `docs/learning-and-mastery-pathways.md` (the goal tree bar and the Measures row) to "grown" (PIN-8). Update comments that quote a changed string. Update the tests that assert the old strings. The new test asserts the OLD phrase is absent, without regard to case: no string literal in the five lib files contains "past learning", and the regex `(items|patterns) past Learning` matches nothing in `docs/learning-and-mastery-pathways.md`, `docs/design/lessons-and-learning-tree.md`, `docs/opm-sheet-extraction.md` or `docs/opm-sheet-extraction.gen.js`. It is red at the Phase 2 tip. Survey the other test files that hold "past Learning" and fix any that assert a rendered string.
-- Done when: `flutter test test/grown_wording_test.dart`
+- Done when: `/c/src/flutter/bin/flutter test test/grown_wording_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
@@ -140,7 +140,7 @@ Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the ru
 ### Task 3.2: One Start lesson on a first visit (#671)
 - Files: `lib/quiet_room/lessons/sheet_lesson_page.dart`, `docs/japanese-lessons.md`, `test/sheet_lesson_page_test.dart`
 - Plan slice: while the page has no part done in this visit, leave only the Start lesson row out of the part rows, so the loud button is the one Start lesson. Show the Start lesson row again once a part is done (PIN-4). Describe the first-visit layout in `docs/japanese-lessons.md`. Test: a page with no part done finds exactly one control labeled "Start lesson".
-- Done when: `flutter test test/sheet_lesson_page_test.dart`
+- Done when: `/c/src/flutter/bin/flutter test test/sheet_lesson_page_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
@@ -149,7 +149,7 @@ Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the ru
 ### Task 3.3: Choose a lesson title below the status bar (#674)
 - Files: `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `test/quiet_room_today_tonight_test.dart`
 - Plan slice: in `_chooseAnother`, pass `useSafeArea: true` to `showModalBottomSheet` (A1). Test with a top inset and more lessons than fit the screen: the sheet title's top sits below the inset. Copy the tap path of "Choose another opens the lesson picked" in `test/lesson_launch_test.dart`.
-- Done when: `flutter test test/quiet_room_today_tonight_test.dart`
+- Done when: `/c/src/flutter/bin/flutter test test/quiet_room_today_tonight_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
@@ -160,7 +160,7 @@ Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the ru
 ### Task 4.1: The skill and goal block (#675)
 - Files: `lib/quiet_room/lessons/lesson_end_widget.dart`, `lib/quiet_room/lessons/lesson_session_page.dart`, `test/lesson_end_test.dart`
 - Plan slice: build the skill and goal block exactly as Mark ruled in Phase 1 and Task 2.2 recorded (PIN-1, PIN-5): counts of stage moves in `stageName()` words, the skill's "N of M grown" before and after through the alias lookup from Task 2.1, the goal as ruled, the copy for a small or zero change, the repeat case, the next step and the sheet lesson case. Test each ruled case.
-- Done when: `flutter test test/lesson_end_test.dart`
+- Done when: `/c/src/flutter/bin/flutter test test/lesson_end_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
