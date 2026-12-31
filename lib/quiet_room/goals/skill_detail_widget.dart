@@ -21,6 +21,11 @@
 // session ([PracticeSessionWidget], item_detail_widget.dart) over the skill's Learning items
 // the catalog can ask. It is the session the lesson and topic pages open: the drills' due
 // rule, no day record. It shows only while such an item is left.
+//
+// A word the lessons merged into another word reads that word's state everywhere on the screen
+// (`goalItemState`, goal_model.dart, plan 2026-12-30-lesson-end-and-fixes, Task 2.1, #673), and
+// "Practice them now" asks that word in its place. The merged words load after the states show
+// (`loadMergedWords`, lesson_builder.dart).
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -44,6 +49,7 @@ import '/components/pages/quiet_room_mastery/session_widget.dart'
     show SessionProbeBuilder;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
+import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
 import '/quiet_room/progress_marks.dart' show FormatTickRow;
 import '/quiet_room/quiet_room_controls.dart'
     show QrPrimaryButton, QrSecondaryButton;
@@ -93,9 +99,12 @@ SkillItemState skillItemPlaceOf(MasteryState? state) =>
         : skillItemStateOf(state);
 
 /// How many of [skill]'s items were Mastered before the skill began: the ones already yours.
-int alreadyYours(SmallGoal skill, Map<String, MasteryState> mastery) =>
+/// A word in [mergedWords] reads the word it joined ([goalItemState]).
+int alreadyYours(SmallGoal skill, Map<String, MasteryState> mastery,
+        {MergedWords mergedWords = const {}}) =>
     skill.itemIds
-        .where((id) => switch (mastery[id]?.masteredOn) {
+        .where((id) =>
+            switch (goalItemState(id, mastery, mergedWords)?.masteredOn) {
               final int day => day < skill.startDay,
               null => false,
             })
@@ -161,6 +170,9 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   /// Every small goal on the account, for the skill's gate.
   List<SmallGoal> _all = const [];
   Map<String, MasteryState> _mastery = const {};
+
+  /// The words the lessons merged into another word. None until they load.
+  MergedWords _mergedWords = const {};
   bool _loaded = false;
   Object? _error;
 
@@ -212,7 +224,11 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
           _loaded = true;
         });
       }
-      if (skill != null && skill.itemIds.isNotEmpty) await _loadCatalog(load);
+      if (skill != null && skill.itemIds.isNotEmpty) {
+        await _loadCatalog(load);
+        final merged = await loadMergedWords();
+        if (mounted && load == _loads) setState(() => _mergedWords = merged);
+      }
     } catch (e, s) {
       reportCaught(e, s,
           reason: 'while loading the skill detail of ${widget.skillId}');
@@ -244,14 +260,19 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
     if (mounted) await _load();
   }
 
+  /// The state of the skill's item [id] ([goalItemState]).
+  MasteryState? _stateOf(String id) =>
+      goalItemState(id, _mastery, _mergedWords);
+
   /// The skill's items in Learning that the catalog can ask, in the skill's order: the ones
-  /// "Practice them now" opens. Empty until the catalog loads.
+  /// "Practice them now" opens. A merged-away word gives the word it joined, once, since only
+  /// that word's answers move the skill. Empty until the catalog loads.
   List<ItemDef> _learningItems(SmallGoal skill) {
     final catalog = _catalog;
     if (catalog == null) return const [];
     return [
-      for (final id in skill.itemIds.toSet())
-        if (skillItemPlaceOf(_mastery[id]) == SkillItemState.learning)
+      for (final id in {for (final i in skill.itemIds) _mergedWords[i] ?? i})
+        if (skillItemPlaceOf(_stateOf(id)) == SkillItemState.learning)
           if (catalog.byId(id) case final item?
               when item.scoredProbes.isNotEmpty)
             item
@@ -301,13 +322,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         ),
       );
     }
-    final past = skill.itemIds
-        .where(
-            (id) => skillItemStateOf(_mastery[id]) != SkillItemState.learning)
-        .length;
-    final status = skillStatus(skill, _all,
-        leftLearning: (id) =>
-            skillItemStateOf(_mastery[id]) != SkillItemState.learning);
+    bool left(String id) =>
+        skillItemStateOf(_stateOf(id)) != SkillItemState.learning;
+    final past = itemsPastLearning(skill, leftLearning: left);
+    final status = skillStatus(skill, _all, leftLearning: left);
     // The grammar points go under Patterns. Every other item, one the catalog lacks included,
     // goes to the section of its place.
     final patterns = <String>[];
@@ -316,10 +334,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
       if (_catalog?.byId(id)?.kind == ItemKind.grammar) {
         patterns.add(id);
       } else {
-        placed[skillItemPlaceOf(_mastery[id])]!.add(id);
+        placed[skillItemPlaceOf(_stateOf(id))]!.add(id);
       }
     }
-    final mine = alreadyYours(skill, _mastery);
+    final mine = alreadyYours(skill, _mastery, mergedWords: _mergedWords);
     final practice = _learningItems(skill);
     return QrStudyScaffold(
       child: ListView(
@@ -456,7 +474,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
                   size: 13, weight: FontWeight.w600, color: t.inkMuted)),
           const SizedBox(height: 2),
           for (final id in ids)
-            _row(t, id, skillItemPlaceOf(_mastery[id]), sameKana),
+            _row(t, id, skillItemPlaceOf(_stateOf(id)), sameKana),
         ],
       ),
     );
@@ -479,7 +497,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   Widget _row(QuietRoomTokens t, String id, SkillItemState state,
       Set<String> sameKana) {
     final item = _catalog?.byId(id);
-    final s = _mastery[id];
+    final s = _stateOf(id);
     return InkWell(
       key: ValueKey('skill-item-$id'),
       onTap: item == null ? null : () => _openItem(id),

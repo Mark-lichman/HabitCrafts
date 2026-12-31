@@ -459,7 +459,8 @@ class LessonSheet {
       this.sheetSkill,
       this.subject = kSubjectJapanese,
       this.sourceName,
-      this.addedAt});
+      this.addedAt,
+      this.mergedInto = const {}});
 
   /// The sheet id, such as `L02`.
   final String id;
@@ -490,6 +491,11 @@ class LessonSheet {
 
   /// When the learner added an [own] sheet, in UTC, or null when unknown.
   final DateTime? addedAt;
+
+  /// Each word id the same-kana rule folded into an earlier word of this sheet (D18), to that
+  /// word's id. No lesson of the sheet teaches a folded id. `mergedWordsOf` in
+  /// lesson_builder.dart reads the pairs of every sheet.
+  final Map<String, String> mergedInto;
 }
 
 /// One lesson: a cut of one sheet's items, aimed at the lesson minutes target.

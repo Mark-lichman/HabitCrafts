@@ -256,7 +256,9 @@ GoalCheck checkCheckIn(BigGoal? big) {
           'The day before the milestone, a reminder shows your key phrase.');
 }
 
-/// The rule checks of a small goal: C2, C4, C5 and C7, in that order.
+/// The rule checks of a small goal: C2, C4, C5 and C7, in that order. [known] and
+/// [leftLearning] read a tool's state through [goalItemState], so a word the lessons merged
+/// into another counts with that word.
 List<GoalCheck> smallGoalRuleChecks({
   required String canDo,
   required List<String> toolIds,
