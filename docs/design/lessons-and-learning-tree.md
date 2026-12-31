@@ -270,7 +270,7 @@ WAR run 9c7f4a3c.
    shows its count once, with no arrow and no "+0". Under it: "Not grown yet. Right answers on
    different days grow them, and daily practice brings them back." Reason: most items need right
    answers on different days to grow (`kFormatCreditsNeeded`), so a lesson can end with none
-   grown. The line also holds for items an earlier lesson planted.
+   grown. The line also holds for items an earlier lesson planted that are still Saplings.
    Status: ruled by Mark on 2026-12-31 (RULE-4, with the #682 fix).
 5. **Repeats.** Ruled: a repeat keeps its line "This was a repeat, so the tree stays as it
    was." The move lines are left out. The skill and goal lines show their counts once, with no
