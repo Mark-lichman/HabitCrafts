@@ -321,6 +321,12 @@ jobs:
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $BUILD_NAME" ios/ImageNotification/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" ios/ImageNotification/Info.plist
 
+      # Flutter 3.44 turns on Swift Package Manager by default. The app uses
+      # CocoaPods, so SPM would add a second copy of each Firebase library and
+      # Xcode fails with "Multiple commands produce ... Metadata.appintents".
+      - name: Turn off Swift Package Manager
+        run: flutter config --no-enable-swift-package-manager
+
       - name: Resolve dependencies
         run: flutter pub get
 
