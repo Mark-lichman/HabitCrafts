@@ -139,7 +139,8 @@ saved data never changes.
 Pills keep the skill tree's four states. Their fill differs by pill:
 
 - A lesson pill fills by its items' Learning ticks, so a lesson visibly grows as it is answered.
-- A skill pill still fills by items past Learning.
+- A skill pill still fills by its grown items. Grown means Young tree or further
+  (plan 2026-12-30, PIN-8).
 
 `lib/quiet_room/tree/learning_tree.dart` (Task 6) computes stages and fills from the fold. It reads
 no store.
@@ -231,6 +232,60 @@ The lesson end, "What grew" (board R3End), shows:
 - a note that daily practice continues from tomorrow
 - Do it again, which grows nothing
 - See your Little tree
+
+### The skill and goal block (#675)
+
+Plan 2026-12-30 extends What grew with a skill and goal block. It adds no new screen
+(plan 2026-12-30, PIN-1). Its place on the screen is the build's choice. It answers how
+the learner's tree grew from this lesson.
+
+Words in the block:
+
+- **Stage names** come only from `stageName()` in
+  `lib/quiet_room/lessons/lesson_end_widget.dart`: Seed, Sapling, Young tree, Fruit, Full tree.
+- **Grown** means an item at Young tree or further. A skill's count reads "N of M grown"
+  (plan 2026-12-30, PIN-3).
+- A skill's count reads each merged-away id through its partner, the same lookup the goal
+  screens use (plan 2026-12-30, PIN-2).
+
+Each answer below is a recommendation for one of the seven questions in #675. Mark rules on each
+at the Phase 1 checkpoint.
+
+1. **What moved.** Recommended: one line per kind of stage move, in stage order, for example
+   "9 Seeds became Saplings" and "1 Sapling became a Young tree". A line shows only for a move
+   that happened. Reason: a count of moves reads faster than the item list, and the item list
+   below still shows each item. Status: recommended, awaiting Mark's ruling.
+2. **Which skill grew.** Recommended: the skill the lesson sits in, the one most of its items
+   share (plan 2026-12-26, D2). Its line shows the count before and after, for example
+   "Weather talk: 18 → 20 of 32 grown". Items that sit in another skill get no line. Reason: a
+   lesson sits in one skill on the Little tree, so the block names the same skill the learner
+   sees there. Status: recommended, awaiting Mark's ruling.
+3. **Which goal.** Recommended: name the goal the skill belongs to, with its "N of M skills
+   done" count. The count shows once, with no arrow, because only the learner's own "I did it"
+   marks a skill done. If the lesson made the skill ready, a line says so: "Weather talk is
+   ready. Tell the app when you can do it." Reason: the goal gives the lesson its purpose, and
+   ready is the one goal change a lesson can cause. Status: recommended, awaiting Mark's ruling.
+4. **A small or zero change.** Recommended: when no item reached Young tree, the skill line
+   shows its count once, with no arrow and no "+0". Under it: "Planted today. Right answers on
+   different days grow them, and daily practice brings them back." Reason: a lesson's items
+   leave Sapling only after ticks on different days (`kFormatCreditsNeeded`), so "planted" is
+   the honest word for a first run. Status: recommended, awaiting Mark's ruling.
+5. **Repeats.** Recommended: a repeat keeps its line "This was a repeat, so the tree stays as it
+   was." The move lines are left out. The skill and goal lines show their counts once, with no
+   arrow. Reason: a repeated lesson changes nothing (`Source.lessonRepeat`), and the counts still
+   tell the learner where the skill stands. Status: recommended, awaiting Mark's ruling.
+6. **Next step.** Recommended: keep See your Little tree as the main button and Do it again
+   beside it. Add no Next lesson button and no Close button. The top bar's back arrow stays.
+   Reason: the Little tree shows the skill that just grew and the next lesson pill in one place,
+   one tap away.
+   Status: recommended, awaiting Mark's ruling.
+7. **Sheet lessons.** Recommended: a lesson from the learner's own Japanese sheet shows the same
+   block, with the small goal or the sheet skill its items joined at goal linking. When the
+   lesson sits in no skill, the block shows the move lines only. That covers a sheet in a
+   subject that is not vetted, a sheet with no linked goal, and a course lesson whose items
+   match no small goal. Reason: the block never names a skill the Little tree does not show,
+   and the Little tree already says "Not yet available for this subject".
+   Status: recommended, awaiting Mark's ruling.
 
 ## Adding a sheet: the wait (#562)
 
