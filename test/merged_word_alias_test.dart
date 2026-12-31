@@ -383,6 +383,19 @@ Future<void> main() async {
                 mergedWords: c.mergedWords),
             2);
 
+        // Only the partner has grown: the merged-away id counts with it, so the plain word
+        // alone is still in Learning. Without the pairs, the merged-away id holds no state.
+        final partnerGrown = {c.partner: c.grown()[c.partner]!};
+        expect(
+            stillLearning(skill, partnerGrown, mergedWords: c.mergedWords), 1);
+        expect(stillLearning(skill, partnerGrown), 2);
+        expect(
+            notReadyLines(skill, [skill], partnerGrown,
+                mergedWords: c.mergedWords),
+            [kNotReadyLine, stillLearningLine(1)]);
+        expect(notReadyLines(skill, [skill], partnerGrown),
+            [kNotReadyLine, stillLearningLine(2)]);
+
         final units =
             unitsOf(_big, [skill], c.mastered(), mergedWords: c.mergedWords);
         expect(units, (soFar: 3, waiting: 0));
@@ -772,6 +785,37 @@ Future<void> main() async {
 
       expect(await sheetIn(c.partnerLearning()), findsOneWidget);
       expect(await sheetIn(c.grown()), findsNothing);
+    });
+
+    testWidgets('the setup screen counts the merged-away word as known',
+        (tester) async {
+      final c = cases.first..arrange();
+      final store =
+          (await tester.runAsync(() => _storeWith(c.partnerLearning())))!;
+      await _pump(
+          tester,
+          GoalSetupWidget(
+              goals:
+                  const _Goals(GoalSnapshot(bigGoals: [_big], smallGoals: [])),
+              store: store,
+              catalog: _pairCourse,
+              clock: FixedClock(at(today))));
+      await tester.tap(
+          find.textContaining('${goalLessonName(8, capital: true)} words'));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('goal-tools')), findsOneWidget);
+      for (var step = 0; step < kGoalSummaryStep - 1; step++) {
+        await tester.tap(find.byKey(const ValueKey('goal-next')));
+        await _settle(tester);
+      }
+
+      // The pace line of C4 counts the tools the learner has met. The partner is in
+      // Learning, so the word that joined it is met too.
+      final pace = find.descendant(
+          of: find.byKey(const ValueKey('goal-check-C4')),
+          matching: find.byType(Text));
+      expect(tester.widget<Text>(pace).data,
+          contains(' ${c.ids.length} of ${c.ids.length} '));
     });
   });
 }
