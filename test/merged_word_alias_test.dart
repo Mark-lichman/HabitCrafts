@@ -35,6 +35,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.d
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart'
     show MainQuestCard;
+import 'package:habit_craft/quiet_room/course_source.dart'
+    show CourseNoMaterial;
 import 'package:habit_craft/quiet_room/course_source_firebase.dart'
     show debugReadySheetLeanOverride;
 import 'package:habit_craft/quiet_room/goals/goal_checks.dart';
@@ -198,6 +200,15 @@ class _Goals extends GoalSource {
 
   @override
   Future<GoalSnapshot> load() async => snapshot;
+}
+
+/// An account whose only material is its own sheets.
+class _NoCourse extends FixtureCourseSource {
+  const _NoCourse();
+
+  @override
+  Future<String> readFile(String name) =>
+      Future<String>.error(const CourseNoMaterial());
 }
 
 late final List<_Case> cases;
@@ -852,6 +863,37 @@ Future<void> main() async {
       // The counts stay: both words of the pair count.
       expect(find.textContaining('3 of 3'), findsOneWidget);
       expect(find.text('$kSectionWaiting · 3'), findsOneWidget);
+    });
+  }
+
+  // The route passes no catalog, so skill detail must add the uploaded words itself before
+  // practice can ask one.
+  for (final (account, source) in [
+    ('with a course', const FixtureCourseSource()),
+    ('with no course', const _NoCourse()),
+  ]) {
+    testWidgets(
+        'over an uploaded sheet with no catalog, on an account $account, '
+        'Practice them now asks the partner once', (tester) async {
+      CaughtCapture();
+      final c = cases.last..arrange();
+      LessonCatalog.useSourceForTest(source);
+      final store =
+          (await tester.runAsync(() => _storeWith(c.partnerLearning())))!;
+      await _pump(
+          tester,
+          SkillDetailWidget(
+              skillId: 'prices',
+              goals: _Goals(c.goals()),
+              store: store,
+              probeBuilder: (_, r) => Text('probe ${r.item.id}')));
+      await tester.tap(find.byKey(const ValueKey('skill-practice-now')));
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final session = tester
+          .widget<PracticeSessionWidget>(find.byType(PracticeSessionWidget));
+      expect([for (final i in session.items) i.id], [c.partner]);
+      expect(find.text('probe ${c.partner}'), findsOneWidget);
     });
   }
 

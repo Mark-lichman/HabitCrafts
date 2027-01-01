@@ -157,7 +157,8 @@ class SkillDetailWidget extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog. Without one, each item shows its id.
+  /// Null loads the shipped catalog. Without one, each item shows its id, except an item of the
+  /// learner's own ready sheets once those load.
   final ItemCatalog? catalog;
 
   /// The clock "Practice them now" answers on.
@@ -264,7 +265,8 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   }
 
   /// Loads the shipped catalog for the item names, after the states show. Until it loads, or
-  /// if it fails, each item shows its id.
+  /// if it fails, each item shows its id. The items of the learner's own ready sheets join
+  /// later ([_addOwnSheets]), and then show their labels even with no shipped catalog.
   Future<void> _loadCatalog(int load) async {
     if (_course != null) return;
     try {
