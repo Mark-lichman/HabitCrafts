@@ -20,7 +20,9 @@
 //
 // The parts are a guided path (PIN-1). The loud button starts the path with Start lesson.
 // When a part closes, the loud button becomes Next, which opens the part after it
-// ([nextSheetLessonPart]). Every part also has its own row, so any part is one tap away.
+// ([nextSheetLessonPart]). Every part also has its own row, so any part is one tap away. The
+// one exception is Start lesson: until a part is done in this visit, its row is left out, so
+// the loud button is the one Start lesson (plan 2026-12-30-lesson-end-and-fixes, PIN-4).
 //
 // Item rows list the lesson's items, each by its list label and meaning (Task 8). A row of an
 // item the catalog holds opens the item page and shows the "Discuss with Mari" toggle for
@@ -129,7 +131,7 @@ String sheetLessonPageName(LessonSheet sheet, List<LessonSheet>? sheets) {
 
 /// The parts of a lesson on [sheet], in path order. Pure.
 ///
-/// Start lesson and Review these always show. Grammar and Speak this lesson show only where
+/// Every lesson has Start lesson and Review these. Grammar and Speak this lesson show only where
 /// [catalog] holds a grammar point of the sheet's number, Words only where it holds a word of
 /// it. A sheet with no number, such as an uploaded one, has neither.
 List<SheetLessonPart> sheetLessonParts(LessonSheet sheet, ItemCatalog catalog) {
@@ -502,7 +504,9 @@ class _SheetLessonPageState extends State<SheetLessonPage> {
                 label: done == null ? next.label : nextPartLabel(next),
                 onPressed: _onTap(next)),
       ),
-      for (final part in _parts) partRow(part),
+      // Before the first part is done, the loud button is the one Start lesson.
+      for (final part in _parts)
+        if (done != null || part != SheetLessonPart.start) partRow(part),
       note(_dueIds.isEmpty
           ? kSheetNothingDueLine
           : sheetDueTodayLine(_dueIds.length)),

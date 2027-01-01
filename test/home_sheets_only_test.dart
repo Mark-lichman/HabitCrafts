@@ -7,13 +7,13 @@
 // account has no ready sheet either. Neither screen keeps noCourse as its course catalog, so a
 // course added later loads on the next resolution.
 //
-// The seed step's Confirm and the daily session read the course grammar through
-// JpGrammarData.loadOrNoCourse, which gives null for this account. The seed then skips the v2
-// import, and the session builds its cards over an empty grammar map.
+// The seed step's Confirm, the daily session and practice outside it read the course grammar
+// through JpGrammarData.loadOrNoCourse, which gives null for this account. The seed then skips
+// the v2 import, and the session and the practice build their cards over an empty grammar map.
 //
 // The Today and review tests pass no catalog: each screen loads its own, as the app's routes
-// do. The seed and session tests pass the sheet catalog, because this account's course
-// catalog is empty.
+// do. The seed, session and practice tests pass the sheet catalog, because this account's
+// course catalog is empty.
 //
 // Only CourseNoMaterial means no course. Its parent CourseUnavailable is a failed read, so each
 // loadOrNoCourse rethrows it, and a test throws each of the two.
@@ -25,6 +25,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:habit_craft/components/pages/quiet_room_grammar/jp_study_kit.dart'
     show JpGrammarData;
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
+import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart'
+    show PracticeSessionWidget;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/relaunch.dart'
@@ -312,8 +314,9 @@ void main() {
     });
   });
 
-  // The seed step and the daily session read the course grammar. This account has none, so
-  // each goes on without it (JpGrammarData.loadOrNoCourse). Any other failure still stands.
+  // The seed step, the daily session and practice outside it read the course grammar. This
+  // account has none, so each goes on without it (JpGrammarData.loadOrNoCourse). Any other
+  // failure still stands.
   group('Seeding and practice on an account with sheets and no course', () {
     /// The course catalog of this account (none) with the sheet's items.
     Future<ItemCatalog> sheetCatalog(WidgetTester tester) async =>
@@ -427,6 +430,32 @@ void main() {
       await _settle(tester);
 
       // The session leaves its loading spinner and asks the sheet word.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.textContaining('水'), findsWidgets);
+      expect(caught.reports.where((r) => r.error is CourseNoMaterial), isEmpty);
+    });
+
+    // Practice outside the session, as skill detail, the item page and the sheet lesson page
+    // open it: no probe builder is passed, so practice loads the grammar itself.
+    testWidgets('practice outside the session starts with no course grammar',
+        (tester) async {
+      LessonCatalog.useSourceForTest(const _NoMaterialSource());
+      final caught = CaughtCapture();
+      final store = await _seeded(tester);
+      final catalog = await sheetCatalog(tester);
+
+      await _pump(
+          tester,
+          Scaffold(
+              body: PracticeSessionWidget(
+                  items: [catalog.byId(_water)!],
+                  store: store,
+                  catalog: catalog,
+                  clock: FixedClock(_now))));
+      await _settle(tester);
+
+      // Practice leaves its loading spinner and asks the sheet word.
+      expect(tester.takeException(), isNull);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.textContaining('水'), findsWidgets);
       expect(caught.reports.where((r) => r.error is CourseNoMaterial), isEmpty);

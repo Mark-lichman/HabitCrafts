@@ -11,7 +11,8 @@
 // "met" changed, goal items first. "3 goal words move from new to practice." An item already in
 // Learning, waiting or Mastered moves nowhere: a studied change never touches its progress. A
 // word that a word on another studied lesson already meets (same hiragana and meaning) does not
-// move either.
+// move either. Nor does a word the lessons merged into another word of its sheet
+// (`loadMergedWords`, lesson_builder.dart): its partner stands for it, also as a goal word.
 //
 // [StudiedLessonToggle] is the toggle of one lesson: the grammar screen and the Sheets list
 // ([StudiedSheetsList]) show it. A Sheets row opens its lesson's sheet lesson page on a tap
@@ -31,9 +32,11 @@
 import 'package:flutter/material.dart';
 
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/goals/goal_model.dart' show MergedWords;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/lesson_catalog.dart' show LessonCatalog;
 import '/quiet_room/lesson_label.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
 import '/quiet_room/report_caught.dart';
 import '../quiet_room_grammar/jp_study_kit.dart' show QrCard, qrText;
 import 'attempt.dart' show ItemKind;
@@ -101,27 +104,32 @@ class StudiedMove {
 
 /// What moved when the studied set went from [before] to [after] (see the file comment). An item
 /// moves when it is untouched (no state in [statuses], or [MasteryStatus.neu]) and its "met"
-/// ([metItems]) differs between the two sets. [goalIds] marks the goal items. Pure.
+/// ([metItems]) differs between the two sets. [goalIds] marks the goal items. A word that
+/// [mergedWords] folds into its partner never moves, because no lesson teaches it. Its partner
+/// takes its goal place, as in the daily practice (`buildPlan`, plan_builder.dart). Pure.
 StudiedMove studiedMove({
   required Iterable<ItemDef> items,
   required SeedLessons before,
   required SeedLessons after,
   required Map<String, MasteryStatus> statuses,
   Set<String> goalIds = const {},
+  MergedWords mergedWords = const {},
 }) {
   final all = items.toList();
   final metBefore = metItems(all, before);
   final metAfter = metItems(all, after);
+  final goalSet = {for (final g in goalIds) mergedWords[g] ?? g};
   final goal = <ItemDef>[];
   final other = <ItemDef>[];
   var toPractice = true;
   for (final i in all) {
+    if (mergedWords.containsKey(i.id)) continue;
     final was = metBefore.contains(i.id);
     final now = metAfter.contains(i.id);
     if (was == now) continue;
     if ((statuses[i.id] ?? MasteryStatus.neu) != MasteryStatus.neu) continue;
     toPractice = now;
-    (goalIds.contains(i.id) ? goal : other).add(i);
+    (goalSet.contains(i.id) ? goal : other).add(i);
   }
   // One change turns one lesson on or off, so every moved item goes the same way. With nothing
   // moved, the direction follows the sets.
@@ -184,6 +192,7 @@ Future<StudiedMove> changeStudied(
   int lesson,
   bool on, {
   GoalSource goals = const SharedGoalSource(),
+  Future<MergedWords> Function() loadMerged = loadMergedWords,
 }) async {
   final before = await studiedLessons(store);
   final held =
@@ -200,6 +209,7 @@ Future<StudiedMove> changeStudied(
       after: after,
       statuses: {for (final e in mastery.entries) e.key: e.value.status},
       goalIds: await _goalIds(goals),
+      mergedWords: await loadMerged(),
     );
     return move.isEmpty ? StudiedMove(toPractice: on) : move;
   } on Object catch (e, s) {
@@ -456,8 +466,13 @@ SeedLessons withSheetStudied(
 }
 
 /// What the studied set going from [before] to [after] moves in [store], goal items first.
-Future<StudiedMove> _moveIn(JpStore store, ItemCatalog catalog,
-    SeedLessons before, SeedLessons after, GoalSource goals) async {
+Future<StudiedMove> _moveIn(
+    JpStore store,
+    ItemCatalog catalog,
+    SeedLessons before,
+    SeedLessons after,
+    GoalSource goals,
+    Future<MergedWords> Function() loadMerged) async {
   final mastery = await store.allMastery();
   return studiedMove(
     items: catalog.items,
@@ -465,6 +480,7 @@ Future<StudiedMove> _moveIn(JpStore store, ItemCatalog catalog,
     after: after,
     statuses: {for (final e in mastery.entries) e.key: e.value.status},
     goalIds: await _goalIds(goals),
+    mergedWords: await loadMerged(),
   );
 }
 
@@ -477,12 +493,14 @@ Future<StudiedMove> previewSheetStudied(
   int lesson,
   bool on, {
   GoalSource goals = const SharedGoalSource(),
+  Future<MergedWords> Function() loadMerged = loadMergedWords,
 }) async {
   try {
     final before = await studiedLessons(store);
     final after = withSheetStudied(
         before, lesson, sheetStudiedKinds(catalog, lesson), on);
-    final move = await _moveIn(store, catalog, before, after, goals);
+    final move =
+        await _moveIn(store, catalog, before, after, goals, loadMerged);
     return move.isEmpty ? StudiedMove(toPractice: on) : move;
   } on Object catch (e, s) {
     reportCaught(e, s,
@@ -507,6 +525,7 @@ Future<StudiedMove> changeSheetStudied(
   int lesson,
   bool on, {
   GoalSource goals = const SharedGoalSource(),
+  Future<MergedWords> Function() loadMerged = loadMergedWords,
 }) async {
   final before = await studiedLessons(store);
   final writes = [
@@ -519,7 +538,8 @@ Future<StudiedMove> changeSheetStudied(
   }
   try {
     final after = await studiedLessons(store);
-    final move = await _moveIn(store, catalog, before, after, goals);
+    final move =
+        await _moveIn(store, catalog, before, after, goals, loadMerged);
     return move.isEmpty ? StudiedMove(toPractice: on) : move;
   } on Object catch (e, s) {
     reportCaught(e, s,

@@ -306,7 +306,7 @@ void main() {
       expect(m.mastered, 0);
       expect(m.onGoal, isFalse);
       expect(lessonMovedOf(log, lookup, 1).leftLearning, 1);
-      expect(movedLine(m), 'Today: 2 left Learning');
+      expect(movedLine(m), 'Today: 2 grown');
       // Rows in reverse order fold the same (canonical replay order).
       expect(lessonMovedOf(log.reversed.toList(), lookup, 0).leftLearning, 2);
     });
@@ -335,7 +335,7 @@ void main() {
       final m = lessonMovedOf(log, lookup, 3);
       expect(m.leftLearning, 0);
       expect(m.checksPassed, 0);
-      expect(movedLine(m), 'Nothing left Learning today.');
+      expect(movedLine(m), 'Nothing grown today.');
     });
 
     test(
@@ -347,7 +347,7 @@ void main() {
       expect(m.onGoal, isTrue);
       expect(m.leftLearning, 1, reason: 'b only: c is on no goal');
       expect(m.ready, ['I can order food.']);
-      expect(movedLine(m), 'On your goal: 1 left Learning');
+      expect(movedLine(m), 'On your goal: 1 grown');
       expect(readyLine(m.ready.single), 'Ready: I can order food.');
 
       // Ready yesterday already: not news today.
@@ -355,7 +355,7 @@ void main() {
           [...log, pick(day0 + 1, 'c')], lookup, day0 + 1,
           goals: goals);
       expect(next.ready, isEmpty);
-      expect(movedLine(next), 'On your goal: nothing left Learning today.');
+      expect(movedLine(next), 'On your goal: nothing grown today.');
 
       // A goal that is not ready names nothing.
       final partial =

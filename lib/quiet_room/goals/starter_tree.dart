@@ -23,7 +23,8 @@
 //   * Everyday talk: the word sheets of lessons [kEverydayLessons], each with a spoken can-do,
 //     each gated on the one before.
 // A sheet whose items have all left Learning is left out, and the chain closes over the gap: a
-// later skill gated on it gates on its gate instead.
+// later skill gated on it gates on its gate instead. A word the lessons merged into another
+// counts with that word (`goalItemState`, goal_model.dart).
 // A skill whose tools all sit in the goal's open skills ([starterTree]'s openSkills, Tasks 10
 // and 14) is left out too, so a second tree on a goal with skills proposes no repeat. A later
 // skill gated on it gates on the open skills that hold its tools, by their small goal ids, and
@@ -208,7 +209,9 @@ int spanFor({
 /// The starter tree for [big] from [template], over [catalog], seen on [today], at
 /// [practiceDaysPerWeek] practice days a week (read as 1 to 7) of [dailyNew] new items each.
 /// The default is what daily practice teaches ([kTeachPerDay]), not the daily new limit.
-/// [leftLearning] says whether an item has left Learning. [openSkills] are the goal's open
+/// [leftLearning] says whether an item has left Learning, read through [goalItemState]
+/// (`leftLearningIn`, goal_tree_widget.dart), so a word the lessons merged into another never
+/// keeps a grown sheet open. [openSkills] are the goal's open
 /// skills, active and not done, locked or not (the caller picks them). A proposed skill with
 /// tools, all of them in open skills, is left out, and a later skill gated on it gates on the
 /// open skills that hold its tools, from the day after they end, and on the left-out skill's own

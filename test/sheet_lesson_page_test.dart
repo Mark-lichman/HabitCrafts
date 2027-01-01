@@ -74,6 +74,11 @@ Finder partRow(SheetLessonPart part) => find.byKey(sheetLessonPartKey(part));
 
 final Finder loud = find.byKey(kSheetLessonLoudKey);
 
+/// Every button labeled "Start lesson": the loud button, or the part row.
+final Finder startLesson = find.ancestor(
+    of: find.text('Start lesson'),
+    matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
+
 String loudLabel(WidgetTester tester) => tester
     .widget<Text>(find.descendant(of: loud, matching: find.byType(Text)))
     .data!;
@@ -239,7 +244,7 @@ void main() {
       await pumpRouted(
           tester, routerFor(lesson.id, store: JpStoreMemory(), sheets: sheets));
 
-      await tapAndSettle(tester, partRow(SheetLessonPart.start));
+      await tapAndSettle(tester, startLesson);
 
       expect(find.text('session ${lesson.id}'), findsOneWidget);
     });
@@ -283,7 +288,6 @@ void main() {
       await pumpRouted(
           tester, routerFor(lesson.id, store: JpStoreMemory(), sheets: sheets));
 
-      expect(partRow(SheetLessonPart.start), findsOneWidget);
       expect(partRow(SheetLessonPart.words), findsOneWidget);
       expect(partRow(SheetLessonPart.review), findsOneWidget);
       expect(partRow(SheetLessonPart.grammar), findsNothing);
@@ -326,6 +330,43 @@ void main() {
       expect(loudEnabled(tester), isTrue);
       await tapAndSettle(tester, loud);
       expect(find.byType(PracticeSessionWidget), findsOneWidget);
+    });
+
+    testWidgets(
+        'a page with no part done has exactly one Start lesson, the loud button',
+        (tester) async {
+      final sheets = await loadSheets(tester);
+      final lesson = sheetOf(sheets, 'L26').lessons.first;
+      await pumpRouted(
+          tester, routerFor(lesson.id, store: JpStoreMemory(), sheets: sheets));
+
+      expect(startLesson, findsOneWidget);
+      expect(find.descendant(of: loud, matching: startLesson), findsOneWidget);
+      // Only the Start lesson row is left out. Every other part keeps its row.
+      for (final part in SheetLessonPart.values) {
+        expect(partRow(part),
+            part == SheetLessonPart.start ? findsNothing : findsOneWidget,
+            reason: part.label);
+      }
+    });
+
+    testWidgets('the Start lesson row shows once a part is done',
+        (tester) async {
+      final sheets = await loadSheets(tester);
+      final lesson = sheetOf(sheets, 'L26').lessons.first;
+      await pumpRouted(
+          tester, routerFor(lesson.id, store: JpStoreMemory(), sheets: sheets));
+
+      await tapAndSettle(tester, partRow(SheetLessonPart.words));
+      await back(tester);
+
+      expect(loudLabel(tester), 'Next: Speak this lesson');
+      expect(startLesson, findsOneWidget);
+      for (final part in SheetLessonPart.values) {
+        expect(partRow(part), findsOneWidget, reason: part.label);
+      }
+      await tapAndSettle(tester, partRow(SheetLessonPart.start));
+      expect(find.text('session ${lesson.id}'), findsOneWidget);
     });
 
     testWidgets('a part opened from its own row moves Next past it',

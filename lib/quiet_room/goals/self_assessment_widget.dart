@@ -45,6 +45,10 @@
 // (big_goal_widget.dart). For each small goal it sets what the learner set out to do beside what
 // stands now. It is reflection, not a test: no score and no pass mark.
 //
+// Both screens read a word the lessons merged into another word by that word's state
+// (`goalItemState`, goal_model.dart, plan 2026-12-30-lesson-end-and-fixes, Task 2.1, #673). The
+// merged words load after the screen shows (`loadMergedWords`, lesson_builder.dart).
+//
 // Saves go to the signed-in account's goal store (goal_store.dart).
 
 import 'package:flutter/material.dart';
@@ -60,6 +64,7 @@ import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/mastery_rule.dart';
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
 import '/flutter_flow/quiet_room.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
 import '/quiet_room/progress_marks.dart' show SkillDot;
 import '/quiet_room/quiet_room_controls.dart'
     show QrPrimaryButton, QrQuietLink, QrSecondaryButton;
@@ -76,12 +81,12 @@ import 'goal_tree_widget.dart'
         gateLine,
         itemCoresOf,
         kGoalMissingLine,
-        leftLearning;
+        leftLearningIn;
 import 'skill_detail_widget.dart' show kNoSkillLine;
 
 /// Shown on a skill that still has an item in Learning.
 const String kNotReadyLine =
-    '"I did it" opens when every item of this skill has left Learning.';
+    '"I did it" opens when every item of this skill is grown.';
 
 /// Shown on a skill the learner already marked done.
 const String kAlreadyDoneLine = 'You already did this one.';
@@ -142,15 +147,21 @@ const String kThenAndNowTitle = 'Then and now';
 const String kNoCompleteGoalLine = 'No goal to look back on yet.';
 
 /// Whether "I did it" opens for [skill] among [all]: the skill is not done, its gate is open,
-/// and every item has left Learning in [mastery]. Pure.
+/// and every item has left Learning in [mastery]. A word in [mergedWords] reads the word it
+/// joined ([goalItemState]), here and in each function below. Pure.
 bool selfAssessmentOpens(SmallGoal skill, Iterable<SmallGoal> all,
-        Map<String, MasteryState> mastery) =>
-    skillStatus(skill, all, leftLearning: (id) => leftLearning(mastery[id])) ==
+        Map<String, MasteryState> mastery,
+        {MergedWords mergedWords = const {}}) =>
+    skillStatus(skill, all,
+        leftLearning: leftLearningIn(mastery, mergedWords)) ==
     SkillStatus.ready;
 
 /// How many of [skill]'s items are still in Learning in [mastery].
-int stillLearning(SmallGoal skill, Map<String, MasteryState> mastery) =>
-    skill.itemIds.where((id) => !leftLearning(mastery[id])).length;
+int stillLearning(SmallGoal skill, Map<String, MasteryState> mastery,
+        {MergedWords mergedWords = const {}}) =>
+    skill.itemIds.length -
+    itemsPastLearning(skill,
+        leftLearning: leftLearningIn(mastery, mergedWords));
 
 /// "1 item is still in Learning." or "3 items are still in Learning."
 String stillLearningLine(int n) =>
@@ -161,15 +172,20 @@ String stillLearningLine(int n) =>
 ///   * growing: [kNotReadyLine], then how many items are still in Learning.
 ///   * locked: the open gate, in the tree's words ([gateLine]). Its items do not matter yet.
 ///   * done: [kAlreadyDoneLine].
-List<String> notReadyLines(SmallGoal skill, Iterable<SmallGoal> all,
-    Map<String, MasteryState> mastery) {
-  bool left(String id) => leftLearning(mastery[id]);
+List<String> notReadyLines(
+    SmallGoal skill, Iterable<SmallGoal> all, Map<String, MasteryState> mastery,
+    {MergedWords mergedWords = const {}}) {
+  final left = leftLearningIn(mastery, mergedWords);
   final status = skillStatus(skill, all, leftLearning: left);
   switch (status) {
     case SkillStatus.ready:
       return const [];
     case SkillStatus.growing:
-      return [kNotReadyLine, stillLearningLine(stillLearning(skill, mastery))];
+      return [
+        kNotReadyLine,
+        stillLearningLine(
+            stillLearning(skill, mastery, mergedWords: mergedWords)),
+      ];
     case SkillStatus.locked:
       final byId = {for (final s in all) s.id: s};
       return [
@@ -275,6 +291,7 @@ String restLine(int toGo) => '$toGo to go. $kRestCountLine';
 List<PlusOneLine> plusOneLines(SmallGoal skill,
     {ItemKind? Function(String itemId)? kindOf,
     Map<String, MasteryState> mastery = const {},
+    MergedWords mergedWords = const {},
     int? since}) {
   final kinds = <CoreSkill>{};
   final counted = <CoreSkill, int>{};
@@ -283,7 +300,7 @@ List<PlusOneLine> plusOneLines(SmallGoal skill,
     for (final id in skill.itemIds.toSet()) {
       final kind = kindOf(id);
       if (kind == null) continue;
-      final day = mastery[id]?.masteredOn;
+      final day = goalItemState(id, mastery, mergedWords)?.masteredOn;
       for (final core in itemCoresOf(skill, kind)) {
         kinds.add(core);
         if (day == null) {
@@ -339,12 +356,16 @@ String unlocksLine(List<SmallGoal> unlocks) =>
     'Unlocks: ${unlocks.map((s) => s.canDo.trim()).join(' · ')}';
 
 /// The units of [big]: points so far (items Mastered since it began, and can-dos done) and
-/// items still waiting for Mastered. Pure.
+/// items still waiting for Mastered. Each id a skill lists is one unit, as on the tree's bar.
+/// Pure.
 ({int soFar, int waiting}) unitsOf(BigGoal big, Iterable<SmallGoal> smallGoals,
-    Map<String, MasteryState> mastery) {
+    Map<String, MasteryState> mastery,
+    {MergedWords mergedWords = const {}}) {
   final masteredOn = {
-    for (final s in mastery.values)
-      if (s.masteredOn case final day?) s.itemId: day
+    for (final s in smallGoals)
+      for (final id in s.itemIds)
+        if (goalItemState(id, mastery, mergedWords)?.masteredOn case final day?)
+          id: day
   };
   return (
     soFar: pointsForGoal(big, smallGoals, masteredOn: masteredOn).length,
@@ -452,6 +473,9 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
   JpStore? _store;
   GoalSnapshot _goals = GoalSnapshot.empty;
   Map<String, MasteryState> _mastery = const {};
+
+  /// The words the lessons merged into another word. None until they load.
+  MergedWords _mergedWords = const {};
   SmallGoal? _skill;
   List<String> _feelings = kFeelingStarters;
 
@@ -472,7 +496,6 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
 
   /// The saved assessment, once the skill is done.
   SelfAssessment? _done;
-  ({int soFar, int waiting})? _units;
 
   /// The item kinds for the Words, Grammar and Listening lines: [SelfAssessmentWidget.catalog],
   /// else the shipped catalog, loaded once the celebration shows. Null until then, or if it fails.
@@ -533,6 +556,10 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
               skill?.successQuestions.length ?? kSuccessQuestionCount, null);
           _loaded = true;
         });
+      }
+      if (skill != null && skill.itemIds.isNotEmpty) {
+        final merged = await loadMergedWords();
+        if (mounted && load == _loads) setState(() => _mergedWords = merged);
       }
     } catch (e, s) {
       reportCaught(e, s,
@@ -613,13 +640,10 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
       final smalls = [
         for (final s in _goals.smallGoals) s.id == done.id ? done : s
       ];
-      final big =
-          _goals.bigGoals.where((b) => b.id == done.bigGoalId).firstOrNull;
       setState(() {
         _saving = false;
         _skill = done;
         _goals = GoalSnapshot(bigGoals: _goals.bigGoals, smallGoals: smalls);
-        _units = big == null ? null : unitsOf(big, smalls, _mastery);
         _done = assessment;
       });
       if (_catalog == null && done.itemIds.isNotEmpty) await _loadCatalog(load);
@@ -675,8 +699,9 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
       ];
     } else if (_done case final done?) {
       children = _doneView(t, skill, done);
-    } else if (notReadyLines(skill, _goals.smallGoals, _mastery) case final why
-        when why.isNotEmpty) {
+    } else if (notReadyLines(skill, _goals.smallGoals, _mastery,
+            mergedWords: _mergedWords)
+        case final why when why.isNotEmpty) {
       children = [
         Text(skill.canDo, style: qrTitle(t, size: 24)),
         const SizedBox(height: 10),
@@ -933,14 +958,17 @@ class _SelfAssessmentWidgetState extends State<SelfAssessmentWidget> {
   List<Widget> _doneView(
       QuietRoomTokens t, SmallGoal skill, SelfAssessment done) {
     final lines = celebrationLines(skill, done.day, feeling: done.feeling);
-    final units = _units;
     final retry = offersRetry(done);
     final catalog = _catalog;
     final big =
         _goals.bigGoals.where((b) => b.id == skill.bigGoalId).firstOrNull;
+    final units = big == null
+        ? null
+        : unitsOf(big, _goals.smallGoals, _mastery, mergedWords: _mergedWords);
     final points = plusOneLines(skill,
         kindOf: catalog == null ? null : (id) => catalog.byId(id)?.kind,
         mastery: _mastery,
+        mergedWords: _mergedWords,
         since: big?.startDay);
     return [
       _pageDots(t, kIDidItPages - 1),
@@ -1024,8 +1052,10 @@ List<ThenAndNow> thenAndNowOf(
   BigGoal big,
   Iterable<SmallGoal> smallGoals,
   Map<String, MasteryState> mastery,
-  Iterable<SelfAssessment> assessments,
-) {
+  Iterable<SelfAssessment> assessments, {
+  MergedWords mergedWords = const {},
+}) {
+  final left = leftLearningIn(mastery, mergedWords);
   final skills = [
     for (final s in smallGoals)
       if (s.bigGoalId == big.id) s
@@ -1037,9 +1067,11 @@ List<ThenAndNow> thenAndNowOf(
     for (final s in skills)
       ThenAndNow(
         skill: s,
-        past: s.itemIds.where((id) => leftLearning(mastery[id])).length,
+        past: itemsPastLearning(s, leftLearning: left),
         mastered: s.itemIds
-            .where((id) => mastery[id]?.status == MasteryStatus.mastered)
+            .where((id) =>
+                goalItemState(id, mastery, mergedWords)?.status ==
+                MasteryStatus.mastered)
             .length,
         last: assessments
             .where((a) => a.smallGoalId == s.id)
@@ -1054,9 +1086,9 @@ String thenLine(ThenAndNow r) =>
     'Then: set on ${dayLabel(r.skill.startDay)}, with ${r.total} '
     '${r.total == 1 ? 'item' : 'items'} to learn.';
 
-/// "Now: 2 of 3 past Learning, 1 Mastered."
+/// "Now: 2 of 3 grown, 1 Mastered."
 String nowLine(ThenAndNow r) =>
-    'Now: ${r.past} of ${r.total} past Learning, ${r.mastered} Mastered.';
+    'Now: ${r.past} of ${r.total} grown, ${r.mastered} Mastered.';
 
 /// Then-and-now on a big goal: a look back, never a test.
 class ThenAndNowWidget extends StatefulWidget {
@@ -1118,22 +1150,28 @@ class _ThenAndNowWidgetState extends State<ThenAndNowWidget> {
       final goals = await source.load();
       final goal =
           goals.bigGoals.where((b) => b.id == widget.goalId).firstOrNull;
-      var rows = const <ThenAndNow>[];
+      var rowsOf = (MergedWords mergedWords) => const <ThenAndNow>[];
       var trend = const <EnglishLevel>[];
       if (goal != null) {
         final store = widget.store ?? await sharedJpStore();
         final mastery = await store.allMastery();
         final assessments = await assessmentsOf(source);
-        rows = thenAndNowOf(goal, goals.smallGoals, mastery, assessments);
+        rowsOf = (mergedWords) => thenAndNowOf(
+            goal, goals.smallGoals, mastery, assessments,
+            mergedWords: mergedWords);
         trend = englishTrend(goal, goals.smallGoals, assessments);
       }
       if (mounted && load == _loads) {
         setState(() {
           _goal = goal;
-          _rows = rows;
+          _rows = rowsOf(const {});
           _trend = trend;
           _loaded = true;
         });
+      }
+      if (goal != null) {
+        final merged = await loadMergedWords();
+        if (mounted && load == _loads) setState(() => _rows = rowsOf(merged));
       }
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading then and now');

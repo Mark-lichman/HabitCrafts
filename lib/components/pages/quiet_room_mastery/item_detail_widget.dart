@@ -25,8 +25,9 @@
 //     (progress_dots_info.dart; onboarding plan 2026-12-11, Task 16, #321), and the seed with
 //     its lesson and the day it was met;
 //   * "Part of: <skill>" for each open skill the item is a tool of ([openSkillsOf]), read from
-//     the loaded goals, each a link to that skill's detail. A goal load that fails is reported
-//     and shows no such line;
+//     the loaded goals, each a link to that skill's detail. A skill that lists only a word the
+//     lessons merged into this one counts too (`loadMergedWords`, lesson_builder.dart, #673).
+//     A goal load that fails is reported and shows no such line;
 //   * "no production probe yet" where the item has no production probe (A8), and "one question
 //     kind only" where its scored probes share one template (PIN-15), from [itemNotesOf];
 //   * the "Discuss with Mari" toggle (discuss_list_widget.dart, PIN-6), which sets or clears
@@ -85,12 +86,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '/flutter_flow/quiet_room.dart';
-import '/quiet_room/goals/goal_model.dart' show SmallGoal;
+import '/quiet_room/goals/goal_model.dart' show MergedWords, SmallGoal;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/skill_detail_widget.dart' show SkillDetailWidget;
 import '/quiet_room/item_label.dart';
 import '/quiet_room/lesson_catalog.dart' show JpWord, LessonCatalog;
 import '/quiet_room/lesson_label.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
 import '/quiet_room/progress_dots_info.dart' show ProgressDotsInfoButton;
 import '/quiet_room/progress_marks.dart' show inBoardOrder;
 import '/quiet_room/report_caught.dart';
@@ -171,10 +173,14 @@ String _tableRowText(String title) {
 }
 
 /// The open skills (`GoalSnapshot.openSmallGoals`) that hold [itemId] as a tool, nearest end
-/// day first. A locked, done or paused skill is not open, so it is left out. Pure.
-List<SmallGoal> openSkillsOf(String itemId, GoalSnapshot goals) => [
+/// day first. A locked, done or paused skill is not open, so it is left out. A skill that
+/// lists a merged-away id in [mergedWords] holds the word it joined too, and still holds the
+/// merged-away id. Pure.
+List<SmallGoal> openSkillsOf(String itemId, GoalSnapshot goals,
+        {MergedWords mergedWords = const {}}) =>
+    [
       for (final s in goals.openSmallGoals())
-        if (s.itemIds.contains(itemId)) s
+        if (s.itemIds.any((i) => i == itemId || mergedWords[i] == itemId)) s
     ];
 
 /// The history of an item never answered.
@@ -479,6 +485,10 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   /// they fail to.
   List<SmallGoal> _skills = const [];
 
+  /// The words the lessons merged into another word. None until they load. They cover the
+  /// whole account, so they stay when the page moves to another item.
+  MergedWords _mergedWords = const {};
+
   /// Bumped per load, so a load for an item no longer shown is dropped.
   int _loads = 0;
 
@@ -590,7 +600,9 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
   }
 
   /// Reads the open skills that hold the item from the goals (no model change). A failure is
-  /// reported and leaves no "Part of" line.
+  /// reported and leaves no "Part of" line. The merged words load after the first lines show.
+  /// A reload keeps the last merged words until the new ones load, so a line they give stays
+  /// while the load runs. A failed load of them gives none ([loadMergedWords]).
   Future<void> _loadSkills(int load) async {
     try {
       final source = widget.goals ?? sharedGoalSource();
@@ -598,7 +610,16 @@ class _ItemDetailWidgetState extends State<ItemDetailWidget> {
       if (mounted && load == _loads) {
         setState(() {
           _source = source;
-          _skills = openSkillsOf(widget.itemId, goals);
+          _skills =
+              openSkillsOf(widget.itemId, goals, mergedWords: _mergedWords);
+        });
+      }
+      if (goals.openSmallGoals().isEmpty) return;
+      final merged = await loadMergedWords();
+      if (mounted && load == _loads) {
+        setState(() {
+          _mergedWords = merged;
+          _skills = openSkillsOf(widget.itemId, goals, mergedWords: merged);
         });
       }
     } catch (e, s) {
@@ -885,7 +906,8 @@ class PracticeSessionWidget extends StatefulWidget {
   final ItemCatalog catalog;
   final Clock clock;
 
-  /// Null loads [standardProbeBuilder] over the shipped grammar.
+  /// Null loads [standardProbeBuilder] over the shipped grammar, or over an empty map for an
+  /// account with no course (`JpGrammarData.loadOrNoCourse`).
   final SessionProbeBuilder? probeBuilder;
   final Scheduler scheduler;
 
@@ -962,8 +984,11 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
   }
 
   Future<void> _start() async {
-    final grammar =
-        widget.probeBuilder == null ? await JpGrammarData.load() : null;
+    // An account with only its own sheets has no course grammar: its cards build over an
+    // empty grammar map, as a sheet item's probes need none.
+    final grammar = widget.probeBuilder == null
+        ? await JpGrammarData.loadOrNoCourse() ?? const <String, dynamic>{}
+        : null;
     if (!mounted) return;
     _builder = widget.probeBuilder ??
         standardProbeBuilder(

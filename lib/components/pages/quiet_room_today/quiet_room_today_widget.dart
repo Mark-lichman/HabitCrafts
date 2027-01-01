@@ -62,7 +62,7 @@ import '/components/pages/quiet_room_mastery/tonight_card.dart'
     show TonightPanel, TonightPanelState, readyLine;
 import '/quiet_room/goals/all_goals_widget.dart' show AllGoalsWidget;
 import '/quiet_room/goals/big_goal_widget.dart' show BigGoalWidget;
-import '/quiet_room/goals/goal_model.dart' show SkillStatus;
+import '/quiet_room/goals/goal_model.dart' show MergedWords, SkillStatus;
 import '/quiet_room/goals/goal_source.dart'
     show GoalSnapshot, GoalSource, SharedGoalSource, listenToGoals;
 import '/quiet_room/goals/goal_tree_widget.dart'
@@ -73,6 +73,7 @@ import '/quiet_room/goals/goal_tree_widget.dart'
         goalTreeOf,
         kSetFirstGoalLine,
         shortTermGoalOf;
+import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 
@@ -282,10 +283,11 @@ class _QuietRoomTodayWidgetState extends State<QuietRoomTodayWidget> {
 
 /// What the MAIN QUEST card shows: the short-term goal's tree, or why there is none.
 class _Quest {
-  const _Quest({this.tree, this.anyGoal = false});
+  const _Quest({this.treeOf, this.anyGoal = false});
 
-  /// The short-term goal ([shortTermGoalOf]) as a tree. Null when no goal is active.
-  final GoalTree? tree;
+  /// The short-term goal ([shortTermGoalOf]) as a tree, given the words the lessons merged into
+  /// another word. Null when no goal is active.
+  final GoalTree Function(MergedWords mergedWords)? treeOf;
 
   /// Whether the account holds any big goal at all, active or not.
   final bool anyGoal;
@@ -310,6 +312,10 @@ class MainQuestCard extends StatefulWidget {
 
 class _MainQuestCardState extends State<MainQuestCard> {
   late Future<_Quest> _quest;
+
+  /// The words the lessons merged into another word (`goalItemState`, goal_model.dart, #673).
+  /// None until they load: the card shows first, since the ready sheets can load slowly.
+  MergedWords _mergedWords = const {};
 
   /// Reloads the card when a goal changes on this or another device (plan 2026-12-09, Task 2).
   StreamSubscription<GoalSnapshot>? _live;
@@ -356,12 +362,22 @@ class _MainQuestCardState extends State<MainQuestCard> {
       if (short == null) return _Quest(anyGoal: goals.bigGoals.isNotEmpty);
       final store = widget.store ?? await sharedJpStore();
       final mastery = await store.allMastery();
+      unawaited(_loadMergedWords());
       return _Quest(
-          tree: goalTreeOf(short, goals.smallGoals, mastery), anyGoal: true);
+          treeOf: (mergedWords) => goalTreeOf(short, goals.smallGoals, mastery,
+              mergedWords: mergedWords),
+          anyGoal: true);
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the main quest on Today');
       rethrow;
     }
+  }
+
+  /// Reads the merged words after the goals. [loadMergedWords] reports a failure and gives
+  /// none, so an empty read keeps the ones the card holds.
+  Future<void> _loadMergedWords() async {
+    final merged = await loadMergedWords();
+    if (mounted && merged.isNotEmpty) setState(() => _mergedWords = merged);
   }
 
   Future<void> _open(String route, Map<String, String> query) async {
@@ -384,7 +400,7 @@ class _MainQuestCardState extends State<MainQuestCard> {
         final quest = snap.data;
         // The Daily practice card below does not wait on the goals.
         if (quest == null) return const SizedBox.shrink();
-        final tree = quest.tree;
+        final tree = quest.treeOf?.call(_mergedWords);
         if (tree == null) {
           return quest.anyGoal
               ? _card(t,

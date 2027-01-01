@@ -178,7 +178,7 @@ import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart'
-    show PointKind, SkillStatus, pointsAcrossGoals;
+    show MergedWords, PointKind, SkillStatus, pointsAcrossGoals, skillNameOf;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
     show SkillBranch, goalTreeOf, mainGoalOf;
@@ -188,6 +188,7 @@ import '/quiet_room/tree/learning_tree.dart' show itemGrowthOf;
 import '/quiet_room/tree/session_layout.dart' show SessionLayout;
 import '/quiet_room/tree/tree_panel_widget.dart';
 import '/quiet_room/word_gloss.dart';
+import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
 import '/quiet_room/lessons/lesson_session_page.dart' show kLessonParam;
 import '/quiet_room/lessons/sheet_lesson_page.dart' show SheetLessonPage;
 import '../quiet_room_grammar/jp_study_kit.dart';
@@ -808,13 +809,6 @@ String waitingLine(int n) => '$n waiting for a surprise check';
 String levelUpLine(String skill, SkillLevel level) =>
     'Level up: ${levelLine(skill, level)}';
 
-/// The skill name in a goal line: the can-do with its closing period trimmed. A can-do is a
-/// full sentence, and the model has no short skill name (PIN-5).
-String skillNameOf(String canDo) {
-  final s = canDo.trim();
-  return s.endsWith('.') ? s.substring(0, s.length - 1).trimRight() : s;
-}
-
 /// The goal line of [b]: "I can talk about food · 31 of 40 · 9 to go", its items past
 /// Learning out of all of them, as the tree's bar counts. A skill with nothing to go reads
 /// "ready": it waits for "I did it".
@@ -831,17 +825,20 @@ String goalLineOf(SkillBranch b) {
 /// (inGateOrder, goal_tree_widget.dart) that is open (growing or ready) and holds items. A
 /// skill waits behind the skill its gate names, also when it ends first. The level-up line compares each level skill,
 /// Listening then Conversation, before [day] and with it, and names the first that crossed a
-/// level: one line, never two.
+/// level: one line, never two. [mergedWords] are the words the lessons merged into another,
+/// which the goal line counts with that word (`goalItemState`, goal_model.dart).
 SessionMoments sessionMomentsOf({
   required int day,
   required ItemCatalog catalog,
   required Map<String, MasteryState> mastery,
   GoalSnapshot goals = GoalSnapshot.empty,
+  MergedWords mergedWords = const {},
 }) {
   String? goalLine;
   final main = mainGoalOf(goals.bigGoals);
   if (main != null) {
-    final open = goalTreeOf(main, goals.smallGoals, mastery)
+    final open = goalTreeOf(main, goals.smallGoals, mastery,
+            mergedWords: mergedWords)
         .branches
         .where((b) =>
             b.total > 0 &&
@@ -1530,28 +1527,37 @@ class _SessionWidgetState extends State<SessionWidget> {
     await _saveDay(_index, completed: true);
     if (!mounted) return;
     // The card shows at once. The moments wait on a goal read that can be slow on a poor
-    // network, so they fill in when it returns.
+    // network, so they fill in when it returns. The merged words wait on the ready sheets,
+    // so the goal line counts them once those load.
     setState(() {
       _end = end;
       _stopAt = null;
       _moments = SessionMoments.none;
       _phase = _Phase.end;
     });
-    final moments = await _loadMoments();
+    final momentsOf = await _loadMoments();
     if (!mounted || _phase != _Phase.end) return;
+    final moments = momentsOf(const {});
     setState(() => _moments = moments);
+    // Only the goal line reads the merged words.
+    if (moments.goalLine == null) return;
+    final merged = await loadMergedWords();
+    if (merged.isEmpty || !mounted || _phase != _Phase.end) return;
+    setState(() => _moments = momentsOf(merged));
   }
 
-  /// The end card's moments ([sessionMomentsOf]) over the goals and the mastery states now. A
-  /// goal load that fails is reported and read as no goals, so the card shows no goal line. A
-  /// mastery read that fails is reported and shows no moments. Neither stops the end.
-  Future<SessionMoments> _loadMoments() async {
+  /// The end card's moments ([sessionMomentsOf]) over the goals and the mastery states now,
+  /// given the merged words. A goal load that fails is reported and read as no goals, so the
+  /// card shows no goal line. A mastery read that fails is reported and shows no moments.
+  /// Neither stops the end.
+  Future<SessionMoments Function(MergedWords mergedWords)>
+      _loadMoments() async {
     final Map<String, MasteryState> mastery;
     try {
       mastery = await widget.store.allMastery();
     } catch (e, s) {
       reportCaught(e, s, reason: "while reading the session end's moments");
-      return SessionMoments.none;
+      return (_) => SessionMoments.none;
     }
     var goals = GoalSnapshot.empty;
     try {
@@ -1559,11 +1565,13 @@ class _SessionWidgetState extends State<SessionWidget> {
     } catch (e, s) {
       reportCaught(e, s, reason: "while loading the goals of the session end");
     }
-    return sessionMomentsOf(
+    final loaded = goals;
+    return (mergedWords) => sessionMomentsOf(
         day: _plan.day,
         catalog: widget.catalog,
         mastery: mastery,
-        goals: goals);
+        goals: loaded,
+        mergedWords: mergedWords);
   }
 
   /// Runs [go] for a tap on the card of [from], after leaving that card for loading. A tap

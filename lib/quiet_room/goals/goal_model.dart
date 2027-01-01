@@ -16,6 +16,9 @@
 //   measure.
 // - A self-assessment ([SelfAssessment]) is the one-tap completion check of a small goal.
 // - [skillStatus] says whether a small goal is locked, growing, ready or done.
+// - [goalItemState] is the one read of a skill or goal item's mastery state (plan
+//   2026-12-30-lesson-end-and-fixes, Task 2.1, #673, PIN-2, PIN-7): a word the lessons merged
+//   into another ([MergedWords]) reads that word's state.
 // - [pointsForGoal] and [pointsAcrossGoals] apply the points rules: a unit counts once across
 //   goals, items Mastered before a goal began do not count for it, an item counts on the day it
 //   reaches Mastered and a can-do on the day its skill is done.
@@ -188,11 +191,12 @@ class Measure {
     );
   }
 
-  /// The app judges the learning measure: the goal's items past Learning.
+  /// The app judges the learning measure: the goal's items past Learning, which the learner
+  /// reads as "grown".
   static const Measure learningByApp = Measure(
       kind: MeasureKind.learning,
       judge: MeasureJudge.app,
-      description: 'Its words and grammar past Learning');
+      description: 'Its words and grammar grown');
 
   /// The learner judges the real-world measure: the milestone, all 3 success questions "yes".
   static const Measure milestoneByLearner = Measure(
@@ -587,6 +591,13 @@ class SelfAssessment {
       };
 }
 
+/// The skill name in a goal line: the can-do with its closing period trimmed. A can-do is a
+/// full sentence, and the model has no short skill name (PIN-5). Pure.
+String skillNameOf(String canDo) {
+  final s = canDo.trim();
+  return s.endsWith('.') ? s.substring(0, s.length - 1).trimRight() : s;
+}
+
 /// The gate skills of [goal] that are not done yet. A gate id that names no small goal in
 /// [goals] stays shut.
 List<String> openGates(SmallGoal goal, Iterable<SmallGoal> goals) {
@@ -600,14 +611,30 @@ List<String> openGates(SmallGoal goal, Iterable<SmallGoal> goals) {
   ];
 }
 
+/// The words the lessons merged into another word of their sheet, each id to its partner's id
+/// (`mergedWordsOf`, lesson_builder.dart). No lesson teaches a merged-away id.
+typedef MergedWords = Map<String, String>;
+
+/// The state of the skill or goal item [itemId] in [mastery]: the one alias lookup (#673). A
+/// merged-away id in [mergedWords] reads its partner's state, so a word grows for both ids at
+/// once. Any other id reads its own. Null is an item not met. Nothing stored changes. Pure.
+///
+/// Every reader that judges a skill or goal item's state reads it here (PIN-7). A function
+/// that takes a `leftLearning` test expects one built over it (`leftLearningIn`,
+/// goal_tree_widget.dart). [S] is the `MasteryState` of mastery_rule.dart, which this model
+/// does not import.
+S? goalItemState<S>(
+        String itemId, Map<String, S> mastery, MergedWords mergedWords) =>
+    mastery[mergedWords[itemId] ?? itemId];
+
 /// How many of [goal]'s items have left Learning: the length of its bar on the tree.
 int itemsPastLearning(SmallGoal goal,
         {required bool Function(String itemId) leftLearning}) =>
     goal.itemIds.where(leftLearning).length;
 
 /// The status of [goal] among [goals]. [leftLearning] says whether an item has left Learning
-/// (waiting for a surprise check, or Mastered). An item the learner has not met is still in
-/// Learning for this purpose.
+/// (waiting for a surprise check, or Mastered), read through [goalItemState]. An item the
+/// learner has not met is still in Learning for this purpose.
 SkillStatus skillStatus(
   SmallGoal goal,
   Iterable<SmallGoal> goals, {

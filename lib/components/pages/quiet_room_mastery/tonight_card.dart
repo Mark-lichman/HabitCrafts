@@ -86,7 +86,7 @@ import '/quiet_room/goals/milestone_reminder.dart';
 import '/quiet_room/lessons/daily_choosing.dart'
     show LessonStanding, readLessonStanding;
 import '/quiet_room/lessons/lesson_builder.dart'
-    show courseLessonSheets, withOwnSheetItems;
+    show courseLessonSheets, mergedWordsOf, withOwnSheetItems;
 import '/quiet_room/lessons/lesson_end_widget.dart'
     show kSeeYourTree, stageIcon, stageName;
 import '/quiet_room/lessons/lesson_model.dart' show Lesson, LessonSheet;
@@ -100,7 +100,7 @@ import '/quiet_room/tree/learning_tree.dart'
 import '/quiet_room/tree/tree_panel_widget.dart' show lessonPillLabel;
 import '/quiet_room/tree/tree_term_info.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
-    show mainGoalIdOf, openMainGoalTree;
+    show leftLearningIn, mainGoalIdOf, openMainGoalTree;
 import '/quiet_room/quiet_room_nav_bar.dart'
     show QuietRoomTab, goToQuietRoomTab;
 import '/components/pages/quiet_room_library/quiet_room_library_widget.dart'
@@ -304,11 +304,19 @@ bool _pastLearning(MasteryState? state) => switch (state?.status) {
 /// show the same counts. Only attempts on or before [today] count. With an open small goal in
 /// [goals], only its items count, and a small goal that is ready now and was not before today's
 /// first answer is named. An item [lookup] does not know is skipped.
+///
+/// A goal item that the lessons merged into another word ([mergedWords]) reads that word's
+/// state ([goalItemState]), so a skill is ready once the words its lessons teach are. The two
+/// ids are one word here: it counts once, by the word the lessons teach.
 LessonMoved lessonMovedOf(List<Attempt> attempts, ItemLookup lookup, int today,
-    {GoalSnapshot goals = GoalSnapshot.empty}) {
+    {GoalSnapshot goals = GoalSnapshot.empty,
+    MergedWords mergedWords = const {}}) {
   final open = goals.openSmallGoals();
   final onGoal = open.isNotEmpty;
-  final goalItems = {for (final s in open) ...s.itemIds};
+  final goalItems = {
+    for (final s in open)
+      for (final id in s.itemIds) mergedWords[id] ?? id
+  };
   final now = <String, MasteryState>{};
   final morning = <String, MasteryState>{};
   var checks = 0;
@@ -338,6 +346,9 @@ LessonMoved lessonMovedOf(List<Attempt> attempts, ItemLookup lookup, int today,
     }
   }
   final all = goals.smallGoals;
+  bool readyIn(SmallGoal s, Map<String, MasteryState> states) =>
+      skillStatus(s, all, leftLearning: leftLearningIn(states, mergedWords)) ==
+      SkillStatus.ready;
   return LessonMoved(
     onGoal: onGoal,
     leftLearning: left,
@@ -345,21 +356,16 @@ LessonMoved lessonMovedOf(List<Attempt> attempts, ItemLookup lookup, int today,
     mastered: mastered,
     ready: [
       for (final s in open)
-        if (skillStatus(s, all, leftLearning: (id) => _pastLearning(now[id])) ==
-                SkillStatus.ready &&
-            skillStatus(s, all,
-                    leftLearning: (id) => _pastLearning(morning[id])) !=
-                SkillStatus.ready)
-          s.canDo,
+        if (readyIn(s, now) && !readyIn(s, morning)) s.canDo,
     ],
   );
 }
 
-/// The done card's moved line: "On your goal: 2 left Learning · 3 checks passed · 1
-/// Mastered", or "Today: ..." with no goal, or a plain line when nothing moved.
+/// The done card's moved line: "On your goal: 2 grown · 3 checks passed · 1 Mastered", or
+/// "Today: ..." with no goal, or a plain line when nothing moved.
 String movedLine(LessonMoved m) {
   final parts = [
-    if (m.leftLearning > 0) '${m.leftLearning} left Learning',
+    if (m.leftLearning > 0) '${m.leftLearning} grown',
     if (m.checksPassed > 0)
       m.checksPassed == 1
           ? '1 check passed'
@@ -368,8 +374,8 @@ String movedLine(LessonMoved m) {
   ];
   if (parts.isEmpty) {
     return m.onGoal
-        ? 'On your goal: nothing left Learning today.'
-        : 'Nothing left Learning today.';
+        ? 'On your goal: nothing grown today.'
+        : 'Nothing grown today.';
   }
   return '${m.onGoal ? 'On your goal' : 'Today'}: ${parts.join(' · ')}';
 }
@@ -863,6 +869,9 @@ class TonightCard extends StatelessWidget {
     final picked = await showModalBottomSheet<Lesson>(
       context: context,
       isScrollControlled: true,
+      // Without it the sheet drops the top inset, and a long list puts the title under the
+      // status bar (#674).
+      useSafeArea: true,
       builder: (sheet) {
         final t = QuietRoomTokens.of(sheet);
         return SafeArea(
@@ -1240,7 +1249,7 @@ class TonightPanelState extends State<TonightPanel>
       final moved = launch.decision == LaunchDecision.firstLaunch
           ? null
           : lessonMovedOf(await store.attempts(), catalog.byId, launch.day,
-              goals: goals);
+              goals: goals, mergedWords: mergedWordsOf(lessons));
       final home = await readHomeLesson(store, lessons, catalog.byId);
       final discuss = await _discussCount(store);
       final flags = await _todayFlags(store);

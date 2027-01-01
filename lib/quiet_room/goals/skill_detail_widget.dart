@@ -6,21 +6,29 @@
 // (goal_tree_widget.dart) or from "Part of" on an item page.
 //
 // From the top: a back link to the goal's tree, the can-do, the key phrase, the milestone, how
-// many items are past Learning and "N already yours" (items Mastered before the skill began,
-// [alreadyYours]). Then the items in three sections with counts: Mastered, Waiting for a check
-// and Learning ([skillItemPlaceOf], the item page's own split). The grammar points sit in their
-// own Patterns section. Each row names its state, and a Learning row shows its W/S/H/P tick
-// dots. A word whose kana another word of the skill shares shows its English beside it
-// (item_label.dart; onboarding plan 2026-12-11, Task 5, #396). No row shows a date or a
-// countdown. Tapping an item the catalog knows opens its item page. When every item has left
-// Learning and the gate is open, "I did it" opens the completion self-assessment
-// (self_assessment_widget.dart, Task 17). While an item is still in Learning, the screen says
-// "I did it" opens later.
+// many items are past Learning ("2 of 3 grown", with [kGrownMeansLine] under it) and
+// "N already yours" (items Mastered before the skill began, [alreadyYours]). Then the items in
+// three sections with counts: Mastered, Waiting for a check and Learning ([skillItemPlaceOf], the
+// item page's own split). The grammar points sit in their own Patterns section. Each row names its
+// state, and a Learning row shows its W/S/H/P tick dots. A word whose kana another word of the
+// skill shares shows its English beside it (item_label.dart; onboarding plan 2026-12-11, Task 5,
+// #396). No row shows a date or a countdown. Tapping an item the catalog knows opens its item
+// page. When every item has left Learning and the gate is open, "I did it" opens the completion
+// self-assessment (self_assessment_widget.dart, Task 17). While an item is still in Learning, the
+// screen says "I did it" opens later.
 //
 // "Practice them now" (design update plan 2026-12-06, Task 11) opens the item page's practice
 // session ([PracticeSessionWidget], item_detail_widget.dart) over the skill's Learning items
 // the catalog can ask. It is the session the lesson and topic pages open: the drills' due
 // rule, no day record. It shows only while such an item is left.
+//
+// A word the lessons merged into another word reads that word's state everywhere on the screen
+// (`goalItemState`, goal_model.dart, plan 2026-12-30-lesson-end-and-fixes, Task 2.1, #673), and
+// "Practice them now" asks that word in its place. A tap on its row opens that word's item page.
+// The catalog holds no item for a merged-away word of an uploaded sheet, so its row shows the
+// label of the word it joined (Task 4.3). The merged words load after the states show
+// (`loadMergedWords`, lesson_builder.dart), and the items of the learner's own ready sheets join
+// the catalog with them (`withOwnSheetItems`).
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -44,10 +52,15 @@ import '/components/pages/quiet_room_mastery/session_widget.dart'
     show SessionProbeBuilder;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
+import '/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets, loadMergedWords, withOwnSheetItems;
+import '/quiet_room/lessons/lesson_end_widget.dart' show stageName;
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/progress_marks.dart' show FormatTickRow;
 import '/quiet_room/quiet_room_controls.dart'
     show QrPrimaryButton, QrSecondaryButton;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/tree/learning_tree.dart' show ItemStage;
 import 'goal_model.dart';
 import 'goal_setup_widget.dart' show dayLabel;
 import 'goal_source.dart';
@@ -72,11 +85,16 @@ const String kBackToGoalLine = 'Back to the goal';
 /// 11).
 const String kPracticeThemNow = 'Practice them now';
 
+/// What "grown" means, under the count (plan 2026-12-30-lesson-end-and-fixes, Task 3.1, #672).
+/// An item past Learning is at the bud stage or further, and [stageName] names that stage.
+final String kGrownMeansLine =
+    'Grown means ${stageName(ItemStage.bud)} or further.';
+
 /// Where one item of a skill stands.
 enum SkillItemState { mastered, waiting, learning }
 
-/// The state of an item in [state], for the skill's gate and its "past Learning" count. No
-/// state yet, or New, reads as learning.
+/// The state of an item in [state], for the skill's gate and its "grown" count. No state yet,
+/// or New, reads as learning.
 SkillItemState skillItemStateOf(MasteryState? state) => switch (state?.status) {
       MasteryStatus.mastered => SkillItemState.mastered,
       MasteryStatus.waiting => SkillItemState.waiting,
@@ -93,9 +111,12 @@ SkillItemState skillItemPlaceOf(MasteryState? state) =>
         : skillItemStateOf(state);
 
 /// How many of [skill]'s items were Mastered before the skill began: the ones already yours.
-int alreadyYours(SmallGoal skill, Map<String, MasteryState> mastery) =>
+/// A word in [mergedWords] reads the word it joined ([goalItemState]).
+int alreadyYours(SmallGoal skill, Map<String, MasteryState> mastery,
+        {MergedWords mergedWords = const {}}) =>
     skill.itemIds
-        .where((id) => switch (mastery[id]?.masteredOn) {
+        .where((id) =>
+            switch (goalItemState(id, mastery, mergedWords)?.masteredOn) {
               final int day => day < skill.startDay,
               null => false,
             })
@@ -136,7 +157,8 @@ class SkillDetailWidget extends StatefulWidget {
   /// Null uses the app's one shared store (`sharedJpStore`).
   final JpStore? store;
 
-  /// Null loads the shipped catalog. Without one, each item shows its id.
+  /// Null loads the shipped catalog. Without one, each item shows its id, except an item of the
+  /// learner's own ready sheets once those load.
   final ItemCatalog? catalog;
 
   /// The clock "Practice them now" answers on.
@@ -151,6 +173,12 @@ class SkillDetailWidget extends StatefulWidget {
 
 class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   JpStore? _store;
+
+  /// The catalog the caller passed, or the shipped one. The goal tree and the self-assessment
+  /// take it as it is.
+  ItemCatalog? _course;
+
+  /// [_course] with the items of the learner's own ready sheets, once they load.
   ItemCatalog? _catalog;
   SmallGoal? _skill;
 
@@ -161,6 +189,9 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   /// Every small goal on the account, for the skill's gate.
   List<SmallGoal> _all = const [];
   Map<String, MasteryState> _mastery = const {};
+
+  /// The words the lessons merged into another word. None until they load.
+  MergedWords _mergedWords = const {};
   bool _loaded = false;
   Object? _error;
 
@@ -181,6 +212,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         old.store != widget.store ||
         old.catalog != widget.catalog) {
       _store = null;
+      _course = null;
       _catalog = null;
       _skill = null;
       _loaded = false;
@@ -203,7 +235,8 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
           : goals.bigGoals.where((g) => g.id == skill.bigGoalId).firstOrNull;
       if (mounted && load == _loads) {
         setState(() {
-          _catalog ??= widget.catalog;
+          _course ??= widget.catalog;
+          _catalog ??= _course;
           _skill = skill;
           _goal = goal;
           _source = source;
@@ -212,7 +245,18 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
           _loaded = true;
         });
       }
-      if (skill != null && skill.itemIds.isNotEmpty) await _loadCatalog(load);
+      if (skill != null && skill.itemIds.isNotEmpty) {
+        await _loadCatalog(load);
+        List<LessonSheet>? sheets;
+        final merged = await loadMergedWords(
+            () async => sheets = await courseLessonSheets());
+        if (mounted && load == _loads) {
+          setState(() {
+            _mergedWords = merged;
+            _addOwnSheets(sheets);
+          });
+        }
+      }
     } catch (e, s) {
       reportCaught(e, s,
           reason: 'while loading the skill detail of ${widget.skillId}');
@@ -221,16 +265,33 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   }
 
   /// Loads the shipped catalog for the item names, after the states show. Until it loads, or
-  /// if it fails, each item shows its id.
+  /// if it fails, each item shows its id. The items of the learner's own ready sheets join
+  /// later ([_addOwnSheets]), and then show their labels even with no shipped catalog.
   Future<void> _loadCatalog(int load) async {
-    if (_catalog != null) return;
+    if (_course != null) return;
     try {
       final catalog = await ItemCatalog.load();
-      if (mounted && load == _loads) setState(() => _catalog = catalog);
+      if (mounted && load == _loads) {
+        setState(() => _catalog = _course = catalog);
+      }
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the skill detail catalog');
     }
   }
+
+  /// Adds the items of the learner's own ready sheets among [sheets] to the catalog, since the
+  /// shipped catalog holds none of them. With no shipped catalog they stand alone. Null
+  /// [sheets], as after a failed lesson load, changes nothing.
+  void _addOwnSheets(List<LessonSheet>? sheets) {
+    if (sheets == null) return;
+    final all = withOwnSheetItems(_course ?? ItemCatalog.noCourse, sheets);
+    if (all.items.isNotEmpty) _catalog = all;
+  }
+
+  /// The item that names the row of [id]: its own, or the one of the word it joined when the
+  /// catalog holds none for a merged-away id. Null when the catalog holds neither.
+  ItemDef? _itemOf(String id) =>
+      _catalog?.byId(id) ?? _catalog?.byId(_mergedWords[id] ?? id);
 
   Future<void> _openSelfAssessment(SmallGoal skill) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -238,20 +299,25 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         skillId: skill.id,
         goals: _source,
         store: _store,
-        catalog: _catalog,
+        catalog: _course,
       ),
     ));
     if (mounted) await _load();
   }
 
+  /// The state of the skill's item [id] ([goalItemState]).
+  MasteryState? _stateOf(String id) =>
+      goalItemState(id, _mastery, _mergedWords);
+
   /// The skill's items in Learning that the catalog can ask, in the skill's order: the ones
-  /// "Practice them now" opens. Empty until the catalog loads.
+  /// "Practice them now" opens. A merged-away word gives the word it joined, once, since only
+  /// that word's answers move the skill. Empty until the catalog loads.
   List<ItemDef> _learningItems(SmallGoal skill) {
     final catalog = _catalog;
     if (catalog == null) return const [];
     return [
-      for (final id in skill.itemIds.toSet())
-        if (skillItemPlaceOf(_mastery[id]) == SkillItemState.learning)
+      for (final id in {for (final i in skill.itemIds) _mergedWords[i] ?? i})
+        if (skillItemPlaceOf(_stateOf(id)) == SkillItemState.learning)
           if (catalog.byId(id) case final item?
               when item.scoredProbes.isNotEmpty)
             item
@@ -279,8 +345,11 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
     if (mounted) await _load();
   }
 
+  /// Opens the item page of [itemId]. A merged-away word opens the word it joined, whose
+  /// answers move the skill.
   Future<void> _openItem(String itemId) async {
-    await openItemDetail(context, itemId, store: _store, catalog: _catalog);
+    await openItemDetail(context, _mergedWords[itemId] ?? itemId,
+        store: _store, catalog: _catalog);
     if (mounted) await _load();
   }
 
@@ -301,13 +370,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         ),
       );
     }
-    final past = skill.itemIds
-        .where(
-            (id) => skillItemStateOf(_mastery[id]) != SkillItemState.learning)
-        .length;
-    final status = skillStatus(skill, _all,
-        leftLearning: (id) =>
-            skillItemStateOf(_mastery[id]) != SkillItemState.learning);
+    bool left(String id) =>
+        skillItemStateOf(_stateOf(id)) != SkillItemState.learning;
+    final past = itemsPastLearning(skill, leftLearning: left);
+    final status = skillStatus(skill, _all, leftLearning: left);
     // The grammar points go under Patterns. Every other item, one the catalog lacks included,
     // goes to the section of its place.
     final patterns = <String>[];
@@ -316,10 +382,10 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
       if (_catalog?.byId(id)?.kind == ItemKind.grammar) {
         patterns.add(id);
       } else {
-        placed[skillItemPlaceOf(_mastery[id])]!.add(id);
+        placed[skillItemPlaceOf(_stateOf(id))]!.add(id);
       }
     }
-    final mine = alreadyYours(skill, _mastery);
+    final mine = alreadyYours(skill, _mastery, mergedWords: _mergedWords);
     final practice = _learningItems(skill);
     return QrStudyScaffold(
       child: ListView(
@@ -342,8 +408,11 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
                 style: qrText(t, size: 14, color: t.ink)),
           ],
           const SizedBox(height: 6),
-          Text('$past of ${skill.itemIds.length} past Learning',
+          Text('$past of ${skill.itemIds.length} grown',
               style: qrText(t, size: 14, color: t.inkMuted)),
+          Text(kGrownMeansLine,
+              key: const ValueKey('skill-grown-means'),
+              style: qrText(t, size: 13, color: t.inkMuted)),
           if (mine > 0)
             Text(alreadyYoursLine(mine),
                 key: const ValueKey('skill-already-yours'),
@@ -436,7 +505,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         goalId: skill.bigGoalId,
         goals: _source,
         store: _store,
-        catalog: _catalog,
+        catalog: _course,
       ),
     ));
   }
@@ -456,7 +525,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
                   size: 13, weight: FontWeight.w600, color: t.inkMuted)),
           const SizedBox(height: 2),
           for (final id in ids)
-            _row(t, id, skillItemPlaceOf(_mastery[id]), sameKana),
+            _row(t, id, skillItemPlaceOf(_stateOf(id)), sameKana),
         ],
       ),
     );
@@ -464,22 +533,23 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
 
   /// The kana that two or more of the skill's words share, across every section (#396).
   Set<String> get _sameKana {
-    final catalog = _catalog;
     final skill = _skill;
-    if (catalog == null || skill == null) return const {};
+    if (skill == null) return const {};
     return sameKanaOf([
       for (final id in skill.itemIds)
-        if (catalog.byId(id) case final item?) item
+        if (_itemOf(id) case final item?) item
     ]);
   }
 
-  /// One item: its heading and its state. A word whose kana another of the skill's words
-  /// shares shows its English beside it ([itemListLabel], #396). A Learning row adds the
-  /// item's W/S/H/P tick dots, when the catalog knows its formats. No row shows a date.
+  /// One item: its heading and its state. A merged-away word with no item of its own shows the
+  /// heading of the word it joined ([_itemOf]), and keeps its own key. A word whose kana
+  /// another of the skill's words shares shows its English beside it ([itemListLabel], #396).
+  /// A Learning row adds the item's W/S/H/P tick dots, when the catalog knows its formats. No
+  /// row shows a date.
   Widget _row(QuietRoomTokens t, String id, SkillItemState state,
       Set<String> sameKana) {
-    final item = _catalog?.byId(id);
-    final s = _mastery[id];
+    final item = _itemOf(id);
+    final s = _stateOf(id);
     return InkWell(
       key: ValueKey('skill-item-$id'),
       onTap: item == null ? null : () => _openItem(id),

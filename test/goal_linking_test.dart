@@ -504,4 +504,36 @@ void main() {
       expect(caught.reports.single.error, isA<TimeoutException>());
     });
   });
+
+  // The goal tree and the lesson session page both read the links here.
+  group('signedInSheetGoals', () {
+    test('gives the links of the load it is given', () async {
+      final caught = CaughtCapture();
+      expect(
+          await signedInSheetGoals(
+              load: () async => {
+                    _id: {'k1'}
+                  }),
+          {
+            _id: {'k1'}
+          });
+      expect(caught.stop(), isEmpty);
+    });
+
+    test('gives none when nobody is signed in, with no report', () async {
+      final caught = CaughtCapture();
+      expect(await signedInSheetGoals(), isEmpty);
+      expect(caught.stop(), isEmpty);
+    });
+
+    test('gives none when the load fails, and reports it', () async {
+      final caught = CaughtCapture();
+      final failure = StateError('no links');
+      expect(
+          await signedInSheetGoals(load: () => Future.error(failure)), isEmpty);
+      final report = caught.stop().single;
+      expect(report.error, same(failure));
+      expect(report.reason, kGoalLinksReadReason);
+    });
+  });
 }

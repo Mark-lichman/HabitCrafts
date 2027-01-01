@@ -31,7 +31,8 @@
 // No try gives its answer away (Task 25, D18 to D20), by the rules `lean.py` keeps:
 // * two words of a sheet with the same kana and the same surface are one item, its meanings
 //   joined; with two surfaces they stay two, each marked [LessonItem.sameKana] so every list
-//   labels it with its meaning ([LessonItem.listLabel]);
+//   labels it with its meaning ([LessonItem.listLabel]). No lesson teaches the id of a word
+//   that joined another, and a skill can still list it, so [mergedWordsOf] names its partner;
 // * a fill-the-key try is typed, so it offers no endings of other patterns; `lean.warnings`
 //   names a key that is a fixed tail of every example;
 // * a `staff` line's wrong meanings come from sentences that share a word with it first,
@@ -44,10 +45,11 @@
 // existing words and grammar files: [loadLessonSheets]. The learner's own sheets follow,
 // once each is ready (Looks right): [withReadySheets]. The course catalog holds none of
 // their items, so [ownSheetItems] makes them, and [withOwnSheetItems] and
-// [lookupWithOwnSheets] add them to the catalog that the fold, the tree, the daily plan and
-// the core skills read. A replay of the study record erases the mastery of an id its lookup does not know,
-// so every replay reads [replayLookup], which holds the same items. The build is pure: the
-// same records always give the same lessons, with no clock and no random source.
+// [lookupWithOwnSheets] add them to the catalog that the fold, the tree, the daily plan, the
+// core skills, skill detail, the sheet lesson page and the lesson session read. A replay of
+// the study record erases the mastery of an id its lookup does not know, so every replay
+// reads [replayLookup], which holds the same items. The build is pure: the same records
+// always give the same lessons, with no clock and no random source.
 //
 // Each lesson of a ready sheet takes a Little tree skill from its material's skill map and
 // the upload's sheet skill ([lessonSkill] in skill_mapping.dart, plan
@@ -63,6 +65,7 @@ import '../../components/pages/quiet_room_mastery/jp_store.dart'
     show ItemLookup;
 import '../course_source.dart' show CourseNoMaterial;
 import '../course_source_firebase.dart' show readySheets, readySheetsStrict;
+import '../goals/goal_model.dart' show MergedWords;
 import '../lesson_catalog.dart';
 import '../report_caught.dart';
 import 'lesson_model.dart';
@@ -223,8 +226,53 @@ Future<List<LessonSheet>> withReadySheets(
           sheetSkill: r.sheetSkill,
           subject: r.subject,
           sourceName: r.sourceName,
-          addedAt: r.addedAt),
+          addedAt: r.addedAt,
+          mergedInto: s.mergedInto),
   ];
+}
+
+// ---------------------------------------------------------------------------
+// The words merged away
+
+/// The words the same-kana rule folded away on [sheets], course and uploaded, each to its
+/// partner, the word it joined ([LessonSheet.mergedInto], plan
+/// 2026-12-30-lesson-end-and-fixes, Task 2.1, #673, PIN-2, PIN-10). `goalItemState` in
+/// goal_model.dart reads a skill's item through it.
+///
+/// An id that a lesson of another sheet teaches earns its own state, so it is not merged
+/// away. An id folded on two sheets keeps its first partner. Null [sheets], as after a failed
+/// lesson load, gives none. Pure.
+MergedWords mergedWordsOf(Iterable<LessonSheet>? sheets) {
+  final all = [...?sheets];
+  if (all.every((s) => s.mergedInto.isEmpty)) return const {};
+  final taught = {
+    for (final s in all)
+      for (final l in s.lessons)
+        for (final i in l.items) i.id
+  };
+  final out = <String, String>{};
+  for (final s in all) {
+    for (final e in s.mergedInto.entries) {
+      if (!taught.contains(e.key)) out.putIfAbsent(e.key, () => e.value);
+    }
+  }
+  return out;
+}
+
+/// [mergedWordsOf] the lessons [load] reads, for a screen that reads no lesson itself. An
+/// account with no material has none. A failed load is reported and gives none, so the screen
+/// still shows, and a merged-away word then reads its own state. Never throws.
+Future<MergedWords> loadMergedWords(
+    [Future<List<LessonSheet>> Function() load = courseLessonSheets]) async {
+  try {
+    return mergedWordsOf(await load());
+  } on CourseNoMaterial {
+    // quiet: no material is a state of the account, not a fault; no word is merged
+    return const {};
+  } catch (e, s) {
+    reportCaught(e, s, reason: 'while loading the merged words');
+    return const {};
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -424,7 +472,10 @@ const String kMeaningJoin = '; ';
 /// the surface of an earlier word joins it, its meaning added once with [kMeaningJoin]. A
 /// `kanji` item joins only a `kanji` item (D13). A word whose kana another word still shares
 /// is marked [LessonItem.sameKana].
-List<_Word> _sameKanaRule(List<_Word> words) {
+///
+/// Each word that joins adds its id to [mergedInto], to the id of the word it joined
+/// ([LessonSheet.mergedInto]). A word that carries the same id as that word adds no pair.
+List<_Word> _sameKanaRule(List<_Word> words, Map<String, String> mergedInto) {
   final out = <_Word>[];
   final first = <(String, String, bool), int>{};
   for (final w in words) {
@@ -436,6 +487,8 @@ List<_Word> _sameKanaRule(List<_Word> words) {
       out.add(w);
       continue;
     }
+    final partner = out[at].item.id;
+    if (w.item.id != partner) mergedInto.putIfAbsent(w.item.id, () => partner);
     final en = out[at].item.en;
     if (w.item.en.isEmpty || en.split(kMeaningJoin).contains(w.item.en)) {
       continue;
@@ -471,12 +524,16 @@ class _Extra {
 }
 
 class _Sheet {
-  const _Sheet(this.id, this.number, this.title, this.words, this.extras);
+  const _Sheet(this.id, this.number, this.title, this.words, this.extras,
+      this.mergedInto);
 
   final String id;
   final int? number;
   final String title;
   final List<_Word> words;
+
+  /// The word ids [_sameKanaRule] folded away, each to the id it joined.
+  final Map<String, String> mergedInto;
   final List<_Extra> extras;
 }
 
@@ -542,6 +599,7 @@ int? _numberOf(String sheetId) {
 }
 
 _Sheet _fromLean(LeanSheet s) {
+  final mergedInto = <String, String>{};
   final words = _sameKanaRule([
     for (final i in s.items)
       _Word(
@@ -559,7 +617,7 @@ _Sheet _fromLean(LeanSheet s) {
         i.surface,
         readings: i.isKanji ? [...i.on, ...i.kun] : const [],
       ),
-  ]);
+  ], mergedInto);
   final sentenceWords = [for (final e in s.examples) _sentenceWords(e, words)];
   List<String> meanings(int k) => _meaningChoices(s.examples, sentenceWords, k);
   final extras = <_Extra>[];
@@ -618,7 +676,7 @@ _Sheet _fromLean(LeanSheet s) {
       for (final cell in _tableTries(id, t)) [cell]
     ], const []));
   }
-  return _Sheet(s.id, _numberOf(s.id), s.title, words, extras);
+  return _Sheet(s.id, _numberOf(s.id), s.title, words, extras, mergedInto);
 }
 
 final RegExp _endMarks = RegExp(r'[。、？！]+$');
@@ -837,6 +895,7 @@ String _explainOf(Map<String, Object?> raw, String id) {
 _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
     Map<String, Object?> raw) {
   final id = 'L${number.toString().padLeft(2, '0')}';
+  final mergedInto = <String, String>{};
   final words = _sameKanaRule([
     for (final w in lesson?.items ?? const <JpWord>[])
       _Word(
@@ -852,7 +911,7 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
         [w.kana, ...w.kanji],
         w.kanji.isEmpty ? w.kana : w.kanji.join('・'),
       ),
-  ]);
+  ], mergedInto);
   final extras = <_Extra>[];
   for (final p in grammar?.points ?? const <GrammarPoint>[]) {
     final tries = _Tries()
@@ -906,7 +965,7 @@ _Sheet _fromCourse(int number, JpLesson? lesson, GrammarLesson? grammar,
       [...p.examples.map((e) => e.jp), ...p.practice.map((q) => q.prompt)],
     ));
   }
-  return _Sheet(id, number, grammar?.title ?? '', words, extras);
+  return _Sheet(id, number, grammar?.title ?? '', words, extras, mergedInto);
 }
 
 // ---------------------------------------------------------------------------
@@ -1242,5 +1301,6 @@ LessonSheet _cut(_Sheet s,
       id: s.id,
       number: s.number,
       title: s.title,
-      lessons: List.unmodifiable(lessons));
+      lessons: List.unmodifiable(lessons),
+      mergedInto: Map.unmodifiable(s.mergedInto));
 }

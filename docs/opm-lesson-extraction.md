@@ -12,6 +12,7 @@ Seven OPDs in `opm-lesson-extraction.drawio` (page tabs at the bottom of draw.io
 - **SD5 — Studying**: the app side. Lessons enter a daily review queue, the learner answers one
   card at a time, and every answer is graded, scheduled and judged for mastery. A card links to
   its lesson, a spoken answer is scored by Azure, and a Discuss mark keeps an item for the tutor.
+  A lesson ends on What Grew, which shows how the lesson's skill and goal grew.
 - **SD6 — Mastery Judging**: the in-zoom of the Learning and Mastery rule: four states (new,
   learning, waiting, mastered), what counts toward Mastered, what counts for nothing, the modes
   (type it, see it, say it) and the sentence rotation. Updated 2026-11-07 (plan 2026-11-06,
@@ -277,6 +278,23 @@ OPL sentences:
     export and import. No **Grading**, **Scheduling**, **Planning**, or **Mastery Judging** reads
     it, so a mark changes no grade and no schedule. The tutor never needs the app (plan
     2026-11-06, PIN-6).
+16. **What Grew** is the lesson end, after a lesson's last answer
+    (`lib/quiet_room/lessons/lesson_end_widget.dart`). It reads each lesson item's **Mastery
+    State** before the run and after it, and the skill and goal links of the goal tree
+    (`lib/quiet_room/goals/`). It shows each item's stage and gains, the lesson pill, and a skill
+    and goal block (plan 2026-12-30, PIN-1). The block follows Mark's rulings of 2026-12-31.
+    It shows one line per kind of stage move that happened, the lesson's skill as "N of M grown"
+    before and after, and the goal's "N of M skills done" count once. A ready line shows when the
+    lesson made the skill ready. When no item reached Young tree, the skill's count shows once.
+    A "Not grown yet" line shows under it only on a first run where no lesson item is at Young
+    tree or further after the run (Mark's ruling of 2026-12-31, #675). When any lesson item is
+    grown, only the count shows. A repeat shows no move lines, no "Not grown yet" line and each
+    count once. A lesson in no skill shows only the move lines. See your Little tree is the main
+    button, with Do it again beside it. The stage names are the ones `stageName()` returns:
+    Seed, Sapling, Young tree, Fruit, Full tree. Grown means Young tree or further (plan
+    2026-12-30, PIN-3). It writes no attempt, so it moves no grade, schedule or state. The
+    design doc `docs/design/lessons-and-learning-tree.md` ("The lesson end") holds the block's
+    words and its answers to the seven questions in #675.
 
 ## SD6 — Mastery Judging
 

@@ -35,6 +35,8 @@ const E = {
   instr:   'endArrow=oval;endFill=0;strokeColor=#333333;',
   agent:   'endArrow=oval;endFill=1;strokeColor=#333333;',
   effect:  'startArrow=block;startFill=1;endArrow=block;endFill=1;strokeColor=#333333;',
+  // A tagged structural link between two objects; its label names the relation.
+  tagged:  'endArrow=open;endFill=0;strokeColor=#333333;',
   invoke:  'endArrow=openThin;endFill=0;strokeColor=#e07b00;strokeWidth=2.5;dashed=1;dashPattern=10 5;',
   gapLink: 'endArrow=none;strokeColor=#b85450;strokeWidth=1.5;dashed=1;dashPattern=4 4;',
   measure: 'endArrow=none;strokeColor=#6c8ebf;strokeWidth=1.2;dashed=1;dashPattern=3 3;',
@@ -76,7 +78,7 @@ const LEGEND = (extra) => esc('<b>Legend</b><br>'
   + '<b style="color:#1f5fa9">blue ellipse = LM stage</b> (gets a DSPy signature) &#183; '
   + '<b style="color:#666">grey ellipse = deterministic</b> (plain code) &#183; '
   + '<b style="color:#b07000">orange ellipse = human</b><br>'
-  + '&#8594; solid = consumption / result &#183; &#8596; = effect &#183; &#8212;&#9675; = instrument &#183; &#8212;&#9679; = agent<br>'
+  + '&#8594; solid = consumption / result &#183; &#8596; = effect &#183; &#8212;&#9675; = instrument &#183; &#8212;&#9679; = agent &#183; &#8212;&gt; open = tagged link (object to object)<br>'
   + '<b style="color:#e07b00">&#8212; &#8212;&#8594; orange dashed = asynchronous invocation</b> (queue hop, carries an Envelope)<br>'
   + '<b style="color:#b85450">red dashed box = a gap the schema could not close</b> &#8212; see # MISSING in extraction_schemas.py'
   + (extra ? '<br>' + extra : ''));
@@ -533,6 +535,11 @@ node('MS1', S.state, 850, 1570, 55, 30, 'new', '');
 node('MS2', S.state, 910, 1570, 70, 30, 'learning', '');
 node('MS3', S.state, 985, 1570, 65, 30, 'waiting', '');
 node('MS4', S.state + 'fillColor=#fff2cc;', 1055, 1570, 75, 30, 'mastered', '');
+// The lesson end (plan 2026-12-30, PIN-1): What Grew reads the Mastery State before and after
+// a lesson run, in the stage names stageName() returns. Code: lib/quiet_room/lessons/.
+// The block follows Mark's rulings of 2026-12-31, held in docs/design/lessons-and-learning-tree.md
+// ("The lesson end"). The "Not grown yet" trigger is Mark's ruling of 2026-12-31 (#675).
+node('LEND', S.obj, 1220, 1500, 360, 210, 'What Grew', 'the lesson end, after its last answer|each item: stage and gains ' + dot + 'the lesson pill|skill and goal block (plan 2026-12-30, PIN-1):|one line per kind of stage move|the skill, N of M grown, before and after|the goal, N of M skills done, once ' + dot + 'a ready line|no item reached Young tree: the skill count shows once|Not grown yet: only if a first run ends with no lesson item grown|a repeat: no move lines, each count once|a lesson in no skill: only the move lines|See your Little tree (main) ' + dot + 'Do it again|stage names from stageName()|writes no attempt|code: lib/quiet_room/lessons/lesson_end_widget.dart');
 
 edge('consume', 'ASSET5', 'CAT5', { exit: [1, 0.5], entry: [0, 0.4] });
 edge('consume', 'CAT5', 'SEED', { exit: [0.2, 1], entry: [1, 0.5], pts: [[1040, 247]] });
@@ -572,6 +579,8 @@ edge('consume', 'SRS', 'SCH', { exit: [0, 0.5], entry: [0, 0.5], pts: [[350, 156
 edge('consume', 'MST', 'MJ', { exit: [1, 0.5], entry: [1, 0.5], pts: [[1170, 1570], [1170, 1447]], label: 'last state' });
 // Routed outside the Discuss column (DISC, DMK, R5D span x 1320 to 1580) and past LRN5b (to 1730).
 edge('instr', 'CAT5', 'MJ', { exit: [1, 0.5], entry: [1, 0.2], pts: [[1740, 135], [1740, 1425]], label: 'formats' });
+// Two objects: a tagged link, since an instrument link must end on a process.
+edge('tagged', 'MST', 'LEND', { exit: [1, 0.8], entry: [0, 0.476], label: 'read before and|after the run' });
 
 raw('LEG5', S.note, 40, 1550, 300, 170, LEGEND('<b>SD5 rule:</b> a seed is not an answer; only real answers move an item toward Mastered.'));
 

@@ -571,7 +571,7 @@ void main() {
           goals: _FixedGoals(goalOver([item.id], canDo: 'I can say hi.')));
 
       // The other word left Learning too, but it is on no goal.
-      expect(find.text('On your goal: 1 left Learning'), findsOneWidget);
+      expect(find.text('On your goal: 1 grown'), findsOneWidget);
       // The MAIN QUEST card shows the same ready line, so look inside the daily practice card.
       expect(
           find.descendant(
@@ -723,7 +723,7 @@ void main() {
       await store.setDiscuss(item.id, atUtc: at(day0 - 1).toUtc());
 
       final router = await pumpTodayWithDiscussList(tester, store);
-      const before = 'Nothing left Learning today.';
+      const before = 'Nothing grown today.';
       expect(movedLine(const LessonMoved()), before);
       expect(find.text(before), findsOneWidget);
 
@@ -742,7 +742,7 @@ void main() {
       await tester.pumpAndSettle();
       await settle(tester);
 
-      const after = 'Today: 1 left Learning';
+      const after = 'Today: 1 grown';
       expect(movedLine(const LessonMoved(leftLearning: 1)), after);
       expect(find.text(after), findsOneWidget);
       expect(find.text(before), findsNothing);
@@ -932,6 +932,34 @@ void main() {
           find.descendant(of: homeLessonCard, matching: find.text(text));
       expect(inCard(home.titleOf(second)), findsOneWidget);
       expect(inCard(home.titleOf(first)), findsNothing);
+    });
+
+    testWidgets(
+        'Choose another: with more lessons than fit the screen, the sheet title sits '
+        'below the top inset (#674)', (tester) async {
+      const inset = 48.0;
+      await pumpToday(tester, await seededStore());
+      // A phone with a status bar. pumpStudyScreen's tear-down resets the view.
+      tester.view.physicalSize = kPhoneView;
+      tester.view.padding = const FakeViewPadding(top: inset);
+      tester.view.viewPadding = const FakeViewPadding(top: inset);
+      await tester.pump();
+
+      final choose = find.byKey(const ValueKey('home-lesson-choose'));
+      await tester.ensureVisible(choose);
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+
+      final list = find.byKey(const ValueKey('home-lesson-others'));
+      final position = tester
+          .state<ScrollableState>(
+              find.descendant(of: list, matching: find.byType(Scrollable)))
+          .position;
+      expect(position.maxScrollExtent, greaterThan(0),
+          reason: 'the list holds more lessons than fit the screen');
+      expect(position.pixels, 0);
+      expect(tester.getRect(find.text(kChooseALesson)).top,
+          greaterThanOrEqualTo(inset));
     });
 
     testWidgets('lessons that did not load: the lesson card says so',
