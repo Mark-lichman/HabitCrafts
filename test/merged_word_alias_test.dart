@@ -1137,6 +1137,28 @@ Future<void> main() async {
           .singleWhere((l) => l.startsWith('- `studiedMove` in '));
       expect(site, contains('gives its goal place to the partner'));
     });
+
+    // The widget case over an uploaded sheet proves the row. This case holds the lesson to it.
+    test('says the uploaded merged-away row is fixed, and names live code', () {
+      final text = lessonFile(slug).readAsStringSync();
+      expect(text, isNot(contains('shows the raw id')));
+      expect(text, isNot(contains('takes no tap')));
+      expect(text, isNot(contains('is a separate defect')));
+      final line = text.split('\n').singleWhere(
+          (l) => l.startsWith('Its row on the skill page '),
+          orElse: () => '');
+      expect(line, contains("shows the partner's label"));
+      expect(line, contains("opens the partner's page"));
+      final named = RegExp(r'`([^`]+)`').allMatches(line).map((m) => m[1]!);
+      final path = named.singleWhere((n) => n.endsWith('.dart'));
+      final code = File(path).readAsStringSync();
+      final names = named.where((n) => n != path).toSet();
+      expect(names, {'_itemOf', '_addOwnSheets'});
+      for (final name in names) {
+        expect(RegExp('\\b$name\\(').hasMatch(code), isTrue,
+            reason: '$name in $path');
+      }
+    });
   });
 
   // The widget case "the partner's page ..." above proves the behavior. This case holds the

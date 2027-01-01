@@ -26,8 +26,8 @@ These sites compared raw ids after phase 2, and phase 3 fixed each site:
 - `coveredByOpenGoals` in `lib/quiet_room/goals/goal_setup_widget.dart`. It builds `inOpenGoals` from `mergedWords`. An open skill that lists either word of a pair hides both from `recommendSmallGoals`.
 - `openSkillsOf` in `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`. It took a `mergedWords` argument. The partner's page shows a "Part of" line for a skill that lists only the merged-away id.
 
-A merged-away word of an uploaded sheet is a separate defect.
-Its row on the skill page shows the raw id and takes no tap (`_row` in `lib/quiet_room/goals/skill_detail_widget.dart`).
+A merged-away word of an uploaded sheet was a separate defect, and phase 4 fixed it.
+Its row on the skill page shows the partner's label and opens the partner's page (`_itemOf` and `_addOwnSheets` in `lib/quiet_room/goals/skill_detail_widget.dart`).
 
 A tap on a merged-away course word's row opens the partner's page (`_openItem`, same file).
 The operator confirmed that choice on 2026-12-31 (#683).
