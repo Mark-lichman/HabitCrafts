@@ -571,7 +571,7 @@ void main() {
           goals: _FixedGoals(goalOver([item.id], canDo: 'I can say hi.')));
 
       // The other word left Learning too, but it is on no goal.
-      expect(find.text('On your goal: 1 left Learning'), findsOneWidget);
+      expect(find.text('On your goal: 1 grown'), findsOneWidget);
       // The MAIN QUEST card shows the same ready line, so look inside the daily practice card.
       expect(
           find.descendant(
@@ -723,7 +723,7 @@ void main() {
       await store.setDiscuss(item.id, atUtc: at(day0 - 1).toUtc());
 
       final router = await pumpTodayWithDiscussList(tester, store);
-      const before = 'Nothing left Learning today.';
+      const before = 'Nothing grown today.';
       expect(movedLine(const LessonMoved()), before);
       expect(find.text(before), findsOneWidget);
 
@@ -742,7 +742,7 @@ void main() {
       await tester.pumpAndSettle();
       await settle(tester);
 
-      const after = 'Today: 1 left Learning';
+      const after = 'Today: 1 grown';
       expect(movedLine(const LessonMoved(leftLearning: 1)), after);
       expect(find.text(after), findsOneWidget);
       expect(find.text(before), findsNothing);

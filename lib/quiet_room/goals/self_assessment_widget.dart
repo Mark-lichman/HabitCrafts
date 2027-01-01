@@ -86,7 +86,7 @@ import 'skill_detail_widget.dart' show kNoSkillLine;
 
 /// Shown on a skill that still has an item in Learning.
 const String kNotReadyLine =
-    '"I did it" opens when every item of this skill has left Learning.';
+    '"I did it" opens when every item of this skill is grown.';
 
 /// Shown on a skill the learner already marked done.
 const String kAlreadyDoneLine = 'You already did this one.';
