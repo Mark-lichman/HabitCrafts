@@ -307,9 +307,12 @@ String skillGrowthLine(LessonSkillGrowth g, {bool repeat = false}) {
   return '${g.skill}: $was${g.after} of ${g.total} grown';
 }
 
-/// The line of a skill the run made ready (RULE-3).
+/// The line of a skill the run made ready: "Ready: I can name pets. Tell the app when you can
+/// do it." (RULE-3, RULE-15). It opens as the Today card's `readyLine` does (tonight_card.dart).
+/// That file imports this one, so the form is written here and lesson_end_test.dart compares
+/// the two.
 String skillReadyLine(LessonSkillGrowth g) =>
-    '${g.skill} is ready. Tell the app when you can do it.';
+    'Ready: ${g.skill}. Tell the app when you can do it.';
 
 /// The goal's line: "Talk with my neighbors: 1 of 2 skills done" (RULE-3).
 String goalGrowthLine(LessonSkillGrowth g) =>
