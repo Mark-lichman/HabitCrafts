@@ -32,8 +32,8 @@ class JpGrammarData {
 
   /// [load], or null for an account whose only material is its own sheets
   /// ([CourseNoMaterial]), the same rule as `ItemCatalog.loadOrNoCourse`. Such an account
-  /// has no course grammar to read, so the seed step and the daily session go on without
-  /// it. Any other failure throws.
+  /// has no course grammar to read, so each caller goes on without it. Any other failure
+  /// throws.
   static Future<Map<String, dynamic>?> loadOrNoCourse() async {
     try {
       return await load();

@@ -285,10 +285,12 @@ OPL sentences:
     and goal block (plan 2026-12-30, PIN-1). The block follows Mark's rulings of 2026-12-31.
     It shows one line per kind of stage move that happened, the lesson's skill as "N of M grown"
     before and after, and the goal's "N of M skills done" count once. A ready line shows when the
-    lesson made the skill ready. When no item reached Young tree, the skill's count shows once,
-    with a "Not grown yet" line under it. A repeat shows no move lines and each count once. A
-    lesson in no skill shows only the move lines. See your Little tree is the main button, with
-    Do it again beside it. The stage names are the ones `stageName()` returns:
+    lesson made the skill ready. When no item reached Young tree, the skill's count shows once.
+    A "Not grown yet" line shows under it only on a first run where no lesson item is at Young
+    tree or further after the run (Mark's ruling of 2026-12-31, #675). When any lesson item is
+    grown, only the count shows. A repeat shows no move lines, no "Not grown yet" line and each
+    count once. A lesson in no skill shows only the move lines. See your Little tree is the main
+    button, with Do it again beside it. The stage names are the ones `stageName()` returns:
     Seed, Sapling, Young tree, Fruit, Full tree. Grown means Young tree or further (plan
     2026-12-30, PIN-3). It writes no attempt, so it moves no grade, schedule or state. The
     design doc `docs/design/lessons-and-learning-tree.md` ("The lesson end") holds the block's

@@ -333,7 +333,9 @@ Welcome back build their plans from, and the lookup of the Little tree and the l
 (`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. All goals loads the core skills
 over that merged catalog, and an own-sheet item counts by its kind: a word toward Words, a kanji
 (`ItemDef.kanji`) toward Kanji, and a pattern, sentence or table row toward Grammar. Listening
-counts a Mastered one with a hear card, as it counts a course item. Every
+counts a Mastered one with a hear card, as it counts a course item. Skill detail adds
+the own-sheet items after the lesson sheets load, so an uploaded word shows its label there and
+"Practice them now" can ask it. The sheet lesson page also adds them to its catalog. Every
 replay of the log reads `replayLookup`, which holds them, because a replay keeps no mastery for
 an id its lookup does not know.
 Each item has a stable id, the join key between the catalog, the attempt log and the schedule: a
@@ -649,8 +651,9 @@ credit and earns its credits only from real answers.
 The seed also imports the earlier study keys once (`migrateV2Keys` in `study_export.dart`): a
 grammar point marked Review is due today, and a grammar speaking score becomes a Say-it attempt.
 Those Say-it attempts never count toward mastery and never move the schedule. An account whose
-only material is its own sheets has no course grammar, so its seed skips this import, and its
-daily session builds its cards with no course grammar (`JpGrammarData.loadOrNoCourse`).
+only material is its own sheets has no course grammar, so its seed skips this import. Its
+daily session, and practice outside the session, build their cards with no course grammar
+(`JpGrammarData.loadOrNoCourse`).
 
 ### Relaunch
 

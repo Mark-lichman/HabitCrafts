@@ -591,6 +591,13 @@ class SelfAssessment {
       };
 }
 
+/// The skill name in a goal line: the can-do with its closing period trimmed. A can-do is a
+/// full sentence, and the model has no short skill name (PIN-5). Pure.
+String skillNameOf(String canDo) {
+  final s = canDo.trim();
+  return s.endsWith('.') ? s.substring(0, s.length - 1).trimRight() : s;
+}
+
 /// The gate skills of [goal] that are not done yet. A gate id that names no small goal in
 /// [goals] stays shut.
 List<String> openGates(SmallGoal goal, Iterable<SmallGoal> goals) {

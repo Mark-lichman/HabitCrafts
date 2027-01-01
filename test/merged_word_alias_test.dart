@@ -35,6 +35,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/session_widget.d
 import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart';
 import 'package:habit_craft/components/pages/quiet_room_today/quiet_room_today_widget.dart'
     show MainQuestCard;
+import 'package:habit_craft/quiet_room/course_source.dart'
+    show CourseNoMaterial;
 import 'package:habit_craft/quiet_room/course_source_firebase.dart'
     show debugReadySheetLeanOverride;
 import 'package:habit_craft/quiet_room/goals/goal_checks.dart';
@@ -53,6 +55,7 @@ import 'package:habit_craft/quiet_room/lessons/skill_mapping.dart';
 import 'caught_capture.dart';
 import 'course_fixture.dart';
 import 'jp_screen_harness.dart' show holdHttpRequests;
+import 'support/lesson_file.dart';
 
 const int today = 300;
 const String canDo = 'I can talk about prices.';
@@ -197,6 +200,15 @@ class _Goals extends GoalSource {
 
   @override
   Future<GoalSnapshot> load() async => snapshot;
+}
+
+/// An account whose only material is its own sheets.
+class _NoCourse extends FixtureCourseSource {
+  const _NoCourse();
+
+  @override
+  Future<String> readFile(String name) =>
+      Future<String>.error(const CourseNoMaterial());
 }
 
 late final List<_Case> cases;
@@ -433,7 +445,8 @@ Future<void> main() async {
               milestoneDay: today + 14,
               big: _big,
             ).firstWhere((k) => k.id == 'C4').message;
-        expect(stretch(c.grown()), contains('Add something new?'));
+        expect(stretch(c.grown()),
+            contains('Every tool is grown already. Add something new?'));
         expect(stretch(c.partnerLearning()),
             isNot(contains('Add something new?')));
       });
@@ -773,37 +786,116 @@ Future<void> main() async {
     });
   });
 
-  // A course sheet only: the catalog holds no merged-away id of an uploaded sheet, so its row
-  // opens no page.
-  testWidgets(
-      "a tap on the merged-away word's row opens the partner's page, and any "
-      'other row opens its own', (tester) async {
-    final c = cases.first..arrange();
-    final store = (await tester.runAsync(() => _storeWith(c.mastered())))!;
-    await _pump(
-        tester,
-        SkillDetailWidget(
-            skillId: 'prices',
-            goals: _Goals(c.goals()),
-            store: store,
-            catalog: c.catalog));
-    for (final (row, opened) in const [
-      ('tall', 'expensive'),
-      ('expensive', 'expensive'),
-      ('cheap', 'cheap'),
+  // The route passes no catalog, and the goal tree passes the course catalog, which holds no
+  // item of an uploaded sheet. So each case runs over what those callers pass too.
+  for (final c in cases) {
+    for (final (passed, catalog) in [
+      ('the full catalog', () => c.catalog),
+      ('the course catalog', () => _pairCourse),
+      ('no catalog', () => null),
     ]) {
-      await tester.tap(find.byKey(ValueKey('skill-item-$row')));
-      await _settle(tester);
-      await tester.pump(const Duration(seconds: 1));
-      final page = find.byType(ItemDetailWidget);
-      expect(tester.widget<ItemDetailWidget>(page).itemId, opened,
-          reason: 'the row of $row');
-      Navigator.of(tester.element(page)).pop();
-      await _settle(tester);
-      await tester.pump(const Duration(seconds: 1));
-      expect(page, findsNothing);
+      testWidgets(
+          "over ${c.name} with $passed, a tap on the merged-away word's row "
+          "opens the partner's page, and any other row opens its own",
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.mastered())))!;
+        await _pump(
+            tester,
+            SkillDetailWidget(
+                skillId: 'prices',
+                goals: _Goals(c.goals()),
+                store: store,
+                catalog: catalog()));
+        for (final (row, opened) in [
+          (c.merged, c.partner),
+          (c.partner, c.partner),
+          (c.plain, c.plain),
+        ]) {
+          await tester.tap(find.byKey(ValueKey('skill-item-$row')));
+          await _settle(tester);
+          await tester.pump(const Duration(seconds: 1));
+          final page = find.byType(ItemDetailWidget);
+          expect(page, findsOneWidget, reason: 'the row of $row');
+          expect(tester.widget<ItemDetailWidget>(page).itemId, opened,
+              reason: 'the row of $row');
+          expect(
+              find.descendant(
+                  of: page, matching: find.text(c.catalog.byId(opened)!.title)),
+              findsWidgets,
+              reason: 'the page of $opened shows its item');
+          Navigator.of(tester.element(page)).pop();
+          await _settle(tester);
+          await tester.pump(const Duration(seconds: 1));
+          expect(page, findsNothing);
+        }
+      });
     }
-  });
+  }
+
+  for (final (passed, catalog) in [
+    ('the full catalog', () => cases.last.catalog),
+    ('the course catalog', () => _pairCourse),
+    ('no catalog', () => null),
+  ]) {
+    testWidgets(
+        "over an uploaded sheet with $passed, the merged-away row shows the "
+        "partner's label, not an id", (tester) async {
+      final c = cases.last..arrange();
+      final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+      await _pump(
+          tester,
+          SkillDetailWidget(
+              skillId: 'prices',
+              goals: _Goals(c.goals()),
+              store: store,
+              catalog: catalog()));
+      Finder inRow(String id, String text) => find.descendant(
+          of: find.byKey(ValueKey('skill-item-$id')),
+          matching: find.text(text));
+      // An own-sheet word is titled by its written form.
+      expect(inRow(c.merged, '高い'), findsOneWidget);
+      expect(inRow(c.partner, '高い'), findsOneWidget);
+      expect(inRow(c.plain, '安い'), findsOneWidget);
+      for (final id in c.ids) {
+        expect(find.text(id), findsNothing);
+      }
+      // The counts stay: both words of the pair count.
+      expect(find.textContaining('3 of 3'), findsOneWidget);
+      expect(find.text('$kSectionWaiting · 3'), findsOneWidget);
+    });
+  }
+
+  // The route passes no catalog, so skill detail must add the uploaded words itself before
+  // practice can ask one.
+  for (final (account, source) in [
+    ('with a course', const FixtureCourseSource()),
+    ('with no course', const _NoCourse()),
+  ]) {
+    testWidgets(
+        'over an uploaded sheet with no catalog, on an account $account, '
+        'Practice them now asks the partner once', (tester) async {
+      CaughtCapture();
+      final c = cases.last..arrange();
+      LessonCatalog.useSourceForTest(source);
+      final store =
+          (await tester.runAsync(() => _storeWith(c.partnerLearning())))!;
+      await _pump(
+          tester,
+          SkillDetailWidget(
+              skillId: 'prices',
+              goals: _Goals(c.goals()),
+              store: store,
+              probeBuilder: (_, r) => Text('probe ${r.item.id}')));
+      await tester.tap(find.byKey(const ValueKey('skill-practice-now')));
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final session = tester
+          .widget<PracticeSessionWidget>(find.byType(PracticeSessionWidget));
+      expect([for (final i in session.items) i.id], [c.partner]);
+      expect(find.text('probe ${c.partner}'), findsOneWidget);
+    });
+  }
 
   // The goal setup and the starter tree propose over the course catalog's own lesson sheets,
   // which hold no uploaded word.
@@ -909,6 +1001,74 @@ Future<void> main() async {
       expect(await sheetWith([c.plain]), findsOneWidget);
     });
 
+    test('an unmet pair needs the same new items a day as one word', () {
+      final c = cases.first;
+      double perDay(List<String> goalIds, List<String> draftIds,
+              {MergedWords? mergedWords}) =>
+          newPerDayNeeded([c.skill(items: goalIds)],
+              known: (_) => false,
+              today: today,
+              draft: (toolIds: draftIds, endDay: today + 30),
+              mergedWords: mergedWords ?? c.mergedWords);
+
+      // The goal ends in 30 days too, so one word is 1/30 a day.
+      final oneWord = perDay([c.partner], const []);
+      expect(oneWord, closeTo(1 / 30, 1e-9));
+      expect(perDay([c.merged], [c.partner]), oneWord);
+      expect(perDay([c.partner], [c.merged]), oneWord);
+      expect(perDay([c.partner, c.merged], const []), oneWord);
+      // A word outside the pair still counts, and with no pair known each id counts.
+      expect(perDay([c.merged], [c.partner, c.plain]), closeTo(2 / 30, 1e-9));
+      expect(perDay([c.merged], [c.partner], mergedWords: const {}),
+          closeTo(2 / 30, 1e-9));
+    });
+
+    testWidgets('the setup screen warns by the pair, not by its two words',
+        (tester) async {
+      final c = cases.first..arrange();
+      final store = (await tester.runAsync(() => _storeWith(const {})))!;
+      final span = recommendSmallGoals(
+                  catalog: _pairCourse,
+                  today: today,
+                  leftLearning: (_) => false,
+                  max: 100)
+              .firstWhere((d) => d.toolIds.contains(c.partner))
+              .endDay -
+          today;
+
+      /// The warning at the summary of the sheet's goal, beside an open goal of [others] new
+      /// words that ends after twice the span.
+      Future<Finder> warningWith(int others) async {
+        final open = c.skill(items: [
+          for (var i = 0; i < others; i++) 'other$i'
+        ]).copyWith(endDay: today + 2 * span);
+        await _pump(
+            tester,
+            GoalSetupWidget(
+                key: UniqueKey(),
+                goals: _Goals(
+                    GoalSnapshot(bigGoals: const [_big], smallGoals: [open])),
+                store: store,
+                catalog: _pairCourse,
+                clock: FixedClock(at(today))));
+        await tester.tap(
+            find.textContaining('${goalLessonName(8, capital: true)} words'));
+        await _settle(tester);
+        for (var step = 0; step < kGoalSummaryStep - 1; step++) {
+          await tester.tap(find.byKey(const ValueKey('goal-next')));
+          await _settle(tester);
+        }
+        expect(find.byKey(const ValueKey('goal-check-C4')), findsOneWidget);
+        return find.byKey(const ValueKey('goal-pace-warning'));
+      }
+
+      // The sheet adds two words over the span. This open goal leaves room for two words
+      // and a half, so a third word would pass the limit.
+      final room = 2 * span * kNewPerDay - 5;
+      expect(await warningWith(room), findsNothing);
+      expect(await warningWith(room + 2), findsOneWidget);
+    });
+
     testWidgets('the setup screen counts the merged-away word as known',
         (tester) async {
       final c = cases.first..arrange();
@@ -942,13 +1102,13 @@ Future<void> main() async {
   });
 
   group('the lesson on raw id goal reads', () {
-    const lesson = 'docs/learnings/the-merged-word-alias-reaches-state-reads-'
-        'only-so-raw-id-goal-membership-reads-still-miss-the-partner.md';
+    const slug = 'the-merged-word-alias-reaches-state-reads-only-so-raw-id-'
+        'goal-membership-reads-still-miss-the-partner';
     // A site bullet reads "- `name` in `path`. ...".
     final bullet = RegExp(r'^- `(\w+)` in `([^`]+)`', multiLine: true);
 
     test('names no site as still open', () {
-      final text = File(lesson).readAsStringSync();
+      final text = lessonFile(slug).readAsStringSync();
       expect(text, isNot(contains('still compare')));
       expect(text, isNot(contains('omits a "Part of" line')));
       expect(text, isNot(contains('can count a merged-away word')));
@@ -956,7 +1116,8 @@ Future<void> main() async {
     });
 
     test('each site it calls fixed takes the merged words', () {
-      final sites = bullet.allMatches(File(lesson).readAsStringSync()).toList();
+      final sites =
+          bullet.allMatches(lessonFile(slug).readAsStringSync()).toList();
       expect({for (final m in sites) m[1]},
           {'studiedMove', 'coveredByOpenGoals', 'openSkillsOf'});
       for (final m in sites) {
@@ -971,10 +1132,32 @@ Future<void> main() async {
     });
 
     test('says the Studied notice gives the goal place to the partner', () {
-      final site = File(lesson)
+      final site = lessonFile(slug)
           .readAsLinesSync()
           .singleWhere((l) => l.startsWith('- `studiedMove` in '));
       expect(site, contains('gives its goal place to the partner'));
+    });
+
+    // The widget case over an uploaded sheet proves the row. This case holds the lesson to it.
+    test('says the uploaded merged-away row is fixed, and names live code', () {
+      final text = lessonFile(slug).readAsStringSync();
+      expect(text, isNot(contains('shows the raw id')));
+      expect(text, isNot(contains('takes no tap')));
+      expect(text, isNot(contains('is a separate defect')));
+      final line = text.split('\n').singleWhere(
+          (l) => l.startsWith('Its row on the skill page '),
+          orElse: () => '');
+      expect(line, contains("shows the partner's label"));
+      expect(line, contains("opens the partner's page"));
+      final named = RegExp(r'`([^`]+)`').allMatches(line).map((m) => m[1]!);
+      final path = named.singleWhere((n) => n.endsWith('.dart'));
+      final code = File(path).readAsStringSync();
+      final names = named.where((n) => n != path).toSet();
+      expect(names, {'_itemOf', '_addOwnSheets'});
+      for (final name in names) {
+        expect(RegExp('\\b$name\\(').hasMatch(code), isTrue,
+            reason: '$name in $path');
+      }
     });
   });
 

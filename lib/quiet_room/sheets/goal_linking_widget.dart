@@ -26,9 +26,10 @@
 // as an untitled table has, is left out of the request ([sheetSortItemsOf]), and a long field
 // is cut ([skillSortRequestOf]), so one such item never costs the sheet its sort.
 //
-// Each goal's Little tree reads the links ([SheetGoalLinks.bySheet], goal_tree_widget.dart):
-// a linked skill is no gap, and the sheet's sheet skill shows on the tree while a lesson sits
-// in it, and always for a subject that is not vetted.
+// Each goal's Little tree and the lesson session's What grew read the links through
+// [signedInSheetGoals] (goal_tree_widget.dart, lesson_session_page.dart). On the tree a linked
+// skill is no gap, and the sheet's sheet skill shows while a lesson sits in it, and always for
+// a subject that is not vetted.
 //
 // Add a sheet asks which goal first ([pickSheetGoal], [SheetGoalPickerPage], plan 2026-12-26,
 // Task 3.1, #638). It lists the same small goals as the offer. A goal gap's Add a sheet for
@@ -44,7 +45,8 @@ import 'package:flutter/material.dart';
 
 import '/components/pages/quiet_room_grammar/jp_study_kit.dart' show qrText;
 import '/flutter_flow/quiet_room.dart';
-import '/quiet_room/course_source_firebase.dart' show kSheetReadTimeout;
+import '/quiet_room/course_source_firebase.dart'
+    show kSheetReadTimeout, signedInUid;
 import '/quiet_room/goals/goal_model.dart' show SmallGoal;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/lessons/lesson_model.dart' show LessonItem, LessonSheet;
@@ -285,6 +287,22 @@ class SheetGoalLinks {
     return goalLinksBySheet([
       for (final d in snap.docs) CourseMaterial.fromMap(d.id, d.data()),
     ]);
+  }
+}
+
+/// The goal links of the learner's own sheets ([SheetGoalLinks.bySheet]), read by [load] when
+/// it is given, else for the signed-in account. None signed out, or when the read fails
+/// (reported).
+Future<Map<String, Set<String>>> signedInSheetGoals(
+    {Future<Map<String, Set<String>>> Function()? load}) async {
+  try {
+    if (load != null) return await load();
+    final uid = signedInUid();
+    if (uid == null) return const {};
+    return await SheetGoalLinks.firebase(uid).bySheet();
+  } catch (e, s) {
+    reportCaught(e, s, reason: kGoalLinksReadReason);
+    return const {};
   }
 }
 

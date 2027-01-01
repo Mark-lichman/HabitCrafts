@@ -709,12 +709,13 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
       );
 
   /// The open goals' new items a day with [d] added. A tool [d] shares with an open goal
-  /// counts once.
+  /// counts once, and so does a word the lessons merged into another.
   String? _warning(SmallGoalDraft d) =>
       overLimitWarning(newPerDayNeeded(_goals.openSmallGoals(),
           known: _known,
           today: _today,
-          draft: (toolIds: d.toolIds, endDay: d.endDay)));
+          draft: (toolIds: d.toolIds, endDay: d.endDay),
+          mergedWords: _mergedWords));
 
   Future<void> _pickMilestone() async {
     final d = _current;

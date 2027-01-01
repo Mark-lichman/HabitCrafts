@@ -906,7 +906,8 @@ class PracticeSessionWidget extends StatefulWidget {
   final ItemCatalog catalog;
   final Clock clock;
 
-  /// Null loads [standardProbeBuilder] over the shipped grammar.
+  /// Null loads [standardProbeBuilder] over the shipped grammar, or over an empty map for an
+  /// account with no course (`JpGrammarData.loadOrNoCourse`).
   final SessionProbeBuilder? probeBuilder;
   final Scheduler scheduler;
 
@@ -983,8 +984,11 @@ class _PracticeSessionWidgetState extends State<PracticeSessionWidget> {
   }
 
   Future<void> _start() async {
-    final grammar =
-        widget.probeBuilder == null ? await JpGrammarData.load() : null;
+    // An account with only its own sheets has no course grammar: its cards build over an
+    // empty grammar map, as a sheet item's probes need none.
+    final grammar = widget.probeBuilder == null
+        ? await JpGrammarData.loadOrNoCourse() ?? const <String, dynamic>{}
+        : null;
     if (!mounted) return;
     _builder = widget.probeBuilder ??
         standardProbeBuilder(
