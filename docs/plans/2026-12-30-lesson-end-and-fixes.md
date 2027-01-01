@@ -81,19 +81,21 @@ No ADR.
 - **Purpose:** after each lesson, a learner sees honestly how their skill tree grew. Every count on the tree can reach done, and every count reads in plain words.
 - **Method:** design first, then build. Phase 1 updates the design doc and OPM, and Mark rules. Then the build fixes #673 first, then #671, #672 and #674, then extends What grew (#675).
 - **Mechanism latitude:** where the alias lookup lives, the widget layout of the skill and goal block, and how each test is built are the implementer's choice. Substituting any of these mechanisms while the End states and binding guardrails hold is not a plan deviation and warrants no issue.
-- **Binding guardrails:** the D18 merge rule and stored data stay unchanged · stage names only from `stageName()` · rule numbers stay in code · only Task 1.1 and Task 2.2 edit the design doc · every reader that judges a skill or goal item's state uses the one alias lookup (PIN-2, PIN-7) · no Phase 4 work starts before Mark rules on the Phase 1 design (PIN-5).
+- **Binding guardrails:** the D18 merge rule and stored data stay unchanged · stage names only from `stageName()` · rule numbers stay in code · only Task 1.1, Task 2.2 and Task 4.2 edit the design doc · every reader that judges a skill or goal item's state uses the one alias lookup (PIN-2, PIN-7) · no Phase 4 work starts before Mark rules on the Phase 1 design (PIN-5).
 - **End state:**
   1. The design doc section "The lesson end" answers the 7 questions in #675 with Mark's rulings, and no answer still reads "awaiting Mark's ruling" · check: `grep -q "awaiting Mark's ruling" docs/design/lessons-and-learning-tree.md || echo RULED` prints `RULED`.
   2. A merged-away id reads as grown once its partner has grown, so a skill shows N of N grown, its goal can complete, and the Today done card lists it as ready · check: `/c/src/flutter/bin/flutter test test/merged_word_alias_test.dart`.
   3. No user-facing string in the goal screens says "past Learning", the three screens read "N of M grown", and no doc line says items or patterns "past Learning" · check: `/c/src/flutter/bin/flutter test test/grown_wording_test.dart`.
   4. A sheet lesson page with no part done shows exactly one "Start lesson" control · check: `/c/src/flutter/bin/flutter test test/sheet_lesson_page_test.dart`.
   5. The Choose a lesson title sits below the top inset · check: `/c/src/flutter/bin/flutter test test/quiet_room_today_tonight_test.dart`.
-  6. What grew shows the skill and goal block as ruled in phase 1 · check: `/c/src/flutter/bin/flutter test test/lesson_end_test.dart`.
+  6. What grew shows the skill and goal block as ruled in RULE-1 to RULE-11 · check: `/c/src/flutter/bin/flutter test test/lesson_end_test.dart`.
   7. The whole suite passes · gate: `flutter analyze` and `flutter test`.
+  8. Goal setup does not recommend a sheet when an open goal already holds each new word of it, by the word's own id or its partner's id, and a merged-away word of an uploaded sheet shows its partner's label and opens its partner's page · check: `/c/src/flutter/bin/flutter test test/merged_word_alias_test.dart`.
+  9. No user-facing string in `lib/` says "left Learning" · check: `/c/src/flutter/bin/flutter test test/grown_wording_test.dart`.
 
 ## Build order (for /war)
 
-Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the rulings written into the design doc) → Phase 3 (#671, #672, #674) → Phase 4 (#675 build). The Phase 4 file list is checked again at the Phase 1 checkpoint, against the rulings.
+Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the rulings written into the design doc) → Phase 3 (#671, #672, #674) → Phase 4 (#675 build, the RULE-11 doc line, the merged-word gaps and the last "left Learning" strings). The Phase 4 file list is checked again at the Phase 1 checkpoint, against the rulings.
 
 ## Phase 1 — Lesson end design
 
@@ -159,11 +161,38 @@ Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the ru
 
 ### Task 4.1: The skill and goal block (#675)
 - Files: `lib/quiet_room/lessons/lesson_end_widget.dart`, `lib/quiet_room/lessons/lesson_session_page.dart`, `test/lesson_end_test.dart`
-- Plan slice: build the skill and goal block exactly as Mark ruled in Phase 1 and Task 2.2 recorded (PIN-1, PIN-5): counts of stage moves in `stageName()` words, the skill's "N of M grown" before and after through the alias lookup from Task 2.1, the goal as ruled, the copy for a small or zero change, the repeat case, the next step and the sheet lesson case. Test each ruled case.
+- Plan slice: build the skill and goal block exactly as Mark ruled in Phase 1 and Task 2.2 recorded (PIN-1, PIN-5): counts of stage moves in `stageName()` words, the skill's "N of M grown" before and after through the alias lookup from Task 2.1, the goal as ruled, the copy for a small or zero change, the repeat case, the next step and the sheet lesson case. The "Not grown yet" line shows only on a first run where no lesson item is at Young tree or further after the run (RULE-11). On a repeat, or when any lesson item is grown, only the count shows. Test each ruled case, with these three for RULE-11: a first run with no grown item, a first run with one item already grown, and a repeat.
 - Done when: `/c/src/flutter/bin/flutter test test/lesson_end_test.dart`
 - requiresTest: true
 - requiresPackaging: false
 - deps: []
+- target repo: superproject
+
+### Task 4.2: Write the "Not grown yet" trigger into the design doc and OPM (#675)
+- Files: `docs/design/lessons-and-learning-tree.md`, `docs/opm-lesson-extraction.md`, `docs/opm-lesson-extraction.gen.js`, `docs/opm-lesson-extraction.drawio`
+- Plan slice: in the design doc section "The lesson end", change the trigger in answer 4 to Mark's ruling of 2026-12-31 (RULE-11): the "Not grown yet" line shows only on a first run where no lesson item is at Young tree or further after the run. When any lesson item is grown, only the count shows. In answer 5, say that a repeat does not show the line. Mirror the trigger in `docs/opm-lesson-extraction.md` sentence 16 and in the LEND box of its generator, then regenerate the `.drawio` with `node docs/opm-lesson-extraction.gen.js`. Cite the ruling by its date and #675, not by a run ledger. Change no other part of the design doc.
+- Done when: None — a docs-only task. The OPM freshness test in the gate checks the `.drawio`.
+- requiresTest: false
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 4.3: The merged-word gaps (#673)
+- Files: `lib/quiet_room/goals/skill_detail_widget.dart`, `lib/quiet_room/goals/goal_checks.dart`, `lib/quiet_room/goals/goal_setup_widget.dart`, `test/merged_word_alias_test.dart`
+- Plan slice: close the merged-word gaps that remain after Phase 3 (RULE-12). Phase 3 fixed the goal setup recommendation with `coveredByOpenGoals`, so leave that code as it is. First, in `_row` in skill detail, when the catalog holds no item for a merged-away id, show the partner's label and open the partner's page. The merge rule folds only words with the same kana and the same written form, so the partner's label is the right text. Keep the row's own key and the counts as they are. Second, `newPerDayNeeded` in goal checks counts an unmet merged pair as two new items. Count the pair once, and pass the merged words from `_warning` in goal setup. Third, the lesson tests in `test/merged_word_alias_test.dart` read only `docs/learnings/`. Read through `lessonFile` in `test/support/lesson_file.dart`, and keep each assertion. Fourth, change the `checkStretch` string to "Every tool is grown already. Add something new?" (RULE-13), because this task owns that file. Test: over an uploaded sheet, the merged-away row shows the partner's label, not an id, and a tap opens the partner's page. A goal that lists one word of a pair and a draft that lists the other need the same new items a day as one word.
+- Done when: `/c/src/flutter/bin/flutter test test/merged_word_alias_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: []
+- target repo: superproject
+
+### Task 4.4: The last "left Learning" strings (#672)
+- Files: `lib/quiet_room/goals/goal_tree_widget.dart`, `lib/quiet_room/goals/self_assessment_widget.dart`, `lib/components/pages/quiet_room_mastery/tonight_card.dart`, `test/grown_wording_test.dart`, `test/quiet_room_today_tonight_test.dart`, `test/tonight_panel_test.dart`
+- Plan slice: change each user-facing "left Learning" string to "grown" (RULE-13). `statusLine` reads "Every item is grown". `kNotReadyLine` reads "\"I did it\" opens when every item of this skill is grown." `movedLine` reads "2 grown" in its count, and "On your goal: nothing grown today." or "Nothing grown today." when nothing moved. Task 4.3 changes the `checkStretch` string. Code comments and names that describe the mastery state keep the phrase. Extend `test/grown_wording_test.dart` so it fails on a user-facing "left Learning" string in `lib/`, and update the tests that assert the old text.
+- Done when: `/c/src/flutter/bin/flutter test test/grown_wording_test.dart`
+- requiresTest: true
+- requiresPackaging: false
+- deps: [4.3]
 - target repo: superproject
 
 ## Deferred validations (backstops)
@@ -174,6 +203,8 @@ Phase 1 (design) → Mark rules at the checkpoint → Phase 2 (#673, plus the ru
 
 - Red-team 2026-12-30 widened Task 2.1 (PIN-7, PIN-10), changed the four pill-count doc lines (PIN-8), and added Task 2.2 so End state 1 is a check, not a judgment (PIN-9).
 - End state 3 limits the "past Learning" check to user-facing strings. Code comments and docs that name the mastery state keep the phrase. The plan interview said "no past Learning in lib/". A grep at `08d6d19` finds about 15 comment uses that describe the state, so only user-facing text changes.
+- Phase 2 checkpoint 2026-12-31: Mark ruled the exact "Not grown yet" trigger (RULE-11) and added two merged-word gaps to Phase 4 (RULE-12). Tasks 4.2 and 4.3 and End state 8 hold them.
+- Phase 3 checkpoint 2026-12-31: Phase 3 fixed the goal setup gap of RULE-12, so Task 4.3 keeps the skill list row and takes the two defects Phase 3 carried. Mark ruled that each "left Learning" string says "grown" (RULE-13). Task 4.4 and End state 9 hold it.
 
 ## Open decisions
 
