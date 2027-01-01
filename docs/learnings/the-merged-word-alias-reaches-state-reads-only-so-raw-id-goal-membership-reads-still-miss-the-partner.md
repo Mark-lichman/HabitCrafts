@@ -1,6 +1,6 @@
 ---
 name: the-merged-word-alias-reaches-state-reads-only-so-raw-id-goal-membership-reads-still-miss-the-partner
-description: "Some raw-id goal membership reads still miss a merged-away word's partner."
+description: "Raw-id goal membership reads missed a merged-away word's partner until phase 3 mapped each pair."
 metadata:
   type: project
   keywords: [merged word alias, goalItemState, mergedWordsOf, goalItemIds, studiedMove, inOpenGoals, openSkillsOf, same kana]
@@ -20,11 +20,11 @@ A membership read on a raw id is outside that wording.
 The task slice missed the daily practice goal places.
 An audit seat found them, and a late fix mapped `goalItemIds()` to partners in `buildPlan` (`lib/components/pages/quiet_room_mastery/plan_builder.dart`).
 
-These sites still compare raw ids after phase 2:
+These sites compared raw ids after phase 2, and phase 3 fixed each site:
 
-- `_goalIds` and `studiedMove` in `lib/components/pages/quiet_room_mastery/studied_toggle.dart`. The Studied notice can count a merged-away word as moving to practice.
-- `inOpenGoals` in `lib/quiet_room/goals/goal_setup_widget.dart`. A skill that lists only the merged-away id does not hide the partner from `recommendSmallGoals`.
-- `openSkillsOf` in `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`. The partner's page omits a "Part of" line for a skill that lists only the merged-away id.
+- `studiedMove` in `lib/components/pages/quiet_room_mastery/studied_toggle.dart`. It took a `mergedWords` argument. The Studied notice skips a merged-away word and gives its goal place to the partner.
+- `coveredByOpenGoals` in `lib/quiet_room/goals/goal_setup_widget.dart`. It builds `inOpenGoals` from `mergedWords`. An open skill that lists either word of a pair hides both from `recommendSmallGoals`.
+- `openSkillsOf` in `lib/components/pages/quiet_room_mastery/item_detail_widget.dart`. It took a `mergedWords` argument. The partner's page shows a "Part of" line for a skill that lists only the merged-away id.
 
 A merged-away word of an uploaded sheet is a separate defect.
 Its row on the skill page shows the raw id and takes no tap (`_row` in `lib/quiet_room/goals/skill_detail_widget.dart`).
@@ -37,4 +37,4 @@ Do not sweep only the state reads.
 
 Related: [[a-new-item-source-merged-into-the-shared-catalog-reaches-every-catalog-consumer-so-sweep-them-by-grep-not-by-the-slice]], [[a-merged-out-same-kana-course-word-id-leaves-lesson-items-and-daily-new-scope-with-no-ruling]].
 
-Locate-cue: verify still present before acting. Each site was read at landed tip a8846bc.
+Locate-cue: verify still present before acting. Each site was read at landed tip a8846bc, and each phase 3 fix at integration tip bef4a88.

@@ -10,6 +10,7 @@
 // The words are made up (D4). No case asserts the words after a count, so the wording can
 // change on its own.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,7 +23,7 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/drill_recorder.d
 import 'package:habit_craft/components/pages/quiet_room_mastery/fsrs.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_catalog.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/item_detail_widget.dart'
-    show ItemDetailWidget, PracticeSessionWidget;
+    show ItemDetailWidget, PracticeSessionWidget, openSkillsOf;
 import 'package:habit_craft/components/pages/quiet_room_mastery/jp_store_memory.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
@@ -529,6 +530,73 @@ Future<void> main() async {
         expect([for (final i in session.items) i.id], [c.partner]);
       });
 
+      testWidgets(
+          "the partner's page names a skill that lists the merged id alone",
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        await _pump(
+            tester,
+            ItemDetailWidget(
+                itemId: c.partner,
+                goals: _Goals(c.goals(items: [c.merged])),
+                store: store,
+                catalog: c.catalog));
+        expect(find.textContaining('Part of: $canDo'), findsOneWidget);
+        // The merged-away word's own page still names it, and another word's page does not.
+        List<String> skillsOf(String id) => [
+              for (final s in openSkillsOf(id, c.goals(items: [c.merged]),
+                  mergedWords: c.mergedWords))
+                s.id
+            ];
+        expect(skillsOf(c.merged), ['prices']);
+        expect(skillsOf(c.plain), isEmpty);
+      });
+
+      testWidgets(
+          "the partner's page keeps that skill while a reload reads the lessons",
+          (tester) async {
+        c.arrange();
+        final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
+        final goals = _Goals(c.goals(items: [c.merged]));
+        Widget page(String itemId) => ItemDetailWidget(
+            itemId: itemId, goals: goals, store: store, catalog: c.catalog);
+        final line = find.textContaining('Part of: $canDo');
+        await _pump(tester, page(c.partner));
+        expect(line, findsOneWidget);
+
+        // From here each read of the ready sheets waits, so no merged words load.
+        final ready = debugReadySheetLeanOverride;
+        final held = Completer<void>();
+        var reads = 0;
+        debugReadySheetLeanOverride = () async {
+          reads++;
+          await held.future;
+          return ready == null ? const [] : await ready();
+        };
+        await tester.tap(line);
+        await _settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(SkillDetailWidget), findsOneWidget);
+        final before = reads;
+        tester.state<NavigatorState>(find.byType(Navigator)).pop();
+        await _settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(SkillDetailWidget), findsNothing);
+        expect(reads, greaterThan(before), reason: 'the page reloaded');
+        expect(line, findsOneWidget);
+
+        // The kept words still match by item: another word's page shows no such line.
+        await _pump(tester, page(c.plain));
+        expect(line, findsNothing);
+        await _pump(tester, page(c.partner));
+        expect(line, findsOneWidget);
+
+        held.complete();
+        await _settle(tester);
+        expect(line, findsOneWidget);
+      });
+
       testWidgets('the "I did it" screen opens its questions', (tester) async {
         c.arrange();
         final store = (await tester.runAsync(() => _storeWith(c.grown())))!;
@@ -787,6 +855,60 @@ Future<void> main() async {
       expect(await sheetIn(c.grown()), findsNothing);
     });
 
+    // No word has any state here, so only the open goal can hide the sheet.
+    test('an open goal that lists either word of the pair covers both', () {
+      final c = cases.first;
+      expect(
+          coveredByOpenGoals([c.merged, c.plain], mergedWords: c.mergedWords),
+          {'expensive', 'tall', 'cheap'});
+      expect(
+          coveredByOpenGoals([c.partner, c.plain], mergedWords: c.mergedWords),
+          {'expensive', 'tall', 'cheap'});
+      expect(
+          coveredByOpenGoals([c.plain], mergedWords: c.mergedWords), {'cheap'});
+      expect(coveredByOpenGoals(const <String>[], mergedWords: c.mergedWords),
+          isEmpty);
+      // With no pair known, a goal covers the ids it lists and no other.
+      expect(coveredByOpenGoals([c.merged, c.plain]), {'tall', 'cheap'});
+
+      bool recommended(List<String> goalIds) => recommendSmallGoals(
+              catalog: _pairCourse,
+              today: today,
+              leftLearning: leftLearningIn(const {}, c.mergedWords),
+              inOpenGoals:
+                  coveredByOpenGoals(goalIds, mergedWords: c.mergedWords),
+              max: 100)
+          .any((d) => d.toolIds.contains(c.partner));
+      expect(recommended([c.merged, c.plain]), isFalse);
+      expect(recommended([c.partner, c.plain]), isFalse);
+      expect(recommended([c.plain]), isTrue);
+      expect(recommended([c.merged]), isTrue);
+      expect(recommended(const []), isTrue);
+    });
+
+    testWidgets(
+        'the setup screen drops a sheet that an open goal covers through '
+        'either word of the pair', (tester) async {
+      final c = cases.first..arrange();
+      final store = (await tester.runAsync(() => _storeWith(const {})))!;
+      Future<Finder> sheetWith(List<String> items) async {
+        await _pump(
+            tester,
+            GoalSetupWidget(
+                key: UniqueKey(),
+                goals: _Goals(c.goals(items: items)),
+                store: store,
+                catalog: _pairCourse,
+                clock: FixedClock(at(today))));
+        expect(find.byKey(const ValueKey('goal-own')), findsOneWidget);
+        return find.textContaining('${goalLessonName(8, capital: true)} words');
+      }
+
+      expect(await sheetWith([c.merged, c.plain]), findsNothing);
+      expect(await sheetWith([c.partner, c.plain]), findsNothing);
+      expect(await sheetWith([c.plain]), findsOneWidget);
+    });
+
     testWidgets('the setup screen counts the merged-away word as known',
         (tester) async {
       final c = cases.first..arrange();
@@ -817,5 +939,53 @@ Future<void> main() async {
       expect(tester.widget<Text>(pace).data,
           contains(' ${c.ids.length} of ${c.ids.length} '));
     });
+  });
+
+  group('the lesson on raw id goal reads', () {
+    const lesson = 'docs/learnings/the-merged-word-alias-reaches-state-reads-'
+        'only-so-raw-id-goal-membership-reads-still-miss-the-partner.md';
+    // A site bullet reads "- `name` in `path`. ...".
+    final bullet = RegExp(r'^- `(\w+)` in `([^`]+)`', multiLine: true);
+
+    test('names no site as still open', () {
+      final text = File(lesson).readAsStringSync();
+      expect(text, isNot(contains('still compare')));
+      expect(text, isNot(contains('omits a "Part of" line')));
+      expect(text, isNot(contains('can count a merged-away word')));
+      expect(text, isNot(contains('does not hide the partner')));
+    });
+
+    test('each site it calls fixed takes the merged words', () {
+      final sites = bullet.allMatches(File(lesson).readAsStringSync()).toList();
+      expect({for (final m in sites) m[1]},
+          {'studiedMove', 'coveredByOpenGoals', 'openSkillsOf'});
+      for (final m in sites) {
+        final code = File(m[2]!).readAsStringSync();
+        // The declaration, from the name to the end of its parameter list.
+        final declared = RegExp('\\b${m[1]}\\([^)]*\\)[^;{=]*(=>|\\{)')
+            .allMatches(code)
+            .map((d) => d[0]!);
+        expect(declared.where((d) => d.contains('mergedWords')), isNotEmpty,
+            reason: '${m[1]} in ${m[2]}');
+      }
+    });
+
+    test('says the Studied notice gives the goal place to the partner', () {
+      final site = File(lesson)
+          .readAsLinesSync()
+          .singleWhere((l) => l.startsWith('- `studiedMove` in '));
+      expect(site, contains('gives its goal place to the partner'));
+    });
+  });
+
+  // The widget case "the partner's page ..." above proves the behavior. This case holds the
+  // doc row to it.
+  test('the Item page row of the lessons doc names the merged-word case', () {
+    final row = File('docs/japanese-lessons.md')
+        .readAsLinesSync()
+        .singleWhere((l) => l.startsWith('| Item page |'));
+    final partOf = RegExp(r'"Part of: [^"]*" links [^.]*\.').firstMatch(row);
+    expect(partOf, isNotNull, reason: 'the row has no "Part of" sentence');
+    expect(partOf![0], contains('a word a lesson merged into it'));
   });
 }

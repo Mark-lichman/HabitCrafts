@@ -869,6 +869,9 @@ class TonightCard extends StatelessWidget {
     final picked = await showModalBottomSheet<Lesson>(
       context: context,
       isScrollControlled: true,
+      // Without it the sheet drops the top inset, and a long list puts the title under the
+      // status bar (#674).
+      useSafeArea: true,
       builder: (sheet) {
         final t = QuietRoomTokens.of(sheet);
         return SafeArea(

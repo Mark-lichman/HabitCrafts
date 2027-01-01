@@ -323,7 +323,8 @@ required free text.
   "Level up".
 - "How much English" is a trend line on the big goal. It replaces the old "under 3 switches"
   target and seal. It is never a pass gate.
-- The goal tree shows one bar per goal skill: its items past Learning. Tapping a skill opens a
+- The goal tree shows one bar per goal skill: its grown items, as "N of M grown". Grown means
+  Young tree or further (`stageName()` in `lesson_end_widget.dart`). Tapping a skill opens a
   detail screen with each item as Mastered, waiting for a surprise check, or learning.
 - When the big goal is complete, the learner compares then and now on its small goals. This is
   reflection, not a test.
@@ -355,7 +356,7 @@ Each check is pass, ask or fail, never a score. A gap prompts a question, not a 
 | Example | Coffee with Takako-san | Food talk |
 | Why (C1) | Asked once | Borrowed from the big goal |
 | End state and date (C3) | Set by the learner with a due date when making the goal. Example: "By March 31, 2027, a 30-minute coffee with no English, or a little." | Can-do sentence, the success questions (`kSuccessQuestionCount`) and an end date ("by Dec 26") |
-| Measures | How much English, from the completion self-assessments | Learning measure, judged by the app: 15 new words and 2 patterns past Learning. Real-world measure, judged by the learner: the milestone, with every success question "yes". |
+| Measures | How much English, from the completion self-assessments | Learning measure, judged by the app: 15 new words and 2 patterns grown. Real-world measure, judged by the learner: the milestone, with every success question "yes". |
 | Stretch (C4) | The weeks and the weekly time fit the target | One line of math: "25 of 40 words known. 15 new fit in about 2 weeks." The pace uses the daily new-item count (`kNewPerDay`). A warning shows if open goals need more than the daily new-item limit. |
 | Short-term step (C5) | A weekly action | A milestone: "At coffee on Sat, Dec 12, ask Takako-san what she likes to eat." |
 | Key phrase | None | The line the learner plans to say, picked from the tools or written. The celebration quotes it. |

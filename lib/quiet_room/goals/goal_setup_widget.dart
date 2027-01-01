@@ -12,9 +12,10 @@
 // ([recommendSmallGoals]) and "Write my own". A recommendation is one lesson sheet: its words or
 // grammar are the tools, with a can-do, a key phrase, 3 success questions, an end date 2 weeks
 // out and a milestone on the end date already filled in. Each shows "N of its M already yours":
-// its tools Mastered before today ([alreadyYoursOf]). A sheet whose every item has left Learning, or
-// sits in an open goal, is not recommended. A word the lessons merged into another reads that
-// word's state here (`goalItemState`, goal_model.dart). Once picked, step 1 holds the tools (the
+// its tools Mastered before today ([alreadyYoursOf]). A sheet whose every item has left Learning,
+// or sits in an open goal, is not recommended. A word the lessons merged into another reads that
+// word's state here (`goalItemState`, goal_model.dart), and an open goal that lists either word
+// of such a pair covers both ([coveredByOpenGoals]). Once picked, step 1 holds the tools (the
 // tools list shows before the can-do), the can-do and the key phrase.
 //
 // Step 2, why (C1), shows the big goal's why in the borrowed-why banner. A small goal has no why
@@ -355,7 +356,8 @@ class SmallGoalDraft {
 
 /// Up to [max] recommended small goals, seen on [today]: one per lesson sheet that still has an
 /// item not past Learning ([leftLearning], read through [goalItemState]) and not in an open
-/// goal ([inOpenGoals]). Word and grammar sheets take turns, each by lesson number. Pure.
+/// goal ([inOpenGoals], built by [coveredByOpenGoals]). Word and grammar sheets take turns, each
+/// by lesson number. Pure.
 List<SmallGoalDraft> recommendSmallGoals({
   required ItemCatalog catalog,
   required int today,
@@ -376,6 +378,20 @@ List<SmallGoalDraft> recommendSmallGoals({
     if (picked.length < max && i < grammar.length) picked.add(grammar[i]);
   }
   return [for (final s in picked) SmallGoalDraft.fromSheet(s, today)];
+}
+
+/// The item ids an open goal covers, given the ids the open goals list ([goalIds]). A goal
+/// that lists either word of a pair in [mergedWords] covers both: daily practice gives the
+/// goal place of a merged-away id to the word it joined (`buildPlan`, plan_builder.dart), and
+/// no lesson teaches the merged-away id. With no pair this is [goalIds]. Pure.
+Set<String> coveredByOpenGoals(Iterable<String> goalIds,
+    {MergedWords mergedWords = const {}}) {
+  final places = {for (final g in goalIds) mergedWords[g] ?? g};
+  return {
+    ...places,
+    for (final e in mergedWords.entries)
+      if (places.contains(e.value)) e.key,
+  };
 }
 
 /// The core skills a goal with [toolIds] builds: Words for a word, Grammar for any other item,
@@ -613,7 +629,8 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         catalog: catalog,
         today: today,
         leftLearning: _left,
-        inOpenGoals: _goals.goalItemIds().toSet(),
+        inOpenGoals:
+            coveredByOpenGoals(_goals.goalItemIds(), mergedWords: _mergedWords),
       );
 
   bool _left(String id) => leftLearningIn(_mastery, _mergedWords)(id);
@@ -931,7 +948,7 @@ class _GoalSetupWidgetState extends State<GoalSetupWidget> {
         _serves(t, big),
         _heading(t, 'Recommended for you'),
         if (_recs.isEmpty)
-          Text('Every sheet is past Learning or in a goal already.',
+          Text('Every sheet is grown or in a goal already.',
               style: qrText(t, size: 14, color: t.inkMuted)),
         for (final (i, r) in _recs.indexed)
           Padding(
