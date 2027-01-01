@@ -538,8 +538,8 @@ node('MS4', S.state + 'fillColor=#fff2cc;', 1055, 1570, 75, 30, 'mastered', '');
 // The lesson end (plan 2026-12-30, PIN-1): What Grew reads the Mastery State before and after
 // a lesson run, in the stage names stageName() returns. Code: lib/quiet_room/lessons/.
 // The block follows Mark's rulings of 2026-12-31, held in docs/design/lessons-and-learning-tree.md
-// ("The lesson end").
-node('LEND', S.obj, 1220, 1500, 360, 210, 'What Grew', 'the lesson end, after its last answer|each item: stage and gains ' + dot + 'the lesson pill|skill and goal block (plan 2026-12-30, PIN-1):|one line per kind of stage move|the skill, N of M grown, before and after|the goal, N of M skills done, once ' + dot + 'a ready line|no item reached Young tree: count once, Not grown yet|a repeat: no move lines, each count once|a lesson in no skill: only the move lines|See your Little tree (main) ' + dot + 'Do it again|stage names from stageName()|writes no attempt|code: lib/quiet_room/lessons/lesson_end_widget.dart');
+// ("The lesson end"). The "Not grown yet" trigger is Mark's ruling of 2026-12-31 (#675).
+node('LEND', S.obj, 1220, 1500, 360, 210, 'What Grew', 'the lesson end, after its last answer|each item: stage and gains ' + dot + 'the lesson pill|skill and goal block (plan 2026-12-30, PIN-1):|one line per kind of stage move|the skill, N of M grown, before and after|the goal, N of M skills done, once ' + dot + 'a ready line|no item reached Young tree: the skill count shows once|Not grown yet: only if a first run ends with no lesson item grown|a repeat: no move lines, each count once|a lesson in no skill: only the move lines|See your Little tree (main) ' + dot + 'Do it again|stage names from stageName()|writes no attempt|code: lib/quiet_room/lessons/lesson_end_widget.dart');
 
 edge('consume', 'ASSET5', 'CAT5', { exit: [1, 0.5], entry: [0, 0.4] });
 edge('consume', 'CAT5', 'SEED', { exit: [0.2, 1], entry: [1, 0.5], pts: [[1040, 247]] });
