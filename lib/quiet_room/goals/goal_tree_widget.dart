@@ -135,8 +135,7 @@ import '/quiet_room/quiet_room_controls.dart';
 import '/quiet_room/quiet_room_nav_bar.dart';
 import '/quiet_room/report_caught.dart';
 import '/quiet_room/onboarding/material_step.dart' show kSheetUploadReady;
-import '/quiet_room/sheets/goal_linking_widget.dart'
-    show SheetGoalLinks, kGoalLinksReadReason;
+import '/quiet_room/sheets/goal_linking_widget.dart' show signedInSheetGoals;
 import '/quiet_room/sheets/sheet_job_widget.dart'
     show kAddASheet, kGapAddSheet, kGapLine, openAddSheet;
 import '/quiet_room/sheets/sheet_review_widget.dart' show SheetReviewer;
@@ -946,7 +945,7 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
   Future<void> _loadLessons(int load, JpStore store) async {
     try {
       final sheets = await _readSheets();
-      final links = await _readSheetGoals();
+      final links = await signedInSheetGoals(load: widget.loadSheetGoals);
       final ends = await store.eventsOfKind(JpEventKind.lessonDone);
       if (!mounted || load != _loads) return;
       setState(() {
@@ -969,22 +968,6 @@ class _GoalTreeWidgetState extends State<GoalTreeWidget> {
     } on CourseNoMaterial {
       // quiet: no material is a state of the account, not a fault; the tree shows no lesson
       return const [];
-    }
-  }
-
-  /// The goal links of the learner's ready sheets, or none when the read fails (reported).
-  Future<Map<String, Set<String>>> _readSheetGoals() async {
-    try {
-      final given = widget.loadSheetGoals;
-      if (given != null) return await given();
-      final uid = signedInUid();
-      if (uid == null) return const {};
-      return await SheetGoalLinks(
-              uid: uid, firestore: FirebaseFirestore.instance)
-          .bySheet();
-    } catch (e, s) {
-      reportCaught(e, s, reason: kGoalLinksReadReason);
-      return const {};
     }
   }
 

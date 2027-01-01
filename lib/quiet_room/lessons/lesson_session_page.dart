@@ -42,10 +42,8 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/probe_widgets.dart' show SpeakText;
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
-import '/quiet_room/course_source_firebase.dart' show signedInUid;
 import '/quiet_room/report_caught.dart';
-import '/quiet_room/sheets/goal_linking_widget.dart'
-    show SheetGoalLinks, kGoalLinksReadReason;
+import '/quiet_room/sheets/goal_linking_widget.dart' show signedInSheetGoals;
 import '../tree/learning_tree.dart' show LessonPill;
 import '../tree/session_layout.dart' show LessonSessionScreen;
 import '../goals/goal_source.dart' show GoalSource, sharedGoalSource;
@@ -304,26 +302,14 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
         before: before?.mastery,
         after: after.mastery,
         // Only an own sheet has goal links: they place its sheet skill on a goal.
-        sheetGoals: _sheet!.own ? await _sheetGoals() : const {},
+        sheetGoals: _sheet!.own
+            ? await signedInSheetGoals(load: widget.loadSheetGoals)
+            : const {},
       );
     } catch (e, s) {
       reportCaught(e, s,
           reason: 'while reading the skill and goal of ${lesson.id}');
       return null;
-    }
-  }
-
-  /// The goal links of the learner's own sheets, or none when the read fails (reported).
-  Future<Map<String, Set<String>>> _sheetGoals() async {
-    try {
-      final given = widget.loadSheetGoals;
-      if (given != null) return await given();
-      final uid = signedInUid();
-      if (uid == null) return const {};
-      return await SheetGoalLinks.firebase(uid).bySheet();
-    } catch (e, s) {
-      reportCaught(e, s, reason: kGoalLinksReadReason);
-      return const {};
     }
   }
 

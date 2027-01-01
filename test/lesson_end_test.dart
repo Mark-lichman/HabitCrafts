@@ -542,6 +542,14 @@ void main() {
       final pill = _pillAt([ItemStage.leaves, ItemStage.seed, ItemStage.bud]);
       expect(stageMovesOf(pill, pill), isEmpty);
     });
+
+    test('a move down is in no line', () {
+      expect(
+          stageMovesOf(
+              _pillAt([ItemStage.bud, ItemStage.leaves, ItemStage.seed]),
+              _pillAt([ItemStage.leaves, ItemStage.seed, ItemStage.seed])),
+          isEmpty);
+    });
   });
 
   group('lessonSkillGrowthOf', () {
@@ -840,6 +848,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(_textAt(tester, _skillKey), 'Pets: 0 → 1 of 1 grown');
       expect(find.byKey(_readyKey), findsOneWidget);
+    });
+
+    testWidgets('and drops the growth of a run that Do it again left',
+        (tester) async {
+      final loads = [Completer<GoalSnapshot>(), Completer<GoalSnapshot>()];
+      final goals = _goalsOf([
+        _skill('pets', 'Pets', ['w1'])
+      ]);
+      var n = 0;
+      await pumpPage(tester, _Goals(() => loads[n++].future));
+      await answer(tester);
+      await _tap(tester, const ValueKey('lesson-again'));
+      loads.first.complete(goals);
+      await tester.pumpAndSettle();
+      await answer(tester);
+      expect(find.byKey(_skillKey), findsNothing);
+      // The repeat's own load still fills the block.
+      loads.last.complete(goals);
+      await tester.pumpAndSettle();
+      expect(_textAt(tester, _skillKey), 'Pets: 1 of 1 grown');
     });
 
     testWidgets('from the goal links of an own sheet lesson (RULE-7)',

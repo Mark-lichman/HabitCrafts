@@ -314,8 +314,9 @@ void main() {
     });
   });
 
-  // The seed step and the daily session read the course grammar. This account has none, so
-  // each goes on without it (JpGrammarData.loadOrNoCourse). Any other failure still stands.
+  // The seed step, the daily session and practice outside it read the course grammar. This
+  // account has none, so each goes on without it (JpGrammarData.loadOrNoCourse). Any other
+  // failure still stands.
   group('Seeding and practice on an account with sheets and no course', () {
     /// The course catalog of this account (none) with the sheet's items.
     Future<ItemCatalog> sheetCatalog(WidgetTester tester) async =>
