@@ -12,11 +12,12 @@ metadata:
 ---
 
 Some tests under `test/` read a file in `docs/learnings/` and assert its text.
-A lesson edit, a same-slug promotion or an archive move can then fail `flutter test`.
+A lesson edit or a same-slug promotion can then fail `flutter test`.
+An archive move fails a test that does not read through `lessonFile` (`test/support/lesson_file.dart`).
 
 Tests that read lessons at the phase 3 land of lesson-end-and-fixes:
 
-- `test/merged_word_alias_test.dart` reads the merged-word alias lesson, from the hot folder only.
+- `test/merged_word_alias_test.dart` read the merged-word alias lesson from the hot folder only, until Task 4.3 moved it to `lessonFile`.
 - `test/old_trees_retired_test.dart` reads the blank-title sheet name lesson and the seeded pill-name lesson.
 - `test/study_export_test.dart` reads the attempt extra map lesson.
 - `test/pronunciation_service_test.dart` reads the Azure scoring constants lesson.
@@ -29,7 +30,7 @@ A fix task may update the repo lesson while the local copy keeps the old text.
 A promotion of the stale copy then restores the old text over the repo file.
 Start the update from the repo file at the landed tip, not from the local copy.
 
-Do not archive the merged-word alias lesson while its test reads the hot folder only.
+`test/merged_word_alias_test.dart` now finds the merged-word alias lesson in the hot folder or in `archive/`.
 
 Related: [[a-test-written-before-a-sibling-merges-its-archive-aware-lesson-helper-repeats-the-hot-folder-only-read-and-the-private-helper-leaves-two-more-tests-exposed]], [[the-merged-word-alias-reaches-state-reads-only-so-raw-id-goal-membership-reads-still-miss-the-partner]].
 

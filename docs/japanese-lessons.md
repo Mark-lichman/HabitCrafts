@@ -330,12 +330,12 @@ record** page, `mastery_debug_widget.dart`, reached from Progress. That page com
 A failed course load keeps no catalog, and a new account gets a new one.
 The items of the learner's own ready sheets join the catalog that Today, Tonight, Review and
 Welcome back build their plans from, and the lookup of the Little tree and the lesson session
-(`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. Skill detail adds
-them after the lesson sheets load, so an uploaded word shows its label there and "Practice them
-now" can ask it. The sheet lesson page also adds them to its catalog. All goals loads the core skills
+(`ownSheetItems`, `withOwnSheetItems` and `lookupWithOwnSheets` in `lesson_builder.dart`), each marked with `ItemDef.sheetId`. All goals loads the core skills
 over that merged catalog, and an own-sheet item counts by its kind: a word toward Words, a kanji
 (`ItemDef.kanji`) toward Kanji, and a pattern, sentence or table row toward Grammar. Listening
-counts a Mastered one with a hear card, as it counts a course item. Every
+counts a Mastered one with a hear card, as it counts a course item. Skill detail adds
+the own-sheet items after the lesson sheets load, so an uploaded word shows its label there and
+"Practice them now" can ask it. The sheet lesson page also adds them to its catalog. Every
 replay of the log reads `replayLookup`, which holds them, because a replay keeps no mastery for
 an id its lookup does not know.
 Each item has a stable id, the join key between the catalog, the attempt log and the schedule: a
