@@ -178,7 +178,7 @@ import 'package:go_router/go_router.dart';
 
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/goals/goal_model.dart'
-    show MergedWords, PointKind, SkillStatus, pointsAcrossGoals;
+    show MergedWords, PointKind, SkillStatus, pointsAcrossGoals, skillNameOf;
 import '/quiet_room/goals/goal_source.dart';
 import '/quiet_room/goals/goal_tree_widget.dart'
     show SkillBranch, goalTreeOf, mainGoalOf;
@@ -808,13 +808,6 @@ String waitingLine(int n) => '$n waiting for a surprise check';
 /// "Level up: Listening 3 / 10: short phrases".
 String levelUpLine(String skill, SkillLevel level) =>
     'Level up: ${levelLine(skill, level)}';
-
-/// The skill name in a goal line: the can-do with its closing period trimmed. A can-do is a
-/// full sentence, and the model has no short skill name (PIN-5).
-String skillNameOf(String canDo) {
-  final s = canDo.trim();
-  return s.endsWith('.') ? s.substring(0, s.length - 1).trimRight() : s;
-}
 
 /// The goal line of [b]: "I can talk about food · 31 of 40 · 9 to go", its items past
 /// Learning out of all of them, as the tree's bar counts. A skill with nothing to go reads
