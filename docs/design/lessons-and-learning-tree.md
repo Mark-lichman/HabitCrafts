@@ -267,14 +267,18 @@ WAR run 9c7f4a3c.
    ready. Tell the app when you can do it." Reason: the goal gives the lesson its purpose, and
    ready is the one goal change a lesson can cause. Status: ruled by Mark on 2026-12-31 (RULE-3).
 4. **A small or zero change.** Ruled: when no item reached Young tree, the skill line
-   shows its count once, with no arrow and no "+0". Under it: "Not grown yet. Right answers on
-   different days grow them, and daily practice brings them back." Reason: most items need right
-   answers on different days to grow (`kFormatCreditsNeeded`), so a lesson can end with none
-   grown. The line also holds for items an earlier lesson planted that are still Saplings.
+   shows its count once, with no arrow and no "+0". On a first run where no lesson item is at
+   Young tree or further after the run, a line shows under it: "Not grown yet. Right answers on
+   different days grow them, and daily practice brings them back." When any lesson item is
+   grown, only the count shows, even if the item grew before this lesson. Mark ruled this
+   trigger on 2026-12-31 (#675). Reason: most items need right answers on different days to grow
+   (`kFormatCreditsNeeded`), so a lesson can end with none grown. The line also holds for items
+   an earlier lesson planted that are still Saplings.
    Status: ruled by Mark on 2026-12-31 (RULE-4, with the #682 fix).
 5. **Repeats.** Ruled: a repeat keeps its line "This was a repeat, so the tree stays as it
    was." The move lines are left out. The skill and goal lines show their counts once, with no
-   arrow. Reason: a repeated lesson changes nothing (`Source.lessonRepeat`), and the counts still
+   arrow. A repeat does not show the "Not grown yet" line (Mark's ruling of 2026-12-31, #675).
+   Reason: a repeated lesson changes nothing (`Source.lessonRepeat`), and the counts still
    tell the learner where the skill stands. Status: ruled by Mark on 2026-12-31 (RULE-5).
 6. **Next step.** Ruled: keep See your Little tree as the main button and Do it again
    beside it. Add no Next lesson button and no Close button. The top bar's back arrow stays.
