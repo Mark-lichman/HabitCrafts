@@ -26,6 +26,8 @@ import 'package:habit_craft/quiet_room/lessons/lesson_model.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_page.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_session_widget.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_tries.dart';
+import 'package:habit_craft/quiet_room/sheets/goal_linking_widget.dart'
+    show kGoalLinksReadReason;
 import 'package:habit_craft/quiet_room/tree/learning_tree.dart';
 
 import 'caught_capture.dart';
@@ -239,9 +241,11 @@ LessonSheet _courseSheet({Map<String, String> mergedInto = const {}}) =>
         lessons: const [_lesson],
         mergedInto: mergedInto);
 
-/// The learner's own sheet, whose one lesson sits in [skillId].
+/// The learner's own sheet, whose one lesson [lesson] sits in [skillId].
 LessonSheet _ownSheet(
-        {String subject = 'Japanese', String skillId = 'sheet:m1'}) =>
+        {String subject = 'Japanese',
+        String skillId = 'sheet:m1',
+        Lesson lesson = _lesson}) =>
     LessonSheet(
       id: 'L01',
       number: null,
@@ -249,7 +253,7 @@ LessonSheet _ownSheet(
       own: true,
       sheetSkill: const SheetSkill(id: 'sheet:m1', title: 'Zoo trip'),
       subject: subject,
-      lessons: [_lesson.withSkill(skillId)],
+      lessons: [lesson.withSkill(skillId)],
     );
 
 LessonSkillGrowth? _growth({
@@ -763,27 +767,28 @@ void main() {
   group('The lesson session page fills the block', () {
     setUpAll(holdHttpRequests);
 
-    /// Opens a lesson of one pick-only word, in a skill of that word and one more.
-    Future<void> pumpPage(WidgetTester tester, GoalSource goals) async {
+    const lesson = Lesson(
+        sheetId: 'L01', number: 1, items: [_w1], tries: [_pickW1], minutes: 1);
+
+    /// Opens [lesson], a lesson of one pick-only word, on [sheet]. Null is a course sheet.
+    Future<void> pumpPage(WidgetTester tester, GoalSource goals,
+        {LessonSheet? sheet,
+        Future<Map<String, Set<String>>> Function()? loadSheetGoals}) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      const lesson = Lesson(
-          sheetId: 'L01',
-          number: 1,
-          items: [_w1],
-          tries: [_pickW1],
-          minutes: 1);
       await tester.pumpWidget(MaterialApp(
         home: LessonSessionPage(
           lessonId: lesson.id,
           store: JpStoreMemory(clock: () => _now),
-          sheets: const [
-            LessonSheet(
-                id: 'L01', number: 1, title: 'Animals', lessons: [lesson])
+          sheets: [
+            sheet ??
+                const LessonSheet(
+                    id: 'L01', number: 1, title: 'Animals', lessons: [lesson])
           ],
           lookup: (id) => _PickItem(id),
           goals: goals,
+          loadSheetGoals: loadSheetGoals,
           clock: FixedClock(_now),
           speak: (_) async => null,
         ),
@@ -835,6 +840,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(_textAt(tester, _skillKey), 'Pets: 0 → 1 of 1 grown');
       expect(find.byKey(_readyKey), findsOneWidget);
+    });
+
+    testWidgets('from the goal links of an own sheet lesson (RULE-7)',
+        (tester) async {
+      await pumpPage(tester, _Goals(() async => _goalsOf([_greetings])),
+          sheet: _ownSheet(lesson: lesson),
+          loadSheetGoals: () async => {
+                'L01': {'greet'}
+              });
+      await answer(tester);
+      expect(_textAt(tester, _skillKey), 'Zoo trip: 0 → 1 of 1 grown');
+      expect(_textAt(tester, _goalKey),
+          'Talk with my neighbors: 1 of 1 skills done');
+    });
+
+    testWidgets('with the moves only when the goal links fail, and reports it',
+        (tester) async {
+      final caught = CaughtCapture();
+      await pumpPage(tester, _Goals(() async => _goalsOf([_greetings])),
+          sheet: _ownSheet(lesson: lesson),
+          loadSheetGoals: () => Future.error(StateError('no links')));
+      await answer(tester);
+      expect(find.byKey(_move), findsOneWidget);
+      expect(find.byKey(_skillKey), findsNothing);
+      expect(caught.stop().single.reason, kGoalLinksReadReason);
     });
 
     testWidgets('with the moves only when the goals fail, and reports it',

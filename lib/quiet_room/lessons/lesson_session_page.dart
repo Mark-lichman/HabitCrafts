@@ -135,6 +135,7 @@ class LessonSessionPage extends StatefulWidget {
     this.sheets,
     this.lookup,
     this.goals,
+    this.loadSheetGoals,
     this.clock = const SystemClock(),
     this.speak,
     this.picture,
@@ -166,6 +167,10 @@ class LessonSessionPage extends StatefulWidget {
 
   /// Null uses the app's shared goal source (`sharedGoalSource`).
   final GoalSource? goals;
+
+  /// Reads each own sheet's linked small goal ids (`SheetGoalLinks.bySheet`). Null reads the
+  /// signed-in account's, or none signed out.
+  final Future<Map<String, Set<String>>> Function()? loadSheetGoals;
   final Clock clock;
 
   /// Passed on to the session. Null uses the session's own.
@@ -310,9 +315,11 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
 
   /// The goal links of the learner's own sheets, or none when the read fails (reported).
   Future<Map<String, Set<String>>> _sheetGoals() async {
-    final uid = signedInUid();
-    if (uid == null) return const {};
     try {
+      final given = widget.loadSheetGoals;
+      if (given != null) return await given();
+      final uid = signedInUid();
+      if (uid == null) return const {};
       return await SheetGoalLinks.firebase(uid).bySheet();
     } catch (e, s) {
       reportCaught(e, s, reason: kGoalLinksReadReason);

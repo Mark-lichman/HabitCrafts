@@ -32,7 +32,8 @@ import '../../components/pages/quiet_room_mastery/mastery_rule.dart'
     show AnswerProgress, MasteryState;
 import '../../components/pages/quiet_room_mastery/right_answer.dart'
     show progressGainLabel;
-import '../goals/goal_model.dart' show SkillStatus, skillNameOf;
+import '../goals/goal_model.dart'
+    show SkillStatus, itemsPastLearning, skillNameOf, skillStatus;
 import '../goals/goal_source.dart' show GoalSnapshot;
 import '../goals/goal_tree_widget.dart'
     show
@@ -245,8 +246,8 @@ LessonSkillGrowth? lessonSkillGrowthOf({
   required Map<String, MasteryState> after,
   Map<String, Set<String>> sheetGoals = const {},
 }) {
-  final was = before ?? after;
   final merged = mergedWordsOf(sheets);
+  final leftWas = leftLearningIn(before ?? after, merged);
   final main = mainGoalOf(goals.bigGoals);
   bool holdsLesson(Iterable<LessonPill> pills) =>
       pills.any((p) => p.lesson.id == lesson.id);
@@ -267,16 +268,14 @@ LessonSkillGrowth? lessonSkillGrowthOf({
     final tree = goalTreeOf(goal, goals.smallGoals, after, mergedWords: merged);
     for (final b in tree.branches) {
       if (!holdsLesson(placed.bySkill[b.skill.id] ?? const [])) continue;
-      final old = goalTreeOf(goal, goals.smallGoals, was, mergedWords: merged)
-          .branches
-          .firstWhere((o) => o.skill.id == b.skill.id);
       return LessonSkillGrowth(
         skill: skillNameOf(b.skill.canDo),
-        before: old.past,
+        before: itemsPastLearning(b.skill, leftLearning: leftWas),
         after: b.past,
         total: b.total,
-        madeReady:
-            b.status == SkillStatus.ready && old.status != SkillStatus.ready,
+        madeReady: b.status == SkillStatus.ready &&
+            skillStatus(b.skill, goals.smallGoals, leftLearning: leftWas) !=
+                SkillStatus.ready,
         goalTree: tree,
       );
     }
@@ -289,7 +288,7 @@ LessonSkillGrowth? lessonSkillGrowthOf({
       };
       return LessonSkillGrowth(
         skill: s.skill.title,
-        before: ids.where(leftLearningIn(was, merged)).length,
+        before: ids.where(leftWas).length,
         after: ids.where(leftLearningIn(after, merged)).length,
         total: ids.length,
         // A sheet skill takes no "I did it", so it is never ready.
