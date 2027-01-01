@@ -263,9 +263,11 @@ WAR run 9c7f4a3c.
    sees there. Status: ruled by Mark on 2026-12-31 (RULE-2).
 3. **Which goal.** Ruled: name the goal the skill belongs to, with its "N of M skills
    done" count. The count shows once, with no arrow, because only the learner's own "I did it"
-   marks a skill done. If the lesson made the skill ready, a line says so: "Weather talk is
-   ready. Tell the app when you can do it." Reason: the goal gives the lesson its purpose, and
-   ready is the one goal change a lesson can cause. Status: ruled by Mark on 2026-12-31 (RULE-3).
+   marks a skill done. If the lesson made the skill ready, a line says so: "Ready: I can
+   name pets. Tell the app when you can do it." The Today card's ready line has the same form.
+   Reason: the goal gives the lesson its purpose, and ready is the one goal change a lesson can
+   cause. Status: ruled by Mark on 2026-12-31 (RULE-3). Mark ruled the ready line's wording on
+   2026-12-31 (RULE-15).
 4. **A small or zero change.** Ruled: when no item reached Young tree, the skill line
    shows its count once, with no arrow and no "+0". On a first run where no lesson item is at
    Young tree or further after the run, a line shows under it: "Not grown yet. Right answers on

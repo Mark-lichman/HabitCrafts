@@ -7,7 +7,8 @@
 //
 // The skill and goal block (plan 2026-12-30-lesson-end-and-fixes, Task 4.1, #675, End state 6):
 // the stage moves, the lesson's skill with its "N of M grown" before and after, and its goal.
-// Each ruled case has a test here: RULE-1 to RULE-7, and the "Not grown yet" trigger of RULE-11.
+// Each ruled case has a test here: RULE-1 to RULE-7, the "Not grown yet" trigger of RULE-11,
+// and the ready line's wording of RULE-15.
 
 import 'dart:async';
 
@@ -19,6 +20,8 @@ import 'package:habit_craft/components/pages/quiet_room_mastery/local_day.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/mastery_rule.dart';
 import 'package:habit_craft/components/pages/quiet_room_mastery/right_answer.dart'
     show progressGainLabel;
+import 'package:habit_craft/components/pages/quiet_room_mastery/tonight_card.dart'
+    show readyLine;
 import 'package:habit_craft/quiet_room/goals/goal_model.dart';
 import 'package:habit_craft/quiet_room/goals/goal_source.dart';
 import 'package:habit_craft/quiet_room/lessons/lesson_end_widget.dart';
@@ -593,9 +596,12 @@ void main() {
           _growth(goals: _goalsOf([s]), before: before, after: after)!;
       final made = of(skill, most, all);
       expect(made.madeReady, isTrue);
-      // A can-do is a sentence: its closing period is trimmed.
+      // A can-do is a sentence, so the line keeps one period after it (RULE-15).
       expect(skillReadyLine(made),
-          'I can name pets is ready. Tell the app when you can do it.');
+          'Ready: I can name pets. Tell the app when you can do it.');
+      // The line opens with the Today card's own ready line.
+      expect(skillReadyLine(made),
+          '${readyLine(skill.canDo)} Tell the app when you can do it.');
       expect(of(skill, all, all).madeReady, isFalse, reason: 'ready before');
       expect(of(skill, const {}, most).madeReady, isFalse, reason: 'growing');
       expect(of(skill.copyWith(doneDay: 3), most, all).madeReady, isFalse,
@@ -603,6 +609,29 @@ void main() {
       expect(of(skill, null, all).madeReady, isFalse,
           reason: 'the states before the run were not read');
     });
+
+    for (final (canDo, line) in const [
+      (
+        'I can order food!',
+        'Ready: I can order food! Tell the app when you can do it.'
+      ),
+      (
+        'Can I order food?',
+        'Ready: Can I order food? Tell the app when you can do it.'
+      ),
+      ('ペットの名前が言える。', 'Ready: ペットの名前が言える。 Tell the app when you can do it.'),
+      ('ペットの名前が言える！', 'Ready: ペットの名前が言える！ Tell the app when you can do it.'),
+      ('ペットの名前が言える？', 'Ready: ペットの名前が言える？ Tell the app when you can do it.'),
+    ]) {
+      test('the ready line adds no period after "$canDo" (RULE-15)', () {
+        final g = _growth(
+            goals: _goalsOf([
+              _skill('pets', canDo, ['w1'])
+            ]),
+            after: _states(grown: ['w1']))!;
+        expect(skillReadyLine(g), line);
+      });
+    }
 
     test('an own sheet lesson under a small goal names it (RULE-7)', () {
       final g = _growth(
@@ -740,7 +769,7 @@ void main() {
           growth: _growth(
               goals: _goalsOf([ready]), after: _states(grown: ['w1']))!);
       expect(_textAt(tester, _readyKey),
-          'Pets is ready. Tell the app when you can do it.');
+          'Ready: Pets. Tell the app when you can do it.');
     });
 
     testWidgets('a lesson in no skill shows the moves only (RULE-7)',
