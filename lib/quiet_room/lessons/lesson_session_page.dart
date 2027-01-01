@@ -15,9 +15,11 @@
 //   hosts it in QrStudyScaffold with `maxWidth: double.infinity`: the scaffold's reading
 //   column would cap the width, and the wide arm would never show.
 // * At the run's end the page shows What grew (lesson_end_widget.dart), with the lesson
-//   pill's fill before and after the run. Do it again starts a new run, which is a repeat
-//   once the first run has ended. See your Little tree shows the main goal's Little tree
-//   (goal_tree_widget.dart, plan 2026-12-26, Task 3.1), or the Goals tab with no active goal,
+//   pill's fill before and after the run. The goals load after that, and the lesson's skill
+//   and goal then show their growth (`lessonSkillGrowthOf`, plan
+//   2026-12-30-lesson-end-and-fixes, Task 4.1, #675). Do it again starts a new run, which is
+//   a repeat once the first run has ended. See your Little tree shows the main goal's Little
+//   tree (goal_tree_widget.dart, plan 2026-12-26, Task 3.1), or the Goals tab with no active goal,
 //   see `_seeTree`: a session marked as opened from a tree (`from=tree`) pops back to that
 //   tree. Since a pill opens the sheet lesson page (Task 5), no in-app tap sets the marker,
 //   and a link or a web reload with it still reaches this arm. Any other session under the
@@ -40,9 +42,13 @@ import '/components/pages/quiet_room_mastery/jp_store_sqlite.dart'
 import '/components/pages/quiet_room_mastery/local_day.dart';
 import '/components/pages/quiet_room_mastery/probe_widgets.dart' show SpeakText;
 import '/components/pages/quiet_room_mastery/review_page.dart' show qrLoadingOr;
+import '/quiet_room/course_source_firebase.dart' show signedInUid;
 import '/quiet_room/report_caught.dart';
+import '/quiet_room/sheets/goal_linking_widget.dart'
+    show SheetGoalLinks, kGoalLinksReadReason;
 import '../tree/learning_tree.dart' show LessonPill;
 import '../tree/session_layout.dart' show LessonSessionScreen;
+import '../goals/goal_source.dart' show GoalSource, sharedGoalSource;
 import '../goals/goal_tree_widget.dart'
     show GoalTreeWidget, goalTreeParams, mainGoalIdOf, mainGoalTreeScreen;
 import 'lesson_builder.dart'
@@ -128,6 +134,7 @@ class LessonSessionPage extends StatefulWidget {
     this.store,
     this.sheets,
     this.lookup,
+    this.goals,
     this.clock = const SystemClock(),
     this.speak,
     this.picture,
@@ -156,6 +163,9 @@ class LessonSessionPage extends StatefulWidget {
   /// (`courseItemLookup`). Either way the items of the learner's own ready sheets follow
   /// (`lookupWithOwnSheets`).
   final ItemLookup? lookup;
+
+  /// Null uses the app's shared goal source (`sharedGoalSource`).
+  final GoalSource? goals;
   final Clock clock;
 
   /// Passed on to the session. Null uses the session's own.
@@ -178,12 +188,18 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
   /// (role_audio.dart, `lessonSpeak`). Null keeps the session's device speech.
   SpeakText? _roleSpeak;
 
-  /// The lesson's pill before the run on screen; null until it is read, or when the read
-  /// failed.
-  LessonPill? _before;
+  /// The record before the run on screen; null until it is read, or when the read failed.
+  LessonReading? _before;
+
+  /// The record after the finished run; null while none has finished, or when the read failed.
+  LessonReading? _after;
 
   /// The finished run and the pill after it, while What grew shows.
   (LessonRun, LessonPill)? _end;
+
+  /// The growth of the lesson's skill and goal; null until the goals load after the run, and
+  /// for a lesson in no skill.
+  LessonSkillGrowth? _growth;
 
   /// Bumped per run, so Do it again starts a fresh session.
   int _runs = 0;
@@ -207,7 +223,7 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
       if (found == null) {
         throw StateError('no lesson ${widget.lessonId} in your course');
       }
-      final before = await _pillOf(store, found.$1);
+      final before = await _read(store, found.$1);
       if (!mounted) return;
       setState(() {
         _lesson = found.$1;
@@ -222,15 +238,20 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
     }
   }
 
-  /// [lesson]'s pill now, or null when the store could not be read (reported).
-  Future<LessonPill?> _pillOf(JpStore store, Lesson lesson) async {
+  /// The record now, with [lesson]'s pill, or null when the store could not be read
+  /// (reported).
+  Future<LessonReading?> _read(JpStore store, Lesson lesson) async {
     try {
       final lookup = _lookup!;
-      return lessonPillOf(
-        lesson: lesson,
-        mastery: await store.allMastery(),
-        formatsOf: (id) => lookup(id)?.formats,
-        lessonsDone: await store.lessonsDone(),
+      final mastery = await store.allMastery();
+      return (
+        pill: lessonPillOf(
+          lesson: lesson,
+          mastery: mastery,
+          formatsOf: (id) => lookup(id)?.formats,
+          lessonsDone: await store.lessonsDone(),
+        ),
+        mastery: mastery,
       );
     } catch (e, s) {
       reportCaught(e, s, reason: 'while reading the pill of ${lesson.id}');
@@ -239,22 +260,71 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
   }
 
   /// Shows What grew. A store that cannot be read after the run (reported) shows the pill
-  /// as it was before the run, else as read with no state, so the end never stays blank.
+  /// as it was before the run, else as read with no state, so the end never stays blank. It
+  /// then shows no skill and no goal. The goals may come from the network, so the skill and
+  /// goal fill in when they load.
   Future<void> _onFinished(LessonRun run) async {
     final lookup = _lookup!;
-    final after = await _pillOf(_store!, run.lesson) ??
-        _before ??
+    final before = _before;
+    final after = await _read(_store!, run.lesson);
+    final pill = after?.pill ??
+        before?.pill ??
         lessonPillOf(
             lesson: run.lesson,
             mastery: const {},
             formatsOf: (id) => lookup(id)?.formats);
     if (!mounted) return;
-    setState(() => _end = (run, after));
+    setState(() {
+      _after = after;
+      _end = (run, pill);
+    });
+    if (after == null) return;
+    final growth = await _growthOf(run.lesson, before, after);
+    // Do it again may have left this end while the goals loaded.
+    if (!mounted || _end?.$1 != run) return;
+    setState(() => _growth = growth);
+  }
+
+  /// The growth of [lesson]'s skill and goal between the records [before] and [after], or
+  /// null for a lesson in no skill, or when the goals could not be read (reported).
+  Future<LessonSkillGrowth?> _growthOf(
+      Lesson lesson, LessonReading? before, LessonReading after) async {
+    try {
+      final goals = await (widget.goals ?? sharedGoalSource()).load();
+      if (goals.isEmpty) return null;
+      return lessonSkillGrowthOf(
+        lesson: lesson,
+        goals: goals,
+        sheets: _sheets!,
+        before: before?.mastery,
+        after: after.mastery,
+        // Only an own sheet has goal links: they place its sheet skill on a goal.
+        sheetGoals: _sheet!.own ? await _sheetGoals() : const {},
+      );
+    } catch (e, s) {
+      reportCaught(e, s,
+          reason: 'while reading the skill and goal of ${lesson.id}');
+      return null;
+    }
+  }
+
+  /// The goal links of the learner's own sheets, or none when the read fails (reported).
+  Future<Map<String, Set<String>>> _sheetGoals() async {
+    final uid = signedInUid();
+    if (uid == null) return const {};
+    try {
+      return await SheetGoalLinks.firebase(uid).bySheet();
+    } catch (e, s) {
+      reportCaught(e, s, reason: kGoalLinksReadReason);
+      return const {};
+    }
   }
 
   void _again() => setState(() {
-        _before = _end?.$2 ?? _before;
+        _before = _after ?? _before;
+        _after = null;
         _end = null;
+        _growth = null;
         _runs++;
       });
 
@@ -273,7 +343,7 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
       router != null ? router.pop() : navigator.pop();
       return;
     }
-    final goalId = await mainGoalIdOf();
+    final goalId = await mainGoalIdOf(goals: widget.goals);
     if (!mounted) return;
     final params = goalTreeParams(goalId);
     if (router != null) {
@@ -289,6 +359,7 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
     final sheets = _sheets;
     unawaited(navigator.pushReplacement(MaterialPageRoute<void>(
       builder: (_) => mainGoalTreeScreen(goalId,
+          goals: widget.goals,
           store: _store,
           loadSheets: sheets == null ? null : () async => sheets,
           clock: widget.clock),
@@ -306,7 +377,8 @@ class _LessonSessionPageState extends State<LessonSessionPage> {
       body = LessonEndWidget(
         run: end.$1,
         pill: end.$2,
-        pillBefore: _before,
+        pillBefore: _before?.pill,
+        growth: _growth,
         onAgain: _again,
         onSeeTree: () => unawaited(_seeTree()),
       );
