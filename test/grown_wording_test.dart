@@ -4,9 +4,11 @@
 // phrase, "past Learning", and no doc line says it of items or patterns. A code comment that
 // names the mastery state may keep it.
 //
-// No string in lib/ says the second old phrase, "left Learning", in a sentence (Task 4.4,
-// End state 9). The status label 'Left Learning' of a Young tree item names one state on the
-// item page and in the tree guide. It is not a count of grown items, so it stays.
+// No string literal in lib/ says the second old phrase, "left Learning", other than the status
+// label (Task 4.4, End state 9). The status label 'Left Learning' of a Young tree item names one
+// state on the item page and in the tree guide. It is not a count of grown items, so it stays.
+// In item_tree_widget.dart, itemTreeStageLine and statusBandLine also start a status line with
+// the label. The scan reads literals only, so it does not see those lines.
 //
 // The goals are made up (D4).
 
@@ -183,7 +185,7 @@ void main() {
       }
     });
 
-    test('no string in lib/ says it', () {
+    test('no string literal in lib/ says it, other than the status label', () {
       final files = Directory('lib')
           .listSync(recursive: true)
           .whereType<File>()
