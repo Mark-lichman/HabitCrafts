@@ -160,13 +160,15 @@ PaceMath paceMath({
 
 /// New items a day that [goals] need together, seen on [today]: per goal, its new tools over
 /// its days left. A tool shared by goals counts once, in the first goal that holds it, because
-/// daily practice brings each item in once. The walk runs nearest end first, as daily practice
+/// daily practice brings each item in once. A word in [mergedWords] counts as the word it
+/// joined, so a merged pair counts once too. The walk runs nearest end first, as daily practice
 /// draws New: the goals and a [draft] not yet saved sort by end day, ties in the order
 /// given with the draft after the goals.
 double newPerDayNeeded(Iterable<SmallGoal> goals,
     {required bool Function(String itemId) known,
     required int today,
-    ({List<String> toolIds, int endDay})? draft}) {
+    ({List<String> toolIds, int endDay})? draft,
+    MergedWords mergedWords = const {}}) {
   final given = [
     for (final g in goals) (toolIds: g.itemIds, endDay: g.endDay),
     if (draft != null) draft,
@@ -180,7 +182,9 @@ double newPerDayNeeded(Iterable<SmallGoal> goals,
   final seen = <String>{};
   var sum = 0.0;
   for (final g in walk) {
-    final fresh = g.toolIds.where((id) => !known(id) && seen.add(id)).length;
+    final fresh = g.toolIds
+        .where((id) => !known(id) && seen.add(mergedWords[id] ?? id))
+        .length;
     sum += fresh / _daysLeft(today, g.endDay);
   }
   return sum;
@@ -203,7 +207,7 @@ GoalCheck checkStretch(PaceMath pace,
   }
   final asks = <String>[
     if (pastLearning == pace.total)
-      'Every tool has left Learning already. Add something new?',
+      'Every tool is grown already. Add something new?',
     if (!pace.fits) 'Fewer tools, or a later end date?',
     if (span < kSmallGoalMinDays || span > kSmallGoalMaxDays)
       'A small goal runs 2 to 6 weeks. This one runs ${spanWords(span)}.',
