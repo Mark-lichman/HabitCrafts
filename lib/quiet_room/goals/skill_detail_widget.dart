@@ -24,9 +24,11 @@
 //
 // A word the lessons merged into another word reads that word's state everywhere on the screen
 // (`goalItemState`, goal_model.dart, plan 2026-12-30-lesson-end-and-fixes, Task 2.1, #673), and
-// "Practice them now" asks that word in its place. A tap on its row opens that word's item page
-// when the catalog holds the merged-away id, as for a course sheet. The merged words load after
-// the states show (`loadMergedWords`, lesson_builder.dart).
+// "Practice them now" asks that word in its place. A tap on its row opens that word's item page.
+// The catalog holds no item for a merged-away word of an uploaded sheet, so its row shows the
+// label of the word it joined (Task 4.3). The merged words load after the states show
+// (`loadMergedWords`, lesson_builder.dart), and the items of the learner's own ready sheets join
+// the catalog with them (`withOwnSheetItems`).
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -50,8 +52,10 @@ import '/components/pages/quiet_room_mastery/session_widget.dart'
     show SessionProbeBuilder;
 import '/flutter_flow/quiet_room.dart';
 import '/quiet_room/item_label.dart' show itemListLabel, sameKanaOf;
-import '/quiet_room/lessons/lesson_builder.dart' show loadMergedWords;
+import '/quiet_room/lessons/lesson_builder.dart'
+    show courseLessonSheets, loadMergedWords, withOwnSheetItems;
 import '/quiet_room/lessons/lesson_end_widget.dart' show stageName;
+import '/quiet_room/lessons/lesson_model.dart' show LessonSheet;
 import '/quiet_room/progress_marks.dart' show FormatTickRow;
 import '/quiet_room/quiet_room_controls.dart'
     show QrPrimaryButton, QrSecondaryButton;
@@ -168,6 +172,12 @@ class SkillDetailWidget extends StatefulWidget {
 
 class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   JpStore? _store;
+
+  /// The catalog the caller passed, or the shipped one. The goal tree and the self-assessment
+  /// take it as it is.
+  ItemCatalog? _course;
+
+  /// [_course] with the items of the learner's own ready sheets, once they load.
   ItemCatalog? _catalog;
   SmallGoal? _skill;
 
@@ -201,6 +211,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         old.store != widget.store ||
         old.catalog != widget.catalog) {
       _store = null;
+      _course = null;
       _catalog = null;
       _skill = null;
       _loaded = false;
@@ -223,7 +234,8 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
           : goals.bigGoals.where((g) => g.id == skill.bigGoalId).firstOrNull;
       if (mounted && load == _loads) {
         setState(() {
-          _catalog ??= widget.catalog;
+          _course ??= widget.catalog;
+          _catalog ??= _course;
           _skill = skill;
           _goal = goal;
           _source = source;
@@ -234,8 +246,15 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
       }
       if (skill != null && skill.itemIds.isNotEmpty) {
         await _loadCatalog(load);
-        final merged = await loadMergedWords();
-        if (mounted && load == _loads) setState(() => _mergedWords = merged);
+        List<LessonSheet>? sheets;
+        final merged = await loadMergedWords(
+            () async => sheets = await courseLessonSheets());
+        if (mounted && load == _loads) {
+          setState(() {
+            _mergedWords = merged;
+            _addOwnSheets(sheets);
+          });
+        }
       }
     } catch (e, s) {
       reportCaught(e, s,
@@ -247,14 +266,30 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
   /// Loads the shipped catalog for the item names, after the states show. Until it loads, or
   /// if it fails, each item shows its id.
   Future<void> _loadCatalog(int load) async {
-    if (_catalog != null) return;
+    if (_course != null) return;
     try {
       final catalog = await ItemCatalog.load();
-      if (mounted && load == _loads) setState(() => _catalog = catalog);
+      if (mounted && load == _loads) {
+        setState(() => _catalog = _course = catalog);
+      }
     } catch (e, s) {
       reportCaught(e, s, reason: 'while loading the skill detail catalog');
     }
   }
+
+  /// Adds the items of the learner's own ready sheets among [sheets] to the catalog, since the
+  /// shipped catalog holds none of them. With no shipped catalog they stand alone. Null
+  /// [sheets], as after a failed lesson load, changes nothing.
+  void _addOwnSheets(List<LessonSheet>? sheets) {
+    if (sheets == null) return;
+    final all = withOwnSheetItems(_course ?? ItemCatalog.noCourse, sheets);
+    if (all.items.isNotEmpty) _catalog = all;
+  }
+
+  /// The item that names the row of [id]: its own, or the one of the word it joined when the
+  /// catalog holds none for a merged-away id. Null when the catalog holds neither.
+  ItemDef? _itemOf(String id) =>
+      _catalog?.byId(id) ?? _catalog?.byId(_mergedWords[id] ?? id);
 
   Future<void> _openSelfAssessment(SmallGoal skill) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -262,7 +297,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         skillId: skill.id,
         goals: _source,
         store: _store,
-        catalog: _catalog,
+        catalog: _course,
       ),
     ));
     if (mounted) await _load();
@@ -468,7 +503,7 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
         goalId: skill.bigGoalId,
         goals: _source,
         store: _store,
-        catalog: _catalog,
+        catalog: _course,
       ),
     ));
   }
@@ -496,21 +531,22 @@ class _SkillDetailWidgetState extends State<SkillDetailWidget> {
 
   /// The kana that two or more of the skill's words share, across every section (#396).
   Set<String> get _sameKana {
-    final catalog = _catalog;
     final skill = _skill;
-    if (catalog == null || skill == null) return const {};
+    if (skill == null) return const {};
     return sameKanaOf([
       for (final id in skill.itemIds)
-        if (catalog.byId(id) case final item?) item
+        if (_itemOf(id) case final item?) item
     ]);
   }
 
-  /// One item: its heading and its state. A word whose kana another of the skill's words
-  /// shares shows its English beside it ([itemListLabel], #396). A Learning row adds the
-  /// item's W/S/H/P tick dots, when the catalog knows its formats. No row shows a date.
+  /// One item: its heading and its state. A merged-away word with no item of its own shows the
+  /// heading of the word it joined ([_itemOf]), and keeps its own key. A word whose kana
+  /// another of the skill's words shares shows its English beside it ([itemListLabel], #396).
+  /// A Learning row adds the item's W/S/H/P tick dots, when the catalog knows its formats. No
+  /// row shows a date.
   Widget _row(QuietRoomTokens t, String id, SkillItemState state,
       Set<String> sameKana) {
-    final item = _catalog?.byId(id);
+    final item = _itemOf(id);
     final s = _stateOf(id);
     return InkWell(
       key: ValueKey('skill-item-$id'),
