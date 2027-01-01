@@ -361,11 +361,11 @@ LessonMoved lessonMovedOf(List<Attempt> attempts, ItemLookup lookup, int today,
   );
 }
 
-/// The done card's moved line: "On your goal: 2 left Learning · 3 checks passed · 1
-/// Mastered", or "Today: ..." with no goal, or a plain line when nothing moved.
+/// The done card's moved line: "On your goal: 2 grown · 3 checks passed · 1 Mastered", or
+/// "Today: ..." with no goal, or a plain line when nothing moved.
 String movedLine(LessonMoved m) {
   final parts = [
-    if (m.leftLearning > 0) '${m.leftLearning} left Learning',
+    if (m.leftLearning > 0) '${m.leftLearning} grown',
     if (m.checksPassed > 0)
       m.checksPassed == 1
           ? '1 check passed'
@@ -374,8 +374,8 @@ String movedLine(LessonMoved m) {
   ];
   if (parts.isEmpty) {
     return m.onGoal
-        ? 'On your goal: nothing left Learning today.'
-        : 'Nothing left Learning today.';
+        ? 'On your goal: nothing grown today.'
+        : 'Nothing grown today.';
   }
   return '${m.onGoal ? 'On your goal' : 'Today'}: ${parts.join(' · ')}';
 }

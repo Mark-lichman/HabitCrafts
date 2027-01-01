@@ -651,7 +651,7 @@ String? doneLine(SkillBranch b) {
 String? statusLine(SkillBranch b) => switch (b.status) {
       SkillStatus.locked => null,
       SkillStatus.growing => null,
-      SkillStatus.ready => 'Every item has left Learning',
+      SkillStatus.ready => 'Every item is grown',
       SkillStatus.done => doneLine(b),
     };
 

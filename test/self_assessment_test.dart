@@ -371,7 +371,7 @@ void main() {
       final words = screenWords(tester);
       expect(find.text('Opens after: $orderCanDo'), findsOneWidget);
       expect(words, isNot(contains('still in learning')));
-      expect(words, isNot(contains('has left learning')));
+      expect(words, isNot(contains(kNotReadyLine.toLowerCase())));
       expect(words, isNot(contains('already did')));
       expect(find.byKey(const ValueKey('ia-q0-yes')), findsNothing);
     });
@@ -440,7 +440,7 @@ void main() {
       final words = screenWords(tester);
       expect(find.text('You already did this one.'), findsOneWidget);
       expect(words, isNot(contains('still in learning')));
-      expect(words, isNot(contains('has left learning')));
+      expect(words, isNot(contains(kNotReadyLine.toLowerCase())));
       expect(words, isNot(contains('opens after')));
       expect(find.byKey(const ValueKey('ia-q0-yes')), findsNothing);
     });
