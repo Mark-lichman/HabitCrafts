@@ -610,6 +610,29 @@ void main() {
           reason: 'the states before the run were not read');
     });
 
+    for (final (canDo, line) in const [
+      (
+        'I can order food!',
+        'Ready: I can order food! Tell the app when you can do it.'
+      ),
+      (
+        'Can I order food?',
+        'Ready: Can I order food? Tell the app when you can do it.'
+      ),
+      ('ペットの名前が言える。', 'Ready: ペットの名前が言える。 Tell the app when you can do it.'),
+      ('ペットの名前が言える！', 'Ready: ペットの名前が言える！ Tell the app when you can do it.'),
+      ('ペットの名前が言える？', 'Ready: ペットの名前が言える？ Tell the app when you can do it.'),
+    ]) {
+      test('the ready line adds no period after "$canDo" (RULE-15)', () {
+        final g = _growth(
+            goals: _goalsOf([
+              _skill('pets', canDo, ['w1'])
+            ]),
+            after: _states(grown: ['w1']))!;
+        expect(skillReadyLine(g), line);
+      });
+    }
+
     test('an own sheet lesson under a small goal names it (RULE-7)', () {
       final g = _growth(
         goals: _goalsOf([_pets]),
