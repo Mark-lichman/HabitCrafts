@@ -316,11 +316,15 @@ function objects(value) {
 
 /** Gives each place in the reply [doc] its real page, before the checks. [sent] holds the
  * page numbers the model got. When it got one page, every place is on that page, whatever
- * number the model wrote. Each part id and pair key then starts with its page number, so a
+ * number the model wrote. An unread entry keeps its number when a part or an unread entry of
+ * the reply names the real page: the model then uses real numbers, so another number is
+ * another page. Each part id and pair key then starts with its page number, so a
  * reread of another page never repeats it. A picture on a page that was not sent is dropped. */
 function stampPages(doc, sent) {
   if (!isObject(doc)) return doc;
   const real = (page) => (sent.length === 1 ? sent[0] : page);
+  const numbered = [...objects(doc.sheets).flatMap((sheet) => objects(sheet.parts)),
+    ...objects(doc.unread)].some((place) => place.page === sent[0]);
   const named = (page, key) => (typeof key !== 'string' || !key.trim() || key.startsWith(`${page}-`)
     ? key : `${page}-${key}`);
   for (const sheet of objects(doc.sheets)) {
@@ -349,7 +353,7 @@ function stampPages(doc, sent) {
       }
     }
   }
-  for (const page of objects(doc.unread)) page.page = real(page.page);
+  if (!numbered) for (const page of objects(doc.unread)) page.page = real(page.page);
   return doc;
 }
 
@@ -447,7 +451,10 @@ function openRouterModel({ httpPost, key, url = config.PROVIDER_URL }) {
       }
       const message = reply && reply.choices && reply.choices[0] && reply.choices[0].message;
       if (!message || typeof message.content !== 'string') {
-        throw new ExtractError('malformed', 'the model reply holds no message text');
+        const err = new ExtractError('malformed', 'the model reply holds no message text');
+        // With no message at all the model gave no answer, so a reread gives the retake back.
+        err.noAnswer = !message;
+        throw err;
       }
       return { text: message.content, usage: reply.usage || null };
     },

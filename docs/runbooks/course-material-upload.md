@@ -58,6 +58,9 @@ the page cap, and the job view names the pages it read. Past the monthly cap,
 the job view shows the cap line, and the learner waits for the next calendar month (UTC).
 The skill sort has its own monthly cap in the same file. Past it, every item of a linked
 sheet goes to the sheet skill, and no job fails.
+An unread page can be read again from a new photo or file. The same file sets the free
+retakes per sheet and the daily limit on retake calls with no answer. The server keeps that
+count in `users/<uid>/jp_usage/sheet-<id>`, outside the monthly cap.
 Each extraction, extraction count check, voice, picture crop and skill sort adds to the account's count in
 `users/<uid>/jp_usage/<yyyy-mm>`, which only the server writes.
 

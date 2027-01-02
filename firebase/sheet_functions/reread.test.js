@@ -13,7 +13,7 @@ const path = require('node:path');
 
 const config = require('./config.js');
 const lean = require('./lean.js');
-const { ExtractError } = require('./extract.js');
+const { ExtractError, openRouterModel } = require('./extract.js');
 const {
   REREAD_DEADLINE_MS, RESERVATION_MS, RereadError, countPath, rereadPage, rereadPath,
 } = require('./reread.js');
@@ -412,6 +412,44 @@ test('an empty, broken or refused answer uses a retake and reads as unclear', as
     assert.equal(w.count().reservation, null);
     assert.equal(w.bucket.store.has(RESULT), false);
   }
+});
+
+test('a field that is no list, in a reply of several records, reads as unclear', async () => {
+  const [record] = GOOD.sheets;
+  // The model counts from 1, so a join of this item would save its picture on page 1.
+  const item = { kind: 'word', surface: '水', kana: 'みず', en: 'water', part: '2-b',
+    picture: { page: 1, box: [0, 0, 0.5, 0.5] } };
+  const control = world({ answer: { sheets: [record, { items: [item] }] } });
+  assert.equal((await control.run()).sheets[0].items.at(-1).picture.page, 2);
+
+  for (const sheets of [
+    [record, { items: item }],
+    [{ items: item }, record],
+  ]) {
+    const w = world({ answer: { sheets } });
+    assert.deepEqual(await w.run(),
+      { sheets: [], unread: [{ page: 2, reason: 'unclear', source: 'photo' }] });
+    assert.equal(w.bucket.store.has(RESULT), false);
+  }
+});
+
+test('a provider reply with no message gives the retake back, and one with no text uses it', async () => {
+  const failure = async (reply) => {
+    const client = openRouterModel({
+      key: 'k', httpPost: async () => ({ ok: true, status: 200, json: async () => reply }),
+    });
+    return client.complete({ model: 'm', system: 's', content: [], maxTokens: 1 }).catch((e) => e);
+  };
+  const silent = world({ answer: await failure({ choices: [] }) });
+  await refused(silent.run(), 'unavailable', 'no-answer');
+  assert.equal(silent.count().retakesUsed, 0);
+  assert.equal(silent.count().unanswered, 1);
+  assert.deepEqual(silent.count().pages, {});
+
+  const empty = world({ answer: await failure({ choices: [{ message: { content: null } }] }) });
+  assert.equal((await empty.run()).unread[0].reason, 'unclear');
+  assert.equal(empty.count().retakesUsed, 1);
+  assert.equal(empty.count().unanswered, 0);
 });
 
 test('a good reread takes the page\'s old reason out and keeps the other page\'s', async () => {
