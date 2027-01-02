@@ -115,7 +115,7 @@ const replyFor = (pages, unread) => ({
   ...(unread ? { unread } : {}),
 });
 
-function setup(files, reply, { usage, failSteps, pdf: pdfReader = fakePdf } = {}) {
+function setup(files, reply, { usage, failSteps, pdf: pdfReader = fakePdf, countPrompt = '' } = {}) {
   const db = fakeDb({
     [MATERIAL]: { kind: 'sheet', status: 'extracting' },
     ...(usage ? { [USAGE]: usage } : {}),
@@ -128,7 +128,7 @@ function setup(files, reply, { usage, failSteps, pdf: pdfReader = fakePdf } = {}
       return { text: JSON.stringify(reply) };
     },
   };
-  const deps = { db, bucket, model, pdf: pdfReader, now: () => NOW, prompt: 'READ', countPrompt: '' };
+  const deps = { db, bucket, model, pdf: pdfReader, now: () => NOW, prompt: 'READ', countPrompt };
   return {
     db,
     bucket,
@@ -348,6 +348,45 @@ test('the model\'s unread pages join the server\'s, each with the source of its 
     { page: 3, reason: 'too-small', source: 'picture' },
     { page: 4, reason: 'unclear', source: 'pdf' },
   ]);
+});
+
+test('when the model lists every page as unread, the count call does not run', async () => {
+  const files = { 'page-1.jpg': jpg('one'), 'page-2.jpg': jpg('two') };
+  const none = setup(files, {
+    sheets: [],
+    unread: [{ page: 1, reason: 'blurry' }, { page: 2, reason: 'unclear' }],
+  }, { countPrompt: 'COUNT' });
+  assert.equal((await none.run()).status, 'review');
+  assert.equal(none.calls.length, 1);
+  assert.deepEqual(none.db.docs.get(USAGE), { extractions: 1 });
+
+  // With a page that the model did read, the count call still runs.
+  const some = setup(files, replyFor([1], [{ page: 2, reason: 'unclear' }]), { countPrompt: 'COUNT' });
+  assert.equal((await some.run()).status, 'review');
+  assert.equal(some.calls.length, 2);
+  assert.deepEqual(some.db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
+});
+
+test('a damaged page beside a page where the model finds nothing opens in review', async () => {
+  const files = { 'page-1.pdf': badPdf, 'page-2.jpg': jpg('two') };
+  const { db, calls, run, saved } = setup(files, { sheets: [] });
+  assert.equal((await run()).status, 'review');
+  assert.equal(calls.length, 1);
+  assert.deepEqual(saved().sheets, []);
+  assert.deepEqual(saved().unread, [{ page: 1, reason: 'damaged', source: 'pdf' }]);
+  assert.equal(db.docs.get(MATERIAL).status, 'review');
+
+  // With no unread page there is nothing to retake, so the sheet fails.
+  const allRead = setup({ 'page-1.jpg': jpg('one') }, { sheets: [] });
+  assert.deepEqual(await allRead.run(), { status: 'failed', failure: 'empty' });
+});
+
+test('a reply that is not an object fails as invalid', async () => {
+  for (const reply of [null, 7, []]) {
+    const { bucket, run } = setup({ 'page-1.jpg': jpg('one') }, reply);
+    assert.deepEqual(await run(), { status: 'failed', failure: 'invalid' }, JSON.stringify(reply));
+    assert.equal(bucket.store.has(RESULT), false);
+  }
 });
 
 test('a reason that only the server may give reads as unclear from the model', async () => {

@@ -39,17 +39,21 @@
 //   `count gap:` (lean.COUNT_GAP). The count call is best effort: a failed,
 //   unreadable or late reply only drops the count gaps, never the sheet. It
 //   must end within RUN_BUDGET_MS of the claim, inside the function timeout.
+//   With no sheet record in the result, the count call does not run.
 // - The material's `warnings`, when there are any, list what may give a try's
 //   answer away and what the records may have missed.
-// - A page is a PDF or an image of a type in IMAGE_TYPES, at most
-//   MAX_PAGE_BYTES. An upload with no such file fails with `no-pages`, before
-//   the count. A file past the page cap is never sized or read.
+// - A page is a PDF or an image of a type in IMAGE_TYPES. A folder with no such file
+//   fails with `no-pages`, before the count. A file over MAX_PAGE_BYTES is still a
+//   page. A file past the page cap is never sized or read.
 // - A file the server cannot open takes one page number and goes on the
 //   result's `unread` list: `too-large` when it is over MAX_PAGE_BYTES, else
 //   `damaged`. The other pages continue. The model adds the pages it cannot
 //   read. Each unread page carries its `source`: `pdf`, `photo` (Storage
 //   custom metadata `source: camera`) or `picture` (PIN-5, PIN-39). A sheet
-//   with no readable page also goes to `review` (PIN-35).
+//   with no readable page also goes to `review` (PIN-35). So does a sheet with
+//   an unread page when the model finds nothing on its other pages, so the
+//   learner can retake the unread page. With no unread page, a sheet on which
+//   the model finds nothing fails with `empty`.
 // - Every page number in the result is the real page: the place among the
 //   sheet's pages, in file name order, with the unread pages counted (PIN-30).
 //   Each part id and pair key starts with that number. `pages` names the file
@@ -386,6 +390,7 @@ function modelReason(reason) {
 
 /** Why the reply [doc] names a page that the model never got. [sent] holds those it got. */
 function unsentErrors(doc, sent, unread) {
+  if (!isObject(doc)) return [];
   const own = new Set(unread.map((u) => u.page));
   return [
     ...objects(doc.sheets).flatMap((sheet) => objects(sheet.parts))
@@ -621,7 +626,7 @@ async function extractSheet({ uid, sheetId }, deps) {
     if (found.length) throw new ExtractError('invalid', found.slice(0, 5).join('; '));
     const countPrompt = deps.countPrompt !== undefined ? deps.countPrompt
       : (deps.readCountPrompt || (() => readPromptFile(COUNT_PROMPT_FILE)))();
-    const counts = sent.length ? await countPrinted({
+    const counts = doc.sheets.length ? await countPrinted({
       db,
       ref,
       usageRef,
