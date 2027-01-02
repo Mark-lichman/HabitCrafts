@@ -20,9 +20,33 @@ Re-render a sheet with `bash render.sh <folder>/sheet.html [--png]` (Chrome, hea
 ## The eval
 
 `pipeline/jp/sheet_eval.py` scores `firebase/sheet_functions/prompt.md` against the keys (D19).
-Four sheets are held out, one per family: `tutor-02-class-handout`, `jlpt-02-counters`,
-`talk-03-jikoshoukai` and `gram-03-adjectives-blog`. `run --tune` scores only the other eight.
-`run --final` ran once and wrote `eval_report.json` and `eval_outputs/`, the extractions and
-judge verdicts it scored. `sheet_eval.py check eval_report.json` re-scores those outputs and
-checks the report's hashes against the prompt and the keys, so a changed prompt or key needs
-a new final run.
+The sheets have three groups (plan `docs/plans/2027-01-01-sheet-upload-flow.md`, PIN-16):
+- **Practice:** eight of the twelve sheets, and the two bad pages in `practice-unread/`.
+  `run --tune` reads this group only.
+- **Old hidden:** `tutor-02-class-handout`, `jlpt-02-counters`, `talk-03-jikoshoukai` and
+  `gram-03-adjectives-blog`. They stay in the report and decide nothing.
+- **Deciding:** the four in `hidden-2/`. They alone set the bar.
+
+Nobody tunes the prompt on an old hidden or a deciding sheet.
+
+`true_boxes.json` holds the true box of each key entry of the twelve sheets, and
+`hidden-2/true_boxes.json` those of the deciding sheets. A box is in fractions of the page that
+the extractor gets: `sheet.png` when the folder has one, else `sheet.pdf`. Each box was measured
+in Chrome around the printed text of the entry. When the Japanese and the English stand in two
+places, the box is around the Japanese. Placement is the share of matched entries whose box
+center lies in the box of the part they name.
+
+`run --final --confirm-paid-run` reads the twelve sheets and the deciding four once each, and
+writes `eval_report.json`, `eval_run.json` (the run id, the hashes and the calls) and
+`eval_outputs/` (each reply, its extraction and the judge's verdicts). Its journal sits beside
+the spend ledger, outside the repo (`~/.cache/sheet_eval/`). If a run stops, run the same
+command again: it makes only the missing calls. `rescore` scores the saved replies again with no
+model call.
+
+`check eval_report.json` scores the saved outputs again. It also checks the report's hashes of
+the prompt, the contract text, the keys, the true boxes and the extractor, so a change to one of
+them breaks the report. One report is different: the first one (2026-12-20), which the code pins
+by its sha256. It scored the old hidden sheets, holds only while upload is off, and accepts a
+changed prompt.
+
+No test can make a paid call: under pytest the provider key and the network are blocked.

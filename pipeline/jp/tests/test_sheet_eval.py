@@ -1,15 +1,20 @@
-"""The sheet extraction eval (plan 2026-12-16-sheet-upload-and-extraction, Task 16, D18, D19,
-D20, PIN-18, PIN-19, PIN-20, End state 14).
+"""The sheet extraction eval (plans 2026-12-16-sheet-upload-and-extraction, Task 16, D18, D19,
+D20, PIN-18 to PIN-20, End state 14, and 2027-01-01-sheet-upload-flow, Task 1.3, PIN-16, PIN-20,
+PIN-22, PIN-23, PIN-27 to PIN-29).
 
-Every test here runs offline: it scores made-up extractions and the recorded outputs of the
-final run, and runs `check` on the committed report, so CI runs it with requirements-test.txt
-alone.
+Every test here runs offline: it scores made-up extractions, runs the final run with a fake
+model on a made-up folder, and runs `check` on the committed report, so CI runs it with
+requirements-test.txt alone. test_sheet_parts.py holds the placement and unread scores.
 """
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
+import os
+import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +26,7 @@ import pytest  # noqa: E402
 
 import lean  # noqa: E402
 import sheet_eval as ev  # noqa: E402
+from test_sheet_parts import perfect_reply  # noqa: E402
 
 SHEETS = ev.SHEETS
 REPORT = SHEETS / "eval_report.json"
@@ -48,12 +54,23 @@ def test_the_held_out_set_is_four_sheets_one_per_family():
     assert families == ["gram", "jlpt", "talk", "tutor"]
 
 
-def test_tune_scores_only_the_eight_tuning_sheets():
-    tune = ev.sheets_for("tune")
-    assert len(tune) == 8
-    assert not set(tune) & set(ev.HELD_OUT)
-    assert sorted(ev.sheets_for("final")) == sorted(ev.all_sheets())
+def test_the_deciding_group_is_the_four_new_hidden_sheets_one_per_family():
+    folder = SHEETS / ev.DECIDING_FOLDER
+    assert sorted(ev.DECIDING) == sorted(p.name for p in folder.iterdir() if p.is_dir())
+    assert sorted(s.split("-")[0] for s in ev.DECIDING) == ["gram", "jlpt", "talk", "tutor"]
+
+
+def test_tune_reads_the_practice_group_and_final_reads_sixteen_sheets():
+    tune, final = ev.sheets_for("tune"), ev.sheets_for("final")
     assert len(ev.all_sheets()) == 12
+    # The eight tuning sheets, then the two bad pages.
+    assert len([s for s in tune if s in ev.all_sheets()]) == 8
+    assert tune[8:] == ["unread-01-blurry", "unread-02-too-small"]
+    assert {ev.group_of(s) for s in tune} == {"practice"}
+    assert len(final) == len(set(final)) == 16
+    assert set(final) == {*ev.all_sheets(), *ev.DECIDING}
+    groups = [ev.group_of(s) for s in final]
+    assert [groups.count(g) for g in ("deciding", "oldHidden", "practice")] == [4, 4, 8]
 
 
 @pytest.mark.parametrize("sheet", sorted(p.name for p in SHEETS.iterdir() if p.is_dir()
@@ -267,13 +284,6 @@ def test_a_judge_reply_with_one_verdict_per_line_is_kept_and_a_retry_can_supply_
     assert len(verdicts) == 2 and len(calls) == 2
 
 
-def test_run_final_refuses_when_the_report_exists(capsys):
-    """The final run runs once (D19): the committed report makes main refuse before run."""
-    assert REPORT.exists()
-    assert ev.main(["run", "--final"]) == 1
-    assert "the final run runs once" in capsys.readouterr().err
-
-
 def test_the_bar_is_the_d19_values():
     at = {"itemRecall": 0.85, "itemPrecision": 0.90, "judgeWrong": 0.05, "markedCells": 0.90}
     assert ev.meets_bar(at)
@@ -310,79 +320,685 @@ def test_check_and_the_tests_import_no_model_client():
 # ───────────── the committed report ─────────────
 
 def test_check_passes_on_the_committed_report():
-    """End state 14: the committed report meets the bar or records a miss while upload stays
-    off, and its hashes match the committed prompt and keys."""
+    """The committed report passes `check`, whichever state it is in (PIN-29)."""
     result = subprocess.run([sys.executable, str(JP / "sheet_eval.py"), "check", str(REPORT)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_the_committed_report_scores_the_recorded_outputs():
-    report = json.loads(REPORT.read_text(encoding="utf-8"))
-    rescored = ev.score_recorded(SHEETS)
-    assert rescored["heldOut"] == report["heldOut"]["numbers"]
-    assert rescored["tuning"] == report["tuning"]["numbers"]
-    assert set(report["keySha256"]) == set(ev.all_sheets())
+# ───────────── a made-up test set and a fake model ─────────────
+
+class Stopped(BaseException):
+    """The run is killed."""
 
 
-def _report() -> dict:
-    return json.loads(REPORT.read_text(encoding="utf-8"))
+class FakeModel:
+    """A model client that answers from the keys and counts its calls. [replies] gives a sheet
+    another reply text. [fail] maps a call, ("read" or "judge", sheet), to what each such call
+    raises, in order."""
+
+    def __init__(self, replies: dict | None = None, fail: dict | None = None):
+        self.replies, self.fail = replies or {}, fail or {}
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, body: dict) -> dict:
+        content = body["messages"][1]["content"]
+        # The made-up sheet.pdf holds the sheet's name.
+        pdf = base64.b64decode(content[1]["file"]["file_data"].split(",")[1]).decode()
+        sheet = pdf.splitlines()[0]
+        call = ("judge" if body["model"] == ev.JUDGE_MODEL else "read", sheet)
+        self.calls.append(call)
+        if self.fail.get(call):
+            raise self.fail[call].pop(0)
+        text = _verdicts(len(content[0]["text"].split("\n"))) if call[0] == "judge" else \
+            self.replies.get(sheet, json.dumps(perfect_reply(sheet)))
+        return {"choices": [{"message": {"content": text}}], "usage": {"cost": 0.01}}
+
+    def made(self, kind: str) -> list[str]:
+        return [sheet for what, sheet in self.calls if what == kind]
 
 
-def _check(tmp_path, report: dict, upload_ready: bool = False) -> tuple[bool, list[str]]:
-    path = tmp_path / "eval_report.json"
-    path.write_text(json.dumps(report), encoding="utf-8")
-    step = tmp_path / "material_step.dart"
-    step.write_text(f"const bool kSheetUploadReady = {str(upload_ready).lower()};\n",
-                    encoding="utf-8")
-    return ev.check(path, sheets_dir=SHEETS, material_step=step)
+def _write(path: Path, value) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
 
 
-def test_check_fails_when_the_prompt_hash_differs(tmp_path):
-    report = _report()
-    report["promptSha256"] = "0" * 64
-    ok, messages = _check(tmp_path, report)
-    assert not ok and any("prompt.md" in m for m in messages)
+def _read(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_check_fails_when_a_key_hash_differs(tmp_path):
-    report = _report()
-    report["keySha256"]["jlpt-02-counters"] = "0" * 64
-    ok, messages = _check(tmp_path, report)
-    assert not ok and any("jlpt-02-counters" in m for m in messages)
+def _missed_marks(sheet: str) -> dict:
+    """A perfect reply for [sheet] but for its marked cells: it marks none."""
+    doc = perfect_reply(sheet)
+    for table in doc["sheets"][0]["tables"]:
+        table["marked"] = []
+    return doc
 
 
-def test_check_fails_when_the_judge_shares_the_extractor_vendor(tmp_path):
-    report = _report()
-    report["judge"] = ev.vendor(report["extractor"]) + "/another-model"
-    ok, messages = _check(tmp_path, report)
-    assert not ok and any("vendor" in m for m in messages)
+def _first_report(folder: Path) -> None:
+    """Writes outputs and a report as the first final run left them: the 12 first sheets, and a
+    miss on the marked cells of the held-out ones."""
+    for sheet in ev.all_sheets(folder):
+        doc = _missed_marks(sheet) if sheet in ev.HELD_OUT else perfect_reply(sheet)
+        verdicts = [{"n": 1, "verdict": "right", "why": ""}]
+        _write(folder / ev.OUTPUTS_NAME / f"{sheet}.json",
+               {"sheet": sheet, "extraction": doc, "errors": [], "verdicts": verdicts})
+    numbers = ev.score_first(folder)
+    _write(folder / ev.REPORT_NAME, {
+        "bar": "miss", "extractor": ev.extractor_model(), "judge": ev.JUDGE_MODEL,
+        "heldOut": {"sheets": sorted(ev.HELD_OUT), "numbers": numbers["heldOut"]},
+        "tuning": {"numbers": numbers["tuning"]}, "promptSha256": "0" * 64,
+        "keySha256": {s: ev.file_sha256(folder / s / ev.KEY_FILE_NAME)
+                      for s in ev.all_sheets(folder)},
+        "spentUsd": 1.0})
 
 
-def test_check_fails_when_the_held_out_numbers_are_edited(tmp_path):
-    report = _report()
-    report["heldOut"]["numbers"]["itemRecall"] = 1.0 if \
-        report["heldOut"]["numbers"]["itemRecall"] != 1.0 else 0.5
-    ok, messages = _check(tmp_path, report)
-    assert not ok and any("recorded outputs" in m for m in messages)
+class Lab:
+    """A made-up copy of the test set, with its own ledger, and the fake model."""
+
+    def __init__(self, tmp_path: Path, monkeypatch):
+        self.tmp, self.patch = tmp_path, monkeypatch
+        self.ledger = tmp_path / "cache" / "spend.json"
+        self.journal = self.ledger.with_name(ev.JOURNAL_NAME)
+        monkeypatch.setattr(ev, "LEDGER", self.ledger)
+        monkeypatch.setattr(ev.time, "sleep", lambda seconds: None)
+        _write(self.ledger, {"spentUsd": 1.0})
+        self.folder = self.worktree("one")
+        monkeypatch.setattr(ev, "FIRST_REPORT_SHA256", ev.file_sha256(self.report_path))
+
+    @property
+    def report_path(self) -> Path:
+        return self.folder / ev.REPORT_NAME
+
+    def worktree(self, name: str) -> Path:
+        """A fresh copy of the repo's test set, with the first report in place. Each sheet.pdf
+        is a made-up file: the sheet's name, then one mark per page."""
+        folder = self.tmp / name / "sheets"
+        for sheet in {*ev.sheets_for("final"), *ev.sheets_for("tune")}:
+            source = ev.sheet_folder(sheet)
+            target = folder / source.relative_to(SHEETS)
+            target.mkdir(parents=True)
+            shutil.copy(source / ev.KEY_FILE_NAME, target)
+            pages = ["/Type /Page\n"] * ev.page_count(source)
+            (target / "sheet.pdf").write_text(f"{sheet}\n{''.join(pages)}", encoding="utf-8")
+        for name in (ev.TRUE_BOXES_NAME, f"{ev.DECIDING_FOLDER}/{ev.TRUE_BOXES_NAME}"):
+            shutil.copy(SHEETS / name, folder / name)
+        _first_report(folder)
+        return folder
+
+    def run(self, model: FakeModel, *args: str, folder: Path | None = None) -> int:
+        """Runs main with [model] as the live client."""
+        self.patch.setattr(ev, "_http_client", lambda: model)
+        return ev.main(["run", *(args or ("--final", "--confirm-paid-run"))],
+                       sheets_dir=folder or self.folder)
+
+    def check(self, ready: bool = False, **more) -> tuple[bool, list[str]]:
+        step = self.tmp / "material_step.dart"
+        step.write_text(f"const bool kSheetUploadReady = {str(ready).lower()};\n",
+                        encoding="utf-8")
+        return ev.check(self.report_path, material_step=step, **more)
+
+    def edit(self, change, name: str = ev.REPORT_NAME) -> None:
+        """Applies [change] to a saved JSON file. An edited first report stays the first one, so
+        the old rules judge the edit."""
+        first = ev.is_first_report(self.report_path)
+        value = _read(self.folder / name)
+        change(value)
+        _write(self.folder / name, value)
+        if first:
+            self.patch.setattr(ev, "FIRST_REPORT_SHA256", ev.file_sha256(self.report_path))
+
+    def spent(self) -> float:
+        return _read(self.ledger)["spentUsd"]
 
 
-def test_check_fails_below_the_bar_unless_a_miss_is_recorded_with_upload_off(tmp_path):
-    report = _report()
-    numbers = report["heldOut"]["numbers"]
-    passed = ev.meets_bar(numbers)
-    # A report that claims the other outcome fails.
-    claim = copy.deepcopy(report)
-    claim["bar"] = "miss" if passed else "pass"
-    ok, messages = _check(tmp_path, claim)
-    assert not ok and any("bar" in m for m in messages)
-    # A recorded miss passes only while upload stays off.
-    if not passed:
-        assert _check(tmp_path, report, upload_ready=False)[0]
-        ok, messages = _check(tmp_path, report, upload_ready=True)
-        assert not ok and any("kSheetUploadReady" in m for m in messages)
-    else:
-        assert _check(tmp_path, report, upload_ready=True)[0]
+@pytest.fixture
+def lab(tmp_path, monkeypatch) -> Lab:
+    return Lab(tmp_path, monkeypatch)
+
+
+def _deciding_miss() -> dict:
+    return {s: json.dumps(_missed_marks(s)) for s in ev.DECIDING}
+
+
+@pytest.fixture(params=["old miss", "new miss", "new pass"])
+def state(request, lab) -> Lab:
+    """The three states the committed report can be in (PIN-29), each in a made-up folder."""
+    if request.param != "old miss":
+        replies = _deciding_miss() if request.param == "new miss" else {}
+        assert lab.run(FakeModel(replies)) == 0
+    lab.state = request.param
+    return lab
+
+
+# ───────────── check, on each state of the report ─────────────
+
+def test_check_passes_on_each_state_while_upload_is_off(state):
+    line = "PASS" if state.state == "new pass" else "MISS: upload stays off"
+    assert state.check() == (True, [line])
+
+
+def test_upload_may_be_on_only_after_a_new_pass(state):
+    ok, messages = state.check(ready=True)
+    assert ok == (state.state == "new pass")
+    assert ok or any("kSheetUploadReady" in m for m in messages)
+
+
+def test_check_fails_when_the_report_claims_the_other_outcome(state):
+    other = "miss" if state.state == "new pass" else "pass"
+    state.edit(lambda report: report.update(bar=other))
+    ok, messages = state.check()
+    assert not ok and any(f"the report's bar says {other}" in m for m in messages)
+
+
+def test_check_fails_when_a_key_changed(state):
+    with open(state.folder / "jlpt-02-counters" / ev.KEY_FILE_NAME, "a", encoding="utf-8") as f:
+        f.write(" ")
+    ok, messages = state.check()
+    assert not ok and any("the key of jlpt-02-counters" in m for m in messages)
+
+
+def test_check_fails_when_the_judge_shares_the_extractor_vendor(state):
+    state.edit(lambda report: report.update(judge=ev.vendor(report["extractor"]) + "/another"))
+    ok, messages = state.check()
+    assert not ok and any("share a vendor" in m for m in messages)
+
+
+def test_check_fails_when_the_report_scores_another_extractor(state):
+    state.edit(lambda report: report.update(extractor="other/model"))
+    ok, messages = state.check()
+    assert not ok and any("config.js names" in m for m in messages)
+
+
+def test_check_fails_when_the_numbers_are_edited(state):
+    for group in ("heldOut", "tuning") if state.state == "old miss" else ev.GROUPS:
+        before = _read(state.report_path)
+        state.edit(lambda report: report[group]["numbers"].update(exampleRecall=0.1234))
+        ok, messages = state.check()
+        assert not ok and any("do not give the report's numbers" in m for m in messages), group
+        state.edit(lambda report: report.update(before))
+    assert state.check()[0]
+
+
+def test_check_fails_when_a_recorded_output_is_gone(state):
+    (state.folder / ev.OUTPUTS_NAME / "jlpt-02-counters.json").unlink()
+    ok, messages = state.check()
+    assert not ok and any("no recorded output for jlpt-02-counters" in m for m in messages)
+
+
+def _other_prompt(lab: Lab) -> Path:
+    path = lab.tmp / "prompt.md"
+    path.write_text("another prompt\n", encoding="utf-8")
+    return path
+
+
+def test_only_the_first_report_accepts_a_changed_prompt(state):
+    ok, messages = state.check(prompt=_other_prompt(state))
+    assert ok == (state.state == "old miss")
+    assert ok or any("prompt.md differs" in m for m in messages)
+
+
+def test_a_copy_of_the_first_report_with_one_change_gets_the_new_rules(lab):
+    """PIN-28: the pin is the file's sha256, so an edited copy has no prompt exception."""
+    report = _read(lab.report_path)
+    _write(lab.report_path, {**report, "spentUsd": 1.5})
+    ok, messages = lab.check()
+    assert not ok and "the report has no 'deciding'" in messages
+
+
+def test_the_pin_reads_crlf_as_lf(lab):
+    text = lab.report_path.read_bytes().replace(b', "', b',\n"')
+    lab.report_path.write_bytes(text)
+    lab.patch.setattr(ev, "FIRST_REPORT_SHA256", ev.file_sha256(lab.report_path))
+    lab.report_path.write_bytes(text.replace(b"\n", b"\r\n"))
+    assert ev.is_first_report(lab.report_path) and lab.check()[0]
+
+
+def test_require_repair_needs_a_prompt_other_than_the_first_one(state):
+    prompt = _other_prompt(state) if state.state == "old miss" else ev.PROMPT
+    state.patch.setattr(ev, "FIRST_PROMPT_SHA256", "0" * 64)
+    ok, messages = state.check(prompt=prompt, require_repair=True)
+    assert ok and messages[-1] == "REPAIR_OK"
+    state.patch.setattr(ev, "FIRST_PROMPT_SHA256", ev.file_sha256(prompt))
+    ok, messages = state.check(prompt=prompt, require_repair=True)
+    assert not ok and any("still the prompt" in m for m in messages)
+    assert "REPAIR_OK" not in messages
+
+
+def test_require_final_needs_a_report_that_covers_the_deciding_sheets(state):
+    ok, messages = state.check(require_final=True)
+    assert ok == (state.state != "old miss")
+    assert ("FINAL_OK" in messages) == ok
+    assert ok or any("does not cover the deciding sheets" in m for m in messages)
+
+
+# ───────────── check, on a final report ─────────────
+
+@pytest.fixture
+def final(lab) -> Lab:
+    assert lab.run(FakeModel()) == 0
+    return lab
+
+
+def test_the_final_report_holds_every_field_and_a_missing_one_fails(final):
+    report = _read(final.report_path)
+    assert report["bar"] == report["placement"]["bar"] == "pass"
+    assert report["unread"]["deciding"]["badPagesListed"] == 1
+    assert sorted(report["deciding"]["sheets"]) == sorted(ev.DECIDING)
+    for field in (*ev.GROUPS, *ev.REPORT_FIELDS):
+        _write(final.report_path, {k: v for k, v in report.items() if k != field})
+        ok, messages = final.check()
+        assert not ok and f"the report has no {field!r}" in messages
+    _write(final.report_path, report)
+    assert final.check()[0]
+
+
+def test_a_missing_field_of_the_run_record_fails(final):
+    record = _read(final.folder / ev.RUN_RECORD_NAME)
+    for field in ev.RECORD_FIELDS:
+        _write(final.folder / ev.RUN_RECORD_NAME, {k: v for k, v in record.items() if k != field})
+        ok, messages = final.check()
+        assert not ok and f"{ev.RUN_RECORD_NAME} has no {field!r}" in messages
+    (final.folder / ev.RUN_RECORD_NAME).unlink()
+    assert not final.check()[0]
+
+
+@pytest.mark.parametrize("block", ["placement", "unread", "perSheet"])
+def test_check_recomputes_the_blocks(final, block):
+    def change(report):
+        sheets = report[block].get("perSheet", report[block])
+        counts = sheets[ev.DECIDING[0]]
+        counts = counts.get("items", counts)
+        counts[next(iter(counts))] += 1
+    final.edit(change)
+    ok, messages = final.check()
+    assert not ok and f"the recorded outputs do not give the report's {block} block" in messages
+
+
+def test_every_hash_is_bound(final):
+    hashes = _read(final.report_path)["hashes"]
+    assert set(hashes) == {"prompt", "contract", "keys", "trueBoxes", "extractor"}
+    assert set(hashes["keys"]) == {*ev.sheets_for("final"), *ev.sheets_for("tune")}
+    assert set(hashes["trueBoxes"]) == {"true_boxes.json", "hidden-2/true_boxes.json"}
+    assert hashes["extractor"] == {"model": ev.extractor_model(),
+                                   "maxOutputTokens": ev.max_output_tokens()}
+    for name in hashes["trueBoxes"]:
+        path = final.folder / name
+        saved = path.read_bytes()
+        path.write_bytes(saved + b" ")
+        ok, messages = final.check()
+        assert not ok and f"{name} differs from what the report scored" in messages
+        path.write_bytes(saved)
+    final.patch.setattr(ev, "contract", lambda: "another contract")
+    ok, messages = final.check()
+    assert not ok and "the lean contract differs from what the report scored" in messages
+
+
+def test_another_output_limit_fails(final):
+    config = final.tmp / "config.js"
+    config.write_text(ev.CONFIG.read_text(encoding="utf-8").replace(
+        "MAX_OUTPUT_TOKENS: 16000", "MAX_OUTPUT_TOKENS: 8000"), encoding="utf-8")
+    ok, messages = final.check(config=config)
+    assert not ok and \
+        "the extractor's maxOutputTokens differs from what the report scored" in messages
+
+
+def test_two_answers_for_one_sheet_fail(final):
+    final.edit(lambda record: record["answers"].append(record["answers"][0]), ev.RUN_RECORD_NAME)
+    ok, messages = final.check()
+    assert not ok and any("holds 2 answers for" in m for m in messages)
+
+
+def test_no_answer_for_a_sheet_fails(final):
+    final.edit(lambda record: record["answers"].pop(), ev.RUN_RECORD_NAME)
+    ok, messages = final.check()
+    assert not ok and any("holds 0 answers for" in m for m in messages)
+
+
+def test_a_saved_output_of_another_run_or_answer_fails(final):
+    name = f"{ev.OUTPUTS_NAME}/{ev.DECIDING[0]}.json"
+    saved = _read(final.folder / name)
+    for change in ({"runId": "another"}, {"reply": "{}"}):
+        _write(final.folder / name, {**saved, **change})
+        ok, messages = final.check()
+        assert not ok and \
+            f"the saved output of {ev.DECIDING[0]} is not the answer of this run" in messages
+
+
+def test_the_deciding_group_alone_sets_the_bar(lab):
+    others = {s: json.dumps(_missed_marks(s)) for s in ev.all_sheets()}
+    assert lab.run(FakeModel(others)) == 0
+    report = _read(lab.report_path)
+    assert report["bar"] == "pass"
+    assert report["oldHidden"]["numbers"]["markedCells"] == 0.0
+
+
+# ───────────── no test can pay (PIN-22) ─────────────
+
+def test_the_provider_key_and_the_network_are_blocked_under_pytest(monkeypatch):
+    monkeypatch.setenv(ev.KEY_ENV, "a made-up key")
+    for blocked in (ev._provider_key, ev._http_client):
+        with pytest.raises(ev.EvalError, match="no test may make a paid call"):
+            blocked()
+    with pytest.raises(RuntimeError, match="network"):
+        socket.create_connection(("127.0.0.1", 9))
+
+
+def test_a_process_that_a_test_starts_cannot_pay_either():
+    code = ("import os, sys; sys.path.insert(0, sys.argv[1]); import sheet_eval as ev\n"
+            "os.environ[ev.KEY_ENV] = 'a made-up key'; print(ev.LEDGER)\n"
+            "try: ev._http_client()\n"
+            "except ev.EvalError as e: print(e)")
+    out = subprocess.run([sys.executable, "-c", code, str(JP)], capture_output=True, text=True,
+                         check=True).stdout
+    assert "no test may make a paid call" in out
+    assert str(Path.home() / ".cache") not in out and "sheet_eval_tests_" in out
+
+
+def test_the_ledger_and_the_journal_sit_in_a_temp_folder():
+    assert "sheet_eval_tests_" in str(ev.LEDGER)
+    assert os.environ["SHEET_EVAL_LEDGER"] == str(ev.LEDGER)
+
+
+# ───────────── the final run ─────────────
+
+def _no_run(*args, **kwargs):
+    raise AssertionError("run was called")
+
+
+def test_run_final_refuses_when_the_report_covers_the_deciding_group(final, capsys):
+    final.patch.setattr(ev, "run", _no_run)
+    assert ev.main(["run", "--final", "--confirm-paid-run"], sheets_dir=final.folder) == 1
+    assert "the final run runs once" in capsys.readouterr().err
+
+
+def test_run_final_needs_the_confirm_flag(lab, capsys):
+    lab.patch.setattr(ev, "run", _no_run)
+    assert ev.main(["run", "--final"], sheets_dir=lab.folder) == 1
+    assert "--confirm-paid-run" in capsys.readouterr().err
+
+
+def test_the_final_run_starts_with_the_first_report_and_replaces_it(lab):
+    model = FakeModel()
+    assert ev.is_first_report(lab.report_path)
+    assert lab.run(model) == 0
+    assert ev.covers_deciding(_read(lab.report_path))
+    assert sorted(model.made("read")) == sorted(model.made("judge")) == \
+        sorted(ev.sheets_for("final"))
+    record = _read(lab.folder / ev.RUN_RECORD_NAME)
+    assert record["attempts"] == dict.fromkeys(ev.sheets_for("final"), 1)
+    assert lab.spent() == pytest.approx(1.32)
+    assert _read(lab.report_path)["spentUsd"] == pytest.approx(1.32)
+
+
+def test_a_missing_report_stops_the_run(lab, capsys):
+    lab.report_path.unlink()
+    lab.patch.setattr(ev, "run", _no_run)
+    assert lab.run(FakeModel()) == 1
+    assert "restore it with git" in capsys.readouterr().err
+
+
+LAST = ev.sheets_for("final")[-1]
+
+
+def _one_by_one(lab: Lab) -> None:
+    """Makes the run take one sheet at a time, so a stop falls at a known call."""
+    real = ev.run
+    lab.patch.setattr(ev, "run", lambda *args, **more: real(*args, workers=1, **more))
+
+
+def test_a_stop_after_the_last_answer_costs_only_the_last_judge_call(lab):
+    _one_by_one(lab)
+    with pytest.raises(Stopped):
+        lab.run(FakeModel(fail={("judge", LAST): [Stopped()]}))
+    assert ev.is_first_report(lab.report_path)
+    assert not (lab.folder / ev.RUN_RECORD_NAME).exists()
+    again = FakeModel()
+    assert lab.run(again) == 0
+    assert again.calls == [("judge", LAST)]
+    assert lab.check(require_final=True)[1][-1] == "FINAL_OK"
+
+
+def test_a_restart_reads_only_the_sheets_with_no_answer(lab):
+    _one_by_one(lab)
+    sheets = ev.sheets_for("final")
+    with pytest.raises(Stopped):
+        lab.run(FakeModel(fail={("read", s): [Stopped()] for s in sheets[2:]}))
+    again = FakeModel()
+    assert lab.run(again) == 0
+    assert again.made("read") == again.made("judge") == sheets[2:]
+    attempts = _read(lab.folder / ev.RUN_RECORD_NAME)["attempts"]
+    assert [attempts[s] for s in sheets[:3]] == [1, 1, 2]
+
+
+def test_a_fresh_worktree_sees_the_earlier_reads(lab):
+    """The journal sits beside the ledger, so a second worktree makes no second read. It needs
+    no key, no ledger and no budget, because nothing is missing."""
+    assert lab.run(FakeModel()) == 0
+    first = _read(lab.report_path)
+    lab.folder = lab.worktree("two")
+    assert lab.journal.parent == lab.ledger.parent and not lab.report_path.samefile(
+        lab.tmp / "one" / "sheets" / ev.REPORT_NAME)
+    lab.ledger.unlink()
+    model = FakeModel()
+    lab.patch.setattr(ev, "FIRST_REPORT_SHA256", ev.file_sha256(lab.report_path))
+    assert lab.run(model) == 0
+    assert model.calls == []
+    second = _read(lab.report_path)
+    assert second["runId"] == first["runId"] and second["deciding"] == first["deciding"]
+    assert lab.check(require_final=True)[0]
+
+
+@pytest.mark.parametrize("reply", ["", "not json", '{"sheets": []}', '{"sheets": [{"items": 1}]}'])
+def test_an_empty_or_broken_answer_is_the_one_read(lab, reply):
+    sheet = ev.DECIDING[0]
+    _one_by_one(lab)
+    with pytest.raises(Stopped):
+        lab.run(FakeModel({sheet: reply}, {("judge", LAST): [Stopped()]}))
+    again = FakeModel()
+    assert lab.run(again) == 0
+    assert again.made("read") == []
+    output = _read(lab.folder / ev.OUTPUTS_NAME / f"{sheet}.json")
+    assert output["reply"] == reply and output["extraction"] is None and output["errors"]
+    assert lab.check()[0]
+
+
+def test_a_call_with_no_answer_runs_again_and_is_counted(lab, capsys):
+    sheet = ev.DECIDING[0]
+    busy, lost = ev.NoAnswer("HTTP 503", retry=True), ev.NoAnswer("no full reply", billed=True)
+    model = FakeModel(fail={("read", sheet): [busy, lost]})
+    # The first failure runs again at once. The second ends the run, and the others finish.
+    assert lab.run(model) == 1
+    assert f"{sheet}: " in capsys.readouterr().err
+    assert model.made("read").count(sheet) == 2 and len(model.made("judge")) == 15
+    # The lost call may still be billed, so the ledger counts its estimate.
+    assert lab.spent() == pytest.approx(1.30 + ev.READ_COST_USD)
+    again = FakeModel()
+    assert lab.run(again) == 0
+    assert again.calls == [("read", sheet), ("judge", sheet)]
+    assert _read(lab.folder / ev.RUN_RECORD_NAME)["attempts"][sheet] == 3
+
+
+def test_a_reply_with_no_message_is_no_answer(lab):
+    ledger = ev._Ledger(lab.ledger, ev.SPEND_CAP_USD)
+    replies = [{"error": "overloaded"}, {"choices": [{"message": {"content": None}}]}]
+    answers = []
+    text = ev._ask(lambda body: replies.pop(0), ledger, "a/b", "s", [], 1, 0.02,
+                   on_answer=lambda text, cost: answers.append((text, cost)))
+    # A message with no text is an answer. A reply with no cost counts as its estimate.
+    assert text == "" and answers == [("", 0.02)]
+    assert lab.spent() == pytest.approx(1.04)
+
+
+def test_a_change_after_an_answer_stops_the_run(lab, capsys):
+    _one_by_one(lab)
+    with pytest.raises(Stopped):
+        lab.run(FakeModel(fail={("judge", LAST): [Stopped()]}))
+    with open(lab.folder / "hidden-2" / ev.TRUE_BOXES_NAME, "a", encoding="utf-8") as f:
+        f.write(" ")
+    model = FakeModel()
+    assert lab.run(model) == 1
+    assert "a change of hidden-2/true_boxes.json" in capsys.readouterr().err
+    assert model.calls == []
+
+
+def test_a_change_before_any_answer_starts_a_new_run(lab):
+    _one_by_one(lab)
+    with pytest.raises(Stopped):
+        lab.run(FakeModel(fail={("read", s): [Stopped()] for s in ev.sheets_for("final")}))
+    with open(lab.folder / "hidden-2" / ev.TRUE_BOXES_NAME, "a", encoding="utf-8") as f:
+        f.write(" ")
+    assert lab.run(FakeModel()) == 0
+    assert lab.check()[0]
+
+
+def test_a_cut_journal_stops_the_run(lab, capsys):
+    """A half-written answer is an answer, so the sheet must not be read again."""
+    assert lab.run(FakeModel()) == 0
+    lab.folder = lab.worktree("two")
+    lab.journal.write_bytes(lab.journal.read_bytes()[:-5])
+    model = FakeModel()
+    assert lab.run(model) == 1
+    assert "the last line is cut" in capsys.readouterr().err and model.calls == []
+
+
+# ───────────── the budget (PIN-20) ─────────────
+
+def _refused(lab: Lab, capsys, *args) -> str:
+    model = FakeModel()
+    assert lab.run(model, *args) == 1
+    assert model.calls == []
+    return capsys.readouterr().err
+
+
+@pytest.mark.parametrize("args", [(), ("--tune",)], ids=["final", "tune"])
+def test_a_paid_run_needs_a_ledger_that_knows_the_earlier_spend(lab, capsys, args):
+    _write(lab.ledger, {"spentUsd": 0.5})
+    assert "less than the $1.0000" in _refused(lab, capsys, *args)
+    lab.ledger.unlink()
+    assert "no spend ledger" in _refused(lab, capsys, *args)
+
+
+def test_the_ledger_is_compared_at_the_places_the_report_keeps(lab):
+    """The first run left 2.824653 in the ledger and 2.8247 in the report."""
+    _write(lab.ledger, {"spentUsd": 2.824653})
+    ev._Ledger(lab.ledger, ev.SPEND_CAP_USD).admit(2.8247, 1.0)
+
+
+def test_a_run_that_the_budget_does_not_cover_stops_before_the_first_call(lab, capsys):
+    whole = 16 * (ev.READ_COST_USD + ev.JUDGE_COST_USD)
+    assert whole == pytest.approx(2.0)
+    _write(lab.ledger, {"spentUsd": ev.SPEND_CAP_USD - whole + 0.01})
+    assert "the budget does not cover" in _refused(lab, capsys)
+
+
+def test_calls_that_run_together_stay_under_the_cap(lab):
+    ledger = ev._Ledger(lab.ledger, 1.1)
+    ledger.hold(0.06)
+    with pytest.raises(ev.EvalError, match="the budget"):
+        ledger.hold(0.06)
+    ledger.settle(0.06, 0.01)
+    ledger.hold(0.06)
+
+
+def test_a_second_paid_run_waits_for_the_lock(lab, capsys):
+    with ev._paid_lock():
+        assert "another paid run holds" in _refused(lab, capsys)
+        assert "another paid run holds" in _refused(lab, capsys, "--tune")
+    assert lab.run(FakeModel()) == 0
+
+
+# ───────────── the practice run ─────────────
+
+def test_a_practice_run_reads_no_hidden_sheet_and_writes_nothing_in_the_repo(lab, capsys):
+    """PIN-24: the run works with every hidden folder and every hidden true box gone."""
+    for sheet in ev.HELD_OUT:
+        shutil.rmtree(lab.folder / sheet)
+    shutil.rmtree(lab.folder / ev.DECIDING_FOLDER)
+    boxes = _read(lab.folder / ev.TRUE_BOXES_NAME)
+    _write(lab.folder / ev.TRUE_BOXES_NAME,
+           {s: b for s, b in boxes.items() if s not in ev.HELD_OUT})
+    before = {p: p.read_bytes() for p in lab.folder.rglob("*") if p.is_file()}
+    model = FakeModel()
+    assert lab.run(model, "--tune") == 0
+    assert sorted(model.made("read")) == sorted(ev.sheets_for("tune"))
+    assert {p: p.read_bytes() for p in lab.folder.rglob("*") if p.is_file()} == before
+    assert not lab.journal.exists()
+    out = capsys.readouterr().out
+    assert '"share": 1.0' in out and '"badPagesListed": 2' in out
+    assert len(list(lab.ledger.with_name("tune").glob("*.json"))) == 1
+
+
+def test_a_practice_run_reads_each_sheet_again(lab):
+    for _ in range(2):
+        model = FakeModel()
+        assert lab.run(model, "--tune") == 0
+        assert len(model.made("read")) == 10
+
+
+# ───────────── rescore ─────────────
+
+def test_rescore_gives_the_same_report_with_no_model_call(final):
+    final.patch.setattr(ev, "_http_client", _no_run)
+    before = _read(final.report_path)
+    assert ev.main(["rescore"], sheets_dir=final.folder) == 0
+    assert _read(final.report_path) == before and final.check()[0]
+
+
+def test_rescore_repairs_the_scores_from_the_saved_replies(final):
+    name = f"{ev.OUTPUTS_NAME}/{ev.DECIDING[0]}.json"
+
+    def drop_parts(output):
+        for entry in output["extraction"]["sheets"][0]["items"]:
+            entry.pop("part")
+    before = _read(final.report_path)
+    final.edit(drop_parts, name)
+    assert not final.check()[0]
+    assert ev.main(["rescore"], sheets_dir=final.folder) == 0
+    assert _read(final.report_path) == before and final.check()[0]
+
+
+def test_rescore_refuses_the_first_report_and_a_changed_key(lab, capsys):
+    assert ev.main(["rescore"], sheets_dir=lab.folder) == 1
+    assert "nothing to rescore" in capsys.readouterr().err
+    assert lab.run(FakeModel()) == 0
+    with open(lab.folder / "jlpt-02-counters" / ev.KEY_FILE_NAME, "a", encoding="utf-8") as f:
+        f.write(" ")
+    assert ev.main(["rescore"], sheets_dir=lab.folder) == 1
+    assert "the key of jlpt-02-counters changed since" in capsys.readouterr().err
+
+
+def test_rescore_stops_when_the_judge_read_other_records(final, capsys):
+    final.edit(lambda output: output["lines"].pop(), f"{ev.OUTPUTS_NAME}/{ev.DECIDING[0]}.json")
+    assert ev.main(["rescore"], sheets_dir=final.folder) == 1
+    assert "its verdicts do not fit" in capsys.readouterr().err
+
+
+# ───────────── the reply, as the function reads it ─────────────
+
+def test_a_reply_gets_the_page_repairs_that_extract_js_makes():
+    """The expected values are what extract.js's stampPages gives."""
+    doc = {"sheets": [{"parts": [{"id": "a", "page": 3, "pair": ["x", "1-y"]}],
+                       "items": [{"part": "a", "pairKey": "x", "picture": {"page": 9}}]}],
+           "unread": [{"page": 2, "reason": "damaged"}]}
+    assert ev._stamp_pages(copy.deepcopy(doc), pages=1) == {
+        "sheets": [{"parts": [{"id": "1-a", "page": 1, "pair": ["1-x", "1-y"]}],
+                    "items": [{"part": "1-a", "pairKey": "1-x", "picture": {"page": 1}}]}],
+        "unread": [{"page": 1, "reason": "unclear"}]}
+    assert ev._stamp_pages(copy.deepcopy(doc), pages=3) == {
+        "sheets": [{"parts": [{"id": "3-a", "page": 3, "pair": ["3-x", "3-1-y"]}],
+                    "items": [{"part": "3-a", "pairKey": "3-x"}]}],
+        "unread": [{"page": 2, "reason": "unclear"}]}
+
+
+def test_a_reply_that_names_a_page_the_model_did_not_get_scores_as_nothing_found():
+    text = json.dumps({"sheets": [], "unread": [{"page": 3, "reason": "blurry"}]})
+    assert ev.read_reply(text, "s", pages=3)[1] == []
+    doc, errors = ev.read_reply(text, "s", pages=2)
+    assert doc is None and errors == ["'unread' names page 3, which the model did not get"]
+
+
+# ───────────── the bar and the upload switch ─────────────
 
 
 def test_the_bar_outcome_reads_the_recorded_result_and_the_upload_switch():
