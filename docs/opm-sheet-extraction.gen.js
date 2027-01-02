@@ -97,7 +97,7 @@ node('KANA', S.store, 60, 470, 230, 90, 'Starter Course', 'built-in items: hirag
 node('CAP', S.human, 380, 80, 300, 70, 'Sheet Capturing', 'Take a photo or Choose a file');
 node('SPK', S.human, 720, 80, 300, 70, 'Sample Picking', 'No sheet yet? Try a sample');
 node('UPL', S.det, 380, 200, 300, 70, 'Sheet Uploading', 'the app writes the file, then the job|size and page limits checked first');
-node('SFL', S.store, 720, 190, 300, 90, 'Sheet File', 'Storage: users/{uid}/sheets/{sheetId}/|the original, kept for the review crop');
+node('SFL', S.store, 720, 190, 300, 90, 'Sheet File', 'Storage: users/{uid}/sheets/{sheetId}/|the original, kept for the page picture at review');
 node('JOB', S.objTop, 1080, 180, 470, 200, 'Sheet Job', 'users/{uid}/jp_sheet_jobs/{sheetId}|stage ' + dot + 'progress ' + dot + 'reason ' + dot + 'attempts ' + dot + 'cost');
 node('J1', S.state, 1095, 270, 105, 30, 'queued', '');
 node('J2', S.state, 1210, 270, 105, 30, 'reading', '');
@@ -109,7 +109,7 @@ node('J6', S.state, 1210, 315, 125, 30, 'over the limit', '');
 node('CGD', S.det, 390, 450, 300, 80, 'Cost Guarding', 'App Check token ' + dot + 'pages and uploads a day|the monthly limit: config.js in|firebase/sheet_functions');
 node('LED', S.store, 730, 440, 300, 90, 'Usage Ledger', 'users/{uid}/jp_usage/{yyyy-mm}|pages, calls and cost per account');
 node('SEX', S.lmZ, 390, 590, 300, 90, 'Sheet Extracting', 'read the pages, type the items|in-zoomed in OPD SD1');
-node('FND', S.objTop, 730, 580, 300, 110, 'Found Items', 'each item: kind ' + dot + 'fields ' + dot + 'confidence|source: page and box on the sheet|state: needs review');
+node('FND', S.objTop, 730, 580, 300, 110, 'Found Items', 'each item: kind ' + dot + 'fields ' + dot + 'confidence|source: page and part on the sheet|state: needs review');
 
 node('REV', S.humanZ, 380, 760, 300, 80, 'Item Reviewing', 'fix or remove a line, retake an unread page,|Looks right ' + dot + 'in-zoomed in SD7');
 node('ADD', S.det, 720, 760, 300, 80, 'Item Adding', 'one batch on Looks right|the job changes to added');
@@ -200,7 +200,7 @@ node('VAL', S.det, 380, 930, 300, 90, 'Validating', 'no model: kana and ruby che
 node('VRS', S.obj, 720, 930, 360, 90, 'Validation Result', 'per item: pass, fix, or drop|with the reason ' + dot + 'duplicate of (id)');
 
 node('ASM', S.det, 380, 1080, 300, 80, 'Assembling', 'Typed Items + Validation Result|low confidence items marked');
-node('FND1', S.objTop, 720, 1070, 360, 100, 'Found Items', 'state: needs review|confidence per item ' + dot + 'page crop per item');
+node('FND1', S.objTop, 720, 1070, 360, 100, 'Found Items', 'state: needs review|confidence per item ' + dot + 'the part of each item');
 node('JOB1', S.objTop, 1180, 1070, 400, 120, 'Sheet Job', 'every stage writes its stage and progress');
 node('JB1', S.state, 1195, 1140, 110, 28, 'needs review', '');
 node('JB2', S.state, 1315, 1140, 80, 28, 'failed', '');
@@ -255,7 +255,7 @@ raw('F2', S.frame, 330, 40, 1280, 1120, esc('<b>SD2 &#8212; Item Taxonomy</b> &#
 
 node('SUBJ', S.objTop, 380, 90, 260, 70, 'Subject', 'Japanese (today) ' + dot + 'a later subject');
 node('MAT', S.objTop, 680, 90, 260, 70, 'Material', 'a study sheet, a sample, the starter course');
-node('ITM', S.objTop, 980, 60, 560, 220, 'Item', 'kind ' + dot + 'surface ' + dot + 'reading ' + dot + 'meaning (English)|examples: spaced phrases with 漢字{かな}, English, speaker|key (a pattern&#39;s particle or ending) ' + dot + 'marked cells (a table)|level (framework: value, JLPT N5) ' + dot + 'uses ' + dot + 'topic|source: material, page, box ' + dot + 'confidence|provenance: course, extracted, sample, starter|formats: pick, hear, say, write (from the kind)');
+node('ITM', S.objTop, 980, 60, 560, 220, 'Item', 'kind ' + dot + 'surface ' + dot + 'reading ' + dot + 'meaning (English)|examples: spaced phrases with 漢字{かな}, English, speaker|key (a pattern&#39;s particle or ending) ' + dot + 'marked cells (a table)|level (framework: value, JLPT N5) ' + dot + 'uses ' + dot + 'topic|source: material, page, part ' + dot + 'confidence|provenance: course, extracted, sample, starter|formats: pick, hear, say, write (from the kind)');
 node('SKL', S.objTop, 380, 200, 260, 70, 'Skill', 'a core skill, a small goal|or a sheet skill ' + dot + 'one subject');
 node('GOL', S.objTop, 680, 200, 260, 70, 'Goal', 'a big goal, which can hold up|the north star (#394)');
 
