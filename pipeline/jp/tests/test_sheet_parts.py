@@ -179,6 +179,48 @@ def test_the_deciding_group_alone_sets_the_placement_bar():
     assert block["bar"] == "miss" and block["practice"]["share"] == 1.0
 
 
+def _deciding_entries(docs: dict) -> list[dict]:
+    """Each entry of the deciding sheets in [docs], in sheet order then kind order."""
+    return [entry for sheet in sorted(ev.DECIDING) for kind in KINDS
+            for entry in docs[sheet]["sheets"][0][kind]]
+
+
+def test_a_partial_share_passes_the_placement_bar_and_one_more_miss_fails_it():
+    docs = {s: perfect_reply(s) for s in ev.sheets_for("final")}
+    n = ev.placement_block(docs)["deciding"]["matched"]
+    entries = _deciding_entries(docs)
+    assert len(entries) == n and n >= 10
+    tenth = n // 10
+    for entry in entries[:tenth]:
+        entry.pop("part")
+    block = ev.placement_block(docs)
+    assert block["deciding"]["matched"] == n and block["deciding"]["inside"] == n - tenth
+    assert (n - tenth) / n >= ev.PLACEMENT_BAR
+    assert block["bar"] == "pass" and block["deciding"]["share"] < 1.0
+    entries[tenth].pop("part")
+    block = ev.placement_block(docs)
+    assert block["deciding"]["inside"] == n - tenth - 1
+    assert (n - tenth - 1) / n < ev.PLACEMENT_BAR
+    assert block["bar"] == "miss" and block["deciding"]["share"] > 0.5
+
+
+def test_a_share_equal_to_the_placement_bar_passes():
+    docs = {s: perfect_reply(s) for s in ev.sheets_for("final")}
+    n = ev.placement_block(docs)["deciding"]["matched"]
+    # Remove items from the reply until the matched count divides by ten.
+    items = docs[sorted(ev.DECIDING)[0]]["sheets"][0]["items"]
+    assert len(items) > n % 10
+    del items[len(items) - n % 10:]
+    entries = _deciding_entries(docs)
+    tenth = len(entries) // 10
+    for entry in entries[:tenth]:
+        entry.pop("part")
+    block = ev.placement_block(docs)
+    assert block["deciding"]["matched"] == len(entries) == tenth * 10
+    assert block["deciding"]["inside"] == tenth * 9
+    assert block["deciding"]["share"] == ev.PLACEMENT_BAR and block["bar"] == "pass"
+
+
 def test_no_matched_entry_gives_no_share_and_misses_the_bar():
     block = ev.placement_block({s: None for s in ev.sheets_for("final")})
     assert block["deciding"] == {"matched": 0, "inside": 0, "share": None}
