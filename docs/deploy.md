@@ -182,8 +182,10 @@ further:
 * **`EXTRACTOR_MODEL`, `MAX_OUTPUT_TOKENS` or `prompt.md`.** A final eval report is bound
   to what it scored: the model, its output limit, `prompt.md`, the lean contract text, the
   keys (each `gold.json`) and the true boxes (each `true_boxes.json`). If one of them
-  changes, `pipeline/jp/sheet_eval.py check` fails, and CI with it, until a new final eval
-  run scores them. `bound_hashes` in `sheet_eval.py` holds the list. The first report
+  changes, `pipeline/jp/sheet_eval.py check` fails, and CI with it. No command of
+  `sheet_eval.py` clears that failure. `run --final` refuses, because the final run runs
+  once. `rescore` refuses, because the saved outputs do not count after the change. Only the
+  value that the report scored passes. `bound_hashes` in `sheet_eval.py` holds the list. The first report
   (2026-12-20) is the one exception. It is bound to the model and the keys only, so it
   accepts a changed `prompt.md` while upload is off.
 * **The function's timeout.** The app shows a sheet still extracting past

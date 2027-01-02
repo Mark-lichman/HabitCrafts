@@ -763,6 +763,28 @@ def test_run_final_refuses_when_the_report_covers_the_deciding_group(final, caps
     assert "the final run runs once" in capsys.readouterr().err
 
 
+def test_the_deploy_doc_names_no_run_that_clears_a_changed_bound_value(final, capsys):
+    """docs/deploy.md says what each command does after a change to a bound value. The doc's
+    phrases are compared with what the commands print."""
+    bullet = _deploy_doc_bullet()
+    assert "until a new" not in bullet
+    key = ev.sheet_folder(ev.DECIDING[0], final.folder) / ev.KEY_FILE_NAME
+    scored = key.read_bytes()
+    key.write_bytes(scored + b" ")
+    final.patch.setattr(ev, "run", _no_run)
+    final.patch.setattr(ev, "_http_client", _no_run)
+    assert not final.check()[0]
+    for command, phrase in ((["run", "--final", "--confirm-paid-run"], "the final run runs once"),
+                            (["rescore"], "the saved outputs do not count")):
+        assert ev.main(command, sheets_dir=final.folder) == 1
+        assert phrase in capsys.readouterr().err
+        assert f"`{' '.join(command[:2 if command[0] == 'run' else 1])}` refuses, because " \
+               f"{phrase}" in bullet
+    key.write_bytes(scored)
+    assert final.check()[0]
+    assert "Only the value that the report scored passes" in bullet
+
+
 def test_run_final_needs_the_confirm_flag(lab, capsys):
     lab.patch.setattr(ev, "run", _no_run)
     assert ev.main(["run", "--final"], sheets_dir=lab.folder) == 1
