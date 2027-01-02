@@ -556,6 +556,39 @@ def test_only_the_first_report_accepts_a_changed_prompt(state):
     assert ok or any("prompt.md differs" in m for m in messages)
 
 
+# What docs/deploy.md calls each member of bound_hashes().
+DEPLOY_DOC_NAMES = {
+    "prompt": "`prompt.md`",
+    "contract": "the lean contract text",
+    "keys": f"`{ev.KEY_FILE_NAME}`",
+    "trueBoxes": f"`{ev.TRUE_BOXES_NAME}`",
+    "extractor": "the model, its output limit",
+}
+
+
+def _deploy_doc_bullet() -> str:
+    """The bullet of docs/deploy.md on what a report is bound to, as one line of text."""
+    text = (ev.REPO / "docs" / "deploy.md").read_text(encoding="utf-8")
+    bullets = [b for b in text.split("\n* ") if "sheet_eval.py check" in b]
+    assert len(bullets) == 1
+    return " ".join(bullets[0].split("\n\n")[0].split())
+
+
+def test_the_deploy_doc_names_what_a_final_report_is_bound_to():
+    bullet = _deploy_doc_bullet()
+    assert set(DEPLOY_DOC_NAMES) == set(ev.bound_hashes())
+    assert [n for n in DEPLOY_DOC_NAMES.values() if n not in bullet] == []
+    assert set(ev.bound_hashes()["extractor"]) == {"model", "maxOutputTokens"}
+    assert "`EXTRACTOR_MODEL`, `MAX_OUTPUT_TOKENS`" in bullet
+
+
+def test_the_deploy_doc_names_the_first_report_as_the_prompt_exception():
+    ran = _read(REPORT)["ranAt"][:10] if ev.is_first_report(REPORT) else "2026-12-20"
+    bullet = _deploy_doc_bullet()
+    assert f"The first report ({ran}) is the one exception" in bullet
+    assert "accepts a changed `prompt.md` while upload is off" in bullet
+
+
 def test_a_copy_of_the_first_report_with_one_change_gets_the_new_rules(lab):
     """PIN-28: the pin is the file's sha256, so an edited copy has no prompt exception."""
     report = _read(lab.report_path)
