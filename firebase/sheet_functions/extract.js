@@ -232,12 +232,14 @@ function stampIds(doc, sheetId) {
   return doc;
 }
 
-function recordCount(doc) {
-  let n = 0;
-  for (const sheet of doc.sheets) {
-    for (const f of ['items', 'examples', 'patterns', 'tables']) n += (sheet[f] || []).length;
-  }
-  return n;
+/** True when the reply holds no item, example, pattern or table and lists no unread page. It
+ * runs before lean.errors(), so a reply of the wrong shape gives false and fails there. */
+function nothingFound(doc) {
+  const none = (value) => value === undefined || (Array.isArray(value) && !value.length);
+  return Boolean(doc) && Array.isArray(doc.sheets) && none(doc.unread)
+    && doc.sheets.every((sheet) => Boolean(sheet) && typeof sheet === 'object'
+      && !Array.isArray(sheet)
+      && ['items', 'examples', 'patterns', 'tables'].every((f) => none(sheet[f])));
 }
 
 /** The system message: the prompt (Task 16's prompt.md), then the lean contract as lean.py
@@ -442,11 +444,11 @@ async function extractSheet({ uid, sheetId }, deps) {
       maxTokens: cfg.MAX_OUTPUT_TOKENS,
     });
     const doc = stampIds(parseReply(reply.text), sheetId);
-    const found = lean.errors(doc);
-    if (found.length) throw new ExtractError('invalid', found.slice(0, 5).join('; '));
-    if (!doc.sheets.length || !recordCount(doc)) {
+    if (nothingFound(doc)) {
       throw new ExtractError('empty', 'the model found nothing to learn on the sheet');
     }
+    const found = lean.errors(doc);
+    if (found.length) throw new ExtractError('invalid', found.slice(0, 5).join('; '));
     const countPrompt = deps.countPrompt !== undefined ? deps.countPrompt
       : (deps.readCountPrompt || (() => readPromptFile(COUNT_PROMPT_FILE)))();
     const counts = await countPrinted({

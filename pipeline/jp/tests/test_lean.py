@@ -692,8 +692,27 @@ def test_lean_docstring_names_every_v2_field_and_value():
         assert f"`{name}`" in doc, name
 
 
+def test_lean_docstring_names_every_part_and_page_field_and_value():
+    doc = lean.__doc__
+    for name in ("parts", "part", "id", "page", "box", "name", "pair", "pairKey", "unread",
+                 "source", "pages", "file", "place", *lean.UNREAD_REASONS, *lean.PAGE_SOURCES):
+        assert f"`{name}`" in doc, name
+    assert f"to {lean.MAX_PAGE_PARTS} parts on a page" in doc
+
+
+def test_parts_and_unread_pages_pass_through_the_build(doc):
+    sheet = doc["sheets"][0]
+    sheet["parts"] = [{"id": "1-a", "page": 1, "box": [0, 0, 1, 0.5], "name": "Words"}]
+    sheet["items"][0]["part"] = "1-a"
+    doc["unread"] = [{"page": 2, "reason": "blurry"}]
+    built = lean.build(doc)
+    assert built["unread"] == doc["unread"]
+    assert built["sheets"][0]["parts"] == sheet["parts"]
+    assert built["sheets"][0]["items"][0]["part"] == "1-a"
+
+
 _CONTRACT_NAMES = ("surface", "kana", "speaker", "staff", "key", "marked", "labelCols", "wrong",
-                   "kanji", "braces", *lean.FROM_VALUES[1:], *lean.CLASSES)
+                   "kanji", "braces", "pairKey", *lean.FROM_VALUES[1:], *lean.CLASSES)
 
 
 def test_the_opm_restates_no_contract_field():

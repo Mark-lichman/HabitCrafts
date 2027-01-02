@@ -1,6 +1,7 @@
 """The lean contract: the records the extraction model writes for a sheet, and what code
 builds from them (plan 2026-12-16-lessons-and-learning-tree, Task 3, D16, PIN-16; contract v2,
-plan 2026-12-16-sheet-upload-and-extraction, Task 15, D13, PIN-13).
+plan 2026-12-16-sheet-upload-and-extraction, Task 15, D13, PIN-13; parts, unread pages and page
+sources, plan 2027-01-01-sheet-upload-flow, Task 1.1).
 
 This docstring is the one place the contract's fields and their values are written down. The
 OPM's Raw Items bullet and drawn box (docs/opm-sheet-extraction.md) point here and name none
@@ -13,13 +14,18 @@ file, `jp_lessons_lean.json`, holds one record per sheet. A field marked ? is op
 every v2 field is optional, so a v1 record stays valid:
 
     {"sheets": [{"id": "L02", "title": "...", "notes"?: [str],
+                 "parts"?:   [{"id", "page", "box", "name", "pair"?: [pairKey, pairKey]}],
                  "items":    [{"kind", "surface", "kana", "en", "id"?, "image"?,
                                "from"?, "class"?, "on"?, "kun"?, "strokes"?,
-                               "variants"?, "parent"?, "picture"?}],
-                 "examples": [{"text", "en", "speaker"?, "from"?, "wrong"?, "why"?}],
-                 "patterns": [{"pattern", "explain", "key", "keys"?}],
+                               "variants"?, "parent"?, "picture"?, "part"?, "pairKey"?}],
+                 "examples": [{"text", "en", "speaker"?, "from"?, "wrong"?, "why"?,
+                               "part"?, "pairKey"?}],
+                 "patterns": [{"pattern", "explain", "key", "keys"?, "part"?, "pairKey"?}],
                  "tables":   [{"title"?, "cells": [[str]], "labelRows"?, "labelCols"?,
-                               "marked": [[row, col] or [row, col, reason]]}]}]}
+                               "marked": [[row, col] or [row, col, reason]],
+                               "part"?, "pairKey"?}]}],
+     "unread"?: [{"page", "reason", "source"?}],
+     "pages"?:  [{"page", "file", "place"}]}
 
 - A sheet's `notes` are its tip boxes, each one text, in page order.
 - An item is a word or phrase: its kind, its surface as printed, its reading in kana and its
@@ -48,6 +54,24 @@ every v2 field is optional, so a v1 record stays valid:
   from `text`. `why` is the page's reason.
 - A pattern carries its key: the particle or ending it teaches. `keys` lists the alternatives
   beside `key`, such as で beside て.
+- A sheet's `parts` are the blocks each page prints, such as a word list, a dialog or a table: 3
+  to 8 parts on a page, or fewer when the page prints fewer blocks. A part has an `id` that
+  starts with its page number and a hyphen, such as `1-a`, its `page`, numbered from 1, one
+  `box` around the whole block, written as a picture's box is, and a short `name`. No two parts
+  share an `id`.
+  - Each item, example, pattern and table names in `part` the `id` of the part that prints it.
+    Its page is the page of that part. Notes name no part.
+  - When two entries of one part stand side by side, so that their English may be swapped, each
+    of the two has a `pairKey`, and the part's `pair` lists those two keys. A `pairKey` starts
+    with the page number and a hyphen, such as `1-big`. No two entries share one, and it never
+    changes once it is written.
+- A page you cannot read goes in `unread` with its page number and its reason: `blurry`,
+  `too-small` (the text is too small to read) or `unclear` (any other cause). Write nothing else
+  for that page: no part, no entry, no note and no guess. If you can read no page, `sheets` is an
+  empty list. Give only `blurry`, `too-small` or `unclear`, and no `source`. The server adds the
+  reasons `damaged` and `too-large`, and the `source`: `photo`, `picture` or `pdf`.
+- `pages` names, for each page, the `file` that holds it and its `place` in that file, from 1.
+  Only the server and the app write it, so never write it.
 - A table carries its cells, row by row. The first `labelRows` rows and the first `labelCols`
   columns are the labels the page prints, each 1 when not given. Each is a whole number from 1
   that leaves a body: at least one row below the label rows and one column after the label
@@ -119,6 +143,15 @@ FROM_VALUES = ("page", "romaji", "picture")
 CLASSES = ("u-verb", "ru-verb", "irregular", "i-adj", "na-adj")
 # The label rows and columns of a table when the record gives none (D13).
 LABEL_DEFAULT = 1
+# The most parts one page holds (plan 2027-01-01-sheet-upload-flow, D5).
+MAX_PAGE_PARTS = 8
+# Why a page was not read, and how the learner added it (same plan, D39). The model gives only
+# the first three reasons. The server gives the rest, and every source.
+UNREAD_REASONS = ("blurry", "too-small", "unclear", "damaged", "too-large")
+PAGE_SOURCES = ("photo", "picture", "pdf")
+# The record lists whose records are a sheet's entries, each with its name in an error.
+_ENTRIES = (("items", "item"), ("examples", "example"), ("patterns", "pattern"),
+            ("tables", "table"))
 # What joins the meanings of two merged items (D18).
 MEANING_JOIN = "; "
 # The marks a sentence may end with, set aside when its tail is read (as the app's builder).
@@ -128,8 +161,9 @@ _END_MARKS = "。、？！"
 _KANJI_RUN = re.compile(r"[々㐀-䶿一-鿿]+")
 
 __all__ = ["CHOICES", "CLASSES", "COUNT_GAP", "FROM_VALUES", "HAS_KANJI", "KANJI",
-           "LABEL_DEFAULT", "LEAN_FILE", "LeanRefused", "MEANING_JOIN", "SPEAKERS", "build",
-           "count_gaps", "errors", "hiragana", "load", "romaji_of", "warnings"]
+           "LABEL_DEFAULT", "LEAN_FILE", "LeanRefused", "MAX_PAGE_PARTS", "MEANING_JOIN",
+           "PAGE_SOURCES", "SPEAKERS", "UNREAD_REASONS", "build", "count_gaps", "errors",
+           "hiragana", "load", "romaji_of", "warnings"]
 
 
 class LeanRefused(Exception):
@@ -200,21 +234,126 @@ def _one_of(record: dict, field: str, values: tuple[str, ...], where: str) -> li
     return []
 
 
+def _page_number(value) -> bool:
+    return _int(value) and value >= 1
+
+
+def _page_errors(record: dict, where: str) -> list[str]:
+    """Why [record]'s `page` is not a page number. [where] ends before the field's name."""
+    page = record.get("page")
+    return [] if _page_number(page) else [f"{where} 'page' is {page!r}, not a page number from 1"]
+
+
+def _place_errors(record: dict, where: str) -> list[str]:
+    """Why [record] holds no {"page": n, "box": [left, top, right, bottom]}. [where] ends
+    before the field's name."""
+    errs = _page_errors(record, where)
+    box = record.get("box")
+    if (not isinstance(box, list) or len(box) != 4
+            or not all(_number(v) and 0 <= v <= 1 for v in box)):
+        errs.append(f"{where} 'box' is not four fractions of the page")
+    elif not (box[0] < box[2] and box[1] < box[3]):
+        errs.append(f"{where} 'box' {box} is not left, top, right, bottom")
+    return errs
+
+
 def _picture_errors(picture, where: str) -> list[str]:
     """Why an item's `picture` is not {"page": n, "box": [left, top, right, bottom]}."""
     if not isinstance(picture, dict):
         return [f"{where}: 'picture' is not an object"]
-    errs = []
-    page = picture.get("page")
-    if not _int(page) or page < 1:
-        errs.append(f"{where}: picture 'page' is {page!r}, not a page number from 1")
-    box = picture.get("box")
-    if (not isinstance(box, list) or len(box) != 4
-            or not all(_number(v) and 0 <= v <= 1 for v in box)):
-        errs.append(f"{where}: picture 'box' is not four fractions of the page")
-    elif not (box[0] < box[2] and box[1] < box[3]):
-        errs.append(f"{where}: picture 'box' {box} is not left, top, right, bottom")
+    return _place_errors(picture, f"{where}: picture")
+
+
+def _part_errors(part: dict, where: str) -> list[str]:
+    """Why [part] is not one named box of a page. _pair_errors() looks its pair up."""
+    errs = _need(part, ("id", "name"), where) + _place_errors(part, f"{where}:")
+    if "pair" in part and not _pair_keys(part):
+        errs.append(f"{where}: 'pair' is not two different keys")
     return errs
+
+
+def _pair_keys(part: dict) -> list[str]:
+    """The two keys of [part]'s pair, or none when it has no valid pair."""
+    pair = part.get("pair")
+    valid = (isinstance(pair, list) and len(pair) == 2 and all(_text(k) for k in pair)
+             and pair[0] != pair[1])
+    return pair if valid else []
+
+
+def _link_errors(entry: dict, where: str, parts: dict, unread: set, keys: set) -> list[str]:
+    """Why [entry]'s `part` or `pairKey` does not hold. [parts] maps each part id of the
+    entry's record to its page (None when the page is not valid), [unread] holds the unread
+    pages, and [keys] the pair keys of the file so far, which this adds to."""
+    errs = []
+    part = entry.get("part")
+    page = None
+    if "part" in entry:
+        if not _text(part):
+            errs.append(f"{where}: 'part' is not text")
+        elif part not in parts:
+            errs.append(f"{where}: names part {part!r}, which its record does not hold")
+        else:
+            page = parts[part]
+            if page in unread:
+                errs.append(f"{where}: is on page {page}, which 'unread' lists")
+    if "pairKey" in entry:
+        key = entry["pairKey"]
+        if not _text(key):
+            return errs + [f"{where}: 'pairKey' is not text"]
+        if "part" not in entry:
+            errs.append(f"{where}: has a 'pairKey' with no 'part'")
+        elif page is not None and not key.startswith(f"{page}-"):
+            errs.append(f"{where}: 'pairKey' {key!r} does not start with '{page}-', its page")
+        if key in keys:
+            errs.append(f"{where}: pairKey {key!r} twice")
+        keys.add(key)
+    return errs
+
+
+def _pair_errors(sheet: dict, parts: list, where: str) -> list[str]:
+    """Why a pair of [sheet]'s [parts] does not name two entries of its own part."""
+    held = set()
+    for field, _ in _ENTRIES:
+        entries = sheet.get(field, [])
+        for entry in entries if isinstance(entries, list) else []:
+            if isinstance(entry, dict) and _text(entry.get("part")) and \
+                    _text(entry.get("pairKey")):
+                held.add((entry["part"], entry["pairKey"]))
+    return [f"{where} part {k}: pair key {key!r} names no entry of the part"
+            for k, part in enumerate(parts) if _text(part.get("id"))
+            for key in _pair_keys(part) if (part["id"], key) not in held]
+
+
+def _unread_errors(page: dict, where: str) -> list[str]:
+    errs = _page_errors(page, f"{where}:")
+    reason = page.get("reason")
+    if reason not in UNREAD_REASONS:
+        errs.append(f"{where}: 'reason' is {reason!r}, not one of {', '.join(UNREAD_REASONS)}")
+    return errs + _one_of(page, "source", PAGE_SOURCES, where)
+
+
+def _page_source_errors(source: dict, where: str) -> list[str]:
+    errs = _page_errors(source, f"{where}:") + _need(source, ("file",), where)
+    place = source.get("place")
+    if not _page_number(place):
+        errs.append(f"{where}: 'place' is {place!r}, not a place from 1")
+    return errs
+
+
+def _page_list(doc: dict, field: str, name: str, check, errs: list[str]) -> set[int]:
+    """The page numbers of the file's list [field], with what [check] finds wrong in each of
+    its records added to [errs]. A page is listed once."""
+    pages: set[int] = set()
+    for k, record in enumerate(_list(doc, field, "the lean file", errs)):
+        where = f"{name} {k}"
+        errs += check(record, where)
+        page = record.get("page")
+        if not _page_number(page):
+            continue
+        if page in pages:
+            errs.append(f"{where}: page {page} is listed twice")
+        pages.add(page)
+    return pages
 
 
 def _item_errors(item: dict, where: str) -> list[str]:
@@ -350,15 +489,31 @@ def _table_errors(table: dict, where: str) -> list[str]:
     return errs
 
 
+def _pattern_errors(pattern: dict, where: str) -> list[str]:
+    return (_need(pattern, ("pattern", "explain", "key"), where)
+            + _text_list(pattern, "keys", where))
+
+
+_ENTRY_ERRORS = {"items": _item_errors, "examples": _example_errors,
+                 "patterns": _pattern_errors, "tables": _table_errors}
+
+
 def errors(doc: dict) -> list[str]:
-    """Why [doc] is not a valid lean file (empty: valid)."""
+    """Why [doc] is not a valid lean file (empty: valid). A file with no item, example,
+    pattern or table is valid only when it lists an unread page."""
     if not isinstance(doc, dict):
         return ["the lean file is not a JSON object"]
     sheets = doc.get("sheets")
     if not isinstance(sheets, list) or not all(isinstance(s, dict) for s in sheets):
         return ["'sheets' is not a list of sheet records"]
     errs: list[str] = []
+    unread = _page_list(doc, "unread", "unread page", _unread_errors, errs)
+    _page_list(doc, "pages", "page source", _page_source_errors, errs)
     ids: set[str] = set()
+    part_ids: set[str] = set()
+    pair_keys: set[str] = set()
+    page_parts: dict[int, int] = {}
+    held = 0
     for n, sheet in enumerate(sheets):
         sid = sheet.get("id")
         where = f"sheet {sid or n}"
@@ -369,15 +524,30 @@ def errors(doc: dict) -> list[str]:
         else:
             ids.add(sid)
         errs += _text_list(sheet, "notes", where)
-        for k, item in enumerate(_list(sheet, "items", where, errs)):
-            errs += _item_errors(item, f"{where} item {k}")
-        for k, example in enumerate(_list(sheet, "examples", where, errs)):
-            errs += _example_errors(example, f"{where} example {k}")
-        for k, pattern in enumerate(_list(sheet, "patterns", where, errs)):
-            errs += _need(pattern, ("pattern", "explain", "key"), f"{where} pattern {k}")
-            errs += _text_list(pattern, "keys", f"{where} pattern {k}")
-        for k, table in enumerate(_list(sheet, "tables", where, errs)):
-            errs += _table_errors(table, f"{where} table {k}")
+        parts = _list(sheet, "parts", where, errs)
+        pages: dict[str, int | None] = {}
+        for k, part in enumerate(parts):
+            errs += _part_errors(part, f"{where} part {k}")
+            pid, page = part.get("id"), part.get("page")
+            page = page if _page_number(page) else None
+            if page is not None:
+                page_parts[page] = page_parts.get(page, 0) + 1
+            if not _text(pid):
+                continue
+            if pid in part_ids:
+                errs.append(f"{where} part {k}: part id {pid!r} twice")
+            part_ids.add(pid)
+            pages.setdefault(pid, page)
+        for field, name in _ENTRIES:
+            for k, entry in enumerate(_list(sheet, field, where, errs)):
+                held += 1
+                errs += _ENTRY_ERRORS[field](entry, f"{where} {name} {k}")
+                errs += _link_errors(entry, f"{where} {name} {k}", pages, unread, pair_keys)
+        errs += _pair_errors(sheet, parts, where)
+    errs += [f"page {page} has {n} parts, more than {MAX_PAGE_PARTS}"
+             for page, n in page_parts.items() if n > MAX_PAGE_PARTS]
+    if not errs and not held and not unread:
+        errs.append("the lean file holds no records and lists no unread page")
     return errs
 
 
