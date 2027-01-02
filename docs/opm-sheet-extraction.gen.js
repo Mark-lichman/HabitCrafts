@@ -135,7 +135,7 @@ edge('result', 'SEX', 'FND', { exit: [1, 0.6], entry: [0, 0.6] });
 edge('effect', 'SEX', 'JOB', { exit: [1, 0.2], entry: [0.5, 1], pts: [[1315, 608]], label: 'stage, progress' });
 edge('consume', 'FND', 'REV', { exit: [0.2, 1], entry: [0.5, 0], pts: [[790, 730], [530, 730]] });
 edge('instr', 'SFL', 'REV', { exit: [0, 0.8], entry: [1, 0.3], pts: [[710, 262], [710, 784]] });
-edge('agent', 'LRN', 'REV',{ exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 800]] });
+edge('agent', 'LRN', 'REV', { exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 800]] });
 edge('invoke', 'REV', 'ADD', { exit: [1, 0.5], entry: [0, 0.5], label: 'Looks right' });
 edge('result', 'ADD', 'LIT', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('consume', 'SPK', 'SMP', { exit: [0.5, 1], entry: [1, 0.3], pts: [[870, 170], [320, 170], [320, 357]] });
