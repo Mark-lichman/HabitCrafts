@@ -150,11 +150,12 @@ function world({ answer = GOOD, material = { kind: 'sheet', status: 'review' }, 
   };
 }
 
-/** [promise] rejects with [code] and [reason]. */
-async function refused(promise, code, reason) {
+/** [promise] rejects with [code] and [reason], and with [cause] when one is given. */
+async function refused(promise, code, reason, cause) {
   await assert.rejects(promise, (e) => {
     assert.ok(e instanceof RereadError, e.stack);
     assert.deepEqual([e.code, e.reason], [code, reason]);
+    if (cause) assert.equal(e.cause, cause);
     return true;
   });
 }
@@ -463,10 +464,11 @@ test('a good reread takes the page\'s old reason out and keeps the other page\'s
 
 test('a call with no answer gives the retake back, and the sixth in a day is refused', async () => {
   assert.equal(config.MAX_UNANSWERED_PER_DAY, 5);
-  let answer = new ExtractError('model', 'the model call returned HTTP 503');
+  const outage = new ExtractError('model', 'the model call returned HTTP 503');
+  let answer = outage;
   const w = world({ answer: () => answer });
   for (let n = 1; n <= config.MAX_UNANSWERED_PER_DAY; n += 1) {
-    await refused(w.run(), 'unavailable', 'no-answer');
+    await refused(w.run(), 'unavailable', 'no-answer', outage);
     assert.equal(w.count().retakesUsed, 0);
     assert.equal(w.count().reservation, null);
     assert.equal(w.count().unanswered, n);
@@ -560,8 +562,9 @@ test('the retake counts when the model answers, before the result is saved', asy
 test('a save that fails ends the reservation and the answered call stays counted', async () => {
   const w = world();
   const file = w.bucket.file;
-  w.bucket.file = (name) => ({ ...file(name), async save() { throw new Error('UNAVAILABLE'); } });
-  await refused(w.run(), 'internal', 'not-saved');
+  const outage = new Error('UNAVAILABLE');
+  w.bucket.file = (name) => ({ ...file(name), async save() { throw outage; } });
+  await refused(w.run(), 'internal', 'not-saved', outage);
   assert.equal(w.count().retakesUsed, 1);
   assert.equal(w.count().reservation, null);
 });
@@ -633,6 +636,14 @@ test('the callable\'s memory holds one page at the size cap', () => {
   const [, mib] = source.match(/memory:\s*'(\d+)MiB'/);
   const raw = config.MAX_PAGE_BYTES / (1024 * 1024);
   assert.ok(Number(mib) >= raw + 4 * ((raw * 4) / 3) + 256);
+});
+
+test('the callable logs the cause of a refusal beside its code and reason', () => {
+  const source = fs.readFileSync(path.join(__dirname, 'reread.js'), 'utf8');
+  const [, fields] = source.match(/logger\.warn\('rereadSheetPage refused', \{([^}]*)\}/);
+  assert.match(fields, /code: err\.code/);
+  assert.match(fields, /reason: err\.reason/);
+  assert.match(fields, /cause: err\.cause && err\.cause\.message/);
 });
 
 test('the module loads with no npm package, and its callable stays out of its plain exports', () => {

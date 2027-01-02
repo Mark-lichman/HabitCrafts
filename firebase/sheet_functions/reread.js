@@ -74,12 +74,14 @@ const REREAD_DEADLINE_MS = 150000;
 const RESERVATION_MS = 200000;
 
 // The code is a Firebase callable code. The reason goes to the app in the error's details.
+// The cause, when there is one, is the error behind this one. It goes to the log only.
 class RereadError extends Error {
-  constructor(code, reason, message) {
+  constructor(code, reason, message, cause) {
     super(message);
     this.name = 'RereadError';
     this.code = code;
     this.reason = reason;
+    this.cause = cause;
   }
 }
 
@@ -343,27 +345,27 @@ async function rereadPage(request, deps) {
     if (err.noAnswer || !(err instanceof ExtractError && err.failure === 'malformed')) {
       await change((data) => ({ reservation: null, unanswered: data.unanswered + 1 }));
       await stopIfGone();
-      throw new RereadError('unavailable', 'no-answer', 'the model gave no answer');
+      throw new RereadError('unavailable', 'no-answer', 'the model gave no answer', err);
     }
   }
 
   await change(countAnswer);
   const result = readAnswer(text, { sheetId, page, file: `retakes/${file}`, source });
   const [unread] = result.unread || [];
-  let saved = true;
+  let saveError = null;
   if (!unread) {
     try {
       await bucket.file(rereadPath(uid, sheetId, page)).save(JSON.stringify(result, null, 2), {
         contentType: 'application/json',
         resumable: false,
       });
-    } catch {
-      saved = false;
+    } catch (err) {
+      saveError = err;
     }
   }
   await change((data) => {
     const { [page]: last, ...others } = data.pages;
-    const reason = unread ? { reason: unread.reason, source: unread.source } : !saved && last;
+    const reason = unread ? { reason: unread.reason, source: unread.source } : saveError && last;
     return {
       ...countAnswer(data),
       reservation: null,
@@ -371,7 +373,9 @@ async function rereadPage(request, deps) {
     };
   });
   await stopIfGone();
-  if (!saved) throw new RereadError('internal', 'not-saved', 'the result could not be saved');
+  if (saveError) {
+    throw new RereadError('internal', 'not-saved', 'the result could not be saved', saveError);
+  }
   return result;
 }
 
@@ -427,7 +431,11 @@ function buildTriggers() {
         } catch (err) {
           // The SDK logs only errors that are not HttpsError, so log the cause here.
           if (err instanceof RereadError) {
-            logger.warn('rereadSheetPage refused', { code: err.code, reason: err.reason });
+            logger.warn('rereadSheetPage refused', {
+              code: err.code,
+              reason: err.reason,
+              cause: err.cause && err.cause.message,
+            });
             throw new HttpsError(err.code, err.message, { reason: err.reason });
           }
           logger.error('rereadSheetPage failed', err);
