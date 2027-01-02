@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 
 const config = require('./config.js');
 const lean = require('./lean.js');
-const { extractSheet, pictureType, stampPages } = require('./extract.js');
+const { extractSheet, pictureType, readPages, stampPages } = require('./extract.js');
 
 const UID = 'u1';
 const SHEET = 'sheet-1';
@@ -115,7 +115,7 @@ const replyFor = (pages, unread) => ({
   ...(unread ? { unread } : {}),
 });
 
-function setup(files, reply, { usage, failSteps } = {}) {
+function setup(files, reply, { usage, failSteps, pdf: pdfReader = fakePdf } = {}) {
   const db = fakeDb({
     [MATERIAL]: { kind: 'sheet', status: 'extracting' },
     ...(usage ? { [USAGE]: usage } : {}),
@@ -128,7 +128,7 @@ function setup(files, reply, { usage, failSteps } = {}) {
       return { text: JSON.stringify(reply) };
     },
   };
-  const deps = { db, bucket, model, pdf: fakePdf, now: () => NOW, prompt: 'READ', countPrompt: '' };
+  const deps = { db, bucket, model, pdf: pdfReader, now: () => NOW, prompt: 'READ', countPrompt: '' };
   return {
     db,
     bucket,
@@ -264,6 +264,57 @@ test('a PDF of several pages after a damaged file is labeled with its real pages
     { page: 3, file: 'page-2.pdf', place: 2 },
     { page: 4, file: 'page-2.pdf', place: 3 },
   ]);
+});
+
+/** fakePdf, but the cut of a PDF that crosses the cap throws. */
+const cannotCut = { ...fakePdf, firstPages: async () => { throw new Error('cannot cut'); } };
+
+test('a PDF that cannot be cut takes one page number, and the next file is read', async () => {
+  const bucket = fakeBucket({ 'page-1.pdf': pdf(6), 'page-2.jpg': jpg('two') });
+  const [files] = await bucket.getFiles({ prefix: FOLDER });
+  const out = await readPages(files, { pdf: cannotCut, cap: 4 });
+  assert.deepEqual(out.unread, [{ page: 1, reason: 'damaged', source: 'pdf' }]);
+  assert.deepEqual(out.parts.map((p) => p.pages), [[2]]);
+  assert.deepEqual(out.sources, [
+    { page: 1, file: 'page-1.pdf', place: 1 },
+    { page: 2, file: 'page-2.jpg', place: 1 },
+  ]);
+  assert.equal(out.read, 2);
+});
+
+test('a PDF that cannot be cut after a good page costs only its own page number', async () => {
+  const bucket = fakeBucket({
+    'page-1.jpg': camera('one'),
+    'page-2.pdf': pdf(6),
+    'page-3.jpg': jpg('three'),
+  });
+  const [files] = await bucket.getFiles({ prefix: FOLDER });
+  const out = await readPages(files, { pdf: cannotCut, cap: 4 });
+  assert.deepEqual(out.unread, [{ page: 2, reason: 'damaged', source: 'pdf' }]);
+  assert.deepEqual(out.parts.map((p) => p.pages), [[1], [3]]);
+  assert.deepEqual(out.sources.map((s) => [s.page, s.file, s.place]), [
+    [1, 'page-1.jpg', 1],
+    [2, 'page-2.pdf', 1],
+    [3, 'page-3.jpg', 1],
+  ]);
+});
+
+test('a PDF that fits the cap is never cut, so a cut that fails costs it nothing', async () => {
+  const bucket = fakeBucket({ 'page-1.pdf': pdf(4) });
+  const [files] = await bucket.getFiles({ prefix: FOLDER });
+  const out = await readPages(files, { pdf: cannotCut, cap: 4 });
+  assert.deepEqual(out.unread, []);
+  assert.deepEqual(out.parts.map((p) => p.pages), [[1, 2, 3, 4]]);
+  assert.equal(out.cut, false);
+});
+
+test('a sheet whose PDF cannot be cut still reads its other page', async () => {
+  const { calls, run, saved } = setup(
+    { 'page-1.pdf': pdf(6), 'page-2.jpg': camera('two') }, replyFor([2]), { pdf: cannotCut });
+  assert.equal((await run()).status, 'review');
+  assert.deepEqual(texts(calls[0]).slice(1), ['The next file is page 2.']);
+  assert.deepEqual(saved().unread, [{ page: 1, reason: 'damaged', source: 'pdf' }]);
+  assert.deepEqual(saved().sheets[0].parts.map((p) => [p.id, p.page]), [['2-a', 2]]);
 });
 
 test('one file that starts at page 1 needs no label, so the request stays the one the eval scores', async () => {
