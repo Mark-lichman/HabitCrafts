@@ -1,0 +1,9 @@
+{
+  "id": "unread-02-too-small",
+  "title": "A photo taken from too far away",
+  "items": [],
+  "examples": [],
+  "patterns": [],
+  "tables": [],
+  "unread": [{"page": 1, "reason": "too-small"}]
+}

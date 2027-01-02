@@ -1,0 +1,55 @@
+{
+  "id": "gram-04-potential-form",
+  "title": "Potential form: saying what you can and can't do",
+  "notes": [
+    "In casual speech many people drop the ら and say 着れる or 来れる. Write 着られる and 来られる in a test."
+  ],
+  "items": [
+    {"kind": "verb", "surface": "歌う", "kana": "うたう", "en": "to sing", "class": "u-verb"},
+    {"kind": "verb", "surface": "弾く", "kana": "ひく", "en": "to play (an instrument)", "class": "u-verb"},
+    {"kind": "verb", "surface": "脱ぐ", "kana": "ぬぐ", "en": "to take off (clothes)", "class": "u-verb"},
+    {"kind": "verb", "surface": "直す", "kana": "なおす", "en": "to fix", "class": "u-verb"},
+    {"kind": "verb", "surface": "持つ", "kana": "もつ", "en": "to hold", "class": "u-verb"},
+    {"kind": "verb", "surface": "運ぶ", "kana": "はこぶ", "en": "to carry", "class": "u-verb"},
+    {"kind": "verb", "surface": "読む", "kana": "よむ", "en": "to read", "class": "u-verb"},
+    {"kind": "verb", "surface": "作る", "kana": "つくる", "en": "to make", "class": "u-verb"},
+    {"kind": "verb", "surface": "覚える", "kana": "おぼえる", "en": "to memorize", "class": "ru-verb"},
+    {"kind": "verb", "surface": "着る", "kana": "きる", "en": "to wear", "class": "ru-verb"},
+    {"kind": "verb", "surface": "する", "kana": "する", "en": "to do", "class": "irregular"},
+    {"kind": "verb", "surface": "来る", "kana": "くる", "en": "to come", "class": "irregular"}
+  ],
+  "examples": [
+    {"text": "この 漢字{かんじ}が 読{よ}めますか。", "en": "Can you read this kanji?"},
+    {"text": "兄{あに}は ギターが 弾{ひ}けます。", "en": "My older brother can play the guitar."},
+    {"text": "この 箱{はこ}は 重{おも}くて、 運{はこ}べません。", "en": "This box is heavy, so I can't carry it."},
+    {"text": "あしたは 来{こ}られますか。", "en": "Can you come tomorrow?"}
+  ],
+  "patterns": [
+    {"pattern": "U-verb: う-sound → え-sound + る", "explain": "The last kana of a u-verb moves to its え-sound, then add る.", "key": "える", "keys": ["ける", "げる", "せる", "てる", "べる", "める", "れる"]},
+    {"pattern": "Ru-verb: る → られる", "explain": "A ru-verb drops る and adds られる.", "key": "られる"},
+    {"pattern": "[thing] が + can-verb", "explain": "The thing you can do usually takes が, not を.", "key": "が"}
+  ],
+  "tables": [
+    {
+      "title": "Potential form",
+      "labelCols": 3,
+      "cells": [
+        ["No.", "Group", "Ending", "Dictionary form", "Meaning", "Can", "Can't"],
+        ["1", "U-verb", "う", "歌う", "to sing", "歌える", "歌えない"],
+        ["2", "U-verb", "く", "弾く", "to play (an instrument)", "弾ける", "弾けない"],
+        ["3", "U-verb", "ぐ", "脱ぐ", "to take off (clothes)", "脱げる", "脱げない"],
+        ["4", "U-verb", "す", "直す", "to fix", "直せる", "直せない"],
+        ["5", "U-verb", "つ", "持つ", "to hold", "持てる", "持てない"],
+        ["6", "U-verb", "ぶ", "運ぶ", "to carry", "運べる", "運べない"],
+        ["7", "U-verb", "む", "読む", "to read", "読める", "読めない"],
+        ["8", "U-verb", "る", "作る", "to make", "作れる", "作れない"],
+        ["9", "Ru-verb", "る", "覚える", "to memorize", "覚えられる", "覚えられない"],
+        ["10", "Ru-verb", "る", "着る", "to wear", "着られる", "着られない"],
+        ["11", "Irregular", "—", "する", "to do", "できる", "できない"],
+        ["12", "Irregular", "—", "来る", "to come", "来られる", "来られない"]
+      ],
+      "marked": [[11, 5], [11, 6], [12, 5], [12, 6]]
+    }
+  ],
+  "unread": [{"page": 2, "reason": "blurry"}]
+}
