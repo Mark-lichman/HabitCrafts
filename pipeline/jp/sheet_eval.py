@@ -83,6 +83,7 @@ import base64
 import contextlib
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -895,6 +896,9 @@ class _Ledger:
         self.exists = path.exists()
         try:
             self.spent = float(_read_json(path)["spentUsd"]) if self.exists else 0.0
+            # Each budget check is False for NaN, so a NaN would turn the cap off.
+            if not math.isfinite(self.spent) or self.spent < 0:
+                raise ValueError(f"spentUsd is {self.spent}")
         except (ValueError, TypeError, KeyError) as e:
             raise EvalError(f"cannot read the spend ledger {path}: {e}") from e
 
@@ -1108,7 +1112,10 @@ def _ask(client, ledger: _Ledger, model: str, system: str, content: list, tokens
         text = text.encode("utf-8", "replace").decode("utf-8") if isinstance(text, str) else ""
         usage = reply.get("usage")
         cost = usage.get("cost") if isinstance(usage, dict) else None
-        cost = float(cost) if isinstance(cost, (int, float)) else estimate
+        # A cost that is no amount, such as NaN or -1, counts as the estimate.
+        known = (isinstance(cost, (int, float)) and not isinstance(cost, bool)
+                 and math.isfinite(cost) and cost >= 0)
+        cost = float(cost) if known else estimate
         on_answer(text, cost)
         ledger.settle(estimate, cost)
         return text

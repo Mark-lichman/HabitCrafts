@@ -1059,6 +1059,25 @@ def test_a_paid_run_needs_a_ledger_that_knows_the_earlier_spend(lab, capsys, arg
     assert "no spend ledger" in _refused(lab, capsys, *args)
 
 
+@pytest.mark.parametrize("cost", ["NaN", "-1", "Infinity", "true"])
+def test_a_cost_that_is_no_amount_counts_as_the_estimate(lab, cost):
+    """json.loads accepts NaN, and a NaN in the ledger would pass every budget check."""
+    reply = json.loads('{"choices": [{"message": {"content": "x"}}], "usage": {"cost": %s}}'
+                       % cost)
+    answers = []
+    ev._ask(lambda body: reply, ev._Ledger(lab.ledger, ev.SPEND_CAP_USD), "a/b", "s", [], 1,
+            0.02, on_answer=lambda text, cost: answers.append(cost))
+    assert answers == [0.02]
+    assert lab.spent() == pytest.approx(1.02)
+
+
+@pytest.mark.parametrize("args", [(), ("--tune",)], ids=["final", "tune"])
+@pytest.mark.parametrize("spent", ["NaN", "-1", "Infinity"])
+def test_a_ledger_that_holds_no_amount_refuses_a_paid_run(lab, capsys, spent, args):
+    _write(lab.ledger, {"spentUsd": float(spent)})
+    assert "cannot read the spend ledger" in _refused(lab, capsys, *args)
+
+
 def test_the_ledger_is_compared_at_the_places_the_report_keeps(lab):
     """The first run left 2.824653 in the ledger and 2.8247 in the report."""
     _write(lab.ledger, {"spentUsd": 2.824653})
