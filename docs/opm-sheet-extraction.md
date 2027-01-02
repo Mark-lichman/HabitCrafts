@@ -264,7 +264,8 @@ flow".
   It leaves the other pages as they are.
 - **Page Rereading** affects **Retake Count**. A retake counts once the model answers, also when the
   page is still not readable. Then no result is saved, and the count keeps the new reason and source.
-  A call with no answer gives the try back (plan 2027-01-01, PIN-36).
+  A call with no answer gives the try back (plan 2027-01-01, PIN-36). After 5 such calls for one
+  sheet in a day, **Retake Guarding** refuses more until the next day (plan 2027-01-01, A9).
 - **Page Rereading** invokes **Page Merging** when the page is readable.
 - **Page Merging** requires **Page Result**. It affects **Found Items**, because the new items join at
   the end, and **Unread Pages**, because the page leaves the list. It keeps every fix in the draft.
