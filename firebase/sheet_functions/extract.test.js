@@ -437,12 +437,26 @@ test('a reply with no sheets list, or nothing to learn, is refused', async () =>
     ['[]', 'invalid'],
     ['{"sheets": []}', 'empty'],
     ['{"sheets": [{"id": "x", "title": "blank", "items": []}]}', 'empty'],
+    ['{"sheets": [{"notes": ["A tip."]}], "unread": []}', 'empty'],
+    // Records or an unread list of the wrong shape are invalid, never empty.
+    ['{"sheets": [null]}', 'invalid'],
+    ['{"sheets": [{"items": "none"}]}', 'invalid'],
+    ['{"sheets": [{"items": {}}]}', 'invalid'],
+    ['{"sheets": [], "unread": {}}', 'invalid'],
+    ['{"sheets": [], "unread": [{"page": 1}]}', 'invalid'],
   ]) {
     const { db, bucket, run } = setup({ reply });
     assert.deepEqual(await run(), { status: 'failed', failure }, reply);
     assert.equal(bucket.store.has(RESULT), false);
     assert.equal(db.docs.get(MATERIAL).status, 'failed');
   }
+});
+
+test('a reply with no records that lists an unread page is not empty', async () => {
+  const reply = '{"sheets": [], "unread": [{"page": 1, "reason": "blurry"}]}';
+  const { bucket, run } = setup({ reply });
+  assert.equal((await run()).status, 'review');
+  assert.equal(bucket.store.has(RESULT), true);
 });
 
 test('a model call that throws fails the sheet with model', async () => {
