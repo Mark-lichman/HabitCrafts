@@ -1,8 +1,9 @@
 // The extraction's settings (plan 2026-12-16-sheet-upload-and-extraction,
-// Task 2, D2). extract.js reads them, and so does the eval (Task 16): it runs
-// the extractor named here, so the eval report scores the model the function
-// calls. The skill sort's settings sit below the extraction's, and skills.js
-// reads them (plan 2026-12-26-two-trees-and-design-gaps, Task 2.1).
+// Task 2, D2). index.js, extract.js, reread.js and pictures.js read them, and so
+// does the eval (Task 16): the eval runs the extractor named here, so the eval
+// report scores the model the function calls. The skill sort's settings sit below
+// the extraction's, and skills.js reads them (plan
+// 2026-12-26-two-trees-and-design-gaps, Task 2.1).
 'use strict';
 
 module.exports = {

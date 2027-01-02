@@ -502,6 +502,12 @@ def test_upload_may_be_on_only_after_a_new_pass(state):
     assert ok or any("kSheetUploadReady" in m for m in messages)
 
 
+def test_check_names_the_first_report_when_upload_is_on(lab):
+    ok, messages = lab.check(ready=True)
+    assert not ok and ("kSheetUploadReady is true, but the first report does not cover the "
+                       "deciding sheets") in messages
+
+
 def test_check_fails_when_the_report_claims_the_other_outcome(state):
     other = "miss" if state.state == "new pass" else "pass"
     state.edit(lambda report: report.update(bar=other))
@@ -1207,4 +1213,5 @@ def test_the_bar_outcome_reads_the_recorded_result_and_the_upload_switch():
     # The recorded result must be the one the numbers give.
     assert not ev.bar_outcome("pass", bad, upload_ready=False)[0]
     assert not ev.bar_outcome("miss", good, upload_ready=False)[0]
-    assert not ev.bar_outcome("maybe", good, upload_ready=False)[0]
+    assert ev.bar_outcome("maybe", good, upload_ready=False) == (
+        False, "the report's bar is 'maybe', not 'pass' or 'miss'")
