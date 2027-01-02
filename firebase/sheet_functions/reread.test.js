@@ -354,9 +354,36 @@ test('a page that is still not readable uses a retake, saves no file and keeps t
   });
 });
 
+/** GOOD with the ids of its parts 2-a and 2-b changed to [ids], in the entries too. */
+function withPartIds(ids) {
+  const names = { '2-a': ids[0], '2-b': ids[1] };
+  const renamed = (id) => names[id] ?? id;
+  const doc = structuredClone(GOOD);
+  const [record] = doc.sheets;
+  for (const part of record.parts) part.id = renamed(part.id);
+  for (const field of ['items', 'examples', 'patterns', 'tables']) {
+    for (const entry of record[field]) entry.part = renamed(entry.part);
+  }
+  return doc;
+}
+
+test('part ids with no page number are valid when they differ, so only a repeat is refused', async () => {
+  const w = world({ answer: withPartIds(['a', 'b']) });
+  const result = await w.run();
+  assert.deepEqual(lean.errors(result), []);
+  assert.deepEqual(result.sheets[0].parts.map((p) => p.id), ['2-a', '2-b', '2-c']);
+  assert.deepEqual(result.sheets[0].examples.map((e) => e.part), ['2-b']);
+});
+
 test('an empty, broken or refused answer uses a retake and reads as unclear', async () => {
   const wrongBox = structuredClone(GOOD);
   wrongBox.sheets[0].parts[0].box = [0, 0, 2, 1];
+  const { examples, patterns, ...rest } = withPartIds(['a', 'a']).sheets[0];
+  // The same part id in each of the records that the function joins.
+  const repeatInRecords = { sheets: [
+    { ...rest, parts: rest.parts.filter((p) => p !== rest.parts[1]) },
+    { parts: [rest.parts[1]], examples, patterns },
+  ] };
   for (const answer of [
     'I could not read it.',
     '',
@@ -366,6 +393,12 @@ test('an empty, broken or refused answer uses a retake and reads as unclear', as
     '{"sheets": []}',
     '{"sheets": [{"notes": ["Only a tip."]}]}',
     wrongBox,
+    // A part id that the model repeats, with or without the page number.
+    withPartIds(['a', 'a']),
+    withPartIds(['a', '2-a']),
+    withPartIds(['2-a', 'a']),
+    withPartIds(['2-a', '2-a']),
+    repeatInRecords,
     // Entries beside an unread mark are a guess, so none is kept.
     { ...GOOD, unread: [{ page: 2, reason: 'damaged' }] },
     new ExtractError('malformed', 'the model reply holds no message text'),
@@ -373,7 +406,7 @@ test('an empty, broken or refused answer uses a retake and reads as unclear', as
     const w = world({ answer });
     const result = await w.run();
     assert.deepEqual(result, { sheets: [], unread: [{ page: 2, reason: 'unclear', source: 'photo' }] },
-      String(answer));
+      typeof answer === 'object' ? JSON.stringify(answer) : String(answer));
     assert.deepEqual(w.count().pages, { 2: { reason: 'unclear', source: 'photo' } });
     assert.equal(w.count().retakesUsed, 1);
     assert.equal(w.count().reservation, null);

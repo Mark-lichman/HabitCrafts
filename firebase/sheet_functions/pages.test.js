@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 
 const config = require('./config.js');
 const lean = require('./lean.js');
-const { extractSheet, pictureType } = require('./extract.js');
+const { extractSheet, pictureType, stampPages } = require('./extract.js');
 
 const UID = 'u1';
 const SHEET = 'sheet-1';
@@ -293,6 +293,44 @@ test('a reply that names a page the model never got, or writes on an unread page
     assert.deepEqual(await run(), { status: 'failed', failure: 'invalid' }, JSON.stringify(reply));
     assert.equal(bucket.store.has(RESULT), false);
   }
+});
+
+/** A reply with one part and one word on each of [pages], where each part has the id [ids]
+ * gives it and each word names the id of its own part. */
+const replyWithIds = (pages, ids) => ({
+  sheets: [{
+    title: 'Drinks',
+    parts: pages.map((page, n) => ({ ...part(page), id: ids[n] })),
+    items: pages.map((page, n) => ({ ...word(page), part: ids[n] })),
+  }],
+});
+
+test('a part id that the model repeats is refused, on two pages and on one', async () => {
+  const files = { 'page-1.jpg': jpg('one'), 'page-2.jpg': jpg('two') };
+  for (const [pages, ids, twice] of [
+    [[1, 2], ['a', 'a'], '1-a'],
+    [[2, 1], ['a', 'a'], '2-a'],
+    [[1, 1], ['a', 'a'], '1-a'],
+    [[1, 1], ['a', '1-a'], '1-a'],
+    [[1, 1], ['1-a', 'a'], '1-a'],
+  ]) {
+    const reply = replyWithIds(pages, ids);
+    const label = JSON.stringify([pages, ids]);
+    const { bucket, run } = setup(files, reply);
+    assert.deepEqual(await run(), { status: 'failed', failure: 'invalid' }, label);
+    assert.equal(bucket.store.has(RESULT), false, label);
+    const found = lean.errors(stampPages(structuredClone(reply), [1, 2]));
+    assert.ok(found.includes(`sheet 0 part 1: part id '${twice}' twice`), `${label}: ${found.join('; ')}`);
+  }
+});
+
+test('part ids with no page number that differ keep each word on its own page', async () => {
+  const { run, saved } = setup(
+    { 'page-1.jpg': jpg('one'), 'page-2.jpg': jpg('two') }, replyWithIds([1, 2], ['a', 'b']));
+  assert.equal((await run()).status, 'review');
+  const [record] = saved().sheets;
+  assert.deepEqual(record.parts.map((p) => [p.id, p.page]), [['1-a', 1], ['2-b', 2]]);
+  assert.deepEqual(record.items.map((i) => i.part), ['1-a', '2-b']);
 });
 
 test('a picture on a page the model never got costs only the picture', async () => {

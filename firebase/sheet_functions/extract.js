@@ -327,8 +327,12 @@ function stampPages(doc, sent) {
     const parts = new Map();
     for (const part of objects(sheet.parts)) {
       part.page = real(part.page);
-      // lean.errors() refuses a repeated id, so it stays as the model wrote it.
-      if (parts.has(part.id)) continue;
+      // A repeated id gets the first part's new id, so lean.errors() still refuses it.
+      const first = parts.get(part.id);
+      if (first) {
+        part.id = first.id;
+        continue;
+      }
       parts.set(part.id, part);
       part.id = named(part.page, part.id);
       if (Array.isArray(part.pair)) part.pair = part.pair.map((key) => named(part.page, key));
