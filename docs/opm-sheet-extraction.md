@@ -4,7 +4,15 @@ Status: draft, 2026-12-11. Expanded 2026-12-16 with SD4 to SD6 for the round 2 l
 (the canvas "HabitCrafts Lessons and Daily Practice"). It feeds plan
 `docs/plans/2026-12-11-onboarding.md`. Mark reviews it in draw.io before the plan is final. SD4
 to SD6 also carry three rulings of `docs/plans/2026-12-16-lessons-and-learning-tree.md`
-(plan 2026-12-16, D5, D8 and D12). Each cites its plan date where it applies.
+(plan 2026-12-16, D5, D8 and D12). Each cites its plan date where it applies. SD7 was added on
+2027-01-01 for the upload flow: the unread page, the draft and the retake
+(`docs/plans/2027-01-01-sheet-upload-flow.md`).
+
+Upload is still off in the app. It turns on only after the final extraction test passes (plan
+2027-01-01, PIN-4).
+
+`firebase/sheet_functions/config.js` is the source of the page cap (`PAGE_CAP`) and the monthly
+limit of sheet reads (`MONTHLY_EXTRACTION_CAP`).
 
 A learner adds a study sheet in the app. A server function reads it, the learner checks what it
 found, and the items join the course. This model builds on
@@ -37,7 +45,8 @@ starts from the object alone and can retry from it.
 ## SD — Sheet Adding
 
 - **Learner** handles **Sheet Capturing** and **Sample Picking**.
-- **Sheet Capturing** requires **Study Sheet** (a photo, a PDF or a document).
+- **Sheet Capturing** requires **Study Sheet** (a photo, a picture file or a PDF). A file in another
+  format never uploads (plan 2027-01-01, PIN-14).
 - **Sheet Capturing** invokes **Sheet Uploading**.
 - **Sheet Uploading** yields **Sheet File** (Storage `users/{uid}/sheets/{sheetId}/`) and
   **Sheet Job** (`users/{uid}/jp_sheet_jobs/{sheetId}`) at state *queued*.
@@ -45,13 +54,14 @@ starts from the object alone and can retry from it.
   limit*.
 - **Sheet Job** creation invokes **Cost Guarding** on the server.
 - **Cost Guarding** affects **Usage Ledger** (`users/{uid}/jp_usage/{yyyy-mm}`). It checks the App
-  Check token, pages a day, uploads a day and a monthly spend cap.
+  Check token, pages a day, uploads a day and the monthly limit of sheet reads
+  (`MONTHLY_EXTRACTION_CAP` in `firebase/sheet_functions/config.js`).
 - **Cost Guarding** invokes **Sheet Extracting** when the account is under the limit. Otherwise
   **Sheet Job** changes to *over the limit*.
 - **Sheet Extracting** requires **Sheet File**, yields **Found Items** and affects **Sheet Job**
   (stage, progress). SD1 zooms into it.
 - **Learner** handles **Item Reviewing**, which consumes **Found Items**. The learner fixes a line,
-  removes a line, or taps Looks right.
+  removes a line, retakes a page the app did not read, or taps Looks right. SD7 zooms into it.
 - **Item Reviewing** invokes **Item Adding** on Looks right.
 - **Item Adding** yields **Learner Items** (`users/{uid}/jp_items/{itemId}`), private to the
   account, synced live to phone and web (opm-goals SD2).
@@ -74,7 +84,10 @@ All on the server. Each stage writes its output to the job, so a retry starts fr
 stage (the asynchrony rule of opm-lesson-extraction).
 
 - **Page Rendering** consumes **Sheet File** and yields **Rendered Pages** (a page image per page,
-  at most 4 pages, and the PDF text layer when there is one).
+  up to the page cap, and the PDF text layer when there is one). The page cap is `PAGE_CAP` in
+  `firebase/sheet_functions/config.js`.
+- **Page Rendering** yields **Unread Pages** for a file it cannot open: the real page number, the
+  reason (damaged or too large) and the source. The other pages go on (plan 2027-01-01, PIN-39).
 - **Sheet Classifying** requires **Rendered Pages** and **LLM Engine**, and yields **Sheet
   Profile** (subject, shape, script, level guess, topic, confidence).
 - **Sheet Profile** can be *Japanese*, *not Japanese* or *unclear*.
@@ -84,6 +97,9 @@ stage (the asynchrony rule of opm-lesson-extraction).
 - **Transcribing** requires **Sheet Profile**, **LLM Engine** and **OCR Engine**, and yields
   **Canonical Page** (text blocks in reading order, tables as cells, furigana beside its word,
   page and box per block, an agreement flag).
+- **Transcribing** yields **Unread Pages** for a page the model cannot read: the page number and the
+  reason (blurry, too small or unclear). It writes nothing else for that page, because the app never
+  guesses (plan 2027-01-01, PIN-39).
 - **Romaji Converting** runs only when the script is romaji. It affects **Canonical Page**.
 - **Item Mining** requires **Canonical Page**, **Extraction Spec** and **LLM Engine**, and yields
   **Raw Items**. The sheet's shape picks the prompt. It uses the lean contract (see the extraction
@@ -97,10 +113,12 @@ stage (the asynchrony rule of opm-lesson-extraction).
   Engine**, and yields **Validation Result** (pass, fix or drop per item, with the reason).
 - **Assembling** consumes **Validation Result** and yields **Found Items** at *needs review*. It
   changes **Sheet Job** to *needs review*.
+- **Assembling** requires **Unread Pages**, and lists them beside the items. A sheet with no readable
+  page also changes to *needs review*, so the learner can retake a page (plan 2027-01-01, PIN-35).
 
-Rule: OCR narrows the review, it never replaces it. Every item cites its page and box, so the
-review screen shows the crop beside the line. A sheet past 4 pages is cut to 4, and the learner is
-told.
+Rule: OCR narrows the review, it never replaces it. Every item names its part of the page, and each
+part has one box, so the review screen shows the page picture with the items under it (plan
+2027-01-01, PIN-5). A sheet past the page cap is cut to the cap, and the learner is told.
 
 ## SD2 — Item Taxonomy
 
@@ -218,6 +236,46 @@ lesson and starts the Learning pathway. It never goes straight to practice.
 Rules: daily practice sits on the Mastery pathway, a lesson on the Learning pathway. 8 new items a
 day is a floor for encouragement only: never a cap, never a hard floor.
 
+## SD7 — Item Reviewing (in-zoom)
+
+The learner checks one page at a time. A page the app did not read costs one retake, not the whole
+sheet. The screens and their texts are in
+[lessons-and-learning-tree.md](design/lessons-and-learning-tree.md), section "Adding a sheet: the
+flow".
+
+- **Learner** handles **Page Checking**, which requires **Found Items**. The learner sees the page's
+  picture with its items under it: Fix, Remove, and Check this pair.
+- **Page Checking** affects **Draft** (Storage `users/{uid}/sheets/{sheetId}/draft.json`): each fix
+  is saved there, private to the account. The draft survives a retake and an app close (plan
+  2027-01-01, PIN-25).
+- **Learner** handles **Failed Page Choosing**, which requires **Unread Pages** (the page, its reason
+  and its source). The three choices are a new photo, another file, or Leave page out (plan
+  2027-01-01, PIN-13).
+- **Failed Page Choosing** affects **Draft** when the learner leaves the page out.
+- **Failed Page Choosing** yields **Retake File** (Storage, under `retakes/` in the sheet folder) for
+  a new photo or another file, and invokes **Retake Guarding** on the server.
+- **Retake Guarding** requires **Retake File** and **Unread Pages**, and affects **Retake Count**
+  (`users/{uid}/jp_usage/sheet-{sheetId}`), which no client writes. It checks the file and the page
+  number, and reserves a try. A sheet gets 2 free retakes, outside the monthly limit (plan
+  2027-01-01, PIN-6).
+- **Retake Guarding** invokes **Page Rereading** when a try is left.
+- **Page Rereading** (an AI model call) requires **Retake File** and **LLM Engine**, and yields
+  **Page Result**: one file for the one page, with its real page number (plan 2027-01-01, PIN-26).
+  It leaves the other pages as they are.
+- **Page Rereading** affects **Retake Count**. A retake counts once the model answers, also when the
+  page is still not readable. Then no result is saved, and the count keeps the new reason and source.
+  A call with no answer gives the try back (plan 2027-01-01, PIN-36).
+- **Page Rereading** invokes **Page Merging** when the page is readable.
+- **Page Merging** requires **Page Result**. It affects **Found Items**, because the new items join at
+  the end, and **Unread Pages**, because the page leaves the list. It keeps every fix in the draft.
+- **Learner** handles **Sheet Saving** with Looks right. It consumes **Found Items** and **Draft**, and
+  requires **Retake Count**: it is off while the app reads a page again.
+- **Sheet Saving** invokes **Item Adding** and **Goal Linking**.
+
+Rules: the app never guesses at a page it did not read. Looks right works while an unread page
+remains, and it is off while no page is readable (plan 2027-01-01, PIN-35). After Looks right the
+sheet closes, and a page left out needs a new sheet upload (plan 2027-01-01, PIN-9).
+
 ## Extraction test, 2026-12-16
 
 Eight pages, one call per page per contract, Claude Sonnet 5.5 through OpenRouter. The scripts
@@ -265,7 +323,7 @@ edits enter the Eval Set first. They never change a prompt by themselves.
 | # | OPD | Question |
 |---|-----|----------|
 | Q1 | SD | Does a sample copy into Learner Items, or does the catalog read Sample Sheets in place? |
-| Q2 | SD | The limits: pages a day, uploads a day, the monthly cap. |
+| Q2 | SD | The daily limits: pages a day, uploads a day. |
 | Q3 | SD | Does Item Adding write a Library entry, or does Library group Learner Items by sheetId? |
 | Q4 | SD1 | OCR Engine: Cloud Vision as a cross-check, Claude vision alone, or none? |
 | Q5 | SD1 | The model per stage: a strong model for Transcribing and Mining, a cheaper one for the rest? |
