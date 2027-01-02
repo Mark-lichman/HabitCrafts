@@ -1,0 +1,52 @@
+{
+  "id": "jlpt-04-time-readings",
+  "title": "時間の言い方 Telling the time: readings for N5",
+  "notes": [
+    "Red cells: ふん becomes ぷん, or 4, 7 and 9 are not read よん, なな and きゅう."
+  ],
+  "items": [
+    {"kind": "counter", "surface": "時", "kana": "じ", "en": "o'clock"},
+    {"kind": "counter", "surface": "分", "kana": "ふん", "en": "minutes", "variants": ["ぷん"]},
+    {"kind": "counter", "surface": "月", "kana": "がつ", "en": "month of the year"},
+    {"kind": "counter", "surface": "年", "kana": "ねん", "en": "year"},
+    {"kind": "word", "surface": "今", "kana": "いま", "en": "now"},
+    {"kind": "word", "surface": "午前", "kana": "ごぜん", "en": "morning, a.m."},
+    {"kind": "word", "surface": "午後", "kana": "ごご", "en": "afternoon, p.m."},
+    {"kind": "word", "surface": "半", "kana": "はん", "en": "half past"},
+    {"kind": "word", "surface": "時計", "kana": "とけい", "en": "clock, watch"},
+    {"kind": "word", "surface": "誕生日", "kana": "たんじょうび", "en": "birthday"},
+    {"kind": "word", "surface": "電車", "kana": "でんしゃ", "en": "train"},
+    {"kind": "word", "surface": "毎朝", "kana": "まいあさ", "en": "every morning"}
+  ],
+  "examples": [
+    {"text": "今{いま}、 何時{なんじ}ですか。", "en": "What time is it now?"},
+    {"text": "午後{ごご} 四時半{よじはん}です。", "en": "It is half past four in the afternoon."},
+    {"text": "毎朝{まいあさ} 六時{ろくじ}に 起{お}きます。", "en": "I get up at six every morning."},
+    {"text": "電車{でんしゃ}は 九時{くじ} 十分{じゅっぷん}に 来{き}ます。", "en": "The train comes at ten past nine."},
+    {"text": "母{はは}の 誕生日{たんじょうび}は 七月{しちがつ}です。", "en": "My mother's birthday is in July."}
+  ],
+  "patterns": [
+    {"pattern": "[time] に + verb", "explain": "Put に after a clock time to say when something happens.", "key": "に"},
+    {"pattern": "[hour] 時 + 半", "explain": "Put 半 right after 時 for half past.", "key": "半"}
+  ],
+  "tables": [
+    {
+      "title": "Time readings",
+      "labelCols": 2,
+      "cells": [
+        ["Number", "Kanji", "〜時", "〜分", "〜月", "〜年"],
+        ["1", "一", "いちじ", "いっぷん", "いちがつ", "いちねん"],
+        ["2", "二", "にじ", "にふん", "にがつ", "にねん"],
+        ["3", "三", "さんじ", "さんぷん", "さんがつ", "さんねん"],
+        ["4", "四", "よじ", "よんぷん", "しがつ", "よねん"],
+        ["5", "五", "ごじ", "ごふん", "ごがつ", "ごねん"],
+        ["6", "六", "ろくじ", "ろっぷん", "ろくがつ", "ろくねん"],
+        ["7", "七", "しちじ", "ななふん", "しちがつ", "ななねん"],
+        ["8", "八", "はちじ", "はっぷん", "はちがつ", "はちねん"],
+        ["9", "九", "くじ", "きゅうふん", "くがつ", "きゅうねん"],
+        ["10", "十", "じゅうじ", "じゅっぷん", "じゅうがつ", "じゅうねん"]
+      ],
+      "marked": [[1, 3], [3, 3], [4, 2], [4, 3], [4, 4], [4, 5], [6, 3], [7, 2], [7, 4], [8, 3], [9, 2], [9, 4], [10, 3]]
+    }
+  ]
+}

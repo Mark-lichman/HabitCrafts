@@ -1,0 +1,40 @@
+{
+  "id": "tutor-04-pointing-words",
+  "title": "こ・そ・あ・ど Pointing words",
+  "items": [
+    {"kind": "word", "surface": "受付", "kana": "うけつけ", "en": "reception desk"},
+    {"kind": "word", "surface": "出口", "kana": "でぐち", "en": "exit"},
+    {"kind": "word", "surface": "売り場", "kana": "うりば", "en": "sales counter"},
+    {"kind": "word", "surface": "エレベーター", "kana": "エレベーター", "en": "elevator"},
+    {"kind": "word", "surface": "財布", "kana": "さいふ", "en": "wallet"},
+    {"kind": "word", "surface": "傘", "kana": "かさ", "en": "umbrella"},
+    {"kind": "word", "surface": "かばん", "kana": "かばん", "en": "bag"}
+  ],
+  "examples": [
+    {"text": "あそこに 受付{うけつけ}が あります。", "en": "There is a reception desk over there."},
+    {"text": "エレベーターは どちらですか。", "en": "Where is the elevator?"},
+    {"text": "その 傘{かさ}は わたしのです。", "en": "That umbrella is mine."},
+    {"text": "この かばんは いくらですか。", "en": "How much is this bag?", "wrong": "これ かばんは いくらですか。", "why": "これ stands alone. Use この before a noun."},
+    {"text": "出口{でぐち}は どこですか。", "en": "Where is the exit?", "wrong": "出口{でぐち}は どれですか。", "why": "どれ picks one thing. どこ asks for a place."}
+  ],
+  "patterns": [
+    {"pattern": "この・その・あの・どの + noun", "explain": "These four always need a noun right after them.", "key": "この", "keys": ["その", "あの", "どの"]},
+    {"pattern": "[place] は どちらですか", "explain": "どちら is the polite way to ask where something is.", "key": "どちら"}
+  ],
+  "tables": [
+    {
+      "title": "こ・そ・あ・ど",
+      "labelCols": 2,
+      "cells": [
+        ["Group", "Points at", "こ near me", "そ near you", "あ far from us", "ど question"],
+        ["Things", "a thing by itself", "これ", "それ", "あれ", "どれ"],
+        ["Things", "before a noun", "この", "その", "あの", "どの"],
+        ["Places", "a place", "ここ", "そこ", "あそこ", "どこ"],
+        ["Places", "a direction (polite)", "こちら", "そちら", "あちら", "どちら"],
+        ["Manner", "a kind of noun", "こんな", "そんな", "あんな", "どんな"],
+        ["Manner", "a way to do it", "こう", "そう", "ああ", "どう"]
+      ],
+      "marked": [[2, 3], [3, 4], [4, 5], [5, 5], [6, 4]]
+    }
+  ]
+}
