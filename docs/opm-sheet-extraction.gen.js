@@ -94,10 +94,10 @@ node('SHEET', S.obj, 60, 200, 230, 90, 'Study Sheet', 'a photo, a picture file o
 node('SMP', S.store, 60, 330, 230, 90, 'Sample Sheets', 'samples/jp/{sampleId}|read-only, any signed-in learner|Mari&#39;s sheets, with her permission');
 node('KANA', S.store, 60, 470, 230, 90, 'Starter Course', 'built-in items: hiragana, katakana|for &#34;I am new to Japanese&#34;|samples/jp/starter');
 
-node('CAP', S.human, 380, 80, 300, 70, 'Sheet Capturing', 'Take a photo or Choose a file');
+node('CAP', S.human, 380, 80, 300, 70, 'Sheet Capturing', 'Take a photo or Choose a file|each picture is cropped, a PDF is not');
 node('SPK', S.human, 720, 80, 300, 70, 'Sample Picking', 'No sheet yet? Try a sample');
 node('UPL', S.det, 380, 200, 300, 70, 'Sheet Uploading', 'the app writes the file, then the job|size and page limits checked first');
-node('SFL', S.store, 720, 190, 300, 90, 'Sheet File', 'Storage: users/{uid}/sheets/{sheetId}/|the original, kept for the page picture at review');
+node('SFL', S.store, 720, 190, 300, 90, 'Sheet File', 'Storage: users/{uid}/sheets/{sheetId}/|the upload, kept for the page picture at review');
 node('JOB', S.objTop, 1080, 180, 470, 200, 'Sheet Job', 'users/{uid}/jp_sheet_jobs/{sheetId}|stage ' + dot + 'progress ' + dot + 'reason ' + dot + 'attempts ' + dot + 'cost');
 node('J1', S.state, 1095, 270, 105, 30, 'queued', '');
 node('J2', S.state, 1210, 270, 105, 30, 'reading', '');
@@ -166,7 +166,7 @@ const p0 = page('SD &#8212; Sheet Adding', 'opd-sd', 1620, 1600);
 
 raw('F1', S.frame, 330, 40, 1280, 1380, esc('<b>SD1 &#8212; Sheet Extracting</b> &#8212; in-zoomed. All on the server. Each stage writes its output to the job, so a retry starts from the last good stage.'));
 
-node('SFL1', S.store, 60, 80, 230, 90, 'Sheet File', 'the original upload');
+node('SFL1', S.store, 60, 80, 230, 90, 'Sheet File', 'the cropped pictures, or the PDF');
 node('LLM', S.ctrl, 60, 240, 230, 70, 'LLM Engine', 'Claude, with vision|ANTHROPIC_API_KEY in Secret Manager');
 node('OCR', S.ctrl, 60, 360, 230, 80, 'OCR Engine', 'Cloud Vision, Japanese|a cross-check, never the only reader');
 node('SPEC', S.ctrl, 60, 490, 230, 80, 'Extraction Spec', 'one prompt per shape|the A3 prompt from the extraction lab');
@@ -499,7 +499,7 @@ node('SSV', S.human, 380, 250, 300, 100, 'Sheet Saving', 'Looks right: the good 
 node('ADD7', S.det, 720, 250, 190, 100, 'Item Adding', 'drawn in SD');
 node('GLK7', S.detZ, 930, 250, 190, 100, 'Goal Linking', 'in-zoomed in SD5');
 node('FPC', S.human, 380, 430, 300, 100, 'Failed Page Choosing', 'a new photo, another file,|or Leave page out');
-node('RTF', S.store, 720, 430, 400, 100, 'Retake File', 'retakes/ in the sheet folder|a new photo or file for one unread page');
+node('RTF', S.store, 720, 430, 400, 100, 'Retake File', 'retakes/ in the sheet folder|a new photo or file for one unread page|a picture is cropped first');
 node('RGD', S.det, 380, 620, 300, 100, 'Retake Guarding', 'checks the page and the file|reserves one of the 2 free retakes');
 node('RCT', S.store, 720, 620, 400, 100, 'Retake Count', 'users/{uid}/jp_usage/sheet-{sheetId}|no client writes it ' + dot + 'outside the monthly limit|tries used ' + dot + 'the live read ' + dot + 'last reason and source');
 node('RRD', S.lm, 380, 780, 300, 100, 'Page Rereading', 'reads the one page again|counts once the model answers');
