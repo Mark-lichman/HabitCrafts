@@ -202,7 +202,7 @@ ALL_BAD = _key(unread=[{"page": 1, "reason": "blurry"}])
 
 def _unread(**counts) -> dict:
     return {"badPages": 1, "badPagesListed": 0, "goodPagesListed": 0, "entriesOnBadPages": 0,
-            "entriesWithNoPage": 0, **counts}
+            "entriesWithNoPage": 0, "repliesRefused": 0, **counts}
 
 
 def test_a_bad_page_that_the_reply_lists_counts_whatever_the_reason():
@@ -232,7 +232,13 @@ def test_an_entry_with_no_part_is_on_a_bad_page_only_when_no_page_is_good():
 def test_a_sheet_with_no_bad_page_counts_no_entry():
     doc = _doc([], items=[_item("川", "かわ")])
     assert ev.score_unread(KEY, doc) == _unread(badPages=0)
-    assert ev.score_unread(BAD_SECOND, None) == _unread()
+
+
+def test_a_refused_reply_is_counted_so_its_zeros_do_not_read_as_nothing_listed():
+    assert ev.score_unread(BAD_SECOND, None) == _unread(repliesRefused=1)
+    assert ev.score_unread(KEY, None) == _unread(badPages=0, repliesRefused=1)
+    block = ev.unread_block({s: None for s in ev.sheets_for("final")})
+    assert block["deciding"] == _unread(repliesRefused=len(ev.DECIDING))
 
 
 def test_the_unread_block_sums_each_group_and_sets_no_bar():

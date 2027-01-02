@@ -27,7 +27,8 @@ The sheets have three groups (plan `docs/plans/2027-01-01-sheet-upload-flow.md`,
   `gram-03-adjectives-blog`. They stay in the report and decide nothing.
 - **Deciding:** the four in `hidden-2/`. They alone set the bar.
 
-Nobody tunes the prompt on an old hidden or a deciding sheet.
+Nobody tunes the prompt on an old hidden or a deciding sheet. `true_boxes.json` holds entry text
+of the old hidden sheets, so whoever tunes the prompt does not open it.
 
 `true_boxes.json` holds the true box of each key entry of the twelve sheets, and
 `hidden-2/true_boxes.json` those of the deciding sheets. A box is in fractions of the page that

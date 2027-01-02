@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import base64
 import copy
+import http.client
+import io
 import json
 import os
 import shutil
 import socket
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 JP = Path(__file__).resolve().parents[1]
@@ -282,6 +286,20 @@ def test_a_judge_reply_with_one_verdict_per_line_is_kept_and_a_retry_can_supply_
     ask, calls = _asks(_verdicts(1), _verdicts(2))
     verdicts, _ = ev._judge(ask, "s1", ["1. a", "2. b"])
     assert len(verdicts) == 2 and len(calls) == 2
+
+
+def test_a_judge_reply_with_a_field_of_the_wrong_shape_does_not_crash():
+    good = json.loads(_verdicts(1))
+    ask, calls = _asks(json.dumps({**good, "verdicts": 1}), json.dumps({**good, "missing": 1}))
+    verdicts, missing = ev._judge(ask, "s1", ["1. a"])
+    assert len(verdicts) == 1 and missing == [] and len(calls) == 2
+
+
+def test_half_a_surrogate_pair_in_a_judge_reply_can_be_saved():
+    reply = json.dumps({"verdicts": [{"n": 1, "verdict": "wrong", "why": "a\ud83d"}],
+                        "missing": ["b\ud83d"]})
+    verdicts, missing = ev._judge(lambda: reply, "s1", ["1. a"])
+    assert verdicts[0]["why"] == "a?" and missing == ["b?"]
 
 
 def test_the_bar_is_the_d19_values():
@@ -789,7 +807,16 @@ def test_a_fresh_worktree_sees_the_earlier_reads(lab):
     assert lab.check(require_final=True)[0]
 
 
-@pytest.mark.parametrize("reply", ["", "not json", '{"sheets": []}', '{"sheets": [{"items": 1}]}'])
+def _deep(levels: int) -> str:
+    """A reply that is valid but for an unknown field, which holds [levels] nested lists."""
+    doc = json.dumps({"sheets": [], "unread": [{"page": 1, "reason": "blurry"}]})
+    return f'{doc[:-1]}, "x": {"[" * levels}{"]" * levels}}}'
+
+
+@pytest.mark.parametrize(
+    "reply", ["", "not json", '{"sheets": []}', '{"sheets": [{"items": 1}]}', _deep(100_000),
+              _deep(900)],
+    ids=["empty", "not-json", "no-records", "bad-items", "too-deep-to-read", "too-deep-to-write"])
 def test_an_empty_or_broken_answer_is_the_one_read(lab, reply):
     sheet = ev.DECIDING[0]
     _one_by_one(lab)
@@ -803,9 +830,23 @@ def test_an_empty_or_broken_answer_is_the_one_read(lab, reply):
     assert lab.check()[0]
 
 
+def test_half_a_surrogate_pair_in_a_reply_is_saved_as_a_question_mark(lab):
+    sheet = ev.DECIDING[0]
+    doc = perfect_reply(sheet)
+    # An unknown field passes through, and so does its name.
+    doc["sheets"][0]["items"][0].update({"en": "a\ud83d", "x\ud83d": ["\U0001f600"]})
+    reply = json.dumps(doc)
+    assert r"a\ud83d" in reply
+    assert lab.run(FakeModel({sheet: reply})) == 0
+    output = _read(lab.folder / ev.OUTPUTS_NAME / f"{sheet}.json")
+    item = output["extraction"]["sheets"][0]["items"][0]
+    assert item["en"] == "a?" and item["x?"] == ["\U0001f600"] and output["reply"] == reply
+    assert lab.check()[0]
+
+
 def test_a_call_with_no_answer_runs_again_and_is_counted(lab, capsys):
     sheet = ev.DECIDING[0]
-    busy, lost = ev.NoAnswer("HTTP 503", retry=True), ev.NoAnswer("no full reply", billed=True)
+    busy, lost = ev.NoAnswer("HTTP 429", retry=True), ev.NoAnswer("no full reply", billed=True)
     model = FakeModel(fail={("read", sheet): [busy, lost]})
     # The first failure runs again at once. The second ends the run, and the others finish.
     assert lab.run(model) == 1
@@ -828,6 +869,38 @@ def test_a_reply_with_no_message_is_no_answer(lab):
     # A message with no text is an answer. A reply with no cost counts as its estimate.
     assert text == "" and answers == [("", 0.02)]
     assert lab.spent() == pytest.approx(1.04)
+
+
+class CutBody(io.BytesIO):
+    """A reply body whose connection drops."""
+
+    def read(self, *args):
+        raise http.client.IncompleteRead(b"")
+
+
+@pytest.mark.parametrize("code, body, retry, billed", [
+    (400, io.BytesIO(b"why"), False, False), (429, io.BytesIO(b"why"), True, False),
+    (499, io.BytesIO(b"why"), False, False), (500, io.BytesIO(b"why"), True, True),
+    (502, CutBody(), True, True), (400, CutBody(), False, False)])
+def test_an_http_error_is_no_answer_and_a_server_error_may_be_billed(
+        monkeypatch, code, body, retry, billed):
+    def refuse(request, timeout):
+        raise urllib.error.HTTPError("u", code, "m", {}, body)
+    monkeypatch.setattr(ev, "_provider_key", lambda: "a made-up key")
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    with pytest.raises(ev.NoAnswer, match=f"HTTP {code}") as stop:
+        ev._http_client()({})
+    assert (stop.value.retry, stop.value.billed) == (retry, billed)
+    assert ("why" in str(stop.value)) != isinstance(body, CutBody)
+
+
+def test_a_provider_reply_nested_too_deep_is_no_answer(monkeypatch):
+    monkeypatch.setattr(ev, "_provider_key", lambda: "a made-up key")
+    monkeypatch.setattr(urllib.request, "urlopen",
+                        lambda request, timeout: io.BytesIO(b"[" * 100_000))
+    with pytest.raises(ev.NoAnswer) as stop:
+        ev._http_client()({})
+    assert stop.value.billed
 
 
 def test_a_change_after_an_answer_stops_the_run(lab, capsys):
@@ -899,6 +972,18 @@ def test_calls_that_run_together_stay_under_the_cap(lab):
         ledger.hold(0.06)
     ledger.settle(0.06, 0.01)
     ledger.hold(0.06)
+
+
+def test_a_killed_run_leaves_its_open_calls_in_the_ledger(lab):
+    ledger = ev._Ledger(lab.ledger, ev.SPEND_CAP_USD)
+    ledger.hold(0.06)
+    assert ev._Ledger(lab.ledger, ev.SPEND_CAP_USD).spent == pytest.approx(1.06)
+    ledger.hold(0.03)
+    ledger.settle(0.06, 0.01)
+    # The second call is still open.
+    assert ev._Ledger(lab.ledger, ev.SPEND_CAP_USD).spent == pytest.approx(1.04)
+    ledger.settle(0.03, 0.02)
+    assert lab.spent() == pytest.approx(1.03)
 
 
 def test_a_second_paid_run_waits_for_the_lock(lab, capsys):
@@ -989,6 +1074,14 @@ def test_a_reply_gets_the_page_repairs_that_extract_js_makes():
         "sheets": [{"parts": [{"id": "3-a", "page": 3, "pair": ["3-x", "3-1-y"]}],
                     "items": [{"part": "3-a", "pairKey": "3-x"}]}],
         "unread": [{"page": 2, "reason": "unclear"}]}
+
+
+@pytest.mark.parametrize("source", ["file", "photo", None])
+def test_the_page_sources_that_the_model_writes_are_dropped_as_extract_js_does(source):
+    page = {"page": 2, "reason": "blurry"}
+    text = json.dumps({"sheets": [], "pages": [{"page": 1}],
+                       "unread": [{**page, "source": source}]})
+    assert ev.read_reply(text, "s", pages=2) == ({"sheets": [], "unread": [page]}, [])
 
 
 def test_a_reply_that_names_a_page_the_model_did_not_get_scores_as_nothing_found():

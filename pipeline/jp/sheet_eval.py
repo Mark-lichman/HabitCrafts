@@ -59,8 +59,8 @@ Two more blocks stand apart from those numbers:
   true box lies in the box of the part it names, on the same page. One with no part is outside.
   The true boxes are in true_boxes.json, and in hidden-2/true_boxes.json for the deciding group.
   The deciding group alone sets the bar, 0.90 (PIN-37).
-- Unread pages (A8): the bad pages the reply lists, and the entries it writes for a bad page.
-  This block sets no bar.
+- Unread pages (A8): the bad pages the reply lists, the entries it writes for a bad page, and
+  the replies that were refused. This block sets no bar.
 
 The bar (D19) holds on the deciding group's numbers: item recall 0.85, item precision 0.90,
 judge wrong at most 0.05 and marked cells 0.90. `check` has two rule sets:
@@ -145,6 +145,9 @@ LOCK_NAME = "paid_run.lock"
 TUNE_NAME = "tune"
 JUDGE_MAX_TOKENS = 8000
 CALL_ATTEMPTS = 4
+# A lean file is a few levels deep. A reply nested past this counts as broken, because Python
+# cannot write a very deep one.
+MAX_DEPTH = 100
 
 # The release bar (D19). judgeWrong is a ceiling; the rest are floors.
 BAR = {"itemRecall": 0.85, "itemPrecision": 0.90, "judgeWrong": 0.05, "markedCells": 0.90}
@@ -623,7 +626,8 @@ def placement_block(docs: dict[str, dict | None], sheets_dir: Path = SHEETS) -> 
 def score_unread(key: dict, doc: dict | None) -> dict:
     """How one sheet's reply treats the pages nobody can read, which [key] lists (A8). An
     entry's page is the page of its part. An entry with no part is on a bad page when the sheet
-    has no good page; else its page is not known."""
+    has no good page; else its page is not known. `repliesRefused` is 1 when [doc] is None: the
+    reply was refused, so the other counts do not show what it listed or wrote."""
     bad = {p["page"] for p in key.get("unread", [])}
     listed = {p.get("page") for p in (doc or {}).get("unread") or [] if isinstance(p, dict)}
     no_good_page = not any(key.get(f) for f in ENTRY_FIELDS)
@@ -637,7 +641,7 @@ def score_unread(key: dict, doc: dict | None) -> dict:
             on_bad += 1
     return {"badPages": len(bad), "badPagesListed": len(bad & listed),
             "goodPagesListed": len(listed - bad), "entriesOnBadPages": on_bad,
-            "entriesWithNoPage": no_page}
+            "entriesWithNoPage": no_page, "repliesRefused": int(doc is None)}
 
 
 def unread_block(docs: dict[str, dict | None], sheets_dir: Path = SHEETS) -> dict:
@@ -881,7 +885,8 @@ def _write_json(path: Path, value, indent: int | None = 2) -> None:
 
 class _Ledger:
     """The spend over every live run, kept in LEDGER, so the cap holds across runs. A call
-    holds its estimate while it runs, so calls that run together stay under the cap too."""
+    holds its estimate while it runs, so calls that run together stay under the cap too. The
+    file counts the held estimates, so a killed run leaves its open calls counted as spent."""
 
     def __init__(self, path: Path, cap: float):
         self.path, self.cap = path, cap
@@ -909,16 +914,20 @@ class _Ledger:
                             f"the ${reported:.4f} that the committed report records")
         self._need(estimate)
 
+    def _save(self):
+        _write_json(self.path, {"spentUsd": round(self.spent + self.held, 6)}, indent=None)
+
     def hold(self, estimate: float):
         with self.lock:
             self._need(estimate)
             self.held += estimate
+            self._save()
 
     def settle(self, estimate: float, cost: float):
         with self.lock:
             self.held -= estimate
             self.spent += cost
-            _write_json(self.path, {"spentUsd": round(self.spent, 6)}, indent=None)
+            self._save()
 
 
 @contextlib.contextmanager
@@ -1055,9 +1064,14 @@ def _http_client():
             with urllib.request.urlopen(request, timeout=900) as res:
                 return json.loads(res.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            raise NoAnswer(f"HTTP {e.code}: {e.read()[:300]!r}",
+            try:
+                detail = e.read()[:300]
+            except (OSError, http.client.HTTPException):
+                detail = b""
+            # A gateway error can arrive after the model ran, so it may be billed.
+            raise NoAnswer(f"HTTP {e.code}: {detail!r}", billed=e.code >= 500,
                            retry=e.code in (429, 500, 502, 503, 504)) from e
-        except (OSError, http.client.HTTPException, ValueError) as e:
+        except (OSError, http.client.HTTPException, ValueError, RecursionError) as e:
             raise NoAnswer(f"no full reply ({type(e).__name__})", billed=True) from e
     return post
 
@@ -1116,13 +1130,28 @@ def _page_parts(sheet: str, sheets_dir: Path) -> list[dict]:
 
 # ───────────── the reply ─────────────
 
+def _savable(value, depth: int = 0):
+    """[value], parsed JSON, as _write_json can write it: half of a surrogate pair, which an
+    escape can hold, reads as `?`. Raises ValueError past MAX_DEPTH."""
+    if depth > MAX_DEPTH:
+        raise ValueError("the reply is nested too deep")
+    if isinstance(value, str):
+        return value.encode("utf-8", "replace").decode("utf-8")
+    if isinstance(value, list):
+        return [_savable(v, depth + 1) for v in value]
+    if isinstance(value, dict):
+        return {_savable(k): _savable(v, depth + 1) for k, v in value.items()}
+    return value
+
+
 def _parse_reply(text: str):
-    """The reply as JSON, a code fence allowed, as extract.js parses it; None if not JSON."""
+    """The reply as JSON, a code fence allowed, as extract.js parses it; None if it is not JSON
+    or is nested past MAX_DEPTH."""
     fenced = re.match(r"^```(?:json)?\s*([\s\S]*?)\s*```$", (text or "").strip())
     body = fenced.group(1) if fenced else (text or "").strip()
     try:
-        return json.loads(body)
-    except ValueError:
+        return _savable(json.loads(body))
+    except (ValueError, RecursionError):
         return None
 
 
@@ -1144,9 +1173,11 @@ def _stamp_pages(doc, pages: int):
     """The page repairs of extract.js's stampPages and stampUnread, for a sheet whose [pages]
     pages were all sent: on a sheet of one page every place is on page 1, each part id and pair
     key starts with its page number, a picture on a page that was not sent is dropped, and a
-    reason that only the server may give reads as `unclear`."""
+    reason that only the server may give reads as `unclear`. The function writes `pages` and
+    each unread page's `source` itself, so the model's own are dropped here, never checked."""
     if not isinstance(doc, dict):
         return doc
+    doc.pop("pages", None)
     sheets, unread = _objects(doc.get("sheets")), _objects(doc.get("unread"))
 
     def real(page):
@@ -1184,6 +1215,7 @@ def _stamp_pages(doc, pages: int):
                 if entry["picture"]["page"] not in range(1, pages + 1):
                     del entry["picture"]
     for page in unread:
+        page.pop("source", None)
         if not numbered:
             page["page"] = real(page.get("page"))
         if page.get("reason") in lean.UNREAD_REASONS and page["reason"] not in MODEL_REASONS:
@@ -1192,12 +1224,12 @@ def _stamp_pages(doc, pages: int):
 
 
 def read_reply(text: str, sheet: str, pages: int) -> tuple[dict | None, list[str]]:
-    """The reply [text] for [sheet] as the lean file the function would save, with no errors,
-    or None with why the function would refuse it. The repairs and the order of the checks are
-    extract.js's."""
+    """The reply [text] for [sheet] as the lean file the function would save, but for the page
+    sources that the function adds, with no errors, or None with why it is refused. The repairs
+    and the order of the checks are extract.js's."""
     doc = _stamp_pages(_stamp_ids(_parse_reply(text), sheet), pages)
     if doc is None:
-        return None, ["the reply is not JSON"]
+        return None, ["the reply is not JSON, or is nested too deep"]
     errors = lean.errors(doc)
     if not errors:
         places = [("a part", p["page"]) for p in _records(doc, "parts")] + \
@@ -1214,11 +1246,12 @@ def _judge(ask, sheet: str, lines: list[str]) -> tuple[list[dict], list[str]]:
     for _ in range(2):
         judged = _parse_reply(ask())
         judged = judged if isinstance(judged, dict) else {}
-        verdicts = [v for v in judged.get("verdicts") or [] if isinstance(v, dict)]
+        verdicts, missing = _objects(judged.get("verdicts")), judged.get("missing")
         if len(verdicts) == len(lines):
             return ([{"n": v.get("n"), "verdict": v.get("verdict"), "why": v.get("why", "")}
                      for v in verdicts],
-                    [m for m in judged.get("missing") or [] if isinstance(m, str)])
+                    [m for m in missing if isinstance(m, str)] if isinstance(missing, list)
+                    else [])
     raise EvalError(f"the judge gave {sheet} {len(verdicts)} verdicts for {len(lines)} lines")
 
 
