@@ -1,0 +1,30 @@
+{
+  "sheets": [
+    {
+      "id": "sheet-1",
+      "title": "At the cafe",
+      "notes": ["ください comes after を when you ask for a thing."],
+      "parts": [
+        {"id": "2-a", "page": 2, "box": [0.05, 0.1, 0.95, 0.35], "name": "Sizes", "pair": ["2-big", "2-small"]},
+        {"id": "2-b", "page": 2, "box": [0.05, 0.4, 0.95, 0.6], "name": "Asking"},
+        {"id": "2-c", "page": 2, "box": [0.05, 0.65, 0.95, 0.95], "name": "Verb table"}
+      ],
+      "items": [
+        {"kind": "word", "surface": "大きい", "kana": "おおきい", "en": "big", "part": "2-a", "pairKey": "2-big", "picture": {"page": 2, "box": [0.1, 0.15, 0.3, 0.3]}},
+        {"kind": "word", "surface": "小さい", "kana": "ちいさい", "en": "small", "part": "2-a", "pairKey": "2-small"}
+      ],
+      "examples": [
+        {"text": "水{みず}を ください。", "en": "Water, please.", "part": "2-b"}
+      ],
+      "patterns": [
+        {"pattern": "〜を ください", "explain": "asks for a thing", "key": "を", "part": "2-b"}
+      ],
+      "tables": [
+        {"title": "Polite form", "cells": [["Verb", "Polite"], ["飲{の}む", "飲{の}みます"]], "labelRows": 1, "labelCols": 1, "marked": [[1, 1]], "part": "2-c"}
+      ]
+    }
+  ],
+  "pages": [
+    {"page": 2, "file": "retakes/page-2-try-1.jpg", "place": 1}
+  ]
+}
