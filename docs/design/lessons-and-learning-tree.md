@@ -306,6 +306,67 @@ never reads as stuck.
 - With Reduce Motion on, the sapling stands still and only the step lines change.
 - The cap line and Try again stay as they are now.
 
+## Adding a sheet: the flow (#562, #569, #570, #571)
+
+Mark accepted these screens for plan `docs/plans/2027-01-01-sheet-upload-flow.md`. They are boards
+26 and 28 to 33 of the private design canvas. Upload is still off in the app. It turns on only
+after the final extraction test passes (plan 2027-01-01, PIN-4).
+
+`firebase/sheet_functions/config.js` is the source of two numbers: the page cap (`PAGE_CAP`) and the
+monthly limit of sheet reads (`MONTHLY_EXTRACTION_CAP`). The "up to 4 pages" in the Pages text states
+the page cap, so the text changes when the cap does.
+
+The process is SD7 Item Reviewing in `docs/opm-sheet-extraction.md`.
+
+### The screens
+
+- **Step strip** on every screen: Pages, Crop, Read, Check, Save. A PDF skips Crop, and the strip
+  then shows Crop as not done.
+- **Pages.** Title "Your pages". Text "Take a clear photo of each page, or pick files from your
+  phone. A sheet can have up to 4 pages." Each page shows its picture, its name ("Page 1") and
+  Remove. Buttons: "Take a photo", "Pick a PDF or pictures", "Next: crop". Line: "We read PDF, JPG,
+  PNG and WebP files. A PDF skips the crop step."
+- **Format error**, on Pages. "We cannot read Lesson notes.docx." then "We read PDF, JPG, PNG and
+  WebP files." then the fix. Word: "Save the Word file as a PDF, then pick the PDF." HEIC: "Save the
+  picture as a JPG, then pick the JPG." Any other file shows the first two sentences only. Next
+  stays off while no page exists.
+- **Crop.** Title "Crop page 1 of 2". Text "Drag the corners so only the sheet is inside." Buttons:
+  "Turn", "Whole page", "Next page".
+- **Read (the wait).** Title "Reading your sheet". Text "Reading your sheet. This takes a minute or
+  two, and you can leave this page." A seed grows into a sapling, on a loop. Three lines: Reading
+  the pages, Finding words, Building lessons. The current line has a mark and a done line has a
+  tick. With Reduce Motion on, the sapling stands still. The cap line and Try again stay as they
+  are. Button: "Back to your tree".
+- **Check.** Title "Check your sheet". One tab per page, and a page not read has the tab "Page 2:
+  not read". The page picture shows a box for each part with a tag: Check on a part whose pair has
+  no answer yet, Open on the chosen part, Tap on every other part. The chosen part's items sit under
+  the picture, each with Fix and Remove. Text: "Tap a part of the page to see what we found there."
+- **Check this pair**, only on a flagged part. "Two words sit side by side here, so their English
+  may be swapped." Buttons: "Swap English", "It is right".
+- **Failed page.** "We could not read page 2." then the reason text from the table below. Buttons:
+  "Take a photo of page 2", "Pick another file", "Leave page 2 out". Text when another page is good:
+  "Page 1 is safe. Your fixes there stay while we read the new page." A sheet with no readable page
+  opens on this screen too.
+- **Save.** Foot line "Your lessons: 1 lesson, 7 items. Page 2 is not in it yet." Button: "Looks
+  right". It works while a failed page remains. It is off while the app reads a page again, and
+  while no page is readable.
+
+### Reason texts
+
+The two board texts are word for word, and the other texts are defaults (plan 2027-01-01, A7). The
+reason code comes from the reading, and the source comes from how the learner added the page.
+
+| Code | Photo | Picture file | PDF page |
+| --- | --- | --- | --- |
+| `blurry` | The photo is too blurry, so we did not guess. Take it again in brighter light. | This picture is too blurry, so we did not guess. Pick a clearer copy. | This PDF page is too blurry, so we did not guess. Take a photo of the page. |
+| `too-small` | The text in this photo is too small to read, so we did not guess. Move closer and take it again. | The text in this picture is too small to read, so we did not guess. Pick a larger copy. | The text on this PDF page is too small to read, so we did not guess. Take a photo of the page. |
+| `unclear` | We could not read this photo, so we did not guess. Take it again. | We could not read this picture, so we did not guess. Pick another copy. | We could not read this PDF page, so we did not guess. Take a photo of the page. |
+| `damaged` | We could not open this photo. Take it again. | We could not open this file. Pick another copy. | We could not open this PDF. Pick another copy, or take a photo. |
+| `too-large` | This photo is too large. Take it again. | This file is too large. Pick a smaller copy. | This PDF is too large. Pick a smaller copy, or take a photo. |
+
+If the learner picks a PDF with more than one page for a retake: "Pick a PDF with one page, or a
+picture of the page."
+
 ## Outside the tree (#609, #559)
 
 **Sign out lives on You only.** Mark ruled on 2026-12-26 that the profile page has no Log Out. Every
