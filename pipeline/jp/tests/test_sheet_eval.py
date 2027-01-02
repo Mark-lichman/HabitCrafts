@@ -616,6 +616,30 @@ def test_require_repair_needs_a_prompt_other_than_the_first_one(state):
     assert "REPAIR_OK" not in messages
 
 
+def test_the_first_prompt_pin_is_the_one_the_first_report_scored():
+    if ev.is_first_report(REPORT):
+        assert _read(REPORT)["promptSha256"] == ev.FIRST_PROMPT_SHA256
+
+
+def test_check_fails_when_the_first_report_names_other_held_out_sheets(lab):
+    lab.edit(lambda report: report["heldOut"]["sheets"].pop())
+    ok, messages = lab.check()
+    assert not ok and "the report's held-out sheets are not the four of D19" in messages
+
+
+@pytest.mark.parametrize("text, message", [
+    (None, "cannot read the report"),
+    ("{", "cannot read the report"),
+    ("[]", "is not a JSON object"),
+])
+def test_check_refuses_a_report_it_cannot_read(lab, text, message):
+    lab.report_path.unlink()
+    if text is not None:
+        lab.report_path.write_text(text, encoding="utf-8")
+    ok, messages = lab.check()
+    assert not ok and any(message in m for m in messages)
+
+
 def test_require_final_needs_a_report_that_covers_the_deciding_sheets(state):
     ok, messages = state.check(require_final=True)
     assert ok == (state.state != "old miss")
@@ -714,6 +738,28 @@ def test_a_saved_output_of_another_run_or_answer_fails(final):
         ok, messages = final.check()
         assert not ok and \
             f"the saved output of {ev.DECIDING[0]} is not the answer of this run" in messages
+
+
+@pytest.mark.parametrize("name, change, message", [
+    (ev.REPORT_NAME, lambda r: r["barValues"].update(itemRecall=0.5),
+     "the report's barValues are not the bar"),
+    *[(ev.REPORT_NAME, lambda r, g=group: r[g]["sheets"].pop(),
+       f"the report's {group} sheets are not the group's sheets") for group in ev.GROUPS],
+    (ev.RUN_RECORD_NAME, lambda r: r.update(runId="another"), "hold another 'runId'"),
+    (ev.RUN_RECORD_NAME, lambda r: r["hashes"].update(prompt="0" * 64), "hold another 'hashes'"),
+    (ev.RUN_RECORD_NAME, lambda r: r.update(judge="x/y"), "hold another 'judge'"),
+    (ev.RUN_RECORD_NAME, lambda r: r["answers"].append({"sheet": "x", "sha256": ""}),
+     "holds an answer for x, which the run does not read"),
+    (ev.RUN_RECORD_NAME, lambda r: r["attempts"].update({ev.DECIDING[0]: 0}),
+     f"counts no call for {ev.DECIDING[0]}"),
+    (ev.RUN_RECORD_NAME, lambda r: r["attempts"].pop(ev.DECIDING[0]),
+     f"counts no call for {ev.DECIDING[0]}"),
+    (ev.RUN_RECORD_NAME, lambda r: r.update(answers=[1]), "cannot be scored"),
+])
+def test_check_refuses_each_other_edit(final, name, change, message):
+    final.edit(change, name)
+    ok, messages = final.check()
+    assert not ok and any(message in m for m in messages)
 
 
 def test_the_deciding_group_alone_sets_the_bar(lab):

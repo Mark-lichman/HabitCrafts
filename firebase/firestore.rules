@@ -297,6 +297,8 @@ service cloud.firestore {
     // it, with the admin SDK, so they can hold each account to its cap. The
     // owner reads it, and no client writes it. Account delete removes it
     // with the rest of users/{uid}.
+    // The document sheet-{id} holds one sheet's retake count
+    // (firebase/sheet_functions/reread.js), under the same rule.
     match /users/{uid}/jp_usage/{month} {
       allow read: if jpOwner(uid);
       allow write: if false;

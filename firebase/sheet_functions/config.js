@@ -16,7 +16,7 @@ module.exports = {
   // The model's reply limit. The lean contract wrote 8 test pages in about
   // 10,400 output tokens (OPM "Extraction test, 2026-12-16").
   MAX_OUTPUT_TOKENS: 16000,
-  // The function reads no page past this one (OPM SD1: at most 4 pages). A
+  // The function reads no page past this one (OPM SD1: up to the page cap). A
   // longer upload is cut, and the material records `cutPages`.
   PAGE_CAP: 4,
   // Extractions per account per calendar month (UTC). An extraction past the
