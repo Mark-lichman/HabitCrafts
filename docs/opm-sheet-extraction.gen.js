@@ -134,7 +134,8 @@ edge('instr', 'SFL', 'SEX', { exit: [0.15, 1], entry: [1, 0.3], pts: [[765, 560]
 edge('result', 'SEX', 'FND', { exit: [1, 0.6], entry: [0, 0.6] });
 edge('effect', 'SEX', 'JOB', { exit: [1, 0.2], entry: [0.5, 1], pts: [[1315, 608]], label: 'stage, progress' });
 edge('consume', 'FND', 'REV', { exit: [0.2, 1], entry: [0.5, 0], pts: [[790, 730], [530, 730]] });
-edge('agent', 'LRN', 'REV', { exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 800]] });
+edge('instr', 'SFL', 'REV', { exit: [0, 0.8], entry: [1, 0.3], pts: [[710, 262], [710, 784]] });
+edge('agent', 'LRN', 'REV',{ exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 800]] });
 edge('invoke', 'REV', 'ADD', { exit: [1, 0.5], entry: [0, 0.5], label: 'Looks right' });
 edge('result', 'ADD', 'LIT', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('consume', 'SPK', 'SMP', { exit: [0.5, 1], entry: [1, 0.3], pts: [[870, 170], [320, 170], [320, 357]] });
@@ -490,6 +491,7 @@ raw('SRV7', S.server, 360, 580, 780, 320, esc('<b>Server</b>: rereadSheetPage'))
 
 node('LRN7', S.ctrl, 60, 90, 230, 50, 'Learner', '');
 node('FND7', S.obj, 60, 190, 230, 100, 'Found Items', 'the items of each page, by part');
+node('SFL7', S.store, 60, 340, 230, 90, 'Sheet File', 'the picture of each page|read from the upload');
 node('UNR7', S.obj, 60, 520, 230, 100, 'Unread Pages', 'page number ' + dot + 'reason ' + dot + 'source');
 node('LLM7', S.ctrl, 60, 795, 230, 70, 'LLM Engine', 'the same reader as SD1');
 
@@ -510,6 +512,8 @@ edge('agent', 'LRN7', 'PCK', { exit: [1, 0.5], entry: [0, 0.25] });
 edge('agent', 'LRN7', 'SSV', { exit: [0, 0.5], entry: [0, 0.65], pts: [[40, 115], [40, 315]] });
 edge('agent', 'LRN7', 'FPC', { exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 480]] });
 edge('instr', 'FND7', 'PCK', { exit: [1, 0.3], entry: [0, 0.7], pts: [[345, 220], [345, 160]] });
+edge('instr', 'SFL7', 'PCK', { exit: [1, 0.3], entry: [0, 0.9], pts: [[360, 367], [360, 180]] });
+edge('instr', 'RTF', 'PCK', { exit: [0, 0.2], entry: [1, 0.8], pts: [[710, 450], [710, 170]] });
 edge('effect', 'PCK', 'DRF', { exit: [1, 0.5], entry: [0, 0.5], label: 'each fix' });
 edge('consume', 'FND7', 'SSV', { exit: [1, 0.8], entry: [0, 0.2] });
 edge('consume', 'DRF', 'SSV', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 220], [700, 220], [700, 280]] });

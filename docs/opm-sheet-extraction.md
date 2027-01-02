@@ -61,8 +61,9 @@ starts from the object alone and can retry from it.
   **Sheet Job** changes to *over the limit*.
 - **Sheet Extracting** requires **Sheet File**, yields **Found Items** and affects **Sheet Job**
   (stage, progress). SD1 zooms into it.
-- **Learner** handles **Item Reviewing**, which consumes **Found Items**. The learner fixes a line,
-  removes a line, retakes a page the app did not read, or taps Looks right. SD7 zooms into it.
+- **Learner** handles **Item Reviewing**, which consumes **Found Items** and requires **Sheet File**
+  for the page pictures. The learner fixes a line, removes a line, retakes a page the app did not
+  read, or taps Looks right. SD7 zooms into it.
 - **Item Reviewing** invokes **Item Adding** on Looks right.
 - **Item Adding** yields **Learner Items** (`users/{uid}/jp_items/{itemId}`), private to the
   account, synced live to phone and web (opm-goals SD2).
@@ -244,8 +245,9 @@ sheet. The screens and their texts are in
 [lessons-and-learning-tree.md](design/lessons-and-learning-tree.md), section "Adding a sheet: the
 flow".
 
-- **Learner** handles **Page Checking**, which requires **Found Items**. The learner sees the page's
-  picture with its items under it: Fix, Remove, and Check this pair.
+- **Learner** handles **Page Checking**, which requires **Found Items** and **Sheet File**. The
+  learner sees the page's picture with its items under it: Fix, Remove, and Check this pair. For a
+  page read again, the picture comes from **Retake File** (plan 2027-01-01, PIN-31).
 - **Page Checking** affects **Draft** (Storage `users/{uid}/sheets/{sheetId}/draft.json`): each fix
   is saved there, private to the account. The draft survives a retake and an app close (plan
   2027-01-01, PIN-25).
