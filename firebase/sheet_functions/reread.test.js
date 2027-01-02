@@ -462,6 +462,7 @@ test('a good reread takes the page\'s old reason out and keeps the other page\'s
 });
 
 test('a call with no answer gives the retake back, and the sixth in a day is refused', async () => {
+  assert.equal(config.MAX_UNANSWERED_PER_DAY, 5);
   let answer = new ExtractError('model', 'the model call returned HTTP 503');
   const w = world({ answer: () => answer });
   for (let n = 1; n <= config.MAX_UNANSWERED_PER_DAY; n += 1) {
