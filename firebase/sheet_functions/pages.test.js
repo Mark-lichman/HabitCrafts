@@ -186,6 +186,38 @@ test('with one page sent, a model that counts from 1 still gives the real page',
   assert.equal(record.items[0].picture.page, 2);
 });
 
+test('with one page sent, an unread entry for the damaged page never costs the good page', async () => {
+  const files = { 'page-1.pdf': badPdf, 'page-2.jpg': camera('two') };
+  const damaged = { page: 1, reason: 'damaged', source: 'pdf' };
+  const good = setup(files, replyFor([2], [{ page: 1, reason: 'unclear' }]));
+  assert.equal((await good.run()).status, 'review');
+  assert.deepEqual(good.saved().unread, [damaged]);
+  assert.deepEqual(good.saved().sheets[0].items.map((i) => i.part), ['2-a']);
+
+  // The model cannot read page 2 either. It names both pages, or counts page 2 as page 1.
+  for (const unread of [
+    [{ page: 1, reason: 'unclear' }, { page: 2, reason: 'blurry' }],
+    [{ page: 2, reason: 'blurry' }, { page: 1, reason: 'unclear' }],
+    [{ page: 1, reason: 'blurry' }],
+  ]) {
+    const none = setup(files, { sheets: [], unread });
+    assert.equal((await none.run()).status, 'review', JSON.stringify(unread));
+    assert.deepEqual(none.saved().unread, [damaged, { page: 2, reason: 'blurry', source: 'photo' }]);
+  }
+});
+
+test('with one page sent, a page that is both read and unread, or never sent, is refused', async () => {
+  for (const reply of [
+    replyFor([2], [{ page: 2, reason: 'blurry' }]),
+    replyFor([1], [{ page: 1, reason: 'blurry' }]),
+    replyFor([2], [{ page: 3, reason: 'blurry' }]),
+  ]) {
+    const { bucket, run } = setup({ 'page-1.pdf': badPdf, 'page-2.jpg': jpg('two') }, reply);
+    assert.deepEqual(await run(), { status: 'failed', failure: 'invalid' }, JSON.stringify(reply));
+    assert.equal(bucket.store.has(RESULT), false);
+  }
+});
+
 test('a file that is too large is listed, never downloaded, and the other pages are read', async () => {
   const { bucket, run, saved } = setup({
     'page-1.jpg': jpg('one'),

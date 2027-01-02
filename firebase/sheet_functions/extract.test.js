@@ -923,12 +923,19 @@ test('the OpenRouter client maps a failed call to ExtractError and never echoes 
     [async () => ({ ok: false, status: 500, json: async () => ({}) }), 'model'],
     [async () => { throw new Error('connect failed test-key'); }, 'model'],
     [async () => ({ ok: true, status: 200, json: async () => { throw new Error('x'); } }), 'model'],
-    [async () => ({ ok: true, status: 200, json: async () => ({ choices: [] }) }), 'malformed'],
+    [async () => ({ ok: true, status: 200, json: async () => ({ choices: [] }) }), 'malformed', true],
+    [async () => ({ ok: true, status: 200, json: async () => null }), 'malformed', true],
+    [async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: {} }] }) }),
+      'malformed', false],
   ];
-  for (const [httpPost, failure] of cases) {
+  for (const [httpPost, failure, noAnswer] of cases) {
     const client = openRouterModel({ key: 'test-key', httpPost });
-    await assert.rejects(client.complete({ model: 'm', system: 's', content: [], maxTokens: 1 }),
-      (e) => e instanceof ExtractError && e.failure === failure && !e.message.includes('test-key'));
+    await assert.rejects(client.complete({ model: 'm', system: 's', content: [], maxTokens: 1 }), (e) => {
+      assert.ok(e instanceof ExtractError);
+      assert.deepEqual([e.failure, e.noAnswer], [failure, noAnswer]);
+      assert.ok(!e.message.includes('test-key'));
+      return true;
+    });
   }
 });
 

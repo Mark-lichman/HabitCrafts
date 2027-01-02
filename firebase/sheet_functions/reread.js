@@ -229,13 +229,16 @@ function countAnswer(data) {
   return { retakesUsed: data.retakesUsed + 1, reservation: { ...data.reservation, counted: true } };
 }
 
-/** The reply's records as one record with the id [id]. */
+/** The reply's records as one record with the id [id], or null when a field to join is no
+ * list: stampPages reads only lists, so a join would hide places that it did not stamp. */
 function joinRecords(sheets, id) {
   if (!Array.isArray(sheets) || !sheets.every(isObject)) return null;
   const record = { ...sheets[0], id };
   for (const next of sheets.slice(1)) {
     for (const field of ['notes', 'parts', ...ENTRY_FIELDS]) {
-      if (next[field] !== undefined) record[field] = [].concat(record[field] ?? [], next[field]);
+      if (next[field] === undefined) continue;
+      if (![record[field] ?? [], next[field]].every(Array.isArray)) return null;
+      record[field] = [].concat(record[field] ?? [], next[field]);
     }
   }
   return record;
@@ -335,8 +338,9 @@ async function rereadPage(request, deps) {
     }), cfg.REREAD_DEADLINE_MS - (now() - started));
     text = reply.text;
   } catch (err) {
-    // `malformed` is an answer with no text in it. Every other failure is no answer.
-    if (!(err instanceof ExtractError && err.failure === 'malformed')) {
+    // `malformed` is an answer with no text in it, unless `noAnswer` says that the reply held
+    // no message. Every other failure is no answer.
+    if (err.noAnswer || !(err instanceof ExtractError && err.failure === 'malformed')) {
       await change((data) => ({ reservation: null, unanswered: data.unanswered + 1 }));
       await stopIfGone();
       throw new RereadError('unavailable', 'no-answer', 'the model gave no answer');
