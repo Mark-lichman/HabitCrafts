@@ -468,6 +468,26 @@ test('a retake is used only when the page sources name it inside retakes/', asyn
   assert.equal(cropOf(unused.bucket, `${PICTURES}${SHEET}/0.png`).page, 'JPG first#0');
 });
 
+test('two sources that name one page download only the first retake', async () => {
+  const doc = sourced([1], {
+    sources: [
+      { page: 1, file: 'retakes/a.jpg', place: 1 },
+      { page: 1, file: 'retakes/b.jpg', place: 1 },
+    ],
+  });
+  const { bucket, run } = setup({
+    doc,
+    files: {
+      [`${FOLDER}retakes/a.jpg`]: jpgFile('a'),
+      [`${FOLDER}retakes/b.jpg`]: jpgFile('b'),
+      [LEAN]: leanFile(doc),
+    },
+  });
+  assert.deepEqual(await run(), { status: 'done', cropped: 1, failed: 0, skipped: 0 });
+  assert.deepEqual(bucket.downloads, [LEAN, `${FOLDER}retakes/a.jpg`]);
+  assert.equal(cropOf(bucket, `${PICTURES}${SHEET}/0.png`).page, 'JPG a#0');
+});
+
 test('a page source that is no page file of this sheet crops nothing', async () => {
   for (const file of ['../sheet-2/page-1.jpg', 'retakes/../page-1.jpg', 'retakes/a/b.jpg',
     'voices/1.jpg', 'retakes/', 'gone.jpg']) {

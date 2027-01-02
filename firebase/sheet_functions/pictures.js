@@ -139,11 +139,17 @@ async function namedFiles(bucket, uid, sheetId, sources) {
  * The [needed] pages where the lean file's page sources [sources] place them. [files] is what
  * namedFiles gave. Returns what locatePages returns. Each named file is downloaded once, and
  * one that is missing, is over [maxBytes] or does not open costs only its own pages.
+ *
+ * An owner can rewrite lean.json, so only the first source of a page that names a stored
+ * file counts. That bounds the downloads to one per needed page.
  */
 async function locateSources(files, sources, { needed, maxBytes, renderer }) {
   const byFile = new Map();
+  const placed = new Set();
   for (const source of sources) {
-    if (!source || !needed.has(source.page) || !files.has(source.file)) continue;
+    if (!source || !needed.has(source.page) || !files.has(source.file)
+      || placed.has(source.page)) continue;
+    placed.add(source.page);
     byFile.set(source.file, [...(byFile.get(source.file) || []), source]);
   }
   const pages = new Map();
