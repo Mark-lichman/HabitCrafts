@@ -16,10 +16,14 @@
 // - The material records `picturesStartedAt` when the run claims the sheet, so a second
 //   delivery of the trigger neither crops nor counts twice, then `picturesDoneAt` and
 //   `pictureCount` (the files cached).
-// - Pages are numbered as the extraction reads them (extract.js readPages): the sheet's
-//   page files in name order, a picture as one page and a PDF as its pages. No page past
-//   PAGE_CAP is read, because the model never read it. A sheet crops at most
-//   MAX_CROPS_PER_SHEET pictures. The items past it keep their text tries.
+// - A page's picture comes from the file and place that the records' page sources (`pages`)
+//   name (plan 2027-01-01-sheet-upload-flow, PIN-31): a page file of the sheet, or a retake
+//   as `retakes/` and its base name. A retake that no source names is never used. An unread
+//   page is never downloaded.
+// - Records with no page sources number their pages by a walk: the sheet's page files in name
+//   order, a picture as one page and a PDF as its pages. No page past PAGE_CAP is read,
+//   because the model never read it. A sheet crops at most MAX_CROPS_PER_SHEET pictures. The
+//   items past it keep their text tries.
 // - If the material is deleted while the run goes, the run stops counting and deletes the
 //   crops it wrote, so a deleted account or sheet leaves none of them. Any other failure
 //   keeps the crops it counted.
@@ -37,12 +41,15 @@ const path = require('node:path');
 
 const config = require('./config.js');
 const {
-  IMAGE_TYPES,
   PDF_TYPE,
   STATUS,
+  isSafeSegment,
   materialPath,
   pageFiles,
+  pageType,
   resultPath,
+  retakesFolder,
+  sheetFolder,
   usagePath,
 } = require('./extract.js');
 
@@ -88,14 +95,6 @@ function pictureOf(item) {
   return { page, box: [left, top, right, bottom] };
 }
 
-/** True when [id] is a non-empty string that a path reader cannot treat as a step
- * up, the current folder, or a folder break: not '.' or '..', and no '/' or '\'. */
-function isSafeSegment(id) {
-  if (typeof id !== 'string' || !id) return false;
-  if (id === '.' || id === '..') return false;
-  return !id.includes('/') && !id.includes('\\');
-}
-
 /** Each kept item that has a picture, in record then item order:
  * {recordId, index, page, box}. A record whose id is not a usable path segment is skipped. */
 function wantedPictures(doc) {
@@ -112,17 +111,65 @@ function wantedPictures(doc) {
   return wanted;
 }
 
-/** The stored file's page type, as extract.js reads it: PDF_TYPE, an image type, or null. */
-function fileType(file) {
-  const ext = path.extname(file.name).toLowerCase();
-  const declared = (file.metadata && file.metadata.contentType) || '';
-  if (declared === PDF_TYPE || ext === '.pdf') return PDF_TYPE;
-  if (Object.values(IMAGE_TYPES).includes(declared)) return declared;
-  return IMAGE_TYPES[ext] || null;
+/** The pages that [doc] lists as unread. */
+function unreadPages(doc) {
+  const unread = doc && Array.isArray(doc.unread) ? doc.unread : [];
+  return new Set(unread.map((u) => u && u.page));
+}
+
+/** The stored files that the page sources may name, each under its name there: a page file by
+ * its base name, and a retake as `retakes/` and its base name. The retakes are listed only
+ * when a source names one. */
+async function namedFiles(bucket, uid, sheetId, sources) {
+  const files = new Map();
+  for (const file of await pageFiles(bucket, uid, sheetId)) files.set(path.basename(file.name), file);
+  const folder = retakesFolder(uid, sheetId);
+  const start = folder.slice(sheetFolder(uid, sheetId).length);
+  if (sources.some((s) => s && typeof s.file === 'string' && s.file.startsWith(start))) {
+    const [retakes] = await bucket.getFiles({ prefix: folder });
+    for (const file of retakes) {
+      const base = file.name.slice(folder.length);
+      if (isSafeSegment(base) && pageType(file) !== null) files.set(`${start}${base}`, file);
+    }
+  }
+  return files;
 }
 
 /**
- * The sheet's pages as the extraction numbered them, from 1, up to the last page in
+ * The [needed] pages where the lean file's page sources [sources] place them. [files] is what
+ * namedFiles gave. Returns what locatePages returns. Each named file is downloaded once, and
+ * one that is missing, is over [maxBytes] or does not open costs only its own pages.
+ */
+async function locateSources(files, sources, { needed, maxBytes, renderer }) {
+  const byFile = new Map();
+  for (const source of sources) {
+    if (!source || !needed.has(source.page) || !files.has(source.file)) continue;
+    byFile.set(source.file, [...(byFile.get(source.file) || []), source]);
+  }
+  const pages = new Map();
+  for (const [name, named] of byFile) {
+    const file = files.get(name);
+    if (Number(file.metadata && file.metadata.size) > maxBytes) continue;
+    try {
+      const [bytes] = await file.download();
+      if (bytes.length > maxBytes) continue;
+      const type = pageType(file);
+      const count = type === PDF_TYPE ? await renderer.pageCount(bytes) : 1;
+      for (const { page, place } of named) {
+        if (Number.isInteger(place) && place >= 1 && place <= count) {
+          pages.set(page, { bytes, type, index: place - 1 });
+        }
+      }
+    } catch {
+      // The pages of this file keep their text tries.
+    }
+  }
+  return pages;
+}
+
+/**
+ * The pages of a lean file with no page sources, as the extraction numbered them, from 1, up
+ * to the last page in
  * [needed] and never past [cap]. Returns a map of page number to {bytes, type, index}: the
  * file's bytes and type, and the page's place in that file, from 0. A file is downloaded
  * only while a needed page may lie in it, and a file over [maxBytes] is never downloaded:
@@ -134,7 +181,7 @@ async function locatePages(files, { needed, cap, maxBytes, renderer }) {
   let next = 1;
   for (const file of files) {
     if (next > last) break;
-    const type = fileType(file);
+    const type = pageType(file);
     if (Number(file.metadata && file.metadata.size) > maxBytes) {
       // Its page count is unknown, so later pages cannot be placed.
       break;
@@ -224,15 +271,15 @@ async function cropPictures({ uid, sheetId }, deps) {
   const written = [];
   let failed = 0;
   if (wanted.length) {
-    const files = await pageFiles(bucket, uid, sheetId);
+    const unread = unreadPages(doc);
+    const needed = new Set(wanted.map((w) => w.page).filter((page) => !unread.has(page)));
+    const opts = { needed, cap: cfg.PAGE_CAP, maxBytes: cfg.MAX_PAGE_BYTES, renderer };
+    const sources = Array.isArray(doc.pages) && doc.pages.length ? doc.pages : null;
+    const files = sources ? await namedFiles(bucket, uid, sheetId, sources)
+      : await pageFiles(bucket, uid, sheetId);
     let pages;
     try {
-      pages = await locatePages(files, {
-        needed: new Set(wanted.map((w) => w.page)),
-        cap: cfg.PAGE_CAP,
-        maxBytes: cfg.MAX_PAGE_BYTES,
-        renderer,
-      });
+      pages = sources ? await locateSources(files, sources, opts) : await locatePages(files, opts);
     } catch {
       pages = new Map();
     }

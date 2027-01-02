@@ -195,7 +195,8 @@ void main() {
           File('pipeline/jp/tests/fixtures/sheets/eval_report.json')
               .readAsStringSync()) as Map<String, dynamic>;
       expect(report['bar'], anyOf('pass', 'miss'));
-      expect(kSheetUploadReady, report['bar'] == 'pass',
+      // A switch that is on means a pass. A pass does not turn the switch on by itself.
+      expect(!kSheetUploadReady || report['bar'] == 'pass', isTrue,
           reason: 'D20: a recorded miss keeps upload off');
     });
 

@@ -30,6 +30,12 @@ const KANJI = 'kanji';
 const FROM_VALUES = ['page', 'romaji', 'picture'];
 const CLASSES = ['u-verb', 'ru-verb', 'irregular', 'i-adj', 'na-adj'];
 const LABEL_DEFAULT = 1;
+// The most parts one page holds (plan 2027-01-01-sheet-upload-flow, D5).
+const MAX_PAGE_PARTS = 8;
+// Why a page was not read, and how the learner added it (same plan, D39). The model gives
+// only the first three reasons. The server gives the rest, and every source.
+const UNREAD_REASONS = ['blurry', 'too-small', 'unclear', 'damaged', 'too-large'];
+const PAGE_SOURCES = ['photo', 'picture', 'pdf'];
 // The marks a sentence may end with, set aside when its tail is read.
 const END_MARKS = '。、？！';
 
@@ -257,21 +263,134 @@ function oneOf(record, field, values, where) {
   return [];
 }
 
-function pictureErrors(picture, where) {
-  if (!isObject(picture)) return [`${where}: 'picture' is not an object`];
-  const errs = [];
-  const page = picture.page;
-  if (!isInt(page) || page < 1) {
-    errs.push(`${where}: picture 'page' is ${repr(page)}, not a page number from 1`);
-  }
-  const box = picture.box;
+function isPageNumber(value) {
+  return isInt(value) && value >= 1;
+}
+
+/** Why [record]'s `page` is not a page number. [where] ends before the field's name. */
+function pageErrors(record, where) {
+  if (isPageNumber(record.page)) return [];
+  return [`${where} 'page' is ${repr(record.page)}, not a page number from 1`];
+}
+
+/** Why [record] holds no {page: n, box: [left, top, right, bottom]}. [where] ends before the
+ * field's name. */
+function placeErrors(record, where) {
+  const errs = pageErrors(record, where);
+  const box = record.box;
   if (!Array.isArray(box) || box.length !== 4
       || !box.every((v) => isNumber(v) && v >= 0 && v <= 1)) {
-    errs.push(`${where}: picture 'box' is not four fractions of the page`);
+    errs.push(`${where} 'box' is not four fractions of the page`);
   } else if (!(box[0] < box[2] && box[1] < box[3])) {
-    errs.push(`${where}: picture 'box' ${str(box)} is not left, top, right, bottom`);
+    errs.push(`${where} 'box' ${str(box)} is not left, top, right, bottom`);
   }
   return errs;
+}
+
+function pictureErrors(picture, where) {
+  if (!isObject(picture)) return [`${where}: 'picture' is not an object`];
+  return placeErrors(picture, `${where}: picture`);
+}
+
+/** The two keys of [part]'s pair, or none when it has no valid pair. */
+function pairKeys(part) {
+  const pair = part.pair;
+  const valid = Array.isArray(pair) && pair.length === 2 && pair.every(isText)
+    && pair[0] !== pair[1];
+  return valid ? pair : [];
+}
+
+/** Why [part] is not one named box of a page. pairErrors() looks its pair up. */
+function partErrors(part, where) {
+  const errs = need(part, ['id', 'name'], where).concat(placeErrors(part, `${where}:`));
+  if (has(part, 'pair') && !pairKeys(part).length) {
+    errs.push(`${where}: 'pair' is not two different keys`);
+  }
+  return errs;
+}
+
+/** Why [entry]'s `part` or `pairKey` does not hold. [parts] maps each part id of the entry's
+ * record to its page (null when the page is not valid), [unread] holds the unread pages, and
+ * [keys] the pair keys of the file so far, which this adds to. */
+function linkErrors(entry, where, parts, unread, keys) {
+  const errs = [];
+  const part = entry.part;
+  let page = null;
+  if (has(entry, 'part')) {
+    if (!isText(part)) {
+      errs.push(`${where}: 'part' is not text`);
+    } else if (!parts.has(part)) {
+      errs.push(`${where}: names part ${repr(part)}, which its record does not hold`);
+    } else {
+      page = parts.get(part);
+      if (unread.has(page)) errs.push(`${where}: is on page ${page}, which 'unread' lists`);
+    }
+  }
+  if (has(entry, 'pairKey')) {
+    const key = entry.pairKey;
+    if (!isText(key)) return errs.concat([`${where}: 'pairKey' is not text`]);
+    if (!has(entry, 'part')) {
+      errs.push(`${where}: has a 'pairKey' with no 'part'`);
+    } else if (page !== null && !key.startsWith(`${page}-`)) {
+      errs.push(`${where}: 'pairKey' ${repr(key)} does not start with '${page}-', its page`);
+    }
+    if (keys.has(key)) errs.push(`${where}: pairKey ${repr(key)} twice`);
+    keys.add(key);
+  }
+  return errs;
+}
+
+/** Why a pair of [sheet]'s [parts] does not name two entries of its own part. */
+function pairErrors(sheet, parts, where) {
+  const held = new Set();
+  for (const [field] of ENTRIES) {
+    for (const entry of Array.isArray(sheet[field]) ? sheet[field] : []) {
+      if (isObject(entry) && isText(entry.part) && isText(entry.pairKey)) {
+        held.add(JSON.stringify([entry.part, entry.pairKey]));
+      }
+    }
+  }
+  const errs = [];
+  parts.forEach((part, k) => {
+    if (!isText(part.id)) return;
+    for (const key of pairKeys(part)) {
+      if (!held.has(JSON.stringify([part.id, key]))) {
+        errs.push(`${where} part ${k}: pair key ${repr(key)} names no entry of the part`);
+      }
+    }
+  });
+  return errs;
+}
+
+function unreadErrors(page, where) {
+  const errs = pageErrors(page, `${where}:`);
+  if (!UNREAD_REASONS.includes(page.reason)) {
+    errs.push(`${where}: 'reason' is ${repr(page.reason)}, not one of ${UNREAD_REASONS.join(', ')}`);
+  }
+  return errs.concat(oneOf(page, 'source', PAGE_SOURCES, where));
+}
+
+function pageSourceErrors(source, where) {
+  const errs = pageErrors(source, `${where}:`).concat(need(source, ['file'], where));
+  if (!isPageNumber(source.place)) {
+    errs.push(`${where}: 'place' is ${repr(source.place)}, not a place from 1`);
+  }
+  return errs;
+}
+
+/** The page numbers of the file's list [field], with what [check] finds wrong in each of its
+ * records added to [errs]. A page is listed once. */
+function pageList(doc, field, name, check, errs) {
+  const pages = new Set();
+  list(doc, field, 'the lean file', errs).forEach((record, k) => {
+    const where = `${name} ${k}`;
+    errs.push(...check(record, where));
+    const page = record.page;
+    if (!isPageNumber(page)) return;
+    if (pages.has(page)) errs.push(`${where}: page ${page} is listed twice`);
+    pages.add(page);
+  });
+  return pages;
 }
 
 function withoutMarks(kana) {
@@ -423,7 +542,22 @@ function tableErrors(table, where) {
   return errs;
 }
 
-/** Why [doc] is not a valid lean file (empty: valid). lean.errors() in Python. */
+function patternErrors(pattern, where) {
+  return need(pattern, ['pattern', 'explain', 'key'], where)
+    .concat(textList(pattern, 'keys', where));
+}
+
+// The record lists whose records are a sheet's entries, each with its name in an error and
+// its check.
+const ENTRIES = [
+  ['items', 'item', itemErrors],
+  ['examples', 'example', exampleErrors],
+  ['patterns', 'pattern', patternErrors],
+  ['tables', 'table', tableErrors],
+];
+
+/** Why [doc] is not a valid lean file (empty: valid). A file with no item, example, pattern
+ * or table is valid only when it lists an unread page. lean.errors() in Python. */
 function errors(doc) {
   if (!isObject(doc)) return ['the lean file is not a JSON object'];
   const sheets = doc.sheets;
@@ -431,7 +565,13 @@ function errors(doc) {
     return ["'sheets' is not a list of sheet records"];
   }
   let errs = [];
+  const unread = pageList(doc, 'unread', 'unread page', unreadErrors, errs);
+  pageList(doc, 'pages', 'page source', pageSourceErrors, errs);
   const ids = new Set();
+  const partIds = new Set();
+  const keys = new Set();
+  const pageParts = new Map();
+  let held = 0;
   sheets.forEach((sheet, n) => {
     const sid = sheet.id;
     const where = `sheet ${truthy(sid) ? str(sid) : n}`;
@@ -439,20 +579,33 @@ function errors(doc) {
     else if (ids.has(sid)) errs.push(`sheet id ${repr(sid)} twice`);
     else ids.add(sid);
     errs = errs.concat(textList(sheet, 'notes', where));
-    list(sheet, 'items', where, errs).forEach((item, k) => {
-      errs = errs.concat(itemErrors(item, `${where} item ${k}`));
+    const parts = list(sheet, 'parts', where, errs);
+    const pages = new Map();
+    parts.forEach((part, k) => {
+      errs = errs.concat(partErrors(part, `${where} part ${k}`));
+      const pid = part.id;
+      const page = isPageNumber(part.page) ? part.page : null;
+      if (page !== null) pageParts.set(page, (pageParts.get(page) || 0) + 1);
+      if (!isText(pid)) return;
+      if (partIds.has(pid)) errs.push(`${where} part ${k}: part id ${repr(pid)} twice`);
+      partIds.add(pid);
+      if (!pages.has(pid)) pages.set(pid, page);
     });
-    list(sheet, 'examples', where, errs).forEach((example, k) => {
-      errs = errs.concat(exampleErrors(example, `${where} example ${k}`));
-    });
-    list(sheet, 'patterns', where, errs).forEach((pattern, k) => {
-      errs = errs.concat(need(pattern, ['pattern', 'explain', 'key'], `${where} pattern ${k}`));
-      errs = errs.concat(textList(pattern, 'keys', `${where} pattern ${k}`));
-    });
-    list(sheet, 'tables', where, errs).forEach((table, k) => {
-      errs = errs.concat(tableErrors(table, `${where} table ${k}`));
-    });
+    for (const [field, name, check] of ENTRIES) {
+      list(sheet, field, where, errs).forEach((entry, k) => {
+        held += 1;
+        errs = errs.concat(check(entry, `${where} ${name} ${k}`));
+        errs = errs.concat(linkErrors(entry, `${where} ${name} ${k}`, pages, unread, keys));
+      });
+    }
+    errs = errs.concat(pairErrors(sheet, parts, where));
   });
+  for (const [page, n] of pageParts) {
+    if (n > MAX_PAGE_PARTS) errs.push(`page ${page} has ${n} parts, more than ${MAX_PAGE_PARTS}`);
+  }
+  if (!errs.length && !held && !unread.size) {
+    errs.push('the lean file holds no records and lists no unread page');
+  }
   return errs;
 }
 
@@ -535,13 +688,18 @@ const CONTRACT = [
   'every v2 field is optional, so a v1 record stays valid:',
   '',
   '    {"sheets": [{"id": "L02", "title": "...", "notes"?: [str],',
+  '                 "parts"?:   [{"id", "page", "box", "name", "pair"?: [pairKey, pairKey]}],',
   '                 "items":    [{"kind", "surface", "kana", "en", "id"?, "image"?,',
   '                               "from"?, "class"?, "on"?, "kun"?, "strokes"?,',
-  '                               "variants"?, "parent"?, "picture"?}],',
-  '                 "examples": [{"text", "en", "speaker"?, "from"?, "wrong"?, "why"?}],',
-  '                 "patterns": [{"pattern", "explain", "key", "keys"?}],',
+  '                               "variants"?, "parent"?, "picture"?, "part"?, "pairKey"?}],',
+  '                 "examples": [{"text", "en", "speaker"?, "from"?, "wrong"?, "why"?,',
+  '                               "part"?, "pairKey"?}],',
+  '                 "patterns": [{"pattern", "explain", "key", "keys"?, "part"?, "pairKey"?}],',
   '                 "tables":   [{"title"?, "cells": [[str]], "labelRows"?, "labelCols"?,',
-  '                               "marked": [[row, col] or [row, col, reason]]}]}]}',
+  '                               "marked": [[row, col] or [row, col, reason]],',
+  '                               "part"?, "pairKey"?}]}],',
+  '     "unread"?: [{"page", "reason", "source"?}],',
+  '     "pages"?:  [{"page", "file", "place"}]}',
   '',
   "- A sheet's `notes` are its tip boxes, each one text, in page order.",
   '- An item is a word or phrase: its kind, its surface as printed, its reading in kana and its',
@@ -570,6 +728,24 @@ const CONTRACT = [
   "  from `text`. `why` is the page's reason.",
   '- A pattern carries its key: the particle or ending it teaches. `keys` lists the alternatives',
   '  beside `key`, such as で beside て.',
+  "- A sheet's `parts` are the blocks each page prints, such as a word list, a dialog or a table: 3",
+  '  to 8 parts on a page, or fewer when the page prints fewer blocks. A part has an `id` that',
+  '  starts with its page number and a hyphen, such as `1-a`, its `page`, numbered from 1, one',
+  "  `box` around the whole block, written as a picture's box is, and a short `name`. No two parts",
+  '  share an `id`.',
+  '  - Each item, example, pattern and table names in `part` the `id` of the part that prints it.',
+  '    Its page is the page of that part. Notes name no part.',
+  '  - When two entries of one part stand side by side, so that their English may be swapped, each',
+  "    of the two has a `pairKey`, and the part's `pair` lists those two keys. A `pairKey` starts",
+  '    with the page number and a hyphen, such as `1-big`. No two entries share one, and it never',
+  '    changes once it is written.',
+  '- A page you cannot read goes in `unread` with its page number and its reason: `blurry`,',
+  '  `too-small` (the text is too small to read) or `unclear` (any other cause). Write nothing else',
+  '  for that page: no part, no entry, no note and no guess. If you can read no page, `sheets` is an',
+  '  empty list. Give only `blurry`, `too-small` or `unclear`, and no `source`. The server adds the',
+  '  reasons `damaged` and `too-large`, and the `source`: `photo`, `picture` or `pdf`.',
+  '- `pages` names, for each page, the `file` that holds it and its `place` in that file, from 1.',
+  '  Only the server and the app write it, so never write it.',
   '- A table carries its cells, row by row. The first `labelRows` rows and the first `labelCols`',
   '  columns are the labels the page prints, each 1 when not given. Each is a whole number from 1',
   '  that leaves a body: at least one row below the label rows and one column after the label',
@@ -586,7 +762,10 @@ module.exports = {
   KANJI,
   LABEL_DEFAULT,
   LEAN_FILE,
+  MAX_PAGE_PARTS,
+  PAGE_SOURCES,
   SPEAKERS,
+  UNREAD_REASONS,
   countGaps,
   errors,
   hiragana,

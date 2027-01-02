@@ -30,7 +30,6 @@ const {
   readPages,
   readPromptFile,
   RUN_BUDGET_MS,
-  sureReads,
   systemMessage,
 } = require('./extract.js');
 
@@ -167,8 +166,21 @@ function pdfFile(pages) {
   return { bytes: fakePdfBytes(pages), contentType: 'application/pdf' };
 }
 
+// The first bytes of each picture type the model reads. A fake picture starts with them,
+// because the function reads a picture's type from its bytes.
+const HEADS = {
+  'image/jpeg': '\xff\xd8\xff',
+  'image/png': '\x89PNG\r\n\x1a\n',
+  'image/webp': 'RIFF0000WEBP',
+  'image/gif': 'GIF89a',
+};
+
+function pictureBytes(contentType, tag) {
+  return Buffer.from(`${HEADS[contentType]}${tag}`, 'latin1');
+}
+
 function jpgFile(tag) {
-  return { bytes: Buffer.from(`JPG ${tag}`), contentType: 'image/jpeg' };
+  return { bytes: pictureBytes('image/jpeg', `JPG ${tag}`), contentType: 'image/jpeg' };
 }
 
 function setup({
@@ -200,7 +212,7 @@ function pagesSent(call) {
 
 function decoded(part) {
   const url = part.type === 'file' ? part.file.file_data : part.image_url.url;
-  return Buffer.from(url.split(',')[1], 'base64').toString();
+  return Buffer.from(url.split(',')[1], 'base64').toString('latin1').replace(HEADS['image/jpeg'], '');
 }
 
 // ---- the extraction ------------------------------------------------------
@@ -233,6 +245,11 @@ test('the fixture pages give valid lean records at lean.json, and the sheet move
   assert.deepEqual(lean.errors(saved), []);
   const expected = JSON.parse(REPLY);
   expected.sheets[0].id = SHEET;
+  expected.pages = [
+    { page: 1, file: 'page-1.jpg', place: 1 },
+    { page: 2, file: 'page-2.pdf', place: 1 },
+    { page: 3, file: 'page-2.pdf', place: 2 },
+  ];
   assert.deepEqual(saved, expected);
 
   const material = db.docs.get(MATERIAL);
@@ -437,12 +454,26 @@ test('a reply with no sheets list, or nothing to learn, is refused', async () =>
     ['[]', 'invalid'],
     ['{"sheets": []}', 'empty'],
     ['{"sheets": [{"id": "x", "title": "blank", "items": []}]}', 'empty'],
+    ['{"sheets": [{"notes": ["A tip."]}], "unread": []}', 'empty'],
+    // Records or an unread list of the wrong shape are invalid, never empty.
+    ['{"sheets": [null]}', 'invalid'],
+    ['{"sheets": [{"items": "none"}]}', 'invalid'],
+    ['{"sheets": [{"items": {}}]}', 'invalid'],
+    ['{"sheets": [], "unread": {}}', 'invalid'],
+    ['{"sheets": [], "unread": [{"page": 1}]}', 'invalid'],
   ]) {
     const { db, bucket, run } = setup({ reply });
     assert.deepEqual(await run(), { status: 'failed', failure }, reply);
     assert.equal(bucket.store.has(RESULT), false);
     assert.equal(db.docs.get(MATERIAL).status, 'failed');
   }
+});
+
+test('a reply with no records that lists an unread page is not empty', async () => {
+  const reply = '{"sheets": [], "unread": [{"page": 1, "reason": "blurry"}]}';
+  const { bucket, run } = setup({ reply });
+  assert.equal((await run()).status, 'review');
+  assert.equal(bucket.store.has(RESULT), true);
 });
 
 test('a model call that throws fails the sheet with model', async () => {
@@ -574,20 +605,27 @@ test('a declared image type outside IMAGE_TYPES is not a page, so the upload fai
   }
 });
 
-test('each image type the model reads passes on its declared type alone', async () => {
+test('each image type the model reads passes with no file extension', async () => {
   // The model reads these four types: a literal list, not read from extract.js.
   const readable = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
   assert.deepEqual([...new Set(Object.values(IMAGE_TYPES))].sort(), [...readable].sort());
   for (const contentType of readable) {
-    const files = { [`${FOLDER}page-1`]: { bytes: Buffer.from('IMG'), contentType } };
+    const files = { [`${FOLDER}page-1`]: { bytes: pictureBytes(contentType, 'IMG'), contentType } };
     const { model, run } = setup({ files });
     assert.equal((await run()).status, 'review', contentType);
     assert.ok(pagesSent(model.calls[0])[0].image_url.url.startsWith(`data:${contentType};base64,`));
   }
 });
 
-test('a known extension still names the type when the declared type is outside IMAGE_TYPES', async () => {
-  const files = { [`${FOLDER}page-1.png`]: { bytes: Buffer.from('IMG'), contentType: 'application/octet-stream' } };
+test('a known extension still makes a file a page when the declared type is outside IMAGE_TYPES', async () => {
+  const files = { [`${FOLDER}page-1.png`]: { bytes: pictureBytes('image/png', 'IMG'), contentType: 'application/octet-stream' } };
+  const { model, run } = setup({ files });
+  assert.equal((await run()).status, 'review');
+  assert.ok(pagesSent(model.calls[0])[0].image_url.url.startsWith('data:image/png;base64,'));
+});
+
+test('a picture goes to the model with the type its bytes hold, not the declared one', async () => {
+  const files = { [`${FOLDER}page-1.jpg`]: { bytes: pictureBytes('image/png', 'IMG'), contentType: 'image/jpeg' } };
   const { model, run } = setup({ files });
   assert.equal((await run()).status, 'review');
   assert.ok(pagesSent(model.calls[0])[0].image_url.url.startsWith('data:image/png;base64,'));
@@ -632,17 +670,22 @@ test('RUN_BUDGET_MS ends inside the extraction function timeout', () => {
   );
 });
 
-test('a page file over the size cap is never downloaded and fails before the count', async () => {
+// What the saved result says of the pages the function did not read.
+function savedUnread(bucket) {
+  return JSON.parse(bucket.store.get(RESULT).bytes.toString()).unread;
+}
+
+test('a page file over the size cap is never downloaded, and the other page is read', async () => {
   const files = {
     [`${FOLDER}page-1.jpg`]: jpgFile('one'),
     [`${FOLDER}page-2.pdf`]: { ...pdfFile(2), size: config.MAX_PAGE_BYTES + 1 },
   };
   const { db, bucket, model, run } = setup({ files });
-  assert.deepEqual(await run(), { status: 'failed', failure: 'no-pages' });
-  assert.deepEqual(bucket.downloads, []);
-  assert.equal(model.calls.length, 0);
-  assert.equal(db.docs.has(USAGE), false);
-  assert.equal(db.docs.get(MATERIAL).failureDetail, 'a page file is too large');
+  assert.equal((await run()).status, 'review');
+  assert.deepEqual(bucket.downloads, [`${FOLDER}page-1.jpg`]);
+  assert.deepEqual(pagesSent(model.calls[0]).map(decoded), ['JPG one']);
+  assert.deepEqual(savedUnread(bucket), [{ page: 2, reason: 'too-large', source: 'pdf' }]);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
 });
 
 test('a page file of exactly the size cap is read', async () => {
@@ -652,25 +695,26 @@ test('a page file of exactly the size cap is read', async () => {
 });
 
 test('the size cap comes from config.js', async () => {
-  const { db, model, deps } = setup({ files: { [`${FOLDER}page-1.jpg`]: jpgFile('one') } });
+  const { bucket, model, deps } = setup({ files: { [`${FOLDER}page-1.jpg`]: jpgFile('one') } });
   deps.config = { MAX_PAGE_BYTES: 3 };
-  assert.deepEqual(await extractSheet({ uid: UID, sheetId: SHEET }, deps),
-    { status: 'failed', failure: 'no-pages' });
+  assert.equal((await extractSheet({ uid: UID, sheetId: SHEET }, deps)).status, 'review');
   assert.equal(model.calls.length, 0);
-  assert.equal(db.docs.has(USAGE), false);
+  assert.deepEqual(savedUnread(bucket), [{ page: 1, reason: 'too-large', source: 'picture' }]);
 });
 
-test('readPages refuses a file over maxBytes before it downloads it', async () => {
+test('readPages lists a file over maxBytes before it downloads it', async () => {
   const bucket = fakeBucket({
     [`${FOLDER}a.jpg`]: jpgFile('a'),
     [`${FOLDER}b.jpg`]: { ...jpgFile('b'), size: 11 },
   });
   const [files] = await bucket.getFiles({ prefix: FOLDER });
-  await assert.rejects(readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 10 }),
-    (e) => e instanceof ExtractError && e.failure === 'no-pages' && /too large/.test(e.message));
+  const small = await readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 10 });
+  assert.deepEqual(small.unread, [{ page: 2, reason: 'too-large', source: 'picture' }]);
+  assert.deepEqual(small.parts.map((p) => p.pages), [[1]]);
   assert.deepEqual(bucket.downloads, [`${FOLDER}a.jpg`]);
   const read = await readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 11 });
-  assert.equal(read.read, 2);
+  assert.deepEqual(read.parts.map((p) => p.pages), [[1], [2]]);
+  assert.deepEqual(read.unread, []);
 });
 
 test('an oversized file past the page cap is never downloaded, and the sheet still reaches review', async () => {
@@ -686,16 +730,19 @@ test('an oversized file past the page cap is never downloaded, and the sheet sti
   assert.deepEqual(db.docs.get(MATERIAL).cutPages, { read: 4 });
 });
 
-test('an oversized file at the last place under the page cap still fails before the count', async () => {
+test('an oversized file at the last place under the page cap is listed, never downloaded', async () => {
   const files = {};
   for (const n of [1, 2, 3]) files[`${FOLDER}page-${n}.jpg`] = jpgFile(String(n));
   files[`${FOLDER}page-4.jpg`] = { ...jpgFile('4'), size: config.MAX_PAGE_BYTES + 1 };
   files[`${FOLDER}page-5.jpg`] = jpgFile('5');
-  const { db, bucket, model, run } = setup({ files });
-  assert.deepEqual(await run(), { status: 'failed', failure: 'no-pages' });
-  assert.deepEqual(bucket.downloads, []);
-  assert.equal(model.calls.length, 0);
-  assert.equal(db.docs.has(USAGE), false);
+  const { bucket, model, run } = setup({ files });
+  const result = await run();
+  assert.equal(result.status, 'review');
+  // The file it could not open still takes its page number, so page 5 is past the cap.
+  assert.deepEqual(result.cutPages, { read: 4 });
+  assert.deepEqual(bucket.downloads, [1, 2, 3].map((n) => `${FOLDER}page-${n}.jpg`));
+  assert.deepEqual(pagesSent(model.calls[0]).map(decoded), ['JPG 1', 'JPG 2', 'JPG 3']);
+  assert.deepEqual(savedUnread(bucket), [{ page: 4, reason: 'too-large', source: 'picture' }]);
 });
 
 test('a 4-page PDF fills the page cap, so an oversized second file is never sized or read', async () => {
@@ -713,50 +760,41 @@ test('a 4-page PDF fills the page cap, so an oversized second file is never size
   assert.deepEqual(db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
 });
 
-test('an oversized file after a short PDF is refused after the count, never downloaded', async () => {
-  // A PDF's page count is known only after its download, which comes after the count.
+test('an oversized file after a short PDF is listed, never downloaded, and the PDF is read', async () => {
   const files = {
     [`${FOLDER}page-1.pdf`]: pdfFile(1),
     [`${FOLDER}page-2.jpg`]: { ...jpgFile('2'), size: config.MAX_PAGE_BYTES + 1 },
   };
   const { db, bucket, model, run } = setup({ files });
-  assert.deepEqual(await run(), { status: 'failed', failure: 'no-pages' });
+  assert.equal((await run()).status, 'review');
   assert.deepEqual(bucket.downloads, [`${FOLDER}page-1.pdf`]);
-  assert.equal(model.calls.length, 0);
-  assert.equal(db.docs.get(MATERIAL).failureDetail, 'a page file is too large');
-  assert.deepEqual(db.docs.get(USAGE), { extractions: 1 });
+  assert.deepEqual(pagesSent(model.calls[0]).map(decoded), ['%PDF pages=1']);
+  assert.deepEqual(savedUnread(bucket), [{ page: 2, reason: 'too-large', source: 'picture' }]);
+  assert.deepEqual(db.docs.get(USAGE), { extractions: 1, countChecks: 1 });
 });
 
-test('sureReads names the files the page cap surely reads, up to the first PDF', () => {
-  const file = (name) => ({ name: `${FOLDER}${name}`, metadata: {} });
-  const names = (files, cap) => sureReads(files, cap).map((f) => path.basename(f.name));
-  assert.deepEqual(names(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg'].map(file), 4),
-    ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']);
-  assert.deepEqual(names(['a.jpg', 'b.pdf', 'c.jpg'].map(file), 4), ['a.jpg', 'b.pdf']);
-  assert.deepEqual(names(['a.pdf', 'b.jpg'].map(file), 4), ['a.pdf']);
-  assert.deepEqual(names(['a.jpg', 'b.jpg'].map(file), 1), ['a.jpg']);
-});
-
-test('readPages refuses a download over maxBytes although its listed size is small', async () => {
+test('readPages never sends a download over maxBytes although its listed size is small', async () => {
+  const bytes = pictureBytes('image/jpeg', 'AAAAAAAA');
+  assert.equal(bytes.length, 11);
   const bucket = fakeBucket({
-    [`${FOLDER}a.jpg`]: { bytes: Buffer.alloc(11, 0x41), contentType: 'image/jpeg', size: 1 },
+    [`${FOLDER}a.jpg`]: { bytes, contentType: 'image/jpeg', size: 1 },
   });
   const [files] = await bucket.getFiles({ prefix: FOLDER });
-  await assert.rejects(readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 10 }),
-    (e) => e instanceof ExtractError && e.failure === 'no-pages' && /too large/.test(e.message));
+  const small = await readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 10 });
+  assert.deepEqual(small.parts, []);
+  assert.deepEqual(small.unread, [{ page: 1, reason: 'too-large', source: 'picture' }]);
   assert.deepEqual(bucket.downloads, [`${FOLDER}a.jpg`]);
   // A download of exactly maxBytes is read.
-  assert.equal((await readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 11 })).read, 1);
+  assert.equal((await readPages(files, { pdf: fakePdf, cap: 4, maxBytes: 11 })).parts.length, 1);
 });
 
-test('a page replaced by a larger file after the listing fails the sheet after the count', async () => {
+test('a page replaced by a larger file after the listing is never sent, and the sheet counts', async () => {
   const files = {
     [`${FOLDER}page-1.jpg`]: { bytes: Buffer.alloc(config.MAX_PAGE_BYTES + 1), contentType: 'image/jpeg', size: 1 },
   };
-  const { db, model, run } = setup({ files });
-  const result = await run();
-  assert.equal(result.status, 'failed');
-  assert.equal(result.failure, 'no-pages');
+  const { db, bucket, model, run } = setup({ files });
+  assert.equal((await run()).status, 'review');
+  assert.deepEqual(savedUnread(bucket), [{ page: 1, reason: 'too-large', source: 'picture' }]);
   assert.equal(model.calls.length, 0);
   assert.equal(db.docs.get(USAGE).extractions, 1);
 });
@@ -885,12 +923,19 @@ test('the OpenRouter client maps a failed call to ExtractError and never echoes 
     [async () => ({ ok: false, status: 500, json: async () => ({}) }), 'model'],
     [async () => { throw new Error('connect failed test-key'); }, 'model'],
     [async () => ({ ok: true, status: 200, json: async () => { throw new Error('x'); } }), 'model'],
-    [async () => ({ ok: true, status: 200, json: async () => ({ choices: [] }) }), 'malformed'],
+    [async () => ({ ok: true, status: 200, json: async () => ({ choices: [] }) }), 'malformed', true],
+    [async () => ({ ok: true, status: 200, json: async () => null }), 'malformed', true],
+    [async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: {} }] }) }),
+      'malformed', false],
   ];
-  for (const [httpPost, failure] of cases) {
+  for (const [httpPost, failure, noAnswer] of cases) {
     const client = openRouterModel({ key: 'test-key', httpPost });
-    await assert.rejects(client.complete({ model: 'm', system: 's', content: [], maxTokens: 1 }),
-      (e) => e instanceof ExtractError && e.failure === failure && !e.message.includes('test-key'));
+    await assert.rejects(client.complete({ model: 'm', system: 's', content: [], maxTokens: 1 }), (e) => {
+      assert.ok(e instanceof ExtractError);
+      assert.deepEqual([e.failure, e.noAnswer], [failure, noAnswer]);
+      assert.ok(!e.message.includes('test-key'));
+      return true;
+    });
   }
 });
 
@@ -901,7 +946,7 @@ test('index.js loads an explicit list of trigger modules, never a test file', ()
   const list = /const TRIGGER_MODULES = \[([^\]]*)\]/.exec(source);
   assert.ok(list, 'index.js names its trigger modules in TRIGGER_MODULES');
   assert.deepEqual(list[1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean),
-    ['voices.js', 'pictures.js', 'skills.js']);
+    ['voices.js', 'pictures.js', 'skills.js', 'reread.js']);
   assert.doesNotMatch(source, /readdirSync|\.test\.js'/);
 });
 

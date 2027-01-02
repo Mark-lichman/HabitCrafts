@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Time readings</title>
+<style>
+@page { size: 210mm 297mm; margin: 0; }
+html, body { margin: 0; }
+.page { position: relative; box-sizing: border-box; width: 210mm; height: 296.9mm; overflow: hidden;
+  padding: 10mm 14mm; font-family: "Yu Gothic", "Meiryo", sans-serif; color: #1d1d1d; font-size: 11pt; }
+h1 { font-size: 19pt; margin: 0 0 1mm; }
+h1 small { font-size: 11pt; font-weight: normal; color: #555; }
+h2 { font-size: 12.5pt; border-left: 5px solid #5a3f7d; padding-left: 2mm; margin: 3.5mm 0 1.5mm; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #777; text-align: center; padding: .5mm 2mm; }
+thead th { background: #5a3f7d; color: #fff; font-size: 14pt; }
+thead th .en { display: block; font-size: 8.5pt; font-weight: normal; }
+thead th.lab { font-size: 10pt; }
+tbody th { background: #ece6f3; width: 18mm; }
+td { font-size: 12pt; }
+td.hot { background: #ffd6d6; color: #b00018; font-weight: bold; }
+.legend { font-size: 9.5pt; margin-top: 2mm; }
+rt { font-size: 0.5em; }
+.words { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm 8mm; }
+.words div { border-bottom: 1px dotted #999; display: flex; justify-content: space-between; font-size: 12pt; }
+.words .en, ol .en { font-size: 9.5pt; color: #555; }
+ol { margin: 0; padding-left: 7mm; line-height: 1.7; }
+.points { border: 1.5px solid #5a3f7d; border-radius: 2mm; padding: 2mm 4mm; line-height: 1.8; }
+.drill { display: flex; gap: 9mm; }
+.key { transform: rotate(180deg); text-align: center; font-size: 8.5pt; color: #666; margin-top: 4mm; }
+</style></head><body>
+<section class="page">
+<h1>時間の言い方 <small>Telling the time: readings for N5</small></h1>
+
+<table data-e="tables:0">
+<thead><tr><th class="lab">Number</th><th class="lab">Kanji</th>
+<th data-e="items:0">〜時<span class="en">o'clock</span></th><th data-e="items:1">〜分<span class="en">minutes</span></th>
+<th data-e="items:2">〜月<span class="en">month of the year</span></th><th data-e="items:3">〜年<span class="en">year</span></th></tr></thead>
+<tbody>
+<tr><th>1</th><th>一</th><td>いちじ</td><td class="hot">いっぷん</td><td>いちがつ</td><td>いちねん</td></tr>
+<tr><th>2</th><th>二</th><td>にじ</td><td>にふん</td><td>にがつ</td><td>にねん</td></tr>
+<tr><th>3</th><th>三</th><td>さんじ</td><td class="hot">さんぷん</td><td>さんがつ</td><td>さんねん</td></tr>
+<tr><th>4</th><th>四</th><td class="hot">よじ</td><td class="hot">よんぷん</td><td class="hot">しがつ</td><td class="hot">よねん</td></tr>
+<tr><th>5</th><th>五</th><td>ごじ</td><td>ごふん</td><td>ごがつ</td><td>ごねん</td></tr>
+<tr><th>6</th><th>六</th><td>ろくじ</td><td class="hot">ろっぷん</td><td>ろくがつ</td><td>ろくねん</td></tr>
+<tr><th>7</th><th>七</th><td class="hot">しちじ</td><td>ななふん</td><td class="hot">しちがつ</td><td>ななねん</td></tr>
+<tr><th>8</th><th>八</th><td>はちじ</td><td class="hot">はっぷん</td><td>はちがつ</td><td>はちねん</td></tr>
+<tr><th>9</th><th>九</th><td class="hot">くじ</td><td>きゅうふん</td><td class="hot">くがつ</td><td>きゅうねん</td></tr>
+<tr><th>10</th><th>十</th><td>じゅうじ</td><td class="hot">じゅっぷん</td><td>じゅうがつ</td><td>じゅうねん</td></tr>
+</tbody></table>
+<div class="legend">Red cells: ふん becomes ぷん, or 4, 7 and 9 are not read よん, なな and きゅう.</div>
+
+<h2>ことば Words</h2>
+<div class="words">
+<div data-e="items:4"><span><ruby>今<rt>いま</rt></ruby></span><span class="en">now</span></div>
+<div data-e="items:5"><span><ruby>午前<rt>ごぜん</rt></ruby></span><span class="en">morning, a.m.</span></div>
+<div data-e="items:6"><span><ruby>午後<rt>ごご</rt></ruby></span><span class="en">afternoon, p.m.</span></div>
+<div data-e="items:7"><span><ruby>半<rt>はん</rt></ruby></span><span class="en">half past</span></div>
+<div data-e="items:8"><span><ruby>時計<rt>とけい</rt></ruby></span><span class="en">clock, watch</span></div>
+<div data-e="items:9"><span><ruby>誕生日<rt>たんじょうび</rt></ruby></span><span class="en">birthday</span></div>
+<div data-e="items:10"><span><ruby>電車<rt>でんしゃ</rt></ruby></span><span class="en">train</span></div>
+<div data-e="items:11"><span><ruby>毎朝<rt>まいあさ</rt></ruby></span><span class="en">every morning</span></div>
+</div>
+
+<h2>文のかたち Sentence points</h2>
+<div class="points">
+<div data-e="patterns:0"><b>[time] に + verb</b>: put に after a clock time to say when something happens.</div>
+<div data-e="patterns:1"><b>[hour] 時 + 半</b>: put 半 right after 時 for half past.</div>
+</div>
+
+<h2>例文 Examples</h2>
+<ol>
+<li data-e="examples:0"><ruby>今<rt>いま</rt></ruby>、<ruby>何時<rt>なんじ</rt></ruby>ですか。 <span class="en">What time is it now?</span></li>
+<li data-e="examples:1"><ruby>午後<rt>ごご</rt></ruby><ruby>四時半<rt>よじはん</rt></ruby>です。 <span class="en">It is half past four in the afternoon.</span></li>
+<li data-e="examples:2"><ruby>毎朝<rt>まいあさ</rt></ruby><ruby>六時<rt>ろくじ</rt></ruby>に<ruby>起<rt>お</rt></ruby>きます。 <span class="en">I get up at six every morning.</span></li>
+<li data-e="examples:3"><ruby>電車<rt>でんしゃ</rt></ruby>は<ruby>九時<rt>くじ</rt></ruby><ruby>十分<rt>じゅっぷん</rt></ruby>に<ruby>来<rt>き</rt></ruby>ます。 <span class="en">The train comes at ten past nine.</span></li>
+<li data-e="examples:4"><ruby>母<rt>はは</rt></ruby>の<ruby>誕生日<rt>たんじょうび</rt></ruby>は<ruby>七月<rt>しちがつ</rt></ruby>です。 <span class="en">My mother's birthday is in July.</span></li>
+</ol>
+
+<h2>練習 Write the reading in hiragana.</h2>
+<div class="drill"><span>① 7:00 ＿＿＿＿＿</span><span>② 4 min. ＿＿＿＿＿</span><span>③ April ＿＿＿＿＿</span><span>④ 9 years ＿＿＿＿＿</span></div>
+<div class="key">答え: ① しちじ　② よんぷん　③ しがつ　④ きゅうねん</div>
+</section>
+</body></html>

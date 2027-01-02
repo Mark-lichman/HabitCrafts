@@ -50,6 +50,13 @@ def test_lean_py_gives_the_case_warnings(case):
     assert lean.warnings(case["doc"], case.get("counts")) == case.get("warnings", [])
 
 
+def test_the_cases_hold_valid_sheets_with_and_without_parts():
+    valid = [c["doc"] for c in CASES if not c["errors"]]
+    assert any(s.get("parts") for doc in valid for s in doc["sheets"])
+    assert any(doc.get("unread") and doc["sheets"] and not any("parts" in s for s in doc["sheets"])
+               for doc in valid)
+
+
 def test_the_cases_hold_a_count_gap():
     assert any(w.startswith("count gap:") for c in CASES for w in c.get("warnings", []))
 

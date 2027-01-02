@@ -1,0 +1,43 @@
+{
+  "id": "talk-04-hair-salon",
+  "title": "Role-play: At the hair salon",
+  "items": [
+    {"kind": "word", "surface": "予約", "kana": "よやく", "en": "reservation"},
+    {"kind": "word", "surface": "髪", "kana": "かみ", "en": "hair"},
+    {"kind": "word", "surface": "前髪", "kana": "まえがみ", "en": "bangs"},
+    {"kind": "i-adjective", "surface": "短い", "kana": "みじかい", "en": "short", "class": "i-adj"},
+    {"kind": "i-adjective", "surface": "長い", "kana": "ながい", "en": "long", "class": "i-adj"},
+    {"kind": "word", "surface": "カット", "kana": "カット", "en": "haircut"},
+    {"kind": "word", "surface": "カラー", "kana": "カラー", "en": "hair color"},
+    {"kind": "word", "surface": "シャンプー", "kana": "シャンプー", "en": "shampoo"},
+    {"kind": "phrase", "surface": "△センチ切ってください。", "kana": "△センチきってください。", "en": "Please cut △ cm."},
+    {"kind": "phrase", "surface": "○○みたいにしてください。", "kana": "○○みたいにしてください。", "en": "Like ○○, please."},
+    {"kind": "phrase", "surface": "ちょうどいいです。", "kana": "ちょうどいいです。", "en": "That's just right."}
+  ],
+  "examples": [
+    {"text": "ご予約{よやく}は ありますか。", "en": "Do you have a reservation?", "speaker": "staff"},
+    {"text": "はい、 十時{じゅうじ}に 予約{よやく}しました。", "en": "Yes, I booked for ten o'clock.", "speaker": "you"},
+    {"text": "今日{きょう}は どう しますか。", "en": "What would you like today?", "speaker": "staff"},
+    {"text": "カットを お願{ねが}いします。", "en": "A haircut, please.", "speaker": "you"},
+    {"text": "どのくらい 切{き}りますか。", "en": "How much shall I cut?", "speaker": "staff"},
+    {"text": "少{すこ}し 短{みじか}く して ください。", "en": "Please make it a little shorter.", "speaker": "you"},
+    {"text": "前髪{まえがみ}も 切{き}りますか。", "en": "Shall I cut your bangs too?", "speaker": "staff"},
+    {"text": "いいえ、 前髪{まえがみ}は このままで いいです。", "en": "No, my bangs are fine as they are.", "speaker": "you"}
+  ],
+  "patterns": [
+    {"pattern": "い-adjective: い → く + してください", "explain": "Ask someone to make something short, long and so on.", "key": "く"},
+    {"pattern": "[thing] は このままでいいです", "explain": "Say that something is fine as it is.", "key": "このまま"}
+  ],
+  "tables": [
+    {
+      "title": "メニュー",
+      "cells": [
+        ["メニュー", "Time", "Price"],
+        ["カット haircut", "40分", "4,000円"],
+        ["カラー hair color", "90分", "7,000円"],
+        ["シャンプー shampoo", "15分", "1,000円"]
+      ],
+      "marked": []
+    }
+  ]
+}

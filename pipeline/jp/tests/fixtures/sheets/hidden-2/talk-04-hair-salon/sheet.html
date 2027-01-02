@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>At the hair salon</title>
+<style>
+@page { size: 1240px 1754px; margin: 0; }
+html, body { margin: 0; }
+.page { position: relative; width: 1240px; height: 1753px; overflow: hidden; background: #a9a7a1; }
+.paper { position: absolute; left: 50px; top: 46px; width: 1140px; height: 1660px; box-sizing: border-box;
+  padding: 56px 62px; background: #f2efe6; transform: rotate(0.9deg); box-shadow: 3px 5px 16px rgba(0,0,0,.4);
+  filter: grayscale(.8) contrast(1.05) brightness(.97);
+  font-family: "Yu Gothic", "Meiryo", sans-serif; color: #222; font-size: 24px; }
+h1 { font-size: 38px; margin: 0; border-bottom: 3px solid #333; padding-bottom: 6px; }
+h1 small { font-size: 24px; font-weight: normal; }
+.sub { font-size: 20px; margin: 10px 0 20px; }
+h2 { display: inline-block; background: #333; color: #fff; font-size: 24px; padding: 2px 14px; margin: 24px 0 8px; }
+.line { display: flex; gap: 18px; border-bottom: 1px dotted #888; padding: 8px 0; align-items: baseline; }
+.who { width: 90px; font-weight: bold; }
+.ja { flex: 1; font-size: 27px; }
+.en { color: #555; font-size: 20px; }
+.line .en { width: 400px; }
+.cols { display: flex; gap: 44px; }
+.cols > div { flex: 1; }
+.w { display: flex; justify-content: space-between; border-bottom: 1px dotted #888; padding: 7px 0; font-size: 26px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 2px solid #555; padding: 8px 12px; }
+th { background: #ddd; font-size: 21px; }
+td { font-size: 25px; }
+.p { border: 2px solid #333; border-radius: 8px; padding: 8px 16px; margin-top: 10px; }
+.p .en { display: block; }
+rt { font-size: 0.5em; }
+</style></head><body>
+<section class="page"><div class="paper">
+<h1>ロールプレイ：美容院で <small>Role-play: At the hair salon</small></h1>
+<div class="sub">A works at the salon. B is you, the customer. Read it twice, then swap.</div>
+
+<h2>かいわ Dialog</h2>
+<div class="line" data-e="examples:0"><span class="who">A</span><span class="ja">ご<ruby>予約<rt>よやく</rt></ruby>はありますか。</span><span class="en">Do you have a reservation?</span></div>
+<div class="line" data-e="examples:1"><span class="who">B</span><span class="ja">はい、<ruby>十時<rt>じゅうじ</rt></ruby>に<ruby>予約<rt>よやく</rt></ruby>しました。</span><span class="en">Yes, I booked for ten o'clock.</span></div>
+<div class="line" data-e="examples:2"><span class="who">A</span><span class="ja"><ruby>今日<rt>きょう</rt></ruby>はどうしますか。</span><span class="en">What would you like today?</span></div>
+<div class="line" data-e="examples:3"><span class="who">B</span><span class="ja">カットをお<ruby>願<rt>ねが</rt></ruby>いします。</span><span class="en">A haircut, please.</span></div>
+<div class="line" data-e="examples:4"><span class="who">A</span><span class="ja">どのくらい<ruby>切<rt>き</rt></ruby>りますか。</span><span class="en">How much shall I cut?</span></div>
+<div class="line" data-e="examples:5"><span class="who">B</span><span class="ja"><ruby>少<rt>すこ</rt></ruby>し<ruby>短<rt>みじか</rt></ruby>くしてください。</span><span class="en">Please make it a little shorter.</span></div>
+<div class="line" data-e="examples:6"><span class="who">A</span><span class="ja"><ruby>前髪<rt>まえがみ</rt></ruby>も<ruby>切<rt>き</rt></ruby>りますか。</span><span class="en">Shall I cut your bangs too?</span></div>
+<div class="line" data-e="examples:7"><span class="who">B</span><span class="ja">いいえ、<ruby>前髪<rt>まえがみ</rt></ruby>はこのままでいいです。</span><span class="en">No, my bangs are fine as they are.</span></div>
+
+<div class="cols">
+<div><h2>ことば Words</h2>
+<div class="w" data-e="items:0"><span><ruby>予約<rt>よやく</rt></ruby></span><span class="en">reservation</span></div>
+<div class="w" data-e="items:1"><span><ruby>髪<rt>かみ</rt></ruby></span><span class="en">hair</span></div>
+<div class="w" data-e="items:2"><span><ruby>前髪<rt>まえがみ</rt></ruby></span><span class="en">bangs</span></div>
+<div class="w" data-e="items:3"><span><ruby>短<rt>みじか</rt></ruby>い</span><span class="en">short</span></div>
+<div class="w" data-e="items:4"><span><ruby>長<rt>なが</rt></ruby>い</span><span class="en">long</span></div>
+</div>
+<div><h2>メニュー Menu</h2>
+<table data-e="tables:0"><tr><th>メニュー</th><th>Time</th><th>Price</th></tr>
+<tr><td data-e="items:5">カット <span class="en">haircut</span></td><td>40分</td><td>4,000円</td></tr>
+<tr><td data-e="items:6">カラー <span class="en">hair color</span></td><td>90分</td><td>7,000円</td></tr>
+<tr><td data-e="items:7">シャンプー <span class="en">shampoo</span></td><td>15分</td><td>1,000円</td></tr>
+</table></div>
+</div>
+
+<div class="cols">
+<div><h2>Useful phrases</h2>
+<div class="w" data-e="items:8"><span>△センチ<ruby>切<rt>き</rt></ruby>ってください。</span><span class="en">Please cut △ cm.</span></div>
+<div class="w" data-e="items:9"><span>○○みたいにしてください。</span><span class="en">Like ○○, please.</span></div>
+<div class="w" data-e="items:10"><span>ちょうどいいです。</span><span class="en">That's just right.</span></div>
+</div>
+<div><h2>Grammar</h2>
+<div class="p" data-e="patterns:0"><b>い-adjective: い → く + してください</b><span class="en">Ask someone to make something short, long and so on.</span></div>
+<div class="p" data-e="patterns:1"><b>[thing] は このままでいいです</b><span class="en">Say that something is fine as it is.</span></div>
+</div></div>
+</div></section>
+</body></html>

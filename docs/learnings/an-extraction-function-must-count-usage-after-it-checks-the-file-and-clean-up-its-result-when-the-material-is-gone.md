@@ -14,13 +14,13 @@ metadata:
 
 Pattern for a capped, upload-triggered extractor (`firebase/sheet_functions/`, sheet-upload-and-extraction phase 1, Task 2). The audit found these failure shapes, and each was fixed before land:
 1. The usage count was added before the model call, but the page-type check accepted any `image/*` type. A HEIC photo passed, the model refused it, and the learner lost a monthly extraction. Accept a declared type only if the model reads it, else use the extension map, and fail with `no-pages` before the count.
-2. The page reader downloaded a file of any size, and `storage.rules` sets no size limit. Check the listed size before the claim, and check `bytes.length` again after the download, because the owner can swap the file between the two (`MAX_PAGE_BYTES` in `config.js`).
+2. The page reader downloaded a file of any size, and `storage.rules` sets no size limit. Check the listed size before the download, and check `bytes.length` again after the download, because the owner can swap the file between the two (`MAX_PAGE_BYTES` in `config.js`, `openFile` in `extract.js`). Both checks now run after the count (see point 4).
 3. If the material or account is deleted while the model runs, the final update fails with NOT_FOUND and the result file stays in Storage. On failure, re-read the material and delete the result if the material is gone (`dropOrphanResult` in `extract.js`).
-4. The pre-claim size check must size only the files the page cap surely reads (`sureReads`: in name order, up to `PAGE_CAP` files or through the first PDF, because a PDF's page count is known only after its download). A larger file after that PDF is sized in `readPages` after the count. Do not write `files.slice(0, PAGE_CAP)`; checking every file fails an upload whose unread sixth photo is large.
+4. Retired by plan 2027-01-01-sheet-upload-flow, Task 1.4: an oversized or damaged file now goes on the unread list after the count, and sureReads is gone. The old rule, kept as history only: the pre-claim size check must size only the files the page cap surely reads (`sureReads`: in name order, up to `PAGE_CAP` files or through the first PDF, because a PDF's page count is known only after its download). A larger file after that PDF is sized in `readPages` after the count. Do not write `files.slice(0, PAGE_CAP)`; checking every file fails an upload whose unread sixth photo is large.
 
 Rule: order a capped function as validate the file, then count, then call the model. Pair every write that follows a long call with cleanup for a missing parent document.
 
-Built but not ruled: a 1-page PDF plus an oversized later photo fails with `no-pages` after the count, so it costs one extraction. The operator has not ruled on the alternative, a pre-claim download of the PDF to count its pages.
+Ruled later (PIN-35, PIN-41): a sheet with an oversized or damaged page goes to review and counts as one read.
 
 App contract in the header of `extract.js`: the app uploads every page first, then adds the material, because the trigger is a `jp_materials` create, not a Storage finalize. Pages are read in file-name order. The rules forbid `failed` back to `extracting`, so a retry is delete and add.
 
@@ -28,4 +28,4 @@ Resolved later: a sheet stuck at `extracting` past the timeout shows as failed (
 
 Related: [[audit-tamper-escalates-pinned-audits-when-cwd-has-no-git-dir]].
 
-Verify still present before acting: Grep `sureReads` and `dropOrphanResult` in `firebase/sheet_functions/extract.js`.
+Verify still present before acting: Grep `openFile` and `dropOrphanResult` in `firebase/sheet_functions/extract.js`.

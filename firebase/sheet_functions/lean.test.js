@@ -43,6 +43,13 @@ for (const c of CASES) {
   }
 }
 
+test('the shared cases hold valid sheets with and without parts', () => {
+  const valid = CASES.filter((c) => !c.errors.length).map((c) => c.doc);
+  assert.ok(valid.some((doc) => doc.sheets.some((s) => s.parts)));
+  assert.ok(valid.some((doc) => doc.unread && doc.sheets.length
+    && doc.sheets.every((s) => !s.parts)));
+});
+
 test('the shared cases hold a count gap', () => {
   assert.ok(CASES.some((c) => (c.warnings || []).some((w) => w.startsWith('count gap:'))));
 });

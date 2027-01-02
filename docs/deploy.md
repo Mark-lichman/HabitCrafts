@@ -123,6 +123,12 @@ skill sort adds `skillSorts`, held to the monthly cap that
 `firebase/sheet_functions/config.js` sets. It uses the same provider key as the
 extraction.
 
+It also loads the callable `rereadSheetPage` from `reread.js`, which reads one unread page
+again from a new photo or file. Its count is one document per sheet,
+`users/{uid}/jp_usage/sheet-{sheetId}`, and never the month's document. Its fields are
+`retakesUsed`, `reservation`, `pages`, `unanswered` and `unansweredDay`. The header of
+`reread.js` says what each one holds. It uses the same provider key too.
+
 Deploy it after the rules above, in this order:
 
 1. **Set the provider key once.** The extraction calls the model through OpenRouter. Its
@@ -148,7 +154,8 @@ Deploy it after the rules above, in this order:
    ```
 
 4. **Read the list back.** `firebase functions:list --project tiny-habits-jf61nl` shows
-   `extractSheet`, `renderSheetVoices`, `cropSheetPictures` and `sortSheetSkills`.
+   `extractSheet`, `renderSheetVoices`, `cropSheetPictures`, `sortSheetSkills` and
+   `rereadSheetPage`.
 
 The deploy is safe while the in-app upload is off. A build with the upload off adds no
 `sheet` material, so no extraction runs. `docs/runbooks/course-material-upload.md` says
@@ -159,25 +166,34 @@ when the upload turns on.
 `firebase/sheet_functions/config.js` names the extraction model (`EXTRACTOR_MODEL`), the
 skill sort model (`SKILL_SORT_MODEL`), the provider, the key's secret name, the page cap
 (`PAGE_CAP`), the monthly extraction cap per account (`MONTHLY_EXTRACTION_CAP`), the
-largest page file (`MAX_PAGE_BYTES`), the monthly skill sort cap per account
+largest page file (`MAX_PAGE_BYTES`), the free retakes per sheet (`RETAKES_PER_SHEET`), the
+retake calls with no answer per sheet per day (`MAX_UNANSWERED_PER_DAY`), the monthly skill sort cap per account
 (`MONTHLY_SKILL_SORT_CAP`) and the sort's item, character and goal limits
 (`MAX_SORT_ITEMS`, `MAX_SORT_CHARS`, `MAX_SORT_GOALS`). Read the values there. This doc does not restate them, so they cannot go stale here. The voice
 and picture limits sit beside their code: `MAX_VOICE_LINES` in `voices.js` and
 `MAX_CROPS_PER_SHEET` in `pictures.js`.
 
-To change a value, edit the file and redeploy `sheet_functions`. Three changes reach
+To change a value, edit the file and redeploy `sheet_functions`. These changes reach
 further:
 
 * **`PAGE_CAP` or `MAX_PAGE_BYTES`.** The app checks an upload against the same values
   (`kSheetPageCap` and `kSheetMaxFileBytes` in `lib/quiet_room/sheets/sheet_upload.dart`).
   Change both, and ship a new app build.
-* **`EXTRACTOR_MODEL` or `prompt.md`.** The committed eval report scores one model and one
-  prompt. `pipeline/jp/sheet_eval.py check` fails, and CI with it, until a new eval run
-  scores the new pair.
+* **`EXTRACTOR_MODEL`, `MAX_OUTPUT_TOKENS` or `prompt.md`.** A final eval report is bound
+  to what it scored: the model, its output limit, `prompt.md`, the lean contract text, the
+  keys (each `gold.json`) and the true boxes (each `true_boxes.json`). If one of them
+  changes, `pipeline/jp/sheet_eval.py check` fails, and CI with it. No command of
+  `sheet_eval.py` clears that failure. `run --final` refuses, because the final run runs
+  once. `rescore` refuses, because the saved outputs do not count after the change. Only the
+  value that the report scored passes. `bound_hashes` in `sheet_eval.py` holds the list. The first report
+  (2026-12-20) is the one exception. It is bound to the model and the keys only, so it
+  accepts a changed `prompt.md` while upload is off.
 * **The function's timeout.** The app shows a sheet still extracting past
   `kExtractionTimeout` (in `sheet_upload.dart`) as failed. Keep it equal to
   `timeoutSeconds` in `index.js`. `RUN_BUDGET_MS` in `extract.js` must stay below it, and
-  `extract.test.js` checks that.
+  `extract.test.js` checks that. `rereadSheetPage` has its own timeout in `reread.js`.
+  `REREAD_DEADLINE_MS` must stay below it and `RESERVATION_MS` above it, and
+  `reread.test.js` checks both.
 
 A learner past the monthly cap sees the cap line in the job view, and the material fails
 with `failure: 'cap'`. The count resets with the calendar month (UTC). To read an account's

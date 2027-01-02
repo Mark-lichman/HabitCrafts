@@ -1,0 +1,9 @@
+{
+  "id": "unread-01-blurry",
+  "title": "A photo out of focus",
+  "items": [],
+  "examples": [],
+  "patterns": [],
+  "tables": [],
+  "unread": [{"page": 1, "reason": "blurry"}]
+}

@@ -408,6 +408,107 @@ test('a page file over the size limit is never downloaded', async () => {
   assert.equal(db.docs.get(USAGE), undefined);
 });
 
+// ---- the page sources ------------------------------------------------------
+
+/** A lean file with one picture item on each of [pages], and the given lists. */
+function sourced(pages, { unread, sources }) {
+  return {
+    sheets: [{ id: SHEET, title: 'x', items: pages.map((page) => item(`w${page}`, { page, box: BOX_A })) }],
+    ...(unread ? { unread } : {}),
+    pages: sources,
+  };
+}
+
+test('a bad page 1 before a good page 2: page 2 crops from its own file, page 1 is not downloaded', async () => {
+  const doc = sourced([1, 2], {
+    unread: [{ page: 1, reason: 'damaged', source: 'pdf' }],
+    sources: [
+      { page: 1, file: 'page-1.pdf', place: 1 },
+      { page: 2, file: 'page-2.pdf', place: 1 },
+    ],
+  });
+  const { bucket, run } = setup({
+    doc,
+    files: {
+      // The bad file says it has 3 pages, so a walk would place page 2 inside it.
+      [`${FOLDER}page-1.pdf`]: pdfFile(3),
+      [`${FOLDER}page-2.pdf`]: pdfFile(1, ' good'),
+      [LEAN]: leanFile(doc),
+    },
+  });
+  assert.deepEqual(await run(), { status: 'done', cropped: 1, failed: 1, skipped: 0 });
+  assert.equal(cropOf(bucket, `${PICTURES}${SHEET}/1.png`).page, '%PDF pages=1 good#0');
+  assert.ok(!bucket.downloads.includes(`${FOLDER}page-1.pdf`));
+});
+
+test('a retake is used only when the page sources name it inside retakes/', async () => {
+  const files = (doc) => ({
+    [`${FOLDER}page-1.jpg`]: jpgFile('first'),
+    [`${FOLDER}page-2.pdf`]: pdfFile(2),
+    [`${FOLDER}retakes/new.jpg`]: jpgFile('retake'),
+    [`${FOLDER}retakes/newer.jpg`]: jpgFile('later'),
+    [LEAN]: leanFile(doc),
+  });
+  const named = sourced([1, 3], {
+    sources: [
+      { page: 1, file: 'retakes/new.jpg', place: 1 },
+      { page: 2, file: 'page-2.pdf', place: 1 },
+      { page: 3, file: 'page-2.pdf', place: 2 },
+    ],
+  });
+  const used = setup({ doc: named, files: files(named) });
+  assert.equal((await used.run()).cropped, 2);
+  assert.equal(cropOf(used.bucket, `${PICTURES}${SHEET}/0.png`).page, 'JPG retake#0');
+  assert.equal(cropOf(used.bucket, `${PICTURES}${SHEET}/1.png`).page, '%PDF pages=2#1');
+  assert.ok(!used.bucket.downloads.includes(`${FOLDER}retakes/newer.jpg`));
+
+  const plain = sourced([1], { sources: [{ page: 1, file: 'page-1.jpg', place: 1 }] });
+  const unused = setup({ doc: plain, files: files(plain) });
+  assert.equal((await unused.run()).cropped, 1);
+  assert.equal(cropOf(unused.bucket, `${PICTURES}${SHEET}/0.png`).page, 'JPG first#0');
+});
+
+test('a page source that is no page file of this sheet crops nothing', async () => {
+  for (const file of ['../sheet-2/page-1.jpg', 'retakes/../page-1.jpg', 'retakes/a/b.jpg',
+    'voices/1.jpg', 'retakes/', 'gone.jpg']) {
+    const doc = sourced([1], { sources: [{ page: 1, file, place: 1 }] });
+    const { bucket, run } = setup({
+      doc,
+      files: {
+        [`${FOLDER}page-1.jpg`]: jpgFile('one'),
+        [`${FOLDER}voices/1.jpg`]: jpgFile('voice'),
+        [`${FOLDER}retakes/a/b.jpg`]: jpgFile('deep'),
+        [`users/${UID}/sheets/sheet-2/page-1.jpg`]: jpgFile('other'),
+        [LEAN]: leanFile(doc),
+      },
+    });
+    assert.deepEqual(await run(), { status: 'done', cropped: 0, failed: 1, skipped: 0 }, file);
+    assert.deepEqual(bucket.downloads, [LEAN], file);
+  }
+});
+
+test('with page sources, a file that is too large or does not open costs only its own pages', async () => {
+  const doc = sourced([1, 2, 3], {
+    sources: [
+      { page: 1, file: 'page-1.jpg', place: 1 },
+      { page: 2, file: 'page-2.pdf', place: 1 },
+      { page: 3, file: 'page-3.jpg', place: 1 },
+    ],
+  });
+  const { bucket, run } = setup({
+    doc,
+    files: {
+      [`${FOLDER}page-1.jpg`]: { ...jpgFile('big'), size: config.MAX_PAGE_BYTES + 1 },
+      [`${FOLDER}page-2.pdf`]: { bytes: Buffer.from('broken'), contentType: 'application/pdf' },
+      [`${FOLDER}page-3.jpg`]: jpgFile('three'),
+      [LEAN]: leanFile(doc),
+    },
+  });
+  assert.deepEqual(await run(), { status: 'done', cropped: 1, failed: 2, skipped: 0 });
+  assert.equal(cropOf(bucket, `${PICTURES}${SHEET}/2.png`).page, 'JPG three#0');
+  assert.ok(!bucket.downloads.includes(`${FOLDER}page-1.jpg`));
+});
+
 test('a sheet crops at most the crop cap, and the rest keep their text tries', async () => {
   const items = Array.from({ length: 5 }, (_, i) => item(`w${i}`, { page: 1, box: BOX_A }));
   const doc = { sheets: [{ id: SHEET, title: 'Many', items }] };
