@@ -46,7 +46,8 @@ starts from the object alone and can retry from it.
 
 - **Learner** handles **Sheet Capturing** and **Sample Picking**.
 - **Sheet Capturing** requires **Study Sheet** (a photo, a picture file or a PDF). A file in another
-  format never uploads (plan 2027-01-01, PIN-14).
+  format never uploads (plan 2027-01-01, PIN-14). The learner crops each picture before the upload,
+  and a PDF skips the crop.
 - **Sheet Capturing** invokes **Sheet Uploading**.
 - **Sheet Uploading** yields **Sheet File** (Storage `users/{uid}/sheets/{sheetId}/`) and
   **Sheet Job** (`users/{uid}/jp_sheet_jobs/{sheetId}`) at state *queued*.
@@ -253,7 +254,8 @@ flow".
   2027-01-01, PIN-13).
 - **Failed Page Choosing** affects **Draft** when the learner leaves the page out.
 - **Failed Page Choosing** yields **Retake File** (Storage, under `retakes/` in the sheet folder) for
-  a new photo or another file, and invokes **Retake Guarding** on the server.
+  a new photo or another file, and invokes **Retake Guarding** on the server. A picked picture is
+  cropped first, and a PDF is not (plan 2027-01-01, PIN-13).
 - **Retake Guarding** requires **Retake File** and **Unread Pages**, and affects **Retake Count**
   (`users/{uid}/jp_usage/sheet-{sheetId}`), which no client writes. It checks the file and the page
   number, and reserves a try. A sheet gets 2 free retakes, outside the monthly limit (plan
