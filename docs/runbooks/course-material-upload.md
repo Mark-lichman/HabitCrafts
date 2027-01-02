@@ -58,6 +58,9 @@ the page cap, and the job view names the pages it read. Past the monthly cap,
 the job view shows the cap line, and the learner waits for the next calendar month (UTC).
 The skill sort has its own monthly cap in the same file. Past it, every item of a linked
 sheet goes to the sheet skill, and no job fails.
+An unread page can be read again from a new photo or file. The same file sets the free
+retakes per sheet and the daily limit on retake calls with no answer. The server keeps that
+count in `users/<uid>/jp_usage/sheet-<id>`, outside the monthly cap.
 Each extraction, extraction count check, voice, picture crop and skill sort adds to the account's count in
 `users/<uid>/jp_usage/<yyyy-mm>`, which only the server writes.
 
@@ -68,8 +71,9 @@ names the specific cause when the function knows it. The job view offers Try aga
 
 - **`cap`**: the account reached the monthly cap. Wait for the next month, or raise the
   cap in `firebase/sheet_functions/config.js` and redeploy (`docs/deploy.md`).
-- **`no-pages`**: a page file is too large, is of a type the function does not read,
-  or could not be read (a damaged PDF). Ask for a smaller or fresh PDF, or pictures.
+- **`no-pages`**: the upload holds no file of a type the function reads. Ask for a PDF or
+  pictures. A page file that is too large or damaged does not fail the sheet: the review
+  lists that page as unread.
 - **`model`**: the model call failed or timed out. Read the `extractSheet` log in the
   Functions console. Check the `OPENROUTER_API_KEY` secret, then try again.
 - **`no-prompt`**: the deploy left out `prompt.md`. Redeploy `sheet_functions`.
