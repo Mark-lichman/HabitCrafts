@@ -316,7 +316,8 @@ after the final extraction test passes (plan 2027-01-01, PIN-4).
 monthly limit of sheet reads (`MONTHLY_EXTRACTION_CAP`). The "up to 4 pages" in the Pages text states
 the page cap, so the text changes when the cap does.
 
-The process is SD7 Item Reviewing in `docs/opm-sheet-extraction.md`.
+The process is in `docs/opm-sheet-extraction.md`: SD Sheet Adding, SD1 Sheet Extracting and SD7 Item
+Reviewing.
 
 ### The screens
 

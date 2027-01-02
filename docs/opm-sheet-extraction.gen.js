@@ -533,7 +533,7 @@ edge('instr', 'PRS', 'MRG', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 920],
 edge('effect', 'MRG', 'FND7', { exit: [0, 0.5], entry: [0, 0.5], pts: [[20, 990], [20, 240]] });
 edge('effect', 'MRG', 'UNR7', { exit: [0, 0.2], entry: [0, 0.5], pts: [[45, 960], [45, 570]] });
 
-raw('LEG7', S.note, 40, 1110, 620, 230, LEGEND('<b>SD7 rules:</b> the app never guesses at a page it did not read. A retake that is still not readable counts, and a call with no answer does not (plan 2027-01-01, PIN-36). Looks right works while an unread page remains, and it is off while no page is readable (plan 2027-01-01, PIN-35). After Looks right the sheet closes, and a page left out needs a new sheet upload (plan 2027-01-01, PIN-9).'));
+raw('LEG7', S.note, 40, 1110, 620, 250, LEGEND('<b>SD7 rules:</b> the app never guesses at a page it did not read. A retake that is still not readable counts, and a call with no answer does not (plan 2027-01-01, PIN-36). After 5 such calls for one sheet in a day, Retake Guarding refuses more until the next day (plan 2027-01-01, A9). Looks right works while an unread page remains, and it is off while no page is readable (plan 2027-01-01, PIN-35). After Looks right the sheet closes, and a page left out needs a new sheet upload (plan 2027-01-01, PIN-9).'));
 
 const p7 = page('SD7 &#8212; Item Reviewing', 'opd-sd7', 1620, 1370);
 
