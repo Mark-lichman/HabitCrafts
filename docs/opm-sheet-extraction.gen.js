@@ -1,6 +1,8 @@
-// Generates opm-sheet-extraction.drawio (7 OPDs): a learner adds a study sheet in the app, a
+// Generates opm-sheet-extraction.drawio (8 OPDs): a learner adds a study sheet in the app, a
 // server function reads it, and its items join the course (plan 2026-12-11 onboarding, draft).
 // SD4 to SD6 carry the rulings of plan 2026-12-16 (lessons-and-learning-tree): D5, D8 and D12.
+// SD7 draws the unread page, the draft and the retake (plan 2027-01-01 sheet-upload-flow).
+// The page cap and the monthly limit live in firebase/sheet_functions/config.js.
 // pipeline/jp/tests/test_opm_sync.py binds this file to opm-sheet-extraction.md.
 // It builds on opm-lesson-extraction (SD Content Extracting, SD3 Structured Sources) and on
 // opm-goals (SD1 Starter Tree Building). Object names match those files where the thing is the same.
@@ -25,6 +27,7 @@ const S = {
   det:    'ellipse;whiteSpace=wrap;html=1;fillColor=#f0f0f0;strokeColor=#808080;strokeWidth=2;fontSize=12;',
   detZ:   'ellipse;whiteSpace=wrap;html=1;fillColor=#f0f0f0;strokeColor=#1f5fa9;strokeWidth=3;fontSize=12;',
   human:  'ellipse;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=2;fontSize=12;',
+  humanZ: 'ellipse;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#1f5fa9;strokeWidth=3;fontSize=12;',
   ctrl:   'rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=2;fontSize=12;',
   state:  'rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;',
   frame:  'rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6c8ebf;strokeWidth=2;dashed=1;dashPattern=12 6;verticalAlign=top;fontSize=15;fontStyle=1;spacingTop=6;',
@@ -87,14 +90,14 @@ raw('F0', S.frame, 330, 40, 1260, 1300, esc('<b>Sheet Adding</b> &#8212; in-zoom
 raw('SRV0', S.server, 360, 410, 700, 300, esc('<b>Server</b>: the extractMaterial Cloud Function'));
 
 node('LRN', S.ctrl, 60, 90, 230, 50, 'Learner', 'a new account, or Mark');
-node('SHEET', S.obj, 60, 200, 230, 90, 'Study Sheet', 'a photo, a PDF or a document|shape: text, table, picture table,|image or sheet (lesson extraction SD3)');
+node('SHEET', S.obj, 60, 200, 230, 90, 'Study Sheet', 'a photo, a picture file or a PDF|shape: text, table, picture table,|image or sheet (lesson extraction SD3)');
 node('SMP', S.store, 60, 330, 230, 90, 'Sample Sheets', 'samples/jp/{sampleId}|read-only, any signed-in learner|Mari&#39;s sheets, with her permission');
 node('KANA', S.store, 60, 470, 230, 90, 'Starter Course', 'built-in items: hiragana, katakana|for &#34;I am new to Japanese&#34;|samples/jp/starter');
 
-node('CAP', S.human, 380, 80, 300, 70, 'Sheet Capturing', 'Take a photo or Choose a file');
+node('CAP', S.human, 380, 80, 300, 70, 'Sheet Capturing', 'Take a photo or Choose a file|each picture is cropped, a PDF is not');
 node('SPK', S.human, 720, 80, 300, 70, 'Sample Picking', 'No sheet yet? Try a sample');
 node('UPL', S.det, 380, 200, 300, 70, 'Sheet Uploading', 'the app writes the file, then the job|size and page limits checked first');
-node('SFL', S.store, 720, 190, 300, 90, 'Sheet File', 'Storage: users/{uid}/sheets/{sheetId}/|the original, kept for the review crop');
+node('SFL', S.store, 720, 190, 300, 90, 'Sheet File', 'Storage: users/{uid}/sheets/{sheetId}/|the upload, kept for the page picture at review');
 node('JOB', S.objTop, 1080, 180, 470, 200, 'Sheet Job', 'users/{uid}/jp_sheet_jobs/{sheetId}|stage ' + dot + 'progress ' + dot + 'reason ' + dot + 'attempts ' + dot + 'cost');
 node('J1', S.state, 1095, 270, 105, 30, 'queued', '');
 node('J2', S.state, 1210, 270, 105, 30, 'reading', '');
@@ -103,12 +106,12 @@ node('J4', S.state, 1445, 270, 95, 30, 'added', '');
 node('J5', S.state, 1095, 315, 105, 30, 'failed', '');
 node('J6', S.state, 1210, 315, 125, 30, 'over the limit', '');
 
-node('CGD', S.det, 390, 450, 300, 80, 'Cost Guarding', 'App Check token ' + dot + 'pages a day|uploads a day ' + dot + 'a monthly spend cap');
+node('CGD', S.det, 390, 450, 300, 80, 'Cost Guarding', 'App Check token ' + dot + 'pages and uploads a day|the monthly limit: config.js in|firebase/sheet_functions');
 node('LED', S.store, 730, 440, 300, 90, 'Usage Ledger', 'users/{uid}/jp_usage/{yyyy-mm}|pages, calls and cost per account');
 node('SEX', S.lmZ, 390, 590, 300, 90, 'Sheet Extracting', 'read the pages, type the items|in-zoomed in OPD SD1');
-node('FND', S.objTop, 730, 580, 300, 110, 'Found Items', 'each item: kind ' + dot + 'fields ' + dot + 'confidence|source: page and box on the sheet|state: needs review');
+node('FND', S.objTop, 730, 580, 300, 110, 'Found Items', 'each item: kind ' + dot + 'fields ' + dot + 'confidence|source: page and part on the sheet|state: needs review');
 
-node('REV', S.human, 380, 760, 300, 80, 'Item Reviewing', '&#34;Here is what we found&#34;|fix a line, remove a line, Looks right');
+node('REV', S.humanZ, 380, 760, 300, 80, 'Item Reviewing', 'fix or remove a line, retake an unread page,|Looks right ' + dot + 'in-zoomed in SD7');
 node('ADD', S.det, 720, 760, 300, 80, 'Item Adding', 'one batch on Looks right|the job changes to added');
 node('LIT', S.store, 1080, 750, 470, 100, 'Learner Items', 'users/{uid}/jp_items/{itemId}|private to the account ' + dot + 'provenance: extracted, sample or starter|synced to the phone and the web live (opm-goals SD2)');
 
@@ -131,6 +134,7 @@ edge('instr', 'SFL', 'SEX', { exit: [0.15, 1], entry: [1, 0.3], pts: [[765, 560]
 edge('result', 'SEX', 'FND', { exit: [1, 0.6], entry: [0, 0.6] });
 edge('effect', 'SEX', 'JOB', { exit: [1, 0.2], entry: [0.5, 1], pts: [[1315, 608]], label: 'stage, progress' });
 edge('consume', 'FND', 'REV', { exit: [0.2, 1], entry: [0.5, 0], pts: [[790, 730], [530, 730]] });
+edge('instr', 'SFL', 'REV', { exit: [0, 0.8], entry: [1, 0.3], pts: [[710, 262], [710, 784]] });
 edge('agent', 'LRN', 'REV', { exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 800]] });
 edge('invoke', 'REV', 'ADD', { exit: [1, 0.5], entry: [0, 0.5], label: 'Looks right' });
 edge('result', 'ADD', 'LIT', { exit: [1, 0.5], entry: [0, 0.5] });
@@ -144,7 +148,7 @@ edge('instr', 'CAT', 'STB', { exit: [0.3, 0], entry: [1, 0.3], pts: [[1221, 880]
 edge('instr', 'CAT', 'PLN', { exit: [0.7, 0], entry: [1, 0.5], pts: [[1409, 880], [1570, 880], [1570, 1080]] });
 
 raw('LEG0', S.note, 40, 1370, 600, 190, LEGEND('<b>SD rule:</b> no item reaches the catalog before the learner taps Looks right. A failed or over-the-limit job keeps the Sheet File and offers Try again. The learner can leave the screen while the job runs.'));
-raw('Q0', S.gap, 680, 1370, 600, 150, esc('<b>Open</b><br>Q1: Does a sample copy into Learner Items (shown), or does the catalog read Sample Sheets in place?<br>Q2: The limits: pages a day, uploads a day, the monthly cap.<br>Q3: Does Item Adding also write the sheet as a Library entry, or does Library read Learner Items grouped by sheetId?'));
+raw('Q0', S.gap, 680, 1370, 600, 150, esc('<b>Open</b><br>Q1: Does a sample copy into Learner Items (shown), or does the catalog read Sample Sheets in place?<br>Q2: The daily limits: pages a day, uploads a day.<br>Q3: Does Item Adding also write the sheet as a Library entry, or does Library read Learner Items grouped by sheetId?'));
 
 node('GLK', S.detZ, 380, 1180, 300, 80, 'Goal Linking', 'connect the sheet to a goal|find the gaps ' + dot + 'in-zoomed in SD5');
 node('LBD', S.detZ, 720, 1180, 260, 80, 'Lesson Building', 'map items to skills, cut into lessons|voices ' + dot + 'tries ' + dot + 'in-zoomed in SD4');
@@ -163,7 +167,7 @@ const p0 = page('SD &#8212; Sheet Adding', 'opd-sd', 1620, 1600);
 
 raw('F1', S.frame, 330, 40, 1280, 1380, esc('<b>SD1 &#8212; Sheet Extracting</b> &#8212; in-zoomed. All on the server. Each stage writes its output to the job, so a retry starts from the last good stage.'));
 
-node('SFL1', S.store, 60, 80, 230, 90, 'Sheet File', 'the original upload');
+node('SFL1', S.store, 60, 80, 230, 90, 'Sheet File', 'the cropped pictures, or the PDF');
 node('LLM', S.ctrl, 60, 240, 230, 70, 'LLM Engine', 'Claude, with vision|ANTHROPIC_API_KEY in Secret Manager');
 node('OCR', S.ctrl, 60, 360, 230, 80, 'OCR Engine', 'Cloud Vision, Japanese|a cross-check, never the only reader');
 node('SPEC', S.ctrl, 60, 490, 230, 80, 'Extraction Spec', 'one prompt per shape|the A3 prompt from the extraction lab');
@@ -171,7 +175,7 @@ node('TAX', S.ctrl, 60, 620, 230, 70, 'Item Taxonomy', 'kinds and fields, in-zoo
 node('CRS1', S.obj, 60, 740, 230, 70, 'Course + Learner Items', 'for duplicates');
 node('CONJ', S.ctrl, 60, 860, 230, 70, 'Conjugation Engine', 'plain code (lesson extraction SD3)');
 
-node('PRN', S.det, 380, 80, 300, 80, 'Page Rendering', 'a page image per page, at most 4 pages|the PDF text layer, when there is one');
+node('PRN', S.det, 380, 80, 300, 80, 'Page Rendering', 'a page image per page, and the PDF text layer|page cap: PAGE_CAP in config.js|(firebase/sheet_functions)');
 node('PGS', S.obj, 720, 80, 360, 80, 'Rendered Pages', 'page image ' + dot + 'text layer (or none)|page count ' + dot + 'size');
 
 node('SCL', S.lm, 380, 210, 300, 80, 'Sheet Classifying', 'one call on page 1');
@@ -182,6 +186,8 @@ node('PF3', S.state, 965, 280, 100, 28, 'unclear', '');
 
 node('TRN', S.lm, 380, 380, 300, 90, 'Transcribing', 'the model reads each page image;|OCR reads it too; cells that differ|are flagged for review');
 node('CPG', S.obj, 720, 380, 360, 90, 'Canonical Page', 'text blocks in reading order ' + dot + 'tables as cells|furigana kept beside its word|each block: page and box ' + dot + 'agreement');
+
+node('UNR', S.objTop, 1180, 180, 400, 110, 'Unread Pages', 'page number ' + dot + 'reason ' + dot + 'source|the server cannot open it: damaged, too large|the model cannot read it: blurry, too small, unclear|the good pages go on (plan 2027-01-01, PIN-39)');
 
 node('ROM', S.det, 380, 520, 300, 70, 'Romaji Converting', 'only when the script is romaji (L1-roma.pdf)|romaji to kana by table, then checked');
 
@@ -195,7 +201,7 @@ node('VAL', S.det, 380, 930, 300, 90, 'Validating', 'no model: kana and ruby che
 node('VRS', S.obj, 720, 930, 360, 90, 'Validation Result', 'per item: pass, fix, or drop|with the reason ' + dot + 'duplicate of (id)');
 
 node('ASM', S.det, 380, 1080, 300, 80, 'Assembling', 'Typed Items + Validation Result|low confidence items marked');
-node('FND1', S.objTop, 720, 1070, 360, 100, 'Found Items', 'state: needs review|confidence per item ' + dot + 'page crop per item');
+node('FND1', S.objTop, 720, 1070, 360, 100, 'Found Items', 'state: needs review|confidence per item ' + dot + 'the part of each item');
 node('JOB1', S.objTop, 1180, 1070, 400, 120, 'Sheet Job', 'every stage writes its stage and progress');
 node('JB1', S.state, 1195, 1140, 110, 28, 'needs review', '');
 node('JB2', S.state, 1315, 1140, 80, 28, 'failed', '');
@@ -231,10 +237,13 @@ edge('invoke', 'VAL', 'ASM', { exit: [0.5, 1], entry: [0.5, 0] });
 edge('consume', 'VRS', 'ASM', { exit: [0.2, 1], entry: [1, 0.3], pts: [[792, 1050], [700, 1050], [700, 1104]] });
 edge('result', 'ASM', 'FND1', { exit: [1, 0.5], entry: [0, 0.5] });
 edge('effect', 'ASM', 'JB1', { exit: [0.5, 1], entry: [0.5, 1], pts: [[530, 1210], [1250, 1210]], label: 'needs review' });
+edge('result', 'PRN', 'UNR', { exit: [0.7, 0], entry: [0.5, 0], pts: [[590, 70], [1380, 70]], label: 'cannot open' });
+edge('result', 'TRN', 'UNR', { exit: [0.8, 0], entry: [0.5, 1], pts: [[620, 350], [1380, 350]], label: 'cannot read' });
+edge('instr', 'UNR', 'ASM', { exit: [0.9, 1], entry: [1, 0.1], pts: [[1540, 1040], [710, 1040], [710, 1088]] });
 // A sheet in another subject goes on: the sheet waits for its subject (plan 2026-12-26, PIN-13).
 edge('effect', 'SCL', 'JOB1', { exit: [0, 0.8], entry: [1, 0.5], pts: [[350, 274], [350, 1230], [1600, 1230], [1600, 1130]], label: 'subject: not Japanese goes on|and waits for its subject' });
 
-raw('LEG1', S.note, 40, 1450, 620, 200, LEGEND('<b>SD1 rule:</b> OCR narrows the review, it never replaces it. Every item cites the page and box it came from, so the review screen shows the crop beside the line. A sheet past 4 pages is cut to 4, and the learner is told.'));
+raw('LEG1', S.note, 40, 1450, 620, 200, LEGEND('<b>SD1 rule:</b> OCR narrows the review, it never replaces it. Every item names its part of the page, and each part has one box, so the review screen shows the page picture with the items under it (plan 2027-01-01, PIN-5). A sheet past the page cap is cut to the cap, and the learner is told. A sheet with no readable page still goes to needs review (plan 2027-01-01, PIN-35).'));
 raw('Q1', S.gap, 700, 1450, 620, 200, esc('<b>Open</b><br>Q4: OCR Engine: Cloud Vision as a cross-check (shown), Claude vision alone, or Windows OCR offline only?<br>Q5: The model per stage: one strong model for Transcribing and Item Mining, a cheaper one for Classifying and Typing?<br>Q6: Does Romaji Converting keep the romaji as an accepted answer?<br>Q7: The A3 prompt scored 0.99 on Minna slides only. A table prompt for sheets like Mari&#39;s needs its own eval first.'));
 
 const p1 = page('SD1 &#8212; Sheet Extracting', 'opd-sd1', 1640, 1690);
@@ -247,7 +256,7 @@ raw('F2', S.frame, 330, 40, 1280, 1120, esc('<b>SD2 &#8212; Item Taxonomy</b> &#
 
 node('SUBJ', S.objTop, 380, 90, 260, 70, 'Subject', 'Japanese (today) ' + dot + 'a later subject');
 node('MAT', S.objTop, 680, 90, 260, 70, 'Material', 'a study sheet, a sample, the starter course');
-node('ITM', S.objTop, 980, 60, 560, 220, 'Item', 'kind ' + dot + 'surface ' + dot + 'reading ' + dot + 'meaning (English)|examples: spaced phrases with 漢字{かな}, English, speaker|key (a pattern&#39;s particle or ending) ' + dot + 'marked cells (a table)|level (framework: value, JLPT N5) ' + dot + 'uses ' + dot + 'topic|source: material, page, box ' + dot + 'confidence|provenance: course, extracted, sample, starter|formats: pick, hear, say, write (from the kind)');
+node('ITM', S.objTop, 980, 60, 560, 220, 'Item', 'kind ' + dot + 'surface ' + dot + 'reading ' + dot + 'meaning (English)|examples: spaced phrases with 漢字{かな}, English, speaker|key (a pattern&#39;s particle or ending) ' + dot + 'marked cells (a table)|level (framework: value, JLPT N5) ' + dot + 'uses ' + dot + 'topic|source: material, page, part ' + dot + 'confidence|provenance: course, extracted, sample, starter|formats: pick, hear, say, write (from the kind)');
 node('SKL', S.objTop, 380, 200, 260, 70, 'Skill', 'a core skill, a small goal|or a sheet skill ' + dot + 'one subject');
 node('GOL', S.objTop, 680, 200, 260, 70, 'Goal', 'a big goal, which can hold up|the north star (#394)');
 
@@ -473,5 +482,64 @@ raw('Q6', S.gap, 700, 890, 620, 130, esc('<b>Open</b><br>Q18: Does a finished pr
 
 const p6 = page('SD6 &#8212; Daily Choosing', 'opd-sd6', 1620, 1100);
 
-fs.writeFileSync(OUT, `<mxfile host="app.diagrams.net">\n${p0}\n${p1}\n${p2}\n${p3}\n${p4}\n${p5}\n${p6}\n</mxfile>\n`);
+/* ═══════════════════════ SD7 — Item Reviewing ═══════════════════════ */
+// The learner checks the sheet page by page. An unread page costs one retake, not the whole sheet
+// (plan 2027-01-01 sheet-upload-flow).
+
+raw('F7', S.frame, 330, 40, 1260, 1040, esc('<b>SD7 &#8212; Item Reviewing</b> &#8212; in-zoomed. Check each page beside its picture, and retake a page the app did not read.'));
+raw('SRV7', S.server, 360, 580, 780, 320, esc('<b>Server</b>: rereadSheetPage'));
+
+node('LRN7', S.ctrl, 60, 90, 230, 50, 'Learner', '');
+node('FND7', S.obj, 60, 190, 230, 100, 'Found Items', 'the items of each page, by part');
+node('SFL7', S.store, 60, 340, 230, 90, 'Sheet File', 'the picture of each page|read from the upload');
+node('UNR7', S.obj, 60, 520, 230, 100, 'Unread Pages', 'page number ' + dot + 'reason ' + dot + 'source');
+node('LLM7', S.ctrl, 60, 795, 230, 70, 'LLM Engine', 'the same reader as SD1');
+
+node('PCK', S.human, 380, 90, 300, 100, 'Page Checking', 'one page at a time, items under its picture|Fix ' + dot + 'Remove ' + dot + 'Check this pair');
+node('DRF', S.store, 720, 90, 400, 100, 'Draft', 'users/{uid}/sheets/{sheetId}/draft.json|the learner&#39;s fixes, private to the account|survives a retake and an app close');
+node('SSV', S.human, 380, 250, 300, 100, 'Sheet Saving', 'Looks right: the good pages are saved|off while the app reads a page again');
+node('ADD7', S.det, 720, 250, 190, 100, 'Item Adding', 'drawn in SD');
+node('GLK7', S.detZ, 930, 250, 190, 100, 'Goal Linking', 'in-zoomed in SD5');
+node('FPC', S.human, 380, 430, 300, 100, 'Failed Page Choosing', 'a new photo, another file,|or Leave page out');
+node('RTF', S.store, 720, 430, 400, 100, 'Retake File', 'retakes/ in the sheet folder|a new photo or file for one unread page|a picture is cropped first');
+node('RGD', S.det, 380, 620, 300, 100, 'Retake Guarding', 'checks the page and the file|reserves one of the 2 free retakes');
+node('RCT', S.store, 720, 620, 400, 100, 'Retake Count', 'users/{uid}/jp_usage/sheet-{sheetId}|no client writes it ' + dot + 'outside the monthly limit|tries used ' + dot + 'the live read ' + dot + 'last reason and source');
+node('RRD', S.lm, 380, 780, 300, 100, 'Page Rereading', 'reads the one page again|counts once the model answers');
+node('PRS', S.store, 720, 780, 400, 100, 'Page Result', 'one file for the one page|its real page number ' + dot + 'the other pages stay');
+node('MRG', S.det, 380, 940, 300, 100, 'Page Merging', 'the new items join at the end|every fix in the draft stays');
+
+edge('agent', 'LRN7', 'PCK', { exit: [1, 0.5], entry: [0, 0.25] });
+edge('agent', 'LRN7', 'SSV', { exit: [0, 0.5], entry: [0, 0.65], pts: [[40, 115], [40, 315]] });
+edge('agent', 'LRN7', 'FPC', { exit: [0, 0.5], entry: [0, 0.5], pts: [[40, 115], [40, 480]] });
+edge('instr', 'FND7', 'PCK', { exit: [1, 0.3], entry: [0, 0.7], pts: [[345, 220], [345, 160]] });
+edge('instr', 'SFL7', 'PCK', { exit: [1, 0.3], entry: [0, 0.9], pts: [[360, 367], [360, 180]] });
+edge('instr', 'RTF', 'PCK', { exit: [0, 0.2], entry: [1, 0.8], pts: [[710, 450], [710, 170]] });
+edge('effect', 'PCK', 'DRF', { exit: [1, 0.5], entry: [0, 0.5], label: 'each fix' });
+edge('consume', 'FND7', 'SSV', { exit: [1, 0.8], entry: [0, 0.2] });
+edge('consume', 'DRF', 'SSV', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 220], [700, 220], [700, 280]] });
+edge('instr', 'RCT', 'SSV', { exit: [1, 0.5], entry: [1, 0.15], pts: [[1170, 670], [1170, 235], [690, 235], [690, 265]] });
+edge('invoke', 'SSV', 'ADD7', { exit: [1, 0.6], entry: [0, 0.6] });
+edge('invoke', 'SSV', 'GLK7', { exit: [0.5, 1], entry: [0.5, 1], pts: [[530, 375], [1025, 375]], label: 'Looks right' });
+edge('instr', 'UNR7', 'FPC', { exit: [1, 0.2], entry: [0, 0.8], pts: [[345, 540], [345, 510]] });
+edge('effect', 'FPC', 'DRF', { exit: [0.8, 0], entry: [1, 0.5], pts: [[620, 400], [1140, 400], [1140, 140]], label: 'Leave page out' });
+edge('result', 'FPC', 'RTF', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('invoke', 'FPC', 'RGD', { exit: [0.6, 1], entry: [0.6, 0], label: 'a retake' });
+edge('instr', 'RTF', 'RGD', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 560], [700, 560], [700, 650]] });
+edge('instr', 'UNR7', 'RGD', { exit: [1, 0.7], entry: [0, 0.5], pts: [[350, 590], [350, 670]] });
+edge('effect', 'RGD', 'RCT', { exit: [1, 0.6], entry: [0, 0.6] });
+edge('invoke', 'RGD', 'RRD', { exit: [0.5, 1], entry: [0.5, 0], label: 'a try is left' });
+edge('instr', 'RTF', 'RRD', { exit: [1, 0.5], entry: [1, 0.3], pts: [[1155, 480], [1155, 755], [700, 755], [700, 810]] });
+edge('instr', 'LLM7', 'RRD', { exit: [1, 0.5], entry: [0, 0.5] });
+edge('effect', 'RRD', 'RCT', { exit: [0.9, 0], entry: [0.8, 1], pts: [[650, 740], [1040, 740]], label: 'count it, or give it back' });
+edge('result', 'RRD', 'PRS', { exit: [1, 0.6], entry: [0, 0.6] });
+edge('invoke', 'RRD', 'MRG', { exit: [0.5, 1], entry: [0.5, 0], label: 'readable' });
+edge('instr', 'PRS', 'MRG', { exit: [0.1, 1], entry: [1, 0.3], pts: [[760, 920], [700, 920], [700, 970]] });
+edge('effect', 'MRG', 'FND7', { exit: [0, 0.5], entry: [0, 0.5], pts: [[20, 990], [20, 240]] });
+edge('effect', 'MRG', 'UNR7', { exit: [0, 0.2], entry: [0, 0.5], pts: [[45, 960], [45, 570]] });
+
+raw('LEG7', S.note, 40, 1110, 620, 250, LEGEND('<b>SD7 rules:</b> the app never guesses at a page it did not read. A retake that is still not readable counts, and a call with no answer does not (plan 2027-01-01, PIN-36). After 5 such calls for one sheet in a day, Retake Guarding refuses more until the next day (plan 2027-01-01, A9). Looks right works while an unread page remains, and it is off while no page is readable (plan 2027-01-01, PIN-35). After Looks right the sheet closes, and a page left out needs a new sheet upload (plan 2027-01-01, PIN-9).'));
+
+const p7 = page('SD7 &#8212; Item Reviewing', 'opd-sd7', 1620, 1370);
+
+fs.writeFileSync(OUT, `<mxfile host="app.diagrams.net">\n${p0}\n${p1}\n${p2}\n${p3}\n${p4}\n${p5}\n${p6}\n${p7}\n</mxfile>\n`);
 console.log('wrote', OUT, fs.statSync(OUT).size, 'bytes');
